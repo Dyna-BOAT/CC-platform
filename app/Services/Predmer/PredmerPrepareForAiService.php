@@ -21,6 +21,7 @@ class PredmerPrepareForAiService
         private readonly PredmerQuantityResolver $quantityResolver,
         private readonly PredmerRowMerger $rowMerger,
         private readonly PredmerAiEnrichmentAgent $aiAgent,
+        private readonly PredmerLocalUploadService $localUpload,
     ) {}
 
     /**
@@ -28,12 +29,11 @@ class PredmerPrepareForAiService
      */
     public function discoverSheets(Project $project): array
     {
-        $tender = $project->tender;
-        if (! $tender) {
+        $files = $this->resolveFiles($project);
+        if ($files === []) {
             return ['entries' => [], 'grouped_by_sheet' => []];
         }
 
-        $files = $this->collectPredmerFiles($tender);
         $grupe = GrupaRadova::query()->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $entries = [];
         $temps = [];
@@ -41,8 +41,7 @@ class PredmerPrepareForAiService
         try {
             foreach ($files as $file) {
                 if ($file['extension'] === 'zip') {
-                    $z = $this->storage->downloadToTempFile($file['path']);
-                    $temps[] = $z;
+                    $z = $this->openLocalCopy($file, $temps);
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
                         $temps[] = $inner;
                         $innerName = basename($inner);
@@ -53,16 +52,13 @@ class PredmerPrepareForAiService
                     continue;
                 }
 
-                $local = $this->storage->downloadToTempFile($file['path']);
-                $temps[] = $local;
+                $local = $this->openLocalCopy($file, $temps);
                 foreach ($this->excelReader->listSheetNames($local) as $sheet) {
                     $entries[] = $this->sheetEntry($file, $file['name'], $sheet, $grupe);
                 }
             }
         } finally {
-            foreach ($temps as $t) {
-                @is_file($t) && @unlink($t);
-            }
+            $this->cleanupTemps($temps, $files);
         }
 
         $grouped = [];
@@ -88,16 +84,35 @@ class PredmerPrepareForAiService
         array $sheetGrupaMap = []
     ): array {
         $tender = $project->tender;
-        if (! $tender) {
-            throw new \RuntimeException('Projekat nema tender.');
-        }
-        $sources = $this->pathResolver->resolveSources($tender);
-        $resolved = $this->pathResolver->resolve($tender);
-        $files = $this->collectPredmerFiles($tender);
-        if (empty($files)) {
+        $files = $this->resolveFiles($project);
+        if ($files === []) {
+            if (! $tender) {
+                throw new \RuntimeException(
+                    'Nema Excel/ZIP predmera. Uploadujte fajl ispod (projekat nema tender — lokalni upload).'
+                );
+            }
+            $sources = $this->pathResolver->resolveSources($tender);
             $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
             throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
         }
+
+        $sources = $tender
+            ? $this->pathResolver->resolveSources($tender)
+            : [
+                'scan_paths' => [[
+                    'label' => 'lokalni_upload',
+                    'path' => $this->localUpload->relativeDir($project),
+                ]],
+                'prihvacena_ponuda' => null,
+            ];
+        $resolved = $tender
+            ? $this->pathResolver->resolve($tender)
+            : [
+                'folder_path' => $this->localUpload->relativeDir($project),
+                'verzija_br' => null,
+                'source_label' => 'lokalni_upload',
+                'prihvacena' => false,
+            ];
 
         $grupeById = GrupaRadova::query()
             ->orderBy('naziv')
@@ -120,8 +135,7 @@ class PredmerPrepareForAiService
                     $fileLabel = '['.$file['source_label'].'] '.$fileLabel;
                 }
                 if ($file['extension'] === 'zip') {
-                    $z = $this->storage->downloadToTempFile($file['path']);
-                    $temps[] = $z;
+                    $z = $this->openLocalCopy($file, $temps);
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
                         $temps[] = $inner;
                         $innerLabel = $fileLabel.'::'.basename($inner);
@@ -139,8 +153,7 @@ class PredmerPrepareForAiService
                     }
                     continue;
                 }
-                $local = $this->storage->downloadToTempFile($file['path']);
-                $temps[] = $local;
+                $local = $this->openLocalCopy($file, $temps);
                 $this->readInto(
                     $local,
                     $fileLabel,
@@ -154,9 +167,7 @@ class PredmerPrepareForAiService
                 );
             }
         } finally {
-            foreach ($temps as $t) {
-                @is_file($t) && @unlink($t);
-            }
+            $this->cleanupTemps($temps, $files);
         }
 
         $normalized = [];
@@ -191,7 +202,7 @@ class PredmerPrepareForAiService
             'meta' => array_merge($resolved, [
                 'project_id' => $project->id,
                 'project_name' => $project->name,
-                'tender_id' => $tender->id,
+                'tender_id' => $tender?->id,
                 'files_scanned' => count($files),
                 'scan_sources' => array_map(fn ($s) => [
                     'label' => $s['label'],
@@ -206,12 +217,62 @@ class PredmerPrepareForAiService
                 'row_count_sorted' => count($rows),
                 'kolicina_stats' => $stats,
                 'prepared_at' => now()->toIso8601String(),
+                'source' => $tender ? 'drive' : 'local',
             ]),
             'rows' => $rows,
             'warnings' => [],
         ];
 
         return $runAi ? $this->aiAgent->enrich($payload) : $payload;
+    }
+
+    /**
+     * @return list<array{path: string, name: string, extension: string, source_label?: string, local_path?: string}>
+     */
+    private function resolveFiles(Project $project): array
+    {
+        $tender = $project->tender;
+        if ($tender) {
+            return $this->collectPredmerFiles($tender);
+        }
+
+        return $this->localUpload->listFiles($project);
+    }
+
+    /**
+     * @param  array{path: string, name: string, extension: string, local_path?: string}  $file
+     * @param  list<string>  $temps
+     */
+    private function openLocalCopy(array $file, array &$temps): string
+    {
+        if (! empty($file['local_path']) && is_file($file['local_path'])) {
+            return $file['local_path'];
+        }
+
+        $local = $this->storage->downloadToTempFile($file['path']);
+        $temps[] = $local;
+
+        return $local;
+    }
+
+    /**
+     * @param  list<string>  $temps
+     * @param  list<array{local_path?: string}>  $files
+     */
+    private function cleanupTemps(array $temps, array $files): void
+    {
+        $keep = [];
+        foreach ($files as $f) {
+            if (! empty($f['local_path'])) {
+                $keep[$f['local_path']] = true;
+            }
+        }
+        foreach ($temps as $t) {
+            if (isset($keep[$t])) {
+                continue;
+            }
+            @is_file($t) && @unlink($t);
+        }
     }
 
     /**

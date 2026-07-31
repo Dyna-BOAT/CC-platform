@@ -94,7 +94,11 @@ class PredmerDinamikaProposalService
                 if ($opisLink !== '') {
                     $update['opis_radova'] = mb_substr($opisLink, 0, 65000);
                 }
-                $napLink = trim((string) ($row['napomene'] ?? ''));
+                $napLink = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika(
+                    $row,
+                    (int) $draft->id,
+                    isset($row['pozicija_radova_id']) ? (int) $row['pozicija_radova_id'] : null
+                );
                 if ($napLink !== '') {
                     $update['napomene'] = mb_substr($napLink, 0, 65000);
                 }
@@ -135,11 +139,11 @@ class PredmerDinamikaProposalService
                 }
             }
 
-            $napomena = trim((string) ($row['napomene'] ?? ''));
-            if ($napomena === '') {
-                $napomena = PredmerAiEnrichmentSupport::buildDefaultNapomena([], $row, (int) $draft->id);
-            }
-            $napomena = mb_substr($napomena, 0, 65000);
+            $napomena = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika(
+                $row,
+                (int) $draft->id,
+                isset($row['pozicija_radova_id']) ? (int) $row['pozicija_radova_id'] : null
+            );
 
             $grupaRadovaId = $row['grupa_radova_id'] ?? null;
             $vrstaRadovaId = $row['vrsta_radova_id'] ?? null;

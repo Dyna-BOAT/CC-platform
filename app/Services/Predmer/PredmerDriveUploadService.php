@@ -57,8 +57,8 @@ class PredmerDriveUploadService
     public function upload(Project $project, array $uploadedFiles): array
     {
         $tender = $project->tender;
-        if (!$tender) {
-            throw new \RuntimeException('Projekat nema povezan tender.');
+        if (! $tender) {
+            return app(PredmerLocalUploadService::class)->upload($project, $uploadedFiles);
         }
 
         $status = $this->driveStatus($tender);

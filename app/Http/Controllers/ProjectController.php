@@ -813,7 +813,7 @@ class ProjectController extends Controller
         $hasTender = (bool) $project->tender_id;
         $hasDinamika = \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)->exists();
 
-        $canGenerateDinamika = $hasTender && $user?->hasAnyRole([
+        $canGenerateDinamika = $user?->hasAnyRole([
             'admin',
             'superadmin',
         ]);

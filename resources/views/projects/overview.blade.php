@@ -215,12 +215,17 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">⚡ Generiši dinamiku radova</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        Učitava predmer iz poslednje tenderske ponude na Drive-u, sortira pozicije i priprema datume za dinamiku.
+                        @if($project->tender_id)
+                            Učitava predmer iz poslednje tenderske ponude na Drive-u, sortira pozicije i priprema datume za dinamiku.
+                        @else
+                            Projekat nema tender — možete <strong>uploadovati Excel predmer / predračun</strong> lokalno, pa pripremiti dinamiku.
+                        @endif
                     </p>
                     <div class="d-grid gap-2">
                         <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-eye"></i> Pregled pripreme
+                            <i class="bi bi-eye"></i> Pregled pripreme / upload
                         </a>
+                        @if($project->tender_id)
                         <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}"
                               onsubmit="return confirm('Učitati predmer sa Drive-a i pokrenuti pripremu dinamike?');">
                             @csrf
@@ -228,19 +233,11 @@
                                 <i class="bi bi-lightning"></i> Učitaj predmer i pripremi
                             </button>
                         </form>
+                        @endif
                         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-link btn-sm text-muted">
                             Dinamika izvođenja →
                         </a>
                     </div>
-                </div>
-            </div>
-        </div>
-        @elseif(!$project->tender_id && auth()->user()?->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-secondary">
-                <div class="card-body">
-                    <h5 class="card-title text-muted">⚡ Generiši dinamiku radova</h5>
-                    <p class="card-text text-muted small mb-0">Projekat nema povezan tender — povežite tender da biste učitali predmer sa Drive-a.</p>
                 </div>
             </div>
         </div>

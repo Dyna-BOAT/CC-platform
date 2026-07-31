@@ -2,6 +2,8 @@
 
 namespace App\Services\Predmer;
 
+use App\Support\LocalizedNumber;
+
 class PredmerQuantityResolver
 {
     private const TOLERANCE = 0.02;
@@ -14,9 +16,9 @@ class PredmerQuantityResolver
     private function resolveRow(array $row): array
     {
         $type = (string) ($row['row_type'] ?? 'stavka');
-        $predmer = $this->float($row['kolicina_predmer'] ?? $row['kolicina'] ?? null);
-        $cena = $this->float($row['cena'] ?? null);
-        $ukupno = $this->float($row['vrednost_izlazna_ponuda'] ?? null);
+        $predmer = LocalizedNumber::parse($row['kolicina_predmer'] ?? $row['kolicina'] ?? null);
+        $cena = LocalizedNumber::parse($row['cena'] ?? null);
+        $ukupno = LocalizedNumber::parse($row['vrednost_izlazna_ponuda'] ?? null);
         $row['kolicina_predmer'] = $predmer;
         $row['kolicina'] = $predmer;
         $row['kolicina_final'] = $predmer;
@@ -26,6 +28,7 @@ class PredmerQuantityResolver
         if ($type === 'grupa') {
             $row['kolicina_status'] = 'n_a_grupa';
             $row['kolicina_final'] = null;
+
             return $row;
         }
 
@@ -40,6 +43,7 @@ class PredmerQuantityResolver
                 $row['kolicina_status'] = 'needs_ai';
                 $row['kolicina_note'] = 'Nedostaje količina';
             }
+
             return $row;
         }
 
@@ -48,16 +52,7 @@ class PredmerQuantityResolver
             $row['kolicina_status'] = 'corrected_from_total';
             $row['kolicina_note'] = "Predmer {$predmer} korigovano iz ukupno/cena ({$derived})";
         }
+
         return $row;
-    }
-
-    private function float(mixed $v): ?float
-    {
-        if ($v === null || $v === '' || ! is_numeric($v)) {
-            return null;
-        }
-        $n = (float) $v;
-
-        return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
     }
 }

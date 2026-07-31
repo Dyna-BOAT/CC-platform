@@ -311,7 +311,7 @@
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
                             @if(!empty($canSeeKategorije))
-                            <th>Kategorije</th>
+                            <th style="width: 9.5rem; max-width: 9.5rem;">Kategorije</th>
                             @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                             <th style="width: 4.5rem; max-width: 4.5rem;" class="px-1">
@@ -353,17 +353,25 @@
                                 <input type="checkbox" class="form-check-input js-mail-pick-din m-0" value="{{ $stavka->id }}" aria-label="Stavka #{{ $stavka->id }} za mail">
                             </td>
                             @if(!empty($canSeeKategorije))
-                            <td>
-                                @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])
+                            <td class="px-1 align-top" style="width: 9.5rem; max-width: 9.5rem; font-size: 11px; line-height: 1.25;">
+                                @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])
                                 @php
-                                    $kategorije = implode(' / ', array_filter([
+                                    $katLines = array_values(array_filter([
                                         $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' ' . $stavka->grupaRadova->naziv) : (!empty($stavka->grupa_radova_id) ? ('#' . $stavka->grupa_radova_id) : null),
                                         $stavka->vrstaRadova ? ($stavka->vrstaRadova->sifra . ' ' . $stavka->vrstaRadova->naziv) : (!empty($stavka->vrsta_radova_id) ? ('#' . $stavka->vrsta_radova_id) : null),
-                                        $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' ' . Str::limit($stavka->pozicijaRadova->naziv, 50)) : (!empty($stavka->pozicija_radova_id) ? ('#' . $stavka->pozicija_radova_id) : null),
+                                        $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' ' . Str::limit($stavka->pozicijaRadova->naziv, 40)) : (!empty($stavka->pozicija_radova_id) ? ('#' . $stavka->pozicija_radova_id) : null),
                                         $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' ' . $stavka->podpozicijaRadova->naziv) : (!empty($stavka->podpozicija_radova_id) ? ('#' . $stavka->podpozicija_radova_id) : null),
                                     ]));
                                 @endphp
-                                {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
+                                @if($katLines !== [])
+                                    <div class="d-flex flex-column gap-0" title="{{ e(implode(' / ', $katLines)) }}">
+                                        @foreach($katLines as $katLine)
+                                            <div class="text-break">{{ $katLine }}</div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
                             </td>
                             @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
@@ -416,8 +424,35 @@
                                 </button>
                             </td>
                             <td>
-                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
-                                {{ Str::limit($stavka->napomene, 40) ?: '-' }}
+                                @php
+                                    $napFull = trim((string) ($stavka->napomene ?? ''));
+                                    $napShort = $napFull !== '' ? \Illuminate\Support\Str::limit($napFull, 40) : '—';
+                                    $oznakaPoz = trim((string) ($stavka->pozicija_predmera ?? $stavka->sifra ?? ''));
+                                    $pozicijaMapirana = ! empty($stavka->pozicija_radova_id);
+                                    $jmNap = trim((string) ($stavka->jedinica_mere ?? ''));
+                                    $kolNap = ($stavka->kolicina !== null && $stavka->kolicina !== '')
+                                        ? rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',')
+                                        : '—';
+                                @endphp
+                                @if($napFull !== '' || ($oznakaPoz !== '' && ! $pozicijaMapirana))
+                                    <button type="button"
+                                            class="btn btn-link btn-sm p-0 text-start text-decoration-underline js-dinamika-napomene-popover"
+                                            style="white-space: normal; max-width: 220px;"
+                                            data-napomene="{{ e($napFull !== '' ? $napFull : '—') }}"
+                                            data-oznaka="{{ e($oznakaPoz !== '' ? $oznakaPoz : '—') }}"
+                                            data-pozicija-mapirana="{{ $pozicijaMapirana ? '1' : '0' }}"
+                                            data-jm="{{ e($jmNap !== '' ? $jmNap : '—') }}"
+                                            data-kolicina="{{ e($kolNap) }}">
+                                        {{ $napShort }}
+                                    </button>
+                                    @if($oznakaPoz !== '' && ! $pozicijaMapirana)
+                                        <div class="small text-warning mt-1" title="Oznaka iz predmera — kategorija pozicije nije mapirana">
+                                            Oznaka: {{ $oznakaPoz }}
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="text-muted">—</span>
+                                @endif
                             </td>
                             <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj)->format('d.m.Y') : '-' }}</td>
@@ -1339,6 +1374,31 @@
                             + '<div><strong>Početak IR:</strong> ' + escapeHtml(el.getAttribute('data-pocetak-ir')) + '</div>'
                             + '<div><strong>Kraj IR:</strong> ' + escapeHtml(el.getAttribute('data-kraj-ir')) + '</div>'
                             + '</div>';
+                    },
+                });
+            });
+
+            document.querySelectorAll('.js-dinamika-napomene-popover').forEach(function (el) {
+                new bootstrap.Popover(el, {
+                    container: 'body',
+                    trigger: 'focus',
+                    placement: 'auto',
+                    html: true,
+                    sanitize: false,
+                    title: 'Napomena / izvor predmera',
+                    content: function () {
+                        var mapirana = el.getAttribute('data-pozicija-mapirana') === '1';
+                        var oznaka = el.getAttribute('data-oznaka') || '—';
+                        var html = '<div class="small text-start">'
+                            + '<div class="mb-2"><strong>Napomena:</strong><br>' + escapeHtml(el.getAttribute('data-napomene')).replace(/\n/g, '<br>') + '</div>'
+                            + '<div><strong>JM:</strong> ' + escapeHtml(el.getAttribute('data-jm')) + '</div>'
+                            + '<div class="mb-1"><strong>Količina:</strong> ' + escapeHtml(el.getAttribute('data-kolicina')) + '</div>'
+                            + '<div><strong>Oznaka pozicije:</strong> ' + escapeHtml(oznaka);
+                        if (!mapirana && oznaka && oznaka !== '—') {
+                            html += ' <span class="text-warning">(nije mapirana u kategoriju)</span>';
+                        }
+                        html += '</div></div>';
+                        return html;
                     },
                 });
             });

@@ -7,6 +7,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Support\LocalizedNumber;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
@@ -380,28 +381,15 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             }
         }
 
-        // Normalize price input (accept localized format like "2.275.596,78")
+        // Normalize price input (US 8,680.00 / EU 8.680,00 → float)
         $price = $row['cena'] ?? null;
         if (is_string($price)) {
-            $price = trim($price);
-            $price = str_replace(["\xc2\xa0", ' '], '', $price);
-            $price = str_replace('.', '', $price);
-            $price = str_replace(',', '.', $price);
-            $price = preg_replace('/[^0-9.\-]/', '', $price);
-            $price = $price === '' ? null : (float)$price;
+            $price = LocalizedNumber::parse($price);
         }
 
         // Try to read an "izlazna ponuda" price from common header names
         $rawIzlazna = $getCell($row, ['vrednost_izlazna_ponuda', 'izlazna_ponuda', 'vrednost_ponude', 'ponuda', 'izlazna', 'vrednost_izlazne_ponude']);
-        $izlaznaPrice = $rawIzlazna ?? null;
-        if (is_string($izlaznaPrice)) {
-            $izlaznaPrice = trim($izlaznaPrice);
-            $izlaznaPrice = str_replace(["\xc2\xa0", ' '], '', $izlaznaPrice);
-            $izlaznaPrice = str_replace('.', '', $izlaznaPrice);
-            $izlaznaPrice = str_replace(',', '.', $izlaznaPrice);
-            $izlaznaPrice = preg_replace('/[^0-9.\-]/', '', $izlaznaPrice);
-            $izlaznaPrice = $izlaznaPrice === '' ? null : (float)$izlaznaPrice;
-        }
+        $izlaznaPrice = is_string($rawIzlazna) ? LocalizedNumber::parse($rawIzlazna) : $rawIzlazna;
 
         // NOVO PRAVILO: import dinamike NE kreira niti uparuje PlanUgovaranja automatski.
         // Plan se popunjava/upa​​ruje kasnije ručno (Plan podugovaranja po fazama).
@@ -477,7 +465,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         }
 
         $rawKolicina = $getCell($row, ['kolicina', 'količina', 'kol', 'quantity']);
-        $kolicina = $rawKolicina !== null ? $rawKolicina : null;
+        $kolicina = is_string($rawKolicina)
+            ? LocalizedNumber::parse($rawKolicina)
+            : ($rawKolicina !== null ? LocalizedNumber::parse($rawKolicina) ?? $rawKolicina : null);
 
         $jedinica_mere = $getCell($row, ['jedinica_mere', 'jedinica mere', 'jm', 'unit', 'j. mere']);
         $jedinica_mere = $jedinica_mere !== null ? trim((string)$jedinica_mere) : null;

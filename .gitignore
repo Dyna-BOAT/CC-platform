@@ -50,3 +50,6 @@ public/js/web-ifc*.worker.js
 
 # Windows Zone.Identifier
 *:Zone.Identifier
+
+# Lokalni predmer upload (projekti bez tendera)
+/storage/app/predmer_local

@@ -15,6 +15,7 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Support\LocalizedNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +36,26 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         return $hasColumn;
+    }
+
+    /**
+     * @param  list<string>  $fields
+     */
+    private function normalizeLocalizedNumericInputs(Request $request, array $fields): void
+    {
+        $merge = [];
+        foreach ($fields as $field) {
+            if (! $request->filled($field)) {
+                continue;
+            }
+            $parsed = LocalizedNumber::parse($request->input($field));
+            if ($parsed !== null) {
+                $merge[$field] = $parsed;
+            }
+        }
+        if ($merge !== []) {
+            $request->merge($merge);
+        }
     }
 
     /**
@@ -364,40 +385,10 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         // Normalize localized numeric inputs before validation
-        if ($request->filled('planirana_vrednost_radova')) {
-            $v = $request->input('planirana_vrednost_radova');
-            if (is_string($v)) {
-                $v = trim($v);
-                $v = str_replace(["\xc2\xa0", ' '], '', $v);
-                $v = str_replace('.', '', $v);
-                $v = str_replace(',', '.', $v);
-            }
-            $request->merge(['planirana_vrednost_radova' => $v]);
-        }
-
-        // Normalize kolicina
-        if ($request->filled('kolicina')) {
-            $k = $request->input('kolicina');
-            if (is_string($k)) {
-                $k = trim($k);
-                $k = str_replace(["\xc2\xa0", ' '], '', $k);
-                $k = str_replace('.', '', $k);
-                $k = str_replace(',', '.', $k);
-            }
-            $request->merge(['kolicina' => $k]);
-        }
-
-        // Normalize kolicina
-        if ($request->filled('kolicina')) {
-            $k = $request->input('kolicina');
-            if (is_string($k)) {
-                $k = trim($k);
-                $k = str_replace(["\xc2\xa0", ' '], '', $k);
-                $k = str_replace('.', '', $k);
-                $k = str_replace(',', '.', $k);
-            }
-            $request->merge(['kolicina' => $k]);
-        }
+        $this->normalizeLocalizedNumericInputs($request, [
+            'planirana_vrednost_radova',
+            'kolicina',
+        ]);
 
         $request->validate(array_merge([
             'sifra_ugovaranja' => 'nullable|string|max:255',
@@ -507,16 +498,10 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         // Normalize localized numeric inputs before validation
-        if ($request->filled('planirana_vrednost_radova')) {
-            $v = $request->input('planirana_vrednost_radova');
-            if (is_string($v)) {
-                $v = trim($v);
-                $v = str_replace(["\xc2\xa0", ' '], '', $v);
-                $v = str_replace('.', '', $v);
-                $v = str_replace(',', '.', $v);
-            }
-            $request->merge(['planirana_vrednost_radova' => $v]);
-        }
+        $this->normalizeLocalizedNumericInputs($request, [
+            'planirana_vrednost_radova',
+            'kolicina',
+        ]);
 
         $request->validate(array_merge([
             'sifra_ugovaranja' => 'nullable|string|max:255',

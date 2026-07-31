@@ -11,25 +11,25 @@ use App\Models\Project;
 use App\Jobs\EnrichPredmerDraftJob;
 use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerDriveUploadService;
+use App\Services\Predmer\PredmerLocalUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class PredmerAiPrepareController extends Controller
 {
-    public function show(Project $project, PredmerDriveUploadService $driveUpload, PredmerPrepareForAiService $service)
+    public function show(Project $project, PredmerDriveUploadService $driveUpload, PredmerPrepareForAiService $service, PredmerLocalUploadService $localUpload)
     {
         abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender
             ? $driveUpload->driveStatus($project->tender)
-            : null;
-        $sheetCatalog = $project->tender
-            ? $service->discoverSheets($project)
-            : ['entries' => [], 'grouped_by_sheet' => []];
+            : $localUpload->status($project);
+        $sheetCatalog = $service->discoverSheets($project);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $documentType = 'predmer';
         $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id, $documentType);
+        $isLocalPredmerSource = ! (bool) $project->tender;
 
         return view('dinamika.predmer-prepare', compact(
             'project',
@@ -37,7 +37,8 @@ class PredmerAiPrepareController extends Controller
             'sheetCatalog',
             'grupeRadova',
             'latestDraft',
-            'documentType'
+            'documentType',
+            'isLocalPredmerSource'
         ));
     }
 
@@ -56,16 +57,25 @@ class PredmerAiPrepareController extends Controller
         }
 
         $names = implode(', ', $result['names']);
+        $isLocal = ($result['source'] ?? '') === 'local';
 
         return redirect()
             ->route('dinamika.predmer-prepare', $project)
-            ->with('success', sprintf(
-                'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
-                $result['uploaded'],
-                $result['folder_path'],
-                $result['verzija_br'],
-                $names
-            ));
+            ->with('success', $isLocal
+                ? sprintf(
+                    'Uploadovano %d fajl(ova) lokalno (%s): %s. Izaberite sheet-ove i učitajte predmer/predračun.',
+                    $result['uploaded'],
+                    $result['folder_path'],
+                    $names
+                )
+                : sprintf(
+                    'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
+                    $result['uploaded'],
+                    $result['folder_path'],
+                    $result['verzija_br'],
+                    $names
+                )
+            );
     }
 
     public function storeGrupa(Request $request, Project $project)

@@ -31,22 +31,35 @@
         </div>
     @endif
 
-    @if(!$project->tender)
-        <div class="alert alert-warning">Projekat nema povezan tender — povežite tender pre uploada predmera.</div>
-    @else
-        @php
-            $folderPath = $driveStatus['folder_path'] ?? '';
-            $driveFiles = $driveStatus['files'] ?? [];
-            $hasPredmerOnDrive = count($driveFiles) > 0;
-            $scanSources = $driveStatus['scan_sources'] ?? [];
-            $prihvacenaVerzija = $driveStatus['prihvacena_ponuda_verzija'] ?? null;
-        @endphp
+    @php
+        $isLocalPredmerSource = $isLocalPredmerSource ?? ! (bool) $project->tender;
+        $folderPath = $driveStatus['folder_path'] ?? '';
+        $driveFiles = $driveStatus['files'] ?? [];
+        $hasPredmerFiles = count($driveFiles) > 0;
+        $scanSources = $driveStatus['scan_sources'] ?? [];
+        $prihvacenaVerzija = $driveStatus['prihvacena_ponuda_verzija'] ?? null;
+    @endphp
 
-        <div class="card mb-4 {{ $hasPredmerOnDrive ? 'border-success' : 'border-warning' }}">
-            <div class="card-header {{ $hasPredmerOnDrive ? 'bg-success bg-opacity-10' : 'bg-warning bg-opacity-10' }}">
-                <strong>Predmer na Google Drive-u</strong>
-            </div>
-            <div class="card-body">
+    <div class="card mb-4 {{ $hasPredmerFiles ? 'border-success' : 'border-warning' }}">
+        <div class="card-header {{ $hasPredmerFiles ? 'bg-success bg-opacity-10' : 'bg-warning bg-opacity-10' }}">
+            <strong>
+                @if($isLocalPredmerSource)
+                    Predmer / predračun — lokalni upload
+                @else
+                    Predmer na Google Drive-u
+                @endif
+            </strong>
+        </div>
+        <div class="card-body">
+            @if($isLocalPredmerSource)
+                <div class="alert alert-info small mb-3 py-2">
+                    Projekat nema povezan tender. Uploadujte Excel predmer ili predračun ovde — fajlovi se čuvaju lokalno na serveru.
+                    Kasnije možete povezati tender i koristiti Drive.
+                </div>
+                <p class="small mb-2">
+                    Folder: <code>{{ $folderPath ?: 'predmer_local/'.$project->id }}</code>
+                </p>
+            @else
                 <p class="small mb-2">
                     Učitava se iz <strong>tenderske dokumentacije</strong> i
                     @if($prihvacenaVerzija)
@@ -72,61 +85,76 @@
                         @endif
                     </p>
                 @endif
-                @if(!empty($driveStatus['error']) && !$hasPredmerOnDrive)
-                    <p class="small text-danger mb-2">{{ $driveStatus['error'] }}</p>
-                @endif
+            @endif
 
-                @if($hasPredmerOnDrive)
-                    <ul class="small mb-3">
-                        @foreach($driveFiles as $f)
-                            <li>
-                                @if(!empty($f['source_label']))
-                                    <span class="text-muted">[{{ $f['source_label'] }}]</span>
-                                @endif
-                                {{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span>
-                            </li>
-                        @endforeach
-                    </ul>
+            @if(!empty($driveStatus['error']) && !$hasPredmerFiles)
+                <p class="small text-danger mb-2">{{ $driveStatus['error'] }}</p>
+            @endif
+
+            @if($hasPredmerFiles)
+                <ul class="small mb-3">
+                    @foreach($driveFiles as $f)
+                        <li>
+                            @if(!empty($f['source_label']))
+                                <span class="text-muted">[{{ $f['source_label'] }}]</span>
+                            @endif
+                            {{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @elseif($isLocalPredmerSource)
+                <p class="mb-3">Još nema uploadovanog Excel/ZIP fajla. Uploadujte predmer ili predračun ispod.</p>
+            @else
+                <p class="mb-3">Nema Excel/ZIP predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
+            @endif
+
+            <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
+                @csrf
+                <label class="form-label small fw-semibold">Upload predmera / predračuna (Excel ili ZIP)</label>
+                <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip">
+                @if($isLocalPredmerSource)
+                    <div class="form-text mb-2">Fajlovi se čuvaju lokalno u <code>{{ $folderPath }}</code>.</div>
+                    <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
+                        <i class="bi bi-upload"></i> Upload Excel / ZIP
+                    </button>
                 @else
-                    <p class="mb-3">Nema Excel/ZIP predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
-                @endif
-
-                <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
-                    @csrf
-                    <label class="form-label small fw-semibold">Upload predmera (Excel ili ZIP)</label>
-                    <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip">
                     <div class="form-text mb-2">Fajlovi idu u <code>{{ $folderPath }}</code> (poslednja verzija ponude, bez kreiranja nove verzije ako folder već postoji).</div>
                     <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
                         <i class="bi bi-cloud-upload"></i> Upload na Drive
                     </button>
-                </form>
-            </div>
+                @endif
+            </form>
         </div>
-    @endif
+    </div>
 
-    @if($project->tender)
-        @php
-            $sheetEntries = $sheetCatalog['entries'] ?? [];
-            $groupedSheets = $sheetCatalog['grouped_by_sheet'] ?? [];
-            $oldSheetGrupa = (array) old('sheet_grupa_b64', []);
-        @endphp
-        <div class="card mb-4 border-primary">
-            <div class="card-header bg-primary bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <strong>Izbor grupa radova (Excel sheet-ovi)</strong>
-                <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#predmerNovaGrupaModal">
-                    <i class="bi bi-plus-lg"></i> Nova grupa radova
-                </button>
-            </div>
-            <div class="card-body">
-                <p class="small text-muted mb-3">
-                    Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
-                    (predlog je automatski ako se ime sheet-a poklapa), ili koristite <strong>naprednu pretragu</strong>
-                    po šifri/nazivu. Ako grupa ne postoji, u rezultatima pretrage možete je <strong>odmah napraviti</strong>
-                    (šifra + naziv). Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
+    @php
+        $sheetEntries = $sheetCatalog['entries'] ?? [];
+        $groupedSheets = $sheetCatalog['grouped_by_sheet'] ?? [];
+        $oldSheetGrupa = (array) old('sheet_grupa_b64', []);
+    @endphp
+    <div class="card mb-4 border-primary">
+        <div class="card-header bg-primary bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <strong>Izbor grupa radova (Excel sheet-ovi)</strong>
+            <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#predmerNovaGrupaModal">
+                <i class="bi bi-plus-lg"></i> Nova grupa radova
+            </button>
+        </div>
+        <div class="card-body">
+            <p class="small text-muted mb-3">
+                Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
+                (predlog je automatski ako se ime sheet-a poklapa), ili koristite <strong>naprednu pretragu</strong>
+                po šifri/nazivu. Ako grupa ne postoji, u rezultatima pretrage možete je <strong>odmah napraviti</strong>
+                (šifra + naziv). Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
+            </p>
+            @if($sheetEntries === [])
+                <p class="small text-warning mb-0">
+                    @if($isLocalPredmerSource)
+                        Nema pronađenih sheet-ova. Uploadujte Excel/ZIP iznad, pa osvežite stranicu.
+                    @else
+                        Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.
+                    @endif
                 </p>
-                @if($sheetEntries === [])
-                    <p class="small text-warning mb-0">Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.</p>
-                @else
+            @else
                     <div class="d-flex flex-wrap gap-2 mb-3">
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-all">Označi sve</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-none">Poništi sve</button>
@@ -195,7 +223,6 @@
                 @endif
             </div>
         </div>
-    @endif
 
     <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4" id="predmer-run-form">
         @csrf
@@ -234,7 +261,7 @@
                 AI radi u pozadini nakon učitavanja (draft stranica se sama osvežava). Za sinhroni AI na malom predmeru postavite <code>PREDMER_AI_SYNC_MAX_STAVKE</code> u .env.
             </div>
         </div>
-        <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
+        <button type="submit" class="btn btn-primary" @disabled(!$hasPredmerFiles && $sheetEntries === [])>
             Učitaj izabrane grupe predmera
         </button>
         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-secondary">Nazad</a>
@@ -365,13 +392,14 @@
             <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — kako radi Priprema predmera (korak po korak)</strong></h6>
             <ol class="small mb-2 ps-3">
                 <li>
-                    <strong>Preduslov:</strong> projekat mora imati povezan <em>tender</em>.
-                    Stranica je dostupna samo admin / superadmin.
+                    <strong>Preduslov:</strong> stranica je dostupna samo admin / superadmin.
+                    Tender <em>nije obavezan</em> — bez tendera upload ide lokalno na server.
                 </li>
                 <li>
-                    <strong>Izvor Excel-a:</strong> sistem skenira tendersku dokumentaciju i
-                    <em>prihvaćenu</em> (ili poslednju) ponudu na Drive-u.
-                    Ako nema fajla → upload Excel/ZIP ovde (ide u folder ponude, bez nove verzije ako folder postoji).
+                    <strong>Izvor Excel-a:</strong>
+                    sa tenderom — skenira tendersku dokumentaciju i <em>prihvaćenu</em> (ili poslednju) ponudu na Drive-u;
+                    bez tendera — lokalni folder <code>storage/app/predmer_local/{project_id}</code>.
+                    Ako nema fajla → upload Excel/ZIP ovde.
                 </li>
                 <li>
                     <strong>Izbor sheet-ova:</strong> označi sheet-ove koje učitavaš.

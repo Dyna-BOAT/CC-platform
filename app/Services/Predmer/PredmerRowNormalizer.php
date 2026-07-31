@@ -2,6 +2,7 @@
 
 namespace App\Services\Predmer;
 
+use App\Support\LocalizedNumber;
 use App\Support\PredmerSifra;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -251,27 +252,7 @@ class PredmerRowNormalizer
 
     private function num(mixed $v): ?float
     {
-        if ($v === null || $v === '') {
-            return null;
-        }
-        if (is_numeric($v)) {
-            $n = (float) $v;
-
-            return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
-        }
-        $s = str_replace([' ', "\xc2\xa0"], '', (string) $v);
-        if (str_contains($s, ',') && str_contains($s, '.')) {
-            $s = strrpos($s, ',') > strrpos($s, '.') ? str_replace('.', '', str_replace(',', '.', $s)) : str_replace(',', '', $s);
-        } else {
-            $s = str_replace(',', '.', $s);
-        }
-        $s = preg_replace('/[^0-9.\-]/', '', $s);
-        if ($s === '' || ! is_numeric($s)) {
-            return null;
-        }
-        $n = (float) $s;
-
-        return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
+        return LocalizedNumber::parse($v);
     }
 
     private function date(mixed $v): ?string
