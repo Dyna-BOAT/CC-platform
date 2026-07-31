@@ -19,6 +19,8 @@ class DinamikaIzvodjenja extends Model
         'sifra_ugovaranja',
         'wbs_kod',
         'pozicija_predmera',
+        'predmer_source_sheet',
+        'predmer_prepare_draft_id',
         'plan_ugovaranja_id',
         'nadlezni_dinamika_id',
         'copied_from_id',

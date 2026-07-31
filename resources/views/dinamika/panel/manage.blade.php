@@ -419,37 +419,43 @@
                                         data-jm="{{ e($stavka->jedinica_mere ?: '—') }}"
                                         data-kolicina="{{ e($kolicinaFmt) }}"
                                         data-pocetak-ir="{{ e($pocetakIrFmt) }}"
-                                        data-kraj-ir="{{ e($krajIrFmt) }}">
+                                        data-kraj-ir="{{ e($krajIrFmt) }}"
+                                        data-sheet="{{ e(trim((string) ($stavka->predmer_source_sheet ?? '')) ?: '—') }}"
+                                        data-oznaka="{{ e(trim((string) ($stavka->pozicija_predmera ?? $stavka->sifra ?? '')) ?: '—') }}"
+                                        data-draft="{{ e(!empty($stavka->predmer_prepare_draft_id) ? ('#'.$stavka->predmer_prepare_draft_id) : '—') }}"
+                                        data-pozicija-mapirana="{{ !empty($stavka->pozicija_radova_id) ? '1' : '0' }}">
                                     {{ $opisShort }}
                                 </button>
+                                @php
+                                    $oznakaUnder = trim((string) ($stavka->pozicija_predmera ?? $stavka->sifra ?? ''));
+                                    $sheetUnder = trim((string) ($stavka->predmer_source_sheet ?? ''));
+                                @endphp
+                                @if($sheetUnder !== '' || ($oznakaUnder !== '' && empty($stavka->pozicija_radova_id)))
+                                    <div class="small text-muted mt-1" style="font-size: 11px; max-width: 280px;">
+                                        @if($sheetUnder !== '')
+                                            <span title="Sheet iz predmera">{{ \Illuminate\Support\Str::limit($sheetUnder, 28) }}</span>
+                                        @endif
+                                        @if($oznakaUnder !== '' && empty($stavka->pozicija_radova_id))
+                                            @if($sheetUnder !== '') · @endif
+                                            <span class="text-warning" title="Oznaka pozicije nije mapirana u kategoriju">oznaka {{ $oznakaUnder }}</span>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td>
                                 @php
                                     $napFull = trim((string) ($stavka->napomene ?? ''));
                                     $napShort = $napFull !== '' ? \Illuminate\Support\Str::limit($napFull, 40) : '—';
-                                    $oznakaPoz = trim((string) ($stavka->pozicija_predmera ?? $stavka->sifra ?? ''));
-                                    $pozicijaMapirana = ! empty($stavka->pozicija_radova_id);
-                                    $jmNap = trim((string) ($stavka->jedinica_mere ?? ''));
-                                    $kolNap = ($stavka->kolicina !== null && $stavka->kolicina !== '')
-                                        ? rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',')
-                                        : '—';
+                                    $lokacijaNap = trim((string) ($stavka->lokacija_na_objektu_opis ?? ''));
                                 @endphp
-                                @if($napFull !== '' || ($oznakaPoz !== '' && ! $pozicijaMapirana))
+                                @if($napFull !== '' || $lokacijaNap !== '')
                                     <button type="button"
                                             class="btn btn-link btn-sm p-0 text-start text-decoration-underline js-dinamika-napomene-popover"
                                             style="white-space: normal; max-width: 220px;"
                                             data-napomene="{{ e($napFull !== '' ? $napFull : '—') }}"
-                                            data-oznaka="{{ e($oznakaPoz !== '' ? $oznakaPoz : '—') }}"
-                                            data-pozicija-mapirana="{{ $pozicijaMapirana ? '1' : '0' }}"
-                                            data-jm="{{ e($jmNap !== '' ? $jmNap : '—') }}"
-                                            data-kolicina="{{ e($kolNap) }}">
+                                            data-lokacija="{{ e($lokacijaNap !== '' ? $lokacijaNap : '—') }}">
                                         {{ $napShort }}
                                     </button>
-                                    @if($oznakaPoz !== '' && ! $pozicijaMapirana)
-                                        <div class="small text-warning mt-1" title="Oznaka iz predmera — kategorija pozicije nije mapirana">
-                                            Oznaka: {{ $oznakaPoz }}
-                                        </div>
-                                    @endif
                                 @else
                                     <span class="text-muted">—</span>
                                 @endif
@@ -1367,13 +1373,23 @@
                     sanitize: false,
                     title: 'Detalji aktivnosti',
                     content: function () {
-                        return '<div class="small text-start">'
+                        var mapirana = el.getAttribute('data-pozicija-mapirana') === '1';
+                        var oznaka = el.getAttribute('data-oznaka') || '—';
+                        var html = '<div class="small text-start">'
                             + '<div class="mb-1"><strong>Opis:</strong> ' + escapeHtml(el.getAttribute('data-opis')) + '</div>'
                             + '<div><strong>JM:</strong> ' + escapeHtml(el.getAttribute('data-jm')) + '</div>'
                             + '<div><strong>Količina:</strong> ' + escapeHtml(el.getAttribute('data-kolicina')) + '</div>'
                             + '<div><strong>Početak IR:</strong> ' + escapeHtml(el.getAttribute('data-pocetak-ir')) + '</div>'
-                            + '<div><strong>Kraj IR:</strong> ' + escapeHtml(el.getAttribute('data-kraj-ir')) + '</div>'
-                            + '</div>';
+                            + '<div class="mb-2"><strong>Kraj IR:</strong> ' + escapeHtml(el.getAttribute('data-kraj-ir')) + '</div>'
+                            + '<div class="border-top pt-2 mt-1"><strong>Izvor predmera</strong></div>'
+                            + '<div>Draft: ' + escapeHtml(el.getAttribute('data-draft')) + '</div>'
+                            + '<div>Sheet: ' + escapeHtml(el.getAttribute('data-sheet')) + '</div>'
+                            + '<div>Oznaka: ' + escapeHtml(oznaka);
+                        if (!mapirana && oznaka && oznaka !== '—') {
+                            html += ' <span class="text-warning">(nije mapirana u kategoriju)</span>';
+                        }
+                        html += '</div></div>';
+                        return html;
                     },
                 });
             });
@@ -1385,20 +1401,12 @@
                     placement: 'auto',
                     html: true,
                     sanitize: false,
-                    title: 'Napomena / izvor predmera',
+                    title: 'Napomena (faza) / lokacija',
                     content: function () {
-                        var mapirana = el.getAttribute('data-pozicija-mapirana') === '1';
-                        var oznaka = el.getAttribute('data-oznaka') || '—';
-                        var html = '<div class="small text-start">'
-                            + '<div class="mb-2"><strong>Napomena:</strong><br>' + escapeHtml(el.getAttribute('data-napomene')).replace(/\n/g, '<br>') + '</div>'
-                            + '<div><strong>JM:</strong> ' + escapeHtml(el.getAttribute('data-jm')) + '</div>'
-                            + '<div class="mb-1"><strong>Količina:</strong> ' + escapeHtml(el.getAttribute('data-kolicina')) + '</div>'
-                            + '<div><strong>Oznaka pozicije:</strong> ' + escapeHtml(oznaka);
-                        if (!mapirana && oznaka && oznaka !== '—') {
-                            html += ' <span class="text-warning">(nije mapirana u kategoriju)</span>';
-                        }
-                        html += '</div></div>';
-                        return html;
+                        return '<div class="small text-start">'
+                            + '<div class="mb-2"><strong>Napomena / faza:</strong><br>' + escapeHtml(el.getAttribute('data-napomene')).replace(/\n/g, '<br>') + '</div>'
+                            + '<div><strong>Lokacija na objektu:</strong><br>' + escapeHtml(el.getAttribute('data-lokacija')).replace(/\n/g, '<br>') + '</div>'
+                            + '</div>';
                     },
                 });
             });

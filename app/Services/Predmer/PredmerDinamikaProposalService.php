@@ -63,6 +63,8 @@ class PredmerDinamikaProposalService
         $now = now();
         $hasTip = Schema::hasColumn('dinamika_izvodjenjas', 'tip_angazovanja');
         $hasWbs = Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod');
+        $hasSourceSheet = Schema::hasColumn('dinamika_izvodjenjas', 'predmer_source_sheet');
+        $hasDraftId = Schema::hasColumn('dinamika_izvodjenjas', 'predmer_prepare_draft_id');
 
         $created = 0;
         $linked = 0;
@@ -94,13 +96,16 @@ class PredmerDinamikaProposalService
                 if ($opisLink !== '') {
                     $update['opis_radova'] = mb_substr($opisLink, 0, 65000);
                 }
-                $napLink = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika(
-                    $row,
-                    (int) $draft->id,
-                    isset($row['pozicija_radova_id']) ? (int) $row['pozicija_radova_id'] : null
-                );
-                if ($napLink !== '') {
-                    $update['napomene'] = mb_substr($napLink, 0, 65000);
+                $napLink = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika($row);
+                if ($napLink !== null) {
+                    $update['napomene'] = $napLink;
+                }
+                $sheet = trim((string) ($row['source_sheet'] ?? ''));
+                if ($hasSourceSheet && $sheet !== '') {
+                    $update['predmer_source_sheet'] = mb_substr($sheet, 0, 191);
+                }
+                if ($hasDraftId) {
+                    $update['predmer_prepare_draft_id'] = (int) $draft->id;
                 }
                 foreach (['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'] as $catKey) {
                     if (! empty($row[$catKey])) {
@@ -139,16 +144,13 @@ class PredmerDinamikaProposalService
                 }
             }
 
-            $napomena = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika(
-                $row,
-                (int) $draft->id,
-                isset($row['pozicija_radova_id']) ? (int) $row['pozicija_radova_id'] : null
-            );
+            $napomena = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika($row);
 
             $grupaRadovaId = $row['grupa_radova_id'] ?? null;
             $vrstaRadovaId = $row['vrsta_radova_id'] ?? null;
             $pozicijaRadovaId = $row['pozicija_radova_id'] ?? null;
             $podpozicijaRadovaId = $row['podpozicija_radova_id'] ?? null;
+            $sheet = trim((string) ($row['source_sheet'] ?? ''));
 
             $base = [
                 'project_id' => $project->id,
@@ -183,6 +185,12 @@ class PredmerDinamikaProposalService
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+            if ($hasSourceSheet && $sheet !== '') {
+                $base['predmer_source_sheet'] = mb_substr($sheet, 0, 191);
+            }
+            if ($hasDraftId) {
+                $base['predmer_prepare_draft_id'] = (int) $draft->id;
+            }
             if ($hasTip) {
                 $base['tip_angazovanja'] = $row['tip_angazovanja'] ?? 'radimaterijal';
             }

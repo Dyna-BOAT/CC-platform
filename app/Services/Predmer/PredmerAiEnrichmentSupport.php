@@ -39,39 +39,58 @@ class PredmerAiEnrichmentSupport
     }
 
     /**
-     * @param  array<string, mixed>  $payload
+     * Napomena = faza (+ AI dodatak). NE sadrži izvor predmera (sheet/oznaka).
+     *
      * @param  array<string, mixed>  $row
      */
-    public static function buildDefaultNapomena(array $payload, array $row, int $draftId = 0): string
+    public static function resolveNapomenaForDinamika(array $row): ?string
     {
-        $jm = trim((string) ($row['jedinica_mere'] ?? ''));
-        $kolRaw = $row['kolicina_final'] ?? $row['kolicina'] ?? null;
-        $kolicina = is_numeric($kolRaw) ? (float) $kolRaw : null;
-        $oznaka = self::oznakaPozicije($row);
-
-        $parts = [
-            $draftId > 0 ? 'Predmer draft #'.$draftId : 'Predmer',
-        ];
-        $sheet = trim((string) ($row['source_sheet'] ?? ''));
-        if ($sheet !== '') {
-            $parts[] = 'sheet '.$sheet;
-        }
-        if ($oznaka !== '') {
-            $parts[] = 'oznaka '.$oznaka;
-        }
-        if ($jm !== '') {
-            $parts[] = 'JM '.$jm;
-        }
-        if ($kolicina !== null) {
-            $parts[] = 'kol '.$kolicina;
+        $napomena = trim((string) ($row['napomene'] ?? ''));
+        if ($napomena === '') {
+            $faza = trim((string) ($row['faza_podugovaranja'] ?? ''));
+            $napomena = $faza;
         }
 
-        return mb_substr(implode(' / ', $parts), 0, 65000);
+        if ($napomena === '') {
+            return null;
+        }
+
+        // Ne proširuj starim "Predmer draft #…" formatom u napomenu.
+        if (str_starts_with($napomena, 'Predmer draft #') || str_starts_with($napomena, 'Predmer /')) {
+            return null;
+        }
+
+        return mb_substr($napomena, 0, 65000);
     }
 
     /**
-     * Oznaka iz predmera (šifra / r.br. pozicije) — korisno kad kategorija pozicije nije mapirana.
+     * Ljudski čitljiv izvor za UI (nije polje napomene).
      *
+     * @param  array<string, mixed>  $row
+     */
+    public static function buildIzvorLabel(array $row, int $draftId = 0): string
+    {
+        $parts = [];
+        if ($draftId > 0) {
+            $parts[] = 'Predmer draft #'.$draftId;
+        }
+        $sheet = trim((string) ($row['source_sheet'] ?? $row['predmer_source_sheet'] ?? ''));
+        if ($sheet !== '') {
+            $parts[] = 'sheet '.$sheet;
+        }
+        $oznaka = self::oznakaPozicije($row);
+        if ($oznaka !== '') {
+            $parts[] = 'oznaka '.$oznaka;
+        }
+        $jm = trim((string) ($row['jedinica_mere'] ?? ''));
+        if ($jm !== '') {
+            $parts[] = 'JM '.$jm;
+        }
+
+        return implode(' / ', $parts);
+    }
+
+    /**
      * @param  array<string, mixed>  $row
      */
     public static function oznakaPozicije(array $row): string
@@ -87,27 +106,12 @@ class PredmerAiEnrichmentSupport
     }
 
     /**
-     * Spoji AI napomenu (faza…) sa podrazumevanim izvorom; dodaj oznaku ako pozicija nije mapirana.
-     *
+     * @deprecated Use buildIzvorLabel / resolveNapomenaForDinamika
+     * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $row
      */
-    public static function resolveNapomenaForDinamika(array $row, int $draftId, ?int $pozicijaRadovaId = null): string
+    public static function buildDefaultNapomena(array $payload, array $row, int $draftId = 0): string
     {
-        $default = self::buildDefaultNapomena([], $row, $draftId);
-        $napomena = trim((string) ($row['napomene'] ?? ''));
-
-        if ($napomena === '') {
-            $napomena = $default;
-        } elseif (! str_contains($napomena, 'Predmer draft #') && ! str_contains($napomena, 'Predmer /')) {
-            $napomena = $default.' | '.$napomena;
-        }
-
-        $oznaka = self::oznakaPozicije($row);
-        $pozicijaMapped = $pozicijaRadovaId !== null && $pozicijaRadovaId > 0;
-        if ($oznaka !== '' && ! $pozicijaMapped && ! str_contains($napomena, 'oznaka '.$oznaka)) {
-            $napomena .= ' / oznaka '.$oznaka.' (nije mapirana)';
-        }
-
-        return mb_substr($napomena, 0, 65000);
+        return self::buildIzvorLabel($row, $draftId);
     }
 }

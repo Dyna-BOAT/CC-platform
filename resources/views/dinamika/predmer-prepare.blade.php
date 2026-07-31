@@ -53,11 +53,24 @@
         <div class="card-body">
             @if($isLocalPredmerSource)
                 <div class="alert alert-info small mb-3 py-2">
-                    Projekat nema povezan tender. Uploadujte Excel predmer ili predračun ovde — fajlovi se čuvaju lokalno na serveru.
-                    Kasnije možete povezati tender i koristiti Drive.
+                    Projekat nema povezan tender. Upload Excel predmera / predračuna:
+                    <strong>lokalno</strong> za pripremu dinamike
+                    @if(!empty($driveStatus['drive_ready']))
+                        + arhiva na project Drive u folderu
+                        <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code>
+                        (upload samo admin; ostali mogu pregled/preuzimanje u Dokumentaciji).
+                    @else
+                        . Za arhivu na Drive, admin treba da autorizuje Google Drive projekta.
+                    @endif
                 </div>
                 <p class="small mb-2">
-                    Folder: <code>{{ $folderPath ?: 'predmer_local/'.$project->id }}</code>
+                    Lokalni cache: <code>{{ $driveStatus['local_folder'] ?? ($folderPath ?: 'predmer_local/'.$project->id) }}</code>
+                    @if(!empty($driveStatus['drive_ready']))
+                        · Drive arhiva:
+                        <a href="{{ route('projects.folder', ['project' => $project, 'path' => $driveStatus['drive_folder'] ?? 'Predmeri i predračuni']) }}">
+                            {{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}
+                        </a>
+                    @endif
                 </p>
             @else
                 <p class="small mb-2">
@@ -113,7 +126,12 @@
                 <label class="form-label small fw-semibold">Upload predmera / predračuna (Excel ili ZIP)</label>
                 <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip">
                 @if($isLocalPredmerSource)
-                    <div class="form-text mb-2">Fajlovi se čuvaju lokalno u <code>{{ $folderPath }}</code>.</div>
+                    <div class="form-text mb-2">
+                        Fajlovi se čuvaju lokalno za učitavanje sheet-ova
+                        @if(!empty($driveStatus['drive_ready']))
+                            i arhiviraju u <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code> na Drive projekta.
+                        @endif
+                    </div>
                     <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
                         <i class="bi bi-upload"></i> Upload Excel / ZIP
                     </button>
@@ -393,13 +411,17 @@
             <ol class="small mb-2 ps-3">
                 <li>
                     <strong>Preduslov:</strong> stranica je dostupna samo admin / superadmin.
-                    Tender <em>nije obavezan</em> — bez tendera upload ide lokalno na server.
+                    Tender <em>nije obavezan</em> — bez tendera Excel ide lokalno + arhiva u project Drive
+                    <code>Predmeri i predračuni</code> (ako je Drive autorizovan).
                 </li>
                 <li>
                     <strong>Izvor Excel-a:</strong>
-                    sa tenderom — skenira tendersku dokumentaciju i <em>prihvaćenu</em> (ili poslednju) ponudu na Drive-u;
-                    bez tendera — lokalni folder <code>storage/app/predmer_local/{project_id}</code>.
-                    Ako nema fajla → upload Excel/ZIP ovde.
+                    sa tenderom — tenderska dokumentacija / prihvaćena ponuda na tender Drive-u;
+                    bez tendera — lokalni cache + folder arhive na project Drive-u.
+                </li>
+                <li>
+                    <strong>Napomena vs izvor:</strong> u dinamiku, <em>napomena</em> = faza (+ tekst);
+                    sheet / oznaka / draft id idu u polja izvora (vidljivo u Opis popup-u), ne u napomenu.
                 </li>
                 <li>
                     <strong>Izbor sheet-ova:</strong> označi sheet-ove koje učitavaš.

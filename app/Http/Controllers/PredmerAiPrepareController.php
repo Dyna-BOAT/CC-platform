@@ -13,23 +13,30 @@ use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerLocalUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
+use App\Services\Predmer\PredmerProjectArchiveService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class PredmerAiPrepareController extends Controller
 {
-    public function show(Project $project, PredmerDriveUploadService $driveUpload, PredmerPrepareForAiService $service, PredmerLocalUploadService $localUpload)
-    {
+    public function show(
+        Project $project,
+        PredmerDriveUploadService $driveUpload,
+        PredmerPrepareForAiService $service,
+        PredmerLocalUploadService $localUpload,
+        PredmerProjectArchiveService $projectArchive
+    ) {
         abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender
             ? $driveUpload->driveStatus($project->tender)
-            : $localUpload->status($project);
+            : $projectArchive->status($project);
         $sheetCatalog = $service->discoverSheets($project);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $documentType = 'predmer';
         $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id, $documentType);
         $isLocalPredmerSource = ! (bool) $project->tender;
+        $canManagePredmerArchive = auth()->user()?->hasAnyRole(['admin', 'superadmin']);
 
         return view('dinamika.predmer-prepare', compact(
             'project',
@@ -38,7 +45,8 @@ class PredmerAiPrepareController extends Controller
             'grupeRadova',
             'latestDraft',
             'documentType',
-            'isLocalPredmerSource'
+            'isLocalPredmerSource',
+            'canManagePredmerArchive'
         ));
     }
 
@@ -57,25 +65,39 @@ class PredmerAiPrepareController extends Controller
         }
 
         $names = implode(', ', $result['names']);
-        $isLocal = ($result['source'] ?? '') === 'local';
+        $source = (string) ($result['source'] ?? '');
+
+        if ($source === 'local' || str_contains($source, 'project_drive') || str_contains($source, 'local')) {
+            $msg = sprintf(
+                'Uploadovano %d fajl(ova): %s.',
+                $result['uploaded'],
+                $names
+            );
+            if (! empty($result['drive_uploaded'])) {
+                $msg .= sprintf(
+                    ' Arhivirano na project Drive (%s).',
+                    $result['drive_folder'] ?? PredmerProjectArchiveService::FOLDER
+                );
+            } elseif (! empty($result['drive_error'])) {
+                $msg .= ' Lokalno sačuvano. '.$result['drive_error'];
+            } else {
+                $msg .= ' Sačuvano lokalno za pripremu — izaberite sheet-ove.';
+            }
+
+            return redirect()
+                ->route('dinamika.predmer-prepare', $project)
+                ->with('success', $msg);
+        }
 
         return redirect()
             ->route('dinamika.predmer-prepare', $project)
-            ->with('success', $isLocal
-                ? sprintf(
-                    'Uploadovano %d fajl(ova) lokalno (%s): %s. Izaberite sheet-ove i učitajte predmer/predračun.',
-                    $result['uploaded'],
-                    $result['folder_path'],
-                    $names
-                )
-                : sprintf(
-                    'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
-                    $result['uploaded'],
-                    $result['folder_path'],
-                    $result['verzija_br'],
-                    $names
-                )
-            );
+            ->with('success', sprintf(
+                'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
+                $result['uploaded'],
+                $result['folder_path'],
+                $result['verzija_br'],
+                $names
+            ));
     }
 
     public function storeGrupa(Request $request, Project $project)

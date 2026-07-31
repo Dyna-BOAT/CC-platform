@@ -58,7 +58,7 @@ class PredmerDriveUploadService
     {
         $tender = $project->tender;
         if (! $tender) {
-            return app(PredmerLocalUploadService::class)->upload($project, $uploadedFiles);
+            return app(PredmerProjectArchiveService::class)->upload($project, $uploadedFiles);
         }
 
         $status = $this->driveStatus($tender);
@@ -110,6 +110,7 @@ class PredmerDriveUploadService
             'verzija_br' => $verzija,
             'uploaded' => count($names),
             'names' => $names,
+            'source' => 'tender_drive',
         ];
     }
 
