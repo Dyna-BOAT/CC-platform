@@ -260,9 +260,19 @@
                                                 $effectiveStatus = ($hasUgovorFile || $hasUgovorDrive) ? 'ugovoreno' : ($item->status ?? null);
                                                 $status = $statusConfig[$effectiveStatus] ?? ['label' => $effectiveStatus ?? 'N/A', 'color' => 'secondary', 'icon' => 'question'];
                                             @endphp
-                                            <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
-                                                <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
-                                            </span>
+                                            @if($effectiveStatus === 'ugovoreno')
+                                                <span
+                                                    class="d-inline-block rounded-circle bg-success"
+                                                    style="width: 12px; height: 12px; vertical-align: middle;"
+                                                    title="Ugovoreno"
+                                                    data-bs-toggle="tooltip"
+                                                    aria-label="Ugovoreno"
+                                                ></span>
+                                            @else
+                                                <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
+                                                    <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
+                                                </span>
+                                            @endif
                                         </td>
                                         <td>
                                             @if($canSeeMoney)
