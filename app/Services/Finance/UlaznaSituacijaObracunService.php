@@ -31,7 +31,7 @@ class UlaznaSituacijaObracunService
 
     public function avansProcenat(UgovorPodizvodjac $ugovor): float
     {
-        if (! (bool) $ugovor->avans) {
+        if (! $ugovor->imaAvans()) {
             return 0.0;
         }
 

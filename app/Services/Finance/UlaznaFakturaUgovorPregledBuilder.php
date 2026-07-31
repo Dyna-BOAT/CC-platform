@@ -120,7 +120,7 @@ class UlaznaFakturaUgovorPregledBuilder
         $ostalo = $situacije->filter(fn (SituacijaUlazna $s) => $this->normalizeTip($s->tip) === 'ostalo')->values();
 
         $avansProcenat = $ugovor->avansProcenat();
-        $avansOcekivan = (bool) $ugovor->avans && $avansProcenat > 0;
+        $avansOcekivan = $ugovor->imaAvans() && $avansProcenat > 0;
         $avansIznosUgovor = $ugovor->izracunatiAvansIznos();
         $avansIznosEvidentirano = (float) $avansSituacije->sum(fn (SituacijaUlazna $s) => (float) ($s->vrednost ?? 0));
 

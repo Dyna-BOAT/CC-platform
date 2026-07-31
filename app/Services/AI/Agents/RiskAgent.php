@@ -329,7 +329,7 @@ class RiskAgent implements AiAgentInterface
 
             foreach ($ugs as $ug) {
                 $flags = [];
-                if (! $ug->avans) {
+                if (! $ug->imaAvans()) {
                     $flags[] = 'bez_avansa';
                 }
                 if (! $ug->pocetak || ! $ug->kraj) {

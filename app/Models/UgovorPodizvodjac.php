@@ -107,6 +107,15 @@ class UgovorPodizvodjac extends Model
         return (float) ($this->avans_iznos ?? 0);
     }
 
+    /**
+     * Ima ugovoren avans ako je checkbox uključen ILI je unet procenat (> 0).
+     * Procenat je dovoljan signal — ne zahtevamo eksplicitan flag.
+     */
+    public function imaAvans(): bool
+    {
+        return (bool) $this->avans || $this->avansProcenat() > 0;
+    }
+
     public function avansOsnovica(): float
     {
         $vrednostUgovora = (float) ($this->vrednost ?? 0);
@@ -139,13 +148,13 @@ class UgovorPodizvodjac extends Model
 
     public function izracunatiAvansIznos(): float
     {
-        if (!(bool) $this->avans) {
+        $procenat = $this->avansProcenat();
+        if ($procenat <= 0) {
             return 0.0;
         }
 
-        $procenat = $this->avansProcenat();
         $vrednost = $this->avansOsnovica();
-        if ($procenat <= 0 || $vrednost <= 0) {
+        if ($vrednost <= 0) {
             return 0.0;
         }
 

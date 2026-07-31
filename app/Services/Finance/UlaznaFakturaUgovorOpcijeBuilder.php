@@ -142,7 +142,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
     private function buildUgovorTerms(UgovorPodizvodjac $ugovor): array
     {
         $avansProcenat = $ugovor->avansProcenat();
-        $avansPredvidjen = (bool) $ugovor->avans && $avansProcenat > 0;
+        $avansPredvidjen = $ugovor->imaAvans() && $avansProcenat > 0;
         $dobroIzvrsenje = (bool) $ugovor->dobro_izvrsenje_posla;
         $zadrzProcenat = $dobroIzvrsenje ? $ugovor->garancijaProcenat() : 0.0;
         $zadrzIznos = $ugovor->izracunatiZadrzavanjeIznos();

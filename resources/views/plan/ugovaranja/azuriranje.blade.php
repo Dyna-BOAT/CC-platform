@@ -586,12 +586,12 @@
                                                         data-ugovor-url="{{ e($ugovorUrl ?? '') }}"
                                                         data-vrednost="{{ $d->vrednost !== null && $d->vrednost !== '' ? number_format((float) $d->vrednost, 2, ',', '.') : '' }}"
                                                         data-valuta="{{ $d->valuta ?? '' }}"
-                                                        data-pocetak="{{ optional($d->pocetak)->format('Y-m-d') ?? '' }}"
-                                                        data-kraj="{{ optional($d->kraj)->format('Y-m-d') ?? '' }}"
+                                                        data-pocetak="{{ optional($d->pocetak)->format('Y-m-d') ?? ($d->planUgovaranja?->pocetak_ir ? \Carbon\Carbon::parse($d->planUgovaranja->pocetak_ir)->format('Y-m-d') : '') }}"
+                                                        data-kraj="{{ optional($d->kraj)->format('Y-m-d') ?? ($d->planUgovaranja?->kraj_ir ? \Carbon\Carbon::parse($d->planUgovaranja->kraj_ir)->format('Y-m-d') : '') }}"
                                                         data-uslovi-placanja="{{ e($d->uslovi_placanja ?? '') }}"
                                                         data-napomene="{{ e($d->napomene ?? '') }}"
-                                                        data-avans="{{ $d->avans ? 1 : 0 }}"
-                                                        data-avans-iznos="{{ $d->avans_iznos !== null && $d->avans_iznos !== '' ? number_format((float) $d->avans_iznos, 2, ',', '.') : '' }}"
+                                                        data-avans="{{ ($d->avans || (float) ($d->avans_iznos ?? 0) > 0) ? 1 : 0 }}"
+                                                        data-avans-iznos="{{ $d->avans_iznos !== null && $d->avans_iznos !== '' ? rtrim(rtrim(number_format((float) $d->avans_iznos, 2, '.', ''), '0'), '.') : '' }}"
                                                         data-bznr="{{ $d->bznr ? 1 : 0 }}"
                                                         data-otpad="{{ $d->otpad ? 1 : 0 }}"
                                                         data-bankarska-garancija="{{ $d->bankarska_garancija ? 1 : 0 }}"
@@ -599,7 +599,7 @@
                                                         data-dobro-izvrsenje-posla="{{ $d->dobro_izvrsenje_posla ? 1 : 0 }}"
                                                         data-garancija-garantni-rok="{{ $d->garancija_garantni_rok ? 1 : 0 }}"
                                                         data-depozit="{{ $d->depozit ? 1 : 0 }}"
-                                                        data-garancija-procenat="{{ $d->garancija_procenat !== null && $d->garancija_procenat !== '' ? number_format((float) $d->garancija_procenat, 2, ',', '.') : '' }}"
+                                                        data-garancija-procenat="{{ $d->garancija_procenat !== null && $d->garancija_procenat !== '' ? rtrim(rtrim(number_format((float) $d->garancija_procenat, 2, '.', ''), '0'), '.') : '' }}"
                                                         title="Izmeni podatke ugovora">
                                                     <i class="bi bi-pencil-square"></i> Izmeni ugovor
                                                 </button>
@@ -718,8 +718,20 @@
                             <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
                             <select name="plan_id" id="edit_plan_id" class="form-select">
                                 <option value="">— Izaberite stavku plana —</option>
-                                @isset($planStavkeSaOdobrenom)
-                                    @foreach($planStavkeSaOdobrenom as $ps)
+                                @php
+                                    $editPlanOptions = collect($planStavkeSaOdobrenom ?? []);
+                                    // Uključi i planove koji već imaju ugovor (npr. van dinamike), čak i ako nisu u „sa odobrenom“ listi.
+                                    $editPlanIds = $editPlanOptions->pluck('id')->map(fn ($id) => (int) $id)->all();
+                                    foreach (($documents ?? collect()) as $docUgovor) {
+                                        $planDoc = $docUgovor->planUgovaranja;
+                                        if ($planDoc && ! in_array((int) $planDoc->id, $editPlanIds, true)) {
+                                            $editPlanOptions->push($planDoc);
+                                            $editPlanIds[] = (int) $planDoc->id;
+                                        }
+                                    }
+                                    $editPlanOptions = $editPlanOptions->sortBy(fn ($ps) => (string) ($ps->sifra_ugovaranja ?? $ps->id))->values();
+                                @endphp
+                                @foreach($editPlanOptions as $ps)
                                         @php
                                             $gr = optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? '';
                                             $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
@@ -750,8 +762,7 @@
                                         >
                                             {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}@if($partnerName !== '') — {{ $partnerName }}@endif
                                         </option>
-                                    @endforeach
-                                @endisset
+                                @endforeach
                             </select>
                         </div>
                         <div class="mb-2">
@@ -1660,16 +1671,101 @@ function initAzuUgovaranjaPage(){
         opts.forEach(function(opt, idx){
             if (idx === 0) return;
             const planId = opt.getAttribute('data-plan-id') || '';
-            opt.hidden = !!pid && planId !== pid;
+            // Uvek prikaži trenutno vezanu odobrenu ponudu, čak i ako filter plana nije poklopio.
+            const keepPreferred = preferredValue && String(opt.value) === String(preferredValue);
+            opt.hidden = !!pid && planId !== pid && !keepPreferred;
         });
         if (preferredValue) {
             editOdobrena.value = preferredValue;
         }
         const selected = editOdobrena.options[editOdobrena.selectedIndex];
         if (!editOdobrena.value || (selected && selected.hidden)) {
-            const firstVisible = opts.find((o, i) => i > 0 && !o.hidden);
-            editOdobrena.value = firstVisible ? firstVisible.value : '';
+            const preferredOpt = preferredValue
+                ? opts.find(function (o) { return String(o.value) === String(preferredValue); })
+                : null;
+            if (preferredOpt) {
+                preferredOpt.hidden = false;
+                editOdobrena.value = preferredOpt.value;
+            } else {
+                const firstVisible = opts.find((o, i) => i > 0 && !o.hidden);
+                editOdobrena.value = firstVisible ? firstVisible.value : '';
+            }
         }
+    }
+
+    function fillEditUgovorFormFromButton(btn) {
+        if (!btn || !editUgovorForm) return;
+        const ugovorId = btn.getAttribute('data-ugovor-id') || '';
+        const planId = btn.getAttribute('data-plan-id') || '';
+        const odobrenaFileId = btn.getAttribute('data-odobrena-ponuda-file-id') || '';
+        const partnerId = btn.getAttribute('data-partner-id') || '';
+        const partnerName = btn.getAttribute('data-partner-name') || '';
+        const ugovorUrl = btn.getAttribute('data-ugovor-url') || '';
+
+        const projectId = {{ (int) $project->id }};
+        editUgovorForm.action = '/projects/' + projectId + '/plan-podugovaranja/ugovor/' + encodeURIComponent(ugovorId) + '/update';
+
+        if (editUgovorSubtitle) editUgovorSubtitle.textContent = partnerName ? ('Ugovor #' + ugovorId + ' — ' + partnerName) : ('Ugovor #' + ugovorId);
+        if (editUgovorMsg) editUgovorMsg.textContent = '';
+        const currentFileEl = document.getElementById('editCurrentUgovorFile');
+        if (currentFileEl) {
+            currentFileEl.innerHTML = ugovorUrl
+                ? 'Trenutni dokument: <a href="' + ugovorUrl + '" target="_blank" rel="noopener">otvori ugovor</a>'
+                : 'Trenutni dokument: nije povezan';
+        }
+        const editFile = document.getElementById('edit_file');
+        if (editFile) editFile.value = '';
+
+        // Prvo plan, pa odobrena (filter zavisi od plana)
+        const editPlan = document.getElementById('edit_plan_id');
+        if (editPlan && planId) {
+            // Ako opcija ne postoji, dodaj privremenu da select ne ostane prazan
+            let planOpt = Array.from(editPlan.options).find(function (o) { return String(o.value) === String(planId); });
+            if (!planOpt) {
+                planOpt = document.createElement('option');
+                planOpt.value = planId;
+                planOpt.textContent = 'Plan #' + planId + (partnerName ? (' — ' + partnerName) : '');
+                editPlan.appendChild(planOpt);
+            }
+        }
+        setEditField('edit_plan_id', planId);
+        filterEditOdobrenaOptions(odobrenaFileId);
+        setEditField('edit_supplier_id', partnerId);
+        setEditField('edit_kooperant_search', partnerName);
+
+        const rawVrednost = btn.getAttribute('data-vrednost') || '';
+        const nVrednost = parseSrAmount(rawVrednost);
+        setEditField('edit_vrednost', nVrednost > 0 ? formatSrAmount(nVrednost) : rawVrednost);
+        setEditField('edit_valuta', btn.getAttribute('data-valuta'));
+        setEditField('edit_pocetak', btn.getAttribute('data-pocetak'));
+        setEditField('edit_kraj', btn.getAttribute('data-kraj'));
+        setEditField('edit_uslovi', btn.getAttribute('data-uslovi-placanja'));
+        setEditField('edit_napomene', btn.getAttribute('data-napomene'));
+
+        const avansPctRaw = btn.getAttribute('data-avans-iznos') || '';
+        const avansPct = parseSrAmount(avansPctRaw);
+        const avansFlag = btn.getAttribute('data-avans') === '1' || avansPct > 0;
+        setEditField('edit_avans', avansFlag ? '1' : '0');
+        setEditField('edit_avans_iznos', avansPct > 0 ? String(avansPct) : (avansPctRaw || ''));
+        setEditField('edit_bznr', btn.getAttribute('data-bznr'));
+        setEditField('edit_otpad', btn.getAttribute('data-otpad'));
+
+        const instrument = btn.getAttribute('data-bankarska-garancija') === '1'
+            ? 'bankarska_garancija'
+            : (btn.getAttribute('data-menica') === '1' ? 'menica' : '');
+        document.querySelectorAll('#editUgovorForm input[name="garancija_instrument"]').forEach(function (el) {
+            el.checked = el.value === instrument;
+        });
+        const garTip = btn.getAttribute('data-dobro-izvrsenje-posla') === '1'
+            ? 'dobro_izvrsenje_posla'
+            : (btn.getAttribute('data-garancija-garantni-rok') === '1'
+                ? 'garancija_garantni_rok'
+                : (btn.getAttribute('data-depozit') === '1' ? 'depozit' : ''));
+        setEditField('edit_garancija_tip', garTip);
+        const garPctRaw = btn.getAttribute('data-garancija-procenat') || '';
+        const garPct = parseSrAmount(garPctRaw);
+        setEditField('edit_garancija_procenat', garPct > 0 ? String(garPct) : (garPctRaw || ''));
+        if (typeof syncEditDerivedPreview === 'function') syncEditDerivedPreview();
     }
 
     function fillEditKooperantFromOdobrena() {
@@ -1746,59 +1842,15 @@ function initAzuUgovaranjaPage(){
         }
 
         editUgovorModal.addEventListener('show.bs.modal', function (event) {
-            const btn = event.relatedTarget;
-            if (!btn) return;
-            const ugovorId = btn.getAttribute('data-ugovor-id') || '';
-            const planId = btn.getAttribute('data-plan-id') || '';
-            const odobrenaFileId = btn.getAttribute('data-odobrena-ponuda-file-id') || '';
-            const partnerId = btn.getAttribute('data-partner-id') || '';
-            const partnerName = btn.getAttribute('data-partner-name') || '';
-            const ugovorUrl = btn.getAttribute('data-ugovor-url') || '';
-
-            const projectId = {{ (int) $project->id }};
-            editUgovorForm.action = '/projects/' + projectId + '/plan-podugovaranja/ugovor/' + encodeURIComponent(ugovorId) + '/update';
-
-            if (editUgovorSubtitle) editUgovorSubtitle.textContent = partnerName ? ('Ugovor #' + ugovorId + ' — ' + partnerName) : ('Ugovor #' + ugovorId);
-            if (editUgovorMsg) editUgovorMsg.textContent = '';
-            const currentFileEl = document.getElementById('editCurrentUgovorFile');
-            if (currentFileEl) {
-                currentFileEl.innerHTML = ugovorUrl
-                    ? 'Trenutni dokument: <a href="' + ugovorUrl + '" target="_blank" rel="noopener">otvori ugovor</a>'
-                    : 'Trenutni dokument: nije povezan';
-            }
-            const editFile = document.getElementById('edit_file');
-            if (editFile) editFile.value = '';
-
-            setEditField('edit_plan_id', planId);
-            filterEditOdobrenaOptions(odobrenaFileId);
-            setEditField('edit_supplier_id', partnerId);
-            setEditField('edit_kooperant_search', partnerName);
-            const rawVrednost = btn.getAttribute('data-vrednost') || '';
-            const nVrednost = parseSrAmount(rawVrednost);
-            setEditField('edit_vrednost', nVrednost > 0 ? formatSrAmount(nVrednost) : rawVrednost);
-            setEditField('edit_valuta', btn.getAttribute('data-valuta'));
-            setEditField('edit_pocetak', btn.getAttribute('data-pocetak'));
-            setEditField('edit_kraj', btn.getAttribute('data-kraj'));
-            setEditField('edit_uslovi', btn.getAttribute('data-uslovi-placanja'));
-            setEditField('edit_napomene', btn.getAttribute('data-napomene'));
-            setEditField('edit_avans', btn.getAttribute('data-avans'));
-            setEditField('edit_avans_iznos', btn.getAttribute('data-avans-iznos'));
-            setEditField('edit_bznr', btn.getAttribute('data-bznr'));
-            setEditField('edit_otpad', btn.getAttribute('data-otpad'));
-            const instrument = btn.getAttribute('data-bankarska-garancija') === '1'
-                ? 'bankarska_garancija'
-                : (btn.getAttribute('data-menica') === '1' ? 'menica' : '');
-            document.querySelectorAll('#editUgovorForm input[name="garancija_instrument"]').forEach(function (el) {
-                el.checked = el.value === instrument;
+            const btn = event.relatedTarget
+                || window.__pendingEditUgovorBtn
+                || document.querySelector('.edit-ugovor.editing-now');
+            window.__pendingEditUgovorBtn = null;
+            document.querySelectorAll('.edit-ugovor.editing-now').forEach(function (el) {
+                el.classList.remove('editing-now');
             });
-            const garTip = btn.getAttribute('data-dobro-izvrsenje-posla') === '1'
-                ? 'dobro_izvrsenje_posla'
-                : (btn.getAttribute('data-garancija-garantni-rok') === '1'
-                    ? 'garancija_garantni_rok'
-                    : (btn.getAttribute('data-depozit') === '1' ? 'depozit' : ''));
-            setEditField('edit_garancija_tip', garTip);
-            setEditField('edit_garancija_procenat', btn.getAttribute('data-garancija-procenat'));
-            if (typeof syncEditDerivedPreview === 'function') syncEditDerivedPreview();
+            if (!btn) return;
+            fillEditUgovorFormFromButton(btn);
         });
 
         const hash = window.location.hash || '';
@@ -1806,6 +1858,8 @@ function initAzuUgovaranjaPage(){
             const targetBtn = document.querySelector(hash + '.edit-ugovor');
             if (targetBtn) {
                 setTimeout(function () {
+                    window.__pendingEditUgovorBtn = targetBtn;
+                    targetBtn.classList.add('editing-now');
                     targetBtn.click();
                     targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }, 150);

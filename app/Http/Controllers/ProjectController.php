@@ -481,7 +481,7 @@ class ProjectController extends Controller
         }
 
         $usloviPlacanja = 'Bez avansa';
-        if ((bool) $ugovor->avans) {
+        if ($ugovor->imaAvans()) {
             $procenatAvansa = $ugovor->avans_iznos !== null && $ugovor->avans_iznos !== ''
                 ? rtrim(rtrim(number_format((float) $ugovor->avans_iznos, 2, '.', ''), '0'), '.')
                 : null;

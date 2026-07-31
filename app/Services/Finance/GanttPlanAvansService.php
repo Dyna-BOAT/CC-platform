@@ -62,7 +62,7 @@ class GanttPlanAvansService
 
         foreach ($ugovori as $ugovor) {
             $amount = round($ugovor->izracunatiAvansIznos(), 2);
-            if (! $ugovor->avans || $amount <= 0) {
+            if ($amount <= 0) {
                 continue;
             }
 

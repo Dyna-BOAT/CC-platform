@@ -39,7 +39,7 @@ class AvansPlanBuilder
 
         foreach ($ugovori as $ug) {
             $vrednost = (float) ($ug->vrednost ?? 0);
-            $imaAvans = (bool) $ug->avans;
+            $imaAvans = $ug->imaAvans();
             $procenat = $ug->avansProcenat();
             $avansIznos = $ug->izracunatiAvansIznos();
             $valuta = strtoupper(trim((string) ($ug->valuta ?: 'RSD'))) ?: 'RSD';

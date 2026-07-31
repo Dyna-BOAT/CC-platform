@@ -1047,7 +1047,15 @@ class PlanPodugovaranjaController extends Controller
             ->pluck('id')
             ->all();
         $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
-            ->with(['partner', 'aneksi', 'planUgovaranja', 'odobrenaPonudaFile'])
+            ->with([
+                'partner',
+                'aneksi',
+                'planUgovaranja.grupaRadova',
+                'planUgovaranja.vrstaRadova',
+                'planUgovaranja.pozicijaRadova',
+                'planUgovaranja.poslovniPartner',
+                'odobrenaPonudaFile',
+            ])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -1465,7 +1473,7 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $usloviPlacanja = 'Bez avansa';
-        if ((bool) $ugovor->avans) {
+        if ($ugovor->imaAvans()) {
             $procenatAvansa = $ugovor->avans_iznos !== null && $ugovor->avans_iznos !== ''
                 ? rtrim(rtrim(number_format((float) $ugovor->avans_iznos, 2, '.', ''), '0'), '.')
                 : null;

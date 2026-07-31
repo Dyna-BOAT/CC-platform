@@ -27,7 +27,7 @@ class UlaznaFakturaStavkeLista
         $ostalo = $situacije->filter(fn ($s) => $normalize($s) === 'ostalo')->values();
 
         $avansProcenat = $ugovor->avansProcenat();
-        $avansOcekivan = (bool) $ugovor->avans && $avansProcenat > 0;
+        $avansOcekivan = $ugovor->imaAvans() && $avansProcenat > 0;
         $avansIznosUgovor = $ugovor->izracunatiAvansIznos();
         $valuta = $ugovor->valuta ?: 'RSD';
 
