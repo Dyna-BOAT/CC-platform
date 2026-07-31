@@ -314,22 +314,20 @@
                             <th>Kategorije</th>
                             @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
-                            <th style="min-width: 9.5rem;">
-                                <div class="d-flex align-items-center justify-content-between gap-2">
-                                    <span class="text-nowrap">WBS kod</span>
-                                    <div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Sortiranje po WBS kodu">
+                            <th style="width: 4.5rem; max-width: 4.5rem;" class="px-1">
+                                <div class="d-flex flex-column align-items-center gap-1">
+                                    <span class="small fw-semibold" title="WBS kod">WBS</span>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Sortiranje po WBS kodu">
                                         <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'asc'])) }}"
-                                           class="btn btn-outline-dark px-2 py-1 lh-1 {{ ($sortWbs ?? '') === 'asc' ? 'active' : '' }}"
-                                           title="Sortiraj WBS rastuće (A→Z, 1→9)"
-                                           aria-label="Sortiraj WBS rastuće">
-                                            <span class="fw-bold" style="font-size: 1rem; line-height: 1;">↑</span>
-                                        </a>
+                                           class="btn btn-outline-dark px-1 py-0 lh-1 {{ ($sortWbs ?? '') === 'asc' ? 'active' : '' }}"
+                                           style="font-size: 10px;"
+                                           title="Sortiraj WBS rastuće"
+                                           aria-label="Sortiraj WBS rastuće">↑</a>
                                         <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'desc'])) }}"
-                                           class="btn btn-outline-dark px-2 py-1 lh-1 {{ ($sortWbs ?? '') === 'desc' ? 'active' : '' }}"
-                                           title="Sortiraj WBS opadajuće (Z→A, 9→1)"
-                                           aria-label="Sortiraj WBS opadajuće">
-                                            <span class="fw-bold" style="font-size: 1rem; line-height: 1;">↓</span>
-                                        </a>
+                                           class="btn btn-outline-dark px-1 py-0 lh-1 {{ ($sortWbs ?? '') === 'desc' ? 'active' : '' }}"
+                                           style="font-size: 10px;"
+                                           title="Sortiraj WBS opadajuće"
+                                           aria-label="Sortiraj WBS opadajuće">↓</a>
                                     </div>
                                 </div>
                             </th>
@@ -340,7 +338,7 @@
                             <th>Realni početak</th>
                             <th>Realni kraj</th>
                             <th>Status</th>
-                            <th style="min-width: 11rem;">Izmene</th>
+                            {{-- Izmene: dugme u koloni Akcije (ispod Potvrđeno) --}}
                             {{-- <th>Plan lokacije</th> --}}
                             <!-- <th>Vrednost</th> -->
                             @if(!empty($canSeeActions))
@@ -369,8 +367,10 @@
                             </td>
                             @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
-                            <td class="small text-nowrap">
-                                {{ $stavka->wbs_kod ?: '—' }}
+                            <td class="small px-1 text-center align-middle" style="width: 4.5rem; max-width: 4.5rem;">
+                                <span class="d-inline-block text-truncate w-100" style="font-size: 11px; max-width: 4.2rem;" title="{{ e($stavka->wbs_kod ?: '') }}">
+                                    {{ $stavka->wbs_kod ?: '—' }}
+                                </span>
                             </td>
                             @endif
                             <td class="small">
@@ -467,47 +467,9 @@
                                         <span class="badge bg-light text-dark border">Kopirano</span>
                                     @endif
                                 </div>
-                            </td>
-                            <td class="small">
-                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
-                                @php
-                                    $kreirao = $stavka->user?->name;
-                                    $izmenio = $stavka->updatedBy?->name;
-                                    $potvrdio = $stavka->potvrdioUser?->name;
-                                    $createdAtFmt = $stavka->created_at ? \Carbon\Carbon::parse($stavka->created_at)->format('d.m.Y H:i') : null;
-                                    $updatedAtFmt = $stavka->updated_at ? \Carbon\Carbon::parse($stavka->updated_at)->format('d.m.Y H:i') : null;
-                                    $potvrdjenoAtFmt = $stavka->potvrdjena_verzija_at ? \Carbon\Carbon::parse($stavka->potvrdjena_verzija_at)->format('d.m.Y H:i') : null;
-                                @endphp
-                                <div>
-                                    <span class="text-muted">Kreirao:</span>
-                                    <strong>{{ $kreirao ?? '—' }}</strong>
-                                    @if($createdAtFmt)
-                                        <div class="text-muted" style="font-size: 11px;">{{ $createdAtFmt }}</div>
-                                    @endif
-                                </div>
-                                @if($izmenio && (!$kreirao || $izmenio !== $kreirao || ($stavka->updated_at && $stavka->created_at && $stavka->updated_at->ne($stavka->created_at))))
-                                    <div class="mt-1">
-                                        <span class="text-muted">Izmenio:</span>
-                                        <strong>{{ $izmenio }}</strong>
-                                        @if($updatedAtFmt)
-                                            <div class="text-muted" style="font-size: 11px;">{{ $updatedAtFmt }}</div>
-                                        @endif
-                                    </div>
+                                @if(empty($canSeeActions))
+                                    <div class="mt-1">@include('dinamika.panel.partials.izmene-button', ['stavka' => $stavka])</div>
                                 @endif
-                                @if($potvrdio)
-                                    <div class="mt-1">
-                                        <span class="text-muted">Potvrdio:</span>
-                                        <strong>{{ $potvrdio }}</strong>
-                                        @if($potvrdjenoAtFmt)
-                                            <div class="text-muted" style="font-size: 11px;">{{ $potvrdjenoAtFmt }}</div>
-                                        @endif
-                                    </div>
-                                @endif
-                                <button type="button"
-                                    class="btn btn-sm btn-link p-0 mt-1 js-dinamika-stavka-history"
-                                    data-stavka-id="{{ $stavka->id }}">
-                                    <i class="bi bi-clock-history"></i> Istorija izmena
-                                </button>
                             </td>
                             {{-- Lokacija na objektu (sakriveno) --}}
                             <!-- <td class="text-end">
@@ -576,8 +538,13 @@
                                 </form>
                                 @elseif(!$isDraft)
                                 <span class="badge bg-success">Potvrđeno</span>
+                                @include('dinamika.panel.partials.izmene-button', ['stavka' => $stavka])
                                 @else
                                 <span class="text-muted small">Samo pregled</span>
+                                @include('dinamika.panel.partials.izmene-button', ['stavka' => $stavka])
+                                @endif
+                                @if($canEdit && $isDraft)
+                                    @include('dinamika.panel.partials.izmene-button', ['stavka' => $stavka])
                                 @endif
                                 </div>
                             </td>
@@ -1374,6 +1341,55 @@
                             + '</div>';
                     },
                 });
+            });
+
+            document.querySelectorAll('.js-dinamika-izmene-popover').forEach(function (el) {
+                new bootstrap.Popover(el, {
+                    container: 'body',
+                    trigger: 'click',
+                    placement: 'left',
+                    html: true,
+                    sanitize: false,
+                    title: 'Izmene',
+                    content: function () {
+                        var kreirao = el.getAttribute('data-kreirao') || '—';
+                        var kreiraoAt = el.getAttribute('data-kreirao-at') || '';
+                        var izmenio = el.getAttribute('data-izmenio') || '';
+                        var izmenioAt = el.getAttribute('data-izmenio-at') || '';
+                        var potvrdio = el.getAttribute('data-potvrdio') || '';
+                        var potvrdioAt = el.getAttribute('data-potvrdio-at') || '';
+                        var stavkaId = el.getAttribute('data-stavka-id') || '';
+                        var html = '<div class="small text-start" style="min-width:180px;">'
+                            + '<div class="mb-1"><span class="text-muted">Kreirao:</span> <strong>' + escapeHtml(kreirao) + '</strong>'
+                            + (kreiraoAt ? '<div class="text-muted" style="font-size:11px;">' + escapeHtml(kreiraoAt) + '</div>' : '')
+                            + '</div>';
+                        if (izmenio) {
+                            html += '<div class="mb-1"><span class="text-muted">Izmenio:</span> <strong>' + escapeHtml(izmenio) + '</strong>'
+                                + (izmenioAt ? '<div class="text-muted" style="font-size:11px;">' + escapeHtml(izmenioAt) + '</div>' : '')
+                                + '</div>';
+                        }
+                        if (potvrdio) {
+                            html += '<div class="mb-1"><span class="text-muted">Potvrdio:</span> <strong>' + escapeHtml(potvrdio) + '</strong>'
+                                + (potvrdioAt ? '<div class="text-muted" style="font-size:11px;">' + escapeHtml(potvrdioAt) + '</div>' : '')
+                                + '</div>';
+                        }
+                        html += '<button type="button" class="btn btn-sm btn-link p-0 js-dinamika-stavka-history" data-stavka-id="'
+                            + escapeHtml(stavkaId) + '"><i class="bi bi-clock-history"></i> Istorija izmena</button></div>';
+                        return html;
+                    },
+                });
+            });
+
+            // Istorija dugme unutar popover-a (dinamički content)
+            document.addEventListener('click', function (e) {
+                var histBtn = e.target.closest('.popover .js-dinamika-stavka-history');
+                if (!histBtn) return;
+                e.preventDefault();
+                e.stopPropagation();
+                var sid = histBtn.getAttribute('data-stavka-id');
+                if (sid && typeof loadDinamikaStavkaHistory === 'function') {
+                    loadDinamikaStavkaHistory({{ $project->id }}, sid);
+                }
             });
         }
 
