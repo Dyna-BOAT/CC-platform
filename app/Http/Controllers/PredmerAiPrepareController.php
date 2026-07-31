@@ -79,14 +79,37 @@ class PredmerAiPrepareController extends Controller
         ]);
         $data['sifra'] = rtrim($data['sifra'], '.');
 
+        $wantsJson = $request->expectsJson() || $request->ajax() || $request->boolean('_ajax');
+
         if (GrupaRadova::where('sifra', $data['sifra'])->exists()) {
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Šifra grupe radova već postoji: '.$data['sifra'],
+                ], 422);
+            }
+
             return redirect()
                 ->route('dinamika.predmer-prepare', $project)
                 ->withInput()
                 ->with('error', 'Šifra grupe radova već postoji: '.$data['sifra']);
         }
 
-        GrupaRadova::create($data);
+        $grupa = GrupaRadova::create($data);
+
+        if ($wantsJson) {
+            return response()->json([
+                'success' => true,
+                'grupa' => [
+                    'id' => $grupa->id,
+                    'sifra' => $grupa->sifra,
+                    'naziv' => $grupa->naziv,
+                    'label' => trim($grupa->sifra.' — '.$grupa->naziv),
+                    'type' => 'grupa',
+                    'grupa_radova_id' => $grupa->id,
+                ],
+            ]);
+        }
 
         return redirect()
             ->route('dinamika.predmer-prepare', $project)

@@ -121,7 +121,8 @@
                 <p class="small text-muted mb-3">
                     Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
                     (predlog je automatski ako se ime sheet-a poklapa), ili koristite <strong>naprednu pretragu</strong>
-                    po šifri/nazivu. Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
+                    po šifri/nazivu. Ako grupa ne postoji, u rezultatima pretrage možete je <strong>odmah napraviti</strong>
+                    (šifra + naziv). Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
                 </p>
                 @if($sheetEntries === [])
                     <p class="small text-warning mb-0">Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.</p>
@@ -358,6 +359,49 @@
             </table>
         </div>
     @endif
+
+    @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
+        <div class="alert alert-secondary mt-4 mb-2 border">
+            <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — kako radi Priprema predmera (korak po korak)</strong></h6>
+            <ol class="small mb-2 ps-3">
+                <li>
+                    <strong>Preduslov:</strong> projekat mora imati povezan <em>tender</em>.
+                    Stranica je dostupna samo admin / superadmin.
+                </li>
+                <li>
+                    <strong>Izvor Excel-a:</strong> sistem skenira tendersku dokumentaciju i
+                    <em>prihvaćenu</em> (ili poslednju) ponudu na Drive-u.
+                    Ako nema fajla → upload Excel/ZIP ovde (ide u folder ponude, bez nove verzije ako folder postoji).
+                </li>
+                <li>
+                    <strong>Izbor sheet-ova:</strong> označi sheet-ove koje učitavaš.
+                    Za svaki sheet mapiraj <em>grupu radova</em> (select / pretraga / „Nova grupa radova”).
+                    U pretrazi, ako nema rezultata — forma <em>Napravi novu</em> (šifra + naziv) kreira grupu AJAX-om i odmah je mapira.
+                    Dugme „Samo grupe” isključuje Sheet1 / rekapitulaciju.
+                    Ako ništa nije označeno, učitavaju se svi sheet-ovi sa podešenim mapiranjem.
+                </li>
+                <li>
+                    <strong>Učitaj izabrane grupe:</strong> tip dokumenta = Predmer ili Predračun;
+                    opciono dopuni postojeći draft; opciono AI (Ollama).
+                    Nastaje / dopunjava se <code>PredmerPrepareDraft</code> (normalizovani redovi, količine, datumi).
+                </li>
+                <li>
+                    <strong>Draft stranica:</strong> pregled redova, match sa postojećom dinamikom,
+                    tip (Rad / Materijal / RiM), kategorije.
+                    Ako je AI u toku — sačekaj osvežavanje (ili „Ponovi AI” ako padne).
+                </li>
+                <li>
+                    <strong>Generiši predlog dinamike:</strong> upisuje predlog verzije dinamike izvođenja
+                    (link postojeće stavke ili nova). Zatim otvori Dinamiku i potvrdi / uredi verziju.
+                </li>
+            </ol>
+            <div class="small mb-0 text-muted">
+                Rute: <code>dinamika.predmer-prepare</code> → upload / store-grupa / run →
+                <code>…draft</code> → <code>…propose</code>.
+                Servisi: <code>PredmerDriveUploadService</code>, <code>PredmerPrepareForAiService</code>, AI enrich job, <code>PredmerDinamikaProposalService</code>.
+            </div>
+        </div>
+    @endif
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -374,6 +418,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     const searchUrl = @json(route('ajax.search-kategorije'));
+    const createGrupaUrl = @json(route('dinamika.predmer-prepare.store-grupa', $project));
+    const csrfToken = @json(csrf_token());
 
     function hideResults(resultsEl) {
         if (!resultsEl) return;
@@ -387,21 +433,56 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function parseGrupaQuery(q) {
+        const text = String(q || '').trim();
+        const m = text.match(/^(\d+(?:\.\d+)*)\s*[.\-–—:]?\s*(.*)$/u);
+        if (m && m[1]) {
+            return {
+                sifra: String(m[1]).replace(/\.$/, ''),
+                naziv: String(m[2] || '').trim() || text,
+            };
+        }
+        return { sifra: '', naziv: text };
+    }
+
     function applyGrupaToSelect(select, item) {
         if (!select || !item) return;
-        const grupaId = item.grupa_radova_id != null ? String(item.grupa_radova_id) : '';
+        const grupaId = item.grupa_radova_id != null ? String(item.grupa_radova_id) : (item.id != null ? String(item.id) : '');
         if (!grupaId) return;
+
+        const label = item.label
+            || ((item.sifra || item.naziv) ? ((item.sifra ? item.sifra + ' — ' : '') + (item.naziv || '')) : null)
+            || String(item.label || '').split(' › ')[0]
+            || ('Grupa #' + grupaId);
 
         let opt = [...select.options].find(o => o.value === grupaId);
         if (!opt) {
             opt = document.createElement('option');
             opt.value = grupaId;
-            // Label iz pretrage (prvi segment do › ako postoji hijerarhija)
-            const label = String(item.label || '').split(' › ')[0] || ('Grupa #' + grupaId);
             opt.textContent = label;
             select.appendChild(opt);
+        } else {
+            opt.textContent = label;
         }
         select.value = grupaId;
+
+        // Dodaj i u ostale sheet select-e da bude dostupna svuda
+        document.querySelectorAll('.predmer-sheet-grupa-select').forEach(function (other) {
+            if (other === select) return;
+            if ([...other.options].some(o => o.value === grupaId)) return;
+            const o = document.createElement('option');
+            o.value = grupaId;
+            o.textContent = label;
+            other.appendChild(o);
+        });
 
         const wrap = select.closest('.flex-grow-1');
         const hint = wrap?.querySelector('.predmer-sheet-grupa-hint');
@@ -411,8 +492,100 @@ document.addEventListener('DOMContentLoaded', function () {
             const typeLabel = item.type
                 ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
                 : 'Grupa';
-            hint.textContent = 'Izabrano pretragom (' + typeLabel + '): ' + (item.label || opt.textContent);
+            hint.textContent = 'Izabrano (' + typeLabel + '): ' + label;
         }
+    }
+
+    function appendCreateGrupaOption(resultsEl, query, select, input) {
+        const parsed = parseGrupaQuery(query);
+        const li = document.createElement('li');
+        li.className = 'list-group-item py-2 px-2 border-top';
+        li.dataset.createGrupa = '1';
+        li.innerHTML =
+            '<div class="small fw-semibold text-success mb-1">Nema tačne grupe? Napravi novu</div>' +
+            '<div class="row g-1 align-items-end">' +
+            '  <div class="col-4">' +
+            '    <label class="form-label small mb-0">Šifra *</label>' +
+            '    <input type="text" class="form-control form-control-sm js-new-grupa-sifra" maxlength="64" value="' + escapeHtml(parsed.sifra) + '" placeholder="npr. 2.2.1">' +
+            '  </div>' +
+            '  <div class="col-5">' +
+            '    <label class="form-label small mb-0">Naziv *</label>' +
+            '    <input type="text" class="form-control form-control-sm js-new-grupa-naziv" maxlength="255" value="' + escapeHtml(parsed.naziv) + '" placeholder="Naziv grupe">' +
+            '  </div>' +
+            '  <div class="col-3">' +
+            '    <button type="button" class="btn btn-success btn-sm w-100 js-new-grupa-save">Sačuvaj</button>' +
+            '  </div>' +
+            '</div>' +
+            '<div class="small text-danger mt-1 d-none js-new-grupa-error"></div>';
+
+        li.querySelector('.js-new-grupa-save')?.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        li.querySelector('.js-new-grupa-save')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const sifraEl = li.querySelector('.js-new-grupa-sifra');
+            const nazivEl = li.querySelector('.js-new-grupa-naziv');
+            const errEl = li.querySelector('.js-new-grupa-error');
+            const btn = li.querySelector('.js-new-grupa-save');
+            const sifra = (sifraEl?.value || '').trim().replace(/\.+$/, '');
+            const naziv = (nazivEl?.value || '').trim();
+            if (errEl) {
+                errEl.classList.add('d-none');
+                errEl.textContent = '';
+            }
+            if (!sifra || !naziv) {
+                if (errEl) {
+                    errEl.textContent = 'Unesite šifru i naziv.';
+                    errEl.classList.remove('d-none');
+                }
+                return;
+            }
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '…';
+            }
+            fetch(createGrupaUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ sifra: sifra, naziv: naziv, _ajax: 1 }),
+            })
+                .then(async function (r) {
+                    const data = await r.json().catch(function () { return {}; });
+                    if (!r.ok || !data.success) {
+                        const msg = (data.error || data.message)
+                            || (data.errors ? Object.values(data.errors).flat().join(' ') : null)
+                            || 'Greška pri čuvanju grupe.';
+                        throw new Error(msg);
+                    }
+                    return data.grupa;
+                })
+                .then(function (grupa) {
+                    applyGrupaToSelect(select, grupa);
+                    if (input) input.value = grupa.label || (grupa.sifra + ' — ' + grupa.naziv);
+                    hideResults(resultsEl);
+                })
+                .catch(function (err) {
+                    if (errEl) {
+                        errEl.textContent = err.message || 'Greška.';
+                        errEl.classList.remove('d-none');
+                    }
+                })
+                .finally(function () {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = 'Sačuvaj';
+                    }
+                });
+        });
+
+        resultsEl.appendChild(li);
     }
 
     function initSheetKategorijaSearch(input) {
@@ -429,6 +602,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (resultsEl.dataset.kategorijaResultsBound !== '1') {
             resultsEl.dataset.kategorijaResultsBound = '1';
             resultsEl.addEventListener('mousedown', function (e) {
+                if (e.target.closest('[data-create-grupa="1"]')) {
+                    e.preventDefault();
+                    return;
+                }
                 const li = e.target.closest('li[data-kategorija-payload]');
                 if (!li) return;
                 e.preventDefault();
@@ -457,17 +634,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
                         resultsEl.innerHTML = '';
-                        // Preferiraj grupe, ali prikaži i niže nivoe (mapira se na njihovu grupu)
                         const list = Array.isArray(data) ? data : [];
                         const sorted = list.slice().sort(function (a, b) {
                             const rank = { grupa: 0, vrsta: 1, pozicija: 2, podpozicija: 3 };
                             return (rank[a.type] ?? 9) - (rank[b.type] ?? 9);
                         });
-                        if (!sorted.length) {
-                            resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
-                            showResults(resultsEl);
-                            return;
-                        }
+                        let added = 0;
                         sorted.forEach(function (item) {
                             if (!item.grupa_radova_id) return;
                             const li = document.createElement('li');
@@ -477,13 +649,18 @@ document.addEventListener('DOMContentLoaded', function () {
                             const typeLabel = item.type
                                 ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
                                 : '';
-                            li.innerHTML = '<div class="fw-semibold small">' + (item.label || '') + '</div>'
-                                + (typeLabel ? '<div class="text-muted" style="font-size:10px;">' + typeLabel + ' → mapira sheet na grupu</div>' : '');
+                            li.innerHTML = '<div class="fw-semibold small">' + escapeHtml(item.label || '') + '</div>'
+                                + (typeLabel ? '<div class="text-muted" style="font-size:10px;">' + escapeHtml(typeLabel) + ' → mapira sheet na grupu</div>' : '');
                             resultsEl.appendChild(li);
+                            added++;
                         });
-                        if (!resultsEl.children.length) {
-                            resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata sa grupom</li>';
+                        if (!added) {
+                            const empty = document.createElement('li');
+                            empty.className = 'list-group-item text-muted small py-1';
+                            empty.textContent = 'Nema rezultata u katalogu';
+                            resultsEl.appendChild(empty);
                         }
+                        appendCreateGrupaOption(resultsEl, q, select, input);
                         showResults(resultsEl);
                     })
                     .catch(function (err) {
