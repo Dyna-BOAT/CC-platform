@@ -757,15 +757,15 @@
                                         <textarea class="form-control form-control-sm"
                                             id="{{ $stavka_id }}opis_radova"
                                             name="opis_radova"
-                                            rows="3"></textarea>
+                                            rows="3">{{ $stavka->opis_radova ?? '' }}</textarea>
                                     </div>
 
                                     <div class="col-12">
-                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene</label>
+                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene (faza)</label>
                                         <textarea class="form-control form-control-sm"
                                             id="{{ $stavka_id }}napomene"
                                             name="napomene"
-                                            rows="2"></textarea>
+                                            rows="2">{{ $stavka->napomene ?? '' }}</textarea>
                                     </div>
 
                                     <div class="col-12 col-md-6">
@@ -1305,30 +1305,70 @@
 <script type="application/json" id="din-pozicije-data">{!! json_encode($pozicije->map(function($p) { return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })->values(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script type="application/json" id="din-podpozicije-data">{!! json_encode($podpozicije->map(function($p) { return ['id' => $p->id, 'pozicija_radova_id' => $p->pozicija_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })->values(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script>
-    // Localized number helpers: format for display (thousands '.' and decimal ',')
+    // Localized numbers: DB/plain "10000.5" ili SR "10.000,5" / US "10,000.5"
     function parseLocalizedToPlain(val) {
         if (val === null || val === undefined) return '';
+        if (typeof val === 'number' && Number.isFinite(val)) return String(val);
         val = String(val).trim();
         if (val === '') return '';
-        // remove non-breaking spaces and regular spaces
         val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
-        // If value contains both '.' and ',' assume '.' is thousands and ',' is decimal
-        // Replace thousands separators and convert decimal comma to dot
-        val = val.replace(/\./g, '').replace(/,/g, '.');
-        // Remove any non-digit except dot and minus
-        val = val.replace(/[^0-9\.\-]/g, '');
+        if (/^-?\d+(\.\d+)?$/.test(val)) {
+            return val;
+        }
+        var hasComma = val.indexOf(',') !== -1;
+        var hasDot = val.indexOf('.') !== -1;
+        if (hasComma && hasDot) {
+            if (val.lastIndexOf('.') > val.lastIndexOf(',')) {
+                // US: 8,680.00
+                val = val.replace(/,/g, '');
+            } else {
+                // EU: 8.680,00
+                val = val.replace(/\./g, '').replace(/,/g, '.');
+            }
+        } else if (hasComma) {
+            var parts = val.split(',');
+            if (parts.length > 2 || (parts[1] && parts[1].length === 3 && parts[0].replace(/\D/g, '').length > 3)) {
+                val = val.replace(/,/g, '');
+            } else {
+                val = val.replace(/,/g, '.');
+            }
+        } else if (hasDot) {
+            var dparts = val.split('.');
+            if (dparts.length > 2) {
+                val = val.replace(/\./g, '');
+            } else if (dparts[1] && dparts[1].length === 3 && dparts[0].replace(/\D/g, '').length <= 3) {
+                // ambiguous 8.680 → thousands (SR)
+                val = val.replace(/\./g, '');
+            }
+            // else 8680.5 — leave
+        }
+        val = val.replace(/[^0-9.\-]/g, '');
         return val;
     }
 
-    function formatPlainToLocalized(val) {
+    function formatPlainToLocalized(val, maxDecimals) {
         if (val === null || val === undefined || val === '') return '';
-        let n = Number(parseLocalizedToPlain(val));
-        if (isNaN(n)) return val;
-        // Use de-DE style which uses '.' thousands and ',' decimal
-        return n.toLocaleString('de-DE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+        if (typeof maxDecimals !== 'number') maxDecimals = 3;
+        var n = Number(parseLocalizedToPlain(val));
+        if (isNaN(n)) return String(val);
+        var s = n.toLocaleString('de-DE', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: maxDecimals
         });
+        return s;
+    }
+
+    function formatKolicinaLikeOpis(val) {
+        if (val === null || val === undefined || val === '') return '';
+        var n = Number(parseLocalizedToPlain(val));
+        if (isNaN(n)) return String(val);
+        // isto kao Blade: number_format(..., 3, ',', '.') pa skini trailing nule
+        var fixed = n.toFixed(3);
+        var parts = fixed.split('.');
+        var intPart = parts[0];
+        var dec = parts[1].replace(/0+$/, '');
+        var withThousands = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return dec ? (withThousands + ',' + dec) : withThousands;
     }
 
     function dinParseJsonEl(id) {
@@ -1813,6 +1853,11 @@
                 if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
                 if (!ensure('status_aktivnosti')) data.status_aktivnosti = el.getAttribute('data-status') || data.status_aktivnosti || '';
                 if (!ensure('label')) data.label = el.getAttribute('data-label') || data.label || '';
+                if (!ensure('jedinica_mere')) data.jedinica_mere = el.getAttribute('data-jedinica_mere') || data.jedinica_mere || '';
+                if (!ensure('kolicina')) {
+                    var dk = el.getAttribute('data-kolicina');
+                    if (dk !== null && dk !== '') data.kolicina = dk;
+                }
                 if (!ensure('grupa_radova_id')) data.grupa_radova_id = el.getAttribute('data-grupa-id') || data.grupa_radova_id || null;
                 if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
                 if (!ensure('pozicija_radova_id')) data.pozicija_radova_id = el.getAttribute('data-pozicija-id') || data.pozicija_radova_id || null;
@@ -1905,11 +1950,30 @@
                 return f;
             };
 
-            // Set simple fields
-            const sifraEl = findField('sifra_ugovaranja'); if (sifraEl) sifraEl.value = data?.sifra_ugovaranja ?? '';
-            const wbsEl = findField('wbs_kod'); if (wbsEl) wbsEl.value = data?.wbs_kod ?? '';
+            // Set text fields only when payload has them (inače ostavi Blade prefill)
+            const setIfPresent = (name, value, transform) => {
+                if (value === undefined || value === null) return;
+                const field = findField(name);
+                if (!field) return;
+                field.value = transform ? transform(value) : String(value);
+            };
+
+            setIfPresent('sifra_ugovaranja', data?.sifra_ugovaranja);
+            setIfPresent('wbs_kod', data?.wbs_kod);
+            setIfPresent('opis_radova', data?.opis_radova);
+            setIfPresent('napomene', data?.napomene);
+            setIfPresent('jedinica_mere', data?.jedinica_mere);
+            setIfPresent('kolicina', data?.kolicina, formatKolicinaLikeOpis);
+            setIfPresent('planirana_vrednost_radova', data?.planirana_vrednost_radova, function (v) {
+                return formatPlainToLocalized(v, 2);
+            });
+            setIfPresent('pocetak_ir', data?.pocetak_ir, formatDate);
+            setIfPresent('kraj_ir', data?.kraj_ir, formatDate);
+            setIfPresent('realni_pocetak', data?.realni_pocetak, formatDate);
+            setIfPresent('realni_kraj', data?.realni_kraj, formatDate);
+
             const statusEl = findField('status_aktivnosti');
-            if (statusEl) {
+            if (statusEl && data?.status_aktivnosti !== undefined && data?.status_aktivnosti !== null) {
                 const normalizeStatus = function (raw) {
                     const s = String(raw ?? '').trim().toLowerCase();
                     if (!s) return 'planirano';
@@ -1927,7 +1991,7 @@
                 try { statusEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
             const labelEl = findField('label');
-            if (labelEl) {
+            if (labelEl && data?.label !== undefined) {
                 const desiredLabel = data?.label ?? '';
                 let matched = false;
                 Array.from(labelEl.options).forEach(function(opt) {
@@ -1944,11 +2008,9 @@
                 }
                 try { labelEl.dispatchEvent(new Event('change')); } catch (e) {}
             }
-            const opisEl = findField('opis_radova'); if (opisEl) opisEl.value = data?.opis_radova ?? '';
-            const napomeneEl = findField('napomene'); if (napomeneEl) napomeneEl.value = data?.napomene ?? '';
-            const lokOpisEl = findField('lokacija_na_objektu_opis'); if (lokOpisEl) lokOpisEl.value = data?.lokacija_na_objektu_opis ?? '';
+            setIfPresent('lokacija_na_objektu_opis', data?.lokacija_na_objektu_opis);
             const lokSlikaEl = findField('lokacija_na_objektu_slika');
-            if (lokSlikaEl) {
+            if (lokSlikaEl && data?.lokacija_na_objektu_slika !== undefined) {
                 const wantedUrl = data?.lokacija_na_objektu_slika ?? '';
                 if (wantedUrl && !Array.from(lokSlikaEl.options).some(o => o.value === wantedUrl)) {
                     const opt = document.createElement('option');
@@ -1958,12 +2020,8 @@
                 }
                 lokSlikaEl.value = wantedUrl;
             }
-            const lokPinXEl = findField('lokacija_pin_x'); if (lokPinXEl) lokPinXEl.value = data?.lokacija_pin_x ?? '';
-            const lokPinYEl = findField('lokacija_pin_y'); if (lokPinYEl) lokPinYEl.value = data?.lokacija_pin_y ?? '';
-            const realniPocEl = findField('realni_pocetak'); if (realniPocEl) realniPocEl.value = formatDate(data?.realni_pocetak);
-            const realniKrajEl = findField('realni_kraj'); if (realniKrajEl) realniKrajEl.value = formatDate(data?.realni_kraj);
-            const pocEl = findField('pocetak_ir'); if (pocEl) pocEl.value = formatDate(data?.pocetak_ir);
-            const krajEl = findField('kraj_ir'); if (krajEl) krajEl.value = formatDate(data?.kraj_ir);
+            setIfPresent('lokacija_pin_x', data?.lokacija_pin_x);
+            setIfPresent('lokacija_pin_y', data?.lokacija_pin_y);
 
             // Kategorije: već su server-side selektovane; JS samo potvrdi vrednosti / cascade
             const grupaSel = findField('grupa_radova_id');
@@ -2018,11 +2076,6 @@
                 });
                 if (data?.podpozicija_radova_id) podSel.value = String(data.podpozicija_radova_id);
             }
-
-            // Numeric fields
-            const planVEl = findField('planirana_vrednost_radova'); if (planVEl) planVEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
-            const jedinicaEl = findField('jedinica_mere'); if (jedinicaEl) jedinicaEl.value = data?.jedinica_mere ?? '';
-            const kolicinaEl = findField('kolicina'); if (kolicinaEl) kolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
         } catch (err) {
             console.error('editStavka error:', err);
         } finally {
