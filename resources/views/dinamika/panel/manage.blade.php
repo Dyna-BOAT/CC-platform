@@ -402,25 +402,16 @@
                                         : '—';
                                     $pocetakIrFmt = $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '—';
                                     $krajIrFmt = $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '—';
-                                    $opisPopoverHtml =
-                                        '<div class="small text-start">'
-                                        .'<div class="mb-1"><strong>Opis:</strong> '.e($opisFull !== '' ? $opisFull : '—').'</div>'
-                                        .'<div><strong>JM:</strong> '.e($stavka->jedinica_mere ?: '—').'</div>'
-                                        .'<div><strong>Količina:</strong> '.e($kolicinaFmt).'</div>'
-                                        .'<div><strong>Početak IR:</strong> '.e($pocetakIrFmt).'</div>'
-                                        .'<div><strong>Kraj IR:</strong> '.e($krajIrFmt).'</div>'
-                                        .'</div>';
                                 @endphp
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 <button type="button"
                                         class="btn btn-link btn-sm p-0 text-start text-decoration-underline js-dinamika-opis-popover"
                                         style="white-space: normal; max-width: 280px;"
-                                        data-bs-toggle="popover"
-                                        data-bs-trigger="focus"
-                                        data-bs-html="true"
-                                        data-bs-placement="auto"
-                                        title="Detalji aktivnosti"
-                                        data-bs-content="{{ e($opisPopoverHtml) }}">
+                                        data-opis="{{ e($opisFull !== '' ? $opisFull : '—') }}"
+                                        data-jm="{{ e($stavka->jedinica_mere ?: '—') }}"
+                                        data-kolicina="{{ e($kolicinaFmt) }}"
+                                        data-pocetak-ir="{{ e($pocetakIrFmt) }}"
+                                        data-kraj-ir="{{ e($krajIrFmt) }}">
                                     {{ $opisShort }}
                                 </button>
                             </td>
@@ -1358,10 +1349,30 @@
         })();
 
         if (typeof bootstrap !== 'undefined' && bootstrap.Popover) {
+            function escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
             document.querySelectorAll('.js-dinamika-opis-popover').forEach(function (el) {
                 new bootstrap.Popover(el, {
                     container: 'body',
+                    trigger: 'focus',
+                    placement: 'auto',
+                    html: true,
                     sanitize: false,
+                    title: 'Detalji aktivnosti',
+                    content: function () {
+                        return '<div class="small text-start">'
+                            + '<div class="mb-1"><strong>Opis:</strong> ' + escapeHtml(el.getAttribute('data-opis')) + '</div>'
+                            + '<div><strong>JM:</strong> ' + escapeHtml(el.getAttribute('data-jm')) + '</div>'
+                            + '<div><strong>Količina:</strong> ' + escapeHtml(el.getAttribute('data-kolicina')) + '</div>'
+                            + '<div><strong>Početak IR:</strong> ' + escapeHtml(el.getAttribute('data-pocetak-ir')) + '</div>'
+                            + '<div><strong>Kraj IR:</strong> ' + escapeHtml(el.getAttribute('data-kraj-ir')) + '</div>'
+                            + '</div>';
+                    },
                 });
             });
         }
