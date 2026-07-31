@@ -152,517 +152,113 @@
                                     </tr>
                                 @endif
                                 
-                                @foreach($planItems as $index => $item)
-                                    @php
-                                        $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
-                                        $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
-                                        $trajanje = $pocetakDate->diffInDays($krajDate);
-                                        
-                                        $leftPercent = ($minDate->diffInDays($pocetakDate, false) / $totalDays) * 100;
-                                        $widthPercent = ($trajanje / $totalDays) * 100;
-                                        $color = $colors[$index % count($colors)];
-                                        
-                                        // Planirana verzija (poslednja importovana)
-                                        $hasPlanirano = $item->planirana_verzija != null;
-                                        $planiraniPocetak = null;
-                                        $planiraniKraj = null;
-                                        $planiraniLeftPercent = 0;
-                                        $planiraniWidthPercent = 0;
-                                        
-                                        if ($hasPlanirano) {
-                                            $planiraniPocetak = \Carbon\Carbon::parse($item->planirana_verzija['pocetak_ir']);
-                                            $planiraniKraj = \Carbon\Carbon::parse($item->planirana_verzija['kraj_ir']);
-                                            $planiraniTrajanje = $planiraniPocetak->diffInDays($planiraniKraj);
-                                            $planiraniLeftPercent = ($minDate->diffInDays($planiraniPocetak, false) / $totalDays) * 100;
-                                            $planiraniWidthPercent = ($planiraniTrajanje / $totalDays) * 100;
+                                @php
+                                    $ganttPuValue = static function ($it): array {
+                                        $ug = $it->poslednjiUgovorPodizvodjac ?? null;
+                                        $valuta = strtoupper(trim((string) ($it->valuta ?? ($ug->valuta ?? '')))) ?: 'RSD';
+                                        $amount = 0.0;
+                                        if ($it->vrednost_radova !== null && $it->vrednost_radova !== '' && (float) $it->vrednost_radova > 0) {
+                                            $amount = (float) $it->vrednost_radova;
+                                        } elseif ($ug && (float) ($ug->vrednost ?? 0) > 0) {
+                                            $amount = (float) $ug->vrednost;
                                         }
-                                        
-                                        // Realna verzija (stvarni datumi)
-                                        $hasRealno = $item->realna_verzija != null;
-                                        $realniPocetak = null;
-                                        $realniKraj = null;
-                                        $realniLeftPercent = 0;
-                                        $realniWidthPercent = 0;
-                                        
-                                        if ($hasRealno) {
-                                            $realniPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
-                                            $realniKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
-                                            $realniTrajanje = $realniPocetak->diffInDays($realniKraj);
-                                            $realniLeftPercent = ($minDate->diffInDays($realniPocetak, false) / $totalDays) * 100;
-                                            $realniWidthPercent = ($realniTrajanje / $totalDays) * 100;
-                                        }
-                                        
-                                        // Izračunaj odstupanja
-                                        $odstupanjePocetka = null;
-                                        $odstupanjeKraja = null;
-                                        if ($hasPlanirano && $hasRealno) {
-                                            $odstupanjePocetka = $realniPocetak->diffInDays($planiraniPocetak, false);
-                                            $odstupanjeKraja = $realniKraj->diffInDays($planiraniKraj, false);
-                                        }
+                                        return ['amount' => $amount, 'valuta' => $valuta];
+                                    };
 
-                                        // Popup source (napomena/STOP) iz dinamike
-                                        $src = $item->odstupanje_source ?? null;
-                                        $srcLabel = is_array($src) ? ($src['label'] ?? null) : null;
-                                        $srcNapomena = is_array($src) ? ($src['napomene'] ?? null) : null;
-                                        $srcVer = is_array($src) ? ($src['verzija_br'] ?? null) : null;
-                                    @endphp
-                                    <tr>
-                                        <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
-                                            <strong
-                                                class="js-grupa-open"
-                                                style="color: #333; cursor:pointer; text-decoration: underline;"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#grupaStavkeModal"
-                                                data-grupa-id="{{ $item->grupa_radova_id }}"
-                                                data-grupa-naziv="{{ e($item->grupaRadova->naziv ?? 'N/A') }}"
-                                            >{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
-                                            @if(!empty($item->gantt_van_dinamike))
-                                                <span class="badge bg-success ms-1" title="Ugovoreno, nije na dinamici izvođenja — datumi: {{ ($item->gantt_date_source ?? '') === 'ugovor' ? 'ugovor podizvođača' : 'raspon projekta' }}">
-                                                    Ugovoreno · van dinamike
-                                                </span>
-                                                <div class="small mt-1" style="color: #555;">
-                                                    @php
-                                                        $katParts = array_filter([
-                                                            $item->vrstaRadova->naziv ?? null,
-                                                            $item->pozicijaRadova->naziv ?? ($item->pozicijaRadova->opis ?? null),
-                                                            $item->opis ?? null,
-                                                        ]);
-                                                    @endphp
-                                                    @if(!empty($katParts))
-                                                        {{ implode(' · ', $katParts) }}
-                                                    @else
-                                                        <span class="text-muted">Kategorije nisu povezane (npr. Ostale usluge)</span>
-                                                    @endif
-                                                </div>
-                                            @endif
-                                            @php
-                                                $ls = $item->group_label_source ?? null;
-                                                $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
-                                                $lsNapomena = is_array($ls) ? ($ls['napomene'] ?? null) : null;
-                                                $lsVer = is_array($ls) ? ($ls['verzija_br'] ?? null) : null;
-                                                $lsSrcPlanId = is_array($ls) ? ($ls['plan_ugovaranja_id'] ?? null) : null;
-                                                $lsSrcPlanNaziv = is_array($ls) ? ($ls['plan_naziv'] ?? null) : null;
-                                            @endphp
-                                            @if($lsLabel === 'kriticna')
-                                                <span
-                                                    class="badge bg-danger ms-1 js-odstupanje-open"
-                                                    style="font-size: 10px; cursor:pointer;"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#odstupanjeModal"
-                                                    data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->grupaRadova->naziv ?? ($item->pozicijaRadova->naziv ?? '')) }}"
-                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
-                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
-                                                    data-src-ver="{{ $lsVer }}"
-                                                    data-src-label="kriticna"
-                                                    data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
-                                                    data-src-plan-id="{{ $lsSrcPlanId }}"
-                                                    data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
-                                                >Kritična</span>
-                                            @elseif($lsLabel === 'stop')
-                                                <span
-                                                    class="badge bg-dark ms-1 js-odstupanje-open"
-                                                    style="font-size: 10px; cursor:pointer;"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#odstupanjeModal"
-                                                    data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->grupaRadova->naziv ?? ($item->pozicijaRadova->naziv ?? '')) }}"
-                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
-                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
-                                                    data-src-ver="{{ $lsVer }}"
-                                                    data-src-label="stop"
-                                                    data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
-                                                    data-src-plan-id="{{ $lsSrcPlanId }}"
-                                                    data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
-                                                >STOP</span>
-                                            @endif
-                                            @php $ganttDopunskeDin = collect($item->dinamike ?? [])->filter(fn ($d) => !empty($d->dopunska_ponuda))->values(); @endphp
-                                            @foreach($ganttDopunskeDin as $dDin)
-                                                <div class="small mt-1 d-flex flex-wrap align-items-center gap-1">
-                                                    @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $dDin, 'compact' => true])
-                                                    <a href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => $dDin->verzija_br, 'dinamika_id' => $dDin->id]) }}"
-                                                       class="text-nowrap"
-                                                       title="Otvori stavku u Dinamici izvođenja (v{{ (int) $dDin->verzija_br }})">
-                                                        Dinamika #{{ $dDin->id }}
-                                                    </a>
-                                                    @if($canSeeMoney && $dDin->odobrenaListaPonuda && $dDin->odobrenaListaPonuda->vrednost_radova !== null)
-                                                        <span class="text-muted">· odobrena ponuda:</span>
-                                                        <strong>{{ number_format((float) $dDin->odobrenaListaPonuda->vrednost_radova, 2, ',', '.') }}</strong>
-                                                        @if($dDin->odobrenaListaPonuda->valuta_placanja)
-                                                            <span class="text-muted">{{ $dDin->odobrenaListaPonuda->valuta_placanja }}</span>
-                                                        @endif
-                                                    @elseif(! $canSeeMoney && $dDin->odobrena_lista_ponuda_id)
-                                                        <span class="text-muted small">· odobrena ponuda (vrednost skrivena)</span>
-                                                    @endif
-                                                </div>
-                                            @endforeach
-                                            <br>
-                                            <small style="color: #555;">
-                                                @php
-                                                $dinamikaVrednost = collect($item->dinamike ?? [])->sum(function($d){ return $d->planirana_vrednost_radova ?? 0; });
-                                                $odobrenaVrednost = optional($item->odobrenaPonuda)->vrednost_radova ?? null;
-                                                @endphp
-                                                <small>Vrednost radova iz ponude: 
-                                                    @if($canSeeMoney) 
-                                                    @if($dinamikaVrednost) 
-                                                    <div><small>Dinamika: {{ number_format($dinamikaVrednost, 2, ',', '.') }}</small></div> 
-                                                    @endif 
-                                                    @if($odobrenaVrednost) 
-                                                    <div><small>Odobrena ponuda: {{ number_format($odobrenaVrednost, 2, ',', '.') }}</small></div>
-                                                    @endif 
-                                                    @if(!$item->vrednost_radova && !$dinamikaVrednost && !$odobrenaVrednost) 
-                                                    <span class="text-muted">-</span> @endif 
-                                                    @else <span class="text-muted">-</span>
-                                                    @endif 
-                                                </small>
-                                                @if($item->pozicijaRadova)
-                                                    - {{ $item->pozicijaRadova->naziv }}
-                                                @endif
-                                            </small>
-                                            @if(isset($item->procenat_izvedeno))
-                                                <br>
-                                                <span class="mt-1 d-inline-block" style="font-size: 11px;" title="{{ ($item->status ?? '') === 'zavrseno' ? 'Status završeno → 100%' : 'Procenat po vremenu: protekli deo planiranog perioda (' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ') u odnosu na današnji datum.' }}">
-                                                    <i class="fas fa-chart-line text-primary"></i>
-                                                    <strong>{{ number_format($item->procenat_izvedeno, 1) }}%</strong>
-                                                    @if(($item->status ?? '') === 'zavrseno')
-                                                        <span class="text-muted">(završeno)</span>
-                                                    @else
-                                                        <span class="text-muted">(vreme)</span>
-                                                    @endif
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td style="position: sticky; left: 250px; background: white; z-index: 4; color: #333;">
-                                            @php
-                                                $ugovorPodizvodjac = $item->poslednjiUgovorPodizvodjac ?? null;
-                                                $ugovorViewUrl = !empty($ugovorPodizvodjac?->google_file_id)
-                                                    ? ('https://drive.google.com/file/d/' . $ugovorPodizvodjac->google_file_id . '/view')
-                                                    : null;
-                                            @endphp
-                                            <small style="color: #555;">
-                                                @if($canSeeMoney && trim((string) ($item->kooperant ?? '')) !== '')
-                                                    @php
-                                                        $koopPartnerNaziv = trim((string) ($ugovorPodizvodjac?->partner?->naziv ?? ''));
-                                                        $koopAliases = array_values(array_unique(array_filter([
-                                                            trim((string) ($item->kooperant ?? '')),
-                                                            $koopPartnerNaziv,
-                                                        ])));
-                                                    @endphp
-                                                    <button type="button"
-                                                        class="btn btn-link btn-sm p-0 align-baseline text-decoration-underline js-gantt-ugovor-situacije"
-                                                        style="color: #555; font-size: inherit;"
-                                                        title="Plaćene fakture / situacije iz PSIT za ovog kooperanta"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#ganttUgovorSituacijeModal"
-                                                        data-ugovor-id="{{ $ugovorPodizvodjac->id ?? '' }}"
-                                                        data-plan-id="{{ $item->id }}"
-                                                        data-partner="{{ e(trim((string) ($item->kooperant ?? ''))) }}"
-                                                        data-partner-aliases="{{ e(json_encode($koopAliases, JSON_UNESCAPED_UNICODE)) }}"
-                                                        data-kooperant-id="{{ $ugovorPodizvodjac->poslovni_partner_id ?? '' }}"
-                                                        data-lista-url="{{ ($ugovorPodizvodjac && $ugovorPodizvodjac->poslovni_partner_id) ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPodizvodjac->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPodizvodjac->id : route('lista-faktura-ulazna', $project) }}"
-                                                    >{{ $item->kooperant }}</button>
-                                                @else
-                                                    {{ $item->kooperant ?? '-' }}
-                                                @endif
-                                                @if($canEditUgovor && $ugovorPodizvodjac)
-                                                    <a
-                                                        href="{{ route('plan.podugovaranja.index', $project->id) }}#edit-ugovor-{{ $ugovorPodizvodjac->id }}"
-                                                        class="ms-1 text-warning fw-semibold text-decoration-none"
-                                                        title="Otvori izmenu ugovora"
-                                                    >
-                                                        Izmeni ugovor
-                                                    </a>
-                                                @elseif($canSeeMoney && $ugovorViewUrl)
-                                                    <a
-                                                        href="{{ $ugovorViewUrl }}"
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        class="ms-1 text-primary fw-semibold text-decoration-none"
-                                                        title="Otvori ugovor u novom tabu"
-                                                    >
-                                                        Otvori ugovor
-                                                    </a>
-                                                @endif
-                                            </small>
-                                        </td>
-                                        <td>
-                                            @php
-                                                $statusConfig = [
-                                                    'nije_ugovoreno' => ['label' => 'Nije ugovoreno', 'color' => 'secondary', 'icon' => 'clock'],
-                                                    'u_postupku' => ['label' => 'U postupku', 'color' => 'info', 'icon' => 'hourglass-half'],
-                                                    'planirano' => ['label' => 'Planirano', 'color' => 'secondary', 'icon' => 'clock'],
-                                                    'u toku ugovaranja' => ['label' => 'U toku ugovaranja', 'color' => 'info', 'icon' => 'hourglass-half'],
-                                                    'ugovoreno' => ['label' => 'Ugovoreno', 'color' => 'success', 'icon' => 'check-circle'],
-                                                    'u_izvrsenju' => ['label' => 'U izvršenju', 'color' => 'primary', 'icon' => 'cog'],
-                                                    'zavrseno' => ['label' => 'Završeno', 'color' => 'success', 'icon' => 'check-double'],
-                                                    'stornirano' => ['label' => 'Stornirano', 'color' => 'danger', 'icon' => 'times-circle'],
+                                    $ganttGroupedBlocks = [];
+                                    $colorIndex = 0;
+                                    foreach ($planItems->groupBy(function ($it) {
+                                        return $it->grupa_radova_id ? ('g'.$it->grupa_radova_id) : ('solo-'.$it->id);
+                                    }) as $groupKey => $itemsInGroup) {
+                                        $itemsInGroup = $itemsInGroup->values();
+                                        $uniqueKoop = $itemsInGroup
+                                            ->map(function ($it) {
+                                                $n = trim((string) ($it->kooperant ?? ''));
+                                                if ($n === '') {
+                                                    $n = trim((string) ($it->poslednjiUgovorPodizvodjac?->partner?->naziv ?? ''));
+                                                }
+                                                return $n;
+                                            })
+                                            ->filter()
+                                            ->unique()
+                                            ->values();
+
+                                        // Harmonika samo kad ima više stavki u istoj grupi radova
+                                        if ($itemsInGroup->count() > 1 && $itemsInGroup->first()->grupa_radova_id) {
+                                            $sumByValuta = [];
+                                            $minPoc = null;
+                                            $maxKraj = null;
+                                            foreach ($itemsInGroup as $it) {
+                                                $pv = $ganttPuValue($it);
+                                                if ($pv['amount'] > 0) {
+                                                    $sumByValuta[$pv['valuta']] = ($sumByValuta[$pv['valuta']] ?? 0) + $pv['amount'];
+                                                }
+                                                try {
+                                                    $p = \Carbon\Carbon::parse($it->pocetak_ir)->startOfDay();
+                                                    $k = \Carbon\Carbon::parse($it->kraj_ir)->startOfDay();
+                                                    if (!$minPoc || $p->lt($minPoc)) $minPoc = $p->copy();
+                                                    if (!$maxKraj || $k->gt($maxKraj)) $maxKraj = $k->copy();
+                                                } catch (\Throwable $e) {}
+                                            }
+                                            $ganttGroupedBlocks[] = [
+                                                'type' => 'group',
+                                                'key' => $groupKey,
+                                                'grupa_id' => $itemsInGroup->first()->grupa_radova_id,
+                                                'naziv' => $itemsInGroup->first()->grupaRadova->naziv ?? 'N/A',
+                                                'count' => $itemsInGroup->count(),
+                                                'kooperanti_count' => $uniqueKoop->count(),
+                                                'kooperanti_names' => $uniqueKoop->all(),
+                                                'sum_by_valuta' => $sumByValuta,
+                                                'min_pocetak' => $minPoc,
+                                                'max_kraj' => $maxKraj,
+                                                'expanded' => true,
+                                                'items' => $itemsInGroup,
+                                            ];
+                                        } else {
+                                            foreach ($itemsInGroup as $it) {
+                                                $ganttGroupedBlocks[] = [
+                                                    'type' => 'single',
+                                                    'item' => $it,
+                                                    'index' => $colorIndex++,
                                                 ];
-                                                $ugPod = $item->poslednjiUgovorPodizvodjac ?? null;
-                                                $hasUgovorFile = $item->relationLoaded('files')
-                                                    ? $item->files->where('type', 'ugovor')->isNotEmpty()
-                                                    : false;
-                                                $hasUgovorDrive = (bool) ($ugPod && !empty($ugPod->google_file_id));
-                                                $effectiveStatus = ($hasUgovorFile || $hasUgovorDrive) ? 'ugovoreno' : ($item->status ?? null);
-                                                $status = $statusConfig[$effectiveStatus] ?? ['label' => $effectiveStatus ?? 'N/A', 'color' => 'secondary', 'icon' => 'question'];
-                                            @endphp
-                                            <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
-                                                <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            @if($canSeeMoney)
-                                                @php
-                                                    $approvedValue = \App\Models\ListaPonuda::where('project_id', $project->id)
-                                                        ->where('plan_ugovaranja_id', $item->id)
-                                                        ->where('finalna', 'yes')
-                                                        ->value('vrednost_radova');
-                                                    $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
-                                                    $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
-                                                    $valutaPu = $item->valuta ?? ($ugovorPod->valuta ?? null);
-                                                @endphp
-                                                @if($item->vrednost_radova)
-                                                    <strong style="color: #333;">
-                                                        {{ number_format($item->vrednost_radova, 2, ',', '.') }}
-                                                        <span class="text-muted">{{ $valutaPu ?: '—' }}</span>
-                                                    </strong>
-                                                @elseif($ugovorenaVrednost)
-                                                    <strong style="color: #333;">
-                                                        {{ number_format($ugovorenaVrednost, 2, ',', '.') }}
-                                                        <span class="text-muted">{{ $valutaPu ?: '—' }}</span>
-                                                    </strong>
-                                                @else
-                                                    <span class="text-muted">nije unesena ugovorna vrednost</span>
-                                                @endif
-                                                @php
-                                                    $saldoGantt = ($ugovorPod && !empty($ganttSaldoByUgovorId[$ugovorPod->id]))
-                                                        ? $ganttSaldoByUgovorId[$ugovorPod->id]
-                                                        : null;
-                                                @endphp
-                                                @if($saldoGantt && (float) ($saldoGantt['vrednost_ugovora'] ?? 0) > 0)
-                                                    <div class="small mt-1" title="Avans + privremene do 90% ugovora; konačna = preostalo">
-                                                        <span class="text-primary fw-semibold">Preostalo: {{ $saldoGantt['preostalo_za_konacnu_fmt'] }} {{ $saldoGantt['valuta'] }}</span>
-                                                        <br>
-                                                        <span class="{{ !empty($saldoGantt['unutar_limita_90']) ? 'text-success' : 'text-danger' }}">
-                                                            Iskorišćeno {{ number_format((float) ($saldoGantt['iskorisceno_procenat'] ?? 0), 1, ',', '.') }}%
-                                                            / max {{ number_format((float) ($saldoGantt['limit_privremene_procenat'] ?? 90), 0, ',', '.') }}%
-                                                        </span>
-                                                        @php
-                                                            $sitGantt = ($ugovorPod && !empty($ganttSituacijeByUgovorId[$ugovorPod->id]))
-                                                                ? $ganttSituacijeByUgovorId[$ugovorPod->id]
-                                                                : null;
-                                                            $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
-                                                            $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
-                                                            $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
-                                                            $normPartner = static function (string $s): string {
-                                                                return str_replace('.', '', mb_strtolower(trim($s)));
-                                                            };
-                                                            $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
-                                                            $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
-                                                                $p = $normPartner((string) ($r['partner'] ?? ''));
-                                                                if ($p === '' || $aliasNorms === []) {
-                                                                    return false;
-                                                                }
-                                                                foreach ($aliasNorms as $a) {
-                                                                    if ($a === '') {
-                                                                        continue;
-                                                                    }
-                                                                    if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
-                                                                        return true;
-                                                                    }
-                                                                }
-                                                                return false;
-                                                            });
-                                                            $psitBroj = $psitRowsKoop->count();
-                                                            $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
-                                                        @endphp
-                                                        @if($ugovorPod)
-                                                            <br>
-                                                            @if($psitBroj > 0)
-                                                                <span class="text-success" title="Detalj: klik na ime kooperanta">
-                                                                    PSIT isplata: {{ $psitBroj }}
-                                                                    · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
-                                                                </span>
-                                                                <br>
-                                                            @endif
-                                                            @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
-                                                                <span class="text-muted">
-                                                                    Situacije (portal): {{ (int) $sitGantt['broj'] }}
-                                                                    ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
-                                                                    · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
-                                                                </span>
-                                                            @endif
-                                                        @endif
-                                                    </div>
-                                                @elseif($ugovorPod)
-                                                    @php
-                                                        $sitGantt = !empty($ganttSituacijeByUgovorId[$ugovorPod->id])
-                                                            ? $ganttSituacijeByUgovorId[$ugovorPod->id]
-                                                            : null;
-                                                        $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
-                                                        $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
-                                                        $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
-                                                        $normPartner = static function (string $s): string {
-                                                            return str_replace('.', '', mb_strtolower(trim($s)));
-                                                        };
-                                                        $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
-                                                        $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
-                                                            $p = $normPartner((string) ($r['partner'] ?? ''));
-                                                            if ($p === '' || $aliasNorms === []) {
-                                                                return false;
-                                                            }
-                                                            foreach ($aliasNorms as $a) {
-                                                                if ($a === '') {
-                                                                    continue;
-                                                                }
-                                                                if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
-                                                                    return true;
-                                                                }
-                                                            }
-                                                            return false;
-                                                        });
-                                                        $psitBroj = $psitRowsKoop->count();
-                                                        $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
-                                                    @endphp
-                                                    <div class="small mt-1">
-                                                        @if($psitBroj > 0)
-                                                            <span class="text-success" title="Detalj: klik na ime kooperanta">
-                                                                PSIT isplata: {{ $psitBroj }}
-                                                                · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
-                                                            </span>
-                                                            <br>
-                                                        @endif
-                                                        @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
-                                                            <span class="text-muted">
-                                                                Situacije (portal): {{ (int) $sitGantt['broj'] }}
-                                                                ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
-                                                                · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
-                                                            </span>
-                                                        @endif
-                                                    </div>
-                                                @endif
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
-                                        <td>{{ $pocetakDate->format('d.m.Y') }}</td>
-                                        <td>{{ $krajDate->format('d.m.Y') }}</td>
-                                        <td> @if($hasRealno) {{ $realniPocetak->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td> 
-                                        <td> @if($hasRealno) {{ $realniKraj->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td>
-                                        <td class="text-center">
-                                            <span>{{ $trajanje }}d</span>
-                                            @if($odstupanjeKraja !== null)
-                                                <br>
-                                                <small
-                                                    class="badge bg-{{ $odstupanjeKraja > 0 ? 'danger' : ($odstupanjeKraja < 0 ? 'success' : 'secondary') }} js-odstupanje-open"
-                                                    style="cursor: pointer;"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#odstupanjeModal"
-                                                    data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
-                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
-                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
-                                                    data-src-ver="{{ $srcVer }}"
-                                                    data-src-label="{{ e((string)($srcLabel ?? '')) }}"
-                                                    data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
-                                                >
-                                                    {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d
-                                                </small>
-                                            @endif
-                                            @if($srcLabel === 'stop')
-                                                <br>
-                                                <small
-                                                    class="badge bg-dark js-odstupanje-open"
-                                                    style="cursor:pointer;"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#odstupanjeModal"
-                                                    data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
-                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
-                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
-                                                    data-src-ver="{{ $srcVer }}"
-                                                    data-src-label="stop"
-                                                    data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
-                                                >STOP</small>
-                                            @endif
-                                        </td>
-                                        <td class="text-center small">
-                                            @if(isset($item->procenat_izvedeno))
-                                                <span class="badge bg-{{ $item->procenat_izvedeno >= 100 ? 'success' : ($item->procenat_izvedeno > 0 ? 'primary' : 'secondary') }}">
-                                                    {{ number_format($item->procenat_izvedeno, 0) }}%
-                                                </span>
-                                            @else
-                                                <span class="text-muted">—</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div style="position: relative; height: {{ ($hasPlanirano || $hasRealno) ? 78 : 48 }}px; background: #f8f9fa; border-radius: 3px;">
-                                                <!-- Napredak po vremenu (planirani period stavke plana vs danas); status završeno = 100% -->
-                                                @if(isset($item->procenat_izvedeno))
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: 2px; overflow: hidden; border: 1px solid #adb5bd; z-index: 3;"
-                                                         title="{{ ($item->status ?? '') === 'zavrseno' ? 'Završeno: 100%' : 'Napredak po vremenu u odnosu na plan ' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ' (današnji dan: ' . now()->format('d.m.Y') . ')' }}"
-                                                         data-bs-toggle="tooltip">
-                                                        <div style="width: {{ min(100, max(0, $item->procenat_izvedeno)) }}%; height: 100%; background: linear-gradient(90deg, #198754, #20c997); border-radius: 2px;"></div>
-                                                    </div>
-                                                @endif
-
-                                                <!-- Planirana verzija (iz importa) - svetlo plava, isprekidana -->
-                                                @if($hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: 16px; opacity: 0.8;"
-                                                         title="PLANIRANO (Import): {{ $planiraniPocetak->format('d.m.Y') }} - {{ $planiraniKraj->format('d.m.Y') }} | Fajl: {{ $item->planirana_verzija['import_file_name'] ?? 'N/A' }}"
-                                                         data-bs-toggle="tooltip">
-                                                        <small style="position: absolute; left: 3px; top: 2px; color: #1976D2; font-weight: bold; font-size: 9px;">
-                                                            📋 PLAN
-                                                        </small>
-                                                    </div>
-                                                @endif
-                                                
-                                                <!-- Realna verzija - puna boja -->
-                                                @if($hasRealno)
-                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: 44px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
-                                                         title="REALNO: {{ $realniPocetak->format('d.m.Y') }} - {{ $realniKraj->format('d.m.Y') }}"
-                                                         data-bs-toggle="tooltip">
-                                                        <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
-                                                            ✅ REALNO
-                                                        </small>
-                                                    </div>
-                                                @endif
-                                                
-                                                <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
-                                                @if(!$hasRealno && !$hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: 16px;"
-                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
-                                                         data-bs-toggle="tooltip">
-                                                        <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
-                                                            Plan
-                                                        </small>
-                                                    </div>
-                                                @endif
-                                                
-                                                <!-- Linija odstupanja -->
-                                                @if($hasPlanirano && $hasRealno && ($odstupanjePocetka != 0 || $odstupanjeKraja != 0))
-                                                    @php
-                                                        $minLeft = min($planiraniLeftPercent, $realniLeftPercent);
-                                                        $maxRight = max($planiraniLeftPercent + $planiraniWidthPercent, $realniLeftPercent + $realniWidthPercent);
-                                                        $odstupanjeWidth = $maxRight - $minLeft;
-                                                    @endphp
-                                                    <div class="js-odstupanje-open"
-                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 31px; cursor:pointer;" 
-                                                         title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
-                                                         data-bs-toggle="modal"
-                                                         data-bs-target="#odstupanjeModal"
-                                                         data-plan-id="{{ $item->id }}"
-                                                         data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
-                                                         data-odstupanje-poc="{{ $odstupanjePocetka }}"
-                                                         data-odstupanje-kraj="{{ $odstupanjeKraja }}"
-                                                         data-src-ver="{{ $srcVer }}"
-                                                         data-src-label="{{ e((string)($srcLabel ?? '')) }}"
-                                                         data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
-                                                    >
-                                                    </div>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    </tr>
+                                            }
+                                        }
+                                    }
+                                @endphp
+                                @foreach($ganttGroupedBlocks as $block)
+                                    @if(($block['type'] ?? '') === 'group')
+                                        @include('plan.ugovaranja.partials.gantt-grupa-parent-row', [
+                                            'group' => $block,
+                                            'minDate' => $minDate,
+                                            'totalDays' => $totalDays,
+                                            'canSeeMoney' => $canSeeMoney,
+                                        ])
+                                        @foreach($block['items'] as $childIndex => $item)
+                                            @include('plan.ugovaranja.partials.gantt-item-row', [
+                                                'item' => $item,
+                                                'index' => $colorIndex++,
+                                                'minDate' => $minDate,
+                                                'totalDays' => $totalDays,
+                                                'colors' => $colors,
+                                                'project' => $project,
+                                                'canSeeMoney' => $canSeeMoney,
+                                                'accordionChild' => true,
+                                                'accordionGroupId' => $block['key'],
+                                            ])
+                                        @endforeach
+                                    @else
+                                        @include('plan.ugovaranja.partials.gantt-item-row', [
+                                            'item' => $block['item'],
+                                            'index' => $block['index'],
+                                            'minDate' => $minDate,
+                                            'totalDays' => $totalDays,
+                                            'colors' => $colors,
+                                            'project' => $project,
+                                            'canSeeMoney' => $canSeeMoney,
+                                            'accordionChild' => false,
+                                            'accordionGroupId' => null,
+                                        ])
+                                    @endif
                                 @endforeach
                             </tbody>
                         </table>
@@ -2322,6 +1918,22 @@
         var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
         var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+
+        document.querySelectorAll('.js-gantt-grupa-toggle').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var groupId = this.getAttribute('data-gantt-grupa');
+                if (!groupId) return;
+                var expanded = this.getAttribute('aria-expanded') !== 'false';
+                var next = !expanded;
+                this.setAttribute('aria-expanded', next ? 'true' : 'false');
+                this.textContent = next ? '▼' : '▶';
+                document.querySelectorAll('.gantt-grupa-child[data-gantt-grupa="' + groupId + '"]').forEach(function (row) {
+                    row.classList.toggle('d-none', !next);
+                });
+            });
         });
 
         // Odstupanje modal fill
