@@ -310,7 +310,9 @@
                             <th style="width:38px;" class="text-center align-middle" title="Za grupno slanje na Komunikaciju (mail)">
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
+                            @if(!empty($canSeeKategorije))
                             <th>Kategorije</th>
+                            @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                             <th style="min-width: 9.5rem;">
                                 <div class="d-flex align-items-center justify-content-between gap-2">
@@ -335,10 +337,6 @@
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
-                            <th>Jedinica mere</th>
-                            <th>Količina</th>
-                            <th>Početak IR</th>
-                            <th>Kraj IR</th>
                             <th>Realni početak</th>
                             <th>Realni kraj</th>
                             <th>Status</th>
@@ -356,6 +354,7 @@
                             <td class="text-center align-middle">
                                 <input type="checkbox" class="form-check-input js-mail-pick-din m-0" value="{{ $stavka->id }}" aria-label="Stavka #{{ $stavka->id }} za mail">
                             </td>
+                            @if(!empty($canSeeKategorije))
                             <td>
                                 @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])
                                 @php
@@ -368,6 +367,7 @@
                                 @endphp
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
+                            @endif
                             @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                             <td class="small text-nowrap">
                                 {{ $stavka->wbs_kod ?: '—' }}
@@ -384,7 +384,7 @@
                                 @endphp
                                 @if($planRow)
                                     @if($planUgovoreno)
-                                        <span class="badge bg-success">Ugovoreno</span>
+                                        <span class="d-inline-block rounded-circle bg-success" style="width: 10px; height: 10px; vertical-align: middle;" title="Ugovoreno" aria-label="Ugovoreno"></span>
                                     @else
                                         <span class="badge bg-secondary">Nije ugovoreno</span>
                                     @endif
@@ -394,23 +394,40 @@
                                 @endif
                             </td>
                             <td>
+                                @php
+                                    $opisFull = trim((string) ($stavka->opis_radova ?? ''));
+                                    $opisShort = $opisFull !== '' ? \Illuminate\Support\Str::limit($opisFull, 60) : '—';
+                                    $kolicinaFmt = ($stavka->kolicina !== null && $stavka->kolicina !== '')
+                                        ? rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',')
+                                        : '—';
+                                    $pocetakIrFmt = $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '—';
+                                    $krajIrFmt = $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '—';
+                                    $opisPopoverHtml =
+                                        '<div class="small text-start">'
+                                        .'<div class="mb-1"><strong>Opis:</strong> '.e($opisFull !== '' ? $opisFull : '—').'</div>'
+                                        .'<div><strong>JM:</strong> '.e($stavka->jedinica_mere ?: '—').'</div>'
+                                        .'<div><strong>Količina:</strong> '.e($kolicinaFmt).'</div>'
+                                        .'<div><strong>Početak IR:</strong> '.e($pocetakIrFmt).'</div>'
+                                        .'<div><strong>Kraj IR:</strong> '.e($krajIrFmt).'</div>'
+                                        .'</div>';
+                                @endphp
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
-                                {{ Str::limit($stavka->opis_radova, 60) }}
+                                <button type="button"
+                                        class="btn btn-link btn-sm p-0 text-start text-decoration-underline js-dinamika-opis-popover"
+                                        style="white-space: normal; max-width: 280px;"
+                                        data-bs-toggle="popover"
+                                        data-bs-trigger="focus"
+                                        data-bs-html="true"
+                                        data-bs-placement="auto"
+                                        title="Detalji aktivnosti"
+                                        data-bs-content="{{ e($opisPopoverHtml) }}">
+                                    {{ $opisShort }}
+                                </button>
                             </td>
                             <td>
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 {{ Str::limit($stavka->napomene, 40) ?: '-' }}
                             </td>
-                            <td class="small text-nowrap">{{ $stavka->jedinica_mere ?: '—' }}</td>
-                            <td class="small text-end text-nowrap">
-                                @if($stavka->kolicina !== null && $stavka->kolicina !== '')
-                                    {{ rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',') }}
-                                @else
-                                    —
-                                @endif
-                            </td>
-                            <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
-                            <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj)->format('d.m.Y') : '-' }}</td>
                             <td>
@@ -1339,6 +1356,15 @@
             if (!row) return;
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
         })();
+
+        if (typeof bootstrap !== 'undefined' && bootstrap.Popover) {
+            document.querySelectorAll('.js-dinamika-opis-popover').forEach(function (el) {
+                new bootstrap.Popover(el, {
+                    container: 'body',
+                    sanitize: false,
+                });
+            });
+        }
 
         // format any localized-number inputs that have initial numeric values
         document.querySelectorAll('.localized-number').forEach(function(el) {

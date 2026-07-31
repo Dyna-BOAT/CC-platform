@@ -56,7 +56,7 @@ class DinamikaIzvodjenjaController extends Controller
     }
 
     /**
-     * WBS kod vide samo admin i Plan i analiza.
+     * Kategorije i WBS kod u tabeli vide samo admin i Plan i analiza.
      */
     private function canSeeWbs(): bool
     {
@@ -161,6 +161,7 @@ class DinamikaIzvodjenjaController extends Controller
         $canEdit = $this->canEdit();
         $canView = $this->canView();
         $canSeeWbs = $this->canSeeWbs();
+        $canSeeKategorije = $canSeeWbs;
         $canSeeActions = $this->canSeeActions();
         $canSetPin = $this->canSetPin();
 
@@ -328,7 +329,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         return view('dinamika.panel.manage', compact(
-            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'canSeeWbs', 'canSeeActions', 'isDraft',
+            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'canSeeWbs', 'canSeeKategorije', 'canSeeActions', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
             'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId', 'sortWbs', 'hasWbsKodColumn'
         ));
