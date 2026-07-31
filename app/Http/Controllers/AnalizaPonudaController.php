@@ -8,8 +8,10 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\AnalizaFile;
 use App\Models\ListaPonuda;
+use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
+use App\Support\PonudaOdobravanjeAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +25,21 @@ class AnalizaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         // dd($poslovniPartneri);
         $query = ListaPonuda::where('tender_id', $tenderId)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'grupeRadova', 'vrstaRadova', 'pozicijaRadova', 'materijali')
+            ->with(
+                'project',
+                'poslovniPartner',
+                'user',
+                'planUgovaranja',
+                'documents.odobrioUser',
+                'documents.uploader',
+                'odobrioUser',
+                'analizaFiles',
+                'grupaRadova',
+                'grupeRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'materijali'
+            )
             ->orderBy('created_at', 'desc');
 
         if ($request->has('grupa') && $request->grupa != '') {
@@ -33,12 +49,21 @@ class AnalizaPonudaController extends Controller
         $ponude = $query->paginate(10);
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
-        $vrstaRadova = VrstaRadova::all();       
+        $vrstaRadova = VrstaRadova::all();
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
-        $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))->get();
-        // $ponude = ListaPonuda::all();
-        // dd($ponude);
-        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles', 'planItems'));
+        $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))->get();
+        $canApproveAny = PonudaOdobravanjeAccess::canApproveAny(Auth::user());
+
+        return view('ponuda.analiza', compact(
+            'ponude',
+            'tender',
+            'poslovniPartneri',
+            'grupeRadova',
+            'vrstaRadova',
+            'analizaFiles',
+            'planItems',
+            'canApproveAny'
+        ));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
     {
@@ -82,57 +107,15 @@ class AnalizaPonudaController extends Controller
         $odobrenaIds = $this->normalizeOdobrenaDocumentIds($request);
         $grupaKey = $grupaId == 0 ? null : $grupaId;
 
-        $ponudeInGrupa = ListaPonuda::where('tender_id', $tender->id)
-            ->where('grupa_radova_id', $grupaKey)
-            ->pluck('id');
+        $documentsInGrupa = PonudaDokument::query()
+            ->whereHas('ponuda', function ($q) use ($tender, $grupaKey) {
+                $q->where('tender_id', $tender->id)
+                    ->where('grupa_radova_id', $grupaKey);
+            })
+            ->with('ponuda')
+            ->get();
 
-        ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
-
-        \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tender, $grupaKey) {
-            $q->where('tender_id', $tender->id)
-                ->where('grupa_radova_id', $grupaKey);
-        })->update(['approved' => false]);
-
-        if ($odobrenaIds !== []) {
-            \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)->update(['approved' => true]);
-
-            $listaIds = \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)
-                ->pluck('lista_ponuda_id')
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-
-            if ($listaIds !== []) {
-                ListaPonuda::whereIn('id', $listaIds)->update([
-                    'finalna' => 'yes',
-                    'odobrio_user_id' => auth()->id(),
-                ]);
-            }
-        }
-
-        // Plan: ako je tačno jedna odobrena, zadrži staro ponašanje (veza na sve stavke grupe).
-        // Ako ih je više, ne prepisuj sve planove jednim dokumentom.
-        if (count($odobrenaIds) === 1) {
-            $odobrenaDocumentId = $odobrenaIds[0];
-            $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
-            $listaPonudaId = $doc?->lista_ponuda_id;
-
-            $plans = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tender->id))
-                ->where('grupa_radova_id', $grupaKey)
-                ->get();
-
-            foreach ($plans as $plan) {
-                $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
-                $isUgovoren = $currentStatus === 'ugovoreno';
-
-                $plan->update([
-                    'odobrena_document_id' => $odobrenaDocumentId,
-                    'odobrena_lista_ponuda_id' => $listaPonudaId,
-                    'status' => $isUgovoren ? $plan->status : 'u toku ugovaranja',
-                ]);
-            }
-        }
+        $this->applyOdobrenjaZaDokumente($documentsInGrupa, $odobrenaIds, (int) $tender->id, $grupaKey);
 
         return back()->with('success', 'Odobrene ponude sačuvane (može ih biti više u grupi).');
     }
@@ -145,50 +128,118 @@ class AnalizaPonudaController extends Controller
         $odobrenaIds = $this->normalizeOdobrenaDocumentIds($request);
         $grupaKey = $grupaRadova == 0 ? null : $grupaRadova;
 
-        // Uračunato u izlaznu ponudu: za sve dokumente u ovoj grupi postavi vrednost
-        $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaKey) {
-            $q->where('tender_id', $tenderId)
-                ->where('grupa_radova_id', $grupaKey);
-        })->pluck('id');
+        $documentsInGrupa = PonudaDokument::query()
+            ->whereHas('ponuda', function ($q) use ($tenderId, $grupaKey) {
+                $q->where('tender_id', $tenderId)
+                    ->where('grupa_radova_id', $grupaKey);
+            })
+            ->with('ponuda')
+            ->get();
 
-        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['uracunato_u_izlaznu_ponudu' => false]);
+        $docIds = $documentsInGrupa->pluck('id');
+
+        PonudaDokument::whereIn('id', $docIds)->update(['uracunato_u_izlaznu_ponudu' => false]);
         if (! empty($uracunatoIds)) {
-            \App\Models\PonudaDokument::whereIn('id', $uracunatoIds)
-                ->whereIn('id', $documentsInGrupa)
+            PonudaDokument::whereIn('id', $uracunatoIds)
+                ->whereIn('id', $docIds)
                 ->update(['uracunato_u_izlaznu_ponudu' => true]);
         }
 
-        // Odobrene ponude: više dokumenata u istoj grupi je dozvoljeno
-        $odobrenaIds = array_values(array_intersect($odobrenaIds, $documentsInGrupa->map(fn ($id) => (int) $id)->all()));
+        $this->applyOdobrenjaZaDokumente($documentsInGrupa, $odobrenaIds, (int) $tenderId, $grupaKey);
 
-        ListaPonuda::where('tender_id', $tenderId)
+        return back()->with('success', 'Uračunato i odobrenje sačuvani (može više odobrenih u grupi).');
+    }
+
+    /**
+     * Primena odobrenja samo na dokumente koje korisnik sme da menja.
+     * Beleži odobrio_user_id + odobreno_at po dokumentu.
+     *
+     * @param  \Illuminate\Support\Collection<int, PonudaDokument>  $documentsInGrupa
+     * @param  list<int>  $odobrenaIds
+     */
+    private function applyOdobrenjaZaDokumente($documentsInGrupa, array $odobrenaIds, int $tenderId, $grupaKey): void
+    {
+        $user = Auth::user();
+        $odobrenaSet = array_fill_keys($odobrenaIds, true);
+        $hasOdobrioCol = Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id');
+        $hasOdobrenoAtCol = Schema::hasColumn('ponuda_dokuments', 'odobreno_at');
+
+        foreach ($documentsInGrupa as $doc) {
+            if (! PonudaOdobravanjeAccess::canApproveDokument($user, $doc)) {
+                continue;
+            }
+
+            $shouldApprove = isset($odobrenaSet[(int) $doc->id]);
+            $wasApproved = (bool) $doc->approved;
+
+            if ($shouldApprove) {
+                $payload = ['approved' => true];
+                // Prvo odobrenje, ili legacy odobreno bez audit zapisa
+                if (! $wasApproved || ($hasOdobrioCol && empty($doc->odobrio_user_id))) {
+                    if ($hasOdobrioCol) {
+                        $payload['odobrio_user_id'] = $user?->id;
+                    }
+                    if ($hasOdobrenoAtCol && empty($doc->odobreno_at)) {
+                        $payload['odobreno_at'] = now();
+                    }
+                }
+                $doc->update($payload);
+            } elseif ($wasApproved) {
+                $payload = ['approved' => false];
+                if ($hasOdobrioCol) {
+                    $payload['odobrio_user_id'] = null;
+                }
+                if ($hasOdobrenoAtCol) {
+                    $payload['odobreno_at'] = null;
+                }
+                $doc->update($payload);
+            }
+        }
+
+        // Sync finalna na listama u grupi prema stvarno odobrenim dokumentima
+        $listaIdsInGrupa = ListaPonuda::where('tender_id', $tenderId)
             ->where('grupa_radova_id', $grupaKey)
-            ->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
+            ->pluck('id');
 
-        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['approved' => false]);
+        foreach ($listaIdsInGrupa as $listaId) {
+            $approvedQuery = PonudaDokument::where('lista_ponuda_id', $listaId)
+                ->where('approved', true);
+            if ($hasOdobrenoAtCol) {
+                $approvedQuery->orderByDesc('odobreno_at');
+            }
+            $approvedDocs = $approvedQuery
+                ->orderByDesc('id')
+                ->get(['id', 'odobrio_user_id']);
 
-        if ($odobrenaIds !== []) {
-            \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)->update(['approved' => true]);
-
-            $listaIds = \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)
-                ->pluck('lista_ponuda_id')
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-
-            if ($listaIds !== []) {
-                ListaPonuda::whereIn('id', $listaIds)->update([
+            if ($approvedDocs->isEmpty()) {
+                ListaPonuda::where('id', $listaId)->update([
+                    'finalna' => 'ne',
+                    'odobrio_user_id' => null,
+                ]);
+            } else {
+                $lastApprover = $approvedDocs->firstWhere('odobrio_user_id', '!=', null)?->odobrio_user_id
+                    ?? $user?->id;
+                ListaPonuda::where('id', $listaId)->update([
                     'finalna' => 'yes',
-                    'odobrio_user_id' => auth()->id(),
+                    'odobrio_user_id' => $lastApprover,
                 ]);
             }
         }
 
-        // Jedna odobrena → i dalje poveži planove grupe; više odobrenih → uparivanje ide ručno.
-        if (count($odobrenaIds) === 1) {
-            $odobrenaDocumentId = $odobrenaIds[0];
-            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+        $effectiveApprovedIds = PonudaDokument::query()
+            ->whereHas('ponuda', function ($q) use ($tenderId, $grupaKey) {
+                $q->where('tender_id', $tenderId)
+                    ->where('grupa_radova_id', $grupaKey);
+            })
+            ->where('approved', true)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        // Jedna odobrena → poveži planove grupe; više → ručno uparivanje
+        if (count($effectiveApprovedIds) === 1) {
+            $odobrenaDocumentId = $effectiveApprovedIds[0];
+            $document = PonudaDokument::find($odobrenaDocumentId);
             $listaPonudaId = $document?->lista_ponuda_id;
 
             $plans = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))
@@ -206,8 +257,6 @@ class AnalizaPonudaController extends Controller
                 ]);
             }
         }
-
-        return back()->with('success', 'Uračunato i odobrenje sačuvani (može više odobrenih u grupi).');
     }
 
     /**

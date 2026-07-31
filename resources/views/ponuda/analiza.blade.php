@@ -225,6 +225,9 @@
                                 @if($ponuda->documents->count())
                                 <ul class="list-unstyled m-0 p-0">
                                     @foreach($ponuda->documents as $doc)
+                                    @php
+                                        $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $doc);
+                                    @endphp
                                     <li class="d-flex justify-content-between align-items-center mb-1">
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <input type="checkbox" class="form-check-input uracunato-checkbox"
@@ -238,6 +241,11 @@
                                             </a>
                                             @if($doc->approved)
                                             <span class="badge bg-success">Odobrena</span>
+                                            @if($doc->odobrioUser)
+                                            <span class="text-muted small" title="{{ $doc->odobreno_at?->format('d.m.Y H:i') }}">
+                                                Odobrio: {{ $doc->odobrioUser->name }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif
+                                            </span>
+                                            @endif
                                             @endif
                                         </div>
 
@@ -245,8 +253,10 @@
                                             <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                 name="odobrena_documents[]" value="{{ $doc->id }}"
                                                 {{ $doc->approved ? 'checked' : '' }}
+                                                @disabled(! $canApproveDoc)
+                                                title="{{ $canApproveDoc ? 'Odobri / poništi odobrenje' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
                                                 id="odobrena_{{ $doc->id }}">
-                                            <label class="form-check-label small mb-0" for="odobrena_{{ $doc->id }}">Odobrena</label>
+                                            <label class="form-check-label small mb-0 {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>
                                             @if($doc->saglasnost_google_file_id)
                                             <a href="https://drive.google.com/file/d/{{ $doc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-outline-success">Saglasnost</a>
                                             @else

@@ -21,6 +21,9 @@ class PonudaDokument extends Model
         'uracunato_u_izlaznu_ponudu',
         'saglasnost_google_file_id',
         'saglasnost_filename',
+        'approved',
+        'odobrio_user_id',
+        'odobreno_at',
     ];
 
     protected $casts = [
@@ -28,12 +31,23 @@ class PonudaDokument extends Model
         'updated_at' => 'datetime',
         'approved' => 'boolean',
         'uracunato_u_izlaznu_ponudu' => 'boolean',
+        'odobreno_at' => 'datetime',
     ];
 
     // Veza ka ponudi podugovaranja
     public function ponuda()
     {
         return $this->belongsTo(ListaPonuda::class, 'lista_ponuda_id');
+    }
+
+    public function odobrioUser()
+    {
+        return $this->belongsTo(User::class, 'odobrio_user_id');
+    }
+
+    public function uploader()
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function tenderPonuda()
