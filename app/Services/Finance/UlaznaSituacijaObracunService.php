@@ -35,7 +35,18 @@ class UlaznaSituacijaObracunService
             return 0.0;
         }
 
-        return max(0.0, min(100.0, $ugovor->avansProcenat()));
+        if ($ugovor->avansJeProcenat()) {
+            return max(0.0, min(100.0, $ugovor->avansProcenat()));
+        }
+
+        // Fiksni iznos → efektivni % od osnovice (za obračun opravdanja avansa).
+        $osnovica = $ugovor->avansOsnovica();
+        $iznos = $ugovor->izracunatiAvansIznos();
+        if ($osnovica <= 0 || $iznos <= 0) {
+            return 0.0;
+        }
+
+        return max(0.0, min(100.0, round($iznos / $osnovica * 100, 4)));
     }
 
     public function avansIznos(UgovorPodizvodjac $ugovor): float

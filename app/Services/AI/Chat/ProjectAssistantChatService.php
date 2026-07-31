@@ -118,7 +118,11 @@ SYS;
                     number_format((float) $row['vrednost'], 2, ',', '.'),
                     $row['valuta'],
                     $row['avans']
-                        ? number_format((float) $row['avans_procenat'], 2, ',', '.').'% = '.number_format((float) $row['avans_iznos'], 2, ',', '.')
+                        ? (
+                            (($row['avans_tip'] ?? 'procenat') === 'iznos')
+                                ? ('fiksni iznos '.number_format((float) $row['avans_iznos'], 2, ',', '.').' '.$row['valuta'])
+                                : (number_format((float) $row['avans_procenat'], 2, ',', '.').'% = '.number_format((float) $row['avans_iznos'], 2, ',', '.'))
+                        )
                         : 'ne'
                 ),
                 'score' => 1.0,

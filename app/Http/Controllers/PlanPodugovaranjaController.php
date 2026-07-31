@@ -1472,15 +1472,7 @@ class PlanPodugovaranjaController extends Controller
             $sredstvaObezbedjenja[] = $last . ' ' . rtrim(rtrim(number_format($garProc, 2, '.', ''), '0'), '.') . '%';
         }
 
-        $usloviPlacanja = 'Bez avansa';
-        if ($ugovor->imaAvans()) {
-            $procenatAvansa = $ugovor->avans_iznos !== null && $ugovor->avans_iznos !== ''
-                ? rtrim(rtrim(number_format((float) $ugovor->avans_iznos, 2, '.', ''), '0'), '.')
-                : null;
-            $usloviPlacanja = $procenatAvansa !== null && $procenatAvansa !== ''
-                ? ('Avans ' . $procenatAvansa . '%')
-                : 'Avans';
-        }
+        $usloviPlacanja = $ugovor->avansPrikaz();
 
         return [
             'kategorija' => $kategorija,
@@ -1710,7 +1702,23 @@ class PlanPodugovaranjaController extends Controller
             'valuta' => 'nullable|string|max:10',
             'uslovi_placanja' => 'nullable|string|max:5000',
             'avans' => 'nullable|boolean',
-            'avans_iznos' => 'nullable|numeric|min:0|max:100',
+            'avans_tip' => 'nullable|in:procenat,iznos',
+            'avans_iznos' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    $tip = (string) $request->input('avans_tip', 'procenat');
+                    if ($tip !== 'iznos' && (float) $value > 100) {
+                        $fail('Procenat avansa ne sme biti veći od 100.');
+                    }
+                },
+            ],
+            'avans_osnova_datuma' => 'nullable|in:uvodjenje_u_posao,potpisivanje_ugovora',
+            'datum_potpisivanja' => 'nullable|date',
             'pocetak' => 'nullable|date',
             'kraj' => 'nullable|date',
             'napomene' => 'nullable|string|max:5000',
@@ -1808,6 +1816,11 @@ class PlanPodugovaranjaController extends Controller
                         'uslovi_placanja' => $request->input('uslovi_placanja') ?: ($plan->dinamika_placanja ?? null),
                         'avans' => (bool) $request->boolean('avans', false),
                         'avans_iznos' => $request->input('avans_iznos'),
+                        'avans_tip' => (string) $request->input('avans_tip', 'procenat') === 'iznos' ? 'iznos' : 'procenat',
+                        'avans_osnova_datuma' => (string) $request->input('avans_osnova_datuma', 'uvodjenje_u_posao') === 'potpisivanje_ugovora'
+                            ? 'potpisivanje_ugovora'
+                            : 'uvodjenje_u_posao',
+                        'datum_potpisivanja' => $request->input('datum_potpisivanja') ?: null,
                         'pocetak' => $request->input('pocetak') ?: ($plan->pocetak_ir ?? null),
                         'kraj' => $request->input('kraj') ?: ($plan->kraj_ir ?? null),
                         'napomene' => $request->input('napomene') ?: ($plan->napomene ?? null),
@@ -1907,7 +1920,23 @@ class PlanPodugovaranjaController extends Controller
                 'valuta' => 'nullable|string|max:10',
                 'uslovi_placanja' => 'nullable|string|max:5000',
                 'avans' => 'nullable|boolean',
-                'avans_iznos' => 'nullable|numeric|min:0|max:100',
+                'avans_tip' => 'nullable|in:procenat,iznos',
+                'avans_iznos' => [
+                    'nullable',
+                    'numeric',
+                    'min:0',
+                    function ($attribute, $value, $fail) use ($request) {
+                        if ($value === null || $value === '') {
+                            return;
+                        }
+                        $tip = (string) $request->input('avans_tip', 'procenat');
+                        if ($tip !== 'iznos' && (float) $value > 100) {
+                            $fail('Procenat avansa ne sme biti veći od 100.');
+                        }
+                    },
+                ],
+                'avans_osnova_datuma' => 'nullable|in:uvodjenje_u_posao,potpisivanje_ugovora',
+                'datum_potpisivanja' => 'nullable|date',
                 'pocetak' => 'nullable|date',
                 'kraj' => 'nullable|date',
                 'napomene' => 'nullable|string|max:5000',
@@ -2012,6 +2041,17 @@ class PlanPodugovaranjaController extends Controller
             'avans_iznos' => array_key_exists('avans_iznos', $data) && $data['avans_iznos'] !== null
                 ? (float) $data['avans_iznos']
                 : $ugovor->avans_iznos,
+            'avans_tip' => array_key_exists('avans_tip', $data) && $data['avans_tip']
+                ? ((string) $data['avans_tip'] === 'iznos' ? 'iznos' : 'procenat')
+                : ($ugovor->avans_tip ?: 'procenat'),
+            'avans_osnova_datuma' => array_key_exists('avans_osnova_datuma', $data) && $data['avans_osnova_datuma']
+                ? ((string) $data['avans_osnova_datuma'] === 'potpisivanje_ugovora'
+                    ? 'potpisivanje_ugovora'
+                    : 'uvodjenje_u_posao')
+                : ($ugovor->avans_osnova_datuma ?: 'uvodjenje_u_posao'),
+            'datum_potpisivanja' => array_key_exists('datum_potpisivanja', $data)
+                ? ($data['datum_potpisivanja'] ?: null)
+                : $ugovor->datum_potpisivanja,
             'bznr' => (bool) $request->boolean('bznr', (bool) $ugovor->bznr),
             'otpad' => (bool) $request->boolean('otpad', (bool) $ugovor->otpad),
             'bankarska_garancija' => $garInstrument === 'bankarska_garancija',

@@ -68,19 +68,11 @@ class GanttPlanAvansService
 
             $plan = $ugovor->planUgovaranja;
             $planId = (int) ($ugovor->plan_ugovaranja_id ?? 0);
-            $baseInfo = $baseDatesByPlanId[$planId] ?? null;
-
-            $baseDate = $baseInfo['date'] ?? null;
-            $baseSource = $baseInfo['source'] ?? null;
-
-            if (! $baseDate && ! empty($plan?->pocetak_ir)) {
-                $baseDate = Carbon::parse($plan->pocetak_ir)->startOfDay();
-                $baseSource = 'plan';
-            }
-            if (! $baseDate && ! empty($ugovor->pocetak)) {
-                $baseDate = Carbon::parse($ugovor->pocetak)->startOfDay();
-                $baseSource = 'ugovor';
-            }
+            [$baseDate, $baseSource] = $this->resolveAvansBaseDate(
+                $ugovor,
+                $plan,
+                $baseDatesByPlanId[$planId] ?? null
+            );
             if (! $baseDate) {
                 continue;
             }
@@ -92,6 +84,7 @@ class GanttPlanAvansService
             $partnerName = trim((string) ($ugovor->partner?->naziv ?: $plan?->kooperant ?: '—'));
             $partnerKey = mb_strtolower($partnerName);
             $valuta = $ugovor->avansValuta();
+            $avansTip = $ugovor->avansTip();
 
             $row = [
                 'ugovor_id' => (int) $ugovor->id,
@@ -102,11 +95,13 @@ class GanttPlanAvansService
                 'sifra' => trim((string) ($plan?->sifra_ugovaranja ?: $plan?->sifra ?: '')),
                 'valuta' => $valuta,
                 'amount' => $amount,
+                'avans_tip' => $avansTip,
                 'procenat' => round($ugovor->avansProcenat(), 2),
                 'date' => $dueDate->format('Y-m-d'),
                 'month_key' => $monthKey,
                 'base_date' => $baseDate->format('Y-m-d'),
                 'date_source' => $baseSource ?: 'ugovor',
+                'avans_osnova_datuma' => $ugovor->avansOsnovaDatuma(),
                 'payment_days' => $paymentDays,
                 'uslovi_placanja' => trim((string) ($ugovor->uslovi_placanja ?? '')),
             ];
@@ -143,6 +138,42 @@ class GanttPlanAvansService
             'by_month_by_partner' => $byMonthByPartner,
             'totals_by_partner' => $totalsByPartner,
         ];
+    }
+
+    /**
+     * @param  array{date: Carbon, source: string}|null  $dinamikaInfo
+     * @return array{0: ?Carbon, 1: ?string}
+     */
+    private function resolveAvansBaseDate(
+        UgovorPodizvodjac $ugovor,
+        mixed $plan,
+        ?array $dinamikaInfo
+    ): array {
+        if ($ugovor->avansOsnovaDatuma() === UgovorPodizvodjac::AVANS_OSNOVA_POTPISIVANJE) {
+            if (! empty($ugovor->datum_potpisivanja)) {
+                return [Carbon::parse($ugovor->datum_potpisivanja)->startOfDay(), 'potpisivanje'];
+            }
+            if (! empty($ugovor->pocetak)) {
+                return [Carbon::parse($ugovor->pocetak)->startOfDay(), 'ugovor'];
+            }
+
+            return [null, null];
+        }
+
+        // uvođenje u posao: dinamika → plan → ugovor.pocetak
+        $baseDate = $dinamikaInfo['date'] ?? null;
+        $baseSource = $dinamikaInfo['source'] ?? null;
+
+        if (! $baseDate && ! empty($plan?->pocetak_ir)) {
+            $baseDate = Carbon::parse($plan->pocetak_ir)->startOfDay();
+            $baseSource = 'plan';
+        }
+        if (! $baseDate && ! empty($ugovor->pocetak)) {
+            $baseDate = Carbon::parse($ugovor->pocetak)->startOfDay();
+            $baseSource = 'ugovor';
+        }
+
+        return [$baseDate, $baseSource];
     }
 
     /**

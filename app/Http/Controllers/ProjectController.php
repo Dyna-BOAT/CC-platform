@@ -480,15 +480,7 @@ class ProjectController extends Controller
             $sredstvaObezbedjenja[] = $last . ' ' . rtrim(rtrim(number_format($garProc, 2, '.', ''), '0'), '.') . '%';
         }
 
-        $usloviPlacanja = 'Bez avansa';
-        if ($ugovor->imaAvans()) {
-            $procenatAvansa = $ugovor->avans_iznos !== null && $ugovor->avans_iznos !== ''
-                ? rtrim(rtrim(number_format((float) $ugovor->avans_iznos, 2, '.', ''), '0'), '.')
-                : null;
-            $usloviPlacanja = $procenatAvansa !== null && $procenatAvansa !== ''
-                ? ('Avans ' . $procenatAvansa . '%')
-                : 'Avans';
-        }
+        $usloviPlacanja = $ugovor->avansPrikaz();
 
         return [
             'kategorija' => $kategorija,

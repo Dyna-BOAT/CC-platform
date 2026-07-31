@@ -27,6 +27,9 @@ class UgovorPodizvodjac extends Model
         'menica',
         'avans',
         'avans_iznos',
+        'avans_tip',
+        'avans_osnova_datuma',
+        'datum_potpisivanja',
         'pocetak',
         'kraj',
         'dobro_izvrsenje_posla',
@@ -45,6 +48,7 @@ class UgovorPodizvodjac extends Model
         'menica' => 'boolean',
         'avans' => 'boolean',
         'avans_iznos' => 'decimal:2',
+        'datum_potpisivanja' => 'date',
         'pocetak' => 'date',
         'kraj' => 'date',
         'dobro_izvrsenje_posla' => 'boolean',
@@ -52,6 +56,14 @@ class UgovorPodizvodjac extends Model
         'depozit' => 'boolean',
         'garancija_procenat' => 'decimal:2',
     ];
+
+    public const AVANS_TIP_PROCENAT = 'procenat';
+
+    public const AVANS_TIP_IZNOS = 'iznos';
+
+    public const AVANS_OSNOVA_POTPISIVANJE = 'potpisivanje_ugovora';
+
+    public const AVANS_OSNOVA_UVODJENJE = 'uvodjenje_u_posao';
 
     public function planUgovaranja()
     {
@@ -101,19 +113,37 @@ class UgovorPodizvodjac extends Model
         return $createdBy === (int) $user->id;
     }
 
-    /** Avans kao procenat (0–100) od ugovorene vrednosti — čuva se u `avans_iznos`. */
+    /** Vrednost u `avans_iznos`: procenat (0–100) ili fiksni iznos, zavisno od `avans_tip`. */
+    public function avansTip(): string
+    {
+        $tip = strtolower(trim((string) ($this->avans_tip ?? '')));
+
+        return $tip === self::AVANS_TIP_IZNOS
+            ? self::AVANS_TIP_IZNOS
+            : self::AVANS_TIP_PROCENAT;
+    }
+
+    public function avansJeProcenat(): bool
+    {
+        return $this->avansTip() === self::AVANS_TIP_PROCENAT;
+    }
+
+    /** Avans kao procenat (0–100) — samo kad je tip = procenat. */
     public function avansProcenat(): float
     {
+        if (! $this->avansJeProcenat()) {
+            return 0.0;
+        }
+
         return (float) ($this->avans_iznos ?? 0);
     }
 
     /**
-     * Ima ugovoren avans ako je checkbox uključen ILI je unet procenat (> 0).
-     * Procenat je dovoljan signal — ne zahtevamo eksplicitan flag.
+     * Ima ugovoren avans ako je checkbox uključen ILI je uneta vrednost (> 0).
      */
     public function imaAvans(): bool
     {
-        return (bool) $this->avans || $this->avansProcenat() > 0;
+        return (bool) $this->avans || (float) ($this->avans_iznos ?? 0) > 0;
     }
 
     public function avansOsnovica(): float
@@ -146,11 +176,25 @@ class UgovorPodizvodjac extends Model
         return 'RSD';
     }
 
+    /** Osnova za rok plaćanja avansa. */
+    public function avansOsnovaDatuma(): string
+    {
+        $v = strtolower(trim((string) ($this->avans_osnova_datuma ?? '')));
+
+        return $v === self::AVANS_OSNOVA_POTPISIVANJE
+            ? self::AVANS_OSNOVA_POTPISIVANJE
+            : self::AVANS_OSNOVA_UVODJENJE;
+    }
+
     public function izracunatiAvansIznos(): float
     {
-        $procenat = $this->avansProcenat();
-        if ($procenat <= 0) {
+        $raw = (float) ($this->avans_iznos ?? 0);
+        if ($raw <= 0) {
             return 0.0;
+        }
+
+        if ($this->avansTip() === self::AVANS_TIP_IZNOS) {
+            return round($raw, 2);
         }
 
         $vrednost = $this->avansOsnovica();
@@ -158,7 +202,30 @@ class UgovorPodizvodjac extends Model
             return 0.0;
         }
 
-        return round($vrednost * $procenat / 100, 2);
+        return round($vrednost * $raw / 100, 2);
+    }
+
+    /** Kratak opis za izvoz / prikaz (npr. „Avans 15%“ ili „Avans 50.000 RSD“). */
+    public function avansPrikaz(): string
+    {
+        if (! $this->imaAvans()) {
+            return 'Bez avansa';
+        }
+
+        $raw = (float) ($this->avans_iznos ?? 0);
+        $fmt = $raw > 0
+            ? rtrim(rtrim(number_format($raw, 2, '.', ''), '0'), '.')
+            : null;
+
+        if ($this->avansTip() === self::AVANS_TIP_IZNOS) {
+            return $fmt !== null && $fmt !== ''
+                ? ('Avans '.$fmt.' '.$this->avansValuta())
+                : 'Avans';
+        }
+
+        return $fmt !== null && $fmt !== ''
+            ? ('Avans '.$fmt.'%')
+            : 'Avans';
     }
 
     public function garancijaProcenat(): float

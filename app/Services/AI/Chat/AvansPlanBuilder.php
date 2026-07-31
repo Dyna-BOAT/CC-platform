@@ -68,6 +68,7 @@ class AvansPlanBuilder
                 'vrednost' => $vrednost,
                 'valuta' => $valuta,
                 'avans' => $imaAvans,
+                'avans_tip' => $ug->avansTip(),
                 'avans_procenat' => $procenat,
                 'avans_iznos' => $avansIznos,
                 'pocetak' => $ug->pocetak?->format('d.m.Y'),
@@ -120,11 +121,19 @@ class AvansPlanBuilder
         foreach ($rows as $i => $row) {
             $n = $i + 1;
             $avansLabel = $row['avans']
-                ? sprintf(
-                    'DA — %s%% = %s %s',
-                    number_format((float) $row['avans_procenat'], 2, ',', '.'),
-                    number_format((float) $row['avans_iznos'], 2, ',', '.'),
-                    $row['valuta']
+                ? (
+                    (($row['avans_tip'] ?? 'procenat') === 'iznos')
+                        ? sprintf(
+                            'DA — fiksni iznos %s %s',
+                            number_format((float) $row['avans_iznos'], 2, ',', '.'),
+                            $row['valuta']
+                        )
+                        : sprintf(
+                            'DA — %s%% = %s %s',
+                            number_format((float) $row['avans_procenat'], 2, ',', '.'),
+                            number_format((float) $row['avans_iznos'], 2, ',', '.'),
+                            $row['valuta']
+                        )
                 )
                 : 'NE';
 

@@ -349,9 +349,30 @@
                                     <input class="form-check-input" type="checkbox" value="1" id="ugovor_avans" name="avans">
                                     <label class="form-check-label" for="ugovor_avans">Avans</label>
                                 </div>
-                                <label class="form-label small mb-0 mt-1" for="ugovor_avans_iznos">Avans (% od vrednosti ugovora)</label>
-                                <input type="number" step="0.01" min="0" max="100" name="avans_iznos" id="ugovor_avans_iznos" class="form-control" placeholder="npr. 20">
+                                <div class="row g-2 mt-1">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-0" for="ugovor_avans_tip">Tip</label>
+                                        <select name="avans_tip" id="ugovor_avans_tip" class="form-select form-select-sm">
+                                            <option value="procenat" selected>Procenat (%)</option>
+                                            <option value="iznos">Fiksni iznos</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-0" for="ugovor_avans_iznos" id="ugovor_avans_iznos_label">Vrednost (%)</label>
+                                        <input type="number" step="0.01" min="0" name="avans_iznos" id="ugovor_avans_iznos" class="form-control form-control-sm" placeholder="npr. 20">
+                                    </div>
+                                </div>
                                 <div id="ugovor_avans_preview" class="form-text"></div>
+                                <label class="form-label small mb-0 mt-2" for="ugovor_avans_osnova_datuma">Rok plaćanja od</label>
+                                <select name="avans_osnova_datuma" id="ugovor_avans_osnova_datuma" class="form-select form-select-sm">
+                                    <option value="uvodjenje_u_posao" selected>Uvođenja u posao</option>
+                                    <option value="potpisivanje_ugovora">Datuma potpisivanja ugovora</option>
+                                </select>
+                                <div id="ugovor_datum_potpisivanja_wrap" class="mt-1 d-none">
+                                    <label class="form-label small mb-0" for="ugovor_datum_potpisivanja">Datum potpisivanja</label>
+                                    <input type="date" name="datum_potpisivanja" id="ugovor_datum_potpisivanja" class="form-control form-control-sm">
+                                </div>
+                                <div class="form-text">Valuta avansa = valuta ugovora.</div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-check mt-2">
@@ -592,6 +613,9 @@
                                                         data-napomene="{{ e($d->napomene ?? '') }}"
                                                         data-avans="{{ ($d->avans || (float) ($d->avans_iznos ?? 0) > 0) ? 1 : 0 }}"
                                                         data-avans-iznos="{{ $d->avans_iznos !== null && $d->avans_iznos !== '' ? rtrim(rtrim(number_format((float) $d->avans_iznos, 2, '.', ''), '0'), '.') : '' }}"
+                                                        data-avans-tip="{{ $d->avansTip() }}"
+                                                        data-avans-osnova-datuma="{{ $d->avansOsnovaDatuma() }}"
+                                                        data-datum-potpisivanja="{{ optional($d->datum_potpisivanja)->format('Y-m-d') ?? '' }}"
                                                         data-bznr="{{ $d->bznr ? 1 : 0 }}"
                                                         data-otpad="{{ $d->otpad ? 1 : 0 }}"
                                                         data-bankarska-garancija="{{ $d->bankarska_garancija ? 1 : 0 }}"
@@ -837,9 +861,30 @@
                                     <input class="form-check-input" type="checkbox" value="1" id="edit_avans" name="avans">
                                     <label class="form-check-label" for="edit_avans">Avans</label>
                                 </div>
-                                <label class="form-label small mb-0 mt-1" for="edit_avans_iznos">Avans (% od vrednosti ugovora)</label>
-                                <input type="number" step="0.01" min="0" max="100" name="avans_iznos" id="edit_avans_iznos" class="form-control" placeholder="npr. 20">
+                                <div class="row g-2 mt-1">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-0" for="edit_avans_tip">Tip</label>
+                                        <select name="avans_tip" id="edit_avans_tip" class="form-select form-select-sm">
+                                            <option value="procenat">Procenat (%)</option>
+                                            <option value="iznos">Fiksni iznos</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-0" for="edit_avans_iznos" id="edit_avans_iznos_label">Vrednost (%)</label>
+                                        <input type="number" step="0.01" min="0" name="avans_iznos" id="edit_avans_iznos" class="form-control form-control-sm" placeholder="npr. 20">
+                                    </div>
+                                </div>
                                 <div id="edit_avans_preview" class="form-text"></div>
+                                <label class="form-label small mb-0 mt-2" for="edit_avans_osnova_datuma">Rok plaćanja od</label>
+                                <select name="avans_osnova_datuma" id="edit_avans_osnova_datuma" class="form-select form-select-sm">
+                                    <option value="uvodjenje_u_posao">Uvođenja u posao</option>
+                                    <option value="potpisivanje_ugovora">Datuma potpisivanja ugovora</option>
+                                </select>
+                                <div id="edit_datum_potpisivanja_wrap" class="mt-1 d-none">
+                                    <label class="form-label small mb-0" for="edit_datum_potpisivanja">Datum potpisivanja</label>
+                                    <input type="date" name="datum_potpisivanja" id="edit_datum_potpisivanja" class="form-control form-control-sm">
+                                </div>
+                                <div class="form-text">Valuta avansa = valuta ugovora.</div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-check mt-2">
@@ -935,26 +980,54 @@ function initAzuUgovaranjaPage(){
         const valutaEl = document.getElementById(cfg.valutaId);
         const avansChk = document.getElementById(cfg.avansChkId);
         const avansPct = document.getElementById(cfg.avansPctId);
+        const avansTipEl = document.getElementById(cfg.avansTipId);
+        const avansLabelEl = document.getElementById(cfg.avansLabelId);
+        const avansOsnovaEl = document.getElementById(cfg.avansOsnovaId);
+        const datumPotpisaWrap = document.getElementById(cfg.datumPotpisaWrapId);
         const avansPreview = document.getElementById(cfg.avansPreviewId);
         const garancijaTipEl = document.getElementById(cfg.garancijaTipId);
         const garancijaPctEl = document.getElementById(cfg.garancijaPctId);
         const zadrPreview = document.getElementById(cfg.zadrPreviewId);
         if (!vrednostEl) return;
 
+        function syncAvansUi() {
+            const tip = avansTipEl ? avansTipEl.value : 'procenat';
+            if (avansLabelEl) {
+                avansLabelEl.textContent = tip === 'iznos' ? 'Iznos' : 'Vrednost (%)';
+            }
+            if (avansPct) {
+                if (tip === 'procenat') {
+                    avansPct.setAttribute('max', '100');
+                    avansPct.placeholder = 'npr. 20';
+                } else {
+                    avansPct.removeAttribute('max');
+                    avansPct.placeholder = 'npr. 50000';
+                }
+            }
+            const osnova = avansOsnovaEl ? avansOsnovaEl.value : 'uvodjenje_u_posao';
+            if (datumPotpisaWrap) {
+                datumPotpisaWrap.classList.toggle('d-none', osnova !== 'potpisivanje_ugovora');
+            }
+        }
+
         function sync() {
             const vrednost = parseSrAmount(vrednostEl.value || '');
             const valuta = (valutaEl && valutaEl.value) ? valutaEl.value : '';
+            syncAvansUi();
 
             if (avansPreview) {
-                const pct = parseSrAmount(avansPct?.value || '');
+                const tip = avansTipEl ? avansTipEl.value : 'procenat';
+                const raw = parseSrAmount(avansPct?.value || '');
                 const avansChecked = !!(avansChk && avansChk.checked);
-                if (avansChecked && pct > 0 && vrednost > 0) {
-                    const iznos = Math.round(vrednost * pct) / 100;
-                    avansPreview.textContent = '≈ ' + formatDerivedAmount(iznos, valuta) + ' (' + pct + '% od ' + formatDerivedAmount(vrednost, valuta) + ')';
-                } else if (avansChecked && pct > 0) {
-                    avansPreview.textContent = pct + '% — unesite vrednost ugovora za izračun iznosa.';
-                } else {
+                if (!avansChecked || raw <= 0) {
                     avansPreview.textContent = '';
+                } else if (tip === 'iznos') {
+                    avansPreview.textContent = 'Avans: ' + formatDerivedAmount(raw, valuta || 'RSD') + ' (fiksni iznos, valuta ugovora)';
+                } else if (vrednost > 0) {
+                    const iznos = Math.round(vrednost * raw) / 100;
+                    avansPreview.textContent = '≈ ' + formatDerivedAmount(iznos, valuta) + ' (' + raw + '% od ' + formatDerivedAmount(vrednost, valuta) + ')';
+                } else {
+                    avansPreview.textContent = raw + '% — unesite vrednost ugovora za izračun iznosa.';
                 }
             }
 
@@ -974,7 +1047,7 @@ function initAzuUgovaranjaPage(){
             }
         }
 
-        [vrednostEl, valutaEl, avansChk, avansPct, garancijaTipEl, garancijaPctEl].forEach(function (el) {
+        [vrednostEl, valutaEl, avansChk, avansPct, avansTipEl, avansOsnovaEl, garancijaTipEl, garancijaPctEl].forEach(function (el) {
             if (!el) return;
             el.addEventListener('input', sync);
             el.addEventListener('change', sync);
@@ -988,6 +1061,10 @@ function initAzuUgovaranjaPage(){
         valutaId: 'ugovor_valuta',
         avansChkId: 'ugovor_avans',
         avansPctId: 'ugovor_avans_iznos',
+        avansTipId: 'ugovor_avans_tip',
+        avansLabelId: 'ugovor_avans_iznos_label',
+        avansOsnovaId: 'ugovor_avans_osnova_datuma',
+        datumPotpisaWrapId: 'ugovor_datum_potpisivanja_wrap',
         avansPreviewId: 'ugovor_avans_preview',
         garancijaTipId: 'ugovor_garancija_tip',
         garancijaPctId: 'ugovor_garancija_procenat',
@@ -998,6 +1075,10 @@ function initAzuUgovaranjaPage(){
         valutaId: 'edit_valuta',
         avansChkId: 'edit_avans',
         avansPctId: 'edit_avans_iznos',
+        avansTipId: 'edit_avans_tip',
+        avansLabelId: 'edit_avans_iznos_label',
+        avansOsnovaId: 'edit_avans_osnova_datuma',
+        datumPotpisaWrapId: 'edit_datum_potpisivanja_wrap',
         avansPreviewId: 'edit_avans_preview',
         garancijaTipId: 'edit_garancija_tip',
         garancijaPctId: 'edit_garancija_procenat',
@@ -1745,8 +1826,13 @@ function initAzuUgovaranjaPage(){
         const avansPctRaw = btn.getAttribute('data-avans-iznos') || '';
         const avansPct = parseSrAmount(avansPctRaw);
         const avansFlag = btn.getAttribute('data-avans') === '1' || avansPct > 0;
+        const avansTip = btn.getAttribute('data-avans-tip') || 'procenat';
+        const avansOsnova = btn.getAttribute('data-avans-osnova-datuma') || 'uvodjenje_u_posao';
         setEditField('edit_avans', avansFlag ? '1' : '0');
+        setEditField('edit_avans_tip', avansTip);
         setEditField('edit_avans_iznos', avansPct > 0 ? String(avansPct) : (avansPctRaw || ''));
+        setEditField('edit_avans_osnova_datuma', avansOsnova);
+        setEditField('edit_datum_potpisivanja', btn.getAttribute('data-datum-potpisivanja') || '');
         setEditField('edit_bznr', btn.getAttribute('data-bznr'));
         setEditField('edit_otpad', btn.getAttribute('data-otpad'));
 

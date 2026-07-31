@@ -1702,11 +1702,15 @@
                                                         'dinamika' => 'dinamika',
                                                         'plan' => 'plan',
                                                         'ugovor' => 'ugovor',
+                                                        'potpisivanje' => 'potpisivanje',
                                                         default => '?',
                                                     };
+                                                    $tipLabel = (($row['avans_tip'] ?? 'procenat') === 'iznos')
+                                                        ? 'fiksni iznos'
+                                                        : (number_format((float) ($row['procenat'] ?? 0), 0, ',', '.') . '%');
                                                     $lines[] = '  • ' . ((string) ($row['partner'] ?? '—'))
                                                         . ': ' . $cfFmtRsd((float) ($row['amount'] ?? 0)) . ' ' . ((string) ($row['valuta'] ?? 'RSD'))
-                                                        . ' (' . number_format((float) ($row['procenat'] ?? 0), 0, ',', '.') . '%'
+                                                        . ' (' . $tipLabel
                                                         . ' · baza ' . ((string) ($row['base_date'] ?? '—'))
                                                         . ' + ' . (int) ($row['payment_days'] ?? 0) . ' dana'
                                                         . ' · ' . $srcLabel . ')';
@@ -1837,11 +1841,14 @@
                                     $planAvansBody = "Avans (plan avansa po podizvođaču)\n\n"
                                         ."Šta znači: koliko para planiramo da isplatimo kao avans kom podizvođaču u ovom mesecu.\n\n"
                                         ."Kako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\n"
-                                        ."Koji datum određuje dospeće avansa (prioritet):\n"
-                                        ."1) početak radova iz dinamike (najraniji početak_ir u poslednjoj verziji povezanih stavki),\n"
-                                        ."2) početak plana (plan.pocetak_ir),\n"
-                                        ."3) početak ugovora (ugovor.pocetak).\n\n"
-                                        ."Na taj datum dodaje se broj dana iz uslova plaćanja sa ugovora.\n\n"
+                                        ."Koji datum određuje dospeće avansa:\n"
+                                        ."• ako je osnova „potpisivanje ugovora“ → datum potpisivanja (ili početak ugovora),\n"
+                                        ."• ako je osnova „uvođenje u posao“ (podrazumevano) → prioritet:\n"
+                                        ."  1) početak radova iz dinamike,\n"
+                                        ."  2) početak plana (plan.pocetak_ir),\n"
+                                        ."  3) početak ugovora (ugovor.pocetak).\n\n"
+                                        ."Na taj datum dodaje se broj dana iz uslova plaćanja sa ugovora.\n"
+                                        ."Avans može biti procenat ili fiksni iznos; valuta = valuta ugovora.\n\n"
                                         ."Izvor: ugovori podizvođača + dinamika izvođenja.";
                                     if (!empty($planAvansDetails) && $canSeeMoney) {
                                         $planAvansBody .= "\n\nPo podizvođaču u ".$month->format('M Y').":";
@@ -1850,12 +1857,16 @@
                                                 'dinamika' => 'dinamika',
                                                 'plan' => 'plan',
                                                 'ugovor' => 'ugovor',
+                                                'potpisivanje' => 'potpisivanje',
                                                 default => '?',
                                             };
+                                            $tipLabel = (($row['avans_tip'] ?? 'procenat') === 'iznos')
+                                                ? 'fiksni iznos'
+                                                : (number_format((float) ($row['procenat'] ?? 0), 0).'%');
                                             $planAvansBody .= "\n• ".($row['partner'] ?? '—')
                                                 .": ".number_format((float) ($row['amount'] ?? 0), 0, ',', '.')
                                                 ." ".($row['valuta'] ?? $currency)
-                                                ." (".number_format((float) ($row['procenat'] ?? 0), 0)."%"
+                                                ." (".$tipLabel
                                                 ." · dospeće ".($row['date'] ?? '—')
                                                 ." = ".($row['base_date'] ?? '—')." + ".(int) ($row['payment_days'] ?? 0)." dana"
                                                 ." · ".$srcLabel.")";

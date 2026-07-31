@@ -494,9 +494,12 @@ document.addEventListener('DOMContentLoaded', function() {
             const statusBadge = terms.avans_status === 'evidentirano'
                 ? '<span class="badge bg-success">Evidentirano</span>'
                 : '<span class="badge bg-warning text-dark">Nije evidentirano</span>';
-            const avansPct = terms.avans_procenat != null ? (terms.avans_procenat + '%') : '—';
+            const avansTip = terms.avans_tip || 'procenat';
+            const avansLeft = avansTip === 'iznos'
+                ? 'fiksni iznos'
+                : (terms.avans_procenat != null ? (terms.avans_procenat + '%') : '—');
             avansEl.innerHTML =
-                '<div class="mb-1"><strong>Predviđen avans:</strong> ' + avansPct + ' = ' + formatMoney(terms.avans_iznos_ugovor, terms.valuta) + '</div>' +
+                '<div class="mb-1"><strong>Predviđen avans:</strong> ' + avansLeft + ' = ' + formatMoney(terms.avans_iznos_ugovor, terms.valuta) + '</div>' +
                 '<div class="mb-1 text-muted small">Od ugovorene vrednosti: ' + formatMoney(terms.vrednost_ugovora, terms.valuta) + '</div>' +
                 '<div class="mb-1"><strong>Evidentirano u portalu:</strong> ' + formatMoney(terms.avans_evidentirano, terms.valuta) + ' ' + statusBadge + '</div>' +
                 (terms.anex_naziv ? '<div class="text-muted">' + (terms.napomena || '') + '</div>' : '');

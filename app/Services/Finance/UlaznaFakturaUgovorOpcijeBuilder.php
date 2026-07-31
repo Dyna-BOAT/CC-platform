@@ -142,7 +142,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
     private function buildUgovorTerms(UgovorPodizvodjac $ugovor): array
     {
         $avansProcenat = $ugovor->avansProcenat();
-        $avansPredvidjen = $ugovor->imaAvans() && $avansProcenat > 0;
+        $avansPredvidjen = $ugovor->imaAvans();
         $dobroIzvrsenje = (bool) $ugovor->dobro_izvrsenje_posla;
         $zadrzProcenat = $dobroIzvrsenje ? $ugovor->garancijaProcenat() : 0.0;
         $zadrzIznos = $ugovor->izracunatiZadrzavanjeIznos();
@@ -152,6 +152,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
             'vrednost_ugovora' => (float) ($ugovor->vrednost ?? 0),
             'valuta' => $ugovor->valuta ?: 'RSD',
             'avans_predvidjen' => $avansPredvidjen,
+            'avans_tip' => $ugovor->avansTip(),
             'avans_procenat' => $avansProcenat,
             'avans_iznos_ugovor' => $ugovor->izracunatiAvansIznos(),
             'avans_evidentirano' => 0.0,

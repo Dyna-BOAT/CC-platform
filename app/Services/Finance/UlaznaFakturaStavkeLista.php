@@ -27,7 +27,7 @@ class UlaznaFakturaStavkeLista
         $ostalo = $situacije->filter(fn ($s) => $normalize($s) === 'ostalo')->values();
 
         $avansProcenat = $ugovor->avansProcenat();
-        $avansOcekivan = $ugovor->imaAvans() && $avansProcenat > 0;
+        $avansOcekivan = $ugovor->imaAvans();
         $avansIznosUgovor = $ugovor->izracunatiAvansIznos();
         $valuta = $ugovor->valuta ?: 'RSD';
 
@@ -35,8 +35,12 @@ class UlaznaFakturaStavkeLista
         $rb = 0;
 
         if ($avansOcekivan && $avansRows->isEmpty()) {
-            $avansNaziv = 'Predviđen avans po ugovoru'
-                . ($avansProcenat > 0 ? ' (' . rtrim(rtrim(number_format($avansProcenat, 2, ',', '.'), '0'), ',') . '%)' : '');
+            $avansNaziv = 'Predviđen avans po ugovoru';
+            if ($ugovor->avansJeProcenat() && $avansProcenat > 0) {
+                $avansNaziv .= ' (' . rtrim(rtrim(number_format($avansProcenat, 2, ',', '.'), '0'), ',') . '%)';
+            } elseif (! $ugovor->avansJeProcenat() && $avansIznosUgovor > 0) {
+                $avansNaziv .= ' (' . number_format($avansIznosUgovor, 2, ',', '.') . ' ' . $valuta . ')';
+            }
             $list[] = self::placeholderRow(++$rb, 'Avans', 'avans', 'nije_evidentirano', $avansIznosUgovor, $valuta, $avansNaziv);
         } elseif ($avansRows->isNotEmpty()) {
             foreach ($avansRows as $s) {
