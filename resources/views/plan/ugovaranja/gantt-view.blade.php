@@ -4,7 +4,7 @@
 <div style="margin-left: 0; margin-right: 0; width: 100%;" class="row gx-0">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 style="color: #333;">📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
+            <h2 style="color: #333;">Praćenje ugovaranja — Gantt — {{ $project->name }}</h2>
             <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
                 ← Nazad na plan
             </a>

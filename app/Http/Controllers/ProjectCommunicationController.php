@@ -232,6 +232,7 @@ class ProjectCommunicationController extends Controller
             'id' => 'required|integer|min:1',
             'doc_type' => 'required|string|max:20',
             'file' => 'required|file|max:20480',
+            'attachment_drive_path' => 'nullable|string|max:500',
         ]);
 
         $listKey = (string) $data['list'];
@@ -257,15 +258,20 @@ class ProjectCommunicationController extends Controller
             return back()->with('error', 'Fajl nije validan.');
         }
 
-        $baseFolder = $this->listKeyToDriveBaseFolder($listKey);
-        $label = $this->listKeyToLabel($listKey);
-        $folderKey = $label . '-' . str_pad((string) ((int) $data['id']), 4, '0', STR_PAD_LEFT);
-        $typeFolder = match ($docType) {
-            'odgovor' => 'ODGOVOR',
-            'izvestaj' => 'IZVESTAJ',
-            default => 'PITANJE',
-        };
-        $driveFolder = trim($baseFolder . '/' . $folderKey . '/' . $typeFolder, '/');
+        $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
+        if ($customPath !== null) {
+            $driveFolder = $customPath;
+        } else {
+            $baseFolder = $this->listKeyToDriveBaseFolder($listKey);
+            $label = $this->listKeyToLabel($listKey);
+            $folderKey = $label . '-' . str_pad((string) ((int) $data['id']), 4, '0', STR_PAD_LEFT);
+            $typeFolder = match ($docType) {
+                'odgovor' => 'ODGOVOR',
+                'izvestaj' => 'IZVESTAJ',
+                default => 'PITANJE',
+            };
+            $driveFolder = trim($baseFolder . '/' . $folderKey . '/' . $typeFolder, '/');
+        }
 
         try {
             $up = $this->uploadToDrive($project, $driveFolder, $file);
@@ -814,6 +820,22 @@ class ProjectCommunicationController extends Controller
         };
     }
 
+    /**
+     * Relativna putanja unutar Drive dokumentacije projekta (bez ..).
+     */
+    private function normalizeAttachmentDrivePath(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $path = trim(str_replace('\\', '/', (string) $raw), '/');
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        return $path;
+    }
+
     private function uploadToDrive(Project $project, string $folderPath, \Illuminate\Http\UploadedFile $file): array
     {
         $service = $this->getDriveServiceForProject($project);
@@ -929,6 +951,7 @@ class ProjectCommunicationController extends Controller
             'ms_group' => 'nullable|string|in:AG,TS,EE,TT,VIK',
             'attachments' => 'nullable',
             'attachments.*' => 'file|max:20480',
+            'attachment_drive_path' => 'nullable|string|max:500',
             'dopunska_ponuda' => 'nullable|boolean',
             'dinamika_ids' => 'nullable|array',
             'dinamika_ids.*' => [
@@ -1138,13 +1161,19 @@ class ProjectCommunicationController extends Controller
                     }
                 }
 
-                // 3b) Upload local attachments to Drive in target folder based on list.
+                // 3b) Upload local attachments to Drive (izabrani folder ili podrazumevana putanja liste).
                 if (!empty($attachments) && $this->tableExists('project_comm_attachments')) {
-                    // pick first selected list as drive target
-                    $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
-                    $baseFolder = $this->listKeyToDriveBaseFolder((string)$listKey);
-                    $seq = in_array($listKey, ['obavestenja','dopisi','td','dopunske_ponude'], true) ? $this->computeSeqFor($project, $listKey) : '';
-                    $driveFolder = $seq ? trim($baseFolder . '/' . $seq, '/') : $baseFolder;
+                    $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
+                    if ($customPath !== null) {
+                        $driveFolder = $customPath;
+                    } else {
+                        $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
+                        $baseFolder = $this->listKeyToDriveBaseFolder((string) $listKey);
+                        $seq = in_array($listKey, ['obavestenja', 'dopisi', 'td', 'dopunske_ponude'], true)
+                            ? $this->computeSeqFor($project, $listKey)
+                            : '';
+                        $driveFolder = $seq ? trim($baseFolder.'/'.$seq, '/') : $baseFolder;
+                    }
 
                     foreach ($createdMsgs as $msg) {
                         $type = $msg->getTable();

@@ -393,9 +393,24 @@
                         </div>
                         <div id="driveSelectedPreview" class="small mb-2 d-none"></div>
                         <input type="file" class="form-control" name="attachments[]" multiple>
-                        <div class="small text-muted mt-1">
-                            Maks <strong>20 MB</strong> po fajlu (ukupno do 20 MB). Veće fajlove dodajte preko <strong>Dodaj sa Drive</strong> (link u poruci).
-                            Lokalni prilozi se čuvaju i na Google Drive u `2.0 Komunikacija/...` (po izabranoj listi).
+                        <div class="mt-3 p-3 border rounded bg-light">
+                            <label class="form-label fw-semibold mb-1">Folder na Drive-u za čuvanje lokalnih priloga</label>
+                            <input type="hidden" name="attachment_drive_path" id="attachmentDrivePath" value="{{ old('attachment_drive_path', '') }}">
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control" id="attachmentDrivePathDisplay" readonly
+                                       value="{{ old('attachment_drive_path', '') }}"
+                                       placeholder="Podrazumevano: po listi evidencije (2.0 Komunikacija / …)">
+                                <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#driveSaveFolderModal">
+                                    Izaberi folder
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnClearSaveFolder" title="Vrati podrazumevanu putanju">
+                                    Podrazumevano
+                                </button>
+                            </div>
+                            <div class="small text-muted mt-1">
+                                Maks <strong>20 MB</strong> po fajlu (ukupno do 20 MB). Lokalni prilozi se arhiviraju na Drive u folder koji izaberete.
+                                Ako ne izaberete folder, koristi se struktura komunikacije po listi evidencije.
+                            </div>
                         </div>
                     </div>
 
@@ -635,6 +650,54 @@
     </div>
 </div>
 
+<!-- Izbor foldera gde se čuvaju lokalni prilozi -->
+<div class="modal fade" id="driveSaveFolderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Folder za čuvanje priloga</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Izaberite folder na Drive dokumentaciji projekta. Lokalni prilozi sa forme biće uploadovani u taj folder.
+                </p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label small mb-1">Folder (prvi nivo)</label>
+                        <select class="form-select form-select-sm" id="saveDriveBase">
+                            <option value="">Učitavam...</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
+                        <select class="form-select form-select-sm" id="saveDriveSub" disabled>
+                            <option value="">Prvo izaberi folder</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label small mb-1">Podfolder (treći nivo)</label>
+                        <select class="form-select form-select-sm" id="saveDriveSubSub" disabled>
+                            <option value="">Prvo izaberi podfolder</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnSaveDriveRefresh">Osveži</button>
+                    </div>
+                </div>
+                <hr>
+                <div class="small mb-1"><strong>Izabrana putanja:</strong></div>
+                <div class="border rounded p-2 bg-light small" id="saveDriveCurrentPath">—</div>
+                <div class="small text-muted mt-2" id="saveDriveDirsHint">Podfolderi u ovom nivou učitavaju se u padajuće liste iznad.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSaveFolder" disabled>Koristi ovaj folder</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Typed attachment modal (Odgovor / Izvestaj) -->
 <div class="modal fade" id="typedAttachModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -643,6 +706,7 @@
                 @csrf
                 <input type="hidden" name="list" id="typedAttachList">
                 <input type="hidden" name="id" id="typedAttachMsgId">
+                <input type="hidden" name="attachment_drive_path" id="typedAttachDrivePath" value="">
 
                 <div class="modal-header">
                     <h5 class="modal-title">Dodaj prilog (odgovor / izveštaj)</h5>
@@ -655,6 +719,15 @@
                             <option value="odgovor">Odgovor</option>
                             <option value="izvestaj">Izveštaj</option>
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Folder na Drive-u</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="typedAttachDrivePathDisplay" readonly
+                                   placeholder="Podrazumevano: po listi + tip dokumenta">
+                            <button type="button" class="btn btn-outline-dark" id="btnTypedPickFolder">Izaberi folder</button>
+                        </div>
+                        <div class="small text-muted mt-1">Ako ne izaberete, koristi se postojeća putanja liste (ODGOVOR / IZVESTAJ).</div>
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Fajl</label>
@@ -1259,6 +1332,151 @@ document.addEventListener('DOMContentLoaded', function(){
         if (baseEl && baseEl.value) {
             loadSecondLevel();
         }
+    });
+
+    // --- Folder picker: gde se čuvaju lokalni prilozi ---
+    const saveBaseEl = document.getElementById('saveDriveBase');
+    const saveSubEl = document.getElementById('saveDriveSub');
+    const saveSubSubEl = document.getElementById('saveDriveSubSub');
+    const savePathEl = document.getElementById('saveDriveCurrentPath');
+    const btnConfirmSaveFolder = document.getElementById('btnConfirmSaveFolder');
+    const btnSaveDriveRefresh = document.getElementById('btnSaveDriveRefresh');
+    const attachmentDrivePath = document.getElementById('attachmentDrivePath');
+    const attachmentDrivePathDisplay = document.getElementById('attachmentDrivePathDisplay');
+    const typedAttachDrivePath = document.getElementById('typedAttachDrivePath');
+    const typedAttachDrivePathDisplay = document.getElementById('typedAttachDrivePathDisplay');
+    let saveFolderTarget = 'form'; // 'form' | 'typed'
+
+    function currentSaveFolderPath() {
+        return buildDrivePath(saveBaseEl?.value || '', saveSubEl?.value || '', saveSubSubEl?.value || '');
+    }
+
+    function updateSaveFolderUi() {
+        const path = currentSaveFolderPath();
+        if (savePathEl) savePathEl.textContent = path || '— (izaberite bar prvi nivo)';
+        if (btnConfirmSaveFolder) btnConfirmSaveFolder.disabled = !path;
+    }
+
+    async function initSaveFolderBases() {
+        if (!saveBaseEl) return;
+        try {
+            const data = await loadDrivePath('', '');
+            const dirs = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            if (!dirs.length) {
+                saveBaseEl.innerHTML = '<option value="">Nema foldera</option>';
+                return;
+            }
+            saveBaseEl.innerHTML = dirs.map(name => {
+                const safe = name.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                return `<option value="${safe}">${safe}</option>`;
+            }).join('');
+            await loadSaveSecondLevel();
+        } catch (e) {
+            saveBaseEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    async function loadSaveSecondLevel() {
+        if (!saveSubEl || !saveBaseEl?.value) return;
+        saveSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubEl.disabled = true;
+        if (saveSubSubEl) {
+            saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
+            saveSubSubEl.disabled = true;
+            saveSubSubEl.value = '';
+        }
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubEl.disabled = false;
+        } catch (e) {
+            saveSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    async function loadSaveThirdLevel() {
+        if (!saveSubSubEl || !saveBaseEl?.value) return;
+        if (!saveSubEl?.value) {
+            saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
+            saveSubSubEl.disabled = true;
+            updateSaveFolderUi();
+            return;
+        }
+        saveSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubSubEl.disabled = true;
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, saveSubEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubSubEl.disabled = false;
+        } catch (e) {
+            saveSubSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    function applySelectedSaveFolder(path) {
+        if (saveFolderTarget === 'typed') {
+            if (typedAttachDrivePath) typedAttachDrivePath.value = path;
+            if (typedAttachDrivePathDisplay) typedAttachDrivePathDisplay.value = path;
+        } else {
+            if (attachmentDrivePath) attachmentDrivePath.value = path;
+            if (attachmentDrivePathDisplay) attachmentDrivePathDisplay.value = path;
+        }
+    }
+
+    saveBaseEl?.addEventListener('change', () => loadSaveSecondLevel());
+    saveSubEl?.addEventListener('change', () => loadSaveThirdLevel());
+    saveSubSubEl?.addEventListener('change', () => updateSaveFolderUi());
+    btnSaveDriveRefresh?.addEventListener('click', () => {
+        if (saveBaseEl?.value) loadSaveSecondLevel();
+        else initSaveFolderBases();
+    });
+
+    document.getElementById('driveSaveFolderModal')?.addEventListener('show.bs.modal', function () {
+        initSaveFolderBases();
+    });
+
+    btnConfirmSaveFolder?.addEventListener('click', function () {
+        const path = currentSaveFolderPath();
+        if (!path) return;
+        applySelectedSaveFolder(path);
+        const modalEl = document.getElementById('driveSaveFolderModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).hide();
+        }
+    });
+
+    document.getElementById('btnClearSaveFolder')?.addEventListener('click', function () {
+        if (attachmentDrivePath) attachmentDrivePath.value = '';
+        if (attachmentDrivePathDisplay) attachmentDrivePathDisplay.value = '';
+    });
+
+    document.getElementById('btnTypedPickFolder')?.addEventListener('click', function () {
+        saveFolderTarget = 'typed';
+        const modalEl = document.getElementById('driveSaveFolderModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+        }
+    });
+
+    document.querySelector('[data-bs-target="#driveSaveFolderModal"]')?.addEventListener('click', function () {
+        saveFolderTarget = 'form';
     });
 
     // Status change (Poslato / U toku / Potvrdjeno)

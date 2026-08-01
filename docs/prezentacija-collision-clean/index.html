@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Collision Clean</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #1a1f1c;
+      --muted: #5c655e;
+      --paper: #f2efe8;
+      --stone: #e4ddd2;
+      --line: #c9c0b2;
+      --steel: #2f5d6e;
+      --forest: #3d5c45;
+      --copper: #b86a3c;
+      --amber: #c4893a;
+      --white: #faf8f4;
+      --slide-pad: clamp(1.25rem, 4vw, 3.5rem);
+      --font-ui: "Sora", sans-serif;
+      --font-title: "Source Serif 4", serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: var(--font-ui);
+      color: var(--ink);
+      background: #0e1210;
+      overflow: hidden;
+    }
+    .deck { height: 100%; width: 100%; position: relative; }
+    .slide {
+      position: absolute; inset: 0; opacity: 0; pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      display: grid; overflow: hidden;
+    }
+    .slide.active { opacity: 1; pointer-events: auto; transform: none; z-index: 1; }
+    .slide-light { background: var(--paper); }
+    .slide-dark { background: var(--ink); color: var(--white); }
+    .hero {
+      display: grid; grid-template-rows: 1fr auto;
+      background:
+        linear-gradient(105deg, rgba(14,18,16,0.88) 0%, rgba(14,18,16,0.45) 48%, rgba(14,18,16,0.25) 100%),
+        url("assets/hero.png") center/cover no-repeat;
+    }
+    .hero-inner {
+      padding: var(--slide-pad);
+      display: flex; flex-direction: column; justify-content: flex-end;
+      max-width: 42rem; gap: 1rem; padding-bottom: 5rem;
+    }
+    .brand {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: clamp(2.75rem, 7.5vw, 5.25rem);
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: var(--white);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.28em;
+    }
+    .brand span {
+      font-family: inherit; font-weight: inherit; font-size: inherit;
+      letter-spacing: inherit; line-height: inherit; font-style: normal;
+    }
+    .hero h1 {
+      font-family: var(--font-title); font-weight: 400;
+      font-size: clamp(1.35rem, 2.6vw, 1.85rem); line-height: 1.35;
+      color: rgba(250,248,244,0.92); max-width: 32ch;
+    }
+    .hero p { color: rgba(250,248,244,0.7); font-size: 1rem; max-width: 42ch; line-height: 1.55; }
+    .cta-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .pill {
+      border: 1px solid rgba(250,248,244,0.35); color: var(--white);
+      padding: 0.55rem 1rem; border-radius: 999px; font-size: 0.85rem;
+      background: rgba(250,248,244,0.08); backdrop-filter: blur(6px);
+    }
+    .pad { padding: var(--slide-pad); }
+    .eyebrow {
+      font-family: var(--font-ui);
+      text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.72rem;
+      font-weight: 600; color: var(--copper); margin-bottom: 0.75rem;
+    }
+    .slide-dark .eyebrow { color: var(--amber); }
+    h2 {
+      font-family: var(--font-title); font-weight: 600;
+      font-size: clamp(1.8rem, 3.5vw, 2.75rem); line-height: 1.15;
+      letter-spacing: -0.02em; margin-bottom: 0.75rem; max-width: 24ch;
+    }
+    .lead { color: var(--muted); font-size: 1.05rem; line-height: 1.55; max-width: 48ch; margin-bottom: 1.75rem; }
+    .slide-dark .lead { color: rgba(250,248,244,0.72); }
+    .two-col {
+      display: grid; grid-template-columns: 1.05fr 0.95fr;
+      gap: clamp(1.5rem, 3vw, 3rem); align-items: center; height: 100%;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; overflow-y: auto; }
+      body { overflow: auto; }
+      .slide { position: relative; min-height: 100vh; opacity: 1; pointer-events: auto; transform: none; }
+      .slide:not(.active) { display: none; }
+    }
+    .visual {
+      border-radius: 4px; overflow: hidden; border: 1px solid var(--line);
+      background: var(--stone); aspect-ratio: 16 / 10;
+    }
+    .visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .slide-dark .visual { border-color: rgba(250,248,244,0.15); }
+    .spine-wrap {
+      display: grid; grid-template-rows: auto 1fr; gap: 1.25rem;
+      height: 100%; padding: var(--slide-pad);
+    }
+    .kat-band {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
+      padding: 0.9rem 1.1rem; background: var(--ink); color: var(--white); border-radius: 4px;
+    }
+    .kat-band .label {
+      font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase;
+      opacity: 0.7; margin-right: 0.5rem;
+    }
+    .kat-chip {
+      font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0.7rem;
+      border-radius: 3px; background: rgba(250,248,244,0.1);
+      border: 1px solid rgba(250,248,244,0.18);
+    }
+    .kat-chip span { opacity: 0.45; margin: 0 0.35rem; font-weight: 400; }
+    .flow {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem; align-content: center; position: relative;
+    }
+    @media (max-width: 900px) { .flow { grid-template-columns: 1fr 1fr; } }
+    .node {
+      background: var(--white); border: 1px solid var(--line); border-radius: 4px;
+      padding: 1.1rem 1rem 1.2rem; min-height: 11rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      animation: rise 0.7s ease both; z-index: 1;
+    }
+    .node:nth-child(1) { animation-delay: 0.05s; border-top: 3px solid var(--steel); }
+    .node:nth-child(2) { animation-delay: 0.15s; border-top: 3px solid var(--forest); }
+    .node:nth-child(3) { animation-delay: 0.25s; border-top: 3px solid #2a6b6b; }
+    .node:nth-child(4) { animation-delay: 0.35s; border-top: 3px solid var(--copper); }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: none; }
+    }
+    .node .num { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .node h3 { font-family: var(--font-ui); font-size: 1.15rem; font-weight: 600; letter-spacing: -0.02em; }
+    .node p { font-size: 0.88rem; color: var(--muted); line-height: 1.45; flex: 1; }
+    .node .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .node .tags i {
+      font-style: normal; font-size: 0.68rem; padding: 0.2rem 0.45rem;
+      background: var(--stone); border-radius: 2px; color: var(--ink); font-weight: 500;
+    }
+    @media (min-width: 901px) {
+      .flow::before {
+        content: ""; position: absolute; top: 2.2rem; left: 12%; right: 12%; height: 2px;
+        background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px);
+        z-index: 0; pointer-events: none;
+      }
+    }
+    .modules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; margin-top: 0.5rem; }
+    @media (max-width: 900px) { .modules { grid-template-columns: 1fr; } }
+    .mod {
+      border: 1px solid var(--line); background: var(--white);
+      padding: 1rem 1.05rem; border-radius: 4px; min-height: 7.5rem;
+    }
+    .mod strong { display: block; font-size: 0.95rem; margin-bottom: 0.35rem; }
+    .mod span { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+    .benefit-list { list-style: none; display: grid; gap: 0.85rem; margin-top: 1rem; }
+    .benefit-list li {
+      display: grid; grid-template-columns: auto 1fr; gap: 0.85rem; align-items: start;
+      padding-bottom: 0.85rem; border-bottom: 1px solid rgba(250,248,244,0.12);
+    }
+    .benefit-list .n { font-family: var(--font-ui); font-size: 1.15rem; font-weight: 700; color: var(--amber); line-height: 1; }
+    .benefit-list b { display: block; margin-bottom: 0.2rem; }
+    .benefit-list small { color: rgba(250,248,244,0.65); font-size: 0.88rem; line-height: 1.4; }
+    .lang-switch {
+      position: fixed; top: 1.1rem; right: 1.25rem; z-index: 30;
+      display: flex; gap: 0.25rem; padding: 0.25rem;
+      background: rgba(26,31,28,0.88); border-radius: 999px;
+      border: 1px solid rgba(250,248,244,0.14); backdrop-filter: blur(8px);
+    }
+    .lang-switch button {
+      appearance: none; border: 0; cursor: pointer;
+      font-family: var(--font-ui); font-size: 0.78rem; font-weight: 600;
+      letter-spacing: 0.06em; padding: 0.45rem 0.85rem; border-radius: 999px;
+      background: transparent; color: rgba(250,248,244,0.55);
+    }
+    .lang-switch button.on {
+      background: var(--copper); color: var(--white);
+    }
+    .nav {
+      position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 20;
+      display: flex; align-items: center; gap: 0.5rem;
+      background: rgba(26,31,28,0.88); color: var(--white);
+      padding: 0.45rem 0.55rem; border-radius: 999px;
+      backdrop-filter: blur(8px); border: 1px solid rgba(250,248,244,0.12);
+    }
+    .nav button {
+      appearance: none; border: 0; background: rgba(250,248,244,0.1); color: var(--white);
+      width: 2.2rem; height: 2.2rem; border-radius: 999px; cursor: pointer; font-size: 1rem;
+    }
+    .nav button:hover { background: rgba(250,248,244,0.22); }
+    .nav .count { font-size: 0.78rem; min-width: 3.5rem; text-align: center; opacity: 0.85; font-variant-numeric: tabular-nums; }
+    .dots {
+      position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%);
+      z-index: 20; display: flex; gap: 0.4rem;
+    }
+    .dots button {
+      width: 7px; height: 7px; border-radius: 999px; border: 0;
+      background: rgba(250,248,244,0.35); cursor: pointer; padding: 0;
+    }
+    .dots button.on { background: var(--copper); width: 18px; }
+    .hint {
+      position: fixed; left: var(--slide-pad); bottom: 1.35rem; z-index: 20;
+      font-size: 0.72rem; color: rgba(250,248,244,0.45); letter-spacing: 0.04em;
+    }
+    .quote {
+      font-family: var(--font-title); font-size: clamp(1.4rem, 2.8vw, 2rem);
+      line-height: 1.35; max-width: 28ch; margin: 1rem 0 1.5rem;
+    }
+    .close-cta {
+      display: inline-flex; margin-top: 1rem; padding: 0.85rem 1.35rem;
+      background: var(--copper); color: var(--white); border-radius: 4px;
+      font-weight: 600; font-size: 0.95rem; width: fit-content;
+    }
+  </style>
+</head>
+<body>
+  <div class="lang-switch" role="group" aria-label="Language">
+    <button type="button" id="langSr" class="on">SR</button>
+    <button type="button" id="langEn">EN</button>
+  </div>
+
+  <div class="deck" id="deck">
+
+    <section class="slide hero active">
+      <div class="hero-inner">
+        <div class="brand"><span>Collision</span> <span>Clean</span></div>
+        <h1 data-i18n="hero.h1">Od predmera do nabavke — jedan jezik kategorija</h1>
+        <p data-i18n="hero.p">Platforma za građevinske projekte: tenderi, ponude, dinamika, ugovaranje, nabavka i finansije u istom toku.</p>
+        <div class="cta-row">
+          <span class="pill" data-i18n="pill.predmer">Predmer</span>
+          <span class="pill" data-i18n="pill.dinamika">Dinamika</span>
+          <span class="pill" data-i18n="pill.ugovaranje">Ugovaranje</span>
+          <span class="pill" data-i18n="pill.nabavka">Nabavka</span>
+          <span class="pill" data-i18n="pill.pokrivanje">Pokrivanje</span>
+          <span class="pill" data-i18n="pill.rokovi">Rokovi</span>
+          <span class="pill">OLGK</span>
+          <span class="pill">Gantt</span>
+          <span class="pill" data-i18n="pill.finansije">Finansije</span>
+          <span class="pill" data-i18n="pill.komunikacija">Komunikacija</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-dark">
+      <div class="pad two-col">
+        <div>
+          <div class="eyebrow" data-i18n="why.eyebrow">Zašto Collision</div>
+          <h2 data-i18n="why.h2">Excel, Drive i mejl nisu jedan sistem</h2>
+          <p class="lead" data-i18n="why.lead">Kad svaki tim vodi svoj šifrarnik, predmer se ne poklapa sa dinamikom, a nabavka ne vidi početak radova.</p>
+          <ul class="benefit-list">
+            <li><span class="n">01</span><div><b data-i18n="why.b1">Jedan katalog radova</b><small data-i18n="why.s1">Grupa → Vrsta → Pozicija → Podpozicija povezuje module.</small></div></li>
+            <li><span class="n">02</span><div><b data-i18n="why.b2">Jedan tok projekta</b><small data-i18n="why.s2">Od odobrene ponude do plana i materijala — bez prekucavanja.</small></div></li>
+            <li><span class="n">03</span><div><b data-i18n="why.b3">Trag odluke</b><small data-i18n="why.s3">Ko je odobrio ponudu i kada — vidi se u analizi.</small></div></li>
+          </ul>
+        </div>
+        <div class="visual"><img src="assets/predmer-dinamika.png" alt="" /></div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="spine-wrap">
+        <div>
+          <div class="eyebrow" data-i18n="spine.eyebrow">Kičma sistema</div>
+          <h2 data-i18n="spine.h2">Iste kategorije u četiri modula</h2>
+          <p class="lead" style="margin-bottom: 0.9rem;" data-i18n="spine.lead">Šifrarnik radova nije sporedan meni — to je nit koja drži predmer, dinamiku, ugovaranje i nabavku zajedno.</p>
+          <div class="kat-band">
+            <span class="label" data-i18n="spine.label">Kategorije</span>
+            <span class="kat-chip" data-i18n="spine.g">Grupa</span>
+            <span class="kat-chip"><span>→</span> <span data-i18n="spine.v">Vrsta</span></span>
+            <span class="kat-chip"><span>→</span> <span data-i18n="spine.p">Pozicija</span></span>
+            <span class="kat-chip"><span>→</span> <span data-i18n="spine.pp">Podpozicija</span></span>
+          </div>
+        </div>
+        <div class="flow">
+          <article class="node">
+            <span class="num" data-i18n="n1.num">01 · Predmer</span>
+            <h3 data-i18n="n1.h3">Predmer / predračun</h3>
+            <p data-i18n="n1.p">Excel ili Drive: količine, JM i oznake mapiraju se na hijerarhiju radova.</p>
+            <div class="tags"><i data-i18n="tag.g">Grupa</i><i data-i18n="tag.p">Pozicija</i><i data-i18n="tag.q">Količina</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="n2.num">02 · Dinamika</span>
+            <h3 data-i18n="n2.h3">Dinamika izvođenja</h3>
+            <p data-i18n="n2.p">Stavke nasleđuju kategorije; planirani i stvarni IR i vrednost po istoj šifri.</p>
+            <div class="tags"><i data-i18n="tag.g">Grupa</i><i data-i18n="tag.ir">Početak IR</i><i data-i18n="tag.ver">Verzije</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="n3.num">03 · Ugovaranje</span>
+            <h3 data-i18n="n3.h3">Plan (pod)ugovaranja</h3>
+            <p data-i18n="n3.p">Grupe radova vode upite, analizu i odobrene ponude — Gantt po grupi.</p>
+            <div class="tags"><i data-i18n="tag.g">Grupa</i><i data-i18n="tag.offer">Ponuda</i><i>Status</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="n4.num">04 · Nabavka</span>
+            <h3 data-i18n="n4.h3">Plan nabavke</h3>
+            <p data-i18n="n4.p">Pravi se iz dinamike: materijal stiže u ritmu početka radova.</p>
+            <div class="tags"><i data-i18n="tag.g">Grupa</i><i data-i18n="tag.due">Rok</i><i data-i18n="tag.mat">Materijal</i></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-dark">
+      <div class="pad" style="display:grid; grid-template-rows: auto 1fr; height:100%; gap:0.85rem;">
+        <div>
+          <div class="eyebrow" data-i18n="map.eyebrow">Mapa veza</div>
+          <h2 data-i18n="map.h2">Kategorije kao zajednički sloj</h2>
+          <p class="lead" style="margin-bottom:0;" data-i18n="map.lead">Iznad tokova stoji isti šifrarnik — ispod njega moduli razmenjuju podatke bez gubitka značenja.</p>
+        </div>
+        <div class="visual" style="aspect-ratio: auto; min-height: 0; height: 100%; border: 0; border-radius: 6px; box-shadow: 0 18px 50px rgba(0,0,0,0.35);">
+          <img src="assets/kategorije-flow.png" alt="" style="object-fit: cover; background: #1a1f1c;" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad two-col">
+        <div>
+          <div class="eyebrow" data-i18n="pd.eyebrow">Modul · Predmer → Dinamika</div>
+          <h2 data-i18n="pd.h2">Predmer ulazi jednom</h2>
+          <p class="lead" data-i18n="pd.lead">Učitavanje ili Drive ponuda. Brojevi u lokalnom formatu, mapiranje pozicija, arhiva u folderu „Predmeri i predračuni“.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod"><strong data-i18n="pd.t1">Pravljenje dinamike</strong><span data-i18n="pd.d1">Iz predmera nastaju stavke sa kategorijama, količinama i početnim datumima.</span></div>
+            <div class="mod"><strong data-i18n="pd.t2">Verzije i Gantt</strong><span data-i18n="pd.d2">Više verzija, planirani i stvarni IR, izvoz u Excel — isti šifrarnik.</span></div>
+          </div>
+        </div>
+        <div class="visual"><img src="assets/predmer-dinamika.png" alt="" /></div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad two-col">
+        <div class="visual"><img src="assets/ugovaranje-nabavka.png" alt="" /></div>
+        <div>
+          <div class="eyebrow" data-i18n="un.eyebrow">Modul · Ugovaranje → Nabavka</div>
+          <h2 data-i18n="un.h2">Odobrena ponuda hrani plan</h2>
+          <p class="lead" data-i18n="un.lead">Analiza po grupi radova, više odobrenih, ko je odobrio. Nabavka iz dinamike.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod"><strong data-i18n="un.t1">Plan (pod)ugovaranja</strong><span data-i18n="un.d1">Status, veza na odobreni dokument, Gantt po grupi.</span></div>
+            <div class="mod"><strong data-i18n="un.t2">Plan nabavke</strong><span data-i18n="un.d2">Nacrt iz dinamike (Početak IR + količina).</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad two-col">
+        <div>
+          <div class="eyebrow" data-i18n="cov.eyebrow">Modul · Analiza pokrivanja</div>
+          <h2 data-i18n="cov.h2">Šta je ugovoreno — a šta još nije</h2>
+          <p class="lead" data-i18n="cov.lead">Dinamika v1 naspram plana ugovaranja: vidite pokrivene grupe i pozicije i gde fali ugovor.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod">
+              <strong data-i18n="cov.t1">Ugovoreno · Na planu · Nije ugovoreno</strong>
+              <span data-i18n="cov.d1">Brojači i filteri po statusu — brzo odvajate pokrivene od nepokrivene stavke.</span>
+            </div>
+            <div class="mod">
+              <strong data-i18n="cov.t2">Veza dinamika ↔ plan</strong>
+              <span data-i18n="cov.d2">Isti šifrarnik grupa radova: nema zaboravljenih pozicija van ugovaranja.</span>
+            </div>
+          </div>
+        </div>
+        <div class="visual"><img src="assets/analiza-pokrivanja.png" alt="" /></div>
+      </div>
+    </section>
+
+    <section class="slide slide-dark">
+      <div class="pad two-col">
+        <div class="visual"><img src="assets/obavestenja-rokovi.png" alt="" /></div>
+        <div>
+          <div class="eyebrow" data-i18n="dl.eyebrow">Modul · Obaveštenja i rokovi</div>
+          <h2 data-i18n="dl.h2">Rokovi se ne gube u sandučetu</h2>
+          <p class="lead" data-i18n="dl.lead">Sistem prati status rokova i šalje obaveštenja timu sa matrice — na vreme, ne kad je već kasno.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod" style="background: rgba(250,248,244,0.06); border-color: rgba(250,248,244,0.18);">
+              <strong style="color: var(--white);" data-i18n="dl.t1">Rok odobrenja podizvođača</strong>
+              <span style="color: rgba(250,248,244,0.7);" data-i18n="dl.d1">Za stavke koje još nisu ugovorene — upozorenje oko 7 dana pre krajnjeg roka (PM, TP, nabavka…).</span>
+            </div>
+            <div class="mod" style="background: rgba(250,248,244,0.06); border-color: rgba(250,248,244,0.18);">
+              <strong style="color: var(--white);" data-i18n="dl.t2">Praćenje statusa</strong>
+              <span style="color: rgba(250,248,244,0.7);" data-i18n="dl.d2">Obaveštenja u aplikaciji (i mejl po podešavanjima), istorija pročitano/nepročitano, pretplate po ulozi.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad two-col">
+        <div>
+          <div class="eyebrow" data-i18n="fin.eyebrow">Modul · Finansije i realizacija</div>
+          <h2 data-i18n="fin.h2">Novac i količine na istom pregledu</h2>
+          <p class="lead" data-i18n="fin.lead">Finansijski presek projekta uz količine realizovanih radova — plan i ostvareno, po kategorijama.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod">
+              <strong data-i18n="fin.t1">Finansijski pregled</strong>
+              <span data-i18n="fin.d1">Presek projekta, konta, bilans i tok novca — direkcija vidi gde je novac.</span>
+            </div>
+            <div class="mod">
+              <strong data-i18n="fin.t2">Količine realizovanih radova</strong>
+              <span data-i18n="fin.d2">Iz dinamike i nedeljnih izveštaja: koliko je urađeno (m², m³, kom) naspram plana.</span>
+            </div>
+          </div>
+        </div>
+        <div class="visual"><img src="assets/finansije-realizacija.png" alt="" /></div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad two-col">
+        <div class="visual"><img src="assets/olgk-gantt-realizacija.png" alt="" /></div>
+        <div>
+          <div class="eyebrow" data-i18n="olgk.eyebrow">Modul · OLGK → Gantt</div>
+          <h2 data-i18n="olgk.h2">Izvedene količine iz građevinske knjige</h2>
+          <p class="lead" data-i18n="olgk.lead">Količine sa obračunskog lista građevinske knjige (OLGK) se evidentiraju i prate na Ganttu — plan naspram stvarno izvedenog.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod">
+              <strong data-i18n="olgk.t1">Obračunski list (OLGK)</strong>
+              <span data-i18n="olgk.d1">Unos / arhiva listova građevinske knjige (SC, PI, kooperanti) vezanih za ugovor i stavku plana.</span>
+            </div>
+            <div class="mod">
+              <strong data-i18n="olgk.t2">Prikaz na Ganttu</strong>
+              <span data-i18n="olgk.d2">Realizacija količina i napredak na vremenskoj traci — vidi se šta je izvedeno, ne samo šta je planirano.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-dark">
+      <div class="pad two-col">
+        <div class="visual"><img src="assets/komunikacija-folder.png" alt="" /></div>
+        <div>
+          <div class="eyebrow" data-i18n="com.eyebrow">Modul · Komunikacija</div>
+          <h2 data-i18n="com.h2">Mejl sa projekta — ne iz ličnog haosa</h2>
+          <p class="lead" data-i18n="com.lead">Primaoci iz matrice komunikacije, veza sa dinamikom, evidencija RFI/RFC/MS… Prilozi idu tačno u folder koji izaberete.</p>
+          <div class="modules" style="grid-template-columns: 1fr;">
+            <div class="mod" style="background: rgba(250,248,244,0.06); border-color: rgba(250,248,244,0.18);">
+              <strong style="color: var(--white);" data-i18n="com.t1">Prednosti komunikacije u aplikaciji</strong>
+              <span style="color: rgba(250,248,244,0.7);" data-i18n="com.d1">Primaoci samo iz tima projekta · trag poruka · veza na stavke dinamike · manje „nisam dobio mejl“.</span>
+            </div>
+            <div class="mod" style="background: rgba(250,248,244,0.06); border-color: rgba(250,248,244,0.18);">
+              <strong style="color: var(--white);" data-i18n="com.t2">Birate tačan folder za prilog</strong>
+              <span style="color: rgba(250,248,244,0.7);" data-i18n="com.d2">Pregledate Drive strukturu projekta, označite folder i fajlove — prilog se čuva tamo gde treba, ne negde u sandučetu.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="pad" style="overflow-y:auto;">
+        <div class="eyebrow" data-i18n="plat.eyebrow">Cela platforma</div>
+        <h2 data-i18n="plat.h2">Moduli oko istog projekta</h2>
+        <p class="lead" data-i18n="plat.lead">Kategorije su kičma — oko njih rade dokumentacija, komunikacija, situacije i finansije.</p>
+        <div class="modules">
+          <div class="mod"><strong data-i18n="m.t1">Tenderi</strong><span data-i18n="m.d1">Evidencija, dokumentacija, tenderske ponude.</span></div>
+          <div class="mod"><strong data-i18n="m.t2">Upiti i ponude</strong><span data-i18n="m.d2">Slanje, analiza, odobrenje i ko je odobrio.</span></div>
+          <div class="mod"><strong data-i18n="m.t3">Dokumentacija</strong><span data-i18n="m.d3">Google Drive, dozvole, šabloni.</span></div>
+          <div class="mod"><strong data-i18n="m.t4">Situacije</strong><span data-i18n="m.d4">Ulazni računi i izlazne situacije.</span></div>
+          <div class="mod"><strong data-i18n="m.t5">Analiza pokrivanja</strong><span data-i18n="m.d5">Ugovoreno / na planu / nije — iz dinamike.</span></div>
+          <div class="mod"><strong data-i18n="m.t6">Obaveštenja</strong><span data-i18n="m.d6">Rokovi podizvođača i status događaja na projektu.</span></div>
+          <div class="mod"><strong data-i18n="m.t7">OLGK → Gantt</strong><span data-i18n="m.d7">Izvedene količine iz građevinske knjige na Ganttu.</span></div>
+          <div class="mod"><strong data-i18n="m.t8">Finansije</strong><span data-i18n="m.d8">Presek i količine realizovanih radova.</span></div>
+          <div class="mod"><strong data-i18n="m.t9">Komunikacija</strong><span data-i18n="m.d9">Matrica, mejl, izbor foldera za priloge.</span></div>
+          <div class="mod"><strong data-i18n="m.t10">Izveštaji</strong><span data-i18n="m.d10">Nedeljni izveštaj, DOCX, mesečno.</span></div>
+          <div class="mod"><strong data-i18n="m.t11">AI asistent</strong><span data-i18n="m.d11">Dokumenti i podrška odlukama.</span></div>
+          <div class="mod"><strong data-i18n="m.t12">Partneri</strong><span data-i18n="m.d12">Baza dobavljača i podizvođača.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-dark">
+      <div class="pad two-col">
+        <div>
+          <div class="eyebrow" data-i18n="cta.eyebrow">Sledeći korak</div>
+          <p class="quote" data-i18n="cta.quote">Pokrivenost. Rokovi. Jedan šifrarnik.</p>
+          <p class="lead" data-i18n="cta.lead">Vidite šta je ugovoreno, šta je izvedeno po OLGK na Ganttu — i dobijate obaveštenje pre nego što rok istekne.</p>
+          <span class="close-cta" data-i18n="cta.btn">Zakažite demo projekat</span>
+        </div>
+        <div class="visual"><img src="assets/hero.png" alt="" /></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="hint" data-i18n="ui.hint">← → ili klik</div>
+  <div class="dots" id="dots"></div>
+  <div class="nav">
+    <button type="button" id="prev" aria-label="Prev">‹</button>
+    <span class="count" id="count">1 / 13</span>
+    <button type="button" id="next" aria-label="Next">›</button>
+  </div>
+
+  <script>
+    const EN = {
+      "hero.h1": "From bill of quantities to procurement — one category language",
+      "hero.p": "Construction project platform: tenders, offers, schedule, contracting, procurement and finance in one flow.",
+      "pill.predmer": "BoQ",
+      "pill.dinamika": "Schedule",
+      "pill.ugovaranje": "Contracting",
+      "pill.nabavka": "Procurement",
+      "pill.pokrivanje": "Coverage",
+      "pill.rokovi": "Deadlines",
+      "pill.finansije": "Finance",
+      "pill.komunikacija": "Comms",
+      "why.eyebrow": "Why Collision",
+      "why.h2": "Excel, Drive and email are not one system",
+      "why.lead": "When every team keeps its own codebook, the BoQ does not match the schedule, and procurement cannot see work start dates.",
+      "why.b1": "One work catalog",
+      "why.s1": "Group → Type → Position → Sub-position links the modules.",
+      "why.b2": "One project flow",
+      "why.s2": "From approved offer to plan and materials — without retyping.",
+      "why.b3": "Decision trail",
+      "why.s3": "Who approved the offer and when — visible in analysis.",
+      "spine.eyebrow": "System spine",
+      "spine.h2": "The same categories in four modules",
+      "spine.lead": "The work codebook is not a side menu — it is the thread that holds BoQ, schedule, contracting and procurement together.",
+      "spine.label": "Categories",
+      "spine.g": "Group",
+      "spine.v": "Type",
+      "spine.p": "Position",
+      "spine.pp": "Sub-position",
+      "n1.num": "01 · BoQ",
+      "n1.h3": "BoQ / estimate",
+      "n1.p": "Excel or Drive: quantities, units and codes map to the work hierarchy.",
+      "n2.num": "02 · Schedule",
+      "n2.h3": "Execution schedule",
+      "n2.p": "Items inherit categories; planned and actual IR and value share the same code.",
+      "n3.num": "03 · Contracting",
+      "n3.h3": "Subcontracting plan",
+      "n3.p": "Work groups drive RFQs, analysis and approved offers — Gantt by group.",
+      "n4.num": "04 · Procurement",
+      "n4.h3": "Procurement plan",
+      "n4.p": "Built from the schedule: materials arrive in step with work start.",
+      "tag.g": "Group",
+      "tag.p": "Position",
+      "tag.q": "Quantity",
+      "tag.ir": "IR start",
+      "tag.ver": "Versions",
+      "tag.offer": "Offer",
+      "tag.due": "Deadline",
+      "tag.mat": "Material",
+      "map.eyebrow": "Connection map",
+      "map.h2": "Categories as a shared layer",
+      "map.lead": "The same codebook sits above the flows — modules exchange data without losing meaning.",
+      "pd.eyebrow": "Module · BoQ → Schedule",
+      "pd.h2": "BoQ enters once",
+      "pd.lead": "Upload or Drive offer. Local number formats, position mapping, archive in “BoQs and estimates”.",
+      "pd.t1": "Building the schedule",
+      "pd.d1": "From the BoQ come schedule items with categories, quantities and start dates.",
+      "pd.t2": "Versions and Gantt",
+      "pd.d2": "Multiple versions, planned and actual IR, Excel export — same codebook.",
+      "un.eyebrow": "Module · Contracting → Procurement",
+      "un.h2": "Approved offer feeds the plan",
+      "un.lead": "Analysis by work group, multiple approvals, who approved. Procurement from the schedule.",
+      "un.t1": "Subcontracting plan",
+      "un.d1": "Status, link to approved document, Gantt by group.",
+      "un.t2": "Procurement plan",
+      "un.d2": "Draft from schedule (IR start + quantity).",
+      "cov.eyebrow": "Module · Coverage analysis",
+      "cov.h2": "What is contracted — and what is not",
+      "cov.lead": "Schedule v1 vs contracting plan: see covered groups and positions, and where a contract is missing.",
+      "cov.t1": "Contracted · On plan · Not contracted",
+      "cov.d1": "Counters and status filters — quickly separate covered from uncovered items.",
+      "cov.t2": "Schedule ↔ plan link",
+      "cov.d2": "Same work-group codebook: no forgotten positions outside contracting.",
+      "dl.eyebrow": "Module · Alerts and deadlines",
+      "dl.h2": "Deadlines do not get lost in the inbox",
+      "dl.lead": "The system tracks deadline status and notifies the matrix team — on time, not when it is already late.",
+      "dl.t1": "Subcontractor approval deadline",
+      "dl.d1": "For items not yet contracted — alert about 7 days before the final deadline (PM, prep, procurement…).",
+      "dl.t2": "Status tracking",
+      "dl.d2": "In-app alerts (and email by settings), read/unread history, role subscriptions.",
+      "fin.eyebrow": "Module · Finance and progress",
+      "fin.h2": "Money and quantities in one view",
+      "fin.lead": "Project financial snapshot with realized work quantities — plan vs actual, by category.",
+      "fin.t1": "Financial overview",
+      "fin.d1": "Project snapshot, accounts, P&L and cash flow — leadership sees where the money is.",
+      "fin.t2": "Realized work quantities",
+      "fin.d2": "From schedule and weekly reports: how much is done (m², m³, pcs) versus plan.",
+      "olgk.eyebrow": "Module · Site book → Gantt",
+      "olgk.h2": "Executed quantities from the site book",
+      "olgk.lead": "Quantities from the site measurement sheet (OLGK) are recorded and tracked on the Gantt — plan versus actually executed.",
+      "olgk.t1": "Measurement sheet (OLGK)",
+      "olgk.d1": "Entry / archive of site-book sheets (SC, PI, subcontractors) linked to contract and plan item.",
+      "olgk.t2": "Shown on Gantt",
+      "olgk.d2": "Quantity progress and realization on the timeline — see what was executed, not only what was planned.",
+      "com.eyebrow": "Module · Communication",
+      "com.h2": "Project email — not personal inbox chaos",
+      "com.lead": "Recipients from the communication matrix, link to the schedule, RFI/RFC/MS log… Attachments go to the exact folder you choose.",
+      "com.t1": "Benefits of in-app communication",
+      "com.d1": "Recipients only from the project team · message trail · link to schedule items · fewer “I never got the email”.",
+      "com.t2": "You pick the attachment folder",
+      "com.d2": "Browse the project Drive structure, select folder and files — the attachment is stored where it belongs, not somewhere in the inbox.",
+      "plat.eyebrow": "Full platform",
+      "plat.h2": "Modules around one project",
+      "plat.lead": "Categories are the spine — documentation, communication, payment applications and finance run around them.",
+      "m.t1": "Tenders", "m.d1": "Register, documentation, tender offers.",
+      "m.t2": "RFQs and offers", "m.d2": "Send, analyze, approve and who approved.",
+      "m.t3": "Documentation", "m.d3": "Google Drive, permissions, templates.",
+      "m.t4": "Payment apps", "m.d4": "Incoming invoices and outgoing applications.",
+      "m.t5": "Coverage analysis", "m.d5": "Contracted / on plan / not — from schedule.",
+      "m.t6": "Alerts", "m.d6": "Subcontractor deadlines and project event status.",
+      "m.t7": "OLGK → Gantt", "m.d7": "Executed site-book quantities on the Gantt.",
+      "m.t8": "Finance", "m.d8": "Snapshot and realized work quantities.",
+      "m.t9": "Communication", "m.d9": "Matrix, email, attachment folder picker.",
+      "m.t10": "Reports", "m.d10": "Weekly report, DOCX, monthly tracking.",
+      "m.t11": "AI assistant", "m.d11": "Documents and decision support.",
+      "m.t12": "Partners", "m.d12": "Supplier and subcontractor directory.",
+      "cta.eyebrow": "Next step",
+      "cta.quote": "Coverage. Deadlines. One codebook.",
+      "cta.lead": "See what is contracted, what is executed via OLGK on the Gantt — and get alerted before the deadline passes.",
+      "cta.btn": "Book a project demo",
+      "ui.hint": "← → or click"
+    };
+
+    const slides = [...document.querySelectorAll(".slide")];
+    const dots = document.getElementById("dots");
+    const count = document.getElementById("count");
+    let i = 0;
+    let lang = localStorage.getItem("cc-lang") || "sr";
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.dataset.sr = el.innerHTML;
+    });
+
+    function applyLang(next) {
+      lang = next;
+      localStorage.setItem("cc-lang", lang);
+      document.documentElement.lang = lang;
+      document.getElementById("langSr").classList.toggle("on", lang === "sr");
+      document.getElementById("langEn").classList.toggle("on", lang === "en");
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        el.innerHTML = lang === "en" && EN[key] ? EN[key] : el.dataset.sr;
+      });
+    }
+
+    document.getElementById("langSr").addEventListener("click", () => applyLang("sr"));
+    document.getElementById("langEn").addEventListener("click", () => applyLang("en"));
+
+    slides.forEach((_, idx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.addEventListener("click", () => go(idx));
+      dots.appendChild(b);
+    });
+    function go(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, idx) => s.classList.toggle("active", idx === i));
+      [...dots.children].forEach((d, idx) => d.classList.toggle("on", idx === i));
+      count.textContent = (i + 1) + " / " + slides.length;
+    }
+    document.getElementById("prev").addEventListener("click", () => go(i - 1));
+    document.getElementById("next").addEventListener("click", () => go(i + 1));
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(i + 1); }
+      if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(i - 1); }
+    });
+    applyLang(lang);
+    go(0);
+  </script>
+</body>
+</html>
