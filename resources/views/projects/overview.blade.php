@@ -32,6 +32,22 @@
 
     <!-- Project Sections -->
     <div class="row g-3">
+        <!-- Komunikacija -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">💬 Komunikacija</h5>
+                    <p class="card-text text-muted">Plan komunikacije i mail na projektu</p>
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Vidi plan komunikacije
+                    </a>
+                    <a href="{{ route('projects.communication.mail', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
+                        Mail
+                    </a>
+                </div>
+            </div>
+        </div>
+
         @if(auth()->user() && \App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
@@ -290,23 +306,7 @@
         </div>
         @endif
 
-        <!-- Matrica komunikacije -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">💬 Matrica komunikacije</h5>
-                    <p class="card-text text-muted">Plan komunikacije projekta</p>
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
-                    </a>
-                    <a href="{{ route('projects.communication.mail', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
-                        ✉️ Komunikacija (mail)
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Finansije -->
+        {{-- Finansije — sakriveno; pregled je na Gantt strani
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor', 'Direktor razvoja']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
@@ -320,8 +320,9 @@
             </div>
         </div>
         @endif
+        --}}
 
-        <!-- Dokumentacija -->
+        {{-- Dokumentacija — sakriveno
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -333,6 +334,7 @@
                 </div>
             </div>
         </div>
+        --}}
 
         <!-- Admin Options -->
         @if(!empty($canManageProjectAdministration))
