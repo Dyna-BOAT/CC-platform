@@ -477,6 +477,17 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');
     Route::put('/tenders/{tender}/tep0', [TenderController::class, 'updateTep0'])->name('tenders.tep0.update');
+
+    Route::get('/tenders/{tender}/analiza-dokumentacije', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'show'])
+        ->name('tenders.analiza-dokumentacije');
+    Route::get('/tenders/{tender}/analiza-dokumentacije/sheets', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'listSheets'])
+        ->name('tenders.analiza-dokumentacije.sheets');
+    Route::post('/tenders/{tender}/analiza-dokumentacije', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'run'])
+        ->name('tenders.analiza-dokumentacije.run');
+    Route::get('/tenders/{tender}/analiza-dokumentacije/{analiza}', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'showAnaliza'])
+        ->name('tenders.analiza-dokumentacije.show');
+    Route::post('/tenders/{tender}/analiza-dokumentacije/checklist/{item}/toggle', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'toggleChecklist'])
+        ->name('tenders.analiza-dokumentacije.checklist.toggle');
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
     Route::get('/nabavke/placeni-materijali', [PlaceniMaterijaliController::class, 'index'])
         ->name('nabavke.placeni-materijali');

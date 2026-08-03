@@ -381,6 +381,11 @@
                             @endif
                             @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
                             <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>
+                            <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}"
+                               class="btn btn-light btn-outline-primary btn-sm"
+                               title="AI / ček-lista: sporno iz dokumentacije, predmer i predračun">
+                                Analiza dokumentacije
+                            </a>
                             <a href="{{ route('tender-ponuda', $tender) }}"
                             class="btn btn-light btn-outline-dark btn-sm"
                             data-bs-toggle="tooltip"

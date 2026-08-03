@@ -97,6 +97,11 @@ class Tender extends Model
         return $this->hasMany(TenderDocument::class);
     }
 
+    public function dokumentacijaAnalize()
+    {
+        return $this->hasMany(TenderDokumentacijaAnaliza::class)->latest('id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

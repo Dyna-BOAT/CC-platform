@@ -1,0 +1,338 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container py-4" style="max-width: 1100px;">
+    <div class="d-flex justify-content-between align-items-start mb-3 gap-2 flex-wrap">
+        <div>
+            <h3 class="fw-bold mb-1">Analiza dokumentacije</h3>
+            <p class="text-muted mb-0">Tender: <strong>{{ $tender->name }}</strong></p>
+            <p class="small text-muted mb-0">Drive: <code>{{ $rootPath }}</code></p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => $rootPath]) }}" class="btn btn-outline-secondary btn-sm">
+                Tenderska dokumentacija
+            </a>
+            <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">← Lista tendera</a>
+        </div>
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+    @if($driveError)
+        <div class="alert alert-warning">Drive: {{ $driveError }}</div>
+    @endif
+
+    @php
+        $statusLabels = [
+            'draft' => 'Nacrt',
+            'queued' => 'U redu',
+            'processing' => 'U toku',
+            'done' => 'Gotovo',
+            'error' => 'Greška',
+        ];
+        $severityClass = [
+            'high' => 'danger',
+            'medium' => 'warning',
+            'low' => 'secondary',
+        ];
+    @endphp
+
+    @if($latest)
+        <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3">
+            <div class="small mb-0">
+                Poslednja analiza <strong>#{{ $latest->id }}</strong>
+                ·
+                <span class="badge bg-{{ $latest->status === 'done' ? 'success' : ($latest->status === 'error' ? 'danger' : 'primary') }}">
+                    {{ $statusLabels[$latest->status] ?? $latest->status }}
+                </span>
+                @if($latest->created_at)
+                    · {{ $latest->created_at->format('d.m.Y H:i') }}
+                @endif
+                @if($latest->error_message)
+                    <div class="text-danger mt-1">{{ $latest->error_message }}</div>
+                @endif
+            </div>
+            @if(in_array($latest->status, ['queued', 'processing'], true))
+                <a href="{{ route('tenders.analiza-dokumentacije.show', [$tender, $latest]) }}" class="btn btn-sm btn-outline-primary">Osveži</a>
+            @endif
+        </div>
+    @endif
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <strong>1. Izbor dokumenata sa Drive-a</strong>
+            <span class="small text-muted ms-2">Ne uzima se ceo folder — čekiraj fajlove. Za Excel: sheet po sheet.</span>
+        </div>
+        <div class="card-body">
+            @if(count($documents) === 0)
+                <p class="text-muted mb-0">Nema podržanih dokumenata u folderu tendera (pdf, doc/docx, xls/xlsx, csv…).</p>
+            @else
+                <form method="POST" action="{{ route('tenders.analiza-dokumentacije.run', $tender) }}" id="analiza-form">
+                    @csrf
+                    <div class="list-group mb-3" id="doc-list">
+                        @foreach($documents as $doc)
+                            @php
+                                $isSheet = !empty($doc['is_spreadsheet']);
+                                $pathKey = $doc['path'];
+                            @endphp
+                            <div class="list-group-item" data-path="{{ $pathKey }}" data-name="{{ $doc['name'] }}" data-spreadsheet="{{ $isSheet ? '1' : '0' }}">
+                                <div class="form-check">
+                                    <input class="form-check-input doc-check" type="checkbox"
+                                           value="{{ $pathKey }}"
+                                           id="doc-{{ md5($pathKey) }}"
+                                           @if(!$isSheet) name="files[{{ $loop->index }}][path]" @endif
+                                           data-index="{{ $loop->index }}">
+                                    <label class="form-check-label" for="doc-{{ md5($pathKey) }}">
+                                        {{ $doc['name'] }}
+                                        <span class="badge bg-light text-dark">.{{ $doc['extension'] }}</span>
+                                    </label>
+                                    @if(!$isSheet)
+                                        <input type="hidden" name="files[{{ $loop->index }}][name]" value="{{ $doc['name'] }}" disabled class="doc-name-input">
+                                    @endif
+                                </div>
+                                @if($isSheet)
+                                    <div class="ms-4 mt-2 sheet-panel d-none">
+                                        <div class="small text-muted mb-1">Sheetovi:</div>
+                                        <div class="sheet-list small text-muted">Označi fajl da učita sheetove…</div>
+                                    </div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="btn-run-analiza">
+                        Pokreni analizu
+                    </button>
+                </form>
+            @endif
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-sporno" data-bs-toggle="tab" data-bs-target="#pane-sporno" type="button" role="tab">
+                Sporno
+                @if($latest && $latest->findings)
+                    <span class="badge bg-danger">{{ $latest->findings->count() }}</span>
+                @endif
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-checklist" data-bs-toggle="tab" data-bs-target="#pane-checklist" type="button" role="tab">
+                Ček-lista
+                @if($latest && $latest->checklistItems)
+                    @php
+                        $checked = $latest->checklistItems->where('is_checked', true)->count();
+                        $total = $latest->checklistItems->count();
+                    @endphp
+                    <span class="badge bg-secondary">{{ $checked }}/{{ $total }}</span>
+                @endif
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content border border-top-0 rounded-bottom p-3 bg-white mb-4">
+        <div class="tab-pane fade show active" id="pane-sporno" role="tabpanel">
+            @if(!$latest || $latest->findings->isEmpty())
+                <p class="text-muted mb-0">Još nema spornih stavki. Pokreni analizu nad izabranim dokumentima.</p>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Ozbiljnost</th>
+                                <th>Tema</th>
+                                <th>Zašto</th>
+                                <th>Izvor</th>
+                                <th>Predlog</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($latest->findings as $f)
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-{{ $severityClass[$f->severity] ?? 'secondary' }}">
+                                            {{ $f->severity }}
+                                        </span>
+                                        @if($f->category)
+                                            <div class="small text-muted">{{ $f->category }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="fw-semibold">{{ $f->title }}</td>
+                                    <td class="small">{{ $f->reason }}</td>
+                                    <td class="small text-muted">{{ $f->source_quote }}</td>
+                                    <td class="small">{{ $f->suggestion }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+
+        <div class="tab-pane fade" id="pane-checklist" role="tabpanel">
+            @if(!$latest || $latest->checklistItems->isEmpty())
+                <p class="text-muted mb-0">Ček-lista se kreira kad pokreneš analizu.</p>
+            @else
+                <ul class="list-group list-group-flush">
+                    @foreach($latest->checklistItems as $item)
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <span class="{{ $item->is_checked ? 'text-decoration-line-through text-muted' : '' }}">
+                                    {{ $item->label }}
+                                </span>
+                                @if($item->is_ai_suggested)
+                                    <span class="badge bg-info text-dark">AI</span>
+                                @endif
+                            </div>
+                            <form method="POST" action="{{ route('tenders.analiza-dokumentacije.checklist.toggle', [$tender, $item]) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-sm {{ $item->is_checked ? 'btn-outline-secondary' : 'btn-outline-success' }}">
+                                    {{ $item->is_checked ? 'Skini' : 'Označi' }}
+                                </button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </div>
+
+    @if($history->isNotEmpty())
+        <details class="mb-4">
+            <summary class="small text-muted">Istorija analiza</summary>
+            <ul class="small mt-2">
+                @foreach($history as $h)
+                    <li>
+                        <a href="{{ route('tenders.analiza-dokumentacije.show', [$tender, $h]) }}">#{{ $h->id }}</a>
+                        — {{ $statusLabels[$h->status] ?? $h->status }}
+                        — {{ optional($h->created_at)->format('d.m.Y H:i') }}
+                    </li>
+                @endforeach
+            </ul>
+        </details>
+    @endif
+</div>
+@endsection
+
+@push('scripts')
+<script>
+(function () {
+    const form = document.getElementById('analiza-form');
+    if (!form) return;
+
+    const sheetsUrl = @json(route('tenders.analiza-dokumentacije.sheets', $tender));
+    const csrf = form.querySelector('input[name="_token"]')?.value;
+
+    form.querySelectorAll('.doc-check').forEach((checkbox) => {
+        checkbox.addEventListener('change', async () => {
+            const row = checkbox.closest('.list-group-item');
+            const isSpreadsheet = row.dataset.spreadsheet === '1';
+            const nameInput = row.querySelector('.doc-name-input');
+
+            if (!isSpreadsheet) {
+                if (nameInput) nameInput.disabled = !checkbox.checked;
+                return;
+            }
+
+            const panel = row.querySelector('.sheet-panel');
+            const list = row.querySelector('.sheet-list');
+            if (!panel || !list) return;
+
+            if (!checkbox.checked) {
+                panel.classList.add('d-none');
+                list.innerHTML = '';
+                return;
+            }
+
+            panel.classList.remove('d-none');
+            list.innerHTML = '<span class="text-muted">Učitavam sheetove…</span>';
+
+            try {
+                const res = await fetch(sheetsUrl + '?path=' + encodeURIComponent(row.dataset.path), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await res.json();
+                if (!data.ok) {
+                    list.innerHTML = '<span class="text-danger">' + (data.error || 'Greška') + '</span>';
+                    return;
+                }
+                if (!data.sheets || data.sheets.length === 0) {
+                    list.innerHTML = '<span class="text-warning">Nema sheetova.</span>';
+                    return;
+                }
+                const idx = checkbox.dataset.index;
+                list.innerHTML = data.sheets.map((sheet, i) => {
+                    const id = 'sheet-' + idx + '-' + i;
+                    return '<div class="form-check">' +
+                        '<input class="form-check-input sheet-check" type="checkbox" name="files[' + idx + '][sheets][]" value="' +
+                        sheet.replace(/"/g, '&quot;') + '" id="' + id + '">' +
+                        '<label class="form-check-label" for="' + id + '">' + sheet + '</label>' +
+                        '</div>';
+                }).join('');
+
+                // path + name hidden when spreadsheet selected
+                let pathHidden = row.querySelector('.sheet-path-input');
+                if (!pathHidden) {
+                    pathHidden = document.createElement('input');
+                    pathHidden.type = 'hidden';
+                    pathHidden.className = 'sheet-path-input';
+                    pathHidden.name = 'files[' + idx + '][path]';
+                    row.appendChild(pathHidden);
+                }
+                pathHidden.value = row.dataset.path;
+                pathHidden.disabled = false;
+
+                let nameHidden = row.querySelector('.sheet-name-input');
+                if (!nameHidden) {
+                    nameHidden = document.createElement('input');
+                    nameHidden.type = 'hidden';
+                    nameHidden.className = 'sheet-name-input';
+                    nameHidden.name = 'files[' + idx + '][name]';
+                    row.appendChild(nameHidden);
+                }
+                nameHidden.value = row.dataset.name;
+                nameHidden.disabled = false;
+            } catch (e) {
+                list.innerHTML = '<span class="text-danger">Neuspelo učitavanje sheetova.</span>';
+            }
+        });
+    });
+
+    form.addEventListener('submit', (e) => {
+        // Disable unchecked non-spreadsheet path inputs
+        form.querySelectorAll('.list-group-item').forEach((row) => {
+            const cb = row.querySelector('.doc-check');
+            const isSpreadsheet = row.dataset.spreadsheet === '1';
+            if (!cb) return;
+            if (!cb.checked) {
+                row.querySelectorAll('input[name^="files["]').forEach((inp) => {
+                    if (inp.type !== 'checkbox' || !inp.classList.contains('doc-check')) {
+                        inp.disabled = true;
+                    }
+                });
+                cb.disabled = true; // so unchecked path not submitted for non-sheet
+            } else if (isSpreadsheet) {
+                // spreadsheet: path comes from hidden, not from checkbox name
+                cb.removeAttribute('name');
+                const sheetChecks = row.querySelectorAll('.sheet-check:checked');
+                if (sheetChecks.length === 0) {
+                    e.preventDefault();
+                    alert('Za Excel fajl „' + row.dataset.name + '” izaberi bar jedan sheet.');
+                }
+            }
+        });
+
+        const anySelected = [...form.querySelectorAll('.doc-check')].some((c) => c.checked);
+        if (!anySelected) {
+            e.preventDefault();
+            alert('Izaberi bar jedan dokument.');
+        }
+    });
+})();
+</script>
+@endpush
