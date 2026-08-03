@@ -6,14 +6,30 @@
     $canManageCommMatrix = \App\Support\CommunicationMatrixAccess::canManage(auth()->user());
 @endphp
 <div class="container mt-4">
-    <h5>Tim za komunikaciju</h5>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+            <h5 class="mb-1">Plan komunikacije</h5>
+            <p class="text-muted small mb-0">{{ $project->name ?? '' }}</p>
+        </div>
+        <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-primary btn-sm">✉️ Komunikacija (mail)</a>
+    </div>
     <div class="card mb-4">
         <div class="card-header">
         </div>
         <div class="card-body">
             <p>Ovde možete navesti članove tima odgovorne za komunikaciju, njihove uloge i kontakt informacije.</p>
-            <!-- Primer tabele sa članovima tima -->
-            <table class="table">
+
+            <div class="mb-3">
+                <label class="form-label small text-muted mb-1" for="js-comm-plan-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
+                <input type="search"
+                       class="form-control form-control-sm"
+                       id="js-comm-plan-filter"
+                       placeholder="Filtriraj listu…"
+                       autocomplete="off">
+            </div>
+
+            <div class="table-responsive">
+            <table class="table" id="js-comm-plan-table">
                 <thead>
                     @if($canManageCommMatrix)
                     <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
@@ -66,12 +82,23 @@
                         <th>Email </th>
                         <th>Telefon</th>
                         <th>Status</th>
+                        <th></th>
                     </tr>
                     @endif
                 </thead>
                 <tbody>
-                    @foreach($communicationPlan as $plan)
-                    <tr>
+                    @forelse($communicationPlan as $plan)
+                    @php
+                        $rowSearch = \Illuminate\Support\Str::lower(implode(' ', array_filter([
+                            (string) ($plan->name ?? ''),
+                            (string) ($plan->position ?? ''),
+                            (string) ($plan->contributor_role ?? ''),
+                            (string) ($plan->company_name ?? ''),
+                            (string) ($plan->email ?? ''),
+                            (string) ($plan->phone ?? ''),
+                        ])));
+                    @endphp
+                    <tr class="js-comm-plan-row" data-search="{{ e($rowSearch) }}">
                         <td>{{ $plan->company_name }}</td>
                         <td>{{ $plan->contributor_role }}</td>
                         <td>{{ $plan->position }}</td>
@@ -85,13 +112,10 @@
                                 <span class="badge text-bg-success">Aktivan</span>
                             @endif
                         </td>
-                        {{-- Actions (Edit / Delete) --}}
                         <td>
                             @if($canManageCommMatrix)
-                            <!-- Edit button: opens modal -->
                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommModal-{{ $plan->id }}">Izmeni</button>
 
-                            <!-- Delete form -->
                             <form method="POST" action="{{ route('projects.communication-plan.destroy', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" class="comm-delete-form" style="display:inline-block" onsubmit="return confirm('Da li ste sigurni da želite da obrišete unos?');">
                                 @csrf
                                 @method('DELETE')
@@ -101,7 +125,6 @@
                         </td>
                     </tr>
 
-                    <!-- Edit modal for this row -->
                     @if($canManageCommMatrix)
                     <div class="modal fade" id="editCommModal-{{ $plan->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog">
@@ -170,98 +193,131 @@
                         </div>
                     </div>
                     @endif
-                    @endforeach
+                    @empty
+                    <tr id="js-comm-plan-empty-static">
+                        <td colspan="8" class="text-muted">Nema unosa u planu komunikacije.</td>
+                    </tr>
+                    @endforelse
+                    <tr id="js-comm-plan-filter-empty" class="d-none">
+                        <td colspan="8" class="text-muted">Nema članova koji odgovaraju pretrazi.</td>
+                    </tr>
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 
-                    <script>
-                    document.addEventListener('DOMContentLoaded', function(){
-                        const csrf = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').getAttribute('content') : '';
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+    const csrf = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').getAttribute('content') : '';
 
-                        // Edit (update) forms via AJAX
-                        document.querySelectorAll('form.comm-edit-form').forEach(form => {
-                            form.addEventListener('submit', async function(e){
-                                e.preventDefault();
-                                const url = form.action;
-                                const fd = new FormData(form);
-                                try {
-                                    const res = await fetch(url, {
-                                        method: 'POST', // use POST with method spoofing in form
-                                        headers: {
-                                            'X-CSRF-TOKEN': csrf,
-                                            'X-Requested-With': 'XMLHttpRequest'
-                                        },
-                                        body: fd
-                                    });
-                                    const data = await res.json();
-                                    if (res.ok && data.success) {
-                                        // locate trigger button and table row
-                                        const modal = form.closest('.modal');
-                                        const modalId = modal ? modal.id : null;
-                                        if (modalId) {
-                                            const trigger = document.querySelector('[data-bs-target="#' + modalId + '"]');
-                                            if (trigger) {
-                                                const tr = trigger.closest('tr');
-                                                if (tr && data.communicationPlan) {
-                                                    tr.children[0].textContent = data.communicationPlan.company_name || '';
-                                                    tr.children[1].textContent = data.communicationPlan.contributor_role || '';
-                                                    tr.children[2].textContent = data.communicationPlan.position || '';
-                                                    tr.children[3].textContent = data.communicationPlan.name || '';
-                                                    tr.children[4].textContent = data.communicationPlan.email || '';
-                                                    tr.children[5].textContent = data.communicationPlan.phone || '';
-                                                    const statusCell = tr.children[6];
-                                                    if (statusCell) {
-                                                        statusCell.innerHTML = (data.communicationPlan.inactive)
-                                                            ? '<span class="badge text-bg-secondary">Nije više na projektu</span>'
-                                                            : '<span class="badge text-bg-success">Aktivan</span>';
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        // close modal
-                                        if (modal) {
-                                            try { bootstrap.Modal.getInstance(modal).hide(); } catch(e) { /* ignore */ }
-                                        }
-                                    } else {
-                                        alert((data && data.error) ? data.error : 'Greška pri ažuriranju.');
-                                    }
-                                } catch (err) {
-                                    console.error(err);
-                                    alert('Greška pri mreži.');
+    const filterInput = document.getElementById('js-comm-plan-filter');
+    const filterEmpty = document.getElementById('js-comm-plan-filter-empty');
+
+    function applyCommPlanFilter() {
+        if (!filterInput) return;
+        const q = (filterInput.value || '').trim().toLowerCase();
+        let visible = 0;
+        document.querySelectorAll('.js-comm-plan-row').forEach(function (row) {
+            const hay = (row.getAttribute('data-search') || '').toLowerCase();
+            const match = !q || hay.indexOf(q) !== -1;
+            row.classList.toggle('d-none', !match);
+            if (match) visible++;
+        });
+        if (filterEmpty) {
+            filterEmpty.classList.toggle('d-none', visible > 0 || !q);
+        }
+    }
+
+    if (filterInput) {
+        filterInput.addEventListener('input', applyCommPlanFilter);
+    }
+
+    document.querySelectorAll('form.comm-edit-form').forEach(form => {
+        form.addEventListener('submit', async function(e){
+            e.preventDefault();
+            const url = form.action;
+            const fd = new FormData(form);
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    const modal = form.closest('.modal');
+                    const modalId = modal ? modal.id : null;
+                    if (modalId) {
+                        const trigger = document.querySelector('[data-bs-target="#' + modalId + '"]');
+                        if (trigger) {
+                            const tr = trigger.closest('tr');
+                            if (tr && data.communicationPlan) {
+                                const cp = data.communicationPlan;
+                                tr.children[0].textContent = cp.company_name || '';
+                                tr.children[1].textContent = cp.contributor_role || '';
+                                tr.children[2].textContent = cp.position || '';
+                                tr.children[3].textContent = cp.name || '';
+                                tr.children[4].textContent = cp.email || '';
+                                tr.children[5].textContent = cp.phone || '';
+                                const statusCell = tr.children[6];
+                                if (statusCell) {
+                                    statusCell.innerHTML = cp.inactive
+                                        ? '<span class="badge text-bg-secondary">Nije više na projektu</span>'
+                                        : '<span class="badge text-bg-success">Aktivan</span>';
                                 }
-                            });
-                        });
+                                tr.setAttribute('data-search', [
+                                    cp.name, cp.position, cp.contributor_role,
+                                    cp.company_name, cp.email, cp.phone
+                                ].filter(Boolean).join(' ').toLowerCase());
+                                applyCommPlanFilter();
+                            }
+                        }
+                    }
+                    if (modal) {
+                        try { bootstrap.Modal.getInstance(modal).hide(); } catch(e) { /* ignore */ }
+                    }
+                } else {
+                    alert((data && data.error) ? data.error : 'Greška pri ažuriranju.');
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Greška pri mreži.');
+            }
+        });
+    });
 
-                        // Delete via AJAX
-                        document.querySelectorAll('form.comm-delete-form').forEach(form => {
-                            form.addEventListener('submit', async function(e){
-                                e.preventDefault();
-                                if (!confirm('Da li ste sigurni da želite da obrišete unos?')) return;
-                                const url = form.action;
-                                try {
-                                    const res = await fetch(url, {
-                                        method: 'DELETE',
-                                        headers: {
-                                            'X-CSRF-TOKEN': csrf,
-                                            'X-Requested-With': 'XMLHttpRequest'
-                                        }
-                                    });
-                                    const data = await res.json();
-                                    if (res.ok && data.success) {
-                                        const tr = form.closest('tr');
-                                        if (tr) tr.remove();
-                                    } else {
-                                        alert((data && data.error) ? data.error : 'Greška pri brisanju.');
-                                    }
-                                } catch (err) {
-                                    console.error(err);
-                                    alert('Greška pri mreži.');
-                                }
-                            });
-                        });
-                    });
-                    </script>
+    document.querySelectorAll('form.comm-delete-form').forEach(form => {
+        form.addEventListener('submit', async function(e){
+            e.preventDefault();
+            if (!confirm('Da li ste sigurni da želite da obrišete unos?')) return;
+            const url = form.action;
+            try {
+                const res = await fetch(url, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    const tr = form.closest('tr');
+                    if (tr) tr.remove();
+                    applyCommPlanFilter();
+                } else {
+                    alert((data && data.error) ? data.error : 'Greška pri brisanju.');
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Greška pri mreži.');
+            }
+        });
+    });
+});
+</script>
 
-                    @endsection
+@endsection

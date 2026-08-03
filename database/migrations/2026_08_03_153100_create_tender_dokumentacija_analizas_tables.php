@@ -20,7 +20,7 @@ return new class extends Migration
                 $table->timestamp('finished_at')->nullable();
                 $table->timestamps();
 
-                $table->index(['tender_id', 'status']);
+                $table->index(['tender_id', 'status'], 'tda_tender_status_idx');
             });
         }
 
@@ -37,7 +37,7 @@ return new class extends Migration
                 $table->unsignedInteger('sort_order')->default(0);
                 $table->timestamps();
 
-                $table->index(['analiza_id', 'severity']);
+                $table->index(['analiza_id', 'severity'], 'tdaf_analiza_sev_idx');
             });
         }
 
@@ -54,7 +54,7 @@ return new class extends Migration
                 $table->unsignedInteger('sort_order')->default(0);
                 $table->timestamps();
 
-                $table->index(['analiza_id', 'is_checked']);
+                $table->index(['analiza_id', 'is_checked'], 'tdaci_analiza_checked_idx');
             });
         }
     }
