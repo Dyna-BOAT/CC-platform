@@ -88,6 +88,7 @@
             </div>
         @endif
 
+        {{-- Cash Flow (13 nedelja) — sakriveno; pregled je na Gantt strani
         @php
             $cashFlowRoles = array_values(array_unique(array_merge(
                 (array) config('finance_sensitive_roles.roles', []),
@@ -107,6 +108,7 @@
                 </div>
             </div>
         @endif
+        --}}
 
         <!-- Ugovori -->
         @if(auth()->user()->canAccessUgovorInvestitor())
