@@ -14,10 +14,11 @@
         <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-primary btn-sm">✉️ Komunikacija (mail)</a>
     </div>
     <div class="card mb-4">
-        <div class="card-header">
+        <div class="card-header bg-light">
+            <strong>Matrica / plan komunikacije projekta</strong>
         </div>
         <div class="card-body">
-            <p>Ovde možete navesti članove tima odgovorne za komunikaciju, njihove uloge i kontakt informacije.</p>
+            <p class="mb-3">Unesite i održavajte učesnike u <strong>planu komunikacije</strong> — firme, uloge, pozicije i kontakte.</p>
 
             <div class="mb-3">
                 <label class="form-label small text-muted mb-1" for="js-comm-plan-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
