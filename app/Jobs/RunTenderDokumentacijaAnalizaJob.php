@@ -4,28 +4,31 @@ namespace App\Jobs;
 
 use App\Models\TenderDokumentacijaAnaliza;
 use App\Services\Tender\TenderDokumentacijaContextAnalyzer;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Extract tekst izabranih dokumenata/sheetova → pregled konteksta → Ollama (Sporno + ček-lista).
+ * Extract + Ollama analiza. Ne koristi ShouldQueue — pokreće se
+ * via dispatch()->afterResponse() da radi i bez queue:work.
  */
-class RunTenderDokumentacijaAnalizaJob implements ShouldQueue
+class RunTenderDokumentacijaAnalizaJob
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $timeout = 900;
+    use Dispatchable, SerializesModels;
 
     public function __construct(public int $analizaId) {}
 
-    public function handle(TenderDokumentacijaContextAnalyzer $analyzer): void
+    public function handle(?TenderDokumentacijaContextAnalyzer $analyzer = null): void
     {
+        $analyzer ??= app(TenderDokumentacijaContextAnalyzer::class);
+
         $analiza = TenderDokumentacijaAnaliza::query()->with('tender')->find($this->analizaId);
         if (! $analiza) {
+            return;
+        }
+
+        // Već u toku / gotovo — ne dupliraj
+        if ($analiza->status === TenderDokumentacijaAnaliza::STATUS_PROCESSING) {
             return;
         }
 
@@ -36,6 +39,7 @@ class RunTenderDokumentacijaAnalizaJob implements ShouldQueue
         ]);
 
         try {
+            @set_time_limit(900);
             $analyzer->analyze($analiza);
 
             $analiza->refresh();
@@ -47,6 +51,7 @@ class RunTenderDokumentacijaAnalizaJob implements ShouldQueue
             Log::error('Tender dokumentacija analiza failed', [
                 'analiza_id' => $analiza->id,
                 'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
             ]);
             $analiza->update([
                 'status' => TenderDokumentacijaAnaliza::STATUS_ERROR,

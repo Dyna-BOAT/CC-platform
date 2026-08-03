@@ -484,6 +484,8 @@ Route::middleware('auth')->group(function () {
         ->name('tenders.analiza-dokumentacije.sheets');
     Route::post('/tenders/{tender}/analiza-dokumentacije', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'run'])
         ->name('tenders.analiza-dokumentacije.run');
+    Route::post('/tenders/{tender}/analiza-dokumentacije/{analiza}/retry', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'retry'])
+        ->name('tenders.analiza-dokumentacije.retry');
     Route::get('/tenders/{tender}/analiza-dokumentacije/{analiza}', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'showAnaliza'])
         ->name('tenders.analiza-dokumentacije.show');
     Route::post('/tenders/{tender}/analiza-dokumentacije/checklist/{item}/toggle', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'toggleChecklist'])

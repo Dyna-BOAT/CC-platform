@@ -57,9 +57,17 @@
                     <div class="text-danger mt-1">{{ $latest->error_message }}</div>
                 @endif
             </div>
-            @if(in_array($latest->status, ['queued', 'processing'], true))
-                <a href="{{ route('tenders.analiza-dokumentacije.show', [$tender, $latest]) }}" class="btn btn-sm btn-outline-primary">Osveži</a>
-            @endif
+            <div class="d-flex gap-2">
+                @if(in_array($latest->status, ['queued', 'processing'], true))
+                    <a href="{{ route('tenders.analiza-dokumentacije.show', [$tender, $latest]) }}" class="btn btn-sm btn-outline-primary">Osveži</a>
+                @endif
+                @if(in_array($latest->status, ['done', 'error', 'queued'], true))
+                    <form method="POST" action="{{ route('tenders.analiza-dokumentacije.retry', [$tender, $latest]) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-warning">Ponovi extract + AI</button>
+                    </form>
+                @endif
+            </div>
         </div>
     @endif
 
@@ -196,6 +204,11 @@
                     AI koristi ovaj kontekst za tab <strong>Sporno</strong>.
                 </p>
                 @foreach($latest->selected_sources as $src)
+                    @php
+                        $hasExtractFlag = array_key_exists('extract_ok', $src);
+                        $extractOk = !empty($src['extract_ok']);
+                        $extractErr = $src['extract_error'] ?? null;
+                    @endphp
                     <div class="border rounded mb-3 p-3">
                         <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                             <div>
@@ -205,7 +218,9 @@
                                 @endif
                             </div>
                             <div class="small">
-                                @if(!empty($src['extract_ok']))
+                                @if(!$hasExtractFlag)
+                                    <span class="badge bg-secondary">na čekanju</span>
+                                @elseif($extractOk)
                                     <span class="badge bg-success">pročitano</span>
                                     <span class="text-muted">{{ number_format((int) ($src['char_count'] ?? 0), 0, ',', '.') }} znakova</span>
                                 @else
@@ -213,13 +228,15 @@
                                 @endif
                             </div>
                         </div>
-                        @if(!empty($src['extract_error']))
-                            <div class="alert alert-warning py-2 small mb-2">{{ $src['extract_error'] }}</div>
+                        @if($extractErr)
+                            <div class="alert alert-warning py-2 small mb-2">{{ $extractErr }}</div>
                         @endif
                         @if(!empty($src['excerpt']))
                             <pre class="small bg-light border rounded p-2 mb-0" style="white-space: pre-wrap; max-height: 280px; overflow:auto;">{{ $src['excerpt'] }}</pre>
-                        @elseif(empty($src['extract_ok']) && empty($src['extract_error']))
-                            <p class="small text-muted mb-0">Još nije extractovan — sačekaj završetak joba ili osveži stranicu.</p>
+                        @elseif(!$hasExtractFlag)
+                            <p class="small text-muted mb-0">Još nije extractovan — klikni <strong>Ponovi extract + AI</strong> ili sačekaj / osveži (QUEUE ranije nije obrađivao job).</p>
+                        @elseif(!$extractOk)
+                            <p class="small text-muted mb-0">Extract nije uspeo za ovaj fajl.</p>
                         @endif
                     </div>
                 @endforeach

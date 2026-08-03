@@ -102,11 +102,41 @@ class TenderDokumentacijaAnalizaController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        RunTenderDokumentacijaAnalizaJob::dispatch($analiza->id);
+        $this->dispatchAnalizaJob($analiza->id);
 
         return redirect()
-            ->route('tenders.analiza-dokumentacije', ['tender' => $tender, 'analiza' => $analiza->id])
-            ->with('success', 'Analiza je stavljena u red (#'.$analiza->id.').');
+            ->route('tenders.analiza-dokumentacije.show', [$tender, $analiza])
+            ->with('success', 'Analiza #'.$analiza->id.' je pokrenuta. Osveži stranicu za napredak (Kontekst → Sporno).');
+    }
+
+    public function retry(Request $request, Tender $tender, TenderDokumentacijaAnaliza $analiza): RedirectResponse
+    {
+        $this->authorizeDocs($request, $tender);
+        abort_unless((int) $analiza->tender_id === (int) $tender->id, 404);
+
+        if ($analiza->status === TenderDokumentacijaAnaliza::STATUS_PROCESSING) {
+            return back()->with('error', 'Analiza je već u toku.');
+        }
+
+        $analiza->update([
+            'status' => TenderDokumentacijaAnaliza::STATUS_QUEUED,
+            'error_message' => null,
+            'finished_at' => null,
+        ]);
+
+        $this->dispatchAnalizaJob($analiza->id);
+
+        return redirect()
+            ->route('tenders.analiza-dokumentacije.show', [$tender, $analiza])
+            ->with('success', 'Analiza #'.$analiza->id.' ponovo pokrenuta.');
+    }
+
+    private function dispatchAnalizaJob(int $analizaId): void
+    {
+        // Radi i bez queue:work — posle HTTP odgovora u istom procesu
+        dispatch(function () use ($analizaId) {
+            (new RunTenderDokumentacijaAnalizaJob($analizaId))->handle();
+        })->afterResponse();
     }
 
     public function showAnaliza(Request $request, Tender $tender, TenderDokumentacijaAnaliza $analiza): View|RedirectResponse

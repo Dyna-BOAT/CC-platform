@@ -40,7 +40,7 @@ class TenderDokumentacijaContextAnalyzer
         $extractedBlocks = [];
         $updatedSources = [];
 
-        foreach ($sources as $source) {
+        foreach ($sources as $index => $source) {
             $path = (string) ($source['path'] ?? '');
             $name = (string) ($source['name'] ?? basename($path));
             $ext = strtolower((string) ($source['extension'] ?? pathinfo($path, PATHINFO_EXTENSION)));
@@ -58,17 +58,23 @@ class TenderDokumentacijaContextAnalyzer
                 $text = trim(preg_replace("/[ \t]+/u", ' ', $text) ?? $text);
                 $text = trim(preg_replace("/\n{3,}/u", "\n\n", $text) ?? $text);
 
+                // Ograniči po fajlu da ogromni predmeri ne sruše memoriju/prompt
+                $forAi = $text;
+                if (mb_strlen($forAi) > 6000) {
+                    $forAi = mb_substr($forAi, 0, 6000)."\n\n[… skraćeno za AI …]";
+                }
+
                 $entry['extract_ok'] = true;
                 $entry['char_count'] = mb_strlen($text);
                 $entry['excerpt'] = Str::limit($text, self::EXCERPT_CHARS, '…');
                 $entry['extract_error'] = null;
 
-                if ($text !== '') {
+                if ($forAi !== '') {
                     $label = $name;
                     if ($sheets) {
                         $label .= ' ['.implode(', ', $sheets).']';
                     }
-                    $extractedBlocks[] = "=== DOKUMENT: {$label} ===\n".$text;
+                    $extractedBlocks[] = "=== DOKUMENT: {$label} ===\n".$forAi;
                 }
             } catch (\Throwable $e) {
                 Log::warning('Tender analiza: extract failed', [
@@ -86,10 +92,17 @@ class TenderDokumentacijaContextAnalyzer
                 }
             }
 
-            $updatedSources[] = $entry;
+            $updatedSources[$index] = $entry;
+
+            // Sačuvaj napredak posle svakog fajla (vidljivo u tabu Kontekst)
+            $merged = $sources;
+            foreach ($updatedSources as $i => $u) {
+                $merged[$i] = $u;
+            }
+            $analiza->update(['selected_sources' => array_values($merged)]);
         }
 
-        $analiza->update(['selected_sources' => $updatedSources]);
+        $analiza->update(['selected_sources' => array_values($updatedSources)]);
 
         // Obriši stare AI/sistem findings pre novog run-a (idempotent re-run)
         TenderDokumentacijaAnalizaFinding::query()
