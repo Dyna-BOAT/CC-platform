@@ -11,7 +11,7 @@ class SpreadsheetTextExtractor
         return in_array(strtolower($extension), ['xls', 'xlsx', 'xlsm', 'csv', 'ods'], true);
     }
 
-    public function extract(string $path): string
+    public function extract(string $path, ?array $onlySheets = null): string
     {
         if (str_ends_with(strtolower($path), '.csv')) {
             return $this->extractCsv($path);
@@ -21,7 +21,11 @@ class SpreadsheetTextExtractor
         $parts = [];
 
         foreach ($spreadsheet->getAllSheets() as $sheet) {
-            $parts[] = '[Sheet: '.$sheet->getTitle().']';
+            $title = (string) $sheet->getTitle();
+            if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
+                continue;
+            }
+            $parts[] = '[Sheet: '.$title.']';
             $rows = $sheet->toArray(null, true, true, false);
             foreach ($rows as $row) {
                 if (! is_array($row)) {
@@ -42,6 +46,21 @@ class SpreadsheetTextExtractor
         }
 
         return trim(implode("\n", $parts));
+    }
+
+    /**
+     * @param  list<string>  $onlySheets
+     */
+    private function sheetMatches(string $title, array $onlySheets): bool
+    {
+        $normalized = mb_strtolower(trim($title));
+        foreach ($onlySheets as $sheet) {
+            if (mb_strtolower(trim((string) $sheet)) === $normalized) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function extractCsv(string $path): string

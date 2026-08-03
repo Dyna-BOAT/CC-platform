@@ -450,19 +450,31 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         document.querySelectorAll("input.userSearch").forEach(input => {
-            const results = document.createElement("ul");
-            results.className = "list-group position-absolute mt-1 w-100";
-            input.parentNode.style.position = "relative";
-            input.parentNode.appendChild(results);
+            const picker = input.closest(".js-tender-team-picker") || input.parentNode;
+            const results = picker.querySelector(".js-user-search-results") || (() => {
+                const ul = document.createElement("ul");
+                ul.className = "list-group position-absolute mt-1 w-100 js-user-search-results";
+                picker.appendChild(ul);
+                return ul;
+            })();
+            picker.style.position = "relative";
 
-            const selectedUsersContainer = document.createElement("div");
-            selectedUsersContainer.className = "mt-2 d-flex flex-wrap gap-2";
-            input.parentNode.appendChild(selectedUsersContainer);
+            let selectedUsersContainer = picker.querySelector(".js-selected-users");
+            if (!selectedUsersContainer) {
+                selectedUsersContainer = document.createElement("div");
+                selectedUsersContainer.className = "mt-2 d-flex flex-wrap gap-2 js-selected-users";
+                picker.appendChild(selectedUsersContainer);
+            }
 
             let selectedUsers = [];
-            // Popuni postojece clanove
-            const existingMembers = input.dataset.existing ? JSON.parse(input.dataset.existing) : [];
-            existingMembers.forEach(user => selectedUsers.push(user));
+            try {
+                const existingMembers = input.dataset.existing ? JSON.parse(input.dataset.existing) : [];
+                existingMembers.forEach(user => {
+                    if (user && user.id) selectedUsers.push(user);
+                });
+            } catch (e) {
+                console.error(e);
+            }
 
             function renderSelectedUsers() {
                 selectedUsersContainer.innerHTML = "";
@@ -471,25 +483,34 @@
                     tag.className = "btn bg-warning btn-outline-dark d-flex align-items-center gap-1";
                     tag.style.padding = "0.5em 0.75em";
                     tag.style.fontSize = "0.9em";
-                    tag.innerHTML = `${user.name}<button type="button" class="btn-close btn-close-white btn-sm ms-1" style="font-size:0.6em;"></button>`;
-                    tag.querySelector("button").addEventListener("click", () => {
-                        selectedUsers = selectedUsers.filter(u => u.id !== user.id);
+                    const label = document.createElement("span");
+                    label.textContent = (user.name || "") + (user.email ? " | " + user.email : "");
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn-close btn-sm ms-1";
+                    btn.style.fontSize = "0.6em";
+                    btn.setAttribute("aria-label", "Ukloni");
+                    btn.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        selectedUsers = selectedUsers.filter(u => String(u.id) !== String(user.id));
                         renderSelectedUsers();
-                        updateHiddenInput();
                     });
+                    tag.appendChild(label);
+                    tag.appendChild(btn);
                     selectedUsersContainer.appendChild(tag);
                 });
                 updateHiddenInput();
             }
 
             function updateHiddenInput() {
-                document.querySelectorAll("input[name='selected_users[]']").forEach(el => el.remove());
+                picker.querySelectorAll("input[name='selected_users[]']").forEach(el => el.remove());
                 selectedUsers.forEach(u => {
                     const hidden = document.createElement("input");
                     hidden.type = "hidden";
                     hidden.name = "selected_users[]";
                     hidden.value = u.id;
-                    input.parentNode.appendChild(hidden);
+                    picker.appendChild(hidden);
                 });
             }
 
@@ -513,8 +534,12 @@
                             li.className = "list-group-item list-group-item-action";
                             li.textContent = `${user.name} (${user.email})`;
                             li.addEventListener("click", () => {
-                                if (!selectedUsers.find(u => u.id === user.id)) {
-                                    selectedUsers.push(user);
+                                if (!selectedUsers.find(u => String(u.id) === String(user.id))) {
+                                    selectedUsers.push({
+                                        id: user.id,
+                                        name: user.name,
+                                        email: user.email
+                                    });
                                     renderSelectedUsers();
                                 }
                                 input.value = "";

@@ -122,6 +122,17 @@
             </button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-kontekst" data-bs-toggle="tab" data-bs-target="#pane-kontekst" type="button" role="tab">
+                Kontekst
+                @if($latest && is_array($latest->selected_sources))
+                    @php
+                        $ctxOk = collect($latest->selected_sources)->where('extract_ok', true)->count();
+                    @endphp
+                    <span class="badge bg-primary">{{ $ctxOk }}</span>
+                @endif
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-checklist" data-bs-toggle="tab" data-bs-target="#pane-checklist" type="button" role="tab">
                 Ček-lista
                 @if($latest && $latest->checklistItems)
@@ -139,6 +150,8 @@
         <div class="tab-pane fade show active" id="pane-sporno" role="tabpanel">
             @if(!$latest || $latest->findings->isEmpty())
                 <p class="text-muted mb-0">Još nema spornih stavki. Pokreni analizu nad izabranim dokumentima.</p>
+            @elseif(in_array($latest->status, ['queued', 'processing'], true))
+                <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
             @else
                 <div class="table-responsive">
                     <table class="table table-sm align-middle">
@@ -171,6 +184,45 @@
                         </tbody>
                     </table>
                 </div>
+            @endif
+        </div>
+
+        <div class="tab-pane fade" id="pane-kontekst" role="tabpanel">
+            @if(!$latest || !is_array($latest->selected_sources) || count($latest->selected_sources) === 0)
+                <p class="text-muted mb-0">Nema izabranih izvora. Pokreni analizu da se pročita kontekst dokumenata.</p>
+            @else
+                <p class="small text-muted mb-3">
+                    Pregled pročitanog teksta (izvod). Za Excel ulaze samo izabrani sheetovi.
+                    AI koristi ovaj kontekst za tab <strong>Sporno</strong>.
+                </p>
+                @foreach($latest->selected_sources as $src)
+                    <div class="border rounded mb-3 p-3">
+                        <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                            <div>
+                                <strong>{{ $src['name'] ?? basename($src['path'] ?? '') }}</strong>
+                                @if(!empty($src['sheets']) && is_array($src['sheets']))
+                                    <span class="badge bg-light text-dark">sheets: {{ implode(', ', $src['sheets']) }}</span>
+                                @endif
+                            </div>
+                            <div class="small">
+                                @if(!empty($src['extract_ok']))
+                                    <span class="badge bg-success">pročitano</span>
+                                    <span class="text-muted">{{ number_format((int) ($src['char_count'] ?? 0), 0, ',', '.') }} znakova</span>
+                                @else
+                                    <span class="badge bg-danger">greška</span>
+                                @endif
+                            </div>
+                        </div>
+                        @if(!empty($src['extract_error']))
+                            <div class="alert alert-warning py-2 small mb-2">{{ $src['extract_error'] }}</div>
+                        @endif
+                        @if(!empty($src['excerpt']))
+                            <pre class="small bg-light border rounded p-2 mb-0" style="white-space: pre-wrap; max-height: 280px; overflow:auto;">{{ $src['excerpt'] }}</pre>
+                        @elseif(empty($src['extract_ok']) && empty($src['extract_error']))
+                            <p class="small text-muted mb-0">Još nije extractovan — sačekaj završetak joba ili osveži stranicu.</p>
+                        @endif
+                    </div>
+                @endforeach
             @endif
         </div>
 

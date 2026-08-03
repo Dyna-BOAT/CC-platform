@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\TenderDokumentacijaAnaliza;
-use App\Models\TenderDokumentacijaAnalizaFinding;
+use App\Services\Tender\TenderDokumentacijaContextAnalyzer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,20 +12,19 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Skeleton: kasnije extract + Qdrant + Ollama compare.
- * Za sada označi analizu kao done sa placeholder finding-om.
+ * Extract tekst izabranih dokumenata/sheetova → pregled konteksta → Ollama (Sporno + ček-lista).
  */
 class RunTenderDokumentacijaAnalizaJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 600;
+    public int $timeout = 900;
 
     public function __construct(public int $analizaId) {}
 
-    public function handle(): void
+    public function handle(TenderDokumentacijaContextAnalyzer $analyzer): void
     {
-        $analiza = TenderDokumentacijaAnaliza::query()->find($this->analizaId);
+        $analiza = TenderDokumentacijaAnaliza::query()->with('tender')->find($this->analizaId);
         if (! $analiza) {
             return;
         }
@@ -37,33 +36,9 @@ class RunTenderDokumentacijaAnalizaJob implements ShouldQueue
         ]);
 
         try {
-            $sources = $analiza->selected_sources ?? [];
-            $sourceNames = collect($sources)
-                ->map(function ($s) {
-                    $name = $s['name'] ?? basename((string) ($s['path'] ?? ''));
-                    $sheets = $s['sheets'] ?? null;
-                    if (is_array($sheets) && $sheets !== []) {
-                        return $name.' ['.implode(', ', $sheets).']';
-                    }
+            $analyzer->analyze($analiza);
 
-                    return $name;
-                })
-                ->filter()
-                ->values()
-                ->all();
-
-            // Placeholder dok ne povežemo Ollama/Qdrant pipeline
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
-                'severity' => 'medium',
-                'category' => 'sistem',
-                'title' => 'Analiza pripremljena — AI poređenje sledi',
-                'reason' => 'Izabrani dokumenti su sačuvani. Automatska AI analiza (predmer ↔ dokumentacija) biće povezana u sledećem koraku.',
-                'source_quote' => $sourceNames !== [] ? implode('; ', $sourceNames) : null,
-                'suggestion' => 'Pregledaj ček-listu i sačekaj puni AI izveštaj, ili ručno označi sporno iz dokumentacije.',
-                'sort_order' => 1,
-            ]);
-
+            $analiza->refresh();
             $analiza->update([
                 'status' => TenderDokumentacijaAnaliza::STATUS_DONE,
                 'finished_at' => now(),

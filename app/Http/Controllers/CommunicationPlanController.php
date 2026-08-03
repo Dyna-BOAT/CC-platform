@@ -28,9 +28,7 @@ class CommunicationPlanController extends Controller
 
     public function index(Project $project)
     {
-
         $project = CommunicationPlan::where('project_id', $project->id)->get();
-        // dd($project->communicationPlan);
     }
 
     public function tender(Tender $tender)
@@ -44,7 +42,14 @@ class CommunicationPlanController extends Controller
             abort(403, 'Nemate dozvolu za izmenu matrice komunikacije.');
         }
 
-        if ($request->input('selected_users', [])) {
+        // Tim za tender: sync (dodaj + ukloni), ne samo create
+        if ($request->routeIs('tenderski-tim.store') || $request->routeIs('tenderski-tim.update')) {
+            $this->syncTenderTeam($request);
+
+            return back()->with('success', 'Tim tendera je sačuvan.');
+        }
+
+        if ($request->has('selected_users')) {
             $selectedUsers = $request->input('selected_users', []);
 
             if (empty($selectedUsers)) {
@@ -53,7 +58,9 @@ class CommunicationPlanController extends Controller
 
             foreach ($selectedUsers as $id) {
                 $user = User::with('roles')->find($id);
-                if (!$user) continue;
+                if (! $user) {
+                    continue;
+                }
 
                 CommunicationPlan::create($request->except('selected_users') + [
                     'user_id' => $id,
@@ -61,7 +68,7 @@ class CommunicationPlanController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'phone' => $user->phone,
-                    'position' => $user->roles->pluck('name')->join(', '), // u string
+                    'position' => $user->roles->pluck('name')->join(', '),
                 ]);
             }
         } else {
@@ -76,11 +83,84 @@ class CommunicationPlanController extends Controller
                     'phone' => $request->phone,
                 ]);
             } catch (\Throwable $th) {
-                dd($th);
+                report($th);
+
+                return back()->with('error', 'Greška pri čuvanju.');
             }
         }
 
         return back()->with('success', 'Podaci su uspešno sačuvani.');
+    }
+
+    /**
+     * Sync članova tima na tenderu: selected_users[] = user_id.
+     * Uklonjeni se soft-delete-uju; novi se dodaju (ili restore).
+     */
+    private function syncTenderTeam(Request $request): void
+    {
+        $tenderId = (int) $request->input('tender_id');
+        if ($tenderId <= 0) {
+            abort(422, 'Nedostaje tender_id.');
+        }
+
+        abort_unless(Tender::query()->whereKey($tenderId)->exists(), 404);
+
+        $selectedUserIds = collect($request->input('selected_users', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $current = CommunicationPlan::query()
+            ->where('tender_id', $tenderId)
+            ->whereNotNull('user_id')
+            ->get();
+
+        foreach ($current as $row) {
+            if (! in_array((int) $row->user_id, $selectedUserIds, true)) {
+                $row->delete();
+            }
+        }
+
+        $remainingIds = CommunicationPlan::query()
+            ->where('tender_id', $tenderId)
+            ->whereNotNull('user_id')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        foreach ($selectedUserIds as $userId) {
+            if (in_array($userId, $remainingIds, true)) {
+                continue;
+            }
+
+            $trashed = CommunicationPlan::onlyTrashed()
+                ->where('tender_id', $tenderId)
+                ->where('user_id', $userId)
+                ->first();
+
+            if ($trashed) {
+                $trashed->restore();
+
+                continue;
+            }
+
+            $user = User::with('roles')->find($userId);
+            if (! $user) {
+                continue;
+            }
+
+            CommunicationPlan::create([
+                'tender_id' => $tenderId,
+                'user_id' => $userId,
+                'company_name' => 'Structura Concept',
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'position' => $user->roles->pluck('name')->join(', '),
+            ]);
+        }
     }
 
     /**
@@ -107,7 +187,9 @@ class CommunicationPlanController extends Controller
         $data['inactive'] = (bool) ($data['inactive'] ?? false);
         $communicationPlan->update($data);
 
-        if ($request->ajax()) return response()->json(['success' => true, 'communicationPlan' => $communicationPlan]);
+        if ($request->ajax()) {
+            return response()->json(['success' => true, 'communicationPlan' => $communicationPlan]);
+        }
 
         return back()->with('success', 'Plan komunikacije je ažuriran.');
     }
@@ -125,10 +207,16 @@ class CommunicationPlanController extends Controller
 
         try {
             $communicationPlan->delete();
-            if ($request->ajax()) return response()->json(['success' => true]);
+            if ($request->ajax()) {
+                return response()->json(['success' => true]);
+            }
+
             return back()->with('success', 'Plan komunikacije obrisan.');
         } catch (\Throwable $e) {
-            if ($request->ajax()) return response()->json(['error' => 'Greška pri brisanju.'], 500);
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Greška pri brisanju.'], 500);
+            }
+
             return back()->with('error', 'Greška pri brisanju plana komunikacije.');
         }
     }
