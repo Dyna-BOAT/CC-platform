@@ -107,6 +107,9 @@
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata
                 </a><br />
+                <a href="{{ route('meeting.zapisnik.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-mic"></i> eSastanakZapisnik
+                </a><br />
             @endif
 
             @if(\App\Support\UpitPonudaAccess::canSendGlobal(Auth::user()))

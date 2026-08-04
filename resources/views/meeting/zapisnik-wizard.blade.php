@@ -1,0 +1,226 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container mt-4" style="max-width: 980px;">
+    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold mb-1">eSastanakZapisnik #{{ $zapisnik->id }}</h2>
+            <p class="text-muted mb-0">
+                {{ $zapisnik->project?->name ? 'Projekat: '.$zapisnik->project->name : 'Bez projekta' }}
+                · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
+            </p>
+        </div>
+        <a href="{{ route('meeting.zapisnik.index', ['project_id' => $zapisnik->project_id]) }}" class="btn btn-outline-secondary btn-sm">← Lista</a>
+    </div>
+
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    @php $whOk = ($whisperHealth['status'] ?? '') === 'OK'; @endphp
+    <div class="mb-3">
+        <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
+            Whisper {{ $whOk ? 'Online' : 'nije dostupan' }}
+        </span>
+        @if(!empty($zapisnik->whisper_status))
+            <span class="badge bg-info text-dark" id="whisper-badge">Whisper job: {{ $zapisnik->whisper_status }}</span>
+        @endif
+    </div>
+
+    {{-- Korak 1 --}}
+    <div class="card mb-3 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">1. Audio → transkript</div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('meeting.zapisnik.audio', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-8">
+                    <label class="form-label">Audio fajl (mp3, wav, m4a…)</label>
+                    <input type="file" name="audio" class="form-control" accept="audio/*,video/mp4,.mp3,.wav,.m4a,.ogg,.aac" required>
+                    @if($zapisnik->audio_original_name)
+                        <div class="small text-muted mt-1">Poslednji: {{ $zapisnik->audio_original_name }}</div>
+                    @endif
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100" @disabled(! $whOk)>Pošalji na Whisper</button>
+                </div>
+            </form>
+
+            <div class="mt-3">
+                <label class="form-label">Transkript</label>
+                <textarea id="transcript-live" class="form-control" rows="10" readonly
+                    placeholder="Transkript će se pojaviti ovde…">{{ $zapisnik->transcript }}</textarea>
+                <div class="small text-muted mt-1" id="whisper-poll-msg">
+                    @if(in_array($zapisnik->whisper_status, ['queued', 'processing'], true))
+                        Transkripcija u toku — stranica proverava status…
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Korak 2 --}}
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">2. Format zapisnika (Word / PDF)</div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('meeting.zapisnik.format', $zapisnik) }}">
+                @csrf
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Projekat</label>
+                        <select name="project_id" class="form-select">
+                            <option value="">—</option>
+                            @foreach($projects as $p)
+                                <option value="{{ $p->id }}" @selected((int)$zapisnik->project_id === (int)$p->id)>{{ $p->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Naslov</label>
+                        <input type="text" name="title" class="form-control" value="{{ old('title', $zapisnik->title) }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Datum sastanka</label>
+                        <input type="date" name="meeting_date" class="form-control"
+                               value="{{ old('meeting_date', optional($zapisnik->meeting_date)->format('Y-m-d')) }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Mesto</label>
+                        <input type="text" name="location" class="form-control" value="{{ old('location', $zapisnik->location) }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Izlazni format</label>
+                        <select name="export_format" class="form-select">
+                            <option value="docx" @selected(old('export_format', $zapisnik->export_format) === 'docx')>Word (.docx)</option>
+                            <option value="pdf" @selected(old('export_format', $zapisnik->export_format) === 'pdf')>PDF (štampa iz pregledača)</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Učesnici</label>
+                        <textarea name="participants" class="form-control" rows="2">{{ old('participants', $zapisnik->participants) }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Dnevni red / agenda</label>
+                        <textarea name="agenda" class="form-control" rows="3">{{ old('agenda', $zapisnik->agenda) }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Transkript (možeš ispraviti)</label>
+                        <textarea name="transcript" id="transcript-edit" class="form-control" rows="8">{{ old('transcript', $zapisnik->transcript) }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Zaključci</label>
+                        <textarea name="conclusions" class="form-control" rows="5">{{ old('conclusions', $zapisnik->conclusions) }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Aktivnosti / zadaci</label>
+                        <textarea name="action_items" class="form-control" rows="5">{{ old('action_items', $zapisnik->action_items) }}</textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-dark mt-3">Sačuvaj format</button>
+            </form>
+        </div>
+    </div>
+
+    {{-- Korak 3 --}}
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">3. Prilozi (slike u Word)</div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('meeting.zapisnik.attachments', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-8">
+                    <label class="form-label">Slike (više odjednom)</label>
+                    <input type="file" name="images[]" class="form-control" accept="image/*" multiple required>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-outline-primary w-100">Dodaj priloge</button>
+                </div>
+            </form>
+
+            @php $atts = is_array($zapisnik->attachments) ? $zapisnik->attachments : []; @endphp
+            @if($atts !== [])
+                <ul class="list-group mt-3">
+                    @foreach($atts as $i => $att)
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>{{ $att['name'] ?? ('Prilog '.($i+1)) }}</span>
+                            <form method="POST" action="{{ route('meeting.zapisnik.attachments.remove', $zapisnik) }}">
+                                @csrf
+                                <input type="hidden" name="index" value="{{ $i }}">
+                                <button class="btn btn-sm btn-outline-danger">Ukloni</button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-muted small mb-0 mt-2">Još nema priloga.</p>
+            @endif
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-5">
+        <a href="{{ route('meeting.zapisnik.export', $zapisnik) }}" class="btn btn-success btn-lg">
+            @if($zapisnik->export_format === 'pdf')
+                Otvori PDF pregled (štampa)
+            @else
+                Preuzmi Word (.docx)
+            @endif
+        </a>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+(function () {
+    const statusUrl = @json(route('meeting.zapisnik.whisper-status', $zapisnik));
+    const initial = @json($zapisnik->whisper_status);
+    if (!['queued', 'processing'].includes(initial)) return;
+
+    const badge = document.getElementById('whisper-badge');
+    const live = document.getElementById('transcript-live');
+    const edit = document.getElementById('transcript-edit');
+    const msg = document.getElementById('whisper-poll-msg');
+
+    let tries = 0;
+    const timer = setInterval(async () => {
+        tries++;
+        if (tries > 240) {
+            clearInterval(timer);
+            if (msg) msg.textContent = 'Timeout — osveži stranicu.';
+            return;
+        }
+        try {
+            const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+            const data = await res.json();
+            if (badge) badge.textContent = 'Whisper job: ' + (data.status || '?');
+            if (data.transcript) {
+                if (live) live.value = data.transcript;
+                if (edit && !edit.dataset.dirty) edit.value = data.transcript;
+            }
+            if (msg) {
+                if (data.status === 'queued') msg.textContent = 'U redu… pozicija: ' + (data.queue_position ?? '—');
+                else if (data.status === 'processing') msg.textContent = 'Obrada u toku…';
+                else if (data.status === 'done') msg.textContent = 'Transkript spreman.';
+                else if (data.status === 'error') msg.textContent = data.error || 'Greška Whisper.';
+            }
+            if (['done', 'error', 'cancelled'].includes(data.status)) {
+                clearInterval(timer);
+            }
+        } catch (e) {
+            if (msg) msg.textContent = 'Greška provere statusa.';
+        }
+    }, 4000);
+
+    if (edit) {
+        edit.addEventListener('input', () => { edit.dataset.dirty = '1'; });
+    }
+})();
+</script>
+@endpush

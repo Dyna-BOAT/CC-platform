@@ -169,6 +169,27 @@ Route::get('/dashboard', function () {
     return view('dashboard', compact('projects'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(function () {
+    Route::get('/', [\App\Http\Controllers\MeetingZapisnikController::class, 'index'])
+        ->name('meeting.zapisnik.index');
+    Route::post('/', [\App\Http\Controllers\MeetingZapisnikController::class, 'create'])
+        ->name('meeting.zapisnik.create');
+    Route::get('/{zapisnik}', [\App\Http\Controllers\MeetingZapisnikController::class, 'show'])
+        ->name('meeting.zapisnik.show');
+    Route::post('/{zapisnik}/audio', [\App\Http\Controllers\MeetingZapisnikController::class, 'uploadAudio'])
+        ->name('meeting.zapisnik.audio');
+    Route::get('/{zapisnik}/whisper-status', [\App\Http\Controllers\MeetingZapisnikController::class, 'whisperStatus'])
+        ->name('meeting.zapisnik.whisper-status');
+    Route::post('/{zapisnik}/format', [\App\Http\Controllers\MeetingZapisnikController::class, 'saveFormat'])
+        ->name('meeting.zapisnik.format');
+    Route::post('/{zapisnik}/attachments', [\App\Http\Controllers\MeetingZapisnikController::class, 'uploadAttachments'])
+        ->name('meeting.zapisnik.attachments');
+    Route::post('/{zapisnik}/attachments/remove', [\App\Http\Controllers\MeetingZapisnikController::class, 'removeAttachment'])
+        ->name('meeting.zapisnik.attachments.remove');
+    Route::get('/{zapisnik}/export', [\App\Http\Controllers\MeetingZapisnikController::class, 'export'])
+        ->name('meeting.zapisnik.export');
+});
+
 Route::get('/ai', [\App\Http\Controllers\Ai\AiDashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.dashboard');

@@ -347,13 +347,42 @@ SYS;
         string $user,
         string $workGroup,
     ): ?array {
+        $chatOpts = [
+            'format' => 'json',
+            'temperature' => 0.1,
+            'num_predict' => 2048,
+            'max_context_chars' => 14000,
+        ];
+
         try {
             $raw = $this->ollama->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
-            ]);
+            ], null, null, $chatOpts);
 
-            return $this->parseJsonResponse($raw);
+            try {
+                return $this->parseJsonResponse($raw);
+            } catch (\Throwable $parseError) {
+                // Drugi pokušaj: kraći prompt, strogo samo JSON
+                Log::warning('Tender analiza JSON parse fail — retry', [
+                    'analiza_id' => $analiza->id,
+                    'work_group' => $workGroup,
+                    'raw_preview' => mb_substr($raw, 0, 400),
+                ]);
+
+                $retryUser = "Prethodni odgovor NIJE bio validan JSON.\n"
+                    ."Vrati SAMO JSON objekat sa ključevima: summary, findings, checklist_suggestions.\n"
+                    ."Bez markdowna, bez objašnjenja.\n\n"
+                    ."Grupa/opseg: {$workGroup}\n\n"
+                    .mb_substr($user, 0, 8000);
+
+                $raw2 = $this->ollama->chat([
+                    ['role' => 'system', 'content' => 'Odgovori isključivo validnim JSON objektom. Bez teksta van JSON-a.'],
+                    ['role' => 'user', 'content' => $retryUser],
+                ], null, null, $chatOpts);
+
+                return $this->parseJsonResponse($raw2);
+            }
         } catch (\Throwable $e) {
             Log::error('Tender analiza Ollama failed', [
                 'analiza_id' => $analiza->id,
@@ -366,7 +395,7 @@ SYS;
                 'work_group' => $workGroup,
                 'title' => 'AI analiza nije uspela ('.$workGroup.')',
                 'reason' => $e->getMessage(),
-                'suggestion' => 'Proveri Ollama, pa Ponovi extract + AI.',
+                'suggestion' => 'Proveri Ollama (llama3.1:8b), pa Ponovi extract + AI.',
             ], 900);
 
             return null;
@@ -499,20 +528,39 @@ SYS;
     private function parseJsonResponse(string $raw): array
     {
         $raw = trim($raw);
-        if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/s', $raw, $m)) {
-            $raw = $m[1];
+        if ($raw === '') {
+            throw new \RuntimeException('AI odgovor je prazan.');
         }
+
+        if (preg_match('/```(?:json)?\s*([\s\S]*?)```/u', $raw, $m)) {
+            $raw = trim($m[1]);
+        }
+
+        $candidates = [$raw];
         $start = strpos($raw, '{');
         $end = strrpos($raw, '}');
         if ($start !== false && $end !== false && $end > $start) {
-            $raw = substr($raw, $start, $end - $start + 1);
+            $candidates[] = substr($raw, $start, $end - $start + 1);
         }
 
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
-            throw new \RuntimeException('AI odgovor nije validan JSON.');
+        foreach ($candidates as $candidate) {
+            $decoded = json_decode($candidate, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+
+            // Česti problemi sa 8B modelom: trailing comma, pametni navodnici
+            $repaired = $candidate;
+            $repaired = str_replace(["\u{201C}", "\u{201D}", "\u{2018}", "\u{2019}"], ['"', '"', "'", "'"], $repaired);
+            $repaired = preg_replace('/,\s*([}\]])/u', '$1', $repaired) ?? $repaired;
+            $decoded = json_decode($repaired, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
         }
 
-        return $decoded;
+        throw new \RuntimeException(
+            'AI odgovor nije validan JSON: '.mb_substr(preg_replace('/\s+/u', ' ', $raw) ?? $raw, 0, 180)
+        );
     }
 }

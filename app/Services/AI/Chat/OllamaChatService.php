@@ -10,8 +10,9 @@ class OllamaChatService
 {
     /**
      * @param  list<array{role: string, content: string}>  $messages
+     * @param  array{format?: string|array, temperature?: float, num_predict?: int, max_context_chars?: int}  $options
      */
-    public function chat(array $messages, ?string $model = null, ?int $timeout = null): string
+    public function chat(array $messages, ?string $model = null, ?int $timeout = null, array $options = []): string
     {
         $base = rtrim((string) config('ai.ollama.base_url'), '/');
         $model = $model
@@ -19,9 +20,26 @@ class OllamaChatService
         $timeout = $timeout
             ?? (int) config('ai.ollama.chat_timeout', config('ai.ollama.timeout', 300));
         $connectTimeout = (int) config('ai.ollama.connect_timeout', 15);
+        $temperature = (float) ($options['temperature'] ?? 0.2);
+        $numPredict = (int) ($options['num_predict'] ?? config('ai.ollama.num_predict', 1024));
+        $maxContext = (int) ($options['max_context_chars'] ?? config('ai.ollama.max_context_chars', 12000));
+        $format = $options['format'] ?? null;
 
         // Skrati ekstremno dugačke poruke (VPN + 8B model = spor odgovor)
-        $messages = $this->truncateMessages($messages, (int) config('ai.ollama.max_context_chars', 12000));
+        $messages = $this->truncateMessages($messages, $maxContext);
+
+        $nativePayload = [
+            'model' => $model,
+            'messages' => $messages,
+            'stream' => false,
+            'options' => [
+                'temperature' => $temperature,
+                'num_predict' => $numPredict,
+            ],
+        ];
+        if ($format !== null) {
+            $nativePayload['format'] = $format;
+        }
 
         try {
             // Native /api/chat često bolje radi od /v1 preko Tailscale
@@ -29,27 +47,23 @@ class OllamaChatService
                 ->connectTimeout($connectTimeout)
                 ->acceptJson()
                 ->asJson()
-                ->post($base.'/api/chat', [
-                    'model' => $model,
-                    'messages' => $messages,
-                    'stream' => false,
-                    'options' => [
-                        'temperature' => 0.2,
-                        'num_predict' => (int) config('ai.ollama.num_predict', 1024),
-                    ],
-                ]);
+                ->post($base.'/api/chat', $nativePayload);
 
             if (! $response->successful()) {
+                $openAiPayload = [
+                    'model' => $model,
+                    'messages' => $messages,
+                    'temperature' => $temperature,
+                    'max_tokens' => $numPredict,
+                ];
+                if ($format === 'json') {
+                    $openAiPayload['response_format'] = ['type' => 'json_object'];
+                }
                 $response = Http::timeout($timeout)
                     ->connectTimeout($connectTimeout)
                     ->acceptJson()
                     ->asJson()
-                    ->post($base.'/v1/chat/completions', [
-                        'model' => $model,
-                        'messages' => $messages,
-                        'temperature' => 0.2,
-                        'max_tokens' => (int) config('ai.ollama.num_predict', 1024),
-                    ]);
+                    ->post($base.'/v1/chat/completions', $openAiPayload);
             }
         } catch (ConnectionException $e) {
             throw new RuntimeException(

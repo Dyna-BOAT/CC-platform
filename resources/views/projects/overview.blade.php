@@ -62,6 +62,18 @@
         </div>
         @endif
 
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-dark">
+                <div class="card-body">
+                    <h5 class="card-title">eSastanakZapisnik</h5>
+                    <p class="card-text text-muted">Audio → Whisper transkript → format zapisnika → prilozi u Word</p>
+                    <a href="{{ route('meeting.zapisnik.index', ['project_id' => $project->id]) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+
         <!-- Lična karta -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
