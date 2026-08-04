@@ -28,6 +28,8 @@ class TenderDokumentacijaContextAnalyzer
         private readonly DocxTextExtractor $docx,
         private readonly PlainTextExtractor $plain,
         private readonly OllamaChatService $ollama,
+        private readonly TenderDokumentacijaQdrantIndexer $qdrantIndexer,
+        private readonly \App\Services\AI\Chat\TenderRagRetriever $tenderRag,
     ) {}
 
     /**
@@ -68,6 +70,23 @@ class TenderDokumentacijaContextAnalyzer
                 $entry['char_count'] = mb_strlen($text);
                 $entry['excerpt'] = Str::limit($text, self::EXCERPT_CHARS, '…');
                 $entry['extract_error'] = null;
+
+                // Qdrant indeks (puni tekst) — za agente / RAG
+                if ($tender && $text !== '') {
+                    $indexResult = $this->qdrantIndexer->indexExtractedSource(
+                        $analiza,
+                        $tender,
+                        $path,
+                        $name,
+                        $text,
+                        $sheets,
+                        $ext,
+                    );
+                    $entry['qdrant_ok'] = (bool) ($indexResult['ok'] ?? false);
+                    $entry['qdrant_document_id'] = $indexResult['document_id'] ?? null;
+                    $entry['qdrant_chunks'] = $indexResult['chunks'] ?? null;
+                    $entry['qdrant_error'] = $indexResult['error'] ?? null;
+                }
 
                 if ($forAi !== '') {
                     $label = $name;
@@ -145,6 +164,31 @@ class TenderDokumentacijaContextAnalyzer
         $combined = implode("\n\n", $extractedBlocks);
         if (mb_strlen($combined) > self::MAX_CONTEXT_CHARS) {
             $combined = mb_substr($combined, 0, self::MAX_CONTEXT_CHARS)."\n\n[… kontekst skraćen …]";
+        }
+
+        // Dopuni kontekst iz Qdrant RAG (tehnička dokumentacija / predmer)
+        if ($tender) {
+            try {
+                $hits = $this->tenderRag->retrieve(
+                    $tender,
+                    'tehnički opis predmer predračun uslovi garancije penali rokovi obavezna dokumentacija neslaganja',
+                    10,
+                    (int) $analiza->id,
+                );
+                $ragContext = $this->tenderRag->buildContext($hits, 8000);
+                if ($ragContext !== '') {
+                    $combined = "=== QDRANT RAG (relevantni delovi) ===\n".$ragContext
+                        ."\n\n=== EXTRACT IZVODI ===\n".$combined;
+                    if (mb_strlen($combined) > self::MAX_CONTEXT_CHARS + 4000) {
+                        $combined = mb_substr($combined, 0, self::MAX_CONTEXT_CHARS + 4000)."\n\n[… skraćeno …]";
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Tender analiza: RAG retrieve failed', [
+                    'analiza_id' => $analiza->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         $this->runOllamaAnalysis($analiza, $tender, $combined, $updatedSources);

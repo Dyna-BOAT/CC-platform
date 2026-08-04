@@ -11,6 +11,8 @@ class AiDocument extends Model
 
     protected $fillable = [
         'project_id',
+        'tender_id',
+        'analiza_id',
         'document_type',
         'source',
         'external_id',
@@ -31,6 +33,8 @@ class AiDocument extends Model
     {
         return [
             'project_id' => 'integer',
+            'tender_id' => 'integer',
+            'analiza_id' => 'integer',
             'uploaded_by' => 'integer',
             'version' => 'integer',
             'drive_size' => 'integer',

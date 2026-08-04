@@ -223,6 +223,11 @@
                                 @elseif($extractOk)
                                     <span class="badge bg-success">pročitano</span>
                                     <span class="text-muted">{{ number_format((int) ($src['char_count'] ?? 0), 0, ',', '.') }} znakova</span>
+                                    @if(!empty($src['qdrant_ok']))
+                                        <span class="badge bg-info text-dark">Qdrant {{ $src['qdrant_chunks'] ?? '?' }} chunk</span>
+                                    @elseif(array_key_exists('qdrant_ok', $src) && empty($src['qdrant_ok']))
+                                        <span class="badge bg-warning text-dark" title="{{ $src['qdrant_error'] ?? '' }}">Qdrant greška</span>
+                                    @endif
                                 @else
                                     <span class="badge bg-danger">greška</span>
                                 @endif

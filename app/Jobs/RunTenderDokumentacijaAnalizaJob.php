@@ -22,7 +22,7 @@ class RunTenderDokumentacijaAnalizaJob
     {
         $analyzer ??= app(TenderDokumentacijaContextAnalyzer::class);
 
-        $analiza = TenderDokumentacijaAnaliza::query()->with('tender')->find($this->analizaId);
+        $analiza = TenderDokumentacijaAnaliza::query()->with('tender.project')->find($this->analizaId);
         if (! $analiza) {
             return;
         }

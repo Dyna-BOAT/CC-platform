@@ -68,6 +68,8 @@ class DocumentIngestPipeline
                     'drive_path' => $document->drive_path,
                     'mime_type' => $document->mime_type,
                     'source_url' => $document->source === 'web' ? $document->external_id : null,
+                    'tender_id' => $document->tender_id,
+                    'analiza_id' => $document->analiza_id,
                 ]),
             );
 
