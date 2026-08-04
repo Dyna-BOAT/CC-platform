@@ -124,6 +124,9 @@ class TenderDokumentacijaQdrantIndexer
         if (str_contains($n, 'tehnič') || str_contains($n, 'tehnick') || str_contains($n, 'opis')) {
             return 'tender_tehnicki_opis';
         }
+        if (str_contains($n, 'crtež') || str_contains($n, 'crtez') || str_contains($n, 'drawing') || str_contains($n, 'nacrt')) {
+            return 'tender_drawing';
+        }
         if (($extension ?? '') === 'pdf') {
             return 'tender_pdf';
         }

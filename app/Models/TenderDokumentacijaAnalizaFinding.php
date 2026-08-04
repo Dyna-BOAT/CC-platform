@@ -13,6 +13,7 @@ class TenderDokumentacijaAnalizaFinding extends Model
         'analiza_id',
         'severity',
         'category',
+        'work_group',
         'title',
         'reason',
         'source_quote',

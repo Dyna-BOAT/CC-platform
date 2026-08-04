@@ -26,6 +26,20 @@ return [
         'num_predict' => (int) env('OLLAMA_NUM_PREDICT', 2048),
     ],
 
+    /*
+    | PaddleOCR FastAPI (PDF crteži / skenovi) — fallback kad smalot ne izvuče tekst.
+    | Servis: ~/paddleocr-api (uvicorn main:app --port 8092)
+    */
+    'paddleocr' => [
+        'enabled' => filter_var(env('PADDLEOCR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('PADDLEOCR_BASE_URL', 'http://host.docker.internal:8092'), '/'),
+        'timeout' => (int) env('PADDLEOCR_TIMEOUT', 600),
+        'connect_timeout' => (int) env('PADDLEOCR_CONNECT_TIMEOUT', 15),
+        'min_chars' => (int) env('PADDLEOCR_MIN_CHARS', 80),
+        'max_pages' => (int) env('PADDLEOCR_MAX_PAGES', 40),
+        'dpi' => (int) env('PADDLEOCR_DPI', 150),
+    ],
+
     'embedding' => [
         'dimensions' => (int) env('AI_EMBEDDING_DIMENSIONS', 768),
         'distance' => env('AI_EMBEDDING_DISTANCE', 'Cosine'),

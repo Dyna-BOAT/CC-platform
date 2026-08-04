@@ -161,37 +161,63 @@
             @elseif(in_array($latest->status, ['queued', 'processing'], true))
                 <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
             @else
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead>
-                            <tr>
-                                <th>Ozbiljnost</th>
-                                <th>Tema</th>
-                                <th>Zašto</th>
-                                <th>Izvor</th>
-                                <th>Predlog</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($latest->findings as $f)
+                @php
+                    $findingsByGroup = $latest->findings->groupBy(fn ($f) => $f->work_group ?: 'ostalo');
+                    $groupLabels = [
+                        'projekat' => 'Ceo projekat / tender',
+                        'AG' => 'AG / Građevinski',
+                        'HVAC' => 'HVAC',
+                        'EE' => 'EE',
+                        'VIK' => 'ViK / Hidro',
+                        'TKS' => 'TKS',
+                        'FP' => 'Dojava požara',
+                        'SAO' => 'Saobraćajnice',
+                        'SIG' => 'Signalizacija',
+                        'ZEL' => 'Zelenilo',
+                        'SEC' => 'Obezbeđenje',
+                        'OPSTI' => 'Opšti dokumenti',
+                        'OSTALO' => 'Ostalo',
+                        'ostalo' => 'Ostalo',
+                    ];
+                @endphp
+                @foreach($findingsByGroup as $wg => $rows)
+                    <h6 class="mt-3 mb-2">
+                        <span class="badge bg-dark">{{ $wg }}</span>
+                        {{ $groupLabels[$wg] ?? $wg }}
+                        <span class="badge bg-secondary">{{ $rows->count() }}</span>
+                    </h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm align-middle">
+                            <thead>
                                 <tr>
-                                    <td>
-                                        <span class="badge bg-{{ $severityClass[$f->severity] ?? 'secondary' }}">
-                                            {{ $f->severity }}
-                                        </span>
-                                        @if($f->category)
-                                            <div class="small text-muted">{{ $f->category }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="fw-semibold">{{ $f->title }}</td>
-                                    <td class="small">{{ $f->reason }}</td>
-                                    <td class="small text-muted">{{ $f->source_quote }}</td>
-                                    <td class="small">{{ $f->suggestion }}</td>
+                                    <th>Ozbiljnost</th>
+                                    <th>Tema</th>
+                                    <th>Zašto</th>
+                                    <th>Izvor</th>
+                                    <th>Predlog</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($rows as $f)
+                                    <tr>
+                                        <td>
+                                            <span class="badge bg-{{ $severityClass[$f->severity] ?? 'secondary' }}">
+                                                {{ $f->severity }}
+                                            </span>
+                                            @if($f->category)
+                                                <div class="small text-muted">{{ $f->category }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="fw-semibold">{{ $f->title }}</td>
+                                        <td class="small">{{ $f->reason }}</td>
+                                        <td class="small text-muted">{{ $f->source_quote }}</td>
+                                        <td class="small">{{ $f->suggestion }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endforeach
             @endif
         </div>
 
@@ -213,6 +239,10 @@
                         <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                             <div>
                                 <strong>{{ $src['name'] ?? basename($src['path'] ?? '') }}</strong>
+                                @if(!empty($src['work_group']))
+                                    <span class="badge bg-dark">{{ $src['work_group'] }}</span>
+                                    <span class="small text-muted">{{ $src['work_group_label'] ?? '' }}</span>
+                                @endif
                                 @if(!empty($src['sheets']) && is_array($src['sheets']))
                                     <span class="badge bg-light text-dark">sheets: {{ implode(', ', $src['sheets']) }}</span>
                                 @endif

@@ -8,6 +8,7 @@ use App\Models\TenderDokumentacijaAnaliza;
 use App\Models\TenderDokumentacijaAnalizaChecklistItem;
 use App\Models\TenderDokumentacijaAnalizaFinding;
 use App\Services\AI\Chat\OllamaChatService;
+use App\Services\AI\Chat\TenderRagRetriever;
 use App\Services\AI\Drive\Extractors\DocxTextExtractor;
 use App\Services\AI\Drive\Extractors\PdfTextExtractor;
 use App\Services\AI\Drive\Extractors\PlainTextExtractor;
@@ -19,7 +20,9 @@ class TenderDokumentacijaContextAnalyzer
 {
     private const EXCERPT_CHARS = 2500;
 
-    private const MAX_CONTEXT_CHARS = 14000;
+    private const GROUP_CONTEXT_CHARS = 10000;
+
+    private const PROJECT_CONTEXT_CHARS = 12000;
 
     public function __construct(
         private readonly TenderStorage $storage,
@@ -29,26 +32,31 @@ class TenderDokumentacijaContextAnalyzer
         private readonly PlainTextExtractor $plain,
         private readonly OllamaChatService $ollama,
         private readonly TenderDokumentacijaQdrantIndexer $qdrantIndexer,
-        private readonly \App\Services\AI\Chat\TenderRagRetriever $tenderRag,
+        private readonly TenderRagRetriever $tenderRag,
+        private readonly TenderWorkGroupMapper $workGroups,
     ) {}
 
     /**
-     * Extract context from selected sources, persist excerpts, run Ollama → findings/checklist.
+     * Extract → Qdrant → analiza po grupama radova → rollup celog projekta.
      */
     public function analyze(TenderDokumentacijaAnaliza $analiza): void
     {
-        $tender = $analiza->tender ?? Tender::query()->find($analiza->tender_id);
+        $tender = $analiza->tender ?? Tender::query()->with('project')->find($analiza->tender_id);
         $sources = $analiza->selected_sources ?? [];
-        $extractedBlocks = [];
         $updatedSources = [];
+        /** @var array<string, array{code: string, label: string, blocks: list<string>, sources: list<string>}> $byGroup */
+        $byGroup = [];
 
         foreach ($sources as $index => $source) {
             $path = (string) ($source['path'] ?? '');
             $name = (string) ($source['name'] ?? basename($path));
             $ext = strtolower((string) ($source['extension'] ?? pathinfo($path, PATHINFO_EXTENSION)));
             $sheets = isset($source['sheets']) && is_array($source['sheets']) ? $source['sheets'] : null;
+            $group = $this->workGroups->resolve($name, $sheets);
 
             $entry = $source;
+            $entry['work_group'] = $group['code'];
+            $entry['work_group_label'] = $group['label'];
             $local = null;
 
             try {
@@ -60,10 +68,9 @@ class TenderDokumentacijaContextAnalyzer
                 $text = trim(preg_replace("/[ \t]+/u", ' ', $text) ?? $text);
                 $text = trim(preg_replace("/\n{3,}/u", "\n\n", $text) ?? $text);
 
-                // Ograniči po fajlu da ogromni predmeri ne sruše memoriju/prompt
                 $forAi = $text;
-                if (mb_strlen($forAi) > 6000) {
-                    $forAi = mb_substr($forAi, 0, 6000)."\n\n[… skraćeno za AI …]";
+                if (mb_strlen($forAi) > 5000) {
+                    $forAi = mb_substr($forAi, 0, 5000)."\n\n[… skraćeno za AI …]";
                 }
 
                 $entry['extract_ok'] = true;
@@ -71,7 +78,6 @@ class TenderDokumentacijaContextAnalyzer
                 $entry['excerpt'] = Str::limit($text, self::EXCERPT_CHARS, '…');
                 $entry['extract_error'] = null;
 
-                // Qdrant indeks (puni tekst) — za agente / RAG
                 if ($tender && $text !== '') {
                     $indexResult = $this->qdrantIndexer->indexExtractedSource(
                         $analiza,
@@ -93,7 +99,17 @@ class TenderDokumentacijaContextAnalyzer
                     if ($sheets) {
                         $label .= ' ['.implode(', ', $sheets).']';
                     }
-                    $extractedBlocks[] = "=== DOKUMENT: {$label} ===\n".$forAi;
+                    $code = $group['code'];
+                    if (! isset($byGroup[$code])) {
+                        $byGroup[$code] = [
+                            'code' => $code,
+                            'label' => $group['label'],
+                            'blocks' => [],
+                            'sources' => [],
+                        ];
+                    }
+                    $byGroup[$code]['blocks'][] = "=== DOKUMENT: {$label} ===\n".$forAi;
+                    $byGroup[$code]['sources'][] = $label;
                 }
             } catch (\Throwable $e) {
                 Log::warning('Tender analiza: extract failed', [
@@ -112,8 +128,6 @@ class TenderDokumentacijaContextAnalyzer
             }
 
             $updatedSources[$index] = $entry;
-
-            // Sačuvaj napredak posle svakog fajla (vidljivo u tabu Kontekst)
             $merged = $sources;
             foreach ($updatedSources as $i => $u) {
                 $merged[$i] = $u;
@@ -123,171 +137,270 @@ class TenderDokumentacijaContextAnalyzer
 
         $analiza->update(['selected_sources' => array_values($updatedSources)]);
 
-        // Obriši stare AI/sistem findings pre novog run-a (idempotent re-run)
-        TenderDokumentacijaAnalizaFinding::query()
-            ->where('analiza_id', $analiza->id)
-            ->delete();
+        TenderDokumentacijaAnalizaFinding::query()->where('analiza_id', $analiza->id)->delete();
 
         $okCount = collect($updatedSources)->where('extract_ok', true)->count();
-        $failCount = collect($updatedSources)->where('extract_ok', false)->count();
-
         if ($okCount === 0) {
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
+            $this->storeFinding($analiza, [
                 'severity' => 'high',
                 'category' => 'extract',
+                'work_group' => 'projekat',
                 'title' => 'Nije pročitan nijedan dokument',
-                'reason' => 'Extract teksta nije uspeo ni za jedan izabrani fajl. Proveri Drive pristup i tipove fajlova.',
-                'source_quote' => null,
-                'suggestion' => 'Ponovo pokreni analizu ili izaberi PDF/DOCX/XLSX sa čitljivim tekstom.',
-                'sort_order' => 1,
-            ]);
+                'reason' => 'Extract teksta nije uspeo ni za jedan izabrani fajl.',
+                'suggestion' => 'Ponovo pokreni analizu ili izaberi čitljive PDF/XLSX fajlove.',
+            ], 1);
 
             return;
         }
 
+        $failCount = collect($updatedSources)->where('extract_ok', false)->count();
         if ($failCount > 0) {
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
+            $this->storeFinding($analiza, [
                 'severity' => 'medium',
                 'category' => 'extract',
+                'work_group' => 'projekat',
                 'title' => "Deo dokumenata nije pročitan ({$failCount})",
                 'reason' => collect($updatedSources)
                     ->filter(fn ($s) => empty($s['extract_ok']))
                     ->map(fn ($s) => ($s['name'] ?? '?').': '.($s['extract_error'] ?? 'greška'))
                     ->implode('; '),
-                'suggestion' => 'Proveri problematične fajlove; analiza nastavlja sa uspešno pročitanim.',
-                'sort_order' => 1,
-            ]);
+                'suggestion' => 'Proveri problematične fajlove; nastavlja se sa uspešnim.',
+            ], 2);
         }
 
-        $combined = implode("\n\n", $extractedBlocks);
-        if (mb_strlen($combined) > self::MAX_CONTEXT_CHARS) {
-            $combined = mb_substr($combined, 0, self::MAX_CONTEXT_CHARS)."\n\n[… kontekst skraćen …]";
+        $sort = 10;
+        $groupSummaries = [];
+
+        // —— Prolaz A: po grupi radova ——
+        foreach ($byGroup as $group) {
+            $context = implode("\n\n", $group['blocks']);
+            if (mb_strlen($context) > self::GROUP_CONTEXT_CHARS) {
+                $context = mb_substr($context, 0, self::GROUP_CONTEXT_CHARS)."\n\n[… skraćeno …]";
+            }
+
+            if ($tender) {
+                $ragQuery = $group['label'].' predmer količine tehnički opis uslovi neslaganja '.$group['code'];
+                try {
+                    $hits = $this->tenderRag->retrieve($tender, $ragQuery, 8, (int) $analiza->id);
+                    $rag = $this->tenderRag->buildContext($hits, 5000);
+                    if ($rag !== '') {
+                        $context = "=== QDRANT RAG ({$group['code']}) ===\n".$rag."\n\n=== EXTRACT ===\n".$context;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Tender group RAG failed', ['group' => $group['code'], 'error' => $e->getMessage()]);
+                }
+            }
+
+            $parsed = $this->askOllamaGroup($analiza, $tender, $group, $context);
+            if ($parsed === null) {
+                continue;
+            }
+
+            $summary = trim((string) ($parsed['summary'] ?? ''));
+            if ($summary !== '') {
+                $groupSummaries[] = $group['code'].' ('.$group['label'].'): '.$summary;
+                $this->storeFinding($analiza, [
+                    'severity' => 'low',
+                    'category' => 'sažetak_grupe',
+                    'work_group' => $group['code'],
+                    'title' => 'Sažetak — '.$group['label'],
+                    'reason' => $summary,
+                    'suggestion' => 'Detaljne stavke grupe vidi ispod.',
+                ], $sort++);
+            }
+
+            $sort = $this->persistFindings($analiza, $parsed['findings'] ?? [], $group['code'], $sort);
+            $this->persistChecklist($analiza, $parsed['checklist_suggestions'] ?? [], $group['code']);
         }
 
-        // Dopuni kontekst iz Qdrant RAG (tehnička dokumentacija / predmer)
-        if ($tender) {
+        // —— Prolaz B: ceo projekat ——
+        if ($tender && $groupSummaries !== []) {
+            $projectContext = "SAŽECI PO GRUPAMA:\n- ".implode("\n- ", $groupSummaries);
             try {
                 $hits = $this->tenderRag->retrieve(
                     $tender,
-                    'tehnički opis predmer predračun uslovi garancije penali rokovi obavezna dokumentacija neslaganja',
+                    'opšti uslovi tehnički opis rekapitulacija garancije penali rokovi usklađenost grupa radova',
                     10,
                     (int) $analiza->id,
                 );
-                $ragContext = $this->tenderRag->buildContext($hits, 8000);
-                if ($ragContext !== '') {
-                    $combined = "=== QDRANT RAG (relevantni delovi) ===\n".$ragContext
-                        ."\n\n=== EXTRACT IZVODI ===\n".$combined;
-                    if (mb_strlen($combined) > self::MAX_CONTEXT_CHARS + 4000) {
-                        $combined = mb_substr($combined, 0, self::MAX_CONTEXT_CHARS + 4000)."\n\n[… skraćeno …]";
-                    }
+                $rag = $this->tenderRag->buildContext($hits, 6000);
+                if ($rag !== '') {
+                    $projectContext .= "\n\n=== QDRANT (projekat) ===\n".$rag;
                 }
-            } catch (\Throwable $e) {
-                Log::warning('Tender analiza: RAG retrieve failed', [
-                    'analiza_id' => $analiza->id,
-                    'error' => $e->getMessage(),
-                ]);
+            } catch (\Throwable) {
+                // ignore
+            }
+
+            if (mb_strlen($projectContext) > self::PROJECT_CONTEXT_CHARS) {
+                $projectContext = mb_substr($projectContext, 0, self::PROJECT_CONTEXT_CHARS);
+            }
+
+            $parsed = $this->askOllamaProject($analiza, $tender, $projectContext, array_keys($byGroup));
+            if ($parsed !== null) {
+                $summary = trim((string) ($parsed['summary'] ?? ''));
+                if ($summary !== '') {
+                    $this->storeFinding($analiza, [
+                        'severity' => 'low',
+                        'category' => 'sažetak_projekta',
+                        'work_group' => 'projekat',
+                        'title' => 'Sažetak celog projekta / tendera',
+                        'reason' => $summary,
+                        'suggestion' => 'Pogledaj međugrupne konflikte i ček-listu projekta.',
+                    ], $sort++);
+                }
+                $sort = $this->persistFindings($analiza, $parsed['findings'] ?? [], 'projekat', $sort);
+                $this->persistChecklist($analiza, $parsed['checklist_suggestions'] ?? [], 'projekat');
             }
         }
-
-        $this->runOllamaAnalysis($analiza, $tender, $combined, $updatedSources);
     }
 
     /**
-     * @param  list<array<string, mixed>>  $sources
+     * @param  array{code: string, label: string, sources: list<string>}  $group
+     * @return array<string, mixed>|null
      */
-    private function runOllamaAnalysis(
+    private function askOllamaGroup(
         TenderDokumentacijaAnaliza $analiza,
         ?Tender $tender,
+        array $group,
         string $context,
-        array $sources,
-    ): void {
+    ): ?array {
         $tenderName = $tender?->name ?? ('#'.$analiza->tender_id);
-        $sourceList = collect($sources)
-            ->filter(fn ($s) => ! empty($s['extract_ok']))
-            ->map(function ($s) {
-                $n = $s['name'] ?? 'fajl';
-                if (! empty($s['sheets']) && is_array($s['sheets'])) {
-                    $n .= ' ['.implode(', ', $s['sheets']).']';
-                }
-
-                return $n.' ('.$s['char_count'].' znakova)';
-            })
-            ->implode('; ');
-
         $system = <<<'SYS'
-Ti si asistent za tendersku dokumentaciju u građevinskoj firmi (Structura).
-Analiziraš tekst dokumentacije i tražiš šta je SPORNO ili rizično za predmer/predračun/ponudu.
-Odgovori ISKLJUČIVO validnim JSON objektom (bez markdown ograde), format:
+Ti si asistent za proveru usklađenosti predmera/predračuna sa tehničkom dokumentacijom (grupa radova).
+Fokus: količine, JM, opis stavki, da li odgovaraju tehničkom opisu / uslovima; šta fali ili je sporno.
+Odgovori ISKLJUČIVO JSON (bez markdown):
 
 {
-  "summary": "2-4 rečenice sažetka konteksta",
+  "summary": "2-3 rečenice za ovu grupu",
   "findings": [
     {
       "severity": "high|medium|low",
-      "category": "rok|garancija|penal|predmer|tehnicki_opis|dokumentacija|cena|ostalo",
+      "category": "kolicina|jm|opis|fali_stavka|tehnicki_opis|uslov|ostalo",
       "title": "kratak naslov",
-      "reason": "zašto je sporno",
-      "source_quote": "kratak citat iz dokumenta ili null",
-      "suggestion": "šta tim treba da uradi"
+      "reason": "zašto",
+      "source_quote": "citat ili null",
+      "suggestion": "akcija"
     }
   ],
   "checklist_suggestions": [
-    { "code": "snake_case", "label": "konkretna stavka ček-liste za ovaj tender" }
+    { "code": "snake_case", "label": "stavka ček-liste za ovu grupu" }
   ]
 }
 
-Pravila:
-- Ne izmišljaj brojke koje nisu u tekstu.
-- Ako nema jasnih problema, findings može biti kratak niz sa low severity napomenama.
-- checklist_suggestions: samo dodatne, specifične stavke (ne ponavljaj generičke).
-- Piši na srpskom (latinica).
+Ne izmišljaj brojke. Piši srpski (latinica).
 SYS;
 
-        $user = "Tender: {$tenderName}\nIzvori: {$sourceList}\n\nKONTEKST DOKUMENATA:\n{$context}";
+        $user = "Tender: {$tenderName}\nGrupa: {$group['code']} — {$group['label']}\nIzvori: "
+            .implode('; ', $group['sources'])
+            ."\n\nKONTEKST:\n{$context}";
 
+        return $this->callOllamaJson($analiza, $system, $user, $group['code']);
+    }
+
+    /**
+     * @param  list<string>  $groupCodes
+     * @return array<string, mixed>|null
+     */
+    private function askOllamaProject(
+        TenderDokumentacijaAnaliza $analiza,
+        Tender $tender,
+        string $context,
+        array $groupCodes,
+    ): ?array {
+        $system = <<<'SYS'
+Ti si asistent koji SAGLEDAVA CEO građevinski tender/projekat posle analize po grupama radova.
+Traži: konflikte među grupama, rupe u pokrivenosti, uticaj na predračun (garancije, penali, rokovi),
+da li je celina usklađena (predmer ↔ opšti uslovi / tehnički opis).
+Odgovori ISKLJUČIVO JSON:
+
+{
+  "summary": "3-5 rečenica za ceo projekat",
+  "findings": [
+    {
+      "severity": "high|medium|low",
+      "category": "medjugrupni|projekat|predracun|rok|garancija|pokrice|ostalo",
+      "title": "kratak naslov",
+      "reason": "zašto",
+      "source_quote": "citat ili null",
+      "suggestion": "akcija"
+    }
+  ],
+  "checklist_suggestions": [
+    { "code": "snake_case", "label": "stavka ček-liste za ceo projekat" }
+  ]
+}
+
+Ne izmišljaj brojke. Srpski (latinica).
+SYS;
+
+        $user = 'Tender: '.$tender->name."\nAnalizirane grupe: ".implode(', ', $groupCodes)."\n\n{$context}";
+
+        return $this->callOllamaJson($analiza, $system, $user, 'projekat');
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function callOllamaJson(
+        TenderDokumentacijaAnaliza $analiza,
+        string $system,
+        string $user,
+        string $workGroup,
+    ): ?array {
         try {
             $raw = $this->ollama->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
             ]);
-            $parsed = $this->parseJsonResponse($raw);
+
+            return $this->parseJsonResponse($raw);
         } catch (\Throwable $e) {
             Log::error('Tender analiza Ollama failed', [
                 'analiza_id' => $analiza->id,
+                'work_group' => $workGroup,
                 'error' => $e->getMessage(),
             ]);
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
+            $this->storeFinding($analiza, [
                 'severity' => 'medium',
                 'category' => 'ai',
-                'title' => 'Kontekst je pročitan, AI analiza nije uspela',
+                'work_group' => $workGroup,
+                'title' => 'AI analiza nije uspela ('.$workGroup.')',
                 'reason' => $e->getMessage(),
-                'source_quote' => Str::limit($context, 400, '…'),
-                'suggestion' => 'Pregledaj tab Kontekst ručno. Proveri da li Ollama radi, pa ponovo pokreni analizu.',
-                'sort_order' => 50,
-            ]);
+                'suggestion' => 'Proveri Ollama, pa Ponovi extract + AI.',
+            ], 900);
 
-            return;
+            return null;
         }
+    }
 
-        $sort = 10;
-        $summary = trim((string) ($parsed['summary'] ?? ''));
-        if ($summary !== '') {
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
-                'severity' => 'low',
-                'category' => 'kontekst',
-                'title' => 'Sažetak konteksta',
-                'reason' => $summary,
-                'source_quote' => null,
-                'suggestion' => 'Detalje vidi u tabu Kontekst i ostalim spornim stavkama.',
-                'sort_order' => $sort++,
-            ]);
-        }
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function storeFinding(TenderDokumentacijaAnaliza $analiza, array $data, int $sort): void
+    {
+        TenderDokumentacijaAnalizaFinding::query()->create([
+            'analiza_id' => $analiza->id,
+            'severity' => $data['severity'] ?? 'medium',
+            'category' => Str::limit((string) ($data['category'] ?? 'ostalo'), 64, ''),
+            'work_group' => $data['work_group'] ?? null,
+            'title' => Str::limit((string) ($data['title'] ?? 'Nalaz'), 255, ''),
+            'reason' => $data['reason'] ?? null,
+            'source_quote' => $data['source_quote'] ?? null,
+            'suggestion' => $data['suggestion'] ?? null,
+            'sort_order' => $sort,
+        ]);
+    }
 
-        foreach (($parsed['findings'] ?? []) as $finding) {
+    /**
+     * @param  list<mixed>  $findings
+     */
+    private function persistFindings(
+        TenderDokumentacijaAnaliza $analiza,
+        array $findings,
+        string $workGroup,
+        int $sort,
+    ): int {
+        foreach ($findings as $finding) {
             if (! is_array($finding)) {
                 continue;
             }
@@ -299,18 +412,28 @@ SYS;
             if (! in_array($sev, ['low', 'medium', 'high'], true)) {
                 $sev = 'medium';
             }
-            TenderDokumentacijaAnalizaFinding::query()->create([
-                'analiza_id' => $analiza->id,
+            $this->storeFinding($analiza, [
                 'severity' => $sev,
-                'category' => Str::limit((string) ($finding['category'] ?? 'ostalo'), 64, ''),
-                'title' => Str::limit($title, 255, ''),
+                'category' => $finding['category'] ?? 'ostalo',
+                'work_group' => $workGroup,
+                'title' => $title,
                 'reason' => $finding['reason'] ?? null,
                 'source_quote' => $finding['source_quote'] ?? null,
                 'suggestion' => $finding['suggestion'] ?? null,
-                'sort_order' => $sort++,
-            ]);
+            ], $sort++);
         }
 
+        return $sort;
+    }
+
+    /**
+     * @param  list<mixed>  $items
+     */
+    private function persistChecklist(
+        TenderDokumentacijaAnaliza $analiza,
+        array $items,
+        string $workGroup,
+    ): void {
         $existingCodes = TenderDokumentacijaAnalizaChecklistItem::query()
             ->where('analiza_id', $analiza->id)
             ->pluck('code')
@@ -322,7 +445,7 @@ SYS;
             ->where('analiza_id', $analiza->id)
             ->max('sort_order') + 1;
 
-        foreach (($parsed['checklist_suggestions'] ?? []) as $item) {
+        foreach ($items as $item) {
             if (! is_array($item)) {
                 continue;
             }
@@ -330,9 +453,12 @@ SYS;
             if ($label === '') {
                 continue;
             }
-            $code = Str::snake(Str::limit((string) ($item['code'] ?? Str::slug($label, '_')), 60, ''));
+            if (! str_starts_with($label, '[')) {
+                $label = '['.$workGroup.'] '.$label;
+            }
+            $code = Str::snake(Str::limit((string) ($item['code'] ?? $workGroup.'_'.Str::slug($label, '_')), 60, ''));
             if ($code === '' || in_array($code, $existingCodes, true)) {
-                $code = 'ai_'.$order.'_'.Str::random(4);
+                $code = 'ai_'.$workGroup.'_'.$order.'_'.Str::random(3);
             }
             TenderDokumentacijaAnalizaChecklistItem::query()->create([
                 'analiza_id' => $analiza->id,
