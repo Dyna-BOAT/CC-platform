@@ -189,6 +189,66 @@ class MeetingZapisnikController extends Controller
             ->with('success', 'Format zapisnika sačuvan. Nastavi na priloge ili preuzmi dokument.');
     }
 
+    public function aiFormat(MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeOwner($zapisnik);
+
+        $transcript = trim((string) $zapisnik->transcript);
+        if ($transcript === '') {
+            return back()->with('error', 'Nema transkripta za AI obradu.');
+        }
+
+        try {
+            $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
+            $system = <<<'SYS'
+Ti si asistent za zapisnike građevinskih sastanaka (Structura Concept).
+Dobijaš sirov Whisper transkript. Ispravi gramatiku (srpski, latinica), ne izmišljaj.
+Izvuci učesnike, agendu, zaključke i aktivnosti (ko — šta — rok).
+Odgovori ISKLJUČIVO JSON:
+{"transcript_clean":"","participants":"","agenda":"","conclusions":"","action_items":"","summary":""}
+SYS;
+            $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
+                ."\nProjekat: ".($zapisnik->project?->name ?: '—')
+                ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
+                ."\n\nTRANSKRIPT:\n".$transcript;
+
+            $raw = $ollama->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $user],
+            ], null, null, [
+                'format' => 'json',
+                'temperature' => 0.15,
+                'num_predict' => 4096,
+                'max_context_chars' => 14000,
+            ]);
+
+            $parsed = json_decode($raw, true);
+            if (! is_array($parsed)) {
+                if (preg_match('/\{.*\}/s', $raw, $m)) {
+                    $parsed = json_decode($m[0], true);
+                }
+            }
+            if (! is_array($parsed)) {
+                return back()->with('error', 'AI nije vratio validan JSON.');
+            }
+
+            $zapisnik->update([
+                'transcript' => (string) ($parsed['transcript_clean'] ?? $zapisnik->transcript),
+                'participants' => (string) ($parsed['participants'] ?? $zapisnik->participants),
+                'agenda' => (string) ($parsed['agenda'] ?? $zapisnik->agenda),
+                'conclusions' => (string) ($parsed['conclusions'] ?? $zapisnik->conclusions),
+                'action_items' => (string) ($parsed['action_items'] ?? $zapisnik->action_items),
+                'status' => 'ready',
+            ]);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'AI obrada nije uspela: '.$e->getMessage());
+        }
+
+        return redirect()
+            ->route('meeting.zapisnik.show', $zapisnik)
+            ->with('success', 'AI obrada gotova — proveri polja pa Word.');
+    }
+
     public function uploadAttachments(Request $request, MeetingZapisnik $zapisnik)
     {
         $this->authorizeOwner($zapisnik);

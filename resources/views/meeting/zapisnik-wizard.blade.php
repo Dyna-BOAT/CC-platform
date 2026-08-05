@@ -154,6 +154,20 @@
                 </div>
                 <button type="submit" class="btn btn-dark mt-3">Sačuvaj format</button>
             </form>
+
+            <div class="mt-3 p-3 border rounded bg-light">
+                <div class="fw-semibold mb-1">AI obrada pre Word-a</div>
+                <p class="small text-muted mb-2">
+                    Ollama: ispravka gramatike + izdvajanje zaključaka i aktivnosti iz transkripta.
+                </p>
+                <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}">
+                    @csrf
+                    <button type="submit" class="btn btn-warning"
+                            onclick="this.disabled=true; this.innerText='AI radi…'; this.form.submit();">
+                        Pokreni AI obradu
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
