@@ -26,15 +26,43 @@
         </div>
     @endif
 
-    @php $whOk = ($whisperHealth['status'] ?? '') === 'OK'; @endphp
-    <div class="mb-3">
+    @php
+        $whOk = ($whisperHealth['status'] ?? '') === 'OK';
+        $panelUrl = rtrim((string) config('whisper.panel_url', config('whisper.base_url')), '/');
+        $whisperBase = rtrim((string) config('whisper.base_url'), '/');
+    @endphp
+    <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
         <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
             Whisper {{ $whOk ? 'Online' : 'nije dostupan' }}
         </span>
         @if(!empty($zapisnik->whisper_status))
             <span class="badge bg-info text-dark" id="whisper-badge">Whisper job: {{ $zapisnik->whisper_status }}</span>
         @endif
+        <a href="{{ $panelUrl }}/panel" class="btn btn-sm btn-dark" target="_blank" rel="noopener">
+            Otvori Whisper panel
+        </a>
     </div>
+
+    @if(! $whOk)
+        <div class="alert alert-warning">
+            Collision ne može da dostigne Whisper na
+            <code>{{ $whisperBase ?: '(prazan WHISPER_BASE_URL)' }}</code>.
+            @if(!empty($whisperHealth['error']))
+                <div class="small mt-1"><strong>Greška:</strong> {{ $whisperHealth['error'] }}</div>
+            @endif
+            <p class="small mb-1 mt-2">Ako si upravo digao <em>novi</em> Cloudflare link, moraš ga upisati u <strong>serverski</strong> <code>.env</code> (ne samo lokalni) i pokrenuti <code>php artisan config:clear</code>.</p>
+            <p class="small mb-0">Trenutni tunnel (primer): <code>https://imaging-mpg-expectations-borough.trycloudflare.com</code></p>
+            <ol class="mb-0 mt-2 small">
+                <li>Na PC-u: Whisper + <code>cloudflared</code> moraju ostati up</li>
+                <li>Na serveru u <code>.env</code>:
+                    <code>WHISPER_BASE_URL=</code> i <code>WHISPER_PANEL_URL=</code> = <strong>isti</strong> novi URL</li>
+                <li><code>php artisan config:clear</code> (u Dockeru: <code>docker exec php-fpm php artisan config:clear</code>)</li>
+                <li>Provera: <code>docker exec php-fpm curl -sS https://imaging-mpg-expectations-borough.trycloudflare.com/health</code></li>
+                <li>Ili radi direktno na panelu (bez Laravel health):
+                    <a href="{{ $panelUrl }}/panel" target="_blank" rel="noopener">{{ $panelUrl }}/panel</a></li>
+            </ol>
+        </div>
+    @endif
 
     {{-- Korak 1 --}}
     <div class="card mb-3 border-primary">
@@ -50,7 +78,7 @@
                     @endif
                 </div>
                 <div class="col-md-4">
-                    <button class="btn btn-primary w-100" @disabled(! $whOk)>Pošalji na Whisper</button>
+                    <button class="btn btn-primary w-100">Pošalji na Whisper</button>
                 </div>
             </form>
 

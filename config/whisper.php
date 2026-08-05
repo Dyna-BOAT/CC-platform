@@ -7,6 +7,11 @@ return [
     */
     'enabled' => filter_var(env('WHISPER_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     'base_url' => rtrim((string) env('WHISPER_BASE_URL', 'http://host.docker.internal:8000'), '/'),
+    // Kontrolni panel (Cloudflare tunnel / lokalni Whisper UI)
+    'panel_url' => rtrim((string) env(
+        'WHISPER_PANEL_URL',
+        env('WHISPER_BASE_URL', 'http://host.docker.internal:8000')
+    ), '/'),
     'timeout' => (int) env('WHISPER_TIMEOUT', 120),
     'poll_timeout' => (int) env('WHISPER_POLL_TIMEOUT', 30),
     'connect_timeout' => (int) env('WHISPER_CONNECT_TIMEOUT', 15),

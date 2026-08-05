@@ -66,9 +66,11 @@
             <div class="card h-100 border-dark">
                 <div class="card-body">
                     <h5 class="card-title">eSastanakZapisnik</h5>
-                    <p class="card-text text-muted">Audio → Whisper transkript → format zapisnika → prilozi u Word</p>
-                    <a href="{{ route('meeting.zapisnik.index', ['project_id' => $project->id]) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
+                    <p class="card-text text-muted">Whisper panel: audio → transkript → format → prilozi → Word</p>
+                    <a href="{{ rtrim(config('whisper.panel_url'), '/') }}/panel"
+                       class="btn btn-outline-dark btn-sm w-100"
+                       target="_blank" rel="noopener">
+                        Otvori Whisper panel
                     </a>
                 </div>
             </div>

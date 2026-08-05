@@ -18,18 +18,65 @@ class WhisperApiClient
     public function health(): array
     {
         $base = rtrim((string) config('whisper.base_url'), '/');
-
-        try {
-            $response = Http::timeout(10)
-                ->connectTimeout((int) config('whisper.connect_timeout', 15))
-                ->get($base.'/');
-
-            return $response->successful()
-                ? (array) $response->json()
-                : ['status' => 'error', 'http' => $response->status()];
-        } catch (\Throwable $e) {
-            return ['status' => 'error', 'error' => $e->getMessage()];
+        if ($base === '') {
+            return ['status' => 'error', 'error' => 'WHISPER_BASE_URL nije setovan'];
         }
+
+        // /health prvo (JSON). / može biti HTML panel na starijim whisper verzijama.
+        $paths = ['/health', '/'];
+        $lastError = null;
+
+        foreach ($paths as $path) {
+            try {
+                $response = Http::timeout(30)
+                    ->connectTimeout(20)
+                    ->withHeaders([
+                        'Accept' => 'application/json',
+                        'User-Agent' => 'Collision-WhisperClient/1.0',
+                    ])
+                    ->get($base.$path);
+
+                if (! $response->successful()) {
+                    $lastError = 'HTTP '.$response->status().' na '.$path;
+                    continue;
+                }
+
+                $body = trim((string) $response->body());
+                $json = json_decode($body, true);
+
+                if (is_array($json) && strtoupper((string) ($json['status'] ?? '')) === 'OK') {
+                    return $json;
+                }
+
+                // HTML panel (stari root) — tunnel živi
+                if (
+                    str_starts_with($body, '<!')
+                    || str_contains($body, 'eSastanakZapisnik')
+                    || str_contains($body, 'Whisper panel')
+                ) {
+                    if ($path === '/health') {
+                        $lastError = '/health nije JSON';
+                        continue;
+                    }
+
+                    return ['status' => 'OK', 'service' => 'Whisper panel (HTML)', 'via' => $path];
+                }
+
+                $lastError = 'Neočekivan odgovor na '.$path.': '.mb_substr($body, 0, 120);
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage();
+                Log::warning('Whisper health check failed', [
+                    'url' => $base.$path,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return [
+            'status' => 'error',
+            'error' => $lastError ?: 'Whisper nedostupan',
+            'base_url' => $base,
+        ];
     }
 
     /**
