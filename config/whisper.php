@@ -12,7 +12,7 @@ return [
         'WHISPER_PANEL_URL',
         env('WHISPER_BASE_URL', 'http://host.docker.internal:8000')
     ), '/'),
-    'timeout' => (int) env('WHISPER_TIMEOUT', 120),
+    'timeout' => (int) env('WHISPER_TIMEOUT', 600),
     'poll_timeout' => (int) env('WHISPER_POLL_TIMEOUT', 30),
     'connect_timeout' => (int) env('WHISPER_CONNECT_TIMEOUT', 15),
     'language' => env('WHISPER_LANGUAGE', 'sr'),

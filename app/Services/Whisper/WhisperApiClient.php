@@ -163,4 +163,59 @@ class WhisperApiClient
 
         return (array) $response->json();
     }
+
+    /**
+     * AI zapisnik preko Whisper servisa (Ollama lokalno na Whisper PC-u).
+     * Izbegava Tailscale timeout sa Collision servera ka Ollami.
+     *
+     * @return array{transcript_clean?: string, participants?: string, agenda?: string, conclusions?: string, action_items?: string, summary?: string}
+     */
+    public function aiFormatZapisnik(
+        string $transcript,
+        string $title = '',
+        string $project = '',
+        string $meetingDate = '',
+    ): array {
+        if (! $this->enabled()) {
+            throw new RuntimeException('Whisper API nije uključen (WHISPER_BASE_URL).');
+        }
+
+        $base = rtrim((string) config('whisper.base_url'), '/');
+        // AI obrada može dugo (Ollama) — duži timeout od običnog chat-a
+        $timeout = max(600, (int) config('whisper.timeout', 120) * 2);
+
+        try {
+            $response = Http::timeout($timeout)
+                ->connectTimeout(30)
+                ->asForm()
+                ->post($base.'/zapisnik/ai-format', [
+                    'transcript' => $transcript,
+                    'title' => $title,
+                    'project' => $project,
+                    'meeting_date' => $meetingDate,
+                ]);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException(
+                "Whisper AI nije dostupan na {$base}/zapisnik/ai-format. "
+                .'Pokreni Whisper + Cloudflare tunnel + Ollama na PC-u. '.$e->getMessage(),
+                0,
+                $e
+            );
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException(sprintf(
+                'Whisper AI format failed [%d]: %s',
+                $response->status(),
+                mb_substr($response->body(), 0, 500)
+            ));
+        }
+
+        $json = $response->json() ?? [];
+        if (! is_array($json)) {
+            throw new RuntimeException('Whisper AI nije vratio JSON.');
+        }
+
+        return $json;
+    }
 }

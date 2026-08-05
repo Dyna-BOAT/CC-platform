@@ -199,68 +199,19 @@ class MeetingZapisnikController extends Controller
         }
 
         try {
-            $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
-            $system = <<<'SYS'
-Ti si profesionalni zapisničar građevinskih sastanaka (Structura Concept).
-OBAVEZNO popuni conclusions i action_items (ne prazna polja ako ima dogovora).
-Vrednosti moraju biti STRING sa \n, ne JSON nizovi.
-Odgovori ISKLJUČIVO JSON:
-{
-  "transcript_clean": "diskusija po temama",
-  "participants": "Ime1; Ime2",
-  "agenda": "1. Tema\n2. Tema",
-  "conclusions": "- Zaključak 1\n- Zaključak 2",
-  "action_items": "- TBD — zadatak — rok TBD\n- Ime — zadatak — rok",
-  "summary": "sažetak"
-}
-SYS;
-            $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
-                ."\nProjekat: ".($zapisnik->project?->name ?: '—')
-                ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-                ."\n\nSIROVI TRANSKRIPT:\n".$transcript;
-
-            $raw = $ollama->chat([
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => $user],
-            ], null, null, [
-                'format' => 'json',
-                'temperature' => 0.15,
-                'num_predict' => 6144,
-                'max_context_chars' => 14000,
-            ]);
-
-            $parsed = json_decode($raw, true);
-            if (! is_array($parsed)) {
-                if (preg_match('/\{.*\}/s', $raw, $m)) {
-                    $parsed = json_decode($m[0], true);
-                }
-            }
-            if (! is_array($parsed)) {
-                return back()->with('error', 'AI nije vratio validan JSON.');
+            // Preferiraj Whisper PC (lokalna Ollama) — ne Tailscale ka 100.x sa servera
+            if ($this->whisper->enabled()) {
+                $parsed = $this->whisper->aiFormatZapisnik(
+                    $transcript,
+                    (string) ($zapisnik->title ?? ''),
+                    (string) ($zapisnik->project?->name ?? ''),
+                    $zapisnik->meeting_date?->format('Y-m-d') ?? '',
+                );
+            } else {
+                $parsed = $this->aiFormatViaOllamaDirect($zapisnik, $transcript);
             }
 
             $norm = $this->normalizeZapisnikAi($parsed, $transcript);
-
-            if ($norm['conclusions'] === '' || $norm['action_items'] === '') {
-                $raw2 = $ollama->chat([
-                    ['role' => 'system', 'content' => 'Iz teksta izvuci conclusions i action_items kao STRING bullet liste. JSON: {"conclusions":"- ...","action_items":"- ko — šta — rok"}'],
-                    ['role' => 'user', 'content' => 'TEKST:'."\n".mb_substr($norm['transcript_clean'] ?: $transcript, 0, 12000)],
-                ], null, null, [
-                    'format' => 'json',
-                    'temperature' => 0.1,
-                    'num_predict' => 2048,
-                    'max_context_chars' => 12000,
-                ]);
-                $parsed2 = json_decode($raw2, true);
-                if (is_array($parsed2)) {
-                    if ($norm['conclusions'] === '') {
-                        $norm['conclusions'] = $this->aiFieldToText($parsed2['conclusions'] ?? $parsed2['zakljucci'] ?? '');
-                    }
-                    if ($norm['action_items'] === '') {
-                        $norm['action_items'] = $this->aiFieldToText($parsed2['action_items'] ?? $parsed2['aktivnosti'] ?? '');
-                    }
-                }
-            }
 
             if ($norm['conclusions'] === '') {
                 $norm['conclusions'] = '- Nema jasno formulisanih zaključaka u transkriptu (proveri ručno).';
@@ -284,6 +235,43 @@ SYS;
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
             ->with('success', 'AI obrada gotova — proveri polja pa Word.');
+    }
+
+    /**
+     * Fallback: direktan Ollama sa servera (Tailscale) — često timeout.
+     *
+     * @return array<string, mixed>
+     */
+    private function aiFormatViaOllamaDirect(MeetingZapisnik $zapisnik, string $transcript): array
+    {
+        $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
+        $system = <<<'SYS'
+Ti si profesionalni zapisničar. Popuni conclusions i action_items. JSON string polja.
+{"transcript_clean":"","participants":"","agenda":"","conclusions":"- ...","action_items":"- ko — šta — rok","summary":""}
+SYS;
+        $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
+            ."\nProjekat: ".($zapisnik->project?->name ?: '—')
+            ."\n\nSIROVI TRANSKRIPT:\n".$transcript;
+
+        $raw = $ollama->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $user],
+        ], null, null, [
+            'format' => 'json',
+            'temperature' => 0.15,
+            'num_predict' => 6144,
+            'max_context_chars' => 14000,
+        ]);
+
+        $parsed = json_decode($raw, true);
+        if (! is_array($parsed) && preg_match('/\{.*\}/s', $raw, $m)) {
+            $parsed = json_decode($m[0], true);
+        }
+        if (! is_array($parsed)) {
+            throw new \RuntimeException('AI nije vratio validan JSON.');
+        }
+
+        return $parsed;
     }
 
     /**
