@@ -130,6 +130,41 @@ class ProjectStorage
     }
 
     /**
+     * Preuzmi fajl sa Drive-a projekta po Google file ID u privremeni lokalni fajl.
+     */
+    public function downloadGoogleFileIdToTemp(Project $project, string $fileId, string $extension = 'pdf'): string
+    {
+        $fileId = trim($fileId);
+        if ($fileId === '') {
+            throw new \InvalidArgumentException('Nedostaje Google file ID.');
+        }
+
+        $service = $this->getDriveServiceForProject($project);
+        $response = $service->files->get($fileId, [
+            'alt' => 'media',
+            'supportsAllDrives' => true,
+        ]);
+
+        if ($response instanceof \Psr\Http\Message\ResponseInterface) {
+            $contents = (string) $response->getBody();
+        } elseif (is_string($response)) {
+            $contents = $response;
+        } else {
+            $contents = (string) $response;
+        }
+
+        if ($contents === '') {
+            throw new \RuntimeException('Prazan sadržaj fajla sa Drive-a.');
+        }
+
+        $ext = ltrim(strtolower($extension), '.') ?: 'pdf';
+        $path = sys_get_temp_dir().'/ugovor_pdf_'.uniqid('', true).'.'.$ext;
+        file_put_contents($path, $contents);
+
+        return $path;
+    }
+
+    /**
      * Preuzmi fajl sa Drive-a projekta u privremeni lokalni fajl.
      */
     public function downloadToTempFile(Project $project, string $relativePath, string $extension = 'bin'): string

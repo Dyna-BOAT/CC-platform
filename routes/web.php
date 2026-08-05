@@ -330,6 +330,8 @@ Route::middleware('auth')->group(function () {
         Route::get('ugovor-investitor/lista/{projectID}', [UgovorInvestitorController::class, 'lista'])->name('ugovor-investitor.lista');
         Route::get('ugovor-investitor/create/{projectID}', [UgovorInvestitorController::class, 'create'])->name('ugovor-investitor.create');
         Route::get('ugovor-investitor/{projectID}/edit/{ugovorId}', [UgovorInvestitorController::class, 'edit'])->name('ugovor-investitor.edit');
+        Route::post('ugovor-investitor/{projectID}/extract-rekapitulacija/{ugovorId?}', [UgovorInvestitorController::class, 'extractRekapitulacija'])
+            ->name('ugovor-investitor.extract-rekapitulacija');
         Route::post('ugovor-investitor/{projectID}/{ugovorId?}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
         Route::delete('ugovor-investitor/{projectID}/{ugovorId}', [UgovorInvestitorController::class, 'delete'])->name('ugovor-investitor.delete');
         Route::get('ugovor-investitor/{projectID}/aneksi/{ugovorId}', [UgovorInvestitorController::class, 'aneksi'])->name('ugovor-investitor.aneksi');

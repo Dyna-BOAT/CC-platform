@@ -6,6 +6,8 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\UgovorInvestitor;
+use App\Models\UgovorInvestitorRekapitulacijaStavka;
+use App\Services\Finance\UgovorInvestitorRekapitulacijaExtractor;
 use App\Support\UgovorInvestitorAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -45,7 +47,7 @@ class UgovorInvestitorController extends Controller
     public function edit($projectId, $ugovorId)
     {
         $project = Project::findOrFail($projectId);
-        $ugovor = UgovorInvestitor::with('poslovniPartner')->findOrFail($ugovorId);
+        $ugovor = UgovorInvestitor::with(['poslovniPartner', 'grupeRadova', 'rekapitulacijaStavke'])->findOrFail($ugovorId);
         $grupe = GrupaRadova::all();
         $vrsta = VrstaRadova::all();
 
@@ -166,8 +168,104 @@ class UgovorInvestitorController extends Controller
         }
         $ugovor->grupeRadova()->sync($syncData);
 
+        $this->syncRekapitulacijaStavke($ugovor, $request->input('rekapitulacija', []));
+
         $message = $ugovorId ? 'Ugovor uspešno ažuriran.' : 'Novi ugovor uspešno kreiran.';
         return redirect()->route('ugovor-investitor.lista', $projectId)->with('success', $message);
+    }
+
+    /**
+     * @param  array<int, array{naziv?: mixed, iznos?: mixed, procenat?: mixed}>  $rows
+     */
+    private function syncRekapitulacijaStavke(UgovorInvestitor $ugovor, array $rows): void
+    {
+        if (! Schema::hasTable('ugovor_investitor_rekapitulacija_stavkas')) {
+            return;
+        }
+
+        $toKeep = [];
+        $order = 0;
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $naziv = trim((string) ($row['naziv'] ?? ''));
+            if ($naziv === '') {
+                continue;
+            }
+            $order++;
+            $iznos = self::parseDecimalInput($row['iznos'] ?? null);
+            $procenat = self::parseProcenatDecimalInput($row['procenat'] ?? null);
+
+            $toKeep[] = [
+                'ugovor_investitor_id' => $ugovor->id,
+                'sort_order' => $order,
+                'naziv' => $naziv,
+                'iznos' => $iznos,
+                'procenat' => $procenat,
+            ];
+        }
+
+        UgovorInvestitorRekapitulacijaStavka::query()
+            ->where('ugovor_investitor_id', $ugovor->id)
+            ->delete();
+
+        foreach ($toKeep as $payload) {
+            UgovorInvestitorRekapitulacijaStavka::create($payload);
+        }
+    }
+
+    /**
+     * Izvuci završnu rekapitulaciju iz PDF ugovora (Drive ili upload) i vrati JSON za formu.
+     */
+    public function extractRekapitulacija(
+        Request $request,
+        UgovorInvestitorRekapitulacijaExtractor $extractor,
+        $projectId,
+        $ugovorId = null
+    ) {
+        abort_unless(
+            auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']),
+            403,
+            'Izvlačenje rekapitulacije iz PDF-a je dostupno samo administratorima.'
+        );
+
+        $project = Project::findOrFail($projectId);
+
+        $request->validate([
+            'dokument' => 'nullable|file|mimes:pdf|max:51200',
+        ], [
+            'dokument.mimes' => 'Za izvlačenje je potreban PDF fajl.',
+            'dokument.max' => 'PDF je prevelik (maks. 50 MB).',
+        ]);
+
+        try {
+            if ($request->hasFile('dokument')) {
+                $result = $extractor->extractFromUploadedPdf($request->file('dokument'));
+            } else {
+                if (! $ugovorId) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => 'Nema sačuvanog ugovora sa PDF-om. Uploadujte PDF ispod ili sačuvajte ugovor pa pokušajte ponovo.',
+                    ], 422);
+                }
+                $ugovor = UgovorInvestitor::where('project_id', $projectId)->findOrFail($ugovorId);
+                $result = $extractor->extractFromUgovor($project, $ugovor);
+            }
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'stavke' => $result['stavke'],
+            'method' => $result['method'],
+            'source' => $result['source'],
+            'message' => 'Pronađeno '.count($result['stavke']).' stavki ('.$result['method'].'). Proverite tabelu pa sačuvajte ugovor.',
+        ]);
     }
 
     /**
@@ -251,5 +349,36 @@ class UgovorInvestitorController extends Controller
         }
 
         return (int) round(max(0, min(100, (float) str_replace(',', '.', (string) $raw))));
+    }
+
+    private static function parseProcenatDecimalInput(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        return round(max(0, min(100, (float) str_replace(',', '.', (string) $raw))), 2);
+    }
+
+    private static function parseDecimalInput(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        $s = trim(preg_replace('/\s+/u', '', (string) $raw) ?? '');
+        if ($s === '') {
+            return null;
+        }
+
+        // "12.500,50" (sr) → 12500.50 ; "12500.50" → 12500.50 ; "12,5" → 12.5
+        if (str_contains($s, ',') && str_contains($s, '.')) {
+            $s = str_replace('.', '', $s);
+            $s = str_replace(',', '.', $s);
+        } elseif (str_contains($s, ',')) {
+            $s = str_replace(',', '.', $s);
+        }
+
+        return round((float) $s, 2);
     }
 }

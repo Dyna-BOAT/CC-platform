@@ -3,11 +3,24 @@
 @section('content')
 <div style="margin-left: 0; margin-right: 0; width: 100%;" class="row gx-0">
     <div class="col-12">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 style="color: #333;">Praćenje ugovaranja — Gantt — {{ $project->name }}</h2>
-            <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
-                ← Nazad na plan
-            </a>
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+            <h2 style="color: #333;" class="mb-0">Praćenje ugovaranja — Gantt — {{ $project->name }}</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                @php
+                    $ganttRekapStavke = collect($ugovor?->rekapitulacijaStavke ?? []);
+                    $ganttRekapPdfId = $ugovor?->ugovor_dokument_google_file_id ?? null;
+                    $ganttRekapValuta = $ugovor?->valutaKod() ?? 'RSD';
+                    $ganttHasRekap = $ganttRekapStavke->isNotEmpty();
+                @endphp
+                @if($ugovor)
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ganttRekapitulacijaModal">
+                        <i class="bi bi-table"></i> Završna rekapitulacija
+                    </button>
+                @endif
+                <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
+                    ← Nazad na plan
+                </a>
+            </div>
         </div>
 
         @php
@@ -305,6 +318,86 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Završna rekapitulacija iz ugovora investitora -->
+                    <div class="modal fade" id="ganttRekapitulacijaModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Završna rekapitulacija — ugovor investitora</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    @if($ugovor)
+                                        <div class="small text-muted mb-2">
+                                            {{ $ugovor->poslovniPartner?->naziv ?? 'Investitor' }}
+                                            · ugovoreno {{ number_format((float) ($ugovor->vrednost_ugovora ?? 0), 2, ',', '.') }} {{ $ganttRekapValuta }}
+                                            @if($ganttRekapPdfId)
+                                                · <a href="https://drive.google.com/file/d/{{ $ganttRekapPdfId }}/view" target="_blank" rel="noopener">PDF ugovora</a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                    @if($ganttHasRekap)
+                                        @php $rekapModalSum = (float) $ganttRekapStavke->sum(fn ($r) => (float) ($r->iznos ?? 0)); @endphp
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered align-middle mb-0">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th style="width:3rem;">#</th>
+                                                        <th>Naziv</th>
+                                                        <th class="text-end">Iznos ({{ $ganttRekapValuta }})</th>
+                                                        <th class="text-end" style="width:6rem;">%</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($ganttRekapStavke as $idx => $stavka)
+                                                        <tr>
+                                                            <td class="text-muted">{{ $idx + 1 }}</td>
+                                                            <td>{{ $stavka->naziv }}</td>
+                                                            <td class="text-end font-monospace">
+                                                                @if($stavka->iznos !== null)
+                                                                    {{ number_format((float) $stavka->iznos, 2, ',', '.') }}
+                                                                @else
+                                                                    —
+                                                                @endif
+                                                            </td>
+                                                            <td class="text-end">
+                                                                @if($stavka->procenat !== null)
+                                                                    {{ number_format((float) $stavka->procenat, 2, ',', '.') }}%
+                                                                @else
+                                                                    —
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                                @if($rekapModalSum > 0)
+                                                    <tfoot>
+                                                        <tr class="table-light">
+                                                            <td colspan="2" class="text-end fw-semibold">Ukupno</td>
+                                                            <td class="text-end fw-semibold font-monospace">{{ number_format($rekapModalSum, 2, ',', '.') }}</td>
+                                                            <td></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
+                                    @else
+                                        <div class="alert alert-warning mb-0">
+                                            Nema unete završne rekapitulacije na ugovoru investitora.
+                                            Unesite je iz PDF ugovora na formi ugovora (sekcija „Završna rekapitulacija”).
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="modal-footer">
+                                    @if($canEditUgovor && $ugovor)
+                                        <a href="{{ route('ugovor-investitor.edit', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" class="btn btn-outline-primary">Otvori ugovor</a>
+                                    @endif
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
                                 </div>
                             </div>
@@ -959,6 +1052,83 @@
                                         </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['preostalo_za_naplatu'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                     </div>
+                                </div>
+                            </div>
+
+                            <div class="card mb-3 border-primary border-opacity-25" id="ganttRekapitulacijaTableCard">
+                                <div class="card-body py-3">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                        <div>
+                                            <div class="fw-semibold">Završna rekapitulacija (ugovor investitora)</div>
+                                            <div class="small text-muted">Isto kao u PDF ugovoru — discipline / stavke sa iznosima.</div>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            @if($ganttRekapPdfId)
+                                                <a class="btn btn-sm btn-outline-secondary" href="https://drive.google.com/file/d/{{ $ganttRekapPdfId }}/view" target="_blank" rel="noopener">PDF ugovora</a>
+                                            @endif
+                                            @if($canEditUgovor && $ugovor)
+                                                <a class="btn btn-sm btn-outline-primary" href="{{ route('ugovor-investitor.edit', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}">Izmeni</a>
+                                            @endif
+                                            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#ganttRekapitulacijaModal">Popup</button>
+                                        </div>
+                                    </div>
+                                    @if($ganttHasRekap)
+                                        @php $rekapSumIznos = (float) $ganttRekapStavke->sum(fn ($r) => (float) ($r->iznos ?? 0)); @endphp
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered align-middle mb-0">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th style="width:3rem;">#</th>
+                                                        <th>Naziv</th>
+                                                        <th class="text-end" style="width:10rem;">Iznos ({{ $ganttRekapValuta }})</th>
+                                                        <th class="text-end" style="width:6rem;">%</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($ganttRekapStavke as $idx => $stavka)
+                                                        <tr>
+                                                            <td class="text-muted">{{ $idx + 1 }}</td>
+                                                            <td>{{ $stavka->naziv }}</td>
+                                                            <td class="text-end font-monospace">
+                                                                @if($stavka->iznos !== null)
+                                                                    {{ number_format((float) $stavka->iznos, 2, ',', '.') }}
+                                                                @else
+                                                                    —
+                                                                @endif
+                                                            </td>
+                                                            <td class="text-end">
+                                                                @if($stavka->procenat !== null)
+                                                                    {{ number_format((float) $stavka->procenat, 2, ',', '.') }}%
+                                                                @else
+                                                                    —
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                                @if($rekapSumIznos > 0)
+                                                    <tfoot>
+                                                        <tr class="table-light">
+                                                            <td colspan="2" class="text-end fw-semibold">Ukupno</td>
+                                                            <td class="text-end fw-semibold font-monospace">{{ number_format($rekapSumIznos, 2, ',', '.') }}</td>
+                                                            <td></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                @endif
+                                            </table>
+                                        </div>
+                                    @else
+                                        <div class="alert alert-light border mb-0 small">
+                                            Još nema unete završne rekapitulacije.
+                                            @if($canEditUgovor && $ugovor)
+                                                Unesite je na
+                                                <a href="{{ route('ugovor-investitor.edit', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}">ugovoru investitora</a>
+                                                (tabela kao u PDF-u).
+                                            @else
+                                                Tražite unos od pravne službe na ugovoru investitora.
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         @endif
@@ -1915,6 +2085,18 @@
 <script>
     // Inicijalizuj tooltips
     document.addEventListener('DOMContentLoaded', function() {
+        @if(!empty($ganttHasRekap) && !empty($ugovor))
+        try {
+            const rekapKey = 'gantt-rekap-popup-{{ $project->id }}-{{ $ugovor->id }}';
+            if (!sessionStorage.getItem(rekapKey)) {
+                const rekapModalEl = document.getElementById('ganttRekapitulacijaModal');
+                if (rekapModalEl && typeof bootstrap !== 'undefined') {
+                    sessionStorage.setItem(rekapKey, '1');
+                    new bootstrap.Modal(rekapModalEl).show();
+                }
+            }
+        } catch (e) {}
+        @endif
         var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
         var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl);

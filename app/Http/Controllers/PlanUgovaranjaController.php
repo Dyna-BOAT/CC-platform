@@ -1835,7 +1835,7 @@ class PlanUgovaranjaController extends Controller
     public function ganttView(Project $project)
     {
         // Dobavi ugovor investitora za bazne datume (sa aneksima za naplatu)
-        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
+        $ugovor = $project->ugovorInvestitora()->with(['anexi', 'rekapitulacijaStavke', 'poslovniPartner'])->first();
 
         $ganttRelations = [
             'grupaRadova',

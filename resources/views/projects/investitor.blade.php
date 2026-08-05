@@ -315,6 +315,85 @@
                 </button>
             </div>
         </div>
+
+        {{-- ZAVRŠNA REKAPITULACIJA (iz ugovora / PDF) --}}
+        @php
+            $rekapRows = old('rekapitulacija')
+                ? collect(old('rekapitulacija'))
+                : collect($ugovor?->rekapitulacijaStavke ?? []);
+            if ($rekapRows->isEmpty()) {
+                $rekapRows = collect([['naziv' => '', 'iznos' => '', 'procenat' => '']]);
+            }
+            $rekapValuta = old('ugovor.valuta', $ugovor?->valutaKod() ?? 'RSD');
+        @endphp
+        <div class="col-12">
+            <div class="card p-3 border border-primary border-opacity-25">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <h5 class="mb-1">Završna rekapitulacija</h5>
+                        <div class="small text-muted">
+                            Tabela kao u PDF ugovoru (discipline / stavke). Prikazuje se na Gantt pregledu projekta (popup + tabela).
+                            @if(!empty($ugovor?->ugovor_dokument_google_file_id))
+                                <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view" target="_blank" rel="noopener">Otvori PDF ugovora</a>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
+                        <button type="button" class="btn btn-sm btn-success" id="rekapExtractPdf"
+                                data-url="{{ route('ugovor-investitor.extract-rekapitulacija', ['projectID' => $projectId, 'ugovorId' => $ugovor->id ?? null]) }}"
+                                @if(empty($ugovor?->ugovor_dokument_google_file_id)) title="Sačuvajte ugovor sa PDF-om, ili izaberite PDF u polju „Ugovor (PDF)” pa kliknite ponovo" @endif>
+                            <i class="bi bi-file-earmark-pdf"></i> Izvuci iz PDF-a
+                        </button>
+                        @endif
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="rekapImportGrupe">Uvezi iz grupa radova</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="rekapAddRow">Dodaj red</button>
+                    </div>
+                </div>
+                @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
+                <div class="small text-muted mb-2" id="rekapExtractStatus">
+                    Čita tekst iz PDF ugovora (Drive ili novi upload u polju „Ugovor (PDF)”) i popunjava tabelu. Proverite redove pa sačuvajte.
+                </div>
+                @endif
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0" id="rekapitulacijaTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:3rem;">#</th>
+                                <th>Naziv (disciplina / stavka)</th>
+                                <th style="width:10rem;" class="text-end">Iznos ({{ $rekapValuta }})</th>
+                                <th style="width:7rem;" class="text-end">%</th>
+                                <th style="width:3rem;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekapitulacijaRows">
+                            @foreach($rekapRows as $ri => $row)
+                                @php
+                                    $rn = is_object($row) ? ($row->naziv ?? '') : ($row['naziv'] ?? '');
+                                    $riz = is_object($row) ? ($row->iznos ?? '') : ($row['iznos'] ?? '');
+                                    $rp = is_object($row) ? ($row->procenat ?? '') : ($row['procenat'] ?? '');
+                                @endphp
+                                <tr class="rekap-row">
+                                    <td class="text-muted rekap-rb">{{ $ri + 1 }}</td>
+                                    <td>
+                                        <input type="text" name="rekapitulacija[{{ $ri }}][naziv]" class="form-control form-control-sm" value="{{ $rn }}" placeholder="npr. ARHITEKTONSKI RADOVI">
+                                    </td>
+                                    <td>
+                                        <input type="text" name="rekapitulacija[{{ $ri }}][iznos]" class="form-control form-control-sm text-end" value="{{ $riz !== null && $riz !== '' ? $riz : '' }}" placeholder="0,00">
+                                    </td>
+                                    <td>
+                                        <input type="number" step="0.01" min="0" max="100" name="rekapitulacija[{{ $ri }}][procenat]" class="form-control form-control-sm text-end" value="{{ $rp !== null && $rp !== '' ? $rp : '' }}" placeholder="%">
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 rekap-remove" title="Ukloni">&times;</button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </form>
 </div>
 @push('scripts')
@@ -417,6 +496,134 @@
             }
         }
     });
+
+    (function () {
+        const tbody = document.getElementById('rekapitulacijaRows');
+        if (!tbody) return;
+        let rekapIndex = tbody.querySelectorAll('.rekap-row').length;
+
+        function renumber() {
+            tbody.querySelectorAll('.rekap-row').forEach(function (tr, i) {
+                const rb = tr.querySelector('.rekap-rb');
+                if (rb) rb.textContent = String(i + 1);
+                tr.querySelectorAll('input[name^="rekapitulacija["]').forEach(function (inp) {
+                    inp.name = inp.name.replace(/rekapitulacija\[\d+]/, 'rekapitulacija[' + i + ']');
+                });
+            });
+        }
+
+        function addRow(naziv, iznos, procenat) {
+            const i = rekapIndex++;
+            const tr = document.createElement('tr');
+            tr.className = 'rekap-row';
+            tr.innerHTML =
+                '<td class="text-muted rekap-rb"></td>' +
+                '<td><input type="text" name="rekapitulacija[' + i + '][naziv]" class="form-control form-control-sm" value="' + (naziv || '').replace(/"/g, '&quot;') + '" placeholder="npr. ARHITEKTONSKI RADOVI"></td>' +
+                '<td><input type="text" name="rekapitulacija[' + i + '][iznos]" class="form-control form-control-sm text-end" value="' + (iznos || '') + '" placeholder="0,00"></td>' +
+                '<td><input type="number" step="0.01" min="0" max="100" name="rekapitulacija[' + i + '][procenat]" class="form-control form-control-sm text-end" value="' + (procenat || '') + '" placeholder="%"></td>' +
+                '<td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 rekap-remove" title="Ukloni">&times;</button></td>';
+            tbody.appendChild(tr);
+            renumber();
+        }
+
+        document.getElementById('rekapAddRow')?.addEventListener('click', function () {
+            addRow('', '', '');
+        });
+
+        tbody.addEventListener('click', function (e) {
+            if (!e.target.classList.contains('rekap-remove')) return;
+            const rows = tbody.querySelectorAll('.rekap-row');
+            if (rows.length <= 1) {
+                const tr = rows[0];
+                tr.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+                return;
+            }
+            e.target.closest('.rekap-row')?.remove();
+            renumber();
+        });
+
+        document.getElementById('rekapImportGrupe')?.addEventListener('click', function () {
+            const names = [];
+            document.querySelectorAll('#grupe-radova-list select[name*="[grupa_radova_id]"]').forEach(function (sel) {
+                const opt = sel.options[sel.selectedIndex];
+                const name = (opt && opt.value) ? (opt.textContent || '').trim() : '';
+                if (name && name !== '-- izaberi --' && !names.includes(name)) {
+                    names.push(name);
+                }
+            });
+            if (!names.length) {
+                alert('Nema izabranih grupa radova za uvoz.');
+                return;
+            }
+            tbody.innerHTML = '';
+            rekapIndex = 0;
+            names.forEach(function (n) { addRow(n, '', ''); });
+        });
+
+        document.getElementById('rekapExtractPdf')?.addEventListener('click', async function () {
+            const btn = this;
+            const url = btn.getAttribute('data-url');
+            const statusEl = document.getElementById('rekapExtractStatus');
+            const csrf = document.querySelector('input[name="_token"]')?.value
+                || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || '';
+            if (!url) return;
+
+            const fd = new FormData();
+            const pdfInput = document.querySelector('input[name="ugovor[dokument]"]');
+            if (pdfInput && pdfInput.files && pdfInput.files[0]) {
+                fd.append('dokument', pdfInput.files[0]);
+            }
+
+            btn.disabled = true;
+            if (statusEl) statusEl.textContent = 'Čitam PDF i izvlačim rekapitulaciju…';
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                    },
+                    body: fd,
+                    credentials: 'same-origin',
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || ('Greška HTTP ' + res.status));
+                }
+                const stavke = Array.isArray(data.stavke) ? data.stavke : [];
+                if (!stavke.length) {
+                    throw new Error('Nema pronađenih stavki.');
+                }
+                tbody.innerHTML = '';
+                rekapIndex = 0;
+                stavke.forEach(function (s) {
+                    addRow(
+                        s.naziv || '',
+                        s.iznos != null && s.iznos !== '' ? String(s.iznos).replace('.', ',') : '',
+                        s.procenat != null && s.procenat !== '' ? String(s.procenat) : ''
+                    );
+                });
+                if (statusEl) {
+                    statusEl.textContent = data.message || ('Učitano ' + stavke.length + ' stavki. Proverite i sačuvajte ugovor.');
+                    statusEl.classList.remove('text-danger');
+                    statusEl.classList.add('text-success');
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.textContent = (e && e.message) ? e.message : 'Izvlačenje nije uspelo.';
+                    statusEl.classList.remove('text-success');
+                    statusEl.classList.add('text-danger');
+                } else {
+                    alert((e && e.message) ? e.message : 'Izvlačenje nije uspelo.');
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    })();
 </script>
 @endpush
 

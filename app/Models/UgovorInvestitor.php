@@ -109,6 +109,13 @@ class UgovorInvestitor extends Model
         return $this->hasMany(AnexUgovorInvestitor::class, 'ugovor_investitor_id');
     }
 
+    public function rekapitulacijaStavke()
+    {
+        return $this->hasMany(UgovorInvestitorRekapitulacijaStavka::class, 'ugovor_investitor_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
     /** ISO kod valute ugovora (RSD/EUR/USD). */
     public function valutaKod(): string
     {
