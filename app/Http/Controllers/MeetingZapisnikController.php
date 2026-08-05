@@ -201,24 +201,17 @@ class MeetingZapisnikController extends Controller
         try {
             $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
             $system = <<<'SYS'
-Ti si profesionalni zapisničar građevinskih sastanaka (Structura Concept / ChatGPT stil).
-Ulaz: sirov Whisper transkript (greške, bez interpunkcije).
-
-URADI (ne izmišljaj činjenice kojih nema u transkriptu):
-1) Ispravi jezik: srpski latinica, gramatika, interpunkcija.
-2) Prepoznaj TEME i strukturiraj diskusiju po temama.
-3) Napravi profesionalan zapisnik (sažeto, poslovni ton) — ne sirovi haos.
-4) Izvuci SVE prepoznate ZAKLJUČKE kao bullet listu.
-5) Izvuci SVE prepoznate AKTIVNOSTI: „Odgovoran — zadatak — rok“ (nema roka → „rok TBD“; nema osobe → „TBD“).
-
+Ti si profesionalni zapisničar građevinskih sastanaka (Structura Concept).
+OBAVEZNO popuni conclusions i action_items (ne prazna polja ako ima dogovora).
+Vrednosti moraju biti STRING sa \n, ne JSON nizovi.
 Odgovori ISKLJUČIVO JSON:
 {
-  "transcript_clean": "profesionalna diskusija po temama",
-  "participants": "Učesnik1; Učesnik2",
-  "agenda": "1. Tema A\n2. Tema B",
-  "conclusions": "- zaključak 1\n- zaključak 2",
-  "action_items": "- Ime — šta — rok\n- …",
-  "summary": "2-4 rečenice sažetka"
+  "transcript_clean": "diskusija po temama",
+  "participants": "Ime1; Ime2",
+  "agenda": "1. Tema\n2. Tema",
+  "conclusions": "- Zaključak 1\n- Zaključak 2",
+  "action_items": "- TBD — zadatak — rok TBD\n- Ime — zadatak — rok",
+  "summary": "sažetak"
 }
 SYS;
             $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
@@ -246,12 +239,42 @@ SYS;
                 return back()->with('error', 'AI nije vratio validan JSON.');
             }
 
+            $norm = $this->normalizeZapisnikAi($parsed, $transcript);
+
+            if ($norm['conclusions'] === '' || $norm['action_items'] === '') {
+                $raw2 = $ollama->chat([
+                    ['role' => 'system', 'content' => 'Iz teksta izvuci conclusions i action_items kao STRING bullet liste. JSON: {"conclusions":"- ...","action_items":"- ko — šta — rok"}'],
+                    ['role' => 'user', 'content' => 'TEKST:'."\n".mb_substr($norm['transcript_clean'] ?: $transcript, 0, 12000)],
+                ], null, null, [
+                    'format' => 'json',
+                    'temperature' => 0.1,
+                    'num_predict' => 2048,
+                    'max_context_chars' => 12000,
+                ]);
+                $parsed2 = json_decode($raw2, true);
+                if (is_array($parsed2)) {
+                    if ($norm['conclusions'] === '') {
+                        $norm['conclusions'] = $this->aiFieldToText($parsed2['conclusions'] ?? $parsed2['zakljucci'] ?? '');
+                    }
+                    if ($norm['action_items'] === '') {
+                        $norm['action_items'] = $this->aiFieldToText($parsed2['action_items'] ?? $parsed2['aktivnosti'] ?? '');
+                    }
+                }
+            }
+
+            if ($norm['conclusions'] === '') {
+                $norm['conclusions'] = '- Nema jasno formulisanih zaključaka u transkriptu (proveri ručno).';
+            }
+            if ($norm['action_items'] === '') {
+                $norm['action_items'] = '- TBD — Nema eksplicitno dodeljenih zadataka u transkriptu — rok TBD';
+            }
+
             $zapisnik->update([
-                'transcript' => (string) ($parsed['transcript_clean'] ?? $zapisnik->transcript),
-                'participants' => (string) ($parsed['participants'] ?? $zapisnik->participants),
-                'agenda' => (string) ($parsed['agenda'] ?? $zapisnik->agenda),
-                'conclusions' => (string) ($parsed['conclusions'] ?? $zapisnik->conclusions),
-                'action_items' => (string) ($parsed['action_items'] ?? $zapisnik->action_items),
+                'transcript' => $norm['transcript_clean'] !== '' ? $norm['transcript_clean'] : $zapisnik->transcript,
+                'participants' => $norm['participants'] !== '' ? $norm['participants'] : $zapisnik->participants,
+                'agenda' => $norm['agenda'] !== '' ? $norm['agenda'] : $zapisnik->agenda,
+                'conclusions' => $norm['conclusions'],
+                'action_items' => $norm['action_items'],
                 'status' => 'ready',
             ]);
         } catch (\Throwable $e) {
@@ -261,6 +284,71 @@ SYS;
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
             ->with('success', 'AI obrada gotova — proveri polja pa Word.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $parsed
+     * @return array{transcript_clean: string, participants: string, agenda: string, conclusions: string, action_items: string}
+     */
+    private function normalizeZapisnikAi(array $parsed, string $fallbackTranscript): array
+    {
+        $get = function (array $keys) use ($parsed) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $parsed) && $parsed[$key] !== null && $parsed[$key] !== '' && $parsed[$key] !== []) {
+                    return $parsed[$key];
+                }
+                foreach ($parsed as $k => $v) {
+                    if (mb_strtolower((string) $k) === mb_strtolower($key) && $v !== null && $v !== '' && $v !== []) {
+                        return $v;
+                    }
+                }
+            }
+
+            return null;
+        };
+
+        return [
+            'transcript_clean' => $this->aiFieldToText($get(['transcript_clean', 'zapisnik', 'diskusija', 'tekst'])) ?: $fallbackTranscript,
+            'participants' => str_replace("\n", '; ', $this->aiFieldToText($get(['participants', 'ucesnici', 'učesnici']))),
+            'agenda' => $this->aiFieldToText($get(['agenda', 'teme', 'topics', 'dnevni_red'])),
+            'conclusions' => $this->aiFieldToText($get(['conclusions', 'zakljucci', 'zaključci', 'findings'])),
+            'action_items' => $this->aiFieldToText($get(['action_items', 'aktivnosti', 'actions', 'tasks', 'zadaci'])),
+        ];
+    }
+
+    private function aiFieldToText(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (is_string($value)) {
+            return trim($value);
+        }
+        if (is_array($value)) {
+            $lines = [];
+            foreach ($value as $item) {
+                if ($item === null || $item === '') {
+                    continue;
+                }
+                if (is_array($item)) {
+                    $who = (string) ($item['who'] ?? $item['odgovoran'] ?? $item['assignee'] ?? 'TBD');
+                    $what = (string) ($item['what'] ?? $item['task'] ?? $item['zadatak'] ?? $item['text'] ?? '');
+                    $when = (string) ($item['due'] ?? $item['rok'] ?? $item['deadline'] ?? 'rok TBD');
+                    if ($what !== '') {
+                        $lines[] = '- '.$who.' — '.$what.' — '.$when;
+                    } else {
+                        $lines[] = '- '.implode('; ', array_filter(array_map('strval', $item)));
+                    }
+                } else {
+                    $s = trim((string) $item);
+                    $lines[] = str_starts_with($s, '-') ? $s : '- '.$s;
+                }
+            }
+
+            return implode("\n", $lines);
+        }
+
+        return trim((string) $value);
     }
 
     public function uploadAttachments(Request $request, MeetingZapisnik $zapisnik)
