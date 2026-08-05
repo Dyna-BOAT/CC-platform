@@ -181,9 +181,18 @@ class UgovorPodizvodjac extends Model
     {
         $v = strtolower(trim((string) ($this->avans_osnova_datuma ?? '')));
 
-        return $v === self::AVANS_OSNOVA_POTPISIVANJE
-            ? self::AVANS_OSNOVA_POTPISIVANJE
-            : self::AVANS_OSNOVA_UVODJENJE;
+        // Default: datum zaključenja ugovora (potpisivanje) — plan avansa
+        if ($v === self::AVANS_OSNOVA_UVODJENJE) {
+            return self::AVANS_OSNOVA_UVODJENJE;
+        }
+
+        return self::AVANS_OSNOVA_POTPISIVANJE;
+    }
+
+    /** Alias: datum zaključenja ugovora (kolona datum_potpisivanja). */
+    public function datumZakljucenjaUgovora(): ?\Carbon\CarbonInterface
+    {
+        return $this->datum_potpisivanja;
     }
 
     public function izracunatiAvansIznos(): float

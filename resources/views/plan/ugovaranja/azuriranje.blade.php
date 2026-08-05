@@ -363,14 +363,15 @@
                                     </div>
                                 </div>
                                 <div id="ugovor_avans_preview" class="form-text"></div>
-                                <label class="form-label small mb-0 mt-2" for="ugovor_avans_osnova_datuma">Rok plaćanja od</label>
+                                <label class="form-label small mb-0 mt-2" for="ugovor_avans_osnova_datuma">Rok plaćanja avansa od</label>
                                 <select name="avans_osnova_datuma" id="ugovor_avans_osnova_datuma" class="form-select form-select-sm">
-                                    <option value="uvodjenje_u_posao" selected>Uvođenja u posao</option>
-                                    <option value="potpisivanje_ugovora">Datuma potpisivanja ugovora</option>
+                                    <option value="potpisivanje_ugovora" selected>Datuma zaključenja ugovora</option>
+                                    <option value="uvodjenje_u_posao">Uvođenja u posao</option>
                                 </select>
-                                <div id="ugovor_datum_potpisivanja_wrap" class="mt-1 d-none">
-                                    <label class="form-label small mb-0" for="ugovor_datum_potpisivanja">Datum potpisivanja</label>
+                                <div id="ugovor_datum_potpisivanja_wrap" class="mt-1">
+                                    <label class="form-label small mb-0" for="ugovor_datum_potpisivanja">Datum zaključenja ugovora</label>
                                     <input type="date" name="datum_potpisivanja" id="ugovor_datum_potpisivanja" class="form-control form-control-sm">
+                                    <div class="form-text">Za plan avansa: ovaj datum + broj dana plaćanja partnera.</div>
                                 </div>
                                 <div class="form-text">Valuta avansa = valuta ugovora.</div>
                             </div>
@@ -875,14 +876,15 @@
                                     </div>
                                 </div>
                                 <div id="edit_avans_preview" class="form-text"></div>
-                                <label class="form-label small mb-0 mt-2" for="edit_avans_osnova_datuma">Rok plaćanja od</label>
+                                <label class="form-label small mb-0 mt-2" for="edit_avans_osnova_datuma">Rok plaćanja avansa od</label>
                                 <select name="avans_osnova_datuma" id="edit_avans_osnova_datuma" class="form-select form-select-sm">
+                                    <option value="potpisivanje_ugovora">Datuma zaključenja ugovora</option>
                                     <option value="uvodjenje_u_posao">Uvođenja u posao</option>
-                                    <option value="potpisivanje_ugovora">Datuma potpisivanja ugovora</option>
                                 </select>
-                                <div id="edit_datum_potpisivanja_wrap" class="mt-1 d-none">
-                                    <label class="form-label small mb-0" for="edit_datum_potpisivanja">Datum potpisivanja</label>
+                                <div id="edit_datum_potpisivanja_wrap" class="mt-1">
+                                    <label class="form-label small mb-0" for="edit_datum_potpisivanja">Datum zaključenja ugovora</label>
                                     <input type="date" name="datum_potpisivanja" id="edit_datum_potpisivanja" class="form-control form-control-sm">
+                                    <div class="form-text">Za plan avansa: ovaj datum + broj dana plaćanja partnera.</div>
                                 </div>
                                 <div class="form-text">Valuta avansa = valuta ugovora.</div>
                             </div>
@@ -1004,9 +1006,14 @@ function initAzuUgovaranjaPage(){
                     avansPct.placeholder = 'npr. 50000';
                 }
             }
-            const osnova = avansOsnovaEl ? avansOsnovaEl.value : 'uvodjenje_u_posao';
+            const osnova = avansOsnovaEl ? avansOsnovaEl.value : 'potpisivanje_ugovora';
             if (datumPotpisaWrap) {
-                datumPotpisaWrap.classList.toggle('d-none', osnova !== 'potpisivanje_ugovora');
+                // Datum zaključenja uvek vidljiv (plan avansa); naglasi kad je osnova zaključenje
+                datumPotpisaWrap.classList.remove('d-none');
+                const input = datumPotpisaWrap.querySelector('input[type="date"]');
+                if (input) {
+                    input.required = osnova === 'potpisivanje_ugovora' && !!(avansChk && avansChk.checked);
+                }
             }
         }
 
@@ -1827,8 +1834,7 @@ function initAzuUgovaranjaPage(){
         const avansPct = parseSrAmount(avansPctRaw);
         const avansFlag = btn.getAttribute('data-avans') === '1' || avansPct > 0;
         const avansTip = btn.getAttribute('data-avans-tip') || 'procenat';
-        const avansOsnova = btn.getAttribute('data-avans-osnova-datuma') || 'uvodjenje_u_posao';
-        setEditField('edit_avans', avansFlag ? '1' : '0');
+        const avansOsnova = btn.getAttribute('data-avans-osnova-datuma') || 'potpisivanje_ugovora';        setEditField('edit_avans', avansFlag ? '1' : '0');
         setEditField('edit_avans_tip', avansTip);
         setEditField('edit_avans_iznos', avansPct > 0 ? String(avansPct) : (avansPctRaw || ''));
         setEditField('edit_avans_osnova_datuma', avansOsnova);

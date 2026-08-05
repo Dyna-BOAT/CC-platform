@@ -1302,7 +1302,7 @@
                                                     'dinamika' => 'uvođenje — dinamika',
                                                     'plan' => 'uvođenje — plan',
                                                     'ugovor' => 'uvođenje — početak ugovora',
-                                                    'potpisivanje' => 'datum potpisivanja ugovora',
+                                                    'potpisivanje' => 'datum zaključenja ugovora',
                                                     default => ($osnova === 'potpisivanje_ugovora' ? 'potpisivanje' : 'uvođenje'),
                                                 };
                                             };
@@ -1472,7 +1472,7 @@
                             dospeće = <em>bazni datum</em> + broj dana iz uslova plaćanja (npr. 5 dana).
                             <strong>Klik na cifru</strong> otvara detalj (dospeće, bazni datum, valuta EUR/RSD…).
                             <br>
-                            <span class="me-1">•</span><strong>Od potpisivanja ugovora:</strong> baza = datum potpisivanja (ako nema → početak ugovora).
+                            <span class="me-1">•</span><strong>Od datuma zaključenja ugovora:</strong> baza = datum zaključenja (ako nema → početak ugovora).
                             <br>
                             <span class="me-1">•</span><strong>Od uvođenja u posao:</strong> baza = početak iz dinamike → inače plan → inače početak ugovora.
                             <br>
@@ -1519,7 +1519,7 @@
                                         ."Šta znači: koliko para planiramo da isplatimo kao avans kom podizvođaču u ovom mesecu.\n\n"
                                         ."Kako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\n"
                                         ."Koji datum određuje dospeće avansa:\n"
-                                        ."• ako je osnova „potpisivanje ugovora“ → datum potpisivanja (ili početak ugovora),\n"
+                                        ."• ako je osnova „zaključenje ugovora“ → datum zaključenja (ili početak ugovora),\n"
                                         ."• ako je osnova „uvođenje u posao“ (podrazumevano) → prioritet:\n"
                                         ."  1) početak radova iz dinamike,\n"
                                         ."  2) početak plana (plan.pocetak_ir),\n"

@@ -1817,9 +1817,9 @@ class PlanPodugovaranjaController extends Controller
                         'avans' => (bool) $request->boolean('avans', false),
                         'avans_iznos' => $request->input('avans_iznos'),
                         'avans_tip' => (string) $request->input('avans_tip', 'procenat') === 'iznos' ? 'iznos' : 'procenat',
-                        'avans_osnova_datuma' => (string) $request->input('avans_osnova_datuma', 'uvodjenje_u_posao') === 'potpisivanje_ugovora'
-                            ? 'potpisivanje_ugovora'
-                            : 'uvodjenje_u_posao',
+                        'avans_osnova_datuma' => (string) $request->input('avans_osnova_datuma', 'potpisivanje_ugovora') === 'uvodjenje_u_posao'
+                            ? 'uvodjenje_u_posao'
+                            : 'potpisivanje_ugovora',
                         'datum_potpisivanja' => $request->input('datum_potpisivanja') ?: null,
                         'pocetak' => $request->input('pocetak') ?: ($plan->pocetak_ir ?? null),
                         'kraj' => $request->input('kraj') ?: ($plan->kraj_ir ?? null),
@@ -2045,10 +2045,10 @@ class PlanPodugovaranjaController extends Controller
                 ? ((string) $data['avans_tip'] === 'iznos' ? 'iznos' : 'procenat')
                 : ($ugovor->avans_tip ?: 'procenat'),
             'avans_osnova_datuma' => array_key_exists('avans_osnova_datuma', $data) && $data['avans_osnova_datuma']
-                ? ((string) $data['avans_osnova_datuma'] === 'potpisivanje_ugovora'
-                    ? 'potpisivanje_ugovora'
-                    : 'uvodjenje_u_posao')
-                : ($ugovor->avans_osnova_datuma ?: 'uvodjenje_u_posao'),
+                ? ((string) $data['avans_osnova_datuma'] === 'uvodjenje_u_posao'
+                    ? 'uvodjenje_u_posao'
+                    : 'potpisivanje_ugovora')
+                : ($ugovor->avans_osnova_datuma ?: 'potpisivanje_ugovora'),
             'datum_potpisivanja' => array_key_exists('datum_potpisivanja', $data)
                 ? ($data['datum_potpisivanja'] ?: null)
                 : $ugovor->datum_potpisivanja,

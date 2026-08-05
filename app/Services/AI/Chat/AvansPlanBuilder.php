@@ -25,7 +25,7 @@ class AvansPlanBuilder
         $ugovori = UgovorPodizvodjac::query()
             ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
             ->with([
-                'partner:id,naziv',
+                'partner:id,naziv,broj_dana_placanja',
                 'planUgovaranja:id,project_id,opis,sifra,sifra_ugovaranja,kooperant,status',
             ])
             ->orderBy('id')
@@ -61,6 +61,14 @@ class AvansPlanBuilder
             $sumUgovoreno += $vrednost;
             $sumAvans += $avansIznos;
 
+            $datumZakljucenja = $ug->datum_potpisivanja?->format('d.m.Y');
+            $osnova = $ug->avansOsnovaDatuma();
+            $paymentDays = (int) ($ug->partner?->broj_dana_placanja ?? 0);
+            $predlozeniDatumAvansa = null;
+            if ($imaAvans && $osnova === UgovorPodizvodjac::AVANS_OSNOVA_POTPISIVANJE && $ug->datum_potpisivanja) {
+                $predlozeniDatumAvansa = $ug->datum_potpisivanja->copy()->addDays($paymentDays)->format('d.m.Y');
+            }
+
             $rows[] = [
                 'ugovor_id' => (int) $ug->id,
                 'partner' => $partner,
@@ -71,6 +79,10 @@ class AvansPlanBuilder
                 'avans_tip' => $ug->avansTip(),
                 'avans_procenat' => $procenat,
                 'avans_iznos' => $avansIznos,
+                'avans_osnova_datuma' => $osnova,
+                'datum_zakljucenja_ugovora' => $datumZakljucenja,
+                'predlozeni_datum_avansa' => $predlozeniDatumAvansa,
+                'broj_dana_placanja' => $paymentDays,
                 'pocetak' => $ug->pocetak?->format('d.m.Y'),
                 'kraj' => $ug->kraj?->format('d.m.Y'),
                 'uslovi_placanja' => trim((string) ($ug->uslovi_placanja ?? '')),
@@ -149,6 +161,22 @@ class AvansPlanBuilder
                 $row['pocetak'] ?: '—',
                 $row['kraj'] ?: '—'
             );
+
+            if (! empty($row['datum_zakljucenja_ugovora'])) {
+                $lines[] = '   Datum zaključenja ugovora: '.$row['datum_zakljucenja_ugovora']
+                    .(
+                        ($row['avans_osnova_datuma'] ?? '') === 'potpisivanje_ugovora'
+                            ? ' (osnova za plan avansa)'
+                            : ''
+                    );
+            }
+            if (! empty($row['predlozeni_datum_avansa'])) {
+                $lines[] = sprintf(
+                    '   Predloženi datum plaćanja avansa: %s (+%d dana)',
+                    $row['predlozeni_datum_avansa'],
+                    (int) ($row['broj_dana_placanja'] ?? 0)
+                );
+            }
 
             if ($row['uslovi_placanja'] !== '') {
                 $lines[] = '   Uslovi plaćanja: '.$row['uslovi_placanja'];
