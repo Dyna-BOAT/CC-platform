@@ -799,6 +799,9 @@ Route::get('posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpitPage
 Route::get('posalji-upit/{tender}/resend/{listaPonuda}', [ListaPonudaController::class, 'resendUpitPage'])
     ->middleware('auth')
     ->name('upit.resend');
+Route::get('posalji-upit/{tender}/drive-list', [ListaPonudaController::class, 'driveListForUpit'])
+    ->middleware('auth')
+    ->name('upit.drive-list');
 Route::put('ponude/update/{ponuda}', [ListaPonudaController::class, 'update'])->name('ponude.update');
 
 Route::put('ponude/setFinal', [ListaPonudaController::class, 'setFinal'])->name('ponude.setFinal');

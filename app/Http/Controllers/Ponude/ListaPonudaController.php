@@ -1341,44 +1341,59 @@ class ListaPonudaController extends Controller
             $lista->grupeRadova()->sync($grupaIds);
         }
 
-        // Čuvanje fajlova upita na tender Drive u folderu sa nazivom projekta
+        // Čuvanje lokalnih priloga u tender Drive folderu (Tenderi/{naziv tendera}/…)
         $tender = Tender::findOrFail($tenderId);
         $projectName = null;
         if ($request->filled('project_id')) {
             $project = Project::find($request->project_id);
-            $projectName = $project ? $project->name : null;
+            $projectName = $project?->name;
         }
         if (! $projectName) {
             $tender->loadMissing('project');
             $projectName = $tender->project?->name;
         }
-        if (!$projectName) {
+        if (! $projectName) {
             $projectName = optional(Project::where('tender_id', $tenderId)->first())->name ?? 'Upiti';
         }
-        $folderPath = 'Tenderi/' . ($tender->name ?? 'Tender' . $tenderId) . '/Upiti za ponudu/' . \Illuminate\Support\Str::slug($projectName);
+        $tenderRoot = 'Tenderi/'.($tender->name ?? 'Tender'.$tenderId);
+        $defaultFolderPath = $tenderRoot.'/Upiti za ponudu/'.\Illuminate\Support\Str::slug($projectName);
+        $customDrivePath = $this->normalizeAttachmentDrivePath($request->input('attachment_drive_path'));
+        if ($customDrivePath !== null) {
+            $folderPath = str_starts_with($customDrivePath, 'Tenderi/')
+                ? $customDrivePath
+                : $tenderRoot.'/'.$customDrivePath;
+        } else {
+            $folderPath = $defaultFolderPath;
+        }
+
         $upitFiles = $request->file('dokumenti_upit', []);
         $uploadedUpitFileIds = [];
-        if (!is_array($upitFiles)) {
+        if (! is_array($upitFiles)) {
             $upitFiles = $upitFiles ? [$upitFiles] : [];
         }
         if (count($upitFiles) > 0) {
             try {
                 $tenderStorage = new TenderStorage();
                 foreach ($upitFiles as $file) {
-                    if (!$file || !$file->isValid()) continue;
+                    if (! $file || ! $file->isValid()) {
+                        continue;
+                    }
+                    if ($file->getSize() > 20 * 1024 * 1024) {
+                        throw new \RuntimeException('Prilog „'.$file->getClientOriginalName().'” je veći od 20 MB.');
+                    }
                     $uploaded = $tenderStorage->uploadFile($folderPath, $file);
                     $uploadedUpitFileIds[] = $uploaded['file_id'];
                     TenderDocument::create([
                         'tender_id' => $tenderId,
-                        'folder_id' => $uploaded['folder_id'],
+                        'folder_id' => $uploaded['folder_id'] ?? null,
                         'file_id' => $uploaded['file_id'],
                         'name' => $uploaded['name'],
                         'path' => $folderPath,
-                        'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+                        'link' => 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view',
                     ]);
                 }
             } catch (\Throwable $e) {
-                \Log::warning('Upit: upload fajlova na tender Drive nije uspeo: ' . $e->getMessage());
+                \Log::warning('Upit: upload fajlova na tender Drive nije uspeo: '.$e->getMessage());
             }
         }
 
@@ -1620,6 +1635,74 @@ class ListaPonudaController extends Controller
     }
 
 
+
+    /**
+     * AJAX: lista foldera unutar tender Drive foldera (Tenderi/{naziv tendera}).
+     */
+    public function driveListForUpit(Request $request, $tenderId)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+
+        $tender = Tender::findOrFail($tenderId);
+        $path = trim(str_replace('\\', '/', (string) $request->query('path', '')), '/');
+        if (str_contains($path, '..')) {
+            return response()->json(['dirs' => [], 'files' => [], 'message' => 'Neispravna putanja.'], 422);
+        }
+
+        try {
+            $storage = new TenderStorage;
+            $tenderRoot = $storage->getOrCreateTenderFolder((string) ($tender->name ?? ('Tender'.$tender->id)));
+            $fullPath = $path === '' ? $tenderRoot : trim($tenderRoot.'/'.$path, '/');
+            $contents = collect($storage->listContentsReliable($fullPath, false) ?? []);
+
+            return response()->json([
+                'dirs' => $contents->filter(fn ($item) => $item->type() === 'dir')
+                    ->map(function ($dir) use ($tenderRoot) {
+                        $dirPath = $dir->path();
+                        $name = basename($dirPath);
+                        $relative = trim(preg_replace('#^'.preg_quote($tenderRoot, '#').'/?#', '', $dirPath), '/');
+
+                        return [
+                            'id' => $dir->extraMetadata()['id'] ?? null,
+                            'name' => $name,
+                            'path' => $relative !== '' ? $relative : $name,
+                        ];
+                    })->values()->all(),
+                'files' => $contents->filter(fn ($item) => $item->type() === 'file')
+                    ->map(function ($file) use ($tenderRoot) {
+                        $filePath = $file->path();
+                        $id = $file->extraMetadata()['id'] ?? null;
+                        $relative = trim(preg_replace('#^'.preg_quote($tenderRoot, '#').'/?#', '', $filePath), '/');
+
+                        return [
+                            'id' => $id,
+                            'name' => basename($filePath),
+                            'path' => $relative,
+                            'url' => $id ? ('https://drive.google.com/file/d/'.$id.'/view') : null,
+                        ];
+                    })->values()->all(),
+                'path' => $path,
+                'root' => 'tender',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['dirs' => [], 'files' => [], 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    private function normalizeAttachmentDrivePath(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $path = trim(str_replace('\\', '/', (string) $raw), '/');
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        return $path;
+    }
 
     // public function setFinal(Request $request)
     // {

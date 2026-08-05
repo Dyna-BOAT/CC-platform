@@ -578,6 +578,173 @@ window.initSendUpitForm = function () {
     });
 };
 
+window.initUpitDriveFolderPicker = function () {
+    const block = document.getElementById('upitDriveSaveFolderBlock');
+    const saveBaseEl = document.getElementById('saveDriveBase');
+    const saveSubEl = document.getElementById('saveDriveSub');
+    const saveSubSubEl = document.getElementById('saveDriveSubSub');
+    const savePathEl = document.getElementById('saveDriveCurrentPath');
+    const btnConfirmSaveFolder = document.getElementById('btnConfirmSaveFolder');
+    const btnSaveDriveRefresh = document.getElementById('btnSaveDriveRefresh');
+    const attachmentDrivePath = document.getElementById('attachmentDrivePath');
+    const attachmentDrivePathDisplay = document.getElementById('attachmentDrivePathDisplay');
+    const modalEl = document.getElementById('driveSaveFolderModal');
+
+    if (!block || !saveBaseEl || !modalEl) return;
+
+    const listUrl = block.dataset.driveListUrl || '';
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+        || document.querySelector('input[name="_token"]')?.value
+        || '';
+
+    function buildDrivePath(base, sub = '', subSub = '') {
+        return [base, sub, subSub]
+            .map(part => (part || '').trim().replace(/^\/+|\/+$/g, ''))
+            .filter(Boolean)
+            .join('/');
+    }
+
+    function currentSaveFolderPath() {
+        return buildDrivePath(saveBaseEl?.value || '', saveSubEl?.value || '', saveSubSubEl?.value || '');
+    }
+
+    function updateSaveFolderUi() {
+        const path = currentSaveFolderPath();
+        if (savePathEl) savePathEl.textContent = path || '— (izaberite bar prvi nivo)';
+        if (btnConfirmSaveFolder) btnConfirmSaveFolder.disabled = !path;
+    }
+
+    async function loadDrivePath(base, sub = '', subSub = '') {
+        const path = buildDrivePath(base, sub, subSub);
+        const url = new URL(listUrl, window.location.origin);
+        url.searchParams.set('path', path);
+        const res = await fetch(url.toString(), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data?.message || 'Greška pri učitavanju sa Drive-a.');
+        }
+        return { dirs: data.dirs || [], files: data.files || [], path };
+    }
+
+    async function loadSaveSecondLevel() {
+        if (!saveSubEl || !saveBaseEl?.value) return;
+        saveSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubEl.disabled = true;
+        if (saveSubSubEl) {
+            saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
+            saveSubSubEl.disabled = true;
+            saveSubSubEl.value = '';
+        }
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubEl.disabled = false;
+        } catch (e) {
+            saveSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    async function loadSaveThirdLevel() {
+        if (!saveSubSubEl || !saveBaseEl?.value) return;
+        if (!saveSubEl?.value) {
+            saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
+            saveSubSubEl.disabled = true;
+            updateSaveFolderUi();
+            return;
+        }
+        saveSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubSubEl.disabled = true;
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, saveSubEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubSubEl.disabled = false;
+        } catch (e) {
+            saveSubSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    async function initSaveFolderBases() {
+        if (!listUrl) {
+            saveBaseEl.innerHTML = '<option value="">Drive lista nije dostupna</option>';
+            return;
+        }
+        try {
+            const data = await loadDrivePath('', '');
+            const dirs = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            if (!dirs.length) {
+                saveBaseEl.innerHTML = '<option value="">Nema foldera</option>';
+                updateSaveFolderUi();
+                return;
+            }
+            saveBaseEl.innerHTML = dirs.map(name => {
+                const safe = name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `<option value="${safe}">${safe}</option>`;
+            }).join('');
+            await loadSaveSecondLevel();
+        } catch (e) {
+            saveBaseEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    saveBaseEl.onchange = () => loadSaveSecondLevel();
+    if (saveSubEl) saveSubEl.onchange = () => loadSaveThirdLevel();
+    if (saveSubSubEl) saveSubSubEl.onchange = () => updateSaveFolderUi();
+    if (btnSaveDriveRefresh) {
+        btnSaveDriveRefresh.onclick = () => {
+            if (saveBaseEl?.value) loadSaveSecondLevel();
+            else initSaveFolderBases();
+        };
+    }
+    if (modalEl._upitDriveShowHandler) {
+        modalEl.removeEventListener('show.bs.modal', modalEl._upitDriveShowHandler);
+    }
+    modalEl._upitDriveShowHandler = function () {
+        initSaveFolderBases();
+    };
+    modalEl.addEventListener('show.bs.modal', modalEl._upitDriveShowHandler);
+    if (btnConfirmSaveFolder) {
+        btnConfirmSaveFolder.onclick = function () {
+            const path = currentSaveFolderPath();
+            if (!path) return;
+            const pathInput = document.getElementById('attachmentDrivePath');
+            const pathDisplay = document.getElementById('attachmentDrivePathDisplay');
+            if (pathInput) pathInput.value = path;
+            if (pathDisplay) pathDisplay.value = path;
+            if (typeof bootstrap !== 'undefined') {
+                (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).hide();
+            }
+        };
+    }
+    const btnClear = document.getElementById('btnClearSaveFolder');
+    if (btnClear) {
+        btnClear.onclick = function () {
+            const pathInput = document.getElementById('attachmentDrivePath');
+            const pathDisplay = document.getElementById('attachmentDrivePathDisplay');
+            if (pathInput) pathInput.value = '';
+            if (pathDisplay) pathDisplay.value = '';
+        };
+    }
+};
+
 window.initUpitFormPage = function () {
     if (typeof window.initUpitTipKategorijeToggle === 'function') {
         window.initUpitTipKategorijeToggle();
@@ -587,6 +754,9 @@ window.initUpitFormPage = function () {
     }
     if (document.querySelector('#email_body')) {
         window.initSendUpitForm();
+    }
+    if (typeof window.initUpitDriveFolderPicker === 'function') {
+        window.initUpitDriveFolderPicker();
     }
 };
 

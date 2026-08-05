@@ -137,6 +137,82 @@
                 @endif
             </div>
             <div id="newDocsWrapper" class="mt-2"></div>
+
+            @php
+                $tenderDriveName = $tender->name ?? 'Tender';
+                $defaultUpitDriveHint = 'Podrazumevano: Tenderi / '.$tenderDriveName.' / Upiti za ponudu / …';
+                $upitDriveListUrl = route('upit.drive-list', $tender);
+            @endphp
+            <div class="mt-3 p-3 border rounded bg-light" id="upitDriveSaveFolderBlock"
+                 data-drive-list-url="{{ $upitDriveListUrl }}">
+                <label class="form-label fw-semibold mb-1">Folder na Drive-u za čuvanje lokalnih priloga</label>
+                <input type="hidden" name="attachment_drive_path" id="attachmentDrivePath" value="{{ old('attachment_drive_path', '') }}">
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" id="attachmentDrivePathDisplay" readonly
+                           value="{{ old('attachment_drive_path', '') }}"
+                           placeholder="{{ $defaultUpitDriveHint }}">
+                    <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#driveSaveFolderModal">
+                        Izaberi folder
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnClearSaveFolder" title="Vrati podrazumevanu putanju">
+                        Podrazumevano
+                    </button>
+                </div>
+                <div class="small text-muted mt-1">
+                    Maks <strong>20 MB</strong> po fajlu (ukupno do 20 MB). Lokalni prilozi se arhiviraju u folder tendera
+                    <strong>Tenderi / {{ $tenderDriveName }}</strong>. Ako ne izaberete folder, koristi se
+                    <strong>Upiti za ponudu</strong>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Izbor foldera gde se čuvaju lokalni prilozi -->
+    <div class="modal fade" id="driveSaveFolderModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Folder za čuvanje priloga</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Izaberite folder unutar tenderske dokumentacije
+                        (<strong>Tenderi / {{ $tenderDriveName }}</strong>). Lokalni prilozi sa forme biće uploadovani u taj folder.
+                    </p>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-lg-3">
+                            <label class="form-label small mb-1">Folder (prvi nivo)</label>
+                            <select class="form-select form-select-sm" id="saveDriveBase">
+                                <option value="">Učitavam...</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
+                            <select class="form-select form-select-sm" id="saveDriveSub" disabled>
+                                <option value="">Prvo izaberi folder</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <label class="form-label small mb-1">Podfolder (treći nivo)</label>
+                            <select class="form-select form-select-sm" id="saveDriveSubSub" disabled>
+                                <option value="">Prvo izaberi podfolder</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnSaveDriveRefresh">Osveži</button>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="small mb-1"><strong>Izabrana putanja:</strong></div>
+                    <div class="border rounded p-2 bg-light small" id="saveDriveCurrentPath">—</div>
+                    <div class="small text-muted mt-2" id="saveDriveDirsHint">Podfolderi u ovom nivou učitavaju se u padajuće liste iznad.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSaveFolder" disabled>Koristi ovaj folder</button>
+                </div>
+            </div>
         </div>
     </div>
 
