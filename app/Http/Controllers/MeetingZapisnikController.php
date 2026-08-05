@@ -201,16 +201,30 @@ class MeetingZapisnikController extends Controller
         try {
             $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
             $system = <<<'SYS'
-Ti si asistent za zapisnike građevinskih sastanaka (Structura Concept).
-Dobijaš sirov Whisper transkript. Ispravi gramatiku (srpski, latinica), ne izmišljaj.
-Izvuci učesnike, agendu, zaključke i aktivnosti (ko — šta — rok).
+Ti si profesionalni zapisničar građevinskih sastanaka (Structura Concept / ChatGPT stil).
+Ulaz: sirov Whisper transkript (greške, bez interpunkcije).
+
+URADI (ne izmišljaj činjenice kojih nema u transkriptu):
+1) Ispravi jezik: srpski latinica, gramatika, interpunkcija.
+2) Prepoznaj TEME i strukturiraj diskusiju po temama.
+3) Napravi profesionalan zapisnik (sažeto, poslovni ton) — ne sirovi haos.
+4) Izvuci SVE prepoznate ZAKLJUČKE kao bullet listu.
+5) Izvuci SVE prepoznate AKTIVNOSTI: „Odgovoran — zadatak — rok“ (nema roka → „rok TBD“; nema osobe → „TBD“).
+
 Odgovori ISKLJUČIVO JSON:
-{"transcript_clean":"","participants":"","agenda":"","conclusions":"","action_items":"","summary":""}
+{
+  "transcript_clean": "profesionalna diskusija po temama",
+  "participants": "Učesnik1; Učesnik2",
+  "agenda": "1. Tema A\n2. Tema B",
+  "conclusions": "- zaključak 1\n- zaključak 2",
+  "action_items": "- Ime — šta — rok\n- …",
+  "summary": "2-4 rečenice sažetka"
+}
 SYS;
             $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
                 ."\nProjekat: ".($zapisnik->project?->name ?: '—')
                 ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-                ."\n\nTRANSKRIPT:\n".$transcript;
+                ."\n\nSIROVI TRANSKRIPT:\n".$transcript;
 
             $raw = $ollama->chat([
                 ['role' => 'system', 'content' => $system],
@@ -218,7 +232,7 @@ SYS;
             ], null, null, [
                 'format' => 'json',
                 'temperature' => 0.15,
-                'num_predict' => 4096,
+                'num_predict' => 6144,
                 'max_context_chars' => 14000,
             ]);
 
