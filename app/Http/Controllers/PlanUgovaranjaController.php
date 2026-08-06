@@ -2513,7 +2513,7 @@ class PlanUgovaranjaController extends Controller
                     'jedinica' => $row['jedinica'] ?? null,
                     'kolicina' => $row['kolicina'],
                     'izvor' => 'odobrena_ponuda',
-                    'napomena' => null,
+                    'napomena' => $row['napomena'] ?? null,
                 ];
                 if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
                     $payload['mesec'] = null;

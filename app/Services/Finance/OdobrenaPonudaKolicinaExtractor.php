@@ -183,18 +183,15 @@ class OdobrenaPonudaKolicinaExtractor
             return null;
         }
 
-        $jmNorm = $jedinica !== null
-            ? mb_strtolower(str_replace([' ', 'm²', 'm³'], ['', 'm2', 'm3'], $jedinica))
-            : '';
-        $hasSifra = $sifra !== null && (bool) preg_match('/^(?:\d+(?:\.\d+){1,4}|[A-Za-z]\d{0,3}(?:[.\-\/]\d+){0,3})$/u', $sifra);
-
-        // Excel često ima JM — primeni isti filter kao za PDF (odbaci cene/dimenzije ako se pojave).
-        if ($opis !== null && $jmNorm !== '') {
-            if (! $this->isPlausiblePredmerRow($sifra, $opis, $jmNorm, $kolicina, $hasSifra)) {
+        // Excel / AI — filter samo kontakt i cene; dimenzije su OK.
+        if ($opis !== null && $this->lineIsNoise($opis.' '.($sifra ?? ''))) {
+            return null;
+        }
+        if ($jedinica !== null) {
+            $jmNorm = mb_strtolower(str_replace([' ', 'm²', 'm³'], ['', 'm2', 'm3'], $jedinica));
+            if (! $this->isPlausibleOfferQtyRow($sifra, $opis ?? '', $jmNorm, $kolicina)) {
                 return null;
             }
-        } elseif ($opis !== null && $this->lineIsNoise($opis.' '.($sifra ?? ''))) {
-            return null;
         }
 
         return [
@@ -369,27 +366,23 @@ class OdobrenaPonudaKolicinaExtractor
 
     private function jmPattern(): string
     {
-        // Bez golog "m" — OCR ga meša sa cenama/dimenzijama ("27,825.00 € … m").
-        return '(?:m2|m3|m²|m³|m\s*2|m\s*3|kom\.?|komad|kg|t|set|kpl|pau[sš]|paus\.?|ls|h|sat|l|lit|m1|fm|jm)';
+        // "m" dozvoljen (dužina/visina); € linije se već odbacuju u lineIsNoise.
+        return '(?:m2|m3|m²|m³|m\s*2|m\s*3|kom\.?|komad|kg|t|set|kpl|pau[sš]|paus\.?|ls|h|sat|l|lit|m1|fm|jm|m(?![a-zA-Z0-9²3]))';
     }
 
     private function lineIsNoise(string $line): bool
     {
-        if (preg_match('/(?:telefon|tel\.?|fax|e-?mail|www\.|http|@|\+381|\bEUR\b|\bRSD\b|€|₤|¢)/iu', $line)) {
+        // Samo kontakt / cene — dimenzije (m x m) su VALIDAN deo reda ponude.
+        if (preg_match('/(?:telefon|tel\.?\s*:|fax|e-?mail|www\.|http|@|\+381)/iu', $line)) {
             return true;
         }
-        // Dimenzije: 125.55m X 52.7m
-        if (preg_match('/\d+(?:[.,]\d+)?\s*m\s*[x×X]\s*\d+/u', $line)) {
+        if (preg_match('/(?:€|₤|¢|\bEUR\b|\bRSD\b|\bdin\.?\b)/iu', $line)) {
             return true;
         }
-        if (preg_match('/\b(?:ukupna\s+povr[sš]ina|raster|svetla\s+visina|du[zž]in[ae]|osnovn[ae]\s+dimenz)/iu', $line)) {
-            return true;
-        }
-        if (preg_match('/^(?:ukupno|rekapitulacija|pdv|stranica|page|bez\s+pdv|sa\s+pdv|napomena|pozicija|opis|koli[cč]ina|jed\.?\s*mere|cena|iznos)\b/iu', $line)) {
-            return true;
-        }
-        // Samo novčani iznos
         if (preg_match('/^\s*[\d.,\s]+\s*(?:€|EUR|RSD|din\.?)?\s*$/iu', $line)) {
+            return true;
+        }
+        if (preg_match('/^(?:rekapitulacija|pdv|stranica|page|bez\s+pdv|sa\s+pdv|napomena|cena\s*€|iznos\s*€)\b/iu', $line)) {
             return true;
         }
 
@@ -420,54 +413,92 @@ class OdobrenaPonudaKolicinaExtractor
     }
 
     /**
+     * Dimenzija u tekstu: 125.55m X 52.7m / 37,1 m x 10,6 m
+     */
+    private function dimenzijaPattern(): string
+    {
+        return '(\d+(?:[.,]\d+)?\s*m\s*[x×X]\s*\d+(?:[.,]\d+)?\s*m)';
+    }
+
+    /**
      * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
      */
     private function parsePdfQuantityLine(string $line): ?array
     {
         $jm = $this->jmPattern();
         $num = '((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)';
-        // Šifra pozicije predmera: 1.2.3 / 01.02 / A.1 / AB-12 — ne "125.55" kao dimenzija
+        $dim = $this->dimenzijaPattern();
         $sifra = '(\d+(?:\.\d+){1,4}|[A-Za-z]\d{0,3}(?:[.\-\/]\d+){0,3})';
 
-        // A) šifra opis JM količina  (najpouzdanije)
+        // 1) [šifra] opis dimenzije JM količina
         if (preg_match(
-            '/^'.$sifra.'\s+(.+?)\s+('.$jm.')\s+'.$num.'\s*$/iu',
+            '/^(?:'.$sifra.'\s+)?(.+?)\s+'.$dim.'\s+('.$jm.')\s+'.$num.'\s*$/iu',
             $line,
             $m
         )) {
-            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[3] ?? null, $m[4] ?? null, true);
+            $opis = trim(($m[2] ?? '').' '.($m[3] ?? ''));
+            $row = $this->buildQtyRow($m[1] ?? null, $opis, $m[4] ?? null, $m[5] ?? null);
+            if ($row !== null) {
+                $row['napomena'] = 'dim: '.$this->utf8($m[3] ?? '');
+            }
+
+            return $row;
         }
 
-        // B) opis JM količina — samo ako opis liči na radove (bez dimenzija/cena)
+        // 2) [šifra] opis dimenzije količina JM
         if (preg_match(
-            '/^(.{10,}?)\s+('.$jm.')\s+'.$num.'\s*$/iu',
+            '/^(?:'.$sifra.'\s+)?(.+?)\s+'.$dim.'\s+'.$num.'\s+('.$jm.')\s*$/iu',
             $line,
             $m
         )) {
-            return $this->buildQtyRow(null, $m[1] ?? '', $m[2] ?? null, $m[3] ?? null, false);
+            $opis = trim(($m[2] ?? '').' '.($m[3] ?? ''));
+            $row = $this->buildQtyRow($m[1] ?? null, $opis, $m[5] ?? null, $m[4] ?? null);
+            if ($row !== null) {
+                $row['napomena'] = 'dim: '.$this->utf8($m[3] ?? '');
+            }
+
+            return $row;
         }
 
-        // C) šifra opis količina JM
+        // 3) samo dimenzije JM količina (opis = dimenzija)
         if (preg_match(
-            '/^'.$sifra.'\s+(.+?)\s+'.$num.'\s+('.$jm.')\s*$/iu',
+            '/^'.$dim.'\s+('.$jm.')\s+'.$num.'\s*$/iu',
             $line,
             $m
         )) {
-            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[4] ?? null, $m[3] ?? null, true);
+            return $this->buildQtyRow(null, $m[1] ?? '', $m[2] ?? null, $m[3] ?? null);
+        }
+
+        // 4) [šifra] opis JM količina
+        if (preg_match(
+            '/^(?:'.$sifra.'\s+)?(.+?)\s+('.$jm.')\s+'.$num.'\s*$/iu',
+            $line,
+            $m
+        )) {
+            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[3] ?? null, $m[4] ?? null);
+        }
+
+        // 5) [šifra] opis količina JM
+        if (preg_match(
+            '/^(?:'.$sifra.'\s+)?(.+?)\s+'.$num.'\s+('.$jm.')\s*$/iu',
+            $line,
+            $m
+        )) {
+            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[4] ?? null, $m[3] ?? null);
         }
 
         return null;
     }
 
     /**
-     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
+     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float, napomena?: ?string}|null
      */
-    private function buildQtyRow(mixed $sifra, string $opis, mixed $jm, mixed $qtyRaw, bool $hasSifra = false): ?array
+    private function buildQtyRow(mixed $sifra, string $opis, mixed $jm, mixed $qtyRaw): ?array
     {
         $opis = trim(preg_replace('/\s+/u', ' ', $opis) ?? '');
         $opis = trim($opis, " \t-–—:|");
         $opis = $this->utf8($opis);
-        if ($opis === '' || mb_strlen($opis) < 4) {
+        if ($opis === '' || mb_strlen($opis) < 2) {
             return null;
         }
 
@@ -483,51 +514,43 @@ class OdobrenaPonudaKolicinaExtractor
             return null;
         }
 
-        if (! $this->isPlausiblePredmerRow($sifra, $opis, $jedinica, $kolicina, $hasSifra)) {
+        if (! $this->isPlausibleOfferQtyRow($sifra, $opis, $jedinica, $kolicina)) {
             return null;
         }
 
+        // Ako je "šifra" zapravo deo dimenzije (125.55), spoji u opis
+        $sifraStr = $this->strOrNull($sifra);
+        if ($sifraStr !== null && preg_match('/^\d+(?:[.,]\d+)?$/u', $sifraStr) && ! preg_match('/\d+\.\d+\.\d+/', $sifraStr)) {
+            $opis = trim($sifraStr.' '.$opis);
+            $sifraStr = null;
+        }
+
         return [
-            'sifra' => ($s = $this->strOrNull($sifra)) !== null ? mb_substr($s, 0, 100) : null,
+            'sifra' => $sifraStr !== null ? mb_substr($sifraStr, 0, 100) : null,
             'opis' => mb_substr($opis, 0, 1000),
             'jedinica' => mb_substr($jedinica, 0, 50),
             'kolicina' => $kolicina,
         ];
     }
 
-    private function isPlausiblePredmerRow(mixed $sifra, string $opis, string $jedinica, float $kolicina, bool $hasSifra): bool
+    private function isPlausibleOfferQtyRow(mixed $sifra, string $opis, string $jedinica, float $kolicina): bool
     {
         $combined = mb_strtolower($opis.' '.((string) $sifra));
 
-        if (preg_match('/(?:telefon|tel\.?|€|eur|rsd|din\.?|₤|¢|\+381|www\.|@)/iu', $combined)) {
+        if (preg_match('/(?:telefon|tel\.?\s*:|€|eur|rsd|\+381|www\.|@)/iu', $combined)) {
             return false;
         }
-        if (preg_match('/\d+(?:[.,]\d+)?\s*m\s*[x×X]\s*\d+/u', $combined)) {
-            return false;
-        }
-        if (preg_match('/\b(?:ukupn[ao]|suma|rekapitulacija|pdv|povr[sš]ina\s+objekta|raster|svetla\s+visina|du[zž]in)/iu', $combined)) {
-            return false;
-        }
-        // Opis mora imati slova (ne samo brojeve/simbole)
-        if (! preg_match('/[a-zA-ZčćžšđČĆŽŠĐ]{3,}/u', $opis)) {
-            return false;
-        }
-        // Cena kao "opis"
         if (preg_match('/^\s*[\d.,]+\s*(?:€|eur)?\s*$/iu', $opis)) {
             return false;
         }
-        // Bez šifre traži tipične reči radova ili duži opis
-        if (! $hasSifra) {
-            $looksLikeWork = (bool) preg_match(
-                '/\b(?:radov|monta[zž]|beton|armir|instal|kabl|cevov|izolac|malter|farba|fasad|krov|temelj|iskop|asfalt|čelik|celik|lim|prozor|vrata|podn|zidar|tesar|molersk|hidro|elektro|ma[sš]insk)/iu',
-                $opis
-            );
-            if (! $looksLikeWork && mb_strlen($opis) < 18) {
-                return false;
-            }
+        // JM mora biti stvarna jedinica mere
+        if (! preg_match('/^(?:m2|m3|kom|komad|kg|t|set|kpl|paus|pauš|ls|h|sat|l|lit|m1|fm|jm|m)$/iu', $jedinica)) {
+            return false;
         }
-        // Goli "m" više nije u JM listi; m2/m3/kom OK
-        if (! preg_match('/^(?:m2|m3|kom|komad|kg|t|set|kpl|paus|pauš|ls|h|sat|l|lit|m1|fm|jm)$/iu', $jedinica)) {
+        // Opis: slova ILI dimenzija (broj m x broj m)
+        $hasLetters = (bool) preg_match('/[a-zA-ZčćžšđČĆŽŠĐ]{2,}/u', $opis);
+        $hasDim = (bool) preg_match('/\d+(?:[.,]\d+)?\s*m\s*[x×X]\s*\d+/u', $opis);
+        if (! $hasLetters && ! $hasDim) {
             return false;
         }
 
@@ -541,22 +564,20 @@ class OdobrenaPonudaKolicinaExtractor
     {
         $chunk = $this->pickDenseQuantityChunk($text, 16000);
         $prompt = <<<'PROMPT'
-Iz teksta ODOBRENE PONUDE / predmera izvuci SAMO stavke radova (pozicije predmera) sa količinama.
+Iz teksta ODOBRENE PONUDE izvuci stavke. Format redova ČESTO NEMA header, već:
+opis + dimenzije (npr. 125.55m X 52.7m) + jedinica mere (m2/m3/kom…) + količina.
 Vrati ISKLJUČIVO JSON:
-{"stavke":[{"sifra":"1.2.1","opis":"Betoniranje ploče","jedinica":"m2","kolicina":125.5}]}
-STROGO ISKLJUČI:
-- telefone, adrese, kontakte
-- dimenzije objekta (npr. 125m x 52m, raster, svetla visina, ukupna površina)
-- cene u EUR/RSD (€), jedinične cene, ukupne cene
-- rekapitulaciju / PDV / UKUPNO
-- naslove bez količine
-Uključi samo redove tipa: šifra pozicije + opis radova + JM (m2/m3/kom/kg…) + količina.
-kolicina: broj sa decimalnom TAČKOM, bez hiljadnih separatora ("1.250,50" → 1250.5).
-Ako nema pravih stavki: {"stavke":[]}
+{"stavke":[{"sifra":null,"opis":"Ukupna površina objekta 125.55m X 52.7m","jedinica":"m2","kolicina":6620}]}
+Pravila:
+- dimenzije (m x m) SPADAJU u opis — to NIJE šum
+- kolicina: broj sa decimalnom TAČKOM ("6.620" ili "6.620,00" → 6620)
+- jedinica: m2, m3, kom, kg, m, …
+STROGO ISKLJUČI: telefone, €/EUR cene, PDV, rekapitulaciju cena
+Ako nema stavki: {"stavke":[]}
 PROMPT;
 
         $raw = $this->ollama->chat([
-            ['role' => 'system', 'content' => 'Ti si strogi parser predmera. Odgovaraj samo JSON-om. Nikad ne vraćaj cene ni dimenzije objekta.'],
+            ['role' => 'system', 'content' => 'Ti si parser ponuda sa opisom, dimenzijama, JM i količinom. Odgovaraj samo JSON-om. Ne mešaj cene (€) sa količinama.'],
             ['role' => 'user', 'content' => $prompt."\n\nTEKST:\n".$chunk],
         ], null, null, [
             'format' => 'json',
@@ -632,19 +653,24 @@ PROMPT;
     }
 
     /**
-     * @param  list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>  $rows
-     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
+     * @param  list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float, napomena?: ?string}>  $rows
+     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float, napomena?: ?string}>
      */
     private function sanitizeRows(array $rows): array
     {
         $out = [];
         foreach ($rows as $row) {
-            $out[] = [
+            $item = [
                 'sifra' => $this->strOrNull($row['sifra'] ?? null),
                 'opis' => $this->strOrNull($row['opis'] ?? null),
                 'jedinica' => $this->strOrNull($row['jedinica'] ?? null),
                 'kolicina' => (float) ($row['kolicina'] ?? 0),
             ];
+            $nap = $this->strOrNull($row['napomena'] ?? null);
+            if ($nap !== null) {
+                $item['napomena'] = $nap;
+            }
+            $out[] = $item;
         }
 
         return $out;
