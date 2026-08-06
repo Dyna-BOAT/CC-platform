@@ -85,13 +85,15 @@ class UgovorInvestitorRekapitulacijaExtractor
         }
 
         $section = $this->sliceRekapitulacijaSection($text);
-        $stavke = $this->parseHeuristically($section !== '' ? $section : $text);
+        // Heuristika SAMO nad rekapitulacijom (nikad ceo ugovor — pravi šum).
+        $parseTarget = $section !== '' ? $section : $this->sliceLikelyEndTable($text);
+        $stavke = $this->parseHeuristically($parseTarget);
         $method = 'heuristic';
 
         if (count($stavke) < 2) {
             try {
-                $aiRows = $this->parseWithOllama($section !== '' ? $section : mb_substr($text, 0, 12000));
-                if (count($aiRows) >= count($stavke)) {
+                $aiRows = $this->parseWithOllama($parseTarget !== '' ? $parseTarget : mb_substr($text, -8000));
+                if (count($aiRows) >= max(2, count($stavke))) {
                     $stavke = $aiRows;
                     $method = 'ollama';
                 }
@@ -213,32 +215,61 @@ class UgovorInvestitorRekapitulacijaExtractor
     private function sliceRekapitulacijaSection(string $text): string
     {
         $normalized = str_replace(["\r\n", "\r"], "\n", $text);
-        if (! preg_match(
-            '/(?:zavr[sš]na\s+rekapitulacija|rekapitulacija(?:\s+radova)?|rekapitulacija\s+ugovora)\b/iu',
-            $normalized,
-            $m,
-            PREG_OFFSET_CAPTURE
-        )) {
+
+        // Preferiraj "završna rekapitulacija", pa generički naslov.
+        $matched = null;
+        foreach ([
+            '/zavr[sš]na\s+rekapitulacija\b/iu',
+            '/rekapitulacija\s+(?:radova|ugovora|ponude)\b/iu',
+            '/\brekapitulacija\b/iu',
+        ] as $pattern) {
+            if (preg_match($pattern, $normalized, $m, PREG_OFFSET_CAPTURE)) {
+                $matched = $m;
+                break;
+            }
+        }
+        if ($matched === null) {
             return '';
         }
 
-        $start = $m[0][1];
+        $start = $matched[0][1];
         $tail = mb_substr($normalized, $this->byteOffsetToCharOffset($normalized, $start));
 
-        // Ograniči na razuman deo posle naslova (do sledećeg velikog odeljka ili kraja)
+        // Seći na UKUPNO / sledeći član / potpise — čim se pojavi.
         if (preg_match(
-            '/\n\s*(?:[ČĆCc]lan\s+\d+|OPŠTE\s+ODREDBE|ZAVR[ŠS]NE\s+ODREDBE|POTPISI|PRIMOPREDAJA|GARANTNI\s+ROK)\b/u',
+            '/\n\s*(?:'
+            . 'ukupno(?:\s+za\s+ponudu|\s+bez\s+pdv|\s+sa\s+pdv)?|'
+            . 'sve\s*ukupno|sveukupno|ukupna\s+vrednost|'
+            . '[ČĆCc]lan\s+\d+|'
+            . 'OPŠTE\s+ODREDBE|ZAVR[ŠS]NE\s+ODREDBE|POTPISI|PRIMOPREDAJA|GARANTNI\s+ROK|'
+            . 'U\s+BEOGRADU|Sastavni\s+deo'
+            . ')\b/iu',
             $tail,
             $endMatch,
             PREG_OFFSET_CAPTURE
         )) {
             $end = $this->byteOffsetToCharOffset($tail, $endMatch[0][1]);
-            if ($end > 80) {
+            if ($end > 40) {
                 $tail = mb_substr($tail, 0, $end);
             }
         }
 
-        return trim(mb_substr($tail, 0, 8000));
+        // Rekapitulacija je kratka tabela — ne vuči hiljade znakova ugovora.
+        return trim(mb_substr($tail, 0, 3500));
+    }
+
+    /**
+     * Ako nema naslova "rekapitulacija", uzmi samo kraj dokumenta (gde tabela obično jeste).
+     */
+    private function sliceLikelyEndTable(string $text): string
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $text);
+        $len = mb_strlen($normalized);
+        if ($len <= 2500) {
+            return trim($normalized);
+        }
+
+        return trim(mb_substr($normalized, -2500));
     }
 
     private function byteOffsetToCharOffset(string $text, int $byteOffset): int
@@ -256,6 +287,10 @@ class UgovorInvestitorRekapitulacijaExtractor
      */
     private function parseHeuristically(string $text): array
     {
+        if (trim($text) === '') {
+            return [];
+        }
+
         $rawLines = preg_split('/\n+/u', $text) ?: [];
         $lines = [];
         foreach ($rawLines as $line) {
@@ -275,6 +310,7 @@ class UgovorInvestitorRekapitulacijaExtractor
                 $next !== null
                 && ! $this->lineLooksLikeAmountOnly($line)
                 && $this->lineLooksLikeAmountOnly($next)
+                && $this->looksLikeDisciplineLabel($line)
                 && ! preg_match('/\d{1,3}(?:[.\s]\d{3})+(?:[,.]\d{1,2})?|\d+[,.]\d{2}\b/u', $line)
             ) {
                 $merged[] = trim($line.' '.$next);
@@ -292,7 +328,11 @@ class UgovorInvestitorRekapitulacijaExtractor
             if (preg_match('/^(?:ukupno|sve\s*ukupno|ukupna\s+vrednost|sveukupno)\b/iu', $line)) {
                 break;
             }
-            if (preg_match('/^(?:pdv|bez\s+pdv|sa\s+pdv|valuta|napomena|rbr|rb\.?|opis|vrednost|iznos)\b/iu', $line)) {
+            if (preg_match('/^(?:pdv|bez\s+pdv|sa\s+pdv|valuta|napomena|rbr|rb\.?|opis|vrednost|iznos|red\.?\s*br)\b/iu', $line)) {
+                continue;
+            }
+            // Preskoči dugačke rečenice iz tela ugovora.
+            if (mb_strlen($line) > 140 || str_word_count($line) > 14) {
                 continue;
             }
 
@@ -300,7 +340,15 @@ class UgovorInvestitorRekapitulacijaExtractor
             if ($parsed === null) {
                 continue;
             }
+            if (! $this->isPlausibleRekapRow($parsed, $line)) {
+                continue;
+            }
             $rows[] = $parsed;
+
+            // Završna rekapitulacija retko ima > 20 disciplina.
+            if (count($rows) >= 20) {
+                break;
+            }
         }
 
         return $this->uniqueByNaziv($rows);
@@ -308,7 +356,7 @@ class UgovorInvestitorRekapitulacijaExtractor
 
     private function normalizeOcrLine(string $line): string
     {
-        $line = str_replace(["\xc2\xa0", "\xe2\x80\xaf", "\xe2\x80\x89"], ' ', $line); // nbsp / thin spaces
+        $line = str_replace(["\xc2\xa0", "\xe2\x80\xaf", "\xe2\x80\x89"], ' ', $line);
         $line = preg_replace('/[ \t]+/u', ' ', $line) ?? $line;
 
         return trim($line);
@@ -323,6 +371,52 @@ class UgovorInvestitorRekapitulacijaExtractor
             '/^[\(+-]?\s*(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,2})?\s*[\)]?\s*%?\s*$/u',
             $s
         );
+    }
+
+    private function looksLikeDisciplineLabel(string $line): bool
+    {
+        $s = trim($line);
+        if ($s === '' || mb_strlen($s) < 3) {
+            return false;
+        }
+        if (preg_match('/^(?:[IVXLCDM]{1,8}|[0-9]{1,2})[\.\)\:]?\s+\S+/iu', $s)) {
+            return true;
+        }
+        if (preg_match('/\b(?:radovi|instalacije|konstrukcij|arhitekton|elektro|ma[sš]insk|hidro|geodet|priprem|zavr[sš]n)\w*/iu', $s)) {
+            return true;
+        }
+        // Kratka oznaka discipline (bez dugačkog teksta ugovora)
+        return mb_strlen($s) <= 60 && str_word_count($s) <= 6;
+    }
+
+    /**
+     * @param  array{naziv: string, iznos: ?float, procenat: ?float}  $row
+     */
+    private function isPlausibleRekapRow(array $row, string $line): bool
+    {
+        $naziv = $row['naziv'];
+        if (! $this->looksLikeDisciplineLabel($naziv) && ! $this->looksLikeDisciplineLabel($line)) {
+            return false;
+        }
+        // Mora postojati smislen iznos ili % (ne prazan red).
+        $iznos = $row['iznos'];
+        $proc = $row['procenat'];
+        if ($iznos === null && $proc === null) {
+            return false;
+        }
+        // Iznos stavke ugovora: bar hiljada, ili format sa hiljadnim separatorom u redu.
+        if ($iznos !== null) {
+            $hasThousandFmt = (bool) preg_match('/\d{1,3}(?:[.\s]\d{3})+(?:[,.]\d{1,2})?/', $line);
+            if ($iznos < 1000 && ! $hasThousandFmt && $proc === null) {
+                return false;
+            }
+        }
+        // Naziv ne sme biti čist broj / datum.
+        if (preg_match('/^\d+([.,]\d+)?$/', $naziv)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -350,7 +444,6 @@ class UgovorInvestitorRekapitulacijaExtractor
         }
 
         // Rimski / broj + naziv + iznos (+ valuta) (+ opcioni %)
-        // npr. "I ARHITEKTONSKI RADOVI 1.234.567,89" / "Elektro 1 234 567,89 EUR (12,5%)"
         if (preg_match(
             '/^(?:([IVXLCDM]{1,8}|[0-9]{1,2})[\.\)\:]?\s+)?(.+?)\s+((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,2})?)\s*(?:€|EUR|RSD|din\.?)?\s*(?:\(?\s*((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,2})?)\s*%\s*\)?)?$/iu',
             $line,
@@ -372,7 +465,6 @@ class UgovorInvestitorRekapitulacijaExtractor
                 $iznos = null;
             }
 
-            // Mali "iznos" bez hiljada verovatno nije cena ugovora — traži bolji token.
             if ($iznos !== null && $iznos < 1000 && ! str_contains($line, '%')) {
                 $better = $this->extractBestAmountToken($line);
                 if ($better !== null && $better > $iznos) {
@@ -387,35 +479,8 @@ class UgovorInvestitorRekapitulacijaExtractor
             ];
         }
 
-        // Fallback: naziv + bilo koji novčani token negde u redu (OCR šum oko broja)
-        $amount = $this->extractBestAmountToken($line);
-        if ($amount === null) {
-            return null;
-        }
-        $nazivPart = preg_replace(
-            '/(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,2})?\s*(?:€|EUR|RSD|din\.?)?\s*(?:\(?\s*\d+(?:[,.]\d{1,2})?\s*%\s*\)?)?\s*$/iu',
-            '',
-            $line
-        ) ?? $line;
-        $nazivPart = preg_replace('/^(?:[IVXLCDM]{1,8}|[0-9]{1,2})[\.\)\:]?\s+/iu', '', trim($nazivPart)) ?? '';
-        $naziv = $this->cleanNaziv($nazivPart);
-        if ($naziv === null) {
-            return null;
-        }
-
-        $procenat = null;
-        if (preg_match('/(\d+(?:[,.]\d{1,2})?)\s*%/u', $line, $pm)) {
-            $procenat = $this->parseAmount($pm[1]);
-            if ($procenat !== null && $procenat > 100) {
-                $procenat = null;
-            }
-        }
-
-        return [
-            'naziv' => $naziv,
-            'iznos' => $amount,
-            'procenat' => $procenat,
-        ];
+        // Bez agresivnog fallback-a na bilo koji red sa brojem (to je pravilo šum).
+        return null;
     }
 
     private function cleanNaziv(string $naziv): ?string
@@ -425,7 +490,7 @@ class UgovorInvestitorRekapitulacijaExtractor
         if ($naziv === '' || mb_strlen($naziv) < 2) {
             return null;
         }
-        if (preg_match('/^(?:ukupno|pdv|bez|sa|iznos|vrednost|opis)\b/iu', $naziv)) {
+        if (preg_match('/^(?:ukupno|pdv|bez|sa|iznos|vrednost|opis|stranica|page)\b/iu', $naziv)) {
             return null;
         }
 
@@ -534,7 +599,8 @@ Iz teksta ugovora o izvođenju radova izvuci tabelu ZAVRŠNE REKAPITULACIJE (dis
 Vrati ISKLJUČIVO JSON objekat oblika:
 {"stavke":[{"naziv":"ARHITEKTONSKI RADOVI","iznos":1234567.89,"procenat":null}]}
 Pravila:
-- samo stavke rekapitulacije, ne članove ugovora
+- samo stavke ZAVRŠNE rekapitulacije (discipline / vrste radova), NE članove ugovora, NE predmer pozicije, NE napomene
+- maksimalno ~15–20 redova discipline
 - IZNOS: broj u JSON-u sa decimalnom TAČKOM, BEZ hiljadnih separatora
   primer: tekst "1.234.567,89" ili "1 234 567,89" → 1234567.89
   primer: tekst "1.234.567" → 1234567
