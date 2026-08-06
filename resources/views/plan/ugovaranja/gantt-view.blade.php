@@ -7,12 +7,13 @@
             <h2 style="color: #333;" class="mb-0">Praćenje ugovaranja — Gantt — {{ $project->name }}</h2>
             <div class="d-flex gap-2 flex-wrap">
                 @php
+                    $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
                     $ganttRekapStavke = collect($ugovor?->rekapitulacijaStavke ?? []);
                     $ganttRekapPdfId = $ugovor?->ugovor_dokument_google_file_id ?? null;
                     $ganttRekapValuta = $ugovor?->valutaKod() ?? 'RSD';
                     $ganttHasRekap = $ganttRekapStavke->isNotEmpty();
                 @endphp
-                @if($ugovor)
+                @if($canSeeMoney && $ugovor)
                     <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ganttRekapitulacijaModal">
                         <i class="bi bi-table"></i> Završna rekapitulacija
                     </button>
@@ -24,7 +25,6 @@
         </div>
 
         @php
-            $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
             $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole([
                 'admin',
                 'superadmin',
@@ -325,7 +325,8 @@
                         </div>
                     </div>
 
-                    <!-- Završna rekapitulacija iz ugovora investitora -->
+                    @if($canSeeMoney)
+                    <!-- Završna rekapitulacija iz ugovora investitora (samo finansije) -->
                     <div class="modal fade" id="ganttRekapitulacijaModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                             <div class="modal-content">
@@ -404,6 +405,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
 
                     <!-- Ulazne situacije + GK količine za ugovor -->
                     <div class="modal fade" id="ganttUgovorSituacijeModal" tabindex="-1" aria-hidden="true">
@@ -2094,18 +2096,6 @@
 <script>
     // Inicijalizuj tooltips
     document.addEventListener('DOMContentLoaded', function() {
-        @if(!empty($ganttHasRekap) && !empty($ugovor))
-        try {
-            const rekapKey = 'gantt-rekap-popup-{{ $project->id }}-{{ $ugovor->id }}';
-            if (!sessionStorage.getItem(rekapKey)) {
-                const rekapModalEl = document.getElementById('ganttRekapitulacijaModal');
-                if (rekapModalEl && typeof bootstrap !== 'undefined') {
-                    sessionStorage.setItem(rekapKey, '1');
-                    new bootstrap.Modal(rekapModalEl).show();
-                }
-            }
-        } catch (e) {}
-        @endif
         var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
         var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl);
