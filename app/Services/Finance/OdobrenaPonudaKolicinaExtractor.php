@@ -198,6 +198,7 @@ class OdobrenaPonudaKolicinaExtractor
     private function fromPdf(string $path): array
     {
         $text = $this->resolvePdfText($path);
+        $chars = mb_strlen($text);
         if ($text === '') {
             throw new \RuntimeException(
                 $this->ocr->enabled()
@@ -206,47 +207,57 @@ class OdobrenaPonudaKolicinaExtractor
             );
         }
 
+        Log::info('Odobrena ponuda PDF tekst spreman', ['chars' => $chars]);
+
         $heuristic = $this->parsePdfHeuristically($text);
-        if (count($heuristic) >= 3) {
-            return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
+        if (count($heuristic) >= 1) {
+            // Dovoljno za uvoz; Ollama kao pojačanje samo ako je heuristika slaba.
+            if (count($heuristic) >= 5) {
+                return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
+            }
         }
 
+        $ollamaError = null;
         try {
             $ai = $this->parsePdfWithOllama($text);
-            if (count($ai) >= max(1, count($heuristic))) {
+            if (count($ai) > count($heuristic)) {
+                return ['rows' => $ai, 'method' => 'pdf-ollama'];
+            }
+            if ($ai !== [] && $heuristic === []) {
                 return ['rows' => $ai, 'method' => 'pdf-ollama'];
             }
         } catch (\Throwable $e) {
-            Log::warning('Odobrena ponuda PDF Ollama parse failed', ['error' => $e->getMessage()]);
-            if ($heuristic === []) {
-                throw new \RuntimeException(
-                    'Nije moguće izvući količine iz PDF ponude. '
-                    .'Heuristika prazna, AI: '.$e->getMessage()
-                );
-            }
+            $ollamaError = $e->getMessage();
+            Log::warning('Odobrena ponuda PDF Ollama parse failed', ['error' => $ollamaError]);
         }
 
-        if ($heuristic === []) {
-            throw new \RuntimeException('U PDF ponudi nisu pronađene stavke sa količinama. Proveri da li je predmer / specifikacija.');
+        if ($heuristic !== []) {
+            return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
         }
 
-        return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
+        $preview = mb_substr(preg_replace('/\s+/u', ' ', $text) ?? '', 0, 180);
+        $hint = $ollamaError
+            ? ' AI (Ollama): '.$ollamaError
+            : ' AI nije vratio stavke (proveri OLLAMA_BASE_URL).';
+
+        throw new \RuntimeException(
+            'U PDF ponudi nisu pronađene stavke sa količinama (tekst '.$chars.' znakova). '
+            .'Očekujem redove tipa: šifra · opis · JM · količina.'
+            .$hint
+            .' Uvodak teksta: '.$preview
+        );
     }
 
     private function resolvePdfText(string $path): string
     {
         $native = '';
         try {
-            $native = $this->pdf->extractNativeOnly($path);
+            $native = trim($this->pdf->extractNativeOnly($path));
         } catch (\Throwable $e) {
             Log::warning('Odobrena ponuda: native PDF extract failed', ['error' => $e->getMessage()]);
         }
 
-        $minChars = (int) config('ai.paddleocr.min_chars', 80);
-        if (mb_strlen($native) >= max(500, $minChars * 4)) {
-            return $native;
-        }
-
+        // Za ponude/predmere često je sken — OCR uvek kad je uključen (native često samo naslovnica).
         if (! $this->ocr->enabled()) {
             if ($native !== '') {
                 return $native;
@@ -256,11 +267,12 @@ class OdobrenaPonudaKolicinaExtractor
 
         try {
             $ocr = $this->ocr->ocrFile($path, basename($path), [
-                'max_pages' => min(40, (int) config('ai.paddleocr.max_pages', 40)),
+                'max_pages' => min(60, max(40, (int) config('ai.paddleocr.max_pages', 40))),
                 'from_end' => false,
-                'dpi' => (int) config('ai.paddleocr.dpi', 150),
+                'dpi' => max(150, (int) config('ai.paddleocr.dpi', 150)),
             ]);
             $ocrText = trim((string) ($ocr['text'] ?? ''));
+
             if ($ocrText === '') {
                 if ($native !== '') {
                     return $native;
@@ -268,11 +280,16 @@ class OdobrenaPonudaKolicinaExtractor
                 throw PaddleOcrException::emptyResult();
             }
 
-            return $native !== '' && ! str_contains($ocrText, $native)
-                ? trim($native."\n\n".$ocrText)
-                : $ocrText;
+            // Spoji: OCR je primarni; native doda ako unosi nešto novo.
+            if ($native !== '' && mb_strlen($native) > 80 && ! str_contains($ocrText, mb_substr($native, 0, 80))) {
+                return trim($ocrText."\n\n".$native);
+            }
+
+            return $ocrText;
         } catch (PaddleOcrException $e) {
             if ($native !== '') {
+                Log::warning('Odobrena ponuda OCR fail, native fallback', ['error' => $e->getMessage()]);
+
                 return $native;
             }
             throw $e;
@@ -284,44 +301,52 @@ class OdobrenaPonudaKolicinaExtractor
      */
     private function parsePdfHeuristically(string $text): array
     {
-        $lines = preg_split('/\n+/u', str_replace(["\r\n", "\r"], "\n", $text)) ?: [];
-        $out = [];
-        $jmList = 'm2|m3|m²|m³|kom|kom\.|kg|t|m|jm|set|pauš|paus|ls|h|sat';
-
-        foreach ($lines as $line) {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $text);
+        $rawLines = preg_split('/\n+/u', $normalized) ?: [];
+        $lines = [];
+        foreach ($rawLines as $line) {
             $line = trim(preg_replace('/[ \t]+/u', ' ', $line) ?? '');
-            if ($line === '' || mb_strlen($line) < 5 || mb_strlen($line) > 220) {
+            $line = str_replace(["\xc2\xa0", "\xe2\x80\xaf"], ' ', $line);
+            $line = trim(preg_replace('/[ \t]+/u', ' ', $line) ?? '');
+            if ($line !== '') {
+                $lines[] = $line;
+            }
+        }
+
+        // Spoji prelomljen opis: linija bez broja + sledeća koja liči na "JM količina"
+        $merged = [];
+        for ($i = 0, $n = count($lines); $i < $n; $i++) {
+            $line = $lines[$i];
+            $next = $lines[$i + 1] ?? null;
+            if (
+                $next !== null
+                && ! $this->lineHasQuantityTail($line)
+                && $this->lineLooksLikeJmQty($next)
+                && mb_strlen($line) >= 3
+                && mb_strlen($line) <= 160
+            ) {
+                $merged[] = trim($line.' '.$next);
+                $i++;
                 continue;
             }
-            if (preg_match('/^(?:ukupno|rekapitulacija|pdv|stranica|page)\b/iu', $line)) {
+            $merged[] = $line;
+        }
+
+        $out = [];
+        foreach ($merged as $line) {
+            if (mb_strlen($line) < 4 || mb_strlen($line) > 280) {
+                continue;
+            }
+            if (preg_match('/^(?:ukupno|rekapitulacija|pdv|stranica|page|bez\s+pdv|sa\s+pdv|napomena|pozicija|opis|koli[cč]ina|jed\.?\s*mere)\b/iu', $line)) {
                 continue;
             }
 
-            // npr. "1.2.3 Opis radova m2 125,50" ili "A.01 Opis kom 10"
-            if (! preg_match(
-                '/^(?:([A-Za-z0-9][\w.\-\/]{0,24})\s+)?(.+?)\s+('.$jmList.')\s+((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)\s*$/iu',
-                $line,
-                $m
-            )) {
+            $parsed = $this->parsePdfQuantityLine($line);
+            if ($parsed === null) {
                 continue;
             }
-
-            $kolicina = $this->parseQuantity($m[4] ?? null);
-            if ($kolicina === null || $kolicina <= 0) {
-                continue;
-            }
-            $opis = trim((string) ($m[2] ?? ''));
-            if ($opis === '' || mb_strlen($opis) < 2) {
-                continue;
-            }
-
-            $out[] = [
-                'sifra' => $this->strOrNull($m[1] ?? null),
-                'opis' => mb_substr($opis, 0, 1000),
-                'jedinica' => $this->strOrNull($m[3] ?? null),
-                'kolicina' => $kolicina,
-            ];
-            if (count($out) >= 500) {
+            $out[] = $parsed;
+            if (count($out) >= 800) {
                 break;
             }
         }
@@ -329,21 +354,128 @@ class OdobrenaPonudaKolicinaExtractor
         return $this->uniqueRows($out);
     }
 
+    private function jmPattern(): string
+    {
+        return '(?:m2|m3|m²|m³|m\s*2|m\s*3|kom\.?|kg|t|m(?![a-zčćžšđ])|jm|set|kpl|pau[sš]|paus\.?|ls|h|sat|l|lit|m1|fm|komad)';
+    }
+
+    private function lineLooksLikeJmQty(string $line): bool
+    {
+        $jm = $this->jmPattern();
+
+        return (bool) preg_match(
+            '/^'.$jm.'\s+((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)\s*$/iu',
+            trim($line)
+        ) || (bool) preg_match(
+            '/^((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)\s+'.$jm.'\s*$/iu',
+            trim($line)
+        );
+    }
+
+    private function lineHasQuantityTail(string $line): bool
+    {
+        $jm = $this->jmPattern();
+
+        return (bool) preg_match(
+            '/(?:'.$jm.'\s+)?((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)\s*$/iu',
+            $line
+        );
+    }
+
+    /**
+     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
+     */
+    private function parsePdfQuantityLine(string $line): ?array
+    {
+        $jm = $this->jmPattern();
+        $num = '((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)';
+
+        // A) šifra? opis JM količina
+        if (preg_match(
+            '/^(?:([A-Za-z0-9][\w.\-\/]{0,30})\s+)?(.+?)\s+('.$jm.')\s+'.$num.'\s*$/iu',
+            $line,
+            $m
+        )) {
+            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[3] ?? null, $m[4] ?? null);
+        }
+
+        // B) šifra? opis količina JM
+        if (preg_match(
+            '/^(?:([A-Za-z0-9][\w.\-\/]{0,30})\s+)?(.+?)\s+'.$num.'\s+('.$jm.')\s*$/iu',
+            $line,
+            $m
+        )) {
+            return $this->buildQtyRow($m[1] ?? null, $m[2] ?? '', $m[4] ?? null, $m[3] ?? null);
+        }
+
+        // C) OCR tabela: "1.2.3 Opis .... 125,50" (JM nedostaje) — količina na kraju, opis nije čist broj
+        if (preg_match(
+            '/^(?:([A-Za-z0-9][\w.\-\/]{0,30})\s+)?(.{8,}?)\s+'.$num.'\s*$/u',
+            $line,
+            $m
+        )) {
+            $opis = trim((string) ($m[2] ?? ''));
+            // Mora da liči na opis radova, ne na cenu/jediničnu tarifu samu
+            if (
+                preg_match('/[a-zA-ZčćžšđČĆŽŠĐ]/u', $opis)
+                && ! preg_match('/^(?:eur|rsd|din|cena|iznos)\b/iu', $opis)
+                && ! preg_match('/\b'.$jm.'\b/iu', $opis) // već pokriveno A/B
+            ) {
+                $qty = $this->parseQuantity($m[3] ?? null);
+                // Izbaci godine / brojeve stranica / male indekse
+                if ($qty !== null && $qty >= 0.001 && $qty <= 5_000_000 && ! preg_match('/^\d{4}$/', (string) ($m[3] ?? ''))) {
+                    // Ako je "količina" zapravo cena (veliki broj bez JM) — i dalje uvozimo; korisnik proverava.
+                    return $this->buildQtyRow($m[1] ?? null, $opis, null, $m[3] ?? null);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
+     */
+    private function buildQtyRow(mixed $sifra, string $opis, mixed $jm, mixed $qtyRaw): ?array
+    {
+        $opis = trim(preg_replace('/\s+/u', ' ', $opis) ?? '');
+        $opis = trim($opis, " \t-–—:|");
+        if ($opis === '' || mb_strlen($opis) < 2) {
+            return null;
+        }
+        if (preg_match('/^(?:ukupno|suma|rekapitulacija|pdv)\b/iu', $opis)) {
+            return null;
+        }
+        $kolicina = $this->parseQuantity($qtyRaw);
+        if ($kolicina === null || $kolicina <= 0) {
+            return null;
+        }
+
+        return [
+            'sifra' => ($s = $this->strOrNull($sifra)) !== null ? mb_substr($s, 0, 100) : null,
+            'opis' => mb_substr($opis, 0, 1000),
+            'jedinica' => ($j = $this->strOrNull($jm)) !== null ? mb_substr($j, 0, 50) : null,
+            'kolicina' => $kolicina,
+        ];
+    }
+
     /**
      * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
      */
     private function parsePdfWithOllama(string $text): array
     {
-        $chunk = mb_substr($text, 0, 14000);
+        // Uzmi najgušći deo sa brojevima (sredina/kraj predmera), ne samo početak.
+        $chunk = $this->pickDenseQuantityChunk($text, 16000);
         $prompt = <<<'PROMPT'
-Iz teksta ODOBRENE PONUDE / predmera izvuci stavke sa količinama.
+Iz teksta ODOBRENE PONUDE / predmera / specifikacije izvuci stavke sa količinama.
 Vrati ISKLJUČIVO JSON:
 {"stavke":[{"sifra":"1.2.1","opis":"Betoniranje ploče","jedinica":"m2","kolicina":125.5}]}
 Pravila:
 - samo pozicije radova sa količinom > 0
 - kolicina kao broj (decimalna TAČKA, bez hiljadnih separatora): "1.250,50" → 1250.5
-- jedinica: m2, m3, kom, kg, m, ...
-- NE uključuj UKUPNO / PDV / rekapitulaciju cena bez količine
+- jedinica: m2, m3, kom, kg, m, ... (null ako OCR nije pročitao)
+- NE uključuj UKUPNO / PDV / samo cene bez količine
+- izvuci što više stavki (do 200)
 - ako nema stavki: {"stavke":[]}
 PROMPT;
 
@@ -353,8 +485,8 @@ PROMPT;
         ], null, null, [
             'format' => 'json',
             'temperature' => 0.1,
-            'num_predict' => 2500,
-            'max_context_chars' => 16000,
+            'num_predict' => 4000,
+            'max_context_chars' => 18000,
         ]);
 
         $json = json_decode($raw, true);
@@ -387,6 +519,30 @@ PROMPT;
         }
 
         return $this->uniqueRows($out);
+    }
+
+    private function pickDenseQuantityChunk(string $text, int $maxChars): string
+    {
+        $len = mb_strlen($text);
+        if ($len <= $maxChars) {
+            return $text;
+        }
+
+        // Izaberi prozor sa najviše brojeva (predmer tabela).
+        $window = $maxChars;
+        $step = (int) max(500, floor($window / 4));
+        $bestStart = 0;
+        $bestScore = -1;
+        for ($start = 0; $start + (int) ($window * 0.5) < $len; $start += $step) {
+            $slice = mb_substr($text, $start, $window);
+            $score = preg_match_all('/\d+([.,]\d+)?/u', $slice) ?: 0;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestStart = $start;
+            }
+        }
+
+        return mb_substr($text, $bestStart, $window);
     }
 
     private function strOrNull(mixed $v): ?string
