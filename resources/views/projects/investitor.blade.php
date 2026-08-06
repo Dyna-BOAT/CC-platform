@@ -512,6 +512,13 @@
             });
         }
 
+        function formatRekapIznos(v) {
+            if (v == null || v === '') return '';
+            const n = Number(v);
+            if (!Number.isFinite(n)) return String(v);
+            return n.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
         function addRow(naziv, iznos, procenat) {
             const i = rekapIndex++;
             const tr = document.createElement('tr');
@@ -607,7 +614,7 @@
                 stavke.forEach(function (s) {
                     addRow(
                         s.naziv || '',
-                        s.iznos != null && s.iznos !== '' ? String(s.iznos).replace('.', ',') : '',
+                        formatRekapIznos(s.iznos),
                         s.procenat != null && s.procenat !== '' ? String(s.procenat) : ''
                     );
                 });
