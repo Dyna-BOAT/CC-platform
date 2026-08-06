@@ -48,6 +48,7 @@
             window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
             window.__ganttGkKolicinaByUgovorId = @json($canSeeMoney ? ($ganttGkKolicinaByUgovorId ?? []) : []);
             window.__ganttGkStoreUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project));
+            window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project));
             window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
         </script>
 
@@ -467,8 +468,16 @@
                                     </div>
 
                                     <hr>
-                                    <h6 class="mb-2">Količine iz građevinske knjige</h6>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema učitanih količina — biće iz skeniranih listova GK.</p>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                        <h6 class="mb-0">Količine iz građevinske knjige</h6>
+                                        @if($canSeeMoney)
+                                        <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn">
+                                            Uvezi iz odobrene ponude
+                                        </button>
+                                        @endif
+                                    </div>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema učitanih količina — uvezi iz odobrene ponude (Excel/PDF) ili unesi ručno.</p>
+                                    <div class="small mb-2" id="ganttGkImportStatus"></div>
                                     <div class="table-responsive mb-3">
                                         <table class="table table-sm align-middle mb-0">
                                             <thead class="table-light">
@@ -2345,6 +2354,67 @@
                     });
                     renderSituacije();
                 });
+            });
+
+            document.getElementById('ganttGkImportOdobrenaBtn')?.addEventListener('click', async function () {
+                const btn = this;
+                const ugovorId = document.getElementById('ganttGkUgovorId')?.value;
+                const planId = document.getElementById('ganttGkPlanId')?.value;
+                const statusEl = document.getElementById('ganttGkImportStatus');
+                const url = window.__ganttGkImportOdobrenaUrl;
+                if (!url || !ugovorId) {
+                    if (statusEl) {
+                        statusEl.textContent = 'Otvori modal preko ugovora (dugme situacije/GK).';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                    return;
+                }
+                if (!confirm('Uvesti količine iz odobrene ponude? Prethodni uvoz iz ponude biće zamenjen (ručni unos ostaje).')) {
+                    return;
+                }
+
+                btn.disabled = true;
+                if (statusEl) {
+                    statusEl.textContent = 'Čitam odobrenu ponudu (Excel / PDF+OCR)…';
+                    statusEl.className = 'small mb-2 text-muted';
+                }
+
+                const fd = new FormData();
+                fd.append('ugovor_podizvodjac_id', ugovorId);
+                if (planId) fd.append('plan_ugovaranja_id', planId);
+
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrf,
+                            'Accept': 'application/json',
+                        },
+                        body: fd,
+                        credentials: 'same-origin',
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) {
+                        throw new Error(data.message || ('Greška HTTP ' + res.status));
+                    }
+                    const rows = Array.isArray(data.rows) ? data.rows : [];
+                    window.__ganttGkKolicinaByUgovorId = window.__ganttGkKolicinaByUgovorId || {};
+                    window.__ganttGkKolicinaByUgovorId[ugovorId] = rows;
+                    window.__ganttGkKolicinaByUgovorId[String(ugovorId)] = rows;
+                    renderGk(ugovorId);
+                    if (statusEl) {
+                        statusEl.textContent = data.message || ('Uvezeno ' + (data.imported || rows.length) + ' stavki.');
+                        statusEl.className = 'small mb-2 text-success';
+                    }
+                } catch (e) {
+                    if (statusEl) {
+                        statusEl.textContent = (e && e.message) ? e.message : 'Uvoz nije uspeo.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                } finally {
+                    btn.disabled = false;
+                }
             });
         })();
 

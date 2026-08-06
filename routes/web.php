@@ -436,6 +436,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/plan-ugovaranja-gantt/{project}', [PlanUgovaranjaController::class, 'ganttView'])->name('plan-ugovaranja.gantt-view');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina', [PlanUgovaranjaController::class, 'storeGkKolicina'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.store');
+    Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/import-odobrena-ponuda', [PlanUgovaranjaController::class, 'importGkKolicinaFromOdobrenaPonuda'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.import-odobrena');
     Route::delete('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}', [PlanUgovaranjaController::class, 'destroyGkKolicina'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.destroy');
 

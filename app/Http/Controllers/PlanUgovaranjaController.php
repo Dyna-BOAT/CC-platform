@@ -17,6 +17,7 @@ use App\Models\UgovorGkKolicina;
 use App\Services\Finance\GanttCashflowPsitService;
 use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
+use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
 use App\Support\SrAmountFormat;
@@ -2444,6 +2445,137 @@ class PlanUgovaranjaController extends Controller
         return redirect()
             ->route('plan-ugovaranja.gantt-view', $project)
             ->with('success', 'Količina obrisana.');
+    }
+
+    /**
+     * Uvezi količine iz povezane odobrene ponude (Excel / PDF+OCR) u ugovor_gk_kolicinas.
+     * Zamenjuje prethodne redove sa izvor=odobrena_ponuda; ručne (rucno/sken) ostaju.
+     */
+    public function importGkKolicinaFromOdobrenaPonuda(
+        Request $request,
+        Project $project,
+        OdobrenaPonudaKolicinaExtractor $extractor
+    ) {
+        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+        abort_unless(Schema::hasTable('ugovor_gk_kolicinas'), 422, 'Tabela ugovor_gk_kolicinas nije dostupna.');
+
+        $data = $request->validate([
+            'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
+            'plan_ugovaranja_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
+        ]);
+
+        $ugovor = UgovorPodizvodjac::query()
+            ->whereKey((int) $data['ugovor_podizvodjac_id'])
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->firstOrFail();
+
+        $planId = $data['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id;
+        if ($planId) {
+            $planOk = PlanUgovaranja::query()
+                ->whereKey((int) $planId)
+                ->where('project_id', $project->id)
+                ->exists();
+            abort_unless($planOk, 422);
+        }
+
+        try {
+            $extracted = $extractor->extractForUgovor($project, $ugovor);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        $rows = $extracted['rows'] ?? [];
+        if ($rows === []) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Nijedna stavka sa količinom nije pronađena u odobrenoj ponudi.',
+            ], 422);
+        }
+
+        $saved = [];
+        DB::transaction(function () use ($project, $ugovor, $planId, $rows, &$saved) {
+            UgovorGkKolicina::query()
+                ->where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->where('izvor', 'odobrena_ponuda')
+                ->delete();
+
+            foreach ($rows as $row) {
+                $payload = [
+                    'project_id' => $project->id,
+                    'plan_ugovaranja_id' => $planId,
+                    'ugovor_podizvodjac_id' => $ugovor->id,
+                    'sifra' => $row['sifra'] ?? null,
+                    'opis' => $row['opis'] ?? null,
+                    'jedinica' => $row['jedinica'] ?? null,
+                    'kolicina' => $row['kolicina'],
+                    'izvor' => 'odobrena_ponuda',
+                    'napomena' => null,
+                ];
+                if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
+                    $payload['mesec'] = null;
+                }
+                $created = UgovorGkKolicina::create($payload);
+                $saved[] = $created;
+            }
+        });
+
+        $outRows = [];
+        foreach ($saved as $row) {
+            $outRows[] = [
+                'id' => $row->id,
+                'mesec' => null,
+                'mesec_fmt' => null,
+                'sifra' => $row->sifra,
+                'opis' => $row->opis,
+                'jedinica' => $row->jedinica,
+                'kolicina' => (float) $row->kolicina,
+                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
+                'izvor' => $row->izvor,
+                'napomena' => $row->napomena,
+            ];
+        }
+
+        // Zadrži ručne / sken redove u odgovoru za UI refresh
+        $others = UgovorGkKolicina::query()
+            ->where('project_id', $project->id)
+            ->where('ugovor_podizvodjac_id', $ugovor->id)
+            ->where('izvor', '!=', 'odobrena_ponuda')
+            ->orderBy('id')
+            ->get();
+        foreach ($others as $row) {
+            $mesec = Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')
+                ? (string) ($row->mesec ?? '')
+                : '';
+            $mesecFmt = null;
+            if (preg_match('/^(\d{4})-(\d{2})$/', $mesec, $m)) {
+                $mesecFmt = $m[2].'.'.$m[1].'.';
+            }
+            $outRows[] = [
+                'id' => $row->id,
+                'mesec' => $mesec !== '' ? $mesec : null,
+                'mesec_fmt' => $mesecFmt,
+                'sifra' => $row->sifra,
+                'opis' => $row->opis,
+                'jedinica' => $row->jedinica,
+                'kolicina' => (float) $row->kolicina,
+                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
+                'izvor' => $row->izvor,
+                'napomena' => $row->napomena,
+            ];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'imported' => count($saved),
+            'method' => $extracted['method'] ?? null,
+            'source' => $extracted['source'] ?? null,
+            'message' => 'Uvezeno '.count($saved).' stavki iz odobrene ponude ('.$extracted['method'].').',
+            'rows' => $outRows,
+        ]);
     }
 
     /**
