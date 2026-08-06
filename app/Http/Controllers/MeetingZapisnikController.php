@@ -195,22 +195,12 @@ class MeetingZapisnikController extends Controller
 
         $transcript = trim((string) $zapisnik->transcript);
         if ($transcript === '') {
-            return back()->with('error', 'Nema transkripta za AI obradu.');
+            return back()->with('error', 'Nema transkripta za AI obradu. Unesi ili sačekaj Whisper transkripciju.');
         }
 
         try {
-            // Preferiraj Whisper PC (lokalna Ollama) — ne Tailscale ka 100.x sa servera
-            if ($this->whisper->enabled()) {
-                $parsed = $this->whisper->aiFormatZapisnik(
-                    $transcript,
-                    (string) ($zapisnik->title ?? ''),
-                    (string) ($zapisnik->project?->name ?? ''),
-                    $zapisnik->meeting_date?->format('Y-m-d') ?? '',
-                );
-            } else {
-                $parsed = $this->aiFormatViaOllamaDirect($zapisnik, $transcript);
-            }
-
+            // Samo Ollama: formatiranje / gramatika / zaključci — bez Whisper API-ja.
+            $parsed = $this->aiFormatViaOllamaDirect($zapisnik, $transcript);
             $norm = $this->normalizeZapisnikAi($parsed, $transcript);
 
             if ($norm['conclusions'] === '') {
@@ -238,7 +228,7 @@ class MeetingZapisnikController extends Controller
     }
 
     /**
-     * Fallback: direktan Ollama sa servera (Tailscale) — često timeout.
+     * Ollama: ispravi gramatiku, oblikuj tekst zapisnika, izdvoji zaključke i aktivnosti.
      *
      * @return array<string, mixed>
      */
@@ -246,11 +236,25 @@ class MeetingZapisnikController extends Controller
     {
         $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
         $system = <<<'SYS'
-Ti si profesionalni zapisničar. Popuni conclusions i action_items. JSON string polja.
-{"transcript_clean":"","participants":"","agenda":"","conclusions":"- ...","action_items":"- ko — šta — rok","summary":""}
+Ti si profesionalni zapisničar sastanaka (srpski jezik).
+Zadatak: od SIROVOG transkripta napravi tekst spreman za zapisnik sastanka.
+1) Ispravi gramatiku, interpunkciju i očitne greške prepoznavanja govora — NE izmišljaj sadržaj.
+2) Prepiši u jasan, formalan stil zapisnika (kratke rečenice, bez "uhm", ponavljanja).
+3) Izdvoji zaključke i aktivnosti (ko — šta — rok) ako postoje u tekstu.
+Vrati ISKLJUČIVO JSON sa string poljima:
+{
+  "transcript_clean": "očuvan diskusijski deo, ispravljen i uređen",
+  "participants": "ime1; ime2 (ako se pominju, inače prazno)",
+  "agenda": "teme / dnevni red (ako se vidi iz teksta)",
+  "conclusions": "- zaključak 1\n- zaključak 2",
+  "action_items": "- ko — šta — rok",
+  "summary": "1-3 rečenice sažetka"
+}
+Ne koristi Whisper. Ne dodaj činjenice koje nisu u transkriptu.
 SYS;
         $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
             ."\nProjekat: ".($zapisnik->project?->name ?: '—')
+            ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
             ."\n\nSIROVI TRANSKRIPT:\n".$transcript;
 
         $raw = $ollama->chat([
@@ -268,7 +272,9 @@ SYS;
             $parsed = json_decode($m[0], true);
         }
         if (! is_array($parsed)) {
-            throw new \RuntimeException('AI nije vratio validan JSON.');
+            throw new \RuntimeException(
+                'Ollama nije vratila validan JSON. Proveri OLLAMA_BASE_URL na serveru (isti tunnel/IP kao za ostale AI pozive).'
+            );
         }
 
         return $parsed;

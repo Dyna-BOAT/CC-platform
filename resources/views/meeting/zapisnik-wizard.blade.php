@@ -158,7 +158,7 @@
             <div class="mt-3 p-3 border rounded bg-light">
                 <div class="fw-semibold mb-1">AI obrada pre Word-a</div>
                 <p class="small text-muted mb-2">
-                    Ollama: ispravka gramatike + izdvajanje zaključaka i aktivnosti iz transkripta.
+                    Ollama (bez Whisper-a): ispravlja gramatiku, oblikuje tekst za zapisnik i izdvaja zaključke / aktivnosti iz postojećeg transkripta.
                 </p>
                 <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}">
                     @csrf
