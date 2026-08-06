@@ -228,7 +228,7 @@ class MeetingZapisnikController extends Controller
     }
 
     /**
-     * Ollama: ispravi gramatiku, oblikuj tekst zapisnika, izdvoji zaključke i aktivnosti.
+     * Ollama: od sirovog transkripta napravi profesionalni tekst zapisnika + zaključci/aktivnosti.
      *
      * @return array<string, mixed>
      */
@@ -236,35 +236,50 @@ class MeetingZapisnikController extends Controller
     {
         $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
         $system = <<<'SYS'
-Ti si profesionalni zapisničar sastanaka (srpski jezik).
-Zadatak: od SIROVOG transkripta napravi tekst spreman za zapisnik sastanka.
-1) Ispravi gramatiku, interpunkciju i očitne greške prepoznavanja govora — NE izmišljaj sadržaj.
-2) Prepiši u jasan, formalan stil zapisnika (kratke rečenice, bez "uhm", ponavljanja).
-3) Izdvoji zaključke i aktivnosti (ko — šta — rok) ako postoje u tekstu.
-Vrati ISKLJUČIVO JSON sa string poljima:
+Ti si iskusni poslovni zapisničar (srpski jezik, formalni stil).
+Od SIROVOG govornog transkripta (često haotičan, sa greškama ASR) napravi PROFESIONALNI ZAPISNIK SA SASTANKA.
+
+Obavezno:
+1) Polje "transcript_clean" = celokupan deo „Tok sastanka / Diskusija“ u zapisniku:
+   - povezane, jasne rečenice i pasusi
+   - formalan jezik (npr. „Dogovoreno je…“, „Istaknuto je…“, „Predstavnik X je naveo…“)
+   - BEZ „uhm“, ponavljanja, unfinished misli, doslovnog dijaloga ako se može sažeti
+   - zadrži SVE bitne informacije iz transkripta; NE izmišljaj nove činjenice, brojeve ni dogovore
+2) Ispravi gramatiku, imena (ako su očigledna) i interpunkciju.
+3) "agenda" = numerisane ili nabrojane tačke dnevnog reda izvedene iz sadržaja.
+4) "conclusions" = bullet lista zaključaka (svaki red počinje sa "- ").
+5) "action_items" = bullet lista zadataka u obliku "- Ime — zadatak — rok" (rok "TBD" ako nije rečen).
+6) "participants" = imena razdvojena sa "; " (dopuni iz konteksta ako fale, ne briši poznata).
+
+Vrati ISKLJUČIVO JSON:
 {
-  "transcript_clean": "očuvan diskusijski deo, ispravljen i uređen",
-  "participants": "ime1; ime2 (ako se pominju, inače prazno)",
-  "agenda": "teme / dnevni red (ako se vidi iz teksta)",
-  "conclusions": "- zaključak 1\n- zaključak 2",
-  "action_items": "- ko — šta — rok",
-  "summary": "1-3 rečenice sažetka"
+  "transcript_clean": "uređen tekst diskusije za Word zapisnik…",
+  "participants": "Ime1; Ime2",
+  "agenda": "1. …\n2. …",
+  "conclusions": "- …\n- …",
+  "action_items": "- … — … — …",
+  "summary": "kratak sažetak 2-3 rečenice"
 }
-Ne koristi Whisper. Ne dodaj činjenice koje nisu u transkriptu.
 SYS;
-        $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik')
+
+        $knownParticipants = trim((string) ($zapisnik->participants ?? ''));
+        $knownAgenda = trim((string) ($zapisnik->agenda ?? ''));
+        $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik sa sastanka')
             ."\nProjekat: ".($zapisnik->project?->name ?: '—')
             ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-            ."\n\nSIROVI TRANSKRIPT:\n".$transcript;
+            ."\nMesto: ".($zapisnik->location ?: '—')
+            ."\nPoznati učesnici (sa forme): ".($knownParticipants !== '' ? $knownParticipants : '—')
+            ."\nPoznata agenda (sa forme): ".($knownAgenda !== '' ? $knownAgenda : '—')
+            ."\n\nSIROVI TRANSKRIPT (prepiši u profesionalni zapisnik):\n".$transcript;
 
         $raw = $ollama->chat([
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $user],
         ], null, null, [
             'format' => 'json',
-            'temperature' => 0.15,
-            'num_predict' => 6144,
-            'max_context_chars' => 14000,
+            'temperature' => 0.2,
+            'num_predict' => 8192,
+            'max_context_chars' => 16000,
         ]);
 
         $parsed = json_decode($raw, true);
@@ -273,7 +288,7 @@ SYS;
         }
         if (! is_array($parsed)) {
             throw new \RuntimeException(
-                'Ollama nije vratila validan JSON. Proveri OLLAMA_BASE_URL na serveru (isti tunnel/IP kao za ostale AI pozive).'
+                'Ollama nije vratila validan JSON. Proveri OLLAMA_BASE_URL na serveru.'
             );
         }
 

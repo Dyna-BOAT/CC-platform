@@ -140,8 +140,9 @@
                         <textarea name="agenda" class="form-control" rows="3">{{ old('agenda', $zapisnik->agenda) }}</textarea>
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Transkript (možeš ispraviti)</label>
-                        <textarea name="transcript" id="transcript-edit" class="form-control" rows="8">{{ old('transcript', $zapisnik->transcript) }}</textarea>
+                        <label class="form-label">Tok sastanka / diskusija</label>
+                        <textarea name="transcript" id="transcript-edit" class="form-control" rows="10">{{ old('transcript', $zapisnik->transcript) }}</textarea>
+                        <div class="form-text">Posle AI obrade ovde treba da bude uređen tekst zapisnika (ne sirovi Whisper ispis). Možeš i ručno doterati.</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Zaključci</label>
@@ -158,12 +159,13 @@
             <div class="mt-3 p-3 border rounded bg-light">
                 <div class="fw-semibold mb-1">AI obrada pre Word-a</div>
                 <p class="small text-muted mb-2">
-                    Ollama (bez Whisper-a): ispravlja gramatiku, oblikuje tekst za zapisnik i izdvaja zaključke / aktivnosti iz postojećeg transkripta.
+                    Ollama prepisuje sirovi transkript u <strong>profesionalni zapisnik</strong>
+                    (tok sastanka, dnevni red, zaključci, zadaci) — bez Whisper-a.
                 </p>
                 <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}">
                     @csrf
                     <button type="submit" class="btn btn-warning"
-                            onclick="this.disabled=true; this.innerText='AI radi…'; this.form.submit();">
+                            onclick="this.disabled=true; this.innerText='AI piše zapisnik…'; this.form.submit();">
                         Pokreni AI obradu
                     </button>
                 </form>
