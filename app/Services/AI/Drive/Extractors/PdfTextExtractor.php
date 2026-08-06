@@ -19,7 +19,7 @@ class PdfTextExtractor
 
     public function extract(string $path): string
     {
-        $text = $this->extractNativeText($path);
+        $text = $this->extractNativeOnly($path);
         $minChars = (int) config('ai.paddleocr.min_chars', 80);
 
         if (mb_strlen(trim($text)) >= $minChars) {
@@ -56,6 +56,12 @@ class PdfTextExtractor
         }
 
         return trim($text);
+    }
+
+    /** Samo smalot/pdfparser — bez OCR-a. */
+    public function extractNativeOnly(string $path): string
+    {
+        return trim($this->extractNativeText($path));
     }
 
     private function extractNativeText(string $path): string

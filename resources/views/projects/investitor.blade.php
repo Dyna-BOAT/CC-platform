@@ -591,7 +591,12 @@
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) {
-                    throw new Error(data.message || ('Greška HTTP ' + res.status));
+                    const src = data.error_source || '';
+                    let msg = data.message || ('Greška HTTP ' + res.status);
+                    if (src === 'paddleocr' && msg && !msg.startsWith('PaddleOCR:')) {
+                        msg = 'PaddleOCR greška: ' + msg;
+                    }
+                    throw new Error(msg);
                 }
                 const stavke = Array.isArray(data.stavke) ? data.stavke : [];
                 if (!stavke.length) {

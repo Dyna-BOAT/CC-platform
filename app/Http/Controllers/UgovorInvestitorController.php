@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\UgovorInvestitor;
 use App\Models\UgovorInvestitorRekapitulacijaStavka;
 use App\Services\Finance\UgovorInvestitorRekapitulacijaExtractor;
+use App\Services\AI\Ocr\PaddleOcrException;
 use App\Support\UgovorInvestitorAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -252,10 +253,21 @@ class UgovorInvestitorController extends Controller
                 $ugovor = UgovorInvestitor::where('project_id', $projectId)->findOrFail($ugovorId);
                 $result = $extractor->extractFromUgovor($project, $ugovor);
             }
-        } catch (\Throwable $e) {
+        } catch (PaddleOcrException $e) {
             return response()->json([
                 'ok' => false,
+                'error_source' => 'paddleocr',
+                'paddleocr_reason' => $e->reason,
                 'message' => $e->getMessage(),
+            ], 422);
+        } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            $isPaddle = str_starts_with($msg, 'PaddleOCR:') || str_contains(mb_strtolower($msg), 'paddleocr');
+
+            return response()->json([
+                'ok' => false,
+                'error_source' => $isPaddle ? 'paddleocr' : 'extract',
+                'message' => $msg,
             ], 422);
         }
 

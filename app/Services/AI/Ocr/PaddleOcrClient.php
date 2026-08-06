@@ -5,7 +5,6 @@ namespace App\Services\AI\Ocr;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 /**
  * Klijent ka lokalnom PaddleOCR FastAPI servisu (PDF crteži / skenovi).
@@ -18,24 +17,33 @@ class PaddleOcrClient
             && filled(config('ai.paddleocr.base_url'));
     }
 
+    public function baseUrl(): string
+    {
+        return rtrim((string) config('ai.paddleocr.base_url'), '/');
+    }
+
     /**
-     * @return array{text: string, pages_ocr?: int, pages_total?: int, char_count?: int, truncated?: bool}|null
+     * @param  array{max_pages?: int, dpi?: int, from_end?: bool}  $options
+     * @return array{text: string, pages_ocr?: int, pages_total?: int, char_count?: int, truncated?: bool}
+     *
+     * @throws PaddleOcrException
      */
-    public function ocrFile(string $absolutePath, ?string $filename = null): ?array
+    public function ocrFile(string $absolutePath, ?string $filename = null, array $options = []): array
     {
         if (! $this->enabled()) {
-            return null;
+            throw PaddleOcrException::disabled();
         }
 
         if (! is_readable($absolutePath)) {
-            throw new RuntimeException("OCR: fajl nije čitljiv: {$absolutePath}");
+            throw new PaddleOcrException("fajl nije čitljiv: {$absolutePath}", 'file');
         }
 
-        $base = rtrim((string) config('ai.paddleocr.base_url'), '/');
+        $base = $this->baseUrl();
         $timeout = (int) config('ai.paddleocr.timeout', 600);
         $connectTimeout = (int) config('ai.paddleocr.connect_timeout', 15);
-        $maxPages = (int) config('ai.paddleocr.max_pages', 40);
-        $dpi = (int) config('ai.paddleocr.dpi', 150);
+        $maxPages = (int) ($options['max_pages'] ?? config('ai.paddleocr.max_pages', 40));
+        $dpi = (int) ($options['dpi'] ?? config('ai.paddleocr.dpi', 150));
+        $fromEnd = (bool) ($options['from_end'] ?? false);
         $name = $filename ?: basename($absolutePath);
 
         try {
@@ -46,6 +54,7 @@ class PaddleOcrClient
                     'max_pages' => $maxPages,
                     'dpi' => $dpi,
                     'include_pages' => false,
+                    'from_end' => $fromEnd ? '1' : '0',
                 ]);
         } catch (ConnectionException $e) {
             Log::warning('PaddleOCR nije dostupan', [
@@ -53,11 +62,7 @@ class PaddleOcrClient
                 'error' => $e->getMessage(),
             ]);
 
-            throw new RuntimeException(
-                "PaddleOCR ne odgovara na {$base}. Pokreni paddleocr-api (port 8092). ".$e->getMessage(),
-                0,
-                $e
-            );
+            throw PaddleOcrException::unreachable($base, $e);
         }
 
         if (! $response->successful()) {
@@ -66,11 +71,7 @@ class PaddleOcrClient
                 'body' => mb_substr($response->body(), 0, 500),
             ]);
 
-            throw new RuntimeException(sprintf(
-                'PaddleOCR failed [%d]: %s',
-                $response->status(),
-                mb_substr($response->body(), 0, 300)
-            ));
+            throw PaddleOcrException::httpFailed($response->status(), $response->body());
         }
 
         $json = $response->json() ?? [];

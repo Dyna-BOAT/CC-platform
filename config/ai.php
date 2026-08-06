@@ -27,8 +27,11 @@ return [
     ],
 
     /*
-    | PaddleOCR FastAPI (PDF crteži / skenovi) — fallback kad smalot ne izvuče tekst.
-    | Servis: ~/paddleocr-api (uvicorn main:app --port 8092)
+    | PaddleOCR FastAPI (PDF skenovi) — isti obrazac kao Ollama za Project Assistant:
+    | servis radi na tvom računaru, Laravel (.env) pokazuje na njega.
+    | Lokalni Docker: http://host.docker.internal:8092
+    | Remote server → tvoj PC: javna/VPN IP ili Cloudflare tunnel (kao Whisper).
+    | Provera: php artisan paddleocr:test
     */
     'paddleocr' => [
         'enabled' => filter_var(env('PADDLEOCR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),

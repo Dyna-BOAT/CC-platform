@@ -7,6 +7,8 @@ use App\Models\Project;
 use App\Models\UgovorInvestitor;
 use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Drive\Extractors\PdfTextExtractor;
+use App\Services\AI\Ocr\PaddleOcrClient;
+use App\Services\AI\Ocr\PaddleOcrException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 
@@ -15,6 +17,7 @@ class UgovorInvestitorRekapitulacijaExtractor
     public function __construct(
         private readonly ProjectStorage $projectStorage,
         private readonly PdfTextExtractor $pdf,
+        private readonly PaddleOcrClient $ocr,
         private readonly OllamaChatService $ollama,
     ) {}
 
@@ -76,9 +79,9 @@ class UgovorInvestitorRekapitulacijaExtractor
      */
     public function extractFromLocalPdf(string $path, string $source = 'local'): array
     {
-        $text = trim($this->pdf->extract($path));
+        $text = $this->resolvePdfText($path);
         if ($text === '') {
-            throw new \RuntimeException('Iz PDF-a nije izvučen tekst (možda je sken bez OCR-a). Proverite PaddleOCR / tekstualni sloj PDF-a.');
+            throw new \RuntimeException($this->emptyTextHint());
         }
 
         $section = $this->sliceRekapitulacijaSection($text);
@@ -114,6 +117,97 @@ class UgovorInvestitorRekapitulacijaExtractor
             'section_chars' => mb_strlen($section),
             'method' => $method,
         ];
+    }
+
+    /**
+     * Native PDF text, pa eksplicitni OCR nad poslednjim stranama (rekapitulacija je obično na kraju).
+     */
+    private function resolvePdfText(string $path): string
+    {
+        $minChars = (int) config('ai.paddleocr.min_chars', 80);
+        $native = '';
+        try {
+            $native = $this->pdf->extractNativeOnly($path);
+        } catch (\Throwable $e) {
+            Log::warning('Rekapitulacija: native PDF extract failed', ['error' => $e->getMessage()]);
+        }
+
+        // Ako native već ima dovoljno teksta i izgleda da ima rekapitulaciju — koristi ga.
+        if (mb_strlen($native) >= $minChars && $this->sliceRekapitulacijaSection($native) !== '') {
+            return $native;
+        }
+        if (mb_strlen($native) >= max(400, $minChars * 3)) {
+            return $native;
+        }
+
+        if (! $this->ocr->enabled()) {
+            if ($native !== '') {
+                return $native;
+            }
+            throw PaddleOcrException::disabled();
+        }
+
+        try {
+            // Prvo poslednje strane (gde je rekapitulacija), pa po potrebi početak.
+            $ocrEnd = $this->ocr->ocrFile($path, basename($path), [
+                'max_pages' => min(20, (int) config('ai.paddleocr.max_pages', 40)),
+                'from_end' => true,
+                'dpi' => (int) config('ai.paddleocr.dpi', 150),
+            ]);
+            $ocrText = trim((string) ($ocrEnd['text'] ?? ''));
+
+            if ($ocrText === '' || $this->sliceRekapitulacijaSection($ocrText) === '') {
+                $ocrStart = $this->ocr->ocrFile($path, basename($path), [
+                    'max_pages' => min(15, (int) config('ai.paddleocr.max_pages', 40)),
+                    'from_end' => false,
+                ]);
+                $startText = trim((string) ($ocrStart['text'] ?? ''));
+                if ($startText !== '') {
+                    $ocrText = trim($ocrText."\n\n".$startText);
+                }
+            }
+
+            if ($ocrText !== '') {
+                Log::info('Rekapitulacija OCR uspeo', [
+                    'native_chars' => mb_strlen($native),
+                    'ocr_chars' => mb_strlen($ocrText),
+                    'pages_ocr' => $ocrEnd['pages_ocr'] ?? null,
+                ]);
+
+                return $native !== '' && ! str_contains($ocrText, $native)
+                    ? trim($native."\n\n".$ocrText)
+                    : $ocrText;
+            }
+
+            if ($native !== '') {
+                return $native;
+            }
+
+            throw PaddleOcrException::emptyResult();
+        } catch (PaddleOcrException $e) {
+            // Greške PaddleOCR-a uvek prikaži jasno (ne sakrivaj iza generičke poruke).
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($native !== '') {
+                Log::warning('Rekapitulacija OCR failed, using native', ['error' => $e->getMessage()]);
+
+                return $native;
+            }
+            throw new PaddleOcrException(
+                'neočekivana greška: '.$e->getMessage(),
+                'unknown',
+                $e
+            );
+        }
+    }
+
+    private function emptyTextHint(): string
+    {
+        if (! $this->ocr->enabled()) {
+            return PaddleOcrException::disabled()->getMessage();
+        }
+
+        return 'PaddleOCR: iz PDF-a nije izvučen tekst. Proveri paddleocr-api (php artisan paddleocr:test).';
     }
 
     private function sliceRekapitulacijaSection(string $text): string
