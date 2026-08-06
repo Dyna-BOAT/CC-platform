@@ -2483,8 +2483,8 @@ class PlanUgovaranjaController extends Controller
         } catch (\Throwable $e) {
             return response()->json([
                 'ok' => false,
-                'message' => $e->getMessage(),
-            ], 422);
+                'message' => $this->utf8ForJson($e->getMessage()),
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
         $rows = $extracted['rows'] ?? [];
@@ -2492,7 +2492,7 @@ class PlanUgovaranjaController extends Controller
             return response()->json([
                 'ok' => false,
                 'message' => 'Nijedna stavka sa količinom nije pronađena u odobrenoj ponudi.',
-            ], 422);
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
         $saved = [];
@@ -2575,7 +2575,20 @@ class PlanUgovaranjaController extends Controller
             'source' => $extracted['source'] ?? null,
             'message' => 'Uvezeno '.count($saved).' stavki iz odobrene ponude ('.$extracted['method'].').',
             'rows' => $outRows,
-        ]);
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    private function utf8ForJson(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (! mb_check_encoding($value, 'UTF-8')) {
+            $value = (string) @mb_convert_encoding($value, 'UTF-8', 'UTF-8, ISO-8859-1, Windows-1252, ISO-8859-2');
+        }
+        $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $value);
+
+        return is_string($clean) ? $clean : '';
     }
 
     /**

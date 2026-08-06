@@ -52,10 +52,10 @@ class OdobrenaPonudaKolicinaExtractor
                 }
 
                 return [
-                    'rows' => $rows,
+                    'rows' => $this->sanitizeRows($rows),
                     'method' => 'excel',
-                    'source' => $label,
-                    'filename' => $file->filename,
+                    'source' => $this->utf8($label),
+                    'filename' => $this->utf8($file->filename),
                 ];
             }
 
@@ -63,10 +63,10 @@ class OdobrenaPonudaKolicinaExtractor
                 $parsed = $this->fromPdf($localPath);
 
                 return [
-                    'rows' => $parsed['rows'],
+                    'rows' => $this->sanitizeRows($parsed['rows']),
                     'method' => $parsed['method'],
-                    'source' => $label,
-                    'filename' => $file->filename,
+                    'source' => $this->utf8($label),
+                    'filename' => $this->utf8($file->filename),
                 ];
             }
 
@@ -197,7 +197,7 @@ class OdobrenaPonudaKolicinaExtractor
      */
     private function fromPdf(string $path): array
     {
-        $text = $this->resolvePdfText($path);
+        $text = $this->utf8($this->resolvePdfText($path));
         $chars = mb_strlen($text);
         if ($text === '') {
             throw new \RuntimeException(
@@ -235,9 +235,9 @@ class OdobrenaPonudaKolicinaExtractor
             return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
         }
 
-        $preview = mb_substr(preg_replace('/\s+/u', ' ', $text) ?? '', 0, 180);
+        $preview = $this->utf8(mb_substr(preg_replace('/\s+/u', ' ', $text) ?? '', 0, 180));
         $hint = $ollamaError
-            ? ' AI (Ollama): '.$ollamaError
+            ? ' AI (Ollama): '.$this->utf8($ollamaError)
             : ' AI nije vratio stavke (proveri OLLAMA_BASE_URL).';
 
         throw new \RuntimeException(
@@ -550,9 +550,52 @@ PROMPT;
         if ($v === null) {
             return null;
         }
-        $s = trim((string) $v);
+        $s = trim($this->utf8((string) $v));
 
         return $s === '' ? null : $s;
+    }
+
+    /**
+     * @param  list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>  $rows
+     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
+     */
+    private function sanitizeRows(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'sifra' => $this->strOrNull($row['sifra'] ?? null),
+                'opis' => $this->strOrNull($row['opis'] ?? null),
+                'jedinica' => $this->strOrNull($row['jedinica'] ?? null),
+                'kolicina' => (float) ($row['kolicina'] ?? 0),
+            ];
+        }
+
+        return $out;
+    }
+
+    private function utf8(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+        if (mb_check_encoding($value, 'UTF-8')) {
+            // Ukloni nevažeće sekvence koje ponekad prođu check
+            $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $value);
+
+            return is_string($clean) ? $clean : $value;
+        }
+
+        $converted = @mb_convert_encoding($value, 'UTF-8', 'UTF-8, ISO-8859-1, Windows-1252, ISO-8859-2');
+        if (is_string($converted) && $converted !== '') {
+            $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $converted);
+
+            return is_string($clean) ? $clean : $converted;
+        }
+
+        $fallback = @iconv('UTF-8', 'UTF-8//IGNORE', $value);
+
+        return is_string($fallback) ? $fallback : '';
     }
 
     private function parseQuantity(mixed $raw): ?float
