@@ -83,22 +83,61 @@
             </form>
 
             <div class="mt-3">
-                <label class="form-label">Transkript</label>
+                <label class="form-label">Sirovi transkript (Whisper)</label>
+                @php
+                    $rawShow = trim((string) ($zapisnik->transcript_raw ?? '')) !== ''
+                        ? $zapisnik->transcript_raw
+                        : $zapisnik->transcript;
+                @endphp
                 <textarea id="transcript-live" class="form-control" rows="10" readonly
-                    placeholder="Transkript će se pojaviti ovde…">{{ $zapisnik->transcript }}</textarea>
+                    placeholder="Posle Whisper-a ovde će biti sirovi tekst sa snimka…">{{ $rawShow }}</textarea>
                 <div class="small text-muted mt-1" id="whisper-poll-msg">
                     @if(in_array($zapisnik->whisper_status, ['queued', 'processing'], true))
                         Transkripcija u toku — stranica proverava status…
+                    @else
+                        Korak 1 = samo prepoznavanje govora. Sređivanje u zapisnik je korak 2 (Ollama). Sirovi tekst se čuva odvojeno i ne briše se AI obradom.
                     @endif
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Korak 2 --}}
-    <div class="card mb-3">
-        <div class="card-header fw-semibold">2. Format zapisnika (Word / PDF)</div>
+    {{-- Korak 2: AI nad gotovim Whisper transkriptom --}}
+    <div class="card mb-3 border-warning">
+        <div class="card-header bg-warning fw-semibold">2. AI obrada → profesionalni zapisnik</div>
         <div class="card-body">
+            <p class="mb-2">
+                Uzima <strong>već gotov Whisper transkript</strong> iz koraka 1 i prepisuje ga u uredan zapisnik
+                (tok sastanka, agenda, zaključci, zadaci). <strong>Ne šalje audio ponovo na Whisper.</strong>
+            </p>
+            @php
+                $rawForAi = trim((string) ($zapisnik->transcript_raw ?? ''));
+                $hasTranscript = $rawForAi !== '' || trim((string) $zapisnik->transcript) !== '';
+                $aiSource = $rawForAi !== '' ? $rawForAi : (string) $zapisnik->transcript;
+            @endphp
+            @if(! $hasTranscript)
+                <div class="alert alert-light border mb-0">
+                    Prvo završi korak 1 (audio → Whisper). Kad se pojavi transkript, ovde pokreni AI obradu.
+                </div>
+            @else
+                <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}" id="ai-format-form">
+                    @csrf
+                    <input type="hidden" name="transcript" id="ai-transcript-input" value="{{ $aiSource }}">
+                    <button type="submit" class="btn btn-warning btn-lg"
+                            onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='AI piše zapisnik…'; this.form.submit();">
+                        Pokreni AI obradu (Ollama)
+                    </button>
+                    <div class="form-text mt-2">Radi uvek nad sirovim Whisper tekstom (ne nad starim AI izlazom). Može potrajati na dugom snimku.</div>
+                </form>
+            @endif
+        </div>
+    </div>
+
+    {{-- Korak 3 --}}
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">3. Pregled / izmena zapisnika (Word / PDF)</div>
+        <div class="card-body">
+            <p class="small text-muted mb-3">Posle AI obrade proveri i po potrebi ispravi, pa sačuvaj i preuzmi Word.</p>
             <form method="POST" action="{{ route('meeting.zapisnik.format', $zapisnik) }}">
                 @csrf
                 <div class="row g-3">
@@ -140,9 +179,9 @@
                         <textarea name="agenda" class="form-control" rows="3">{{ old('agenda', $zapisnik->agenda) }}</textarea>
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Tok sastanka / diskusija</label>
+                        <label class="form-label">Tok sastanka / diskusija (uredan tekst)</label>
                         <textarea name="transcript" id="transcript-edit" class="form-control" rows="10">{{ old('transcript', $zapisnik->transcript) }}</textarea>
-                        <div class="form-text">Posle AI obrade ovde treba da bude uređen tekst zapisnika (ne sirovi Whisper ispis). Možeš i ručno doterati.</div>
+                        <div class="form-text">Ovde treba profesionalni tekst posle koraka 2 — ne sirovi Whisper ispis.</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Zaključci</label>
@@ -155,27 +194,12 @@
                 </div>
                 <button type="submit" class="btn btn-dark mt-3">Sačuvaj format</button>
             </form>
-
-            <div class="mt-3 p-3 border rounded bg-light">
-                <div class="fw-semibold mb-1">AI obrada pre Word-a</div>
-                <p class="small text-muted mb-2">
-                    Ollama prepisuje sirovi transkript u <strong>profesionalni zapisnik</strong>
-                    (tok sastanka, dnevni red, zaključci, zadaci) — bez Whisper-a.
-                </p>
-                <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}">
-                    @csrf
-                    <button type="submit" class="btn btn-warning"
-                            onclick="this.disabled=true; this.innerText='AI piše zapisnik…'; this.form.submit();">
-                        Pokreni AI obradu
-                    </button>
-                </form>
-            </div>
         </div>
     </div>
 
-    {{-- Korak 3 --}}
+    {{-- Korak 4 --}}
     <div class="card mb-3">
-        <div class="card-header fw-semibold">3. Prilozi (slike u Word)</div>
+        <div class="card-header fw-semibold">4. Prilozi (slike u Word)</div>
         <div class="card-body">
             <form method="POST" action="{{ route('meeting.zapisnik.attachments', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf
@@ -247,14 +271,22 @@
             if (data.transcript) {
                 if (live) live.value = data.transcript;
                 if (edit && !edit.dataset.dirty) edit.value = data.transcript;
+                const aiIn = document.getElementById('ai-transcript-input');
+                if (aiIn) aiIn.value = data.transcript;
             }
             if (msg) {
                 if (data.status === 'queued') msg.textContent = 'U redu… pozicija: ' + (data.queue_position ?? '—');
                 else if (data.status === 'processing') msg.textContent = 'Obrada u toku…';
-                else if (data.status === 'done') msg.textContent = 'Transkript spreman.';
+                else if (data.status === 'done') msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
                 else if (data.status === 'error') msg.textContent = data.error || 'Greška Whisper.';
             }
-            if (['done', 'error', 'cancelled'].includes(data.status)) {
+            if (data.status === 'done') {
+                clearInterval(timer);
+                // Osveži da se pojavi dugme „Pokreni AI obradu“
+                setTimeout(function () { window.location.reload(); }, 800);
+                return;
+            }
+            if (['error', 'cancelled'].includes(data.status)) {
                 clearInterval(timer);
             }
         } catch (e) {

@@ -9,7 +9,6 @@ use App\Services\Whisper\WhisperApiClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MeetingZapisnikController extends Controller
 {
@@ -97,6 +96,7 @@ class MeetingZapisnikController extends Controller
             'audio_original_name' => $file->getClientOriginalName(),
             'whisper_job_id' => null,
             'whisper_status' => 'uploading',
+            'transcript_raw' => null,
             'status' => 'transcribing',
         ]);
 
@@ -143,8 +143,15 @@ class MeetingZapisnikController extends Controller
         if ($status === 'done') {
             $text = (string) data_get($job, 'result.text', '');
             if ($text !== '') {
-                $zapisnik->transcript = $text;
-                $zapisnik->status = 'transcribed';
+                $zapisnik->transcript_raw = $text;
+                // Dok nema AI obrade, transcript = sirovi; AI kasnije piše u transcript.
+                if (! in_array((string) $zapisnik->status, ['ready'], true)
+                    || trim((string) $zapisnik->transcript) === '') {
+                    $zapisnik->transcript = $text;
+                }
+                if ((string) $zapisnik->status !== 'ready') {
+                    $zapisnik->status = 'transcribed';
+                }
             }
         } elseif ($status === 'error') {
             $zapisnik->status = 'draft';
@@ -156,7 +163,7 @@ class MeetingZapisnikController extends Controller
             'status' => $status,
             'queue_position' => $job['queue_position'] ?? null,
             'error' => $job['error'] ?? null,
-            'transcript' => $zapisnik->transcript,
+            'transcript' => $zapisnik->transcript_raw ?: $zapisnik->transcript,
             'duration_sec' => $job['duration_sec'] ?? data_get($job, 'result.duration'),
         ]);
     }
@@ -189,52 +196,44 @@ class MeetingZapisnikController extends Controller
             ->with('success', 'Format zapisnika sačuvan. Nastavi na priloge ili preuzmi dokument.');
     }
 
-    public function aiFormat(MeetingZapisnik $zapisnik)
+    public function aiFormat(\Illuminate\Http\Request $request, MeetingZapisnik $zapisnik)
     {
         $this->authorizeOwner($zapisnik);
 
-        $transcript = trim((string) $zapisnik->transcript);
+        // Uvek preferiraj sačuvan Whisper (transcript_raw), da AI ne „sredi“ već loš AI tekst.
+        $fromForm = trim((string) $request->input('transcript', ''));
+        $rawStored = trim((string) ($zapisnik->transcript_raw ?? ''));
+        $transcript = $rawStored !== '' ? $rawStored : ($fromForm !== '' ? $fromForm : trim((string) $zapisnik->transcript));
         if ($transcript === '') {
-            return back()->with('error', 'Nema transkripta za AI obradu. Unesi ili sačekaj Whisper transkripciju.');
+            return back()->with('error', 'Nema transkripta. Prvo korak 1: audio → Whisper.');
+        }
+
+        if ($rawStored === '') {
+            $zapisnik->transcript_raw = $transcript;
+            $zapisnik->save();
         }
 
         try {
-            // Za dugačke ASR tekstove odmah idi na chunk rewrite (JSON često zadrži đubre).
-            if (mb_strlen($transcript) > 6000) {
-                $rewritten = $this->aiRewriteDiscussionStrict($zapisnik, $transcript);
-                $parsed = $this->aiFormatViaOllamaDirect(
-                    $zapisnik,
-                    mb_strlen($rewritten) > 200 ? $rewritten : mb_substr($transcript, 0, 12000)
-                );
-                $norm = $this->normalizeZapisnikAi($parsed, $transcript);
-                if ($rewritten !== '' && ! $this->looksLikeRawAsr($rewritten)) {
-                    $norm['transcript_clean'] = $rewritten;
-                }
-            } else {
-                $parsed = $this->aiFormatViaOllamaDirect($zapisnik, $transcript);
-                $norm = $this->normalizeZapisnikAi($parsed, $transcript);
-            }
+            // 1) Tok sastanka: verno prepisivanje ASR → zapisnik (chunk + merge, bez izmišljanja).
+            $discussion = $this->aiBuildDiscussionMinutes($zapisnik, $transcript);
+            $discussion = $this->dedupeMinutesParagraphs($discussion);
 
-            if ($norm['transcript_clean'] === ''
-                || $this->looksLikeRawAsr($norm['transcript_clean'])
-                || $this->tooSimilarToRaw($norm['transcript_clean'], $transcript)
-            ) {
-                $retry = $this->aiRewriteDiscussionStrict($zapisnik, $transcript);
-                if ($retry !== '' && ! $this->looksLikeRawAsr($retry) && ! $this->tooSimilarToRaw($retry, $transcript)) {
-                    $norm['transcript_clean'] = $retry;
-                }
-            }
-
-            if ($norm['transcript_clean'] === ''
-                || $this->looksLikeRawAsr($norm['transcript_clean'])
-                || $this->tooSimilarToRaw($norm['transcript_clean'], $transcript)
+            if ($discussion === ''
+                || $this->looksLikeRawAsr($discussion)
+                || $this->looksLikeGenericSpam($discussion)
+                || $this->tooSimilarToRaw($discussion, $transcript)
             ) {
                 return back()->with(
                     'error',
-                    'AI nije uspeo da pretvori transkript u profesionalni zapisnik (vraćen je skoro isti sirovi tekst). '
-                    .'Proveri da Ollama radi (OLLAMA_BASE_URL / model) pa pokušaj ponovo. Sirovi transkript nije prepisan.'
+                    'AI nije uspeo da napravi dobar zapisnik (previše generičan, ponavljajući ili skoro isti kao ASR). '
+                    .'Proveri Ollamu (OLLAMA_BASE_URL / model) i pokušaj ponovo. Sirovi Whisper transkript nije obrisan.'
                 );
             }
+
+            // 2) Agenda / zaključci / zadaci iz već sređenog toka (kratak JSON).
+            $parsed = $this->aiExtractMetaFromMinutes($zapisnik, $discussion);
+            $norm = $this->normalizeZapisnikAi($parsed, $discussion);
+            $norm['transcript_clean'] = $discussion;
 
             if ($norm['conclusions'] === '') {
                 $norm['conclusions'] = '- Nema jasno formulisanih zaključaka u transkriptu (proveri ručno).';
@@ -261,118 +260,162 @@ class MeetingZapisnikController extends Controller
     }
 
     /**
-     * Ollama: od sirovog ASR-a napravi profesionalni zapisnik (ne sme ostati frljav dijalog).
-     *
-     * @return array<string, mixed>
+     * Glavni tok: ASR → profesionalni „Tok sastanka“ (verna sažeta rekonstrukcija).
      */
-    private function aiFormatViaOllamaDirect(MeetingZapisnik $zapisnik, string $transcript): array
+    private function aiBuildDiscussionMinutes(MeetingZapisnik $zapisnik, string $transcript): string
+    {
+        $chunks = $this->splitTranscriptChunks($transcript, 5500);
+        $parts = [];
+        $meta = 'Projekat: '.($zapisnik->project?->name ?: '—')
+            ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
+            ."\nNaslov: ".($zapisnik->title ?: '—')
+            ."\nUčesnici (ako su poznati): ".($zapisnik->participants ?: '—');
+
+        foreach ($chunks as $i => $chunk) {
+            $out = $this->aiRewriteChunkFaithful($meta, $chunk, $i + 1, count($chunks));
+            if ($out !== '') {
+                $parts[] = $out;
+            }
+        }
+
+        $merged = trim(implode("\n\n", $parts));
+        if ($merged === '') {
+            return '';
+        }
+
+        if (count($parts) > 1 || $this->looksLikeGenericSpam($merged) || mb_strlen($merged) > 2500) {
+            $edited = $this->aiEditorPassMerge($zapisnik, $merged);
+            if ($edited !== '' && ! $this->looksLikeRawAsr($edited)) {
+                return $edited;
+            }
+        }
+
+        return $merged;
+    }
+
+    private function aiRewriteChunkFaithful(string $meta, string $chunk, int $n, int $total): string
     {
         $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
         $system = <<<'SYS'
-Ti si profesionalni zapisničar (srpski, poslovni stil).
-ULAZ je SIROVI govorni transkript (Whisper ASR) — haotičan, sa greškama, "znaš/mislim/ajde".
-IZLAZ mora biti PRAVI ZAPISNIK, ne "očišćen" dijalog.
+Ti si zapisničar na građevinskom / projektnom sastanku (srpski).
+Ulaz = SIROVI Whisper ASR (greške imena, „frljav“ govor).
 
-KRITIČNO za polje transcript_clean:
-- Potpuno PREPIŠI sadržaj u formalne pasuse zapisnika.
-- ZABRANJENO ostaviti kolokvijalni govor, ponavljanja, unfinished rečenice, ASR šum.
-- Koristi stil: „Na sastanku je razmatrano… Dogovoreno je… Istaknuto je da… Predloženo je…“
-- Grupiši po temama (nabavka, paneli, tržišta HR/RS, kadar, MEP usluge…).
-- Sačuvaj suštinu dogovora; NE izmišljaj brojeve/ugovore koji nisu u tekstu.
-- Dužina: sažeti ali potpun (tipično 40–70% kraće od sirovog, jasnije).
+Zadatak: za OVAJ deo napiši 3–8 KONKRETNIH pasusa zapisnika.
 
-Primer transformacije:
-SIROVO: "znaš mi treba da fokusiramo revolving i da vucemo uslove iz regiona ajde"
-ZAPISNIK: "Dogovoreno je da se fokus stavi na revolving uslove finansiranja i uslove nabavke kod regionalnih dobavljača."
+STROGA PRAVILA:
+1) Samo činjenice koje se JASNO vide u ovom delu. Ako nije u tekstu — NE PIŠI.
+2) ZABRANJENO izmišljati: banke, kredite, EU/eurozonu, konzalting, „preduzetništvo“, zemlje, ugovore, brojeve, firme — osim ako su eksplicitno u ASR.
+3) Ispravi očigledne ASR greške samo kad je kontekst jasan (npr. imena ljudi, „project management“, „proizvod“). Ako nisi siguran — ostavi kako jeste ili izostavi.
+4) ZABRANJENO šablon: ne počinji svaku rečenicu sa „Razmatrano je / Dogovoreno je / Istaknuto je“. Max 1× svaki od tih fraza u CELOM odgovoru.
+5) ZABRANJENO ponavljati istu misao drugim rečima.
+6) Piši konkretno: ko, šta, koja zemlja/projekat/uloga — imena iz teksta.
+7) Bez JSON-a, bez naslova, bez markdown-a.
 
-JSON (samo stringovi):
+Loš primer (NE RADITI OVO):
+„Razmatrano je potreba za koordinacijom… Dogovoreno je da se fokusira na revolving kredite…“
+
+Dobar primer:
+„Za projekat u Hrvatskoj dogovoreno je da se kontaktira arhitekta koja već ima iskustvo sa gradilištem. Predloženo je da se provere kontakti od Sonje, kao i Zorica i Nemanja zbog iskustva u tom segmentu.“
+SYS;
+
+        $user = $meta
+            ."\n\n=== DEO {$n}/{$total} SIROVOG TRANSKRIPTA ===\n"
+            .$chunk
+            ."\n\n=== ZAPISNIK SAMO ZA OVAJ DEO (konkretno, bez izmišljanja) ===";
+
+        $out = trim($ollama->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $user],
+        ], null, null, [
+            'temperature' => 0.15,
+            'num_predict' => 2800,
+            'max_context_chars' => 9000,
+        ]));
+
+        $out = preg_replace('/^```.*?\n|\n```$/u', '', $out) ?? $out;
+
+        return trim($out);
+    }
+
+    /**
+     * Spoji delove, ukloni ponavljanja i generički šum, zadrži samo stvarne teme.
+     */
+    private function aiEditorPassMerge(MeetingZapisnik $zapisnik, string $draft): string
+    {
+        $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
+        $system = <<<'SYS'
+Uredi nacrt zapisnika sastanka na srpskom.
+
+URADI:
+- Spoji iste teme u JEDAN pasus (npr. kadar/troškovi/HR ne smeju da se ponove 5 puta).
+- Obriši prazne generičke rečenice tipa „ispuniti potrebe projekta uz minimalne troškove“ ako nemaju novu informaciju.
+- Obriši rečenice koje izgledaju kao gibberish / ASR šum bez smisla.
+- Zadrži konkretne dogovore, imena, zemlje, firme, zadatke.
+- Struktura: kratki pasusi po temi (može numerisano 1) 2) 3)).
+- NE dodaj nove teme koje nisu u nacrtu.
+- Bez „Razmatrano je / Dogovoreno je / Istaknuto je“ u petlji — normalan poslovni stil.
+- Bez JSON-a.
+SYS;
+
+        $user = 'Projekat: '.($zapisnik->project?->name ?: '—')
+            ."\n\n=== NACRT (očisti i spoji) ===\n"
+            .mb_substr($draft, 0, 14000)
+            ."\n\n=== FINALNI TOK SASTANKA ===";
+
+        $out = trim($ollama->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $user],
+        ], null, null, [
+            'temperature' => 0.1,
+            'num_predict' => 4096,
+            'max_context_chars' => 16000,
+        ]));
+
+        $out = preg_replace('/^```.*?\n|\n```$/u', '', $out) ?? $out;
+
+        return trim($out);
+    }
+
+    /**
+     * Iz gotovog toka izvuci meta polja (JSON) — ne piše ponovo diskusiju.
+     *
+     * @return array<string, mixed>
+     */
+    private function aiExtractMetaFromMinutes(MeetingZapisnik $zapisnik, string $minutes): array
+    {
+        $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
+        $system = <<<'SYS'
+Iz profesionalnog toka sastanka izvuci JSON (samo stringovi). Ne izmišljaj.
 {
-  "transcript_clean": "celokupan profesionalni TOK SASTANKA / DISKUSIJA…",
   "participants": "Ime1; Ime2",
   "agenda": "1. …\n2. …",
   "conclusions": "- …\n- …",
-  "action_items": "- Ime — zadatak — rok",
-  "summary": "2-3 rečenice"
+  "action_items": "- Ime — zadatak — rok"
 }
+Ako nema podataka za polje, stavi "".
 SYS;
 
-        $knownParticipants = trim((string) ($zapisnik->participants ?? ''));
-        $knownAgenda = trim((string) ($zapisnik->agenda ?? ''));
-        $user = 'Naslov: '.($zapisnik->title ?: 'Zapisnik sa sastanka')
-            ."\nProjekat: ".($zapisnik->project?->name ?: '—')
-            ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-            ."\nMesto: ".($zapisnik->location ?: '—')
-            ."\nUčesnici (sa forme): ".($knownParticipants !== '' ? $knownParticipants : '—')
-            ."\nAgenda (sa forme): ".($knownAgenda !== '' ? $knownAgenda : '—')
-            ."\n\n=== SIROVI TRANSKRIPT (PREPIŠI U ZAPISNIK, NE KOPIRAJ) ===\n"
-            .$transcript;
+        $user = 'Naslov: '.($zapisnik->title ?: '—')
+            ."\nUčesnici (sa forme): ".($zapisnik->participants ?: '—')
+            ."\n\n=== TOK SASTANKA ===\n"
+            .mb_substr($minutes, 0, 12000);
 
         $raw = $ollama->chat([
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $user],
         ], null, null, [
             'format' => 'json',
-            'temperature' => 0.25,
-            'num_predict' => 8192,
-            'max_context_chars' => 16000,
+            'temperature' => 0.1,
+            'num_predict' => 2048,
+            'max_context_chars' => 14000,
         ]);
 
         $parsed = json_decode($raw, true);
         if (! is_array($parsed) && preg_match('/\{.*\}/s', $raw, $m)) {
             $parsed = json_decode($m[0], true);
         }
-        if (! is_array($parsed)) {
-            throw new \RuntimeException(
-                'Ollama nije vratila validan JSON. Proveri OLLAMA_BASE_URL / OLLAMA_MODEL na serveru.'
-            );
-        }
 
-        return $parsed;
-    }
-
-    /**
-     * Drugi pokušaj: samo profesionalni tok sastanka (plain text).
-     * Dugačke transkripte obrađuje u delovima pa spaja.
-     */
-    private function aiRewriteDiscussionStrict(MeetingZapisnik $zapisnik, string $transcript): string
-    {
-        $ollama = app(\App\Services\AI\Chat\OllamaChatService::class);
-        $chunks = $this->splitTranscriptChunks($transcript, 7000);
-        $parts = [];
-        $meta = 'Projekat: '.($zapisnik->project?->name ?: '—')
-            ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-            ."\nUčesnici: ".($zapisnik->participants ?: '—');
-
-        foreach ($chunks as $i => $chunk) {
-            $n = $i + 1;
-            $total = count($chunks);
-            $system = <<<'SYS'
-Prepiši SIROVI sastanak-transkript u profesionalni odeljak „Tok sastanka“ za Word zapisnik.
-Samo čist formalni tekst na srpskom (pasusi). Bez JSON-a. Bez navoda sirovog dijaloga.
-ZABRANJENO: znaš, mislim, ajde, ovaj, ono (kao filere), ponavljanja ASR.
-Stil: „Razmatrano je… Dogovoreno je… Istaknuto je…“
-SYS;
-            $user = $meta
-                ."\nDeo {$n}/{$total} sirovog transkripta — prepiši samo ovaj deo u zapisnik:\n\n"
-                .$chunk
-                ."\n\nPROFESIONALNI TEKST (deo {$n}):";
-
-            $out = trim($ollama->chat([
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => $user],
-            ], null, null, [
-                'temperature' => 0.3,
-                'num_predict' => 4096,
-                'max_context_chars' => 9000,
-            ]));
-            $out = preg_replace('/^```.*?\n|\n```$/u', '', $out) ?? $out;
-            $out = trim($out);
-            if ($out !== '') {
-                $parts[] = $out;
-            }
-        }
-
-        return trim(implode("\n\n", $parts));
+        return is_array($parsed) ? $parsed : [];
     }
 
     /**
@@ -422,9 +465,52 @@ SYS;
         if ($len > 800 && $periods < 4) {
             return true;
         }
-        // Tipičan ASR: mnogo zareza, malo strukture
         if ($fillers >= 3 && $periods < 5 && $len > 400) {
             return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Detektuje šablon-spam tipa beskonačno „Razmatrano je… Dogovoreno je…“.
+     */
+    private function looksLikeGenericSpam(string $text): bool
+    {
+        $t = mb_strtolower(trim($text));
+        if ($t === '') {
+            return true;
+        }
+        $templateHits = preg_match_all('/\b(razmatrano je|dogovoreno je|istaknuto je|predloženo je)\b/u', $t) ?: 0;
+        $paras = preg_split('/\n\s*\n/u', trim($text)) ?: [];
+        $paras = array_values(array_filter(array_map('trim', $paras)));
+        $paraCount = max(1, count($paras));
+
+        if ($templateHits >= 8) {
+            return true;
+        }
+        if ($paraCount >= 6 && ($templateHits / $paraCount) >= 0.7) {
+            return true;
+        }
+
+        $costLoop = preg_match_all('/minimaln\w*\s+trošk|smanjenj\w*\s+trošk|ograničen\w*\s+kadr/u', $t) ?: 0;
+        if ($costLoop >= 4) {
+            return true;
+        }
+
+        $norm = [];
+        foreach ($paras as $p) {
+            $n = preg_replace('/\s+/u', ' ', mb_strtolower($p)) ?? '';
+            $n = mb_substr($n, 0, 120);
+            if ($n !== '') {
+                $norm[] = $n;
+            }
+        }
+        if (count($norm) >= 5) {
+            $unique = array_unique($norm);
+            if (count($unique) / count($norm) < 0.55) {
+                return true;
+            }
         }
 
         return false;
@@ -440,6 +526,39 @@ SYS;
         similar_text($a, $b, $pct);
 
         return $pct >= 65.0;
+    }
+
+    /**
+     * Ukloni skoro iste pasuse (chunk rewrite često duplira).
+     */
+    private function dedupeMinutesParagraphs(string $text): string
+    {
+        $paras = preg_split('/\n\s*\n/u', trim($text)) ?: [];
+        $kept = [];
+        $sigs = [];
+        foreach ($paras as $p) {
+            $p = trim($p);
+            if ($p === '') {
+                continue;
+            }
+            $sig = preg_replace('/\s+/u', ' ', mb_strtolower($p)) ?? '';
+            $sig = mb_substr($sig, 0, 160);
+            $dup = false;
+            foreach ($sigs as $prev) {
+                similar_text($sig, $prev, $pct);
+                if ($pct >= 82.0) {
+                    $dup = true;
+                    break;
+                }
+            }
+            if ($dup) {
+                continue;
+            }
+            $sigs[] = $sig;
+            $kept[] = $p;
+        }
+
+        return trim(implode("\n\n", $kept));
     }
 
     /**
@@ -464,7 +583,8 @@ SYS;
         };
 
         return [
-            'transcript_clean' => $this->aiFieldToText($get(['transcript_clean', 'diskusija', 'tok_sastanka', 'zapisnik', 'tekst'])),
+            'transcript_clean' => $this->aiFieldToText($get(['transcript_clean', 'diskusija', 'tok_sastanka', 'zapisnik', 'tekst']))
+                ?: $fallbackTranscript,
             'participants' => str_replace("\n", '; ', $this->aiFieldToText($get(['participants', 'ucesnici', 'učesnici']))),
             'agenda' => $this->aiFieldToText($get(['agenda', 'teme', 'topics', 'dnevni_red'])),
             'conclusions' => $this->aiFieldToText($get(['conclusions', 'zakljucci', 'zaključci', 'findings'])),

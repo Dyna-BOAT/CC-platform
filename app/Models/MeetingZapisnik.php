@@ -17,6 +17,7 @@ class MeetingZapisnik extends Model
         'location',
         'participants',
         'transcript',
+        'transcript_raw',
         'agenda',
         'conclusions',
         'action_items',
