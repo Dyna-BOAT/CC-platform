@@ -16,7 +16,7 @@ return [
     'poll_timeout' => (int) env('WHISPER_POLL_TIMEOUT', 30),
     'connect_timeout' => (int) env('WHISPER_CONNECT_TIMEOUT', 15),
     'language' => env('WHISPER_LANGUAGE', 'sr'),
-    'beam_size' => (int) env('WHISPER_BEAM_SIZE', 5),
+    'beam_size' => (int) env('WHISPER_BEAM_SIZE', 8),
     'max_upload_mb' => (int) env('WHISPER_MAX_UPLOAD_MB', 200),
 
 ];
