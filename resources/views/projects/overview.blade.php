@@ -65,7 +65,7 @@
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-dark">
                 <div class="card-body">
-                    <h5 class="card-title">eSastanakZapisnik</h5>
+                    <h5 class="card-title">Zapisnik Sastanka</h5>
                     <p class="card-text text-muted">Audio → Whisper → AI zapisnik → Word</p>
                     <a href="{{ route('meeting.zapisnik.index', ['project_id' => $project->id]) }}"
                        class="btn btn-outline-dark btn-sm w-100">

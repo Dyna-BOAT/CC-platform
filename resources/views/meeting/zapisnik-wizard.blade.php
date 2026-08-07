@@ -5,7 +5,7 @@
 <div class="container mt-4" style="max-width: 980px;">
     <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
-            <h2 class="fw-bold mb-1">eSastanakZapisnik #{{ $zapisnik->id }}</h2>
+            <h2 class="fw-bold mb-1">Zapisnik Sastanka #{{ $zapisnik->id }}</h2>
             <p class="text-muted mb-0">
                 {{ $zapisnik->project?->name ? 'Projekat: '.$zapisnik->project->name : 'Bez projekta' }}
                 · <span class="badge bg-primary">{{ $zapisnik->meetingTypeLabel() }}</span>
@@ -218,8 +218,11 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label">Tok sastanka / diskusija (uredan tekst)</label>
-                        <textarea name="transcript" id="transcript-edit" class="form-control" rows="10">{{ old('transcript', $zapisnik->transcript) }}</textarea>
-                        <div class="form-text">Ovde treba profesionalni tekst posle koraka 2 — ne sirovi Whisper ispis.</div>
+                        <textarea name="transcript" id="transcript-edit" class="form-control" rows="18">{{ old('transcript', $zapisnik->transcript) }}</textarea>
+                        <div class="form-text">
+                            Posle AI: kratak pregled + detaljan uređen tok (Whisper tekst u pasusima, bez jakog sažimanja).
+                            Zaključci i zadaci su posebno ispod.
+                        </div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Zaključci</label>

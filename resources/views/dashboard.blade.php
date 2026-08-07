@@ -108,7 +108,7 @@
                     Lista projekata
                 </a><br />
                 <a href="{{ route('meeting.zapisnik.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-mic"></i> eSastanakZapisnik
+                    <i class="bi bi-mic"></i> Zapisnik Sastanka
                 </a><br />
             @endif
 

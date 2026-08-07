@@ -5,7 +5,7 @@
 <div class="container mt-4" style="max-width: 960px;">
     <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
-            <h2 class="fw-bold mb-1">eSastanakZapisnik</h2>
+            <h2 class="fw-bold mb-1">Zapisnik Sastanka</h2>
             <p class="text-muted mb-0">Audio → transkript (Whisper) → format zapisnika → prilozi → Word/PDF</p>
         </div>
         <div class="d-flex gap-2">

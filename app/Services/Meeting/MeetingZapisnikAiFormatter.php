@@ -83,8 +83,15 @@ class MeetingZapisnikAiFormatter
         $conclusions = $this->composeConclusions($bag);
         $actions = $this->composeActions($bag);
 
+        // Tok = kratak pregled + puniji uređen Whisper tekst (ne samo bullet sažetak)
+        $transcriptClean = trim(
+            $this->composeDiscussion($zapisnik, $bag)
+            ."\n\n--- Detaljan tok (uređen transkript) ---\n\n"
+            .$this->composeDetailedTranscript($cleaned)
+        ).$note;
+
         return [
-            'transcript_clean' => $this->composeDiscussion($zapisnik, $bag).$note,
+            'transcript_clean' => $transcriptClean,
             'participants' => $this->composeParticipants($zapisnik, $bag),
             'agenda' => $this->composeAgenda($bag),
             'conclusions' => $conclusions !== ''
@@ -526,6 +533,8 @@ SYS;
         }
         $lines[] = $head.'.';
         $lines[] = '';
+        $lines[] = 'Kratak pregled (detaljan tok je ispod):';
+        $lines[] = '';
 
         $n = 1;
         $groupLabel = match ($type) {
@@ -592,6 +601,61 @@ SYS;
         }
 
         return trim(implode("\n", $lines));
+    }
+
+    /**
+     * Puniji tok: uređen Whisper tekst u pasusima (bez jakog sažimanja).
+     */
+    private function composeDetailedTranscript(string $cleaned): string
+    {
+        $text = trim($cleaned);
+        if ($text === '') {
+            return '';
+        }
+
+        // Soft limit radi UI/DB — ostavi ~veliki deo sastanka
+        $maxChars = (int) config('ai.ollama.zapisnik_transcript_chars', 60000);
+        if ($maxChars > 0 && mb_strlen($text) > $maxChars) {
+            $text = mb_substr($text, 0, $maxChars)."\n\n[…nastavak skraćen radi dužine — vidi sirovi Whisper ako treba ceo tekst…]";
+        }
+
+        $parts = preg_split('/(?<=[.!?])\s+|\n+/u', $text) ?: [];
+        $sentences = [];
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if ($p === '' || mb_strlen($p) < 8) {
+                continue;
+            }
+            // baci očigledan filler / petlje
+            if (preg_match('/^(da[,.]?\s*){3,}$/iu', $p)) {
+                continue;
+            }
+            $fillers = preg_match_all('/\b(uhm+|hm+|aa+|ee+)\b/iu', $p) ?: 0;
+            if ($fillers >= 2 && mb_strlen($p) < 40) {
+                continue;
+            }
+            $sentences[] = rtrim($p, " \t").(preg_match('/[.!?…]$/u', $p) ? '' : '.');
+        }
+
+        if ($sentences === []) {
+            return $text;
+        }
+
+        $paragraphs = [];
+        $buf = [];
+        foreach ($sentences as $s) {
+            $buf[] = $s;
+            $bufLen = mb_strlen(implode(' ', $buf));
+            if (count($buf) >= 4 || $bufLen >= 420) {
+                $paragraphs[] = implode(' ', $buf);
+                $buf = [];
+            }
+        }
+        if ($buf !== []) {
+            $paragraphs[] = implode(' ', $buf);
+        }
+
+        return implode("\n\n", $paragraphs);
     }
 
     /**

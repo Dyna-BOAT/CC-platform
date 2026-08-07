@@ -24,6 +24,8 @@ return [
         'zapisnik_model' => env('OLLAMA_ZAPISNIK_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
         // Max sekundi po AI pozivu; posle toga heuristika / sentence fallback
         'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 90),
+        // Koliko Whisper teksta ući u „Detaljan tok“ (ne sažimati jako)
+        'zapisnik_transcript_chars' => (int) env('OLLAMA_ZAPISNIK_TRANSCRIPT_CHARS', 60000),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),
