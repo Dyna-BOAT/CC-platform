@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use App\Http\Adapter\ProjectStorage;
+use App\Support\ProjectFolderAccess;
 
 class ProjectCommunicationController extends Controller
 {
@@ -260,6 +261,9 @@ class ProjectCommunicationController extends Controller
 
         $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
         if ($customPath !== null) {
+            if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
+                return back()->with('error', 'Nemate pristup izabranom Drive folderu za prilog.');
+            }
             $driveFolder = $customPath;
         } else {
             $baseFolder = $this->listKeyToDriveBaseFolder($listKey);
@@ -771,10 +775,26 @@ class ProjectCommunicationController extends Controller
 
     public function driveList(Project $project, Request $request)
     {
-        if (!Auth::check()) abort(403);
-        if (!$this->userCanAccess($project)) abort(403);
+        if (! Auth::check()) {
+            abort(403);
+        }
+        if (! $this->userCanAccess($project)) {
+            abort(403);
+        }
 
         $path = trim((string) $request->query('path', ''), '/');
+        if (str_contains($path, '..')) {
+            return response()->json(['dirs' => [], 'files' => [], 'message' => 'Neispravna putanja.'], 422);
+        }
+
+        $user = Auth::user();
+        if ($path !== '' && ! ProjectFolderAccess::canAccess($user, $project, $path)) {
+            return response()->json([
+                'dirs' => [],
+                'files' => [],
+                'message' => 'Nemate pristup ovom folderu.',
+            ], 403);
+        }
 
         try {
             // Same approach as project documentation browsing: use ProjectStorage disk.
@@ -786,21 +806,114 @@ class ProjectCommunicationController extends Controller
                     'id' => $dir->extraMetadata()['id'] ?? null,
                     'name' => basename($dir->path()),
                     'path' => $dir->path(),
-                ])->values()->toArray();
+                ])
+                ->filter(fn (array $dir) => ProjectFolderAccess::canAccess(
+                    $user,
+                    $project,
+                    trim((string) ($dir['path'] ?? ''), '/')
+                ))
+                ->values()
+                ->toArray();
 
             $files = $contents->filter(fn ($item) => $item->type() === 'file')
                 ->map(fn ($file) => [
                     'id' => $file->extraMetadata()['id'] ?? null,
                     'name' => basename($file->path()),
                     'path' => $file->path(),
-                    'url' => !empty($file->extraMetadata()['id'] ?? null)
-                        ? ('https://drive.google.com/file/d/' . $file->extraMetadata()['id'] . '/view')
+                    'url' => ! empty($file->extraMetadata()['id'] ?? null)
+                        ? ('https://drive.google.com/file/d/'.$file->extraMetadata()['id'].'/view')
                         : null,
                 ])->values()->toArray();
 
             return response()->json(['dirs' => $dirs, 'files' => $files, 'path' => $path]);
         } catch (\Throwable $e) {
             return response()->json(['dirs' => [], 'files' => [], 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Kreiraj novi folder na Drive dokumentaciji projekta (AJAX iz pickera priloga).
+     */
+    public function driveCreateFolder(Project $project, Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        if (! $this->userCanAccess($project)) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'parent_path' => 'nullable|string|max:1000',
+            'folder_name' => 'required|string|max:180',
+        ]);
+
+        $parent = $this->normalizeAttachmentDrivePath($data['parent_path'] ?? '') ?? '';
+        $name = trim(str_replace(['\\', '/'], '', (string) $data['folder_name']));
+        $name = preg_replace('/\s+/u', ' ', $name) ?? $name;
+        if ($name === '' || $name === '.' || $name === '..') {
+            return response()->json(['ok' => false, 'message' => 'Neispravno ime foldera.'], 422);
+        }
+
+        $fullPath = $parent !== '' ? trim($parent.'/'.$name, '/') : $name;
+        $user = Auth::user();
+
+        // Ista pravila kao Dokumentacija: mora imati pristup roditelju (i novoj putanji).
+        if ($parent !== '' && ! ProjectFolderAccess::canAccess($user, $project, $parent)) {
+            return response()->json(['ok' => false, 'message' => 'Nemate pristup odredišnom folderu.'], 403);
+        }
+        if (! ProjectFolderAccess::canAccess($user, $project, $fullPath)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Nemate pravo da kreirate folder na ovoj putanji (proveri dozvole uloge).',
+            ], 403);
+        }
+
+        try {
+            $disk = (new ProjectStorage())->getDiskForProject($project);
+            $exists = false;
+            try {
+                $exists = method_exists($disk, 'directoryExists') && $disk->directoryExists($fullPath);
+            } catch (\Throwable) {
+                $exists = false;
+            }
+            if (! $exists) {
+                try {
+                    $parentContents = collect($disk->listContents($parent ?: '', false) ?? []);
+                    $exists = $parentContents->contains(function ($item) use ($name) {
+                        return $item->type() === 'dir' && basename($item->path()) === $name;
+                    });
+                } catch (\Throwable) {
+                    $exists = false;
+                }
+            }
+            if ($exists) {
+                return response()->json([
+                    'ok' => true,
+                    'already_exists' => true,
+                    'name' => $name,
+                    'parent_path' => $parent,
+                    'path' => $fullPath,
+                    'message' => 'Folder već postoji.',
+                ]);
+            }
+            $disk->makeDirectory($fullPath);
+            if (class_exists(\App\Support\ProjectFolderCache::class)) {
+                \App\Support\ProjectFolderCache::forget($project->id, $parent);
+            }
+
+            return response()->json([
+                'ok' => true,
+                'already_exists' => false,
+                'name' => $name,
+                'parent_path' => $parent,
+                'path' => $fullPath,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Kreiranje foldera nije uspelo: '.$e->getMessage(),
+            ], 500);
         }
     }
 
@@ -1165,6 +1278,9 @@ class ProjectCommunicationController extends Controller
                 if (!empty($attachments) && $this->tableExists('project_comm_attachments')) {
                     $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
                     if ($customPath !== null) {
+                        if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
+                            return back()->withInput()->with('error', 'Nemate pristup izabranom Drive folderu za priloge.');
+                        }
                         $driveFolder = $customPath;
                     } else {
                         $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';

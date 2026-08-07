@@ -119,8 +119,12 @@
             @if($aiBusy)
                 <div class="alert alert-warning mb-0" id="ai-poll-box">
                     <strong>AI obrada u toku…</strong>
-                    <span id="ai-poll-msg">status: {{ $zapisnik->ai_status }}</span>
-                    <div class="small text-muted mt-1">Qwen može da traje nekoliko minuta — ne zatvaraj ovaj tab. Polja u koraku 3 će se osvežiti kad završi.</div>
+                    <div id="ai-poll-msg">status: {{ $zapisnik->ai_status }}</div>
+                    <div class="small text-muted mt-1">
+                        Ne zatvaraj tab. Provera da li PC stvarno radi Ollamu (WSL):
+                        <code>curl -s http://127.0.0.1:11434/api/ps</code>
+                        — ako vidiš model (npr. qwen / llama), radi.
+                    </div>
                 </div>
             @elseif(($zapisnik->ai_status ?? '') === 'error')
                 <div class="alert alert-danger">
@@ -330,7 +334,13 @@
         try {
             const res = await fetch(aiUrl, { headers: { 'Accept': 'application/json' } });
             const data = await res.json();
-            if (msg) msg.textContent = 'status: ' + (data.status || '?');
+            const now = new Date().toLocaleTimeString();
+            if (msg) {
+                msg.textContent = 'status: ' + (data.status || '?')
+                    + ' · model: ' + (data.model || '?')
+                    + ' · provera: ' + now
+                    + (data.updated_at ? ' · DB: ' + data.updated_at : '');
+            }
             if (data.status === 'done') {
                 clearInterval(timer);
                 window.location.reload();

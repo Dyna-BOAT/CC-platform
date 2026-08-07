@@ -234,10 +234,14 @@ class MeetingZapisnikController extends Controller
     {
         $this->authorizeOwner($zapisnik);
 
+        $zapisnik->refresh();
+
         return response()->json([
             'status' => $zapisnik->ai_status ?: 'none',
             'error' => $zapisnik->ai_error,
             'zapisnik_status' => $zapisnik->status,
+            'updated_at' => optional($zapisnik->updated_at)?->toIso8601String(),
+            'model' => (string) config('ai.ollama.zapisnik_model', config('ai.ollama.chat_model')),
             'transcript' => $zapisnik->transcript,
             'participants' => $zapisnik->participants,
             'agenda' => $zapisnik->agenda,

@@ -689,6 +689,24 @@
                 <div class="small mb-1"><strong>Izabrana putanja:</strong></div>
                 <div class="border rounded p-2 bg-light small" id="saveDriveCurrentPath">—</div>
                 <div class="small text-muted mt-2" id="saveDriveDirsHint">Podfolderi u ovom nivou učitavaju se u padajuće liste iznad.</div>
+                <div class="border rounded p-2 mt-3 bg-white">
+                    <div class="small fw-semibold mb-2">Kreiraj novi folder</div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label small mb-1" for="saveDriveNewFolderName">Naziv (u izabranoj putanji)</label>
+                            <input type="text" class="form-control form-control-sm" id="saveDriveNewFolderName"
+                                   placeholder="npr. 2026-08 Prilozi" maxlength="180">
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <button type="button" class="btn btn-outline-success btn-sm w-100" id="btnSaveDriveCreateFolder">
+                                Kreiraj folder
+                            </button>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-1" id="saveDriveCreateHint">
+                        Folder se pravi unutar trenutno izabrane putanje (gore). Posle kreiranja biće selektovan.
+                    </div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
@@ -1347,7 +1365,10 @@ document.addEventListener('DOMContentLoaded', function(){
     const typedAttachDrivePathDisplay = document.getElementById('typedAttachDrivePathDisplay');
     let saveFolderTarget = 'form'; // 'form' | 'typed'
 
+    let saveFolderOverride = null;
+
     function currentSaveFolderPath() {
+        if (saveFolderOverride) return saveFolderOverride;
         return buildDrivePath(saveBaseEl?.value || '', saveSubEl?.value || '', saveSubSubEl?.value || '');
     }
 
@@ -1355,6 +1376,12 @@ document.addEventListener('DOMContentLoaded', function(){
         const path = currentSaveFolderPath();
         if (savePathEl) savePathEl.textContent = path || '— (izaberite bar prvi nivo)';
         if (btnConfirmSaveFolder) btnConfirmSaveFolder.disabled = !path;
+        const hint = document.getElementById('saveDriveCreateHint');
+        if (hint) {
+            hint.textContent = path
+                ? ('Novi folder ide u: ' + path)
+                : 'Prvo izaberi bar prvi nivo foldera, pa unesi naziv novog.';
+        }
     }
 
     async function initSaveFolderBases() {
@@ -1440,15 +1467,95 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     }
 
-    saveBaseEl?.addEventListener('change', () => loadSaveSecondLevel());
-    saveSubEl?.addEventListener('change', () => loadSaveThirdLevel());
-    saveSubSubEl?.addEventListener('change', () => updateSaveFolderUi());
+    saveBaseEl?.addEventListener('change', () => { saveFolderOverride = null; loadSaveSecondLevel(); });
+    saveSubEl?.addEventListener('change', () => { saveFolderOverride = null; loadSaveThirdLevel(); });
+    saveSubSubEl?.addEventListener('change', () => { saveFolderOverride = null; updateSaveFolderUi(); });
     btnSaveDriveRefresh?.addEventListener('click', () => {
+        saveFolderOverride = null;
         if (saveBaseEl?.value) loadSaveSecondLevel();
         else initSaveFolderBases();
     });
 
+    document.getElementById('btnSaveDriveCreateFolder')?.addEventListener('click', async function () {
+        const parent = currentSaveFolderPath();
+        const nameInput = document.getElementById('saveDriveNewFolderName');
+        const name = (nameInput?.value || '').trim();
+        const hint = document.getElementById('saveDriveCreateHint');
+        const btn = this;
+        if (!parent) {
+            if (hint) hint.textContent = 'Prvo izaberi putanju (bar prvi nivo).';
+            return;
+        }
+        if (!name) {
+            if (hint) hint.textContent = 'Unesi naziv novog foldera.';
+            nameInput?.focus();
+            return;
+        }
+        btn.disabled = true;
+        const prevText = btn.textContent;
+        btn.textContent = 'Kreiram…';
+        try {
+            const res = await fetch(`{{ url('/projects/' . $project->id . '/komunikacija/drive-create-folder') }}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ parent_path: parent, folder_name: name }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                throw new Error(data.message || 'Kreiranje nije uspelo.');
+            }
+            const fullPath = data.path || (parent + '/' + name);
+            saveFolderOverride = fullPath;
+            if (nameInput) nameInput.value = '';
+            if (hint) {
+                hint.textContent = (data.already_exists ? 'Folder već postoji — selektovan: ' : 'Kreiran: ') + fullPath;
+            }
+            // Osveži padajuće liste i pokušaj selektovati novi folder u 2. ili 3. nivou
+            const parts = fullPath.split('/').filter(Boolean);
+            if (parts.length === 2 && saveBaseEl) {
+                saveBaseEl.value = parts[0];
+                await loadSaveSecondLevel();
+                if (saveSubEl) {
+                    saveFolderOverride = null;
+                    saveSubEl.value = parts[1];
+                    await loadSaveThirdLevel();
+                }
+            } else if (parts.length === 3 && saveBaseEl && saveSubEl) {
+                saveBaseEl.value = parts[0];
+                await loadSaveSecondLevel();
+                saveSubEl.value = parts[1];
+                await loadSaveThirdLevel();
+                if (saveSubSubEl) {
+                    saveFolderOverride = null;
+                    saveSubSubEl.value = parts[2];
+                }
+            } else if (parts.length > 3) {
+                // dublje od 3 nivoa — ostavi override putanju
+                saveFolderOverride = fullPath;
+            } else if (parts.length === 1) {
+                await initSaveFolderBases();
+                if (saveBaseEl) {
+                    saveFolderOverride = null;
+                    saveBaseEl.value = parts[0];
+                    await loadSaveSecondLevel();
+                }
+            }
+            updateSaveFolderUi();
+        } catch (e) {
+            if (hint) hint.textContent = (e && e.message) ? e.message : 'Greška pri kreiranju.';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = prevText;
+        }
+    });
+
     document.getElementById('driveSaveFolderModal')?.addEventListener('show.bs.modal', function () {
+        saveFolderOverride = null;
         initSaveFolderBases();
     });
 

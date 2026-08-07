@@ -22,6 +22,8 @@ return [
         // Poseban model za eSastanakZapisnik (ako nije setovan = chat_model).
         // Za bolji kvalitet: ollama pull qwen2.5:14b  pa OLLAMA_ZAPISNIK_MODEL=qwen2.5:14b
         'zapisnik_model' => env('OLLAMA_ZAPISNIK_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
+        // Max sekundi za 1 AI poziv zapisnika (qwen 14B na CPU često >10 min — bolje fail→heuristika)
+        'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 180),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),
