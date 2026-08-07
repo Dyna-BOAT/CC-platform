@@ -9,10 +9,93 @@ class MeetingZapisnik extends Model
 {
     protected $table = 'meeting_zapisnici';
 
+    /**
+     * Tipovi + tačni promptovi iz uputstva (isti tekst za ChatGPT i Ollama AI obradu).
+     *
+     * @var array<string, array{label: string, lines: list<string>}>
+     */
+    public const MEETING_TYPE_PROMPTS = [
+        'koordinacioni' => [
+            'label' => 'Koordinacioni sastanak na gradilištu',
+            'lines' => [
+                'Izradi profesionalan zapisnik sa sastanka.',
+                'Grupiši informacije po projektima.',
+                'Izdvoji zaključke.',
+                'Izdvoj potencijalne probleme.',
+                'Izdvoji dogovorene aktivnosti.',
+                'Navedi odgovorna lica.',
+                'Navedi rokove.',
+                'Istakni otvorena pitanja.',
+                'Istakni šta je nerešeno od prošlog sastanka.',
+                'Ukloni vremenske oznake.',
+                'Jezik pisma: srpski latinica.',
+                'Pripremi zapisnik u Word formatu.',
+            ],
+        ],
+        'kooperanti' => [
+            'label' => 'Sastanak sa kooperantima na gradilištu',
+            'lines' => [
+                'Izradi profesionalan zapisnik sa sastanka.',
+                'Grupiši informacije po kooperantima.',
+                'Izdvoji zaključke.',
+                'Izdvoj potencijalne probleme.',
+                'Izdvoji dogovorene aktivnosti.',
+                'Navedi odgovorna lica.',
+                'Navedi rokove.',
+                'Istakni otvorena pitanja.',
+                'Istakni šta je nerešeno od prošlog sastanka.',
+                'Ukloni vremenske oznake.',
+                'Jezik pisma: srpski latinica.',
+                'Pripremi zapisnik u Word formatu.',
+            ],
+        ],
+        'interni' => [
+            'label' => 'Interni sastanak',
+            'lines' => [
+                'Izradi profesionalan zapisnik sa sastanka.',
+                'Izdvoji zaključke.',
+                'Izdvoj potencijalne probleme.',
+                'Izdvoji dogovorene aktivnosti.',
+                'Navedi odgovorna lica.',
+                'Navedi rokove.',
+                'Istakni otvorena pitanja.',
+                'Istakni šta je nerešeno od prošlog sastanka.',
+                'Ukloni vremenske oznake.',
+                'Jezik pisma: srpski latinica.',
+                'Pripremi zapisnik u Word formatu.',
+            ],
+        ],
+        'investitori' => [
+            'label' => 'Sastanak sa investitorima',
+            'lines' => [
+                'Izradi profesionalan zapisnik sa sastanka.',
+                'Izdvoji zaključke.',
+                'Izdvoj potencijalne probleme.',
+                'Izdvoji dogovorene aktivnosti.',
+                'Navedi odgovorna lica.',
+                'Navedi rokove.',
+                'Istakni otvorena pitanja.',
+                'Istakni šta je nerešeno od prošlog sastanka.',
+                'Ukloni vremenske oznake.',
+                'Jezik pisma: srpski latinica.',
+                'Pripremi zapisnik u Word formatu.',
+            ],
+        ],
+    ];
+
+    /** @var array<string, string> */
+    public const MEETING_TYPES = [
+        'koordinacioni' => 'Koordinacioni sastanak na gradilištu',
+        'kooperanti' => 'Sastanak sa kooperantima na gradilištu',
+        'interni' => 'Interni sastanak',
+        'investitori' => 'Sastanak sa investitorima',
+    ];
+
     protected $fillable = [
         'project_id',
         'user_id',
         'title',
+        'meeting_type',
         'meeting_date',
         'location',
         'participants',
@@ -45,5 +128,38 @@ class MeetingZapisnik extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function meetingTypeLabel(): string
+    {
+        $key = (string) ($this->meeting_type ?: 'koordinacioni');
+
+        return self::MEETING_TYPES[$key] ?? $key;
+    }
+
+    public static function normalizeMeetingType(?string $type): string
+    {
+        $type = trim((string) $type);
+
+        return array_key_exists($type, self::MEETING_TYPE_PROMPTS) ? $type : 'koordinacioni';
+    }
+
+    /**
+     * Tačan prompt iz uputstva (linija po linija), za izabrani tip.
+     */
+    public static function promptForType(?string $type): string
+    {
+        $type = self::normalizeMeetingType($type);
+        $lines = self::MEETING_TYPE_PROMPTS[$type]['lines'] ?? [];
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @return array<string, array{label: string, lines: list<string>}>
+     */
+    public static function chatgptPromptTemplates(): array
+    {
+        return self::MEETING_TYPE_PROMPTS;
     }
 }

@@ -25,6 +25,7 @@
     <h1>{{ $zapisnik->title ?: 'Zapisnik sa sastanka' }}</h1>
 
     <dl class="meta">
+        <dt>Tip sastanka</dt><dd>{{ $zapisnik->meetingTypeLabel() }}</dd>
         <dt>Projekat</dt><dd>{{ $zapisnik->project?->name ?? '—' }}</dd>
         <dt>Datum</dt><dd>{{ $zapisnik->meeting_date?->format('d.m.Y') ?? '—' }}</dd>
         <dt>Mesto</dt><dd>{{ $zapisnik->location ?: '—' }}</dd>

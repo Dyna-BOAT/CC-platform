@@ -231,76 +231,10 @@
                     </ol>
 
                     @php
-                        $chatgptPromptTemplates = [
-                            'koordinacioni' => [
-                                'label' => 'Koordinacioni sastanak na gradilištu',
-                                'lines' => [
-                                    'Izradi profesionalan zapisnik sa sastanka.',
-                                    'Grupiši informacije po projektima.',
-                                    'Izdvoji zaključke.',
-                                    'Izdvoj potencijalne probleme.',
-                                    'Izdvoji dogovorene aktivnosti.',
-                                    'Navedi odgovorna lica.',
-                                    'Navedi rokove.',
-                                    'Istakni otvorena pitanja.',
-                                    'Istakni šta je nerešeno od prošlog sastanka.',
-                                    'Ukloni vremenske oznake.',
-                                    'Jezik pisma: srpski latinica.',
-                                    'Pripremi zapisnik u Word formatu.',
-                                ],
-                            ],
-                            'kooperanti' => [
-                                'label' => 'Sastanak sa kooperantima na gradilištu',
-                                'lines' => [
-                                    'Izradi profesionalan zapisnik sa sastanka.',
-                                    'Grupiši informacije po kooperantima.',
-                                    'Izdvoji zaključke.',
-                                    'Izdvoj potencijalne probleme.',
-                                    'Izdvoji dogovorene aktivnosti.',
-                                    'Navedi odgovorna lica.',
-                                    'Navedi rokove.',
-                                    'Istakni otvorena pitanja.',
-                                    'Istakni šta je nerešeno od prošlog sastanka.',
-                                    'Ukloni vremenske oznake.',
-                                    'Jezik pisma: srpski latinica.',
-                                    'Pripremi zapisnik u Word formatu.',
-                                ],
-                            ],
-                            'interni' => [
-                                'label' => 'Interni sastanak',
-                                'lines' => [
-                                    'Izradi profesionalan zapisnik sa sastanka.',
-                                    'Izdvoji zaključke.',
-                                    'Izdvoj potencijalne probleme.',
-                                    'Izdvoji dogovorene aktivnosti.',
-                                    'Navedi odgovorna lica.',
-                                    'Navedi rokove.',
-                                    'Istakni otvorena pitanja.',
-                                    'Istakni šta je nerešeno od prošlog sastanka.',
-                                    'Ukloni vremenske oznake.',
-                                    'Jezik pisma: srpski latinica.',
-                                    'Pripremi zapisnik u Word formatu.',
-                                ],
-                            ],
-                            'investitori' => [
-                                'label' => 'Sastanak sa investitorima',
-                                'lines' => [
-                                    'Izradi profesionalan zapisnik sa sastanka.',
-                                    'Izdvoji zaključke.',
-                                    'Izdvoj potencijalne probleme.',
-                                    'Izdvoji dogovorene aktivnosti.',
-                                    'Navedi odgovorna lica.',
-                                    'Navedi rokove.',
-                                    'Istakni otvorena pitanja.',
-                                    'Istakni šta je nerešeno od prošlog sastanka.',
-                                    'Ukloni vremenske oznake.',
-                                    'Jezik pisma: srpski latinica.',
-                                    'Pripremi zapisnik u Word formatu.',
-                                ],
-                            ],
-                        ];
+                        // Jedan izvor istine sa eSastanakZapisnik AI obradom
+                        $chatgptPromptTemplates = \App\Models\MeetingZapisnik::chatgptPromptTemplates();
                         $defaultPromptKey = 'koordinacioni';
-                        $defaultPromptText = implode("\n", $chatgptPromptTemplates[$defaultPromptKey]['lines']);
+                        $defaultPromptText = \App\Models\MeetingZapisnik::promptForType($defaultPromptKey);
                     @endphp
 
                     <div class="card border-primary-subtle bg-light mb-0">

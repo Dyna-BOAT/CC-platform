@@ -8,6 +8,7 @@
             <h2 class="fw-bold mb-1">eSastanakZapisnik #{{ $zapisnik->id }}</h2>
             <p class="text-muted mb-0">
                 {{ $zapisnik->project?->name ? 'Projekat: '.$zapisnik->project->name : 'Bez projekta' }}
+                · <span class="badge bg-primary">{{ $zapisnik->meetingTypeLabel() }}</span>
                 · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
             </p>
         </div>
@@ -139,13 +140,23 @@
                 <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}" id="ai-format-form">
                     @csrf
                     <input type="hidden" name="transcript" id="ai-transcript-input" value="{{ $aiSource }}">
+                    <div class="mb-3" style="max-width: 520px;">
+                        <label class="form-label fw-semibold">Tip sastanka (za AI obradu)</label>
+                        <select name="meeting_type" class="form-select" required>
+                            @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
+                                <option value="{{ $key }}" @selected(old('meeting_type', $zapisnik->meeting_type ?: 'koordinacioni') === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">
+                            Isto kao u uputstvu: koordinacioni (po projektima), kooperanti, interni, investitori.
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-warning btn-lg"
                             onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='Pokrećem AI…'; this.form.submit();">
                         Pokreni AI obradu (Ollama)
                     </button>
                     <div class="form-text mt-2">
                         Radi u pozadini. Prvo <code>llama3.1:8b</code> (brzo), pa fallback iz Whisper teksta ako AI ne stigne.
-                        Na serveru stavi: <code>OLLAMA_ZAPISNIK_MODEL=llama3.1:8b</code> (qwen 14B na CPU je spor).
                     </div>
                 </form>
             @endif
@@ -172,6 +183,14 @@
                     <div class="col-md-6">
                         <label class="form-label">Naslov</label>
                         <input type="text" name="title" class="form-control" value="{{ old('title', $zapisnik->title) }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Tip sastanka</label>
+                        <select name="meeting_type" class="form-select" required>
+                            @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
+                                <option value="{{ $key }}" @selected(old('meeting_type', $zapisnik->meeting_type ?: 'koordinacioni') === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Datum sastanka</label>

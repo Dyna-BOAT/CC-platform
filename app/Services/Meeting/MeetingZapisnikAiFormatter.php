@@ -120,15 +120,26 @@ class MeetingZapisnikAiFormatter
             $timeout = min($timeout, 75);
         }
 
-        $meta = 'Projekat: '.($zapisnik->project?->name ?: '—')
+        $type = MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null);
+        $typeLabel = MeetingZapisnik::MEETING_TYPES[$type];
+        // Tačan prompt iz uputstva (isti kao ChatGPT šablon)
+        $uputstvoPrompt = MeetingZapisnik::promptForType($type);
+
+        $meta = 'Tip sastanka: '.$typeLabel
+            ."\nProjekat: ".($zapisnik->project?->name ?: '—')
             ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
-            ."\nNaslov: ".($zapisnik->title ?: '—');
+            ."\nNaslov: ".($zapisnik->title ?: '—')
+            ."\n\n=== UPUTSTVO / PROMPT (kao u ChatGPT) ===\n"
+            .$uputstvoPrompt;
 
         $system = <<<'SYS'
-Ti si AI zapisničar građevinskih sastanaka. Ulaz = Whisper ASR.
-Izvuci činjenice. Kratko. Ne izmišljaj. Samo JSON:
-{"imena":["Ime"],"teme":["tema"],"dogovori":["dogovor"],"problemi":["problem"],"otvoreno":["pitanje"],"zadaci":[{"ko":"TBD","sta":"šta","rok":"TBD"}]}
-Minimum 3–8 korisnih stavki ako tekst nije prazan. Srpski latinica.
+Ti si AI zapisničar građevinskih sastanaka. Ulaz = Whisper ASR (sirovi transkript).
+Prati TAČNO uputstvo/prompt za tip sastanka koje je u user poruci.
+Ne izmišljaj. Kratko. Odgovori SAMO JSON-om (Word fajl se pravi u aplikaciji, ne ovde):
+{"imena":["Ime"],"teme":["tema"],"dogovori":["zaključak/dogovor"],"problemi":["potencijalni problem"],"otvoreno":["otvoreno pitanje"],"nerešeno_prošlo":["nerešeno od prošlog"],"grupe":[{"naziv":"projekat ili kooperant","stavke":["tačka"]}],"zadaci":[{"ko":"odgovorno lice","sta":"aktivnost","rok":"rok"}]}
+Ako uputstvo kaže „Grupiši po projektima“ → popuni grupe po projektima.
+Ako kaže „Grupiši po kooperantima“ → popuni grupe po kooperantima.
+Inače grupe može biti []. Minimum 3–8 korisnih stavki ako tekst nije prazan.
 SYS;
 
         $user = $meta."\n\n=== TRANSKRIPT ===\n".$chunk."\n\n=== JSON ===";
@@ -311,18 +322,39 @@ SYS;
             }
         }
 
+        $grupe = [];
+        $rawGroups = $parsed['grupe'] ?? $parsed['groups'] ?? [];
+        if (is_array($rawGroups)) {
+            foreach ($rawGroups as $g) {
+                if (! is_array($g)) {
+                    continue;
+                }
+                $naziv = trim((string) ($g['naziv'] ?? $g['name'] ?? $g['projekat'] ?? $g['kooperant'] ?? ''));
+                $stavke = $strings($g['stavke'] ?? $g['items'] ?? $g['tacke'] ?? []);
+                if ($naziv === '' && $stavke === []) {
+                    continue;
+                }
+                $grupe[] = [
+                    'naziv' => $naziv !== '' ? $naziv : 'Ostalo',
+                    'stavke' => $stavke,
+                ];
+            }
+        }
+
         return [
             'imena' => $strings($parsed['imena'] ?? $parsed['participants'] ?? []),
             'teme' => $strings($parsed['teme'] ?? $parsed['topics'] ?? $parsed['agenda'] ?? []),
             'dogovori' => $strings($parsed['dogovori'] ?? $parsed['decisions'] ?? $parsed['conclusions'] ?? []),
             'problemi' => $strings($parsed['problemi'] ?? $parsed['problems'] ?? []),
             'otvoreno' => $strings($parsed['otvoreno'] ?? $parsed['open_questions'] ?? []),
+            'nereseno' => $strings($parsed['nerešeno_prošlo'] ?? $parsed['nereseno'] ?? $parsed['unresolved'] ?? []),
+            'grupe' => $grupe,
             'zadaci' => $zadaci,
         ];
     }
 
     /**
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
      */
     private function emptyBag(): array
     {
@@ -331,15 +363,17 @@ SYS;
             'dogovori' => [],
             'problemi' => [],
             'otvoreno' => [],
+            'nereseno' => [],
+            'grupe' => [],
             'imena' => [],
             'zadaci' => [],
         ];
     }
 
     /**
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $a
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $b
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $a
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $b
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
      */
     private function mergeBags(array $a, array $b): array
     {
@@ -348,18 +382,23 @@ SYS;
             'dogovori' => array_merge($a['dogovori'], $b['dogovori']),
             'problemi' => array_merge($a['problemi'], $b['problemi']),
             'otvoreno' => array_merge($a['otvoreno'], $b['otvoreno']),
+            'nereseno' => array_merge($a['nereseno'] ?? [], $b['nereseno'] ?? []),
+            'grupe' => array_merge($a['grupe'] ?? [], $b['grupe'] ?? []),
             'imena' => array_merge($a['imena'], $b['imena']),
             'zadaci' => array_merge($a['zadaci'], $b['zadaci']),
         ];
     }
 
     /**
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $bag
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno?: list<string>, grupe?: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $bag
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
      */
     private function dedupeBag(array $bag): array
     {
-        foreach (['teme', 'dogovori', 'problemi', 'otvoreno', 'imena'] as $key) {
+        $bag['nereseno'] = $bag['nereseno'] ?? [];
+        $bag['grupe'] = $bag['grupe'] ?? [];
+
+        foreach (['teme', 'dogovori', 'problemi', 'otvoreno', 'nereseno', 'imena'] as $key) {
             $bag[$key] = $this->uniqueFuzzyStrings($bag[$key]);
         }
 
@@ -385,12 +424,31 @@ SYS;
         $bag['zadaci'] = $tasks;
 
         $ban = '/revolving|eurozon|evrozon|preduzetništv|konzalting agenc/iu';
-        foreach (['teme', 'dogovori', 'problemi', 'otvoreno'] as $key) {
+        foreach (['teme', 'dogovori', 'problemi', 'otvoreno', 'nereseno'] as $key) {
             $bag[$key] = array_values(array_filter(
                 $bag[$key],
                 fn (string $s) => ! preg_match($ban, $s)
             ));
         }
+
+        $seenG = [];
+        $groups = [];
+        foreach ($bag['grupe'] as $g) {
+            $naziv = trim((string) ($g['naziv'] ?? ''));
+            $stavke = $this->uniqueFuzzyStrings(is_array($g['stavke'] ?? null) ? $g['stavke'] : []);
+            if ($naziv === '' && $stavke === []) {
+                continue;
+            }
+            $sig = mb_strtolower($naziv !== '' ? $naziv : implode('|', array_slice($stavke, 0, 2)));
+            if (isset($seenG[$sig])) {
+                $idx = $seenG[$sig];
+                $groups[$idx]['stavke'] = $this->uniqueFuzzyStrings(array_merge($groups[$idx]['stavke'], $stavke));
+                continue;
+            }
+            $seenG[$sig] = count($groups);
+            $groups[] = ['naziv' => $naziv !== '' ? $naziv : 'Ostalo', 'stavke' => $stavke];
+        }
+        $bag['grupe'] = $groups;
 
         return $bag;
     }
@@ -436,22 +494,30 @@ SYS;
      */
     private function bagIsTooThin(array $bag): bool
     {
+        $groupItems = 0;
+        foreach ($bag['grupe'] ?? [] as $g) {
+            $groupItems += count($g['stavke'] ?? []);
+        }
+
         $score = count($bag['teme'])
             + count($bag['dogovori']) * 2
             + count($bag['zadaci']) * 2
             + count($bag['problemi'])
-            + count($bag['otvoreno']);
+            + count($bag['otvoreno'])
+            + count($bag['nereseno'] ?? [])
+            + $groupItems;
 
         return $score < 2;
     }
 
     /**
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $bag
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno?: list<string>, grupe?: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $bag
      */
     private function composeDiscussion(MeetingZapisnik $zapisnik, array $bag): string
     {
+        $type = MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null);
         $lines = [];
-        $head = 'Tok sastanka';
+        $head = $zapisnik->meetingTypeLabel();
         if ($zapisnik->project?->name) {
             $head .= ' — '.$zapisnik->project->name;
         }
@@ -462,6 +528,22 @@ SYS;
         $lines[] = '';
 
         $n = 1;
+        $groupLabel = match ($type) {
+            'kooperanti' => 'Po kooperantima',
+            'koordinacioni' => 'Po projektima',
+            default => 'Grupisane teme',
+        };
+        if (($bag['grupe'] ?? []) !== []) {
+            $lines[] = $n.') '.$groupLabel.':';
+            foreach ($bag['grupe'] as $g) {
+                $lines[] = '   '.$g['naziv'].':';
+                foreach ($g['stavke'] as $s) {
+                    $lines[] = '      - '.$s;
+                }
+            }
+            $lines[] = '';
+            $n++;
+        }
         if ($bag['teme'] !== []) {
             $lines[] = $n.') Teme koje su obrađene:';
             foreach ($bag['teme'] as $t) {
@@ -489,6 +571,14 @@ SYS;
         if ($bag['otvoreno'] !== []) {
             $lines[] = $n.') Otvorena pitanja:';
             foreach ($bag['otvoreno'] as $o) {
+                $lines[] = '   - '.$o;
+            }
+            $lines[] = '';
+            $n++;
+        }
+        if (($bag['nereseno'] ?? []) !== []) {
+            $lines[] = $n.') Nerešeno od prošlog sastanka:';
+            foreach ($bag['nereseno'] as $o) {
                 $lines[] = '   - '.$o;
             }
             $lines[] = '';

@@ -42,13 +42,21 @@ class MeetingZapisnikController extends Controller
 
     public function create(Request $request)
     {
-        $projectId = $request->integer('project_id') ?: null;
+        $data = $request->validate([
+            'project_id' => 'nullable|exists:projects,id',
+            'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+        ]);
+
+        $projectId = isset($data['project_id']) ? (int) $data['project_id'] : null;
         $project = $projectId ? Project::query()->find($projectId) : null;
+        $meetingType = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
 
         $zapisnik = MeetingZapisnik::query()->create([
             'project_id' => $project?->id,
             'user_id' => $request->user()->id,
-            'title' => 'Zapisnik sa sastanka'.($project ? ' — '.$project->name : ''),
+            'title' => MeetingZapisnik::MEETING_TYPES[$meetingType]
+                .($project ? ' — '.$project->name : ''),
+            'meeting_type' => $meetingType,
             'meeting_date' => now()->toDateString(),
             'export_format' => 'docx',
             'status' => 'draft',
@@ -174,6 +182,7 @@ class MeetingZapisnikController extends Controller
         $data = $request->validate([
             'project_id' => 'nullable|exists:projects,id',
             'title' => 'nullable|string|max:255',
+            'meeting_type' => 'required|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
             'meeting_date' => 'nullable|date',
             'location' => 'nullable|string|max:255',
             'participants' => 'nullable|string|max:5000',
@@ -184,6 +193,7 @@ class MeetingZapisnikController extends Controller
             'export_format' => 'required|in:docx,pdf',
         ]);
 
+        $data['meeting_type'] = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
         $zapisnik->fill($data);
         if (filled($zapisnik->transcript) || filled($zapisnik->conclusions)) {
             $zapisnik->status = 'ready';
@@ -199,8 +209,17 @@ class MeetingZapisnikController extends Controller
     {
         $this->authorizeOwner($zapisnik);
 
+        $data = $request->validate([
+            'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+            'transcript' => 'nullable|string|max:500000',
+        ]);
+
+        if (! empty($data['meeting_type'])) {
+            $zapisnik->meeting_type = MeetingZapisnik::normalizeMeetingType($data['meeting_type']);
+        }
+
         // Uvek preferiraj sačuvan Whisper (transcript_raw), da AI ne „sredi“ već loš AI tekst.
-        $fromForm = trim((string) $request->input('transcript', ''));
+        $fromForm = trim((string) ($data['transcript'] ?? ''));
         $rawStored = trim((string) ($zapisnik->transcript_raw ?? ''));
         $transcript = $rawStored !== '' ? $rawStored : ($fromForm !== '' ? $fromForm : trim((string) $zapisnik->transcript));
         if ($transcript === '') {

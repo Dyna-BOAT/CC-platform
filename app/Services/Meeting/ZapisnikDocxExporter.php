@@ -30,6 +30,7 @@ class ZapisnikDocxExporter
         $section->addTextBreak(1);
 
         $meta = [
+            'Tip sastanka' => $z->meetingTypeLabel(),
             'Projekat' => $projectName,
             'Datum' => $z->meeting_date?->format('d.m.Y') ?? '—',
             'Mesto' => $z->location ?: '—',

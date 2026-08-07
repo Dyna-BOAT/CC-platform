@@ -10,13 +10,6 @@
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary btn-sm">← Dashboard</a>
-            <form method="POST" action="{{ route('meeting.zapisnik.create') }}">
-                @csrf
-                @if($project)
-                    <input type="hidden" name="project_id" value="{{ $project->id }}">
-                @endif
-                <button type="submit" class="btn btn-primary btn-sm">Novi zapisnik</button>
-            </form>
         </div>
     </div>
 
@@ -58,12 +51,36 @@
         </div>
     </div>
 
+    <div class="card mb-3 border-primary">
+        <div class="card-body">
+            <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="row g-2 align-items-end">
+                @csrf
+                @if($project)
+                    <input type="hidden" name="project_id" value="{{ $project->id }}">
+                @endif
+                <div class="col-md-8">
+                    <label class="form-label">Tip sastanka</label>
+                    <select name="meeting_type" class="form-select" required>
+                        @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
+                            <option value="{{ $key }}" @selected($key === 'koordinacioni')>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Isti tipovi kao u uputstvu (ChatGPT šabloni) — utiču na AI obradu zapisnika.</div>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100">Novi zapisnik</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="table-responsive">
         <table class="table table-sm align-middle">
             <thead>
                 <tr>
                     <th>#</th>
                     <th>Naslov</th>
+                    <th>Tip</th>
                     <th>Projekat</th>
                     <th>Status</th>
                     <th>Datum</th>
@@ -75,13 +92,14 @@
                     <tr>
                         <td>{{ $item->id }}</td>
                         <td>{{ $item->title ?: '—' }}</td>
+                        <td class="small">{{ $item->meetingTypeLabel() }}</td>
                         <td>{{ $item->project?->name ?? '—' }}</td>
                         <td><span class="badge bg-secondary">{{ $item->status }}</span></td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td><a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-muted">Nema zapisnika. Klikni „Novi zapisnik“.</td></tr>
+                    <tr><td colspan="7" class="text-muted">Nema zapisnika. Izaberi tip sastanka i klikni „Novi zapisnik“.</td></tr>
                 @endforelse
             </tbody>
         </table>
