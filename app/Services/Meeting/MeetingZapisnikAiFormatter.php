@@ -7,8 +7,7 @@ use App\Services\AI\Chat\OllamaChatService;
 use RuntimeException;
 
 /**
- * ASR → zapisnik: 1× Ollama extract (JSON) + PHP compose.
- * Više chunkova sa qwen2.5:14b na CPU lako traje 30–60+ min.
+ * ASR → zapisnik: brzi Ollama extract + uvek-radi fallback iz rečenica.
  */
 class MeetingZapisnikAiFormatter
 {
@@ -33,46 +32,66 @@ class MeetingZapisnikAiFormatter
         }
 
         $cleaned = $this->lightCleanAsr($raw);
-        $sample = $this->sampleTranscript($cleaned, 8500);
+        $sample = $this->sampleTranscript($cleaned, 7000);
         $bag = $this->emptyBag();
         $ollamaErrors = [];
-        $okCalls = 0;
+        $usedSentenceFallback = false;
 
-        [$part, $err] = $this->extractFactsOnce($zapisnik, $sample);
-        if ($err !== null) {
-            $ollamaErrors[] = $err;
-        } else {
-            $okCalls = 1;
-            $bag = $this->mergeBags($bag, $part);
+        // llama prvo (brzo na CPU), pa eventualno konfigurisani model
+        $models = array_values(array_unique(array_filter([
+            'llama3.1:8b',
+            (string) config('ai.ollama.zapisnik_model', ''),
+            (string) config('ai.ollama.chat_model', ''),
+        ])));
+
+        foreach ($models as $model) {
+            // qwen 14B na CPU često 10–60+ min — preskoči dok god postoji brži kandidat
+            if (str_contains(mb_strtolower($model), 'qwen') && str_contains($model, '14') && count($models) > 1) {
+                $ollamaErrors[] = $model.': skipped (prespor na CPU; koristi llama/heuristiku)';
+                continue;
+            }
+
+            [$part, $err] = $this->extractFactsOnce($zapisnik, $sample, $model);
+            if ($err !== null) {
+                $ollamaErrors[] = $model.': '.$err;
+                continue;
+            }
+            $bag = $this->dedupeBag($this->mergeBags($bag, $part));
+            // Uspešan JSON (čak i tanak) — ne troši vreme na sledeći teški model
+            break;
         }
-        $bag = $this->dedupeBag($bag);
 
         if ($this->bagIsTooThin($bag)) {
             $bag = $this->dedupeBag($this->mergeBags($bag, $this->heuristicExtract($cleaned)));
         }
+        if ($this->bagIsTooThin($bag)) {
+            $bag = $this->dedupeBag($this->mergeBags($bag, $this->sentenceFallback($cleaned)));
+            $usedSentenceFallback = ! $this->bagIsTooThin($bag);
+        }
 
         if ($this->bagIsTooThin($bag)) {
-            $model = (string) config('ai.ollama.zapisnik_model', config('ai.ollama.chat_model'));
-            $base = (string) config('ai.ollama.base_url');
-            $detail = $ollamaErrors !== []
-                ? ' Ollama greška: '.mb_substr(implode(' | ', array_unique($ollamaErrors)), 0, 500)
-                : ' Ollama bez korisnih tačaka.';
             throw new RuntimeException(
-                "AI nije izdvojio dovoljno tačaka (model={$model}, base={$base}, ok={$okCalls})."
-                .$detail
-                .' Na CPU stavi OLLAMA_ZAPISNIK_MODEL=llama3.1:8b (brže od qwen 14b).'
+                'Transkript je suviše kratak/nečitljiv za zapisnik.'
+                .($ollamaErrors !== [] ? ' Ollama: '.mb_substr(implode(' | ', $ollamaErrors), 0, 400) : '')
             );
         }
 
+        $note = $usedSentenceFallback
+            ? "\n\n[Napomena: AI ekstrakcija nije uspela u roku; ovo je automatski nacrt iz Whisper teksta — doradi ručno.]"
+            : '';
+
+        $conclusions = $this->composeConclusions($bag);
+        $actions = $this->composeActions($bag);
+
         return [
-            'transcript_clean' => $this->composeDiscussion($zapisnik, $bag),
+            'transcript_clean' => $this->composeDiscussion($zapisnik, $bag).$note,
             'participants' => $this->composeParticipants($zapisnik, $bag),
             'agenda' => $this->composeAgenda($bag),
-            'conclusions' => $this->composeConclusions($bag) !== ''
-                ? $this->composeConclusions($bag)
+            'conclusions' => $conclusions !== ''
+                ? $conclusions
                 : '- Nema jasno formulisanih zaključaka u transkriptu (proveri ručno).',
-            'action_items' => $this->composeActions($bag) !== ''
-                ? $this->composeActions($bag)
+            'action_items' => $actions !== ''
+                ? $actions
                 : '- TBD — Nema eksplicitno dodeljenih zadataka u transkriptu — rok TBD',
         ];
     }
@@ -94,11 +113,12 @@ class MeetingZapisnikAiFormatter
     /**
      * @return array{0: array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}, 1: ?string}
      */
-    private function extractFactsOnce(MeetingZapisnik $zapisnik, string $chunk): array
+    private function extractFactsOnce(MeetingZapisnik $zapisnik, string $chunk, string $model): array
     {
-        $model = (string) config('ai.ollama.zapisnik_model', config('ai.ollama.chat_model'));
-        // Kratak timeout — bolje heuristika nego 40 min čekanja
-        $timeout = (int) config('ai.ollama.zapisnik_timeout', 180);
+        $timeout = (int) config('ai.ollama.zapisnik_timeout', 120);
+        if (str_contains(mb_strtolower($model), 'qwen') && str_contains($model, '14')) {
+            $timeout = min($timeout, 75);
+        }
 
         $meta = 'Projekat: '.($zapisnik->project?->name ?: '—')
             ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
@@ -120,8 +140,8 @@ SYS;
             ], $model, $timeout, [
                 'format' => 'json',
                 'temperature' => 0.15,
-                'num_predict' => 900,
-                'max_context_chars' => 10000,
+                'num_predict' => 700,
+                'max_context_chars' => 9000,
             ]);
         } catch (\Throwable $e) {
             return [$this->emptyBag(), $e->getMessage()];
@@ -154,24 +174,24 @@ SYS;
     {
         $bag = $this->emptyBag();
         $parts = preg_split('/(?<=[.!?])\s+|\n+/u', $text) ?: [];
-        $signals = '/\b(dogovor|dogovoreno|treba|mora|kontakt|zadatak|rok|ponuda|ugovor|nabavka|gradilišt|hrvatsk|mađarsk|poljsk|kadar|arhitekt|trošak|cena|panel|MEP|proizvod)\b/iu';
+        $signals = '/\b(dogovor|dogovoreno|treba|mora|kontakt|zadatak|rok|ponuda|ugovor|nabavka|gradilišt|hrvatsk|mađarsk|poljsk|kadar|arhitekt|trošak|cena|panel|MEP|proizvod|projekat|saradnja|firma)\b/iu';
 
         foreach ($parts as $p) {
             $p = trim($p);
-            if (mb_strlen($p) < 25 || mb_strlen($p) > 280) {
+            if (mb_strlen($p) < 20 || mb_strlen($p) > 320) {
                 continue;
             }
             if (! preg_match($signals, $p)) {
                 continue;
             }
-            if (preg_match('/\b(znaš|mislim|ajde|ovaj)\b/iu', $p) && mb_strlen($p) < 60) {
+            if (preg_match('/\b(znaš|mislim|ajde|ovaj)\b/iu', $p) && mb_strlen($p) < 50) {
                 continue;
             }
-            if (count($bag['dogovori']) < 12) {
+            if (count($bag['dogovori']) < 14) {
                 $bag['dogovori'][] = $p;
             }
-            if (count($bag['teme']) < 8) {
-                $bag['teme'][] = mb_substr($p, 0, 80).(mb_strlen($p) > 80 ? '…' : '');
+            if (count($bag['teme']) < 10) {
+                $bag['teme'][] = mb_substr($p, 0, 90).(mb_strlen($p) > 90 ? '…' : '');
             }
         }
 
@@ -185,6 +205,59 @@ SYS;
                 }
                 $bag['imena'][] = $name;
             }
+        }
+
+        return $bag;
+    }
+
+    /**
+     * Poslednji rezort: uzmi smislene rečenice iz ASR-a kao nacrt dogovora.
+     *
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     */
+    private function sentenceFallback(string $text): array
+    {
+        $bag = $this->emptyBag();
+        $parts = preg_split('/(?<=[.!?])\s+|\n+/u', $text) ?: [];
+        foreach ($parts as $p) {
+            $p = trim($p);
+            if (mb_strlen($p) < 25 || mb_strlen($p) > 320) {
+                continue;
+            }
+            // Preskoči čist filler
+            $fillers = preg_match_all('/\b(znaš|znas|mislim|ajde|ovaj|ono)\b/iu', $p) ?: 0;
+            if ($fillers >= 3) {
+                continue;
+            }
+            if (count($bag['dogovori']) < 12) {
+                $bag['dogovori'][] = $p;
+            }
+            if (count($bag['teme']) < 8) {
+                $bag['teme'][] = mb_substr($p, 0, 80).(mb_strlen($p) > 80 ? '…' : '');
+            }
+            if (count($bag['dogovori']) >= 12) {
+                break;
+            }
+        }
+
+        // Ako i dalje ništa — isečci po zarezima / razmacima
+        if ($bag['dogovori'] === [] && mb_strlen($text) > 40) {
+            $chunk = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+            for ($i = 0; $i < 8; $i++) {
+                $slice = trim(mb_substr($chunk, $i * 180, 180));
+                if (mb_strlen($slice) < 25) {
+                    break;
+                }
+                $bag['dogovori'][] = $slice.(mb_strlen($chunk) > ($i + 1) * 180 ? '…' : '');
+                $bag['teme'][] = mb_substr($slice, 0, 70).(mb_strlen($slice) > 70 ? '…' : '');
+            }
+        }
+
+        // Ultimativni rezort: ceo tekst kao jedna tačka (bolje nego greška)
+        if ($bag['dogovori'] === [] && mb_strlen($text) >= 20) {
+            $one = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+            $bag['dogovori'][] = mb_substr($one, 0, 400).(mb_strlen($one) > 400 ? '…' : '');
+            $bag['teme'][] = mb_substr($one, 0, 80).(mb_strlen($one) > 80 ? '…' : '');
         }
 
         return $bag;

@@ -20,10 +20,10 @@ return [
         'embedding_model' => env('OLLAMA_EMBEDDING_MODEL', 'nomic-embed-text'),
         'chat_model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
         // Poseban model za eSastanakZapisnik (ako nije setovan = chat_model).
-        // Za bolji kvalitet: ollama pull qwen2.5:14b  pa OLLAMA_ZAPISNIK_MODEL=qwen2.5:14b
+        // Na CPU koristi llama3.1:8b (qwen2.5:14b je kvalitetniji ali često 10–60+ min).
         'zapisnik_model' => env('OLLAMA_ZAPISNIK_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
-        // Max sekundi za 1 AI poziv zapisnika (qwen 14B na CPU često >10 min — bolje fail→heuristika)
-        'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 180),
+        // Max sekundi po AI pozivu; posle toga heuristika / sentence fallback
+        'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 90),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),

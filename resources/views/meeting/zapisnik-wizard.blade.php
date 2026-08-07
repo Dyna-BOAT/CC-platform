@@ -144,8 +144,8 @@
                         Pokreni AI obradu (Ollama)
                     </button>
                     <div class="form-text mt-2">
-                        Radi u pozadini (bez 504 timeout-a). Tok = numerisane teme/dogovori/zadaci.
-                        Model: <code>OLLAMA_ZAPISNIK_MODEL</code> (npr. qwen2.5:14b).
+                        Radi u pozadini. Prvo <code>llama3.1:8b</code> (brzo), pa fallback iz Whisper teksta ako AI ne stigne.
+                        Na serveru stavi: <code>OLLAMA_ZAPISNIK_MODEL=llama3.1:8b</code> (qwen 14B na CPU je spor).
                     </div>
                 </form>
             @endif
