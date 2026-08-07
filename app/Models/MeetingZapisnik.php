@@ -23,6 +23,8 @@ class MeetingZapisnik extends Model
         'action_items',
         'whisper_job_id',
         'whisper_status',
+        'ai_status',
+        'ai_error',
         'audio_path',
         'audio_original_name',
         'attachments',

@@ -35,7 +35,12 @@ class MeetingZapisnikAiFormatter
         }
 
         $cleaned = $this->lightCleanAsr($raw);
-        $chunks = $this->splitChunks($cleaned, 4500);
+        // Veći chunkovi = manje Ollama poziva (bitno za qwen 14B + HTTP timeout).
+        $chunks = $this->splitChunks($cleaned, 8000);
+        if (count($chunks) > 4) {
+            $chunks = $this->splitChunks($cleaned, (int) ceil(mb_strlen($cleaned) / 4) + 200);
+            $chunks = array_slice($chunks, 0, 4);
+        }
 
         $bag = [
             'teme' => [],
@@ -58,24 +63,12 @@ class MeetingZapisnikAiFormatter
 
         $bag = $this->dedupeBag($bag);
 
+        // Samo jedan kratak retry (max 2 chunka) ako skoro ništa nije izvučeno.
         if ($this->bagIsTooThin($bag)) {
-            // Drugi pokušaj: kraći chunkovi, agresivniji extract
-            $bag2 = [
-                'teme' => [],
-                'dogovori' => [],
-                'problemi' => [],
-                'otvoreno' => [],
-                'imena' => [],
-                'zadaci' => [],
-            ];
-            foreach ($this->splitChunks($cleaned, 2800) as $i => $chunk) {
-                $part = $this->extractFactsFromChunk(
-                    $zapisnik,
-                    $chunk,
-                    $i + 1,
-                    0,
-                    true
-                );
+            $retryChunks = array_slice($this->splitChunks($cleaned, 5000), 0, 2);
+            $bag2 = $this->emptyBag();
+            foreach ($retryChunks as $i => $chunk) {
+                $part = $this->extractFactsFromChunk($zapisnik, $chunk, $i + 1, count($retryChunks), true);
                 $bag2 = $this->mergeBags($bag2, $part);
             }
             $bag2 = $this->dedupeBag($bag2);
@@ -174,8 +167,8 @@ SYS;
             ], $model, null, [
                 'format' => 'json',
                 'temperature' => 0.1,
-                'num_predict' => 2200,
-                'max_context_chars' => 9000,
+                'num_predict' => 1400,
+                'max_context_chars' => 10000,
             ]);
         } catch (\Throwable) {
             return $this->emptyBag();

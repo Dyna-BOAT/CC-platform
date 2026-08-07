@@ -114,22 +114,34 @@
                 $rawForAi = trim((string) ($zapisnik->transcript_raw ?? ''));
                 $hasTranscript = $rawForAi !== '' || trim((string) $zapisnik->transcript) !== '';
                 $aiSource = $rawForAi !== '' ? $rawForAi : (string) $zapisnik->transcript;
+                $aiBusy = in_array((string) $zapisnik->ai_status, ['queued', 'processing'], true);
             @endphp
+            @if($aiBusy)
+                <div class="alert alert-warning mb-0" id="ai-poll-box">
+                    <strong>AI obrada u toku…</strong>
+                    <span id="ai-poll-msg">status: {{ $zapisnik->ai_status }}</span>
+                    <div class="small text-muted mt-1">Qwen može da traje nekoliko minuta — ne zatvaraj ovaj tab. Polja u koraku 3 će se osvežiti kad završi.</div>
+                </div>
+            @elseif(($zapisnik->ai_status ?? '') === 'error')
+                <div class="alert alert-danger">
+                    AI obrada nije uspela: {{ $zapisnik->ai_error ?: 'nepoznata greška' }}
+                </div>
+            @endif
             @if(! $hasTranscript)
                 <div class="alert alert-light border mb-0">
                     Prvo završi korak 1 (audio → Whisper). Kad se pojavi transkript, ovde pokreni AI obradu.
                 </div>
-            @else
+            @elseif(! $aiBusy)
                 <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}" id="ai-format-form">
                     @csrf
                     <input type="hidden" name="transcript" id="ai-transcript-input" value="{{ $aiSource }}">
                     <button type="submit" class="btn btn-warning btn-lg"
-                            onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='AI piše zapisnik…'; this.form.submit();">
+                            onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='Pokrećem AI…'; this.form.submit();">
                         Pokreni AI obradu (Ollama)
                     </button>
                     <div class="form-text mt-2">
-                        Radi nad sirovim Whisper tekstom. Tok sastanka = numerisane teme/dogovori/zadaci (ne „Razmatrano je…“ eseji).
-                        Za bolji kvalitet na serveru: <code>OLLAMA_ZAPISNIK_MODEL=qwen2.5:14b</code> (posle <code>ollama pull</code>).
+                        Radi u pozadini (bez 504 timeout-a). Tok = numerisane teme/dogovori/zadaci.
+                        Model: <code>OLLAMA_ZAPISNIK_MODEL</code> (npr. qwen2.5:14b).
                     </div>
                 </form>
             @endif
@@ -252,54 +264,86 @@
 (function () {
     const statusUrl = @json(route('meeting.zapisnik.whisper-status', $zapisnik));
     const initial = @json($zapisnik->whisper_status);
-    if (!['queued', 'processing'].includes(initial)) return;
+    if (['queued', 'processing'].includes(initial)) {
+        const badge = document.getElementById('whisper-badge');
+        const live = document.getElementById('transcript-live');
+        const edit = document.getElementById('transcript-edit');
+        const msg = document.getElementById('whisper-poll-msg');
 
-    const badge = document.getElementById('whisper-badge');
-    const live = document.getElementById('transcript-live');
-    const edit = document.getElementById('transcript-edit');
-    const msg = document.getElementById('whisper-poll-msg');
+        let tries = 0;
+        const timer = setInterval(async () => {
+            tries++;
+            if (tries > 240) {
+                clearInterval(timer);
+                if (msg) msg.textContent = 'Timeout — osveži stranicu.';
+                return;
+            }
+            try {
+                const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (badge) badge.textContent = 'Whisper job: ' + (data.status || '?');
+                if (data.transcript) {
+                    if (live) live.value = data.transcript;
+                    if (edit && !edit.dataset.dirty) edit.value = data.transcript;
+                    const aiIn = document.getElementById('ai-transcript-input');
+                    if (aiIn) aiIn.value = data.transcript;
+                }
+                if (msg) {
+                    if (data.status === 'queued') msg.textContent = 'U redu… pozicija: ' + (data.queue_position ?? '—');
+                    else if (data.status === 'processing') msg.textContent = 'Obrada u toku…';
+                    else if (data.status === 'done') msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
+                    else if (data.status === 'error') msg.textContent = data.error || 'Greška Whisper.';
+                }
+                if (data.status === 'done') {
+                    clearInterval(timer);
+                    setTimeout(function () { window.location.reload(); }, 800);
+                    return;
+                }
+                if (['error', 'cancelled'].includes(data.status)) {
+                    clearInterval(timer);
+                }
+            } catch (e) {
+                if (msg) msg.textContent = 'Greška provere statusa.';
+            }
+        }, 4000);
 
+        if (edit) {
+            edit.addEventListener('input', () => { edit.dataset.dirty = '1'; });
+        }
+    }
+})();
+
+(function () {
+    const aiUrl = @json(route('meeting.zapisnik.ai-status', $zapisnik));
+    const aiInitial = @json($zapisnik->ai_status);
+    if (!['queued', 'processing'].includes(aiInitial)) return;
+
+    const msg = document.getElementById('ai-poll-msg');
     let tries = 0;
     const timer = setInterval(async () => {
         tries++;
-        if (tries > 240) {
+        if (tries > 300) {
             clearInterval(timer);
             if (msg) msg.textContent = 'Timeout — osveži stranicu.';
             return;
         }
         try {
-            const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+            const res = await fetch(aiUrl, { headers: { 'Accept': 'application/json' } });
             const data = await res.json();
-            if (badge) badge.textContent = 'Whisper job: ' + (data.status || '?');
-            if (data.transcript) {
-                if (live) live.value = data.transcript;
-                if (edit && !edit.dataset.dirty) edit.value = data.transcript;
-                const aiIn = document.getElementById('ai-transcript-input');
-                if (aiIn) aiIn.value = data.transcript;
-            }
-            if (msg) {
-                if (data.status === 'queued') msg.textContent = 'U redu… pozicija: ' + (data.queue_position ?? '—');
-                else if (data.status === 'processing') msg.textContent = 'Obrada u toku…';
-                else if (data.status === 'done') msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
-                else if (data.status === 'error') msg.textContent = data.error || 'Greška Whisper.';
-            }
+            if (msg) msg.textContent = 'status: ' + (data.status || '?');
             if (data.status === 'done') {
                 clearInterval(timer);
-                // Osveži da se pojavi dugme „Pokreni AI obradu“
-                setTimeout(function () { window.location.reload(); }, 800);
+                window.location.reload();
                 return;
             }
-            if (['error', 'cancelled'].includes(data.status)) {
+            if (data.status === 'error') {
                 clearInterval(timer);
+                window.location.reload();
             }
         } catch (e) {
-            if (msg) msg.textContent = 'Greška provere statusa.';
+            if (msg) msg.textContent = 'Greška provere AI statusa.';
         }
-    }, 4000);
-
-    if (edit) {
-        edit.addEventListener('input', () => { edit.dataset.dirty = '1'; });
-    }
+    }, 5000);
 })();
 </script>
 @endpush

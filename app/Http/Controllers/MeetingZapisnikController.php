@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\MeetingZapisnik;
 use App\Models\Project;
-use App\Services\Meeting\MeetingZapisnikAiFormatter;
 use App\Services\Meeting\ZapisnikDocxExporter;
 use App\Services\Whisper\WhisperApiClient;
 use Illuminate\Http\Request;
@@ -16,7 +15,6 @@ class MeetingZapisnikController extends Controller
     public function __construct(
         private readonly WhisperApiClient $whisper,
         private readonly ZapisnikDocxExporter $exporter,
-        private readonly MeetingZapisnikAiFormatter $aiFormatter,
     ) {}
 
     public function index(Request $request)
@@ -211,27 +209,41 @@ class MeetingZapisnikController extends Controller
 
         if ($rawStored === '') {
             $zapisnik->transcript_raw = $transcript;
-            $zapisnik->save();
         }
 
-        try {
-            $norm = $this->aiFormatter->format($zapisnik, $transcript);
-
-            $zapisnik->update([
-                'transcript' => $norm['transcript_clean'],
-                'participants' => $norm['participants'] !== '' ? $norm['participants'] : $zapisnik->participants,
-                'agenda' => $norm['agenda'] !== '' ? $norm['agenda'] : $zapisnik->agenda,
-                'conclusions' => $norm['conclusions'],
-                'action_items' => $norm['action_items'],
-                'status' => 'ready',
-            ]);
-        } catch (\Throwable $e) {
-            return back()->with('error', 'AI obrada nije uspela: '.$e->getMessage());
+        if (in_array((string) $zapisnik->ai_status, ['queued', 'processing'], true)) {
+            return redirect()
+                ->route('meeting.zapisnik.show', $zapisnik)
+                ->with('success', 'AI obrada je već u toku — sačekaj da se završi.');
         }
+
+        $zapisnik->ai_status = 'queued';
+        $zapisnik->ai_error = null;
+        $zapisnik->status = 'ai_processing';
+        $zapisnik->save();
+
+        // Posle HTTP odgovora — bez 504 dok Qwen radi (može 2–10+ min).
+        \App\Jobs\FormatMeetingZapisnikJob::dispatchAfterResponse($zapisnik->id);
 
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', 'AI je izdvojio teme, dogovore i zadatke iz Whisper teksta — proveri polja u koraku 3 pa Word.');
+            ->with('success', 'AI obrada je pokrenuta u pozadini (Qwen/Ollama). Stranica prati status — ne zatvaraj tab.');
+    }
+
+    public function aiStatus(MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeOwner($zapisnik);
+
+        return response()->json([
+            'status' => $zapisnik->ai_status ?: 'none',
+            'error' => $zapisnik->ai_error,
+            'zapisnik_status' => $zapisnik->status,
+            'transcript' => $zapisnik->transcript,
+            'participants' => $zapisnik->participants,
+            'agenda' => $zapisnik->agenda,
+            'conclusions' => $zapisnik->conclusions,
+            'action_items' => $zapisnik->action_items,
+        ]);
     }
 
     public function uploadAttachments(Request $request, MeetingZapisnik $zapisnik)

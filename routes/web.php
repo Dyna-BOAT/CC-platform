@@ -184,6 +184,8 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.format');
     Route::post('/{zapisnik}/ai-format', [\App\Http\Controllers\MeetingZapisnikController::class, 'aiFormat'])
         ->name('meeting.zapisnik.ai-format');
+    Route::get('/{zapisnik}/ai-status', [\App\Http\Controllers\MeetingZapisnikController::class, 'aiStatus'])
+        ->name('meeting.zapisnik.ai-status');
     Route::post('/{zapisnik}/attachments', [\App\Http\Controllers\MeetingZapisnikController::class, 'uploadAttachments'])
         ->name('meeting.zapisnik.attachments');
     Route::post('/{zapisnik}/attachments/remove', [\App\Http\Controllers\MeetingZapisnikController::class, 'removeAttachment'])
