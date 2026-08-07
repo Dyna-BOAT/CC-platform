@@ -107,8 +107,8 @@
         <div class="card-header bg-warning fw-semibold">2. AI obrada → profesionalni zapisnik</div>
         <div class="card-body">
             <p class="mb-2">
-                Uzima <strong>već gotov Whisper transkript</strong> iz koraka 1 i prepisuje ga u uredan zapisnik
-                (tok sastanka, agenda, zaključci, zadaci). <strong>Ne šalje audio ponovo na Whisper.</strong>
+                Uzima <strong>sirovi Whisper transkript</strong> i izdvaja teme, dogovore, probleme, otvorena pitanja i zadatke
+                (isti princip kao ChatGPT uputstvo). <strong>Ne šalje audio ponovo na Whisper.</strong>
             </p>
             @php
                 $rawForAi = trim((string) ($zapisnik->transcript_raw ?? ''));
@@ -127,7 +127,10 @@
                             onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='AI piše zapisnik…'; this.form.submit();">
                         Pokreni AI obradu (Ollama)
                     </button>
-                    <div class="form-text mt-2">Radi uvek nad sirovim Whisper tekstom (ne nad starim AI izlazom). Može potrajati na dugom snimku.</div>
+                    <div class="form-text mt-2">
+                        Radi nad sirovim Whisper tekstom. Tok sastanka = numerisane teme/dogovori/zadaci (ne „Razmatrano je…“ eseji).
+                        Za bolji kvalitet na serveru: <code>OLLAMA_ZAPISNIK_MODEL=qwen2.5:14b</code> (posle <code>ollama pull</code>).
+                    </div>
                 </form>
             @endif
         </div>

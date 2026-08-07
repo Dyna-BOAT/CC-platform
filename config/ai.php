@@ -19,6 +19,9 @@ return [
         'base_url' => rtrim(preg_replace('#/v1/?$#', '', (string) env('OLLAMA_BASE_URL', 'http://host.docker.internal:11434')), '/'),
         'embedding_model' => env('OLLAMA_EMBEDDING_MODEL', 'nomic-embed-text'),
         'chat_model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
+        // Poseban model za eSastanakZapisnik (ako nije setovan = chat_model).
+        // Za bolji kvalitet: ollama pull qwen2.5:14b  pa OLLAMA_ZAPISNIK_MODEL=qwen2.5:14b
+        'zapisnik_model' => env('OLLAMA_ZAPISNIK_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),
