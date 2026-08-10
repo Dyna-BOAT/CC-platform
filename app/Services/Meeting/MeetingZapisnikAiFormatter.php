@@ -32,7 +32,6 @@ class MeetingZapisnikAiFormatter
         }
 
         $cleaned = $this->lightCleanAsr($raw);
-        $chunks = $this->selectChunksForExtract($this->chunkTranscript($cleaned, 9000, 700));
         $bag = $this->emptyBag();
         $ollamaErrors = [];
         $usedSentenceFallback = false;
@@ -43,6 +42,18 @@ class MeetingZapisnikAiFormatter
             (string) config('ai.ollama.zapisnik_model', ''),
             (string) config('ai.ollama.chat_model', ''),
         ])));
+
+        // Čitljiviji tekst (gramatika + očigledne ASR greške) — koristi se i za ekstrakciju i za detaljan tok
+        $readable = $cleaned;
+        if ((bool) config('ai.ollama.zapisnik_polish', true)) {
+            $polishModel = $models[0] ?? 'llama3.1:8b';
+            [$readable, $polishErr] = $this->polishTranscriptGrammar($cleaned, $polishModel);
+            if ($polishErr !== null) {
+                $ollamaErrors[] = 'polish: '.$polishErr;
+            }
+        }
+
+        $chunks = $this->selectChunksForExtract($this->chunkTranscript($readable, 9000, 700));
 
         foreach ($models as $model) {
             // qwen 14B na CPU često 10–60+ min — preskoči dok god postoji brži kandidat
@@ -73,10 +84,10 @@ class MeetingZapisnikAiFormatter
         }
 
         if ($this->bagIsTooThin($bag)) {
-            $bag = $this->dedupeBag($this->mergeBags($bag, $this->heuristicExtract($cleaned)));
+            $bag = $this->dedupeBag($this->mergeBags($bag, $this->heuristicExtract($readable)));
         }
         if ($this->bagIsTooThin($bag)) {
-            $bag = $this->dedupeBag($this->mergeBags($bag, $this->sentenceFallback($cleaned)));
+            $bag = $this->dedupeBag($this->mergeBags($bag, $this->sentenceFallback($readable)));
             $usedSentenceFallback = ! $this->bagIsTooThin($bag);
         }
 
@@ -99,11 +110,11 @@ class MeetingZapisnikAiFormatter
         $conclusions = $this->composeConclusions($bag);
         $actions = $this->composeActions($bag);
 
-        // Tok = kratak pregled + puniji uređen Whisper tekst (ne samo bullet sažetak)
+        // Tok = kratak pregled + gramatički uređen Whisper (ne sirovi ASR dump)
         $transcriptClean = trim(
             $this->composeDiscussion($zapisnik, $bag)
             ."\n\n--- Detaljan tok (uređen transkript) ---\n\n"
-            .$this->composeDetailedTranscript($cleaned)
+            .$this->composeDetailedTranscript($readable)
         ).$note;
 
         return [
@@ -801,6 +812,95 @@ SYS;
     }
 
     /**
+     * Ollama prolaz: čitljiv srpski (latinica) iz šumnog Whisper ASR-a.
+     * Ne sažima — ispravlja gramatiku, pravopis i očigledne pogrešne reči.
+     *
+     * @return array{0: string, 1: ?string} [tekst, greška|null]
+     */
+    private function polishTranscriptGrammar(string $text, string $model): array
+    {
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) < 80) {
+            return [$text, null];
+        }
+
+        $maxPolish = (int) config('ai.ollama.zapisnik_polish_chars', 28000);
+        $head = $text;
+        $tail = '';
+        if ($maxPolish > 0 && mb_strlen($text) > $maxPolish) {
+            $head = mb_substr($text, 0, $maxPolish);
+            $tail = mb_substr($text, $maxPolish);
+        }
+
+        $chunks = $this->chunkTranscript($head, 2000, 120);
+        if ($chunks === []) {
+            return [$text, null];
+        }
+
+        $system = <<<'SYS'
+Ti uređuješ Whisper ASR transkript građevinskog sastanka na srpskom (latinica).
+ZADATAK: vrati ISTI sadržaj kao čitljiv, gramatički ispravan tekst.
+PRAVILA:
+1. Ispravi pravopis, padeže, interpunkciju i očigledne ASR greške (npr. knavu→Knauf, evrosku→EU, panela/panel, Hrvatsku/Srbiju, MEP, sprinkler).
+2. Ukloni besmislena ponavljanja tipa „Imaš i to. Imaš i to.“ ili „da, da, da, da“.
+3. NE SAŽIMAJ. NE izostavljaj teme, imena, brojeve, firme, projekte, dogovore.
+4. NE izmišljaj nove odluke. Ako je rečenica nejasna, uredi je najbliže smislu, bez dodavanja činjenica.
+5. Zadrži približno istu dužinu. Piši pasusima. Samo uređen tekst — bez uvoda, bez markdowna, bez „Evo:“.
+SYS;
+
+        $timeout = min(90, (int) config('ai.ollama.zapisnik_timeout', 120));
+        $out = [];
+        $errors = 0;
+        $lastErr = null;
+
+        foreach ($chunks as $i => $chunk) {
+            $chunk = trim($chunk);
+            if ($chunk === '') {
+                continue;
+            }
+            try {
+                $raw = $this->ollama->chat([
+                    ['role' => 'system', 'content' => $system],
+                    ['role' => 'user', 'content' => "Deo ".($i + 1)."/".count($chunks)." — uredi samo ovaj deo:\n\n".$chunk],
+                ], $model, $timeout, [
+                    'temperature' => 0.15,
+                    'num_predict' => min(2800, max(400, (int) (mb_strlen($chunk) * 1.35))),
+                    'max_context_chars' => 6000,
+                ]);
+            } catch (\Throwable $e) {
+                $errors++;
+                $lastErr = $e->getMessage();
+                $out[] = $chunk;
+                // Ako prva 2 chunka padnu — nema smisla trošiti vreme
+                if ($i < 2 && $errors >= 2) {
+                    return [$text, $lastErr];
+                }
+
+                continue;
+            }
+
+            $polished = trim($this->stripModelNoise((string) $raw));
+            // Ako model previše skrati (>45% kraće) — zadrži original chunk
+            if ($polished === '' || mb_strlen($polished) < (int) (mb_strlen($chunk) * 0.55)) {
+                $out[] = $chunk;
+            } else {
+                $out[] = $polished;
+            }
+        }
+
+        $joined = trim(implode("\n\n", $out));
+        if ($joined === '') {
+            return [$text, $lastErr ?? 'prazan polish'];
+        }
+
+        if ($tail !== '') {
+            $joined .= "\n\n[…nastavak bez AI gramatike — light clean…]\n\n".$this->lightCleanAsr($tail);
+        }
+
+        return [$this->lightCleanAsr($joined), $errors > 0 ? $lastErr : null];
+    }
+
+    /**
      * Puniji tok: uređen Whisper tekst u pasusima (bez jakog sažimanja).
      */
     private function composeDetailedTranscript(string $cleaned): string
@@ -818,6 +918,7 @@ SYS;
 
         $parts = preg_split('/(?<=[.!?])\s+|\n+/u', $text) ?: [];
         $sentences = [];
+        $prevNorm = '';
         foreach ($parts as $p) {
             $p = trim($p);
             if ($p === '' || mb_strlen($p) < 8) {
@@ -831,6 +932,11 @@ SYS;
             if ($fillers >= 2 && mb_strlen($p) < 40) {
                 continue;
             }
+            $norm = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $p) ?? $p);
+            if ($norm !== '' && $norm === $prevNorm) {
+                continue;
+            }
+            $prevNorm = $norm;
             $sentences[] = rtrim($p, " \t").(preg_match('/[.!?…]$/u', $p) ? '' : '.');
         }
 
@@ -930,7 +1036,14 @@ SYS;
         $text = preg_replace('/[ \t]+/u', ' ', $text) ?? $text;
         $text = preg_replace('/\n{3,}/u', "\n\n", $text) ?? $text;
         $text = preg_replace('/\b(uhm+|hm+|aa+|ee+)\b/iu', '', $text) ?? $text;
+        // „da, da, da, da“ → „da“
+        $text = preg_replace('/\b((?:da|dobro|ok|tako)[,.]?\s+){3,}/iu', '$1', $text) ?? $text;
+        // Ista kratka fraza 3+ puta zaredom
+        $text = preg_replace('/((?:[^.!?\n]{3,80}[.!?])\s*)\1{2,}/u', '$1', $text) ?? $text;
+        // „Imaš i to. Imaš i to.“ tip petlje
+        $text = preg_replace('/(\b[\p{L}][\p{L}\s,]{2,40}\.)(\s*\1){2,}/u', '$1', $text) ?? $text;
         $text = preg_replace('/\s{2,}/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\n{3,}/u', "\n\n", $text) ?? $text;
 
         return trim($text);
     }

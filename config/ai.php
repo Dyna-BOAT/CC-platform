@@ -26,6 +26,10 @@ return [
         'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 90),
         // Koliko Whisper teksta ući u „Detaljan tok“ (ne sažimati jako)
         'zapisnik_transcript_chars' => (int) env('OLLAMA_ZAPISNIK_TRANSCRIPT_CHARS', 60000),
+        // Drugi AI prolaz: gramatika/pravopis Whisper teksta (true = čitljiviji detaljan tok)
+        'zapisnik_polish' => filter_var(env('OLLAMA_ZAPISNIK_POLISH', true), FILTER_VALIDATE_BOOLEAN),
+        // Max znakova za polish (ostatak ostaje light-clean; sprečava preduge job-ove)
+        'zapisnik_polish_chars' => (int) env('OLLAMA_ZAPISNIK_POLISH_CHARS', 28000),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),
