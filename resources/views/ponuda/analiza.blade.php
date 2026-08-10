@@ -64,16 +64,20 @@
             <form method="POST" action="#">
             @endif
                 @csrf
+                <div class="table-responsive analiza-table-scroll">
                 <table class="table table-bordered m-0 analiza-ponuda-table">
                     <thead class="table-secondary">
                         <tr>
-                            <th>Ponudjac</th>
-                            <th>Datum</th>
+                            <th class="col-ponudjac">Ponudjac</th>
+                            <th class="col-datum">Datum</th>
                             <th class="vrednost-col">Vrednost</th>
-                            <th>Tip angažovanja</th>
-                            <th>Revidovanje</th>
+                            <th class="col-tip">Tip angažovanja</th>
+                            <th class="col-revidovanje">Revidovanje</th>
                             <th class="kategorije-radova-col">Kategorije radova</th>
-                            <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (može više)</th>
+                            <th class="col-fajlovi">
+                                <span class="d-none d-md-inline">Fajlovi — levo: uračunato; desno: odobrena</span>
+                                <span class="d-md-none">Fajlovi</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -228,15 +232,15 @@
                                     @php
                                         $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $doc);
                                     @endphp
-                                    <li class="d-flex justify-content-between align-items-center mb-1">
-                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <li class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 mb-2 analiza-file-row">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
                                             <input type="checkbox" class="form-check-input uracunato-checkbox"
                                                 name="uracunato_documents[]" value="{{ $doc->id }}"
                                                 {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
                                                 id="uracunato_{{ $doc->id }}">
                                             <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uracunato</label>
 
-                                            <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
+                                            <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank" class="text-break">
                                                 {{ $doc->filename }}
                                             </a>
                                             @if($doc->approved)
@@ -249,7 +253,7 @@
                                             @endif
                                         </div>
 
-                                        <div class="d-flex align-items-center gap-2">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <input type="hidden"
                                                 name="odobrio_by[{{ $doc->id }}]"
                                                 id="odobrio_by_{{ $doc->id }}"
@@ -293,8 +297,10 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>{{-- /.analiza-table-scroll --}}
 
-                <table class="table table-borderless mt-3">
+                <div class="table-responsive px-2">
+                <table class="table table-borderless mt-3 mb-2">
                     <tr>
                         <td>
                             @if($grupaId)
@@ -322,12 +328,13 @@
                         <td></td>
                         @endif
                         <td class="text-end">
-                            <button type="submit" class="btn btn-sm btn-success">
+                            <button type="submit" class="btn btn-sm btn-success w-100 w-sm-auto">
                                 Sacuvaj odobrenu ponudu
                             </button>
                         </td>
                     </tr>
                 </table>
+                </div>
             </form>
 
             {{-- Stavke plana ugovaranja za ovu grupu --}}
@@ -387,6 +394,7 @@
                                 </div>
 
                                 @if($hasDinamike)
+                                <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0 mt-1">
                                     <thead class="table-light">
                                         <tr>
@@ -426,6 +434,7 @@
                                         @endforeach
                                     </tbody>
                                 </table>
+                                </div>
                                 @else
                                 <div class="alert alert-warning mb-0 py-2">
                                     Nema stavki u dinamickom planu za ovu stavku ugovaranja.
@@ -630,6 +639,7 @@
 </div>
 
 <style>
+    .lg-container { overflow-x: clip; max-width: 100vw; }
     td, th { vertical-align: middle; }
     .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
     .odobrena-checkbox:checked { accent-color: #198754; }
@@ -638,6 +648,69 @@
     .accordion-button { font-size: 0.85rem; }
     .analiza-ponuda-table .vrednost-col { width: 130px; white-space: nowrap; font-size: 12px; }
     .analiza-ponuda-table .icon-btn { padding: 2px 6px; line-height: 1.1; font-size: 12px; }
+
+    .analiza-table-scroll {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: visible;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        border-bottom: 1px solid #dee2e6;
+    }
+    .analiza-table-scroll::-webkit-scrollbar { height: 8px; }
+    .analiza-table-scroll::-webkit-scrollbar-thumb {
+        background: #adb5bd;
+        border-radius: 4px;
+    }
+    .analiza-ponuda-table {
+        min-width: 980px;
+        width: 100%;
+        margin-bottom: 0;
+    }
+    .analiza-ponuda-table th,
+    .analiza-ponuda-table td {
+        font-size: 0.85rem;
+    }
+    .analiza-ponuda-table .col-ponudjac {
+        min-width: 140px;
+        max-width: 200px;
+        white-space: normal;
+        word-break: break-word;
+    }
+    .analiza-ponuda-table .col-datum { min-width: 90px; white-space: nowrap; }
+    .analiza-ponuda-table .col-tip { min-width: 150px; }
+    .analiza-ponuda-table .col-revidovanje { min-width: 120px; }
+    .analiza-ponuda-table .kategorije-radova-col {
+        min-width: 200px;
+        max-width: 280px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .analiza-ponuda-table .col-fajlovi {
+        min-width: 280px;
+        max-width: 420px;
+    }
+    .analiza-file-row .btn { white-space: nowrap; }
+    .tip-angazovanja-select { min-width: 110px; max-width: 160px; }
+
+    @media (max-width: 767.98px) {
+        .card-header { font-size: 0.9rem; }
+        .analiza-ponuda-table { min-width: 860px; }
+        .analiza-ponuda-table th,
+        .analiza-ponuda-table td { font-size: 0.78rem; padding: 0.4rem; }
+        .analiza-table-scroll {
+            /* hint da postoji scroll */
+            background:
+                linear-gradient(90deg, #fff 30%, rgba(255,255,255,0)),
+                linear-gradient(90deg, rgba(255,255,255,0), #fff 70%) 100% 0,
+                radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.15), transparent),
+                radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.15), transparent) 100% 0;
+            background-repeat: no-repeat;
+            background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+            background-attachment: local, local, scroll, scroll;
+        }
+    }
 </style>
 
 <script>
@@ -1449,7 +1522,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <style>
     .kategorije-radova-col {
         max-width: 315px;
-        width: 315px;
+        width: auto;
         white-space: normal;
         overflow-wrap: anywhere;
     }
