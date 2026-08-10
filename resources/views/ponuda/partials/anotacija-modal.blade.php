@@ -57,16 +57,72 @@
         border-radius: 0.35rem;
         text-align: center;
         min-height: 40vh;
-        touch-action: none; /* pinch/zoom sami kontrolišemo; 1 prst ide u Fabric */
         position: relative;
+        /* default: skrol; draw mode postavlja touch-action:none preko klase */
+        touch-action: pan-x pan-y;
+        scrollbar-gutter: stable;
+        scrollbar-width: auto;
+        scrollbar-color: #6c757d #dee2e6;
+    }
+    #anotCanvasWrap.anot-draw-mode {
+        touch-action: none; /* 1 prst = anotacija, 2 = zum */
+    }
+    #anotCanvasWrap.anot-scroll-mode {
+        touch-action: pan-x pan-y;
+        cursor: grab;
+    }
+    #anotCanvasWrap::-webkit-scrollbar {
+        width: 14px;
+        height: 14px;
+    }
+    #anotCanvasWrap::-webkit-scrollbar-track {
+        background: #e9ecef;
+        border-radius: 8px;
+    }
+    #anotCanvasWrap::-webkit-scrollbar-thumb {
+        background: #868e96;
+        border-radius: 8px;
+        border: 2px solid #e9ecef;
+        min-height: 48px;
+        min-width: 48px;
+    }
+    #anotCanvasWrap::-webkit-scrollbar-thumb:active {
+        background: #495057;
     }
     #anotCanvasWrap .canvas-container {
         margin: 0 auto !important;
-        max-width: 100%;
+        max-width: none; /* dozvoli horizontalni skrol kad je zumiran CSS-om */
     }
     #anotacijaModal .anot-comment-wrap {
         flex: 0 0 auto;
         margin-top: 0.5rem;
+    }
+    @media (max-width: 991.98px) {
+        #anotacijaModal .anot-body {
+            padding: 0.35rem;
+        }
+        #anotacijaModal .anot-comment-wrap {
+            margin-top: 0.35rem;
+        }
+        #anotacijaModal .anot-comment-wrap textarea {
+            min-height: 2.5rem;
+            max-height: 4.5rem;
+        }
+        #anotCanvasWrap {
+            min-height: 48vh;
+            /* deblji scrollbar — lakše prstom */
+            scrollbar-width: thick;
+        }
+        #anotCanvasWrap::-webkit-scrollbar {
+            width: 18px;
+            height: 18px;
+        }
+        #anotCanvasWrap::-webkit-scrollbar-thumb {
+            background: #5c636a;
+            border: 3px solid #e9ecef;
+            min-height: 56px;
+            min-width: 56px;
+        }
     }
     #anotacijaModal .anot-footer {
         gap: 0.5rem !important;
@@ -111,7 +167,7 @@
                 <div class="anot-toolbar">
                     <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
                         <div class="btn-group" role="group" aria-label="Alati">
-                            <button type="button" class="btn btn-outline-dark anot-tool anot-tool-btn active" data-tool="select" title="Selekcija">↖</button>
+                            <button type="button" class="btn btn-outline-dark anot-tool anot-tool-btn active" data-tool="select" title="Selekcija / skrol">↖</button>
                             <button type="button" class="btn btn-outline-success anot-tool anot-tool-btn" data-tool="check" title="Stikliraj">✓</button>
                             <button type="button" class="btn btn-outline-danger anot-tool anot-tool-btn" data-tool="strike" title="Precrtaj">✗</button>
                             <button type="button" class="btn btn-outline-primary anot-tool anot-tool-btn" data-tool="text" title="Tekst">T</button>
@@ -228,6 +284,18 @@
         };
     }
 
+    function updateTouchMode() {
+        var wrap = document.getElementById('anotCanvasWrap');
+        if (!wrap) return;
+        var scrollMode = state.tool === 'select';
+        wrap.classList.toggle('anot-scroll-mode', scrollMode);
+        wrap.classList.toggle('anot-draw-mode', !scrollMode);
+        if (state.canvas) {
+            // u select režimu 1 prst skroluje wrap; inače anotira
+            state.canvas.allowTouchScrolling = scrollMode;
+        }
+    }
+
     function bindPinchZoom(wrap) {
         if (!wrap || wrap._anotPinchBound) return;
         wrap._anotPinchBound = true;
@@ -243,7 +311,6 @@
                     state.canvas.isDrawingMode = false;
                     state.canvas.selection = false;
                     state.canvas.discardActiveObject();
-                    // obriši eventualni path započet prvim prstom
                     if (state.canvas._currentTransform) {
                         state.canvas._currentTransform = null;
                     }
@@ -252,7 +319,9 @@
                 state.pinch = {
                     dist: pinchDist(e.touches[0], e.touches[1]),
                     zoom: state.canvas ? state.canvas.getZoom() : 1,
-                    lastMid: mid
+                    lastMid: mid,
+                    scrollLeft: wrap.scrollLeft,
+                    scrollTop: wrap.scrollTop
                 };
             }
         }, { passive: false, capture: true });
@@ -267,13 +336,19 @@
                 var newZoom = state.pinch.zoom * scale;
                 applyZoomAt(mid.x, mid.y, newZoom);
 
-                // pomeraj (pan) sa 2 prsta
                 var dx = mid.x - state.pinch.lastMid.x;
                 var dy = mid.y - state.pinch.lastMid.y;
                 state.pinch.lastMid = mid;
                 if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-                    state.canvas.relativePan(new fabric.Point(dx, dy));
-                    state.canvas.requestRenderAll();
+                    var z = state.canvas.getZoom();
+                    // blizu 1:1 — pomeraj native skrol (prirodnije na mobilnom)
+                    if (z <= 1.08) {
+                        wrap.scrollLeft -= dx;
+                        wrap.scrollTop -= dy;
+                    } else {
+                        state.canvas.relativePan(new fabric.Point(dx, dy));
+                        state.canvas.requestRenderAll();
+                    }
                 }
             } else if (state.pinchActive) {
                 e.preventDefault();
@@ -287,7 +362,6 @@
                 state.pinchActive = false;
                 state.pinch = null;
                 if (wasPinch) {
-                    // spreči da preostali prst odmah nacrta liniju
                     state.pinchCooldownUntil = Date.now() + 280;
                     if (state.canvas) {
                         state.canvas.isDrawingMode = false;
@@ -348,8 +422,7 @@
         var c = ensureCanvas();
         c.isDrawingMode = tool === 'draw';
         c.selection = tool === 'select';
-        c.defaultCursor = tool === 'select' ? 'default' : 'crosshair';
-        c.allowTouchScrolling = false; // 1 prst = alat, 2 prsta = zum/pan
+        c.defaultCursor = tool === 'select' ? 'grab' : 'crosshair';
         if (tool === 'draw') {
             c.freeDrawingBrush.color = '#dc3545';
             c.freeDrawingBrush.width = 3;
@@ -358,7 +431,13 @@
             o.selectable = tool === 'select';
             o.evented = tool === 'select' || tool === 'text';
         });
+        updateTouchMode();
         c.requestRenderAll();
+        if (tool === 'select') {
+            status('↖ skrol jednim prstom · 2 prsta = zum');
+        } else {
+            status('1 prst = anotacija · ↖ za skrol · 2 prsta = zum');
+        }
     }
 
     function onMouseDown(opt) {
@@ -486,7 +565,9 @@
                 c.requestRenderAll();
                 state.history = [];
                 pushHistory();
-                status('1 prst = anotacija · 2 prsta = zum / pomeraj');
+                status(state.tool === 'select'
+                    ? '↖ skrol jednim prstom · 2 prsta = zum'
+                    : '1 prst = anotacija · ↖ za skrol · 2 prsta = zum');
                 var wrap = document.getElementById('anotCanvasWrap');
                 if (wrap) { wrap.scrollTop = 0; wrap.scrollLeft = 0; }
                 resolve();
