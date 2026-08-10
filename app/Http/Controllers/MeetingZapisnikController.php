@@ -23,12 +23,14 @@ class MeetingZapisnikController extends Controller
         $projectId = $request->integer('project_id') ?: null;
         $project = $projectId ? Project::query()->find($projectId) : null;
 
+        $isAdmin = $request->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
+
         $items = MeetingZapisnik::query()
             ->with('project:id,name')
-            ->where('user_id', $request->user()->id)
+            ->when(! $isAdmin, fn ($q) => $q->where('user_id', $request->user()->id))
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
             ->latest()
-            ->limit(30)
+            ->limit($isAdmin ? 100 : 30)
             ->get();
 
         $projects = Project::query()
@@ -40,7 +42,15 @@ class MeetingZapisnikController extends Controller
         $aiServiceBusy = $this->aiServiceBusy();
         $grupeRadova = $this->grupeRadovaOptions();
 
-        return view('meeting.zapisnik-index', compact('items', 'projects', 'project', 'whisperHealth', 'aiServiceBusy', 'grupeRadova'));
+        return view('meeting.zapisnik-index', compact(
+            'items',
+            'projects',
+            'project',
+            'whisperHealth',
+            'aiServiceBusy',
+            'grupeRadova',
+            'isAdmin'
+        ));
     }
 
     public function create(Request $request)
@@ -397,6 +407,32 @@ class MeetingZapisnikController extends Controller
         $filename = 'Zapisnik_'.Str::slug($zapisnik->title ?: 'sastanak').'_'.now()->format('Ymd_His').'.docx';
 
         return response()->download($path, $filename)->deleteFileAfterSend(true);
+    }
+
+    public function destroy(MeetingZapisnik $zapisnik)
+    {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+
+        if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
+            Storage::disk('local')->delete($zapisnik->audio_path);
+        }
+
+        $attachments = is_array($zapisnik->attachments) ? $zapisnik->attachments : [];
+        foreach ($attachments as $att) {
+            if (! empty($att['disk_path']) && Storage::disk('local')->exists($att['disk_path'])) {
+                Storage::disk('local')->delete($att['disk_path']);
+            }
+        }
+
+        Storage::disk('local')->deleteDirectory('meeting-zapisnici/'.$zapisnik->id);
+
+        $id = $zapisnik->id;
+        $projectId = $zapisnik->project_id;
+        $zapisnik->delete();
+
+        return redirect()
+            ->route('meeting.zapisnik.index', array_filter(['project_id' => $projectId]))
+            ->with('success', 'Zapisnik #'.$id.' je obrisan.');
     }
 
     private function authorizeOwner(MeetingZapisnik $zapisnik): void

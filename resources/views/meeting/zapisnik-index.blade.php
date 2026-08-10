@@ -140,7 +140,19 @@
                         <td>{{ $item->project?->name ?? '—' }}</td>
                         <td><span class="badge bg-secondary">{{ $item->status }}</span></td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
-                        <td><a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a></td>
+                        <td class="text-nowrap">
+                            <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
+                            @if(!empty($isAdmin))
+                                <form method="POST"
+                                      action="{{ route('meeting.zapisnik.destroy', $item) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Obrisati zapisnik #{{ $item->id }}? Ova radnja je trajna.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Obriši</button>
+                                </form>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="7" class="text-muted">Nema zapisnika. Izaberi tip sastanka i klikni „Novi zapisnik“.</td></tr>

@@ -192,6 +192,8 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.attachments.remove');
     Route::get('/{zapisnik}/export', [\App\Http\Controllers\MeetingZapisnikController::class, 'export'])
         ->name('meeting.zapisnik.export');
+    Route::delete('/{zapisnik}', [\App\Http\Controllers\MeetingZapisnikController::class, 'destroy'])
+        ->name('meeting.zapisnik.destroy');
 });
 
 Route::get('/ai', [\App\Http\Controllers\Ai\AiDashboardController::class, 'index'])
