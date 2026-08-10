@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\PonudaDokument;
 use App\Models\User;
+use Spatie\Permission\Models\Role;
 
 /**
  * Ko sme da čekira „Odobrena” na dokumentu ponude.
@@ -30,13 +31,41 @@ class PonudaOdobravanjeAccess
         ];
     }
 
+    /**
+     * Samo uloge koje stvarno postoje u bazi (Spatie baca grešku za nepostojeće).
+     *
+     * @return list<string>
+     */
+    public static function existingApproverRoles(): array
+    {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+
+        $cache = Role::query()
+            ->where('guard_name', 'web')
+            ->whereIn('name', self::approverRoles())
+            ->pluck('name')
+            ->map(fn ($n) => (string) $n)
+            ->values()
+            ->all();
+
+        return $cache;
+    }
+
     public static function canApproveAny(?User $user): bool
     {
         if (! $user) {
             return false;
         }
 
-        return $user->hasAnyRole(self::approverRoles());
+        $roles = self::existingApproverRoles();
+        if ($roles === []) {
+            return false;
+        }
+
+        return $user->hasAnyRole($roles);
     }
 
     public static function canApproveDokument(?User $user, PonudaDokument $doc): bool
@@ -69,8 +98,13 @@ class PonudaOdobravanjeAccess
      */
     public static function selectableApprovers()
     {
+        $roles = self::existingApproverRoles();
+        if ($roles === []) {
+            return collect();
+        }
+
         return User::query()
-            ->role(self::approverRoles())
+            ->role($roles)
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
     }
