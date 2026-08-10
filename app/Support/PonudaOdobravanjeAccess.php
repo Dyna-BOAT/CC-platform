@@ -61,4 +61,22 @@ class PonudaOdobravanjeAccess
 
         return false;
     }
+
+    /**
+     * Korisnici koji mogu biti izabrani u popup-u „Ko odobrava ponudu”.
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public static function selectableApprovers()
+    {
+        return User::query()
+            ->role(self::approverRoles())
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+    }
+
+    public static function isSelectableApprover(?User $user): bool
+    {
+        return self::canApproveAny($user);
+    }
 }

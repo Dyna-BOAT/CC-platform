@@ -250,11 +250,20 @@
                                         </div>
 
                                         <div class="d-flex align-items-center gap-2">
+                                            <input type="hidden"
+                                                name="odobrio_by[{{ $doc->id }}]"
+                                                id="odobrio_by_{{ $doc->id }}"
+                                                class="odobrio-by-input"
+                                                value="{{ $doc->approved ? ($doc->odobrio_user_id ?: '') : '' }}">
                                             <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                 name="odobrena_documents[]" value="{{ $doc->id }}"
                                                 {{ $doc->approved ? 'checked' : '' }}
                                                 @disabled(! $canApproveDoc)
-                                                title="{{ $canApproveDoc ? 'Odobri / poništi odobrenje' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
+                                                data-doc-id="{{ $doc->id }}"
+                                                data-doc-name="{{ $doc->filename }}"
+                                                data-was-approved="{{ $doc->approved ? '1' : '0' }}"
+                                                data-odobrio-id="{{ $doc->odobrio_user_id ?: '' }}"
+                                                title="{{ $canApproveDoc ? 'Odobri — izaberi ko odobrava (popup)' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
                                                 id="odobrena_{{ $doc->id }}">
                                             <label class="form-check-label small mb-0 {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>
                                             @if($doc->saglasnost_google_file_id)
@@ -650,6 +659,87 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+
+    // Odobrenje ponude — popup ko odobrava (pre automatske obrade ugovaranja)
+    var odobriModalEl = document.getElementById('odobriPonuduModal');
+    var odobriModal = odobriModalEl ? new bootstrap.Modal(odobriModalEl) : null;
+    var odobriActive = { checkbox: null, docId: null };
+
+    function setOdobrioHidden(docId, userId) {
+        var inp = document.getElementById('odobrio_by_' + docId);
+        if (inp) inp.value = userId ? String(userId) : '';
+    }
+
+    document.querySelectorAll('.odobrena-checkbox').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+            var docId = this.getAttribute('data-doc-id');
+            var docName = this.getAttribute('data-doc-name') || ('#' + docId);
+
+            if (!this.checked) {
+                setOdobrioHidden(docId, '');
+                return;
+            }
+
+            // Već odobreno sa poznatim odobravaocem — zadrži, ne traži ponovo
+            var existing = (document.getElementById('odobrio_by_' + docId) || {}).value || '';
+            var wasApproved = this.getAttribute('data-was-approved') === '1';
+            if (wasApproved && existing) {
+                return;
+            }
+
+            if (!odobriModal) {
+                alert('Modal za odobravanje nije dostupan.');
+                this.checked = false;
+                return;
+            }
+
+            // Privremeno ostavi checked dok potvrdi; otkaz → uncheck
+            odobriActive.checkbox = this;
+            odobriActive.docId = docId;
+            var label = document.getElementById('odobriPonuduDocLabel');
+            if (label) label.textContent = 'Dokument: ' + docName;
+            var sel = document.getElementById('odobriPonuduUserSelect');
+            if (sel) {
+                var preselect = this.getAttribute('data-odobrio-id') || sel.value || '';
+                if (preselect) sel.value = preselect;
+            }
+            odobriModal.show();
+        });
+    });
+
+    var odobriConfirm = document.getElementById('odobriPonuduConfirmBtn');
+    if (odobriConfirm) {
+        odobriConfirm.addEventListener('click', function() {
+            var sel = document.getElementById('odobriPonuduUserSelect');
+            var userId = sel ? String(sel.value || '') : '';
+            if (!userId) {
+                alert('Izaberi ko treba da odobri ponudu.');
+                return;
+            }
+            if (odobriActive.docId) {
+                setOdobrioHidden(odobriActive.docId, userId);
+            }
+            if (odobriActive.checkbox) {
+                odobriActive.checkbox.checked = true;
+                odobriActive.checkbox.setAttribute('data-was-approved', '0');
+            }
+            if (odobriModal) odobriModal.hide();
+            odobriActive = { checkbox: null, docId: null };
+        });
+    }
+
+    if (odobriModalEl) {
+        odobriModalEl.addEventListener('hidden.bs.modal', function() {
+            // Ako zatvoreno bez potvrde (nema odobravaoca u hidden) → skini checkbox
+            if (odobriActive.checkbox && odobriActive.docId) {
+                var inp = document.getElementById('odobrio_by_' + odobriActive.docId);
+                if (!inp || !inp.value) {
+                    odobriActive.checkbox.checked = false;
+                }
+            }
+            odobriActive = { checkbox: null, docId: null };
+        });
+    }
 
     // Revidovanje (vraćeno na reviziju)
     var revidModalEl = document.getElementById('revidovanjeCommentModal');
@@ -1287,6 +1377,43 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+
+{{-- Popup: ko odobrava ponudu (pre automatske obrade ugovaranja) --}}
+<div class="modal fade" id="odobriPonuduModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Odobrenje ponude</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2 small text-muted" id="odobriPonuduDocLabel">Dokument</p>
+                <p class="mb-3">
+                    Izaberi ko treba da odobri ponudu da bi prešla na automatsku obradu ugovaranja
+                    (status plana: <em>u toku ugovaranja</em>).
+                </p>
+                <label for="odobriPonuduUserSelect" class="form-label fw-semibold">Odobrava</label>
+                <select id="odobriPonuduUserSelect" class="form-select">
+                    <option value="">— Izaberi odobravaoca —</option>
+                    @foreach(($approverUsers ?? collect()) as $approver)
+                        <option value="{{ $approver->id }}" @selected((int) auth()->id() === (int) $approver->id)>
+                            {{ $approver->name }}
+                        </option>
+                    @endforeach
+                </select>
+                @if(($approverUsers ?? collect())->isEmpty())
+                    <div class="alert alert-warning small mt-2 mb-0">
+                        Nema korisnika sa ulogom za odobravanje. Proveri role (Direktor, TP, admin…).
+                    </div>
+                @endif
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="odobriPonuduCancelBtn">Otkaži</button>
+                <button type="button" class="btn btn-success" id="odobriPonuduConfirmBtn">Potvrdi odobrenje</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Revidovanje comment modal -->
 <div class="modal fade" id="revidovanjeCommentModal" tabindex="-1" aria-hidden="true">

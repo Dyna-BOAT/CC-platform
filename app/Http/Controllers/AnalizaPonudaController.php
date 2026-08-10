@@ -11,6 +11,7 @@ use App\Models\ListaPonuda;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
+use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +54,7 @@ class AnalizaPonudaController extends Controller
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
         $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))->get();
         $canApproveAny = PonudaOdobravanjeAccess::canApproveAny(Auth::user());
+        $approverUsers = PonudaOdobravanjeAccess::selectableApprovers();
 
         return view('ponuda.analiza', compact(
             'ponude',
@@ -62,7 +64,8 @@ class AnalizaPonudaController extends Controller
             'vrstaRadova',
             'analizaFiles',
             'planItems',
-            'canApproveAny'
+            'canApproveAny',
+            'approverUsers'
         ));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
@@ -115,7 +118,13 @@ class AnalizaPonudaController extends Controller
             ->with('ponuda')
             ->get();
 
-        $this->applyOdobrenjaZaDokumente($documentsInGrupa, $odobrenaIds, (int) $tender->id, $grupaKey);
+        $this->applyOdobrenjaZaDokumente(
+            $documentsInGrupa,
+            $odobrenaIds,
+            (int) $tender->id,
+            $grupaKey,
+            $this->normalizeOdobrioByMap($request)
+        );
 
         return back()->with('success', 'Odobrene ponude sačuvane (može ih biti više u grupi).');
     }
@@ -145,19 +154,26 @@ class AnalizaPonudaController extends Controller
                 ->update(['uracunato_u_izlaznu_ponudu' => true]);
         }
 
-        $this->applyOdobrenjaZaDokumente($documentsInGrupa, $odobrenaIds, (int) $tenderId, $grupaKey);
+        $this->applyOdobrenjaZaDokumente(
+            $documentsInGrupa,
+            $odobrenaIds,
+            (int) $tenderId,
+            $grupaKey,
+            $this->normalizeOdobrioByMap($request)
+        );
 
         return back()->with('success', 'Uračunato i odobrenje sačuvani (može više odobrenih u grupi).');
     }
 
     /**
      * Primena odobrenja samo na dokumente koje korisnik sme da menja.
-     * Beleži odobrio_user_id + odobreno_at po dokumentu.
+     * Beleži odobrio_user_id (izabran u popup-u) + odobreno_at po dokumentu.
      *
      * @param  \Illuminate\Support\Collection<int, PonudaDokument>  $documentsInGrupa
      * @param  list<int>  $odobrenaIds
+     * @param  array<int, int>  $odobrioBy  doc_id => user_id
      */
-    private function applyOdobrenjaZaDokumente($documentsInGrupa, array $odobrenaIds, int $tenderId, $grupaKey): void
+    private function applyOdobrenjaZaDokumente($documentsInGrupa, array $odobrenaIds, int $tenderId, $grupaKey, array $odobrioBy = []): void
     {
         $user = Auth::user();
         $odobrenaSet = array_fill_keys($odobrenaIds, true);
@@ -174,14 +190,24 @@ class AnalizaPonudaController extends Controller
 
             if ($shouldApprove) {
                 $payload = ['approved' => true];
-                // Prvo odobrenje, ili legacy odobreno bez audit zapisa
-                if (! $wasApproved || ($hasOdobrioCol && empty($doc->odobrio_user_id))) {
-                    if ($hasOdobrioCol) {
-                        $payload['odobrio_user_id'] = $user?->id;
+                $selectedApproverId = (int) ($odobrioBy[(int) $doc->id] ?? 0);
+                $approver = $selectedApproverId > 0 ? User::query()->find($selectedApproverId) : null;
+                if (! PonudaOdobravanjeAccess::isSelectableApprover($approver)) {
+                    $approver = PonudaOdobravanjeAccess::canApproveAny($user) ? $user : null;
+                    $selectedApproverId = (int) ($approver?->id ?? 0);
+                }
+
+                // Novo odobrenje ili promena odobravaoca iz popup-a
+                if ($hasOdobrioCol && $selectedApproverId > 0) {
+                    if (! $wasApproved || empty($doc->odobrio_user_id) || (int) $doc->odobrio_user_id !== $selectedApproverId) {
+                        $payload['odobrio_user_id'] = $selectedApproverId;
                     }
-                    if ($hasOdobrenoAtCol && empty($doc->odobreno_at)) {
-                        $payload['odobreno_at'] = now();
-                    }
+                } elseif ($hasOdobrioCol && (! $wasApproved || empty($doc->odobrio_user_id))) {
+                    $payload['odobrio_user_id'] = $user?->id;
+                }
+
+                if ($hasOdobrenoAtCol && (! $wasApproved || empty($doc->odobreno_at))) {
+                    $payload['odobreno_at'] = now();
                 }
                 $doc->update($payload);
             } elseif ($wasApproved) {
@@ -272,6 +298,28 @@ class AnalizaPonudaController extends Controller
         $ids = is_array($raw) ? $raw : [$raw];
 
         return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+    }
+
+    /**
+     * @return array<int, int> doc_id => user_id
+     */
+    private function normalizeOdobrioByMap(Request $request): array
+    {
+        $raw = $request->input('odobrio_by', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($raw as $docId => $userId) {
+            $docId = (int) $docId;
+            $userId = (int) $userId;
+            if ($docId > 0 && $userId > 0) {
+                $out[$docId] = $userId;
+            }
+        }
+
+        return $out;
     }
 
     public function updateKategorije(Request $request, $ponudaId)
