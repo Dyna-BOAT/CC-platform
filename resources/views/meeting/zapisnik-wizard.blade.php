@@ -21,6 +21,13 @@
         <a href="{{ route('meeting.zapisnik.index', ['project_id' => $zapisnik->project_id]) }}" class="btn btn-outline-secondary btn-sm">← Lista</a>
     </div>
 
+    @php $canEdit = $canEdit ?? false; @endphp
+    @if(! $canEdit)
+        <div class="alert alert-info py-2">
+            <strong>Samo pregled.</strong> Nisi autor ovog zapisnika — možeš pogledati sadržaj i preuzeti Word, bez izmena.
+        </div>
+    @endif
+
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
@@ -96,6 +103,7 @@
         </div>
     @endif
 
+    @if($canEdit)
     {{-- Korak 1 --}}
     <div class="card mb-3 border-primary">
         <div class="card-header bg-primary text-white fw-semibold">1. Audio → transkript</div>
@@ -151,7 +159,9 @@
             </div>
         </div>
     </div>
+    @endif
 
+    @if($canEdit)
     {{-- Korak 2: AI nad gotovim Whisper transkriptom --}}
     <div class="card mb-3 border-warning">
         <div class="card-header bg-warning fw-semibold">2. AI obrada → profesionalni zapisnik</div>
@@ -229,11 +239,13 @@
             @endif
         </div>
     </div>
+    @endif
 
     {{-- Korak 3 --}}
     <div class="card mb-3">
-        <div class="card-header fw-semibold">3. Pregled / izmena zapisnika (Word / PDF)</div>
+        <div class="card-header fw-semibold">{{ $canEdit ? '3. Pregled / izmena zapisnika (Word / PDF)' : 'Pregled zapisnika' }}</div>
         <div class="card-body">
+            @if($canEdit)
             <p class="small text-muted mb-3">Posle AI obrade proveri i po potrebi ispravi, pa sačuvaj i preuzmi Word.</p>
             <form method="POST" action="{{ route('meeting.zapisnik.format', $zapisnik) }}">
                 @csrf
@@ -313,13 +325,46 @@
                 </div>
                 <button type="submit" class="btn btn-dark mt-3">Sačuvaj format</button>
             </form>
+            @else
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="small text-muted">Datum</div>
+                    <div>{{ optional($zapisnik->meeting_date)->format('d.m.Y') ?: '—' }}</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Mesto</div>
+                    <div>{{ $zapisnik->location ?: '—' }}</div>
+                </div>
+                <div class="col-12">
+                    <div class="small text-muted">Učesnici</div>
+                    <div class="white-space-pre-wrap">{{ $zapisnik->participants ?: '—' }}</div>
+                </div>
+                <div class="col-12">
+                    <div class="small text-muted">Dnevni red / agenda</div>
+                    <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap;">{{ $zapisnik->agenda ?: '—' }}</pre>
+                </div>
+                <div class="col-12">
+                    <div class="small text-muted">Tok sastanka</div>
+                    <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap; max-height: 420px; overflow:auto;">{{ $zapisnik->transcript ?: '—' }}</pre>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Zaključci</div>
+                    <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap;">{{ $zapisnik->conclusions ?: '—' }}</pre>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Aktivnosti / zadaci</div>
+                    <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap;">{{ $zapisnik->action_items ?: '—' }}</pre>
+                </div>
+            </div>
+            @endif
         </div>
     </div>
 
     {{-- Korak 4 --}}
     <div class="card mb-3">
-        <div class="card-header fw-semibold">4. Prilozi (slike u Word)</div>
+        <div class="card-header fw-semibold">{{ $canEdit ? '4. Prilozi (slike u Word)' : 'Prilozi' }}</div>
         <div class="card-body">
+            @if($canEdit)
             <form method="POST" action="{{ route('meeting.zapisnik.attachments', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf
                 <div class="col-md-8">
@@ -330,6 +375,7 @@
                     <button class="btn btn-outline-primary w-100">Dodaj priloge</button>
                 </div>
             </form>
+            @endif
 
             @php $atts = is_array($zapisnik->attachments) ? $zapisnik->attachments : []; @endphp
             @if($atts !== [])
@@ -337,11 +383,13 @@
                     @foreach($atts as $i => $att)
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <span>{{ $att['name'] ?? ('Prilog '.($i+1)) }}</span>
+                            @if($canEdit)
                             <form method="POST" action="{{ route('meeting.zapisnik.attachments.remove', $zapisnik) }}">
                                 @csrf
                                 <input type="hidden" name="index" value="{{ $i }}">
                                 <button class="btn btn-sm btn-outline-danger">Ukloni</button>
                             </form>
+                            @endif
                         </li>
                     @endforeach
                 </ul>

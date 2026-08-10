@@ -136,6 +136,7 @@
                 @forelse($items as $item)
                     @php
                         $canDelete = !empty($isAdmin) || (int) $item->user_id === (int) auth()->id();
+                        $canEditRow = $canDelete;
                     @endphp
                     <tr>
                         <td>{{ $item->id }}</td>
@@ -146,7 +147,12 @@
                         <td><span class="badge bg-secondary">{{ $item->status }}</span></td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td class="text-nowrap">
-                            <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
+                            @if($canEditRow)
+                                <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
+                            @else
+                                <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-secondary">Pregled</a>
+                            @endif
+                            <a href="{{ route('meeting.zapisnik.export', $item) }}" class="btn btn-sm btn-outline-success">Word</a>
                             @if($canDelete)
                                 <form method="POST"
                                       action="{{ route('meeting.zapisnik.destroy', $item) }}"

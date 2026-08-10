@@ -25,12 +25,12 @@ class MeetingZapisnikController extends Controller
 
         $isAdmin = $request->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
 
+        // Svi ulogovani vide listu; menjaju/brišu samo autor ili admin
         $items = MeetingZapisnik::query()
             ->with(['project:id,name', 'user:id,name'])
-            ->when(! $isAdmin, fn ($q) => $q->where('user_id', $request->user()->id))
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
             ->latest()
-            ->limit($isAdmin ? 100 : 30)
+            ->limit(100)
             ->get();
 
         $projects = Project::query()
@@ -92,7 +92,7 @@ class MeetingZapisnikController extends Controller
 
     public function show(MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeView($zapisnik);
         $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name']);
 
         $projects = Project::query()
@@ -103,13 +103,21 @@ class MeetingZapisnikController extends Controller
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
         $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
         $grupeRadova = $this->grupeRadovaOptions();
+        $canEdit = $this->canEdit($zapisnik);
 
-        return view('meeting.zapisnik-wizard', compact('zapisnik', 'projects', 'whisperHealth', 'aiServiceBusy', 'grupeRadova'));
+        return view('meeting.zapisnik-wizard', compact(
+            'zapisnik',
+            'projects',
+            'whisperHealth',
+            'aiServiceBusy',
+            'grupeRadova',
+            'canEdit'
+        ));
     }
 
     public function uploadAudio(Request $request, MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
 
         $maxMb = (int) config('whisper.max_upload_mb', 200);
         $request->validate([
@@ -177,7 +185,7 @@ class MeetingZapisnikController extends Controller
 
     public function whisperStatus(MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeView($zapisnik);
 
         if (! $zapisnik->whisper_job_id) {
             return response()->json([
@@ -224,7 +232,7 @@ class MeetingZapisnikController extends Controller
 
     public function saveFormat(Request $request, MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
 
         $data = $request->validate([
             'project_id' => 'nullable|exists:projects,id',
@@ -258,7 +266,7 @@ class MeetingZapisnikController extends Controller
 
     public function aiFormat(Request $request, MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
 
         $data = $request->validate([
             'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
@@ -324,7 +332,7 @@ class MeetingZapisnikController extends Controller
 
     public function aiStatus(MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeView($zapisnik);
 
         $zapisnik->refresh();
 
@@ -344,7 +352,7 @@ class MeetingZapisnikController extends Controller
 
     public function uploadAttachments(Request $request, MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
 
         $request->validate([
             'images' => 'required|array|min:1|max:20',
@@ -377,7 +385,7 @@ class MeetingZapisnikController extends Controller
 
     public function removeAttachment(Request $request, MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
         $index = (int) $request->input('index', -1);
         $attachments = is_array($zapisnik->attachments) ? $zapisnik->attachments : [];
 
@@ -397,7 +405,7 @@ class MeetingZapisnikController extends Controller
 
     public function export(MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeView($zapisnik);
 
         if ($zapisnik->export_format === 'pdf') {
             return view('meeting.zapisnik-print', compact('zapisnik'));
@@ -411,7 +419,7 @@ class MeetingZapisnikController extends Controller
 
     public function destroy(MeetingZapisnik $zapisnik)
     {
-        $this->authorizeOwner($zapisnik);
+        $this->authorizeEdit($zapisnik);
 
         if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
             Storage::disk('local')->delete($zapisnik->audio_path);
@@ -435,13 +443,28 @@ class MeetingZapisnikController extends Controller
             ->with('success', 'Zapisnik #'.$id.' je obrisan.');
     }
 
+    private function canEdit(MeetingZapisnik $zapisnik): bool
+    {
+        return (int) $zapisnik->user_id === (int) auth()->id()
+            || (auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false);
+    }
+
+    /** Pregled + Word: svi ulogovani. */
+    private function authorizeView(MeetingZapisnik $zapisnik): void
+    {
+        abort_unless(auth()->check(), 403);
+    }
+
+    /** Izmena/brisanje: autor ili admin. */
+    private function authorizeEdit(MeetingZapisnik $zapisnik): void
+    {
+        abort_unless($this->canEdit($zapisnik), 403);
+    }
+
+    /** @deprecated use authorizeEdit */
     private function authorizeOwner(MeetingZapisnik $zapisnik): void
     {
-        abort_unless(
-            (int) $zapisnik->user_id === (int) auth()->id()
-            || auth()->user()?->hasAnyRole(['admin', 'superadmin']),
-            403
-        );
+        $this->authorizeEdit($zapisnik);
     }
 
     /** Da li neki drugi zapisnik trenutno drži AI/Ollama obradu. */
