@@ -69,11 +69,29 @@
     <div class="card mb-3 border-primary">
         <div class="card-header bg-primary text-white fw-semibold">1. Audio → transkript</div>
         <div class="card-body">
+            <div class="border rounded p-3 mb-3 bg-light">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <strong class="me-1">Snimi na stranici</strong>
+                    <span class="badge bg-secondary" id="rec-timer">00:00</span>
+                    <span class="small text-muted" id="rec-status">Spremano — snimak se ne čuva online.</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-danger" id="rec-start-btn">● Snimaj</button>
+                    <button type="button" class="btn btn-outline-dark" id="rec-stop-btn" disabled>■ Zaustavi i preuzmi</button>
+                </div>
+                <div class="alert alert-warning small mt-2 mb-0 py-2">
+                    <strong>Važno:</strong> snimak se <strong>ne čuva online</strong> (ni na serveru ni na Drive-u).
+                    Morate ga <strong>preuzeti</strong> na računar (Downloads) preko dugmeta „Zaustavi i preuzmi“.
+                    Ako zatvorite stranicu pre preuzimanja, snimak se gubi.
+                    Kad budete spremni, izaberite preuzeti fajl ispod i pošaljite na Whisper.
+                </div>
+            </div>
+
             <form method="POST" action="{{ route('meeting.zapisnik.audio', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf
                 <div class="col-md-8">
-                    <label class="form-label">Audio fajl (mp3, wav, m4a…)</label>
-                    <input type="file" name="audio" class="form-control" accept="audio/*,video/mp4,.mp3,.wav,.m4a,.ogg,.aac" required>
+                    <label class="form-label">Audio fajl (mp3, wav, m4a, webm…)</label>
+                    <input type="file" name="audio" class="form-control" accept="audio/*,video/mp4,.mp3,.wav,.m4a,.ogg,.aac,.webm" required>
                     @if($zapisnik->audio_original_name)
                         <div class="small text-muted mt-1">Poslednji: {{ $zapisnik->audio_original_name }}</div>
                     @endif
@@ -287,6 +305,142 @@
 
 @push('scripts')
 <script>
+(function () {
+    const startBtn = document.getElementById('rec-start-btn');
+    const stopBtn = document.getElementById('rec-stop-btn');
+    const timerEl = document.getElementById('rec-timer');
+    const statusEl = document.getElementById('rec-status');
+    if (!startBtn || !stopBtn) return;
+
+    const baseName = @json('sastanak-'.$zapisnik->id.'-'.now()->format('Ymd-His'));
+    let mediaStream = null;
+    let recorder = null;
+    let chunks = [];
+    let tickTimer = null;
+    let startedAt = 0;
+    let mimeType = '';
+
+    function pickMime() {
+        const candidates = [
+            'audio/webm;codecs=opus',
+            'audio/webm',
+            'audio/ogg;codecs=opus',
+            'audio/mp4',
+        ];
+        for (const t of candidates) {
+            if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) {
+                return t;
+            }
+        }
+        return '';
+    }
+
+    function extFor(mime) {
+        if (mime.includes('ogg')) return 'ogg';
+        if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
+        return 'webm';
+    }
+
+    function formatSec(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+    }
+
+    function setStatus(text) {
+        if (statusEl) statusEl.textContent = text;
+    }
+
+    function downloadBlob(blob) {
+        const ext = extFor(blob.type || mimeType || 'audio/webm');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = baseName + '.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+
+    async function startRec() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus('Browser ne podržava snimanje mikrofona.');
+            return;
+        }
+        if (!window.MediaRecorder) {
+            setStatus('MediaRecorder nije dostupan u ovom browseru.');
+            return;
+        }
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+            setStatus('Nema dozvole za mikrofon (ili mikrofon nije dostupan).');
+            return;
+        }
+
+        mimeType = pickMime();
+        chunks = [];
+        try {
+            recorder = mimeType
+                ? new MediaRecorder(mediaStream, { mimeType: mimeType })
+                : new MediaRecorder(mediaStream);
+        } catch (e) {
+            setStatus('Ne mogu da pokrenem snimanje.');
+            mediaStream.getTracks().forEach(t => t.stop());
+            mediaStream = null;
+            return;
+        }
+
+        recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        recorder.onstop = () => {
+            const type = mimeType || (chunks[0] && chunks[0].type) || 'audio/webm';
+            const blob = new Blob(chunks, { type: type });
+            chunks = [];
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
+            if (blob.size < 1) {
+                setStatus('Snimak je prazan — pokušaj ponovo.');
+                return;
+            }
+            downloadBlob(blob);
+            setStatus('Preuzeto u Downloads (nije sačuvano online). Izaberi fajl ispod pa pošalji na Whisper kad želiš.');
+        };
+
+        recorder.start(1000);
+        startedAt = Date.now();
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        setStatus('Snimanje u toku…');
+        if (tickTimer) clearInterval(tickTimer);
+        tickTimer = setInterval(() => {
+            const sec = Math.floor((Date.now() - startedAt) / 1000);
+            if (timerEl) timerEl.textContent = formatSec(sec);
+        }, 250);
+    }
+
+    function stopRec() {
+        if (tickTimer) {
+            clearInterval(tickTimer);
+            tickTimer = null;
+        }
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        if (recorder && recorder.state !== 'inactive') {
+            setStatus('Pripremam preuzimanje…');
+            recorder.stop();
+        }
+        recorder = null;
+    }
+
+    startBtn.addEventListener('click', startRec);
+    stopBtn.addEventListener('click', stopRec);
+})();
+
 (function () {
     const statusUrl = @json(route('meeting.zapisnik.whisper-status', $zapisnik));
     const initial = @json($zapisnik->whisper_status);
