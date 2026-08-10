@@ -198,6 +198,15 @@
         background-color: #f8f9fa;
     }
 
+    /* Spreči horizontalni „shift“ / desni prazan prostor na mobilnom */
+    html, body {
+        max-width: 100%;
+        overflow-x: clip;
+    }
+    body {
+        position: relative;
+    }
+
     .lg-container {
         width: 100%;
         max-width: 100%;
@@ -205,6 +214,7 @@
         margin-right: auto;
         padding-left: 0.75rem;
         padding-right: 0.75rem;
+        box-sizing: border-box;
     }
 
     /* TinyMCE toolbar z-index fix */

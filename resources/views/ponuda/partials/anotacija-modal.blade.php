@@ -49,18 +49,18 @@
     }
     #anotCanvasWrap {
         flex: 1 1 auto;
-        overflow: auto;
+        overflow-x: scroll;
+        overflow-y: scroll;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior: contain;
         background: #f1f3f5;
         border: 1px solid #dee2e6;
         border-radius: 0.35rem;
-        text-align: center;
+        text-align: left; /* center lomi horizontalni skrol */
         min-height: 40vh;
         position: relative;
-        /* default: skrol; draw mode postavlja touch-action:none preko klase */
         touch-action: pan-x pan-y;
-        scrollbar-gutter: stable;
+        scrollbar-gutter: stable both-edges;
         scrollbar-width: auto;
         scrollbar-color: #6c757d #dee2e6;
     }
@@ -70,6 +70,13 @@
     #anotCanvasWrap.anot-scroll-mode {
         touch-action: pan-x pan-y;
         cursor: grab;
+    }
+    #anotCanvasStage {
+        position: relative;
+        display: block;
+        transform-origin: 0 0;
+        min-width: 100%;
+        min-height: 100%;
     }
     #anotCanvasWrap::-webkit-scrollbar {
         width: 14px;
@@ -90,8 +97,11 @@
         background: #495057;
     }
     #anotCanvasWrap .canvas-container {
-        margin: 0 auto !important;
-        max-width: none; /* dozvoli horizontalni skrol kad je zumiran CSS-om */
+        margin: 0 !important;
+        max-width: none !important;
+        display: inline-block !important;
+        vertical-align: top;
+        transform-origin: 0 0;
     }
     #anotacijaModal .anot-comment-wrap {
         flex: 0 0 auto;
@@ -219,7 +229,9 @@
                 </div>
 
                 <div id="anotCanvasWrap">
-                    <canvas id="anotFabricCanvas"></canvas>
+                    <div id="anotCanvasStage">
+                        <canvas id="anotFabricCanvas"></canvas>
+                    </div>
                 </div>
 
                 <div class="anot-comment-wrap">
@@ -263,6 +275,7 @@
         pinchActive: false,
         pinch: null,
         pinchCooldownUntil: 0,
+        displayZoom: 1,
         minZoom: 0.5,
         maxZoom: 4,
         pageNavLock: false
@@ -277,28 +290,89 @@
 
     function updateZoomLabel() {
         var el = document.getElementById('anotZoomLabel');
-        if (!el || !state.canvas) return;
-        el.textContent = Math.round((state.canvas.getZoom() || 1) * 100) + '%';
+        if (!el) return;
+        el.textContent = Math.round((state.displayZoom || 1) * 100) + '%';
+    }
+
+    function syncCssZoom(anchorClientX, anchorClientY) {
+        var c = state.canvas;
+        var wrap = document.getElementById('anotCanvasWrap');
+        var stage = document.getElementById('anotCanvasStage');
+        if (!c || !wrap || !stage) return;
+
+        // Fabric uvek na 1 — zum ide CSS-om da native skrol (H+V) radi
+        c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        c.setZoom(1);
+
+        var z = state.displayZoom || 1;
+        var baseW = c.getWidth();
+        var baseH = c.getHeight();
+        var box = c.wrapperEl;
+
+        stage.style.width = Math.ceil(baseW * z) + 'px';
+        stage.style.height = Math.ceil(baseH * z) + 'px';
+
+        if (box) {
+            box.style.transformOrigin = '0 0';
+            box.style.transform = z === 1 ? '' : ('scale(' + z + ')');
+        }
+
+        if (typeof anchorClientX === 'number' && typeof anchorClientY === 'number') {
+            var rect = wrap.getBoundingClientRect();
+            var localX = anchorClientX - rect.left;
+            var localY = anchorClientY - rect.top;
+            // posle scale, zadrži tačku pod prstima
+            // (poziva se iz applyZoomAt koji već zna old/new — ovde samo calcOffset)
+        }
+
+        c.calcOffset();
+        c.requestRenderAll();
+        updateZoomLabel();
     }
 
     function resetZoom() {
-        if (!state.canvas) return;
-        state.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-        state.canvas.setZoom(1);
-        state.canvas.requestRenderAll();
-        updateZoomLabel();
+        state.displayZoom = 1;
+        var wrap = document.getElementById('anotCanvasWrap');
+        syncCssZoom();
+        if (wrap) {
+            wrap.scrollLeft = 0;
+            wrap.scrollTop = 0;
+        }
     }
 
     function applyZoomAt(clientX, clientY, newZoom) {
         var c = state.canvas;
-        if (!c) return;
+        var wrap = document.getElementById('anotCanvasWrap');
+        if (!c || !wrap) return;
+
         newZoom = Math.min(state.maxZoom, Math.max(state.minZoom, newZoom));
-        var el = c.getElement();
-        var rect = el.getBoundingClientRect();
-        var point = new fabric.Point(clientX - rect.left, clientY - rect.top);
-        c.zoomToPoint(point, newZoom);
-        c.requestRenderAll();
-        updateZoomLabel();
+        var oldZoom = state.displayZoom || 1;
+        if (Math.abs(newZoom - oldZoom) < 0.001) return;
+
+        var rect = wrap.getBoundingClientRect();
+        var localX = clientX - rect.left;
+        var localY = clientY - rect.top;
+        // sadržajna tačka pre zuma
+        var contentX = (wrap.scrollLeft + localX) / oldZoom;
+        var contentY = (wrap.scrollTop + localY) / oldZoom;
+
+        state.displayZoom = newZoom;
+        syncCssZoom();
+
+        wrap.scrollLeft = contentX * newZoom - localX;
+        wrap.scrollTop = contentY * newZoom - localY;
+    }
+
+    function pointerFromEvent(e) {
+        var c = state.canvas;
+        if (!c) return { x: 0, y: 0 };
+        var src = e;
+        if (e.touches && e.touches[0]) src = e.touches[0];
+        else if (e.changedTouches && e.changedTouches[0]) src = e.changedTouches[0];
+        var rect = c.upperCanvasEl.getBoundingClientRect();
+        var x = ((src.clientX - rect.left) / Math.max(rect.width, 1)) * c.getWidth();
+        var y = ((src.clientY - rect.top) / Math.max(rect.height, 1)) * c.getHeight();
+        return { x: x, y: y };
     }
 
     function pinchDist(t0, t1) {
@@ -321,7 +395,6 @@
         wrap.classList.toggle('anot-scroll-mode', scrollMode);
         wrap.classList.toggle('anot-draw-mode', !scrollMode);
         if (state.canvas) {
-            // u select režimu 1 prst skroluje wrap; inače anotira
             state.canvas.allowTouchScrolling = scrollMode;
         }
     }
@@ -348,37 +421,28 @@
                 var mid = pinchMid(e.touches[0], e.touches[1]);
                 state.pinch = {
                     dist: pinchDist(e.touches[0], e.touches[1]),
-                    zoom: state.canvas ? state.canvas.getZoom() : 1,
-                    lastMid: mid,
-                    scrollLeft: wrap.scrollLeft,
-                    scrollTop: wrap.scrollTop
+                    zoom: state.displayZoom || 1,
+                    lastMid: mid
                 };
             }
         }, { passive: false, capture: true });
 
         wrap.addEventListener('touchmove', function (e) {
-            if (e.touches.length >= 2 && state.pinch && state.canvas) {
+            if (e.touches.length >= 2 && state.pinch) {
                 e.preventDefault();
                 e.stopPropagation();
                 var mid = pinchMid(e.touches[0], e.touches[1]);
                 var d = pinchDist(e.touches[0], e.touches[1]);
                 var scale = d / state.pinch.dist;
-                var newZoom = state.pinch.zoom * scale;
-                applyZoomAt(mid.x, mid.y, newZoom);
+                applyZoomAt(mid.x, mid.y, state.pinch.zoom * scale);
 
+                // 2 prsta = pomeraj skrola (H+V)
                 var dx = mid.x - state.pinch.lastMid.x;
                 var dy = mid.y - state.pinch.lastMid.y;
                 state.pinch.lastMid = mid;
                 if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-                    var z = state.canvas.getZoom();
-                    // blizu 1:1 — pomeraj native skrol (prirodnije na mobilnom)
-                    if (z <= 1.08) {
-                        wrap.scrollLeft -= dx;
-                        wrap.scrollTop -= dy;
-                    } else {
-                        state.canvas.relativePan(new fabric.Point(dx, dy));
-                        state.canvas.requestRenderAll();
-                    }
+                    wrap.scrollLeft -= dx;
+                    wrap.scrollTop -= dy;
                 }
             } else if (state.pinchActive) {
                 e.preventDefault();
@@ -412,8 +476,12 @@
     function viewportMaxWidth() {
         var wrap = document.getElementById('anotCanvasWrap');
         var w = wrap ? wrap.clientWidth : window.innerWidth;
-        // padding + scrollbar
-        return Math.max(280, Math.min(1100, w - 8));
+        var fit = Math.max(280, Math.min(1400, w - 18));
+        // mobilni: render širi od ekrana → horizontalni skrol odmah dostupan
+        if (window.innerWidth < 992) {
+            return Math.max(fit + 1, Math.round(fit * 1.28));
+        }
+        return fit;
     }
 
     function lockBodyScroll(lock) {
@@ -429,6 +497,10 @@
             enableRetinaScaling: true,
             stopContextMenu: true
         });
+        // CSS scale kvari fabric getPointer — mapiraj preko getBoundingClientRect
+        state.canvas.getPointer = function (e) {
+            return pointerFromEvent(e || window.event);
+        };
         state.canvas.on('path:created', function () { pushHistory(); });
         state.canvas.on('mouse:down', onMouseDown);
         state.canvas.on('mouse:up', onMouseUp);
@@ -473,7 +545,7 @@
     function onMouseDown(opt) {
         if (state.pinchActive || Date.now() < state.pinchCooldownUntil) return;
         if (!state.canvas) return;
-        var p = state.canvas.getPointer(opt.e);
+        var p = pointerFromEvent(opt.e);
         if (state.tool === 'check') {
             var t = new fabric.Text('✓', {
                 left: p.x - 10,
@@ -516,7 +588,7 @@
             return;
         }
         if (!state.drawingStrike || !state.strikeStart || !state.canvas) return;
-        var p = state.canvas.getPointer(opt.e);
+        var p = pointerFromEvent(opt.e);
         var line = new fabric.Line([state.strikeStart.x, state.strikeStart.y, p.x, p.y], {
             stroke: '#dc3545',
             strokeWidth: 3,
@@ -576,7 +648,9 @@
         return new Promise(function (resolve, reject) {
             var c = ensureCanvas();
             c.clear();
-            resetZoom();
+            state.displayZoom = 1;
+            c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+            c.setZoom(1);
             c.setWidth(w);
             c.setHeight(h);
             fabric.Image.fromURL(dataUrl, function (img) {
@@ -592,12 +666,12 @@
                 img._skipHistory = true;
                 c.add(img);
                 c.sendToBack(img);
-                c.requestRenderAll();
+                syncCssZoom();
                 state.history = [];
                 pushHistory();
                 status(state.tool === 'select'
-                    ? '↖ skrol jednim prstom · 2 prsta = zum'
-                    : '1 prst = anotacija · ↖ za skrol · 2 prsta = zum');
+                    ? '↖ skrol H/V · 2 prsta = zum'
+                    : '1 prst = anotacija · ↖ skrol · 2 prsta = zum');
                 var wrap = document.getElementById('anotCanvasWrap');
                 if (wrap) { wrap.scrollTop = 0; wrap.scrollLeft = 0; }
                 resolve();
@@ -727,21 +801,14 @@
     function canvasToDataUrl(format, quality) {
         var c = ensureCanvas();
         c.discardActiveObject();
-        var prevVpt = c.viewportTransform.slice();
-        var prevZoom = c.getZoom();
         c.setViewportTransform([1, 0, 0, 1, 0, 0]);
         c.setZoom(1);
         c.requestRenderAll();
-        var dataUrl = c.toDataURL({
+        return c.toDataURL({
             format: format || 'png',
             quality: quality == null ? 1 : quality,
             multiplier: 1
         });
-        c.setZoom(prevZoom);
-        c.setViewportTransform(prevVpt);
-        c.requestRenderAll();
-        updateZoomLabel();
-        return dataUrl;
     }
 
     function dataUrlToBlob(dataUrl) {
@@ -977,15 +1044,15 @@
         document.getElementById('anotClearBtn')?.addEventListener('click', clearAnnotationsKeepBg);
         document.getElementById('anotZoomInBtn')?.addEventListener('click', function () {
             if (!state.canvas) return;
-            var z = state.canvas.getZoom() * 1.2;
-            var rect = state.canvas.getElement().getBoundingClientRect();
-            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, z);
+            var wrap = document.getElementById('anotCanvasWrap');
+            var rect = wrap.getBoundingClientRect();
+            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, (state.displayZoom || 1) * 1.2);
         });
         document.getElementById('anotZoomOutBtn')?.addEventListener('click', function () {
             if (!state.canvas) return;
-            var z = state.canvas.getZoom() / 1.2;
-            var rect = state.canvas.getElement().getBoundingClientRect();
-            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, z);
+            var wrap = document.getElementById('anotCanvasWrap');
+            var rect = wrap.getBoundingClientRect();
+            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, (state.displayZoom || 1) / 1.2);
         });
         document.getElementById('anotZoomResetBtn')?.addEventListener('click', resetZoom);
         document.getElementById('anotUndoBtn')?.addEventListener('click', function () {

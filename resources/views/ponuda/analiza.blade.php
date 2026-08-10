@@ -651,7 +651,7 @@
 </div>
 
 <style>
-    .lg-container { overflow-x: clip; max-width: 100vw; }
+    .lg-container { overflow-x: clip; max-width: 100%; }
     td, th { vertical-align: middle; }
     .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
     .odobrena-checkbox:checked { accent-color: #198754; }

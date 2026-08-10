@@ -17,8 +17,8 @@
         @endif
     </a>
 
-    <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown"
-     style="max-height: 600px; min-width:750px; padding-left:5px; padding-right:5px;">
+    <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg anot-notif-menu" aria-labelledby="notificationsDropdown"
+     style="max-height: 600px; padding-left:5px; padding-right:5px;">
         <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light"
             style="position: sticky; top: 0; z-index: 2; border-bottom: 1px solid rgba(0,0,0,0.08);">
             <h6 class="mb-0 fw-bold text-primary">Obaveštenja</h6>
@@ -155,3 +155,18 @@
     //     }
     // });
     </script>
+<style>
+    /* Desktop: širok meni; mobilni: ne širi celu stranicu */
+    #notificationsDropdownMenu.anot-notif-menu {
+        min-width: min(750px, calc(100vw - 1rem));
+        width: min(750px, calc(100vw - 1rem));
+        max-width: calc(100vw - 1rem);
+    }
+    @media (max-width: 991.98px) {
+        #notificationsDropdownMenu.anot-notif-menu {
+            min-width: calc(100vw - 1rem);
+            width: calc(100vw - 1rem);
+            max-width: calc(100vw - 1rem);
+        }
+    }
+</style>
