@@ -555,9 +555,10 @@ class AnalizaPonudaController extends Controller
     {
         $data = $request->validate([
             'tip' => 'required|in:saglasnost,revizija',
-            'annotated_file' => 'required|file|mimes:png,jpg,jpeg,webp|max:51200',
+            'annotated_file' => 'required|file|max:102400',
             'comment' => 'nullable|string|max:5000',
-            'page' => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:0',
+            'page_count' => 'nullable|integer|min:1',
         ]);
 
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
@@ -569,13 +570,32 @@ class AnalizaPonudaController extends Controller
         $tip = $data['tip'];
         $folder = $tip === 'saglasnost' ? 'Saglasnosti' : 'Revizije';
         $page = (int) ($data['page'] ?? 1);
+        $pageCount = (int) ($data['page_count'] ?? 1);
         $baseName = pathinfo((string) ($document->filename ?: 'ponuda'), PATHINFO_FILENAME);
         $suffix = $tip === 'saglasnost' ? 'saglasnost' : 'revizija';
-        $outName = $baseName.'_'.$suffix.'_p'.$page.'_'.now()->format('Ymd_His').'.png';
 
         $uploadedFile = $request->file('annotated_file');
+        $ext = strtolower((string) $uploadedFile->getClientOriginalExtension());
+        $mimeGuess = strtolower((string) ($uploadedFile->getMimeType() ?: ''));
+        if ($ext === '') {
+            $ext = str_contains($mimeGuess, 'pdf') ? 'pdf' : 'png';
+        }
+        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'pdf'], true)) {
+            return response()->json(['success' => false, 'error' => 'Dozvoljeni formati: PDF, PNG, JPG.'], 422);
+        }
+
+        $outName = $baseName.'_'.$suffix;
+        if ($ext !== 'pdf' && $page > 0) {
+            $outName .= '_p'.$page;
+        } elseif ($ext === 'pdf' && $pageCount > 1) {
+            $outName .= '_'.$pageCount.'str';
+        }
+        $outName .= '_'.now()->format('Ymd_His').'.'.$ext;
+
         $contents = file_get_contents($uploadedFile->getRealPath());
-        $mime = $uploadedFile->getMimeType() ?: 'image/png';
+        $mime = $ext === 'pdf'
+            ? 'application/pdf'
+            : ($uploadedFile->getMimeType() ?: 'image/png');
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
         $uploaded = $tenderStorage->uploadBinaryToPonuda($contents, $outName, $mime, $folder);

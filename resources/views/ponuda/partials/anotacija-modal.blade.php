@@ -57,7 +57,8 @@
         border-radius: 0.35rem;
         text-align: center;
         min-height: 40vh;
-        touch-action: pan-x pan-y;
+        touch-action: none; /* pinch/zoom sami kontrolišemo; 1 prst ide u Fabric */
+        position: relative;
     }
     #anotCanvasWrap .canvas-container {
         margin: 0 auto !important;
@@ -117,6 +118,10 @@
                             <button type="button" class="btn btn-outline-secondary anot-tool anot-tool-btn" data-tool="draw" title="Olovka">✎</button>
                         </div>
                         <div class="d-flex gap-1 align-items-center">
+                            <button type="button" class="btn btn-outline-dark anot-tool-btn" id="anotZoomOutBtn" title="Umanji">−</button>
+                            <span class="small px-1" id="anotZoomLabel">100%</span>
+                            <button type="button" class="btn btn-outline-dark anot-tool-btn" id="anotZoomInBtn" title="Uvećaj">+</button>
+                            <button type="button" class="btn btn-outline-secondary anot-tool-btn" id="anotZoomResetBtn" title="Reset zum">1:1</button>
                             <button type="button" class="btn btn-outline-warning anot-tool-btn" id="anotUndoBtn" title="Undo">↶</button>
                             <button type="button" class="btn btn-outline-secondary anot-tool-btn" id="anotClearBtn" title="Obriši oznake">🗑</button>
                             <button type="button" class="btn btn-outline-dark anot-tool-btn" id="anotPrevPage" title="Prethodna">‹</button>
@@ -148,6 +153,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
 <script>
 (function () {
     if (typeof pdfjsLib !== 'undefined') {
@@ -165,8 +171,15 @@
         page: 1,
         pageCount: 1,
         history: [],
+        pageLayers: {}, // { [pageNum]: { w, h, objects: [...] } }
         drawingStrike: false,
-        strikeStart: null
+        strikeStart: null,
+        pinchActive: false,
+        pinch: null,
+        pinchCooldownUntil: 0,
+        minZoom: 0.5,
+        maxZoom: 4,
+        pageNavLock: false
     };
 
     function status(msg, isErr) {
@@ -174,6 +187,122 @@
         if (!el) return;
         el.textContent = msg || '';
         el.className = 'small mt-1 mb-0 ' + (isErr ? 'text-danger' : 'text-muted');
+    }
+
+    function updateZoomLabel() {
+        var el = document.getElementById('anotZoomLabel');
+        if (!el || !state.canvas) return;
+        el.textContent = Math.round((state.canvas.getZoom() || 1) * 100) + '%';
+    }
+
+    function resetZoom() {
+        if (!state.canvas) return;
+        state.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        state.canvas.setZoom(1);
+        state.canvas.requestRenderAll();
+        updateZoomLabel();
+    }
+
+    function applyZoomAt(clientX, clientY, newZoom) {
+        var c = state.canvas;
+        if (!c) return;
+        newZoom = Math.min(state.maxZoom, Math.max(state.minZoom, newZoom));
+        var el = c.getElement();
+        var rect = el.getBoundingClientRect();
+        var point = new fabric.Point(clientX - rect.left, clientY - rect.top);
+        c.zoomToPoint(point, newZoom);
+        c.requestRenderAll();
+        updateZoomLabel();
+    }
+
+    function pinchDist(t0, t1) {
+        var dx = t0.clientX - t1.clientX;
+        var dy = t0.clientY - t1.clientY;
+        return Math.sqrt(dx * dx + dy * dy) || 1;
+    }
+
+    function pinchMid(t0, t1) {
+        return {
+            x: (t0.clientX + t1.clientX) / 2,
+            y: (t0.clientY + t1.clientY) / 2
+        };
+    }
+
+    function bindPinchZoom(wrap) {
+        if (!wrap || wrap._anotPinchBound) return;
+        wrap._anotPinchBound = true;
+
+        wrap.addEventListener('touchstart', function (e) {
+            if (e.touches.length >= 2) {
+                e.preventDefault();
+                e.stopPropagation();
+                state.pinchActive = true;
+                state.drawingStrike = false;
+                state.strikeStart = null;
+                if (state.canvas) {
+                    state.canvas.isDrawingMode = false;
+                    state.canvas.selection = false;
+                    state.canvas.discardActiveObject();
+                    // obriši eventualni path započet prvim prstom
+                    if (state.canvas._currentTransform) {
+                        state.canvas._currentTransform = null;
+                    }
+                }
+                var mid = pinchMid(e.touches[0], e.touches[1]);
+                state.pinch = {
+                    dist: pinchDist(e.touches[0], e.touches[1]),
+                    zoom: state.canvas ? state.canvas.getZoom() : 1,
+                    lastMid: mid
+                };
+            }
+        }, { passive: false, capture: true });
+
+        wrap.addEventListener('touchmove', function (e) {
+            if (e.touches.length >= 2 && state.pinch && state.canvas) {
+                e.preventDefault();
+                e.stopPropagation();
+                var mid = pinchMid(e.touches[0], e.touches[1]);
+                var d = pinchDist(e.touches[0], e.touches[1]);
+                var scale = d / state.pinch.dist;
+                var newZoom = state.pinch.zoom * scale;
+                applyZoomAt(mid.x, mid.y, newZoom);
+
+                // pomeraj (pan) sa 2 prsta
+                var dx = mid.x - state.pinch.lastMid.x;
+                var dy = mid.y - state.pinch.lastMid.y;
+                state.pinch.lastMid = mid;
+                if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+                    state.canvas.relativePan(new fabric.Point(dx, dy));
+                    state.canvas.requestRenderAll();
+                }
+            } else if (state.pinchActive) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, { passive: false, capture: true });
+
+        function endPinch(e) {
+            if (e.touches.length < 2) {
+                var wasPinch = state.pinchActive || state.pinch;
+                state.pinchActive = false;
+                state.pinch = null;
+                if (wasPinch) {
+                    // spreči da preostali prst odmah nacrta liniju
+                    state.pinchCooldownUntil = Date.now() + 280;
+                    if (state.canvas) {
+                        state.canvas.isDrawingMode = false;
+                        state.canvas.selection = false;
+                    }
+                    setTimeout(function () {
+                        if (Date.now() >= state.pinchCooldownUntil) {
+                            setTool(state.tool);
+                        }
+                    }, 300);
+                }
+            }
+        }
+        wrap.addEventListener('touchend', endPinch, { capture: true });
+        wrap.addEventListener('touchcancel', endPinch, { capture: true });
     }
 
     function viewportMaxWidth() {
@@ -192,12 +321,15 @@
         state.canvas = new fabric.Canvas('anotFabricCanvas', {
             selection: true,
             preserveObjectStacking: true,
-            allowTouchScrolling: true,
-            enableRetinaScaling: true
+            allowTouchScrolling: false,
+            enableRetinaScaling: true,
+            stopContextMenu: true
         });
         state.canvas.on('path:created', function () { pushHistory(); });
         state.canvas.on('mouse:down', onMouseDown);
         state.canvas.on('mouse:up', onMouseUp);
+        var wrap = document.getElementById('anotCanvasWrap');
+        bindPinchZoom(wrap);
         return state.canvas;
     }
 
@@ -217,7 +349,7 @@
         c.isDrawingMode = tool === 'draw';
         c.selection = tool === 'select';
         c.defaultCursor = tool === 'select' ? 'default' : 'crosshair';
-        c.allowTouchScrolling = tool === 'select';
+        c.allowTouchScrolling = false; // 1 prst = alat, 2 prsta = zum/pan
         if (tool === 'draw') {
             c.freeDrawingBrush.color = '#dc3545';
             c.freeDrawingBrush.width = 3;
@@ -230,6 +362,7 @@
     }
 
     function onMouseDown(opt) {
+        if (state.pinchActive || Date.now() < state.pinchCooldownUntil) return;
         if (!state.canvas) return;
         var p = state.canvas.getPointer(opt.e);
         if (state.tool === 'check') {
@@ -268,6 +401,11 @@
     }
 
     function onMouseUp(opt) {
+        if (state.pinchActive) {
+            state.drawingStrike = false;
+            state.strikeStart = null;
+            return;
+        }
         if (!state.drawingStrike || !state.strikeStart || !state.canvas) return;
         var p = state.canvas.getPointer(opt.e);
         var line = new fabric.Line([state.strikeStart.x, state.strikeStart.y, p.x, p.y], {
@@ -287,35 +425,73 @@
             if (!o._isBackground) state.canvas.remove(o);
         });
         state.canvas.requestRenderAll();
+        if (state.page) {
+            state.pageLayers[state.page] = { w: state.canvas.getWidth(), h: state.canvas.getHeight(), objects: [] };
+        }
         pushHistory();
     }
 
-    function setBackgroundFromDataUrl(dataUrl, w, h) {
-        var c = ensureCanvas();
-        c.clear();
-        c.setWidth(w);
-        c.setHeight(h);
-        fabric.Image.fromURL(dataUrl, function (img) {
-            img.set({
-                selectable: false,
-                evented: false,
-                originX: 'left',
-                originY: 'top',
-                scaleX: w / (img.width || w),
-                scaleY: h / (img.height || h)
+    function stashCurrentPage() {
+        if (!state.canvas || !state.page) return;
+        var full = state.canvas.toJSON(['_isBackground', '_skipHistory']);
+        var objects = (full.objects || []).filter(function (o) { return !o._isBackground; });
+        state.pageLayers[state.page] = {
+            w: state.canvas.getWidth(),
+            h: state.canvas.getHeight(),
+            objects: objects
+        };
+    }
+
+    function restorePageAnnotations(pageNum) {
+        var layer = state.pageLayers[pageNum];
+        var c = state.canvas;
+        if (!c || !layer || !layer.objects || !layer.objects.length) {
+            return Promise.resolve();
+        }
+        return new Promise(function (resolve) {
+            fabric.util.enlivenObjects(layer.objects, function (alive) {
+                alive.forEach(function (o) {
+                    o.selectable = state.tool === 'select';
+                    o.evented = state.tool === 'select' || state.tool === 'text';
+                    c.add(o);
+                });
+                c.requestRenderAll();
+                state.history = [];
+                pushHistory();
+                resolve();
             });
-            img._isBackground = true;
-            img._skipHistory = true;
-            c.add(img);
-            c.sendToBack(img);
-            c.requestRenderAll();
-            state.history = [];
-            pushHistory();
-            status('Spremno — stikliraj, precrtaj ili dodaj tekst, pa sačuvaj.');
-            // scroll top so document is visible
-            var wrap = document.getElementById('anotCanvasWrap');
-            if (wrap) wrap.scrollTop = 0;
-        }, { crossOrigin: 'anonymous' });
+        });
+    }
+
+    function setBackgroundFromDataUrl(dataUrl, w, h) {
+        return new Promise(function (resolve, reject) {
+            var c = ensureCanvas();
+            c.clear();
+            resetZoom();
+            c.setWidth(w);
+            c.setHeight(h);
+            fabric.Image.fromURL(dataUrl, function (img) {
+                img.set({
+                    selectable: false,
+                    evented: false,
+                    originX: 'left',
+                    originY: 'top',
+                    scaleX: w / (img.width || w),
+                    scaleY: h / (img.height || h)
+                });
+                img._isBackground = true;
+                img._skipHistory = true;
+                c.add(img);
+                c.sendToBack(img);
+                c.requestRenderAll();
+                state.history = [];
+                pushHistory();
+                status('1 prst = anotacija · 2 prsta = zum / pomeraj');
+                var wrap = document.getElementById('anotCanvasWrap');
+                if (wrap) { wrap.scrollTop = 0; wrap.scrollLeft = 0; }
+                resolve();
+            }, { crossOrigin: 'anonymous' });
+        });
     }
 
     function loadImageBlob(blob) {
@@ -340,30 +516,65 @@
         });
     }
 
-    function renderPdfPage(pageNum) {
-        if (!state.pdfDoc) return Promise.reject(new Error('Nema PDF'));
-        status('Render PDF strana ' + pageNum + '…');
+    function pdfPageScale(page, targetW) {
+        var base = page.getViewport({ scale: 1 });
+        var maxW = targetW || viewportMaxWidth();
+        var scale = maxW / base.width;
+        if (!targetW && window.innerWidth >= 992) {
+            scale = Math.min(1.75, Math.max(scale, 1.2));
+        }
+        return scale;
+    }
+
+    function renderPdfPageBitmap(pageNum, targetW) {
         return state.pdfDoc.getPage(pageNum).then(function (page) {
-            var maxW = viewportMaxWidth();
-            var base = page.getViewport({ scale: 1 });
-            var scale = maxW / base.width;
-            // malo oštrije na desktopu
-            if (window.innerWidth >= 992) scale = Math.min(1.75, Math.max(scale, 1.2));
+            var scale = pdfPageScale(page, targetW);
             var viewport = page.getViewport({ scale: scale });
             var cvs = document.createElement('canvas');
             var ctx = cvs.getContext('2d');
             cvs.width = viewport.width;
             cvs.height = viewport.height;
             return page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function () {
-                state.page = pageNum;
-                document.getElementById('anotPageLabel').textContent = pageNum + ' / ' + state.pageCount;
-                setBackgroundFromDataUrl(cvs.toDataURL('image/jpeg', 0.92), cvs.width, cvs.height);
+                return {
+                    dataUrl: cvs.toDataURL('image/jpeg', 0.92),
+                    w: cvs.width,
+                    h: cvs.height
+                };
             });
+        });
+    }
+
+    function renderPdfPage(pageNum, opts) {
+        opts = opts || {};
+        if (!state.pdfDoc) return Promise.reject(new Error('Nema PDF'));
+        status('Render PDF strana ' + pageNum + '…');
+        var layer = state.pageLayers[pageNum];
+        var targetW = layer && layer.w ? layer.w : null;
+        return renderPdfPageBitmap(pageNum, targetW).then(function (bmp) {
+            state.page = pageNum;
+            document.getElementById('anotPageLabel').textContent = pageNum + ' / ' + state.pageCount;
+            return setBackgroundFromDataUrl(bmp.dataUrl, bmp.w, bmp.h).then(function () {
+                if (opts.skipRestore) return;
+                return restorePageAnnotations(pageNum).then(function () {
+                    setTool(state.tool);
+                });
+            });
+        });
+    }
+
+    function goToPage(pageNum) {
+        if (!state.pdfDoc || state.pageNavLock) return Promise.resolve();
+        if (pageNum < 1 || pageNum > state.pageCount || pageNum === state.page) return Promise.resolve();
+        state.pageNavLock = true;
+        stashCurrentPage();
+        return renderPdfPage(pageNum).finally(function () {
+            state.pageNavLock = false;
         });
     }
 
     function loadPreview() {
         status('Preuzimanje dokumenta…');
+        state.pageLayers = {};
         return fetch(state.previewUrl, { credentials: 'same-origin' })
             .then(function (r) {
                 if (!r.ok) throw new Error('Preview nije uspeo (' + r.status + ')');
@@ -394,7 +605,7 @@
                     state.page = 1;
                     document.getElementById('anotPageLabel').textContent = '1 / 1';
                     return loadImageBlob(out.blob).then(function (img) {
-                        setBackgroundFromDataUrl(img.dataUrl, img.w, img.h);
+                        return setBackgroundFromDataUrl(img.dataUrl, img.w, img.h);
                     });
                 }
 
@@ -402,20 +613,83 @@
             });
     }
 
-    function canvasToBlob() {
-        return new Promise(function (resolve) {
-            var c = ensureCanvas();
-            c.discardActiveObject();
-            c.requestRenderAll();
-            var dataUrl = c.toDataURL({ format: 'png', multiplier: 1 });
-            var arr = dataUrl.split(',');
-            var mime = arr[0].match(/:(.*?);/)[1];
-            var bstr = atob(arr[1]);
-            var n = bstr.length;
-            var u8 = new Uint8Array(n);
-            while (n--) u8[n] = bstr.charCodeAt(n);
-            resolve(new Blob([u8], { type: mime }));
+    function canvasToDataUrl(format, quality) {
+        var c = ensureCanvas();
+        c.discardActiveObject();
+        var prevVpt = c.viewportTransform.slice();
+        var prevZoom = c.getZoom();
+        c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        c.setZoom(1);
+        c.requestRenderAll();
+        var dataUrl = c.toDataURL({
+            format: format || 'png',
+            quality: quality == null ? 1 : quality,
+            multiplier: 1
         });
+        c.setZoom(prevZoom);
+        c.setViewportTransform(prevVpt);
+        c.requestRenderAll();
+        updateZoomLabel();
+        return dataUrl;
+    }
+
+    function dataUrlToBlob(dataUrl) {
+        var arr = dataUrl.split(',');
+        var mime = arr[0].match(/:(.*?);/)[1];
+        var bstr = atob(arr[1]);
+        var n = bstr.length;
+        var u8 = new Uint8Array(n);
+        while (n--) u8[n] = bstr.charCodeAt(n);
+        return new Blob([u8], { type: mime });
+    }
+
+    function canvasToBlob() {
+        return Promise.resolve(dataUrlToBlob(canvasToDataUrl('png')));
+    }
+
+    function buildMultiPagePdfBlob() {
+        stashCurrentPage();
+        var JsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (window.jsPDF || null);
+        if (!JsPDF) return Promise.reject(new Error('jsPDF nije učitan'));
+
+        var returnTo = state.page;
+        var images = [];
+        var i = 1;
+
+        function step() {
+            if (i > state.pageCount) {
+                status('Sklapanje PDF-a…');
+                var pdfOut = null;
+                images.forEach(function (img, idx) {
+                    var wPt = img.w * 0.75;
+                    var hPt = img.h * 0.75;
+                    var orient = wPt > hPt ? 'l' : 'p';
+                    if (!pdfOut) {
+                        pdfOut = new JsPDF({ orientation: orient, unit: 'pt', format: [wPt, hPt], compress: true });
+                    } else {
+                        pdfOut.addPage([wPt, hPt], orient);
+                    }
+                    pdfOut.addImage(img.dataUrl, 'JPEG', 0, 0, wPt, hPt, 'page' + (idx + 1), 'FAST');
+                });
+                return renderPdfPage(returnTo).then(function () {
+                    return pdfOut.output('blob');
+                });
+            }
+
+            status('Pripremam stranu ' + i + ' / ' + state.pageCount + ' za čuvanje…');
+            var pageNum = i;
+            return renderPdfPage(pageNum).then(function () {
+                images.push({
+                    dataUrl: canvasToDataUrl('jpeg', 0.92),
+                    w: state.canvas.getWidth(),
+                    h: state.canvas.getHeight()
+                });
+                i += 1;
+                return step();
+            });
+        }
+
+        return step();
     }
 
     function saveAnnotation(tip) {
@@ -423,12 +697,21 @@
         var btns = [document.getElementById('anotSaveSaglasnostBtn'), document.getElementById('anotSaveRevizijaBtn')];
         btns.forEach(function (b) { if (b) b.disabled = true; });
 
-        canvasToBlob().then(function (blob) {
+        var prep = state.pdfDoc
+            ? buildMultiPagePdfBlob().then(function (blob) {
+                return { blob: blob, filename: 'anotacija.pdf', page: state.pageCount > 1 ? 0 : 1 };
+            })
+            : canvasToBlob().then(function (blob) {
+                return { blob: blob, filename: 'anotacija.png', page: state.page || 1 };
+            });
+
+        prep.then(function (file) {
             var fd = new FormData();
             fd.append('tip', tip);
-            fd.append('page', String(state.page || 1));
+            fd.append('page', String(file.page || 1));
+            fd.append('page_count', String(state.pageCount || 1));
             fd.append('comment', (document.getElementById('anotComment') || {}).value || '');
-            fd.append('annotated_file', blob, 'anotacija.png');
+            fd.append('annotated_file', file.blob, file.filename);
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
 
             return fetch(state.saveUrl, {
@@ -445,7 +728,7 @@
                 status((out.json && out.json.error) ? out.json.error : 'Čuvanje nije uspelo.', true);
                 return;
             }
-            status('Sačuvano. Osvežavam…');
+            status('Sačuvano (' + (state.pageCount || 1) + ' str.). Osvežavam…');
             window.location.reload();
         }).catch(function (e) {
             btns.forEach(function (b) { if (b) b.disabled = false; });
@@ -486,6 +769,7 @@
                 }
                 state.pdfDoc = null;
                 state.history = [];
+                state.pageLayers = {};
             });
         }
 
@@ -493,6 +777,19 @@
             btn.addEventListener('click', function () { setTool(this.getAttribute('data-tool')); });
         });
         document.getElementById('anotClearBtn')?.addEventListener('click', clearAnnotationsKeepBg);
+        document.getElementById('anotZoomInBtn')?.addEventListener('click', function () {
+            if (!state.canvas) return;
+            var z = state.canvas.getZoom() * 1.2;
+            var rect = state.canvas.getElement().getBoundingClientRect();
+            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, z);
+        });
+        document.getElementById('anotZoomOutBtn')?.addEventListener('click', function () {
+            if (!state.canvas) return;
+            var z = state.canvas.getZoom() / 1.2;
+            var rect = state.canvas.getElement().getBoundingClientRect();
+            applyZoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, z);
+        });
+        document.getElementById('anotZoomResetBtn')?.addEventListener('click', resetZoom);
         document.getElementById('anotUndoBtn')?.addEventListener('click', function () {
             if (!state.canvas || state.history.length < 2) return;
             state.history.pop();
@@ -500,10 +797,10 @@
             state.canvas.loadFromJSON(prev, function () { state.canvas.requestRenderAll(); });
         });
         document.getElementById('anotPrevPage')?.addEventListener('click', function () {
-            if (state.pdfDoc && state.page > 1) renderPdfPage(state.page - 1);
+            goToPage(state.page - 1);
         });
         document.getElementById('anotNextPage')?.addEventListener('click', function () {
-            if (state.pdfDoc && state.page < state.pageCount) renderPdfPage(state.page + 1);
+            goToPage(state.page + 1);
         });
         document.getElementById('anotSaveSaglasnostBtn')?.addEventListener('click', function () { saveAnnotation('saglasnost'); });
         document.getElementById('anotSaveRevizijaBtn')?.addEventListener('click', function () { saveAnnotation('revizija'); });
