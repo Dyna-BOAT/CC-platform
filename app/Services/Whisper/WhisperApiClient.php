@@ -113,10 +113,24 @@ class WhisperApiClient
         }
 
         if (! $response->successful()) {
+            $body = (string) $response->body();
+            $json = json_decode($body, true);
+            $detail = is_array($json)
+                ? (string) ($json['detail'] ?? $json['message'] ?? $json['error'] ?? '')
+                : '';
+
+            if ($response->status() === 503) {
+                throw new RuntimeException(
+                    'Whisper servis je zauzet (red je pun). '
+                    .'Pokušaj ponovo za nekoliko minuta.'
+                    .($detail !== '' ? ' ('.$detail.')' : '')
+                );
+            }
+
             throw new RuntimeException(sprintf(
                 'Whisper submit failed [%d]: %s',
                 $response->status(),
-                mb_substr($response->body(), 0, 400)
+                mb_substr($detail !== '' ? $detail : $body, 0, 400)
             ));
         }
 

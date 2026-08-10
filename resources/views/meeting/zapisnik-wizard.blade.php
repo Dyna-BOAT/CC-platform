@@ -31,11 +31,20 @@
         $whOk = ($whisperHealth['status'] ?? '') === 'OK';
         $panelUrl = rtrim((string) config('whisper.panel_url', config('whisper.base_url')), '/');
         $whisperBase = rtrim((string) config('whisper.base_url'), '/');
+        $whQueued = (int) ($whisperHealth['queue_size'] ?? 0);
+        $whBusy = $whOk && (!empty($whisperHealth['busy']) || $whQueued > 0);
+        $aiBusyGlobal = !empty($aiServiceBusy);
     @endphp
     <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
         <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
             Whisper {{ $whOk ? 'Online' : 'nije dostupan' }}
         </span>
+        @if($whBusy)
+            <span class="badge bg-warning text-dark">Whisper zauzet{{ $whQueued > 0 ? ' · u redu: '.$whQueued : '' }}</span>
+        @endif
+        @if($aiBusyGlobal)
+            <span class="badge bg-warning text-dark">AI obrada zauzeta</span>
+        @endif
         @if(!empty($zapisnik->whisper_status))
             <span class="badge bg-info text-dark" id="whisper-badge">Whisper job: {{ $zapisnik->whisper_status }}</span>
         @endif
@@ -43,6 +52,22 @@
             Otvori Whisper panel
         </a>
     </div>
+
+    @if($whBusy)
+        <div class="alert alert-info py-2">
+            <strong>Whisper je trenutno zauzet</strong> (obrađuje snimak ili ima red).
+            Možeš poslati novi fajl — ući će u red — ili sačekaj i pokušaj kasnije ako želiš brži start.
+            @if($whQueued > 0)
+                <span class="d-block small mt-1">Trenutno u redu: {{ $whQueued }}.</span>
+            @endif
+        </div>
+    @endif
+    @if($aiBusyGlobal && ! in_array((string) $zapisnik->ai_status, ['queued', 'processing'], true))
+        <div class="alert alert-warning py-2">
+            <strong>AI obrada je zauzeta</strong> drugim zapisnikom.
+            Pokušaj ponovo za nekoliko minuta — Ollama na PC-u radi jedan posao odjednom.
+        </div>
+    @endif
 
     @if(! $whOk)
         <div class="alert alert-warning">
@@ -155,12 +180,17 @@
                     Prvo završi korak 1 (audio → Whisper). Kad se pojavi transkript, ovde pokreni AI obradu.
                 </div>
             @elseif(! $aiBusy)
+                @if(!empty($aiServiceBusy))
+                    <div class="alert alert-warning">
+                        AI servis je zauzet. Dugme je privremeno onemogućeno — osveži stranicu za nekoliko minuta.
+                    </div>
+                @endif
                 <form method="POST" action="{{ route('meeting.zapisnik.ai-format', $zapisnik) }}" id="ai-format-form">
                     @csrf
                     <input type="hidden" name="transcript" id="ai-transcript-input" value="{{ $aiSource }}">
                     <div class="mb-3" style="max-width: 520px;">
                         <label class="form-label fw-semibold">Tip sastanka (za AI obradu)</label>
-                        <select name="meeting_type" class="form-select" required>
+                        <select name="meeting_type" class="form-select" required @disabled(!empty($aiServiceBusy))>
                             @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
                                 <option value="{{ $key }}" @selected(old('meeting_type', $zapisnik->meeting_type ?: 'koordinacioni') === $key)>{{ $label }}</option>
                             @endforeach
@@ -170,8 +200,9 @@
                         </div>
                     </div>
                     <button type="submit" class="btn btn-warning btn-lg"
+                            @disabled(!empty($aiServiceBusy))
                             onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='Pokrećem AI…'; this.form.submit();">
-                        Pokreni AI obradu (Ollama)
+                        {{ !empty($aiServiceBusy) ? 'AI zauzet — pokušaj kasnije' : 'Pokreni AI obradu (Ollama)' }}
                     </button>
                     <div class="form-text mt-2">
                         Radi u pozadini. Prvo <code>llama3.1:8b</code> (brzo), pa fallback iz Whisper teksta ako AI ne stigne.
@@ -469,10 +500,16 @@
                     if (aiIn) aiIn.value = data.transcript;
                 }
                 if (msg) {
-                    if (data.status === 'queued') msg.textContent = 'U redu… pozicija: ' + (data.queue_position ?? '—');
-                    else if (data.status === 'processing') msg.textContent = 'Obrada u toku…';
-                    else if (data.status === 'done') msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
-                    else if (data.status === 'error') msg.textContent = data.error || 'Greška Whisper.';
+                    if (data.status === 'queued') {
+                        msg.textContent = 'Whisper je zauzet — tvoj snimak čeka u redu (pozicija: '
+                            + (data.queue_position ?? '—') + '). Sačekaj ili osveži kasnije.';
+                    } else if (data.status === 'processing') {
+                        msg.textContent = 'Whisper obrađuje tvoj snimak…';
+                    } else if (data.status === 'done') {
+                        msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
+                    } else if (data.status === 'error') {
+                        msg.textContent = data.error || 'Greška Whisper. Ako je servis bio zauzet, pokušaj kasnije.';
+                    }
                 }
                 if (data.status === 'done') {
                     clearInterval(timer);

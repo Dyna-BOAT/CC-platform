@@ -36,8 +36,9 @@ class MeetingZapisnikController extends Controller
             ->get(['id', 'name']);
 
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
+        $aiServiceBusy = $this->aiServiceBusy();
 
-        return view('meeting.zapisnik-index', compact('items', 'projects', 'project', 'whisperHealth'));
+        return view('meeting.zapisnik-index', compact('items', 'projects', 'project', 'whisperHealth', 'aiServiceBusy'));
     }
 
     public function create(Request $request)
@@ -77,8 +78,9 @@ class MeetingZapisnikController extends Controller
             ->get(['id', 'name']);
 
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
+        $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
 
-        return view('meeting.zapisnik-wizard', compact('zapisnik', 'projects', 'whisperHealth'));
+        return view('meeting.zapisnik-wizard', compact('zapisnik', 'projects', 'whisperHealth', 'aiServiceBusy'));
     }
 
     public function uploadAudio(Request $request, MeetingZapisnik $zapisnik)
@@ -89,6 +91,18 @@ class MeetingZapisnikController extends Controller
         $request->validate([
             'audio' => 'required|file|max:'.($maxMb * 1024),
         ]);
+
+        $health = $this->whisper->enabled() ? $this->whisper->health() : [];
+        $queued = (int) ($health['queue_size'] ?? 0);
+        $busy = ! empty($health['busy']) || $queued > 0;
+        // Ako je red skoro pun — nemoj ni slati (bolja poruka nego 503)
+        $maxQueue = (int) ($health['max_queue'] ?? 20);
+        if ($busy && $maxQueue > 0 && $queued >= $maxQueue) {
+            return back()->with(
+                'error',
+                'Whisper servis je zauzet (red je pun). Pokušaj ponovo za nekoliko minuta.'
+            );
+        }
 
         $file = $request->file('audio');
         $dir = 'meeting-zapisnici/'.$zapisnik->id;
@@ -123,9 +137,18 @@ class MeetingZapisnikController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $pos = $job['queue_position'] ?? null;
+        $msg = 'Audio je poslat na Whisper. Sačekaj transkript…';
+        if ($pos !== null && (int) $pos > 1) {
+            $msg = 'Whisper je zauzet — tvoj snimak je u redu (pozicija '.(int) $pos.'). '
+                .'Sačekaj ili osveži stranicu kasnije.';
+        } elseif ($busy) {
+            $msg = 'Whisper trenutno obrađuje drugi snimak — tvoj je u redu. Sačekaj transkript…';
+        }
+
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', 'Audio je poslat na Whisper. Sačekaj transkript…');
+            ->with('success', $msg);
     }
 
     public function whisperStatus(MeetingZapisnik $zapisnik)
@@ -236,6 +259,17 @@ class MeetingZapisnikController extends Controller
                 ->with('success', 'AI obrada je već u toku — sačekaj da se završi.');
         }
 
+        if ($this->aiServiceBusy($zapisnik->id)) {
+            return back()->with(
+                'error',
+                'AI obrada je trenutno zauzeta drugim zapisnikom. Pokušaj ponovo za nekoliko minuta.'
+            );
+        }
+
+        // Ako Whisper GPU radi, Ollama na istom PC-u često sporije / pada — upozori, ali ne blokiraj
+        $health = $this->whisper->enabled() ? $this->whisper->health() : [];
+        $whisperBusy = ! empty($health['busy']) || (int) ($health['queue_size'] ?? 0) > 0;
+
         $zapisnik->ai_status = 'queued';
         $zapisnik->ai_error = null;
         $zapisnik->status = 'ai_processing';
@@ -244,9 +278,14 @@ class MeetingZapisnikController extends Controller
         // Posle HTTP odgovora — bez 504 dok Qwen radi (može 2–10+ min).
         \App\Jobs\FormatMeetingZapisnikJob::dispatchAfterResponse($zapisnik->id);
 
+        $msg = 'AI obrada je pokrenuta u pozadini (Qwen/Ollama). Stranica prati status — ne zatvaraj tab.';
+        if ($whisperBusy) {
+            $msg = 'AI obrada je pokrenuta, ali Whisper je trenutno zauzet na istom PC-u — može duže da traje. Sačekaj ili pokušaj kasnije ako padne.';
+        }
+
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', 'AI obrada je pokrenuta u pozadini (Qwen/Ollama). Stranica prati status — ne zatvaraj tab.');
+            ->with('success', $msg);
     }
 
     public function aiStatus(MeetingZapisnik $zapisnik)
@@ -343,5 +382,14 @@ class MeetingZapisnikController extends Controller
             || auth()->user()?->hasAnyRole(['admin', 'superadmin']),
             403
         );
+    }
+
+    /** Da li neki drugi zapisnik trenutno drži AI/Ollama obradu. */
+    private function aiServiceBusy(?int $exceptId = null): bool
+    {
+        return MeetingZapisnik::query()
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->whereIn('ai_status', ['queued', 'processing'])
+            ->exists();
     }
 }

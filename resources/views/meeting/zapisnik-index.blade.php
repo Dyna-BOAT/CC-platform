@@ -15,15 +15,34 @@
 
     @php
         $whOk = ($whisperHealth['status'] ?? '') === 'OK';
+        $whQueued = (int) ($whisperHealth['queue_size'] ?? 0);
+        $whBusy = $whOk && (!empty($whisperHealth['busy']) || $whQueued > 0);
+        $aiBusyGlobal = !empty($aiServiceBusy);
     @endphp
-    <div class="mb-3">
+    <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
         <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
             Whisper {{ $whOk ? 'Online' : 'Offline / proveri' }}
         </span>
+        @if($whBusy)
+            <span class="badge bg-warning text-dark">Whisper zauzet{{ $whQueued > 0 ? ' · u redu: '.$whQueued : '' }}</span>
+        @endif
+        @if($aiBusyGlobal)
+            <span class="badge bg-warning text-dark">AI obrada zauzeta</span>
+        @endif
         @if($project)
             <span class="badge bg-primary">Projekat: {{ $project->name }}</span>
         @endif
     </div>
+    @if($whBusy)
+        <div class="alert alert-info py-2">
+            Whisper je zauzet. Novi snimci ulaze u red — ili pokušaj kasnije.
+        </div>
+    @endif
+    @if($aiBusyGlobal)
+        <div class="alert alert-warning py-2">
+            AI obrada je zauzeta drugim zapisnikom. Pokušaj ponovo za nekoliko minuta.
+        </div>
+    @endif
 
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
