@@ -850,6 +850,10 @@ Route::post('/tender/{tender}/grupa/{grupa}/upload', [AnalizaPonudaController::c
 
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])
     ->name('analiza.saglasnost.upload');
+Route::get('/analiza-ponuda/anotacija/{ponudaDokument}/preview', [AnalizaPonudaController::class, 'previewDokumentZaAnotaciju'])
+    ->name('analiza.anotacija.preview');
+Route::post('/analiza-ponuda/anotacija/{ponudaDokument}', [AnalizaPonudaController::class, 'saveAnotacija'])
+    ->name('analiza.anotacija.save');
 
 Route::post('/analiza-ponuda/update-kategorije/{ponuda}', [AnalizaPonudaController::class, 'updateKategorije'])
     ->name('analiza.update-kategorije');

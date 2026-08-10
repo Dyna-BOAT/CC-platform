@@ -21,6 +21,8 @@ class PonudaDokument extends Model
         'uracunato_u_izlaznu_ponudu',
         'saglasnost_google_file_id',
         'saglasnost_filename',
+        'revizija_google_file_id',
+        'revizija_filename',
         'approved',
         'odobrio_user_id',
         'odobreno_at',

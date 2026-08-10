@@ -183,6 +183,50 @@ class TenderStorage
         return $uploaded;
     }
 
+    /**
+     * Upload raw bytes kao fajl na Drive (anotirana PNG saglasnost/revizija).
+     *
+     * @return array{file_id: string, name: string, folder_id: mixed, webViewLink: mixed}|null
+     */
+    public function uploadBinaryToPonuda(string $contents, string $filename, string $mimeType, string $folderPath = 'Saglasnosti'): ?array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+        $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
+
+        $fileMetadata = new \Google\Service\Drive\DriveFile([
+            'name' => $filename,
+            'parents' => [$folderId],
+        ]);
+
+        $uploadedFile = $service->files->create(
+            $fileMetadata,
+            [
+                'data' => $contents,
+                'mimeType' => $mimeType,
+                'uploadType' => 'multipart',
+                'fields' => 'id, name, webViewLink',
+            ]
+        );
+
+        try {
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'reader',
+            ]);
+            $service->permissions->create($uploadedFile->id, $permission);
+        } catch (\Exception $e) {
+            \Log::warning('Failed to set public permission on annotation file: '.$e->getMessage());
+        }
+
+        return [
+            'file_id' => $uploadedFile->id,
+            'name' => $uploadedFile->name,
+            'folder_id' => $folderId,
+            'webViewLink' => $uploadedFile->webViewLink ?? null,
+        ];
+    }
+
     private function escapeDriveQueryValue(string $value): string
     {
         // Drive query string literals: escape \ i '
@@ -429,6 +473,65 @@ class TenderStorage
     {
         $disk = $this->getDiskForTenders();
         return $disk->listContents($path, $recursive);      // za fajlove
+    }
+
+    /**
+     * Preuzmi Drive fajl po ID-u u privremeni lokalni fajl.
+     *
+     * @return array{path: string, name: string, mime: string}
+     */
+    public function downloadGoogleFileIdToTemp(string $fileId, ?string $preferredExt = null): array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        $meta = $service->files->get($fileId, [
+            'fields' => 'id,name,mimeType',
+            'supportsAllDrives' => true,
+        ]);
+
+        $name = (string) ($meta->getName() ?: 'dokument');
+        $mime = (string) ($meta->getMimeType() ?: 'application/octet-stream');
+
+        // Google Docs/Sheets → export
+        if (str_starts_with($mime, 'application/vnd.google-apps.')) {
+            $exportMime = match ($mime) {
+                'application/vnd.google-apps.document' => 'application/pdf',
+                'application/vnd.google-apps.spreadsheet' => 'application/pdf',
+                default => 'application/pdf',
+            };
+            $response = $service->files->export($fileId, $exportMime, ['alt' => 'media']);
+            $ext = 'pdf';
+            $mime = $exportMime;
+        } else {
+            $response = $service->files->get($fileId, [
+                'alt' => 'media',
+                'supportsAllDrives' => true,
+            ]);
+            $ext = $preferredExt
+                ?: (pathinfo($name, PATHINFO_EXTENSION) ?: 'bin');
+        }
+
+        if ($response instanceof \Psr\Http\Message\ResponseInterface) {
+            $body = (string) $response->getBody();
+        } elseif (is_string($response)) {
+            $body = $response;
+        } else {
+            $body = (string) $response;
+        }
+
+        if ($body === '') {
+            throw new \RuntimeException('Prazan sadržaj fajla sa Drive-a.');
+        }
+
+        $path = sys_get_temp_dir().'/ponuda_annot_'.uniqid('', true).'.'.$ext;
+        file_put_contents($path, $body);
+
+        return [
+            'path' => $path,
+            'name' => $name,
+            'mime' => $mime,
+        ];
     }
 
     /**

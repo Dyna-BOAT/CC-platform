@@ -519,6 +519,107 @@ class AnalizaPonudaController extends Controller
     }
 
     /**
+     * Proxy: stream ponude sa Drive-a za anotacijski viewer (auth obavezan).
+     */
+    public function previewDokumentZaAnotaciju($ponudaDokumentId)
+    {
+        $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        if (! $document->google_file_id) {
+            abort(404, 'Dokument nema Drive fajl.');
+        }
+
+        try {
+            $tenderStorage = new \App\Http\Adapter\TenderStorage();
+            $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->google_file_id);
+        } catch (\Throwable $e) {
+            \Log::warning('previewDokumentZaAnotaciju failed', ['id' => $ponudaDokumentId, 'error' => $e->getMessage()]);
+            abort(502, 'Ne mogu da preuzmem dokument sa Drive-a.');
+        }
+
+        $path = $downloaded['path'];
+        $mime = $downloaded['mime'] ?: 'application/octet-stream';
+        $name = $downloaded['name'] ?: ($document->filename ?: 'dokument');
+
+        return response()->file($path, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="'.addslashes($name).'"',
+            'Cache-Control' => 'private, max-age=60',
+            'X-Content-Type-Options' => 'nosniff',
+        ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Sačuvaj anotiranu sliku (PNG) kao saglasnost ili dokument za reviziju.
+     */
+    public function saveAnotacija(Request $request, $ponudaDokumentId)
+    {
+        $data = $request->validate([
+            'tip' => 'required|in:saglasnost,revizija',
+            'annotated_file' => 'required|file|mimes:png,jpg,jpeg,webp|max:51200',
+            'comment' => 'nullable|string|max:5000',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        $lista = $document->ponuda;
+        if (! $lista) {
+            return response()->json(['success' => false, 'error' => 'Dokument nije povezan sa listom ponuda.'], 422);
+        }
+
+        $tip = $data['tip'];
+        $folder = $tip === 'saglasnost' ? 'Saglasnosti' : 'Revizije';
+        $page = (int) ($data['page'] ?? 1);
+        $baseName = pathinfo((string) ($document->filename ?: 'ponuda'), PATHINFO_FILENAME);
+        $suffix = $tip === 'saglasnost' ? 'saglasnost' : 'revizija';
+        $outName = $baseName.'_'.$suffix.'_p'.$page.'_'.now()->format('Ymd_His').'.png';
+
+        $uploadedFile = $request->file('annotated_file');
+        $contents = file_get_contents($uploadedFile->getRealPath());
+        $mime = $uploadedFile->getMimeType() ?: 'image/png';
+
+        $tenderStorage = new \App\Http\Adapter\TenderStorage();
+        $uploaded = $tenderStorage->uploadBinaryToPonuda($contents, $outName, $mime, $folder);
+
+        if (empty($uploaded)) {
+            return response()->json(['success' => false, 'error' => 'Upload anotacije nije uspeo.'], 502);
+        }
+
+        if ($tip === 'saglasnost') {
+            $document->update([
+                'saglasnost_google_file_id' => $uploaded['file_id'],
+                'saglasnost_filename' => $uploaded['name'],
+            ]);
+        } else {
+            $document->update([
+                'revizija_google_file_id' => $uploaded['file_id'],
+                'revizija_filename' => $uploaded['name'],
+            ]);
+
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje')) {
+                $lista->revidovanje = true;
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment') && filled($data['comment'] ?? null)) {
+                    $lista->revidovanje_comment = $data['comment'];
+                }
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
+                    $lista->revidovanje_comment_user_id = Auth::id();
+                }
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_at')) {
+                    $lista->revidovanje_comment_at = now();
+                }
+                $lista->save();
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'tip' => $tip,
+            'file_id' => $uploaded['file_id'],
+            'name' => $uploaded['name'],
+            'view_url' => 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view',
+        ]);
+    }
+
+    /**
      * Kada postoji saglasnost za odobrenu ponudu, pregrupiši postojeće stavke
      * plana ugovaranja za projekat tako da jedna stavka nosi ukupnu vrednost ponude.
      *

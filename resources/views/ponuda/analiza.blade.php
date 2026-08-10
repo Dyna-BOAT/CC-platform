@@ -271,6 +271,16 @@
                                             @else
                                             <button type="button" class="btn btn-sm btn-outline-secondary btn-upload-saglasnost" data-doc-id="{{ $doc->id }}" data-doc-filename="{{ $doc->filename }}">Upload saglasnosti</button>
                                             @endif
+                                            @if(!empty($doc->revizija_google_file_id))
+                                            <a href="https://drive.google.com/file/d/{{ $doc->revizija_google_file_id }}/view" target="_blank" class="btn btn-sm btn-outline-warning">Revizija</a>
+                                            @endif
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
+                                                    data-doc-id="{{ $doc->id }}"
+                                                    data-doc-filename="{{ $doc->filename }}"
+                                                    title="Stikliraj / precrtaj / tekst i sačuvaj kao saglasnost ili reviziju">
+                                                Anotiraj
+                                            </button>
                                         </div>
                                     </li>
                                     @endforeach
@@ -1444,4 +1454,6 @@ document.addEventListener('DOMContentLoaded', function() {
         overflow-wrap: anywhere;
     }
 </style>
+
+@include('ponuda.partials.anotacija-modal')
 @endsection
