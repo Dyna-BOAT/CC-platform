@@ -31,6 +31,7 @@ class MeetingZapisnik extends Model
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
                 'U teme i zaključke stavi SAMO poslovno bitno (projekat, ugovor, rok, nabavka, odgovornost, rizik, cena, kvalitet).',
+                'Svaka tema u agendi mora imati kontekst: na šta se odnosi (projekat, država/tržište, firma, materijal ili usluga) — ne samo kratak naslov.',
                 'Upadice (šala, privatni razgovor, vreme/parking, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
                 'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
@@ -51,6 +52,7 @@ class MeetingZapisnik extends Model
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
                 'U teme i zaključke stavi SAMO poslovno bitno (kooperant, obim, rok, nabavka, odgovornost, rizik, cena, kvalitet).',
+                'Svaka tema u agendi mora imati kontekst: na šta se odnosi (kooperant, pozicija radova, objekat) — ne samo kratak naslov.',
                 'Upadice (šala, privatni razgovor, vreme/parking, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
                 'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
@@ -70,6 +72,7 @@ class MeetingZapisnik extends Model
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
                 'U teme i zaključke stavi SAMO poslovno bitno (organizacija, resursi, rok, odgovornost, rizik).',
+                'Svaka tema u agendi mora imati kontekst: na šta se odnosi (tim, tržište, proces, alat) — ne samo kratak naslov.',
                 'Upadice (šala, privatni razgovor, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
                 'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
@@ -89,6 +92,7 @@ class MeetingZapisnik extends Model
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
                 'Strogo filtriraj: samo stavke relevantne za investitora (obim, rok, cena, odluke, rizici, zahtevi).',
+                'Svaka tema u agendi mora imati kontekst: na šta se odnosi (projekat, obim, rok/cena) — ne samo kratak naslov.',
                 'Upadice i interno ćaskanje IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
                 'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
@@ -108,6 +112,7 @@ class MeetingZapisnik extends Model
         'user_id',
         'title',
         'meeting_type',
+        'grupa_radova_id',
         'meeting_date',
         'location',
         'participants',
@@ -140,6 +145,11 @@ class MeetingZapisnik extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function grupaRadova(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Kategorije\GrupaRadova::class, 'grupa_radova_id');
     }
 
     public function meetingTypeLabel(): string

@@ -23,7 +23,7 @@ class FormatMeetingZapisnikJob
     {
         @set_time_limit(900);
 
-        $zapisnik = MeetingZapisnik::query()->with('project:id,name')->find($this->zapisnikId);
+        $zapisnik = MeetingZapisnik::query()->with(['project:id,name', 'grupaRadova:id,sifra,naziv'])->find($this->zapisnikId);
         if (! $zapisnik) {
             return;
         }

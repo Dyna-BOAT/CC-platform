@@ -72,24 +72,49 @@
 
     <div class="card mb-3 border-primary">
         <div class="card-body">
-            <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="row g-2 align-items-end">
+            <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="row g-2 align-items-end" id="zapisnik-create-form">
                 @csrf
                 @if($project)
                     <input type="hidden" name="project_id" value="{{ $project->id }}">
                 @endif
-                <div class="col-md-8">
+                <div class="col-md-5">
                     <label class="form-label">Tip sastanka</label>
-                    <select name="meeting_type" class="form-select" required>
+                    <select name="meeting_type" id="create-meeting-type" class="form-select" required>
                         @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
                             <option value="{{ $key }}" @selected($key === 'koordinacioni')>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <div class="form-text">Isti tipovi kao u uputstvu (ChatGPT šabloni) — utiču na AI obradu zapisnika.</div>
+                    <div class="form-text">Isti tipovi kao u uputstvu — utiču na AI obradu zapisnika.</div>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-5" id="create-grupa-wrap">
+                    <label class="form-label">Grupa radova</label>
+                    <select name="grupa_radova_id" id="create-grupa-radova" class="form-select">
+                        <option value="">— izaberi grupu —</option>
+                        @foreach(($grupeRadova ?? []) as $g)
+                            <option value="{{ $g->id }}">{{ trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv) }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Samo za koordinacioni sastanak na gradilištu.</div>
+                </div>
+                <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100">Novi zapisnik</button>
                 </div>
             </form>
+            <script>
+            (function () {
+                const typeSel = document.getElementById('create-meeting-type');
+                const wrap = document.getElementById('create-grupa-wrap');
+                const grupa = document.getElementById('create-grupa-radova');
+                if (!typeSel || !wrap) return;
+                function sync() {
+                    const show = typeSel.value === 'koordinacioni';
+                    wrap.style.display = show ? '' : 'none';
+                    if (!show && grupa) grupa.value = '';
+                }
+                typeSel.addEventListener('change', sync);
+                sync();
+            })();
+            </script>
         </div>
     </div>
 

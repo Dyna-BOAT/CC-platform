@@ -210,8 +210,9 @@ Vrati SAMO JSON:
 {"teme":["..."],"dogovori":["..."],"problemi":["..."],"otvoreno":["..."],"zadaci":[{"ko":"...","sta":"...","rok":"..."}],"upadice":["..."]}
 PRAVILA:
 - Ostavi u teme/dogovori/problemi/otvoreno/zadaci samo poslovno bitno (projekat, ugovor, rok, nabavka, odgovornost, rizik, cena, kvalitet, kooperant, investitor).
+- Teme NE smeju biti šture: zadrži ili dopuni format „Naslov — na šta se odnosi (projekat/firma/država/materijal)“. Ne skraćuj temu na 1–2 reči.
 - Premesti u upadice: šalu, privatni razgovor, parking/vreme/kafu, ASR šum, ponavljanje bez odluke, nebitan ćaskanje.
-- Ne izmišljaj nove stavke. Možeš skratiti tekst.
+- Ne izmišljaj nove stavke. Možeš malo preformulisti temu da bude jasnija, bez novih činjenica.
 - Bolje kraća tačna lista nego puna lista šuma.
 SYS;
 
@@ -277,18 +278,34 @@ SYS;
         // Tačan prompt iz uputstva (isti kao ChatGPT šablon)
         $uputstvoPrompt = MeetingZapisnik::promptForType($type);
 
+        $grupaLabel = '—';
+        if ($zapisnik->grupaRadova) {
+            $g = $zapisnik->grupaRadova;
+            $grupaLabel = trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv);
+        }
+
         $meta = 'Tip sastanka: '.$typeLabel
             ."\nProjekat: ".($zapisnik->project?->name ?: '—')
+            ."\nGrupa radova: ".$grupaLabel
             ."\nDatum: ".($zapisnik->meeting_date?->format('d.m.Y') ?: '—')
             ."\nNaslov: ".($zapisnik->title ?: '—')
             ."\n\n=== UPUTSTVO / PROMPT (kao u ChatGPT) ===\n"
             .$uputstvoPrompt;
+        if ($type === 'koordinacioni' && $grupaLabel !== '—') {
+            $meta .= "\n\nFOKUS: Ovaj koordinacioni sastanak odnosi se na grupu radova „{$grupaLabel}“. "
+                .'U temama, zaključcima i zadacima ističi šta je vezano za tu grupu radova (uz projekte).';
+        }
 
         $system = <<<'SYS'
 Ti si AI zapisničar građevinskih sastanaka. Ulaz = Whisper ASR (sirovi transkript).
 Prati TAČNO uputstvo/prompt za tip sastanka koje je u user poruci.
 Ne izmišljaj. Odgovori SAMO JSON-om:
-{"imena":["Ime"],"teme":[{"naslov":"kratka tema","prioritet":"visok|srednji|nizak"}],"dogovori":["zaključak"],"problemi":["problem"],"otvoreno":["pitanje"],"nerešeno_prošlo":["..."],"grupe":[{"naziv":"projekat/kooperant","stavke":["tačka"]}],"zadaci":[{"ko":"...","sta":"...","rok":"..."}],"upadice":["sporedna digresija"]}
+{"imena":["Ime"],"teme":[{"naslov":"tema","kontekst":"na šta se odnosi (projekat/firma/država/materijal/usluga)","prioritet":"visok|srednji|nizak"}],"dogovori":["zaključak"],"problemi":["problem"],"otvoreno":["pitanje"],"nerešeno_prošlo":["..."],"grupe":[{"naziv":"projekat/kooperant","stavke":["tačka"]}],"zadaci":[{"ko":"...","sta":"...","rok":"..."}],"upadice":["sporedna digresija"]}
+TEME (agenda) — NE smeju biti šture:
+- "naslov" = šta se razmatra (npr. Nabavka panela, Angažovanje poljskih firmi, Kadrovska potraga HR).
+- "kontekst" OBAVEZNO: na šta se odnosi — projekat, država/tržište, firma, materijal/usluga, investitor (1–2 kratke rečenice ili fraza).
+- Primer DOBRO: naslov "Fokus na usluge umesto materijala", kontekst "Poljski/rumunski izvođači za čeličarske i MEP radove; veća ušteda nego na panelima iz Turske".
+- Primer LOŠE: samo "Nabavka" ili "Paneli" bez konteksta.
 KLJUČNO — razlikuj nivoe:
 - prioritet "visok": odluka, dogovor, rok, odgovornost, rizik, cena, ugovor, nabavka, zahtev investitora/kooperanta.
 - prioritet "srednji": korisna poslovna informacija bez jasne odluke.
@@ -308,7 +325,7 @@ SYS;
             ], $model, $timeout, [
                 'format' => 'json',
                 'temperature' => 0.12,
-                'num_predict' => 1100,
+                'num_predict' => 1400,
                 'max_context_chars' => 12000,
             ]);
         } catch (\Throwable $e) {
@@ -359,7 +376,7 @@ SYS;
                 $bag['dogovori'][] = $p;
             }
             if (count($bag['teme']) < 10) {
-                $bag['teme'][] = mb_substr($p, 0, 90).(mb_strlen($p) > 90 ? '…' : '');
+                $bag['teme'][] = mb_substr($p, 0, 160).(mb_strlen($p) > 160 ? '…' : '');
             }
         }
 
@@ -514,12 +531,25 @@ SYS;
                 if ($naslov === '') {
                     continue;
                 }
+                $kontekst = trim((string) (
+                    $t['kontekst']
+                    ?? $t['odnosi_se']
+                    ?? $t['odnosi_se_na']
+                    ?? $t['context']
+                    ?? $t['opis']
+                    ?? $t['about']
+                    ?? ''
+                ));
+                $full = $naslov;
+                if ($kontekst !== '' && ! str_contains(mb_strtolower($naslov), mb_strtolower(mb_substr($kontekst, 0, 24)))) {
+                    $full = rtrim($naslov, " \t.—-").' — '.$kontekst;
+                }
                 $prio = mb_strtolower(trim((string) ($t['prioritet'] ?? $t['priority'] ?? $t['nivo'] ?? 'srednji')));
                 if (in_array($prio, ['nizak', 'low', 'upadica', 'noise', 'spam'], true)) {
-                    $upadice[] = $naslov;
+                    $upadice[] = $full;
                     continue;
                 }
-                $teme[] = $naslov;
+                $teme[] = $full;
             }
         }
 
@@ -994,6 +1024,8 @@ SYS;
     {
         $lines = [];
         foreach (array_slice($bag['teme'], 0, 12) as $i => $t) {
+            $t = trim($t);
+            // Ako je tema i dalje štura (1–3 reči), ostavi kako jeste — refine/heuristika sledeći put
             $lines[] = ($i + 1).'. '.$t;
         }
 

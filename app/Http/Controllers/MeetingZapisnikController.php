@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MeetingZapisnik;
 use App\Models\Project;
+use App\Models\Kategorije\GrupaRadova;
 use App\Services\Meeting\ZapisnikDocxExporter;
 use App\Services\Whisper\WhisperApiClient;
 use Illuminate\Http\Request;
@@ -37,8 +38,9 @@ class MeetingZapisnikController extends Controller
 
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
         $aiServiceBusy = $this->aiServiceBusy();
+        $grupeRadova = $this->grupeRadovaOptions();
 
-        return view('meeting.zapisnik-index', compact('items', 'projects', 'project', 'whisperHealth', 'aiServiceBusy'));
+        return view('meeting.zapisnik-index', compact('items', 'projects', 'project', 'whisperHealth', 'aiServiceBusy', 'grupeRadova'));
     }
 
     public function create(Request $request)
@@ -46,18 +48,29 @@ class MeetingZapisnikController extends Controller
         $data = $request->validate([
             'project_id' => 'nullable|exists:projects,id',
             'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
         ]);
 
         $projectId = isset($data['project_id']) ? (int) $data['project_id'] : null;
         $project = $projectId ? Project::query()->find($projectId) : null;
         $meetingType = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
+        $grupaId = $meetingType === 'koordinacioni'
+            ? ($data['grupa_radova_id'] ?? null)
+            : null;
+        $grupa = $grupaId ? GrupaRadova::query()->find($grupaId) : null;
+
+        $title = MeetingZapisnik::MEETING_TYPES[$meetingType]
+            .($project ? ' — '.$project->name : '');
+        if ($grupa) {
+            $title .= ' — '.trim(($grupa->sifra ? $grupa->sifra.' ' : '').$grupa->naziv);
+        }
 
         $zapisnik = MeetingZapisnik::query()->create([
             'project_id' => $project?->id,
             'user_id' => $request->user()->id,
-            'title' => MeetingZapisnik::MEETING_TYPES[$meetingType]
-                .($project ? ' — '.$project->name : ''),
+            'title' => $title,
             'meeting_type' => $meetingType,
+            'grupa_radova_id' => $grupa?->id,
             'meeting_date' => now()->toDateString(),
             'export_format' => 'docx',
             'status' => 'draft',
@@ -70,7 +83,7 @@ class MeetingZapisnikController extends Controller
     public function show(MeetingZapisnik $zapisnik)
     {
         $this->authorizeOwner($zapisnik);
-        $zapisnik->load('project:id,name');
+        $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv']);
 
         $projects = Project::query()
             ->where('status', 'aktivan')
@@ -79,8 +92,9 @@ class MeetingZapisnikController extends Controller
 
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
         $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
+        $grupeRadova = $this->grupeRadovaOptions();
 
-        return view('meeting.zapisnik-wizard', compact('zapisnik', 'projects', 'whisperHealth', 'aiServiceBusy'));
+        return view('meeting.zapisnik-wizard', compact('zapisnik', 'projects', 'whisperHealth', 'aiServiceBusy', 'grupeRadova'));
     }
 
     public function uploadAudio(Request $request, MeetingZapisnik $zapisnik)
@@ -206,6 +220,7 @@ class MeetingZapisnikController extends Controller
             'project_id' => 'nullable|exists:projects,id',
             'title' => 'nullable|string|max:255',
             'meeting_type' => 'required|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'meeting_date' => 'nullable|date',
             'location' => 'nullable|string|max:255',
             'participants' => 'nullable|string|max:5000',
@@ -217,6 +232,9 @@ class MeetingZapisnikController extends Controller
         ]);
 
         $data['meeting_type'] = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
+        if ($data['meeting_type'] !== 'koordinacioni') {
+            $data['grupa_radova_id'] = null;
+        }
         $zapisnik->fill($data);
         if (filled($zapisnik->transcript) || filled($zapisnik->conclusions)) {
             $zapisnik->status = 'ready';
@@ -234,11 +252,17 @@ class MeetingZapisnikController extends Controller
 
         $data = $request->validate([
             'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'transcript' => 'nullable|string|max:500000',
         ]);
 
         if (! empty($data['meeting_type'])) {
             $zapisnik->meeting_type = MeetingZapisnik::normalizeMeetingType($data['meeting_type']);
+        }
+        if ($zapisnik->meeting_type === 'koordinacioni') {
+            $zapisnik->grupa_radova_id = $data['grupa_radova_id'] ?? $zapisnik->grupa_radova_id;
+        } else {
+            $zapisnik->grupa_radova_id = null;
         }
 
         // Uvek preferiraj sačuvan Whisper (transcript_raw), da AI ne „sredi“ već loš AI tekst.
@@ -391,5 +415,14 @@ class MeetingZapisnikController extends Controller
             ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
             ->whereIn('ai_status', ['queued', 'processing'])
             ->exists();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, GrupaRadova> */
+    private function grupeRadovaOptions()
+    {
+        return GrupaRadova::query()
+            ->orderBy('sifra')
+            ->orderBy('naziv')
+            ->get(['id', 'sifra', 'naziv']);
     }
 }

@@ -9,6 +9,9 @@
             <p class="text-muted mb-0">
                 {{ $zapisnik->project?->name ? 'Projekat: '.$zapisnik->project->name : 'Bez projekta' }}
                 · <span class="badge bg-primary">{{ $zapisnik->meetingTypeLabel() }}</span>
+                @if($zapisnik->grupaRadova)
+                    · <span class="badge bg-secondary">{{ trim(($zapisnik->grupaRadova->sifra ? $zapisnik->grupaRadova->sifra.' — ' : '').$zapisnik->grupaRadova->naziv) }}</span>
+                @endif
                 · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
             </p>
         </div>
@@ -190,7 +193,7 @@
                     <input type="hidden" name="transcript" id="ai-transcript-input" value="{{ $aiSource }}">
                     <div class="mb-3" style="max-width: 520px;">
                         <label class="form-label fw-semibold">Tip sastanka (za AI obradu)</label>
-                        <select name="meeting_type" class="form-select" required @disabled(!empty($aiServiceBusy))>
+                        <select name="meeting_type" id="ai-meeting-type" class="form-select" required @disabled(!empty($aiServiceBusy))>
                             @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
                                 <option value="{{ $key }}" @selected(old('meeting_type', $zapisnik->meeting_type ?: 'koordinacioni') === $key)>{{ $label }}</option>
                             @endforeach
@@ -198,6 +201,18 @@
                         <div class="form-text">
                             Isto kao u uputstvu: koordinacioni (po projektima), kooperanti, interni, investitori.
                         </div>
+                    </div>
+                    <div class="mb-3" id="ai-grupa-wrap" style="max-width: 520px;">
+                        <label class="form-label fw-semibold">Grupa radova</label>
+                        <select name="grupa_radova_id" id="ai-grupa-radova" class="form-select" @disabled(!empty($aiServiceBusy))>
+                            <option value="">— izaberi grupu —</option>
+                            @foreach(($grupeRadova ?? []) as $g)
+                                <option value="{{ $g->id }}" @selected((int) old('grupa_radova_id', $zapisnik->grupa_radova_id) === (int) $g->id)>
+                                    {{ trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Prikazuje se samo za koordinacioni sastanak — AI fokusira tu grupu radova.</div>
                     </div>
                     <button type="submit" class="btn btn-warning btn-lg"
                             @disabled(!empty($aiServiceBusy))
@@ -235,9 +250,20 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Tip sastanka</label>
-                        <select name="meeting_type" class="form-select" required>
+                        <select name="meeting_type" id="format-meeting-type" class="form-select" required>
                             @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
                                 <option value="{{ $key }}" @selected(old('meeting_type', $zapisnik->meeting_type ?: 'koordinacioni') === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="format-grupa-wrap">
+                        <label class="form-label">Grupa radova</label>
+                        <select name="grupa_radova_id" id="format-grupa-radova" class="form-select">
+                            <option value="">—</option>
+                            @foreach(($grupeRadova ?? []) as $g)
+                                <option value="{{ $g->id }}" @selected((int) old('grupa_radova_id', $zapisnik->grupa_radova_id) === (int) $g->id)>
+                                    {{ trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv) }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -336,6 +362,24 @@
 
 @push('scripts')
 <script>
+(function () {
+    function bindGrupaToggle(typeId, wrapId, selectId) {
+        const typeSel = document.getElementById(typeId);
+        const wrap = document.getElementById(wrapId);
+        const grupa = selectId ? document.getElementById(selectId) : null;
+        if (!typeSel || !wrap) return;
+        function sync() {
+            const show = typeSel.value === 'koordinacioni';
+            wrap.style.display = show ? '' : 'none';
+            if (!show && grupa) grupa.value = '';
+        }
+        typeSel.addEventListener('change', sync);
+        sync();
+    }
+    bindGrupaToggle('ai-meeting-type', 'ai-grupa-wrap', 'ai-grupa-radova');
+    bindGrupaToggle('format-meeting-type', 'format-grupa-wrap', 'format-grupa-radova');
+})();
+
 (function () {
     const startBtn = document.getElementById('rec-start-btn');
     const stopBtn = document.getElementById('rec-stop-btn');
