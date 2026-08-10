@@ -171,6 +171,7 @@
                 <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (za reviziju, opciono)</label>
                 <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
                 <div id="anotDriveCopyStatus" class="small text-muted"></div>
+                <a id="anotDriveCopyOpenLink" class="btn btn-sm btn-outline-primary mt-2 d-none" href="#" target="_blank" rel="noopener">Otvori za izmenu</a>
             </div>
             <div class="modal-footer d-flex flex-column flex-sm-row gap-2">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
@@ -863,6 +864,11 @@
             document.getElementById('anotDriveCopySaglasnostBtn'),
             document.getElementById('anotDriveCopyRevizijaBtn')
         ];
+        var openLink = document.getElementById('anotDriveCopyOpenLink');
+        if (openLink) {
+            openLink.classList.add('d-none');
+            openLink.removeAttribute('href');
+        }
         btns.forEach(function (b) { if (b) b.disabled = true; });
         driveCopyStatus('Kopiram na Drive…');
 
@@ -885,12 +891,24 @@
                 driveCopyStatus((out.json && out.json.error) ? out.json.error : 'Kopiranje nije uspelo.', true);
                 return;
             }
-            driveCopyStatus('Sačuvano. Otvaram za izmenu…');
             var editUrl = out.json.edit_url || out.json.view_url;
-            if (editUrl) {
-                window.open(editUrl, '_blank', 'noopener');
+            // Ne koristimo window.open posle async — mobilni to blokira / traži potvrdu.
+            // Korisnik otvara link svojim tapom (bez popup-a), pa osvežimo listu.
+            if (editUrl && openLink) {
+                openLink.href = editUrl;
+                openLink.classList.remove('d-none');
+                openLink.textContent = out.json.kind === 'document'
+                    ? 'Otvori Google Docs'
+                    : 'Otvori Google Sheet';
+                driveCopyStatus('Sačuvano. Tapni „Otvori…“, pa se vrati ovde — lista će se osvežiti.');
+                openLink.onclick = function () {
+                    setTimeout(function () { window.location.reload(); }, 400);
+                    return true;
+                };
+            } else {
+                driveCopyStatus('Sačuvano. Osvežavam…');
+                window.location.reload();
             }
-            window.location.reload();
         }).catch(function (e) {
             btns.forEach(function (b) { if (b) b.disabled = false; });
             driveCopyStatus(e.message || 'Greška pri kopiranju.', true);
@@ -903,6 +921,11 @@
         document.getElementById('anotDriveCopyDocName').textContent = filename || ('#' + docId);
         document.getElementById('anotDriveCopyComment').value = '';
         driveCopyStatus('');
+        var openLink = document.getElementById('anotDriveCopyOpenLink');
+        if (openLink) {
+            openLink.classList.add('d-none');
+            openLink.removeAttribute('href');
+        }
         var modalEl = document.getElementById('anotacijaDriveCopyModal');
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }

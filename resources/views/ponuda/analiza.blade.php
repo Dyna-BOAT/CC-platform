@@ -240,7 +240,19 @@
                                                 id="uracunato_{{ $doc->id }}">
                                             <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uracunato</label>
 
-                                            <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank" class="text-break">
+                                            @php
+                                                $docNameLower = strtolower((string) ($doc->filename ?? ''));
+                                                $docIsInlinePreview = (bool) preg_match('/\.(pdf|png|jpe?g|webp|gif)$/i', $docNameLower);
+                                                $docPreviewUrl = $doc->google_file_id
+                                                    ? ($docIsInlinePreview
+                                                        ? url('/analiza-ponuda/anotacija/'.$doc->id.'/preview')
+                                                        : 'https://drive.google.com/file/d/'.$doc->google_file_id.'/view?usp=sharing')
+                                                    : '#';
+                                            @endphp
+                                            <a href="{{ $docPreviewUrl }}"
+                                               @if($docIsInlinePreview) target="_blank" rel="noopener" @else target="_blank" rel="noopener noreferrer" @endif
+                                               class="text-break"
+                                               title="{{ $docIsInlinePreview ? 'Pregled u pregledaču' : 'Otvori na Drive-u' }}">
                                                 {{ $doc->filename }}
                                             </a>
                                             @if($doc->approved)
