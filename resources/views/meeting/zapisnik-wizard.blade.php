@@ -12,6 +12,9 @@
                 @if($zapisnik->grupaRadova)
                     · <span class="badge bg-secondary">{{ trim(($zapisnik->grupaRadova->sifra ? $zapisnik->grupaRadova->sifra.' — ' : '').$zapisnik->grupaRadova->naziv) }}</span>
                 @endif
+                @if($zapisnik->user)
+                    · kreirao: {{ $zapisnik->user->name }}
+                @endif
                 · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
             </p>
         </div>

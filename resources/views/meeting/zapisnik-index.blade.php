@@ -126,6 +126,7 @@
                     <th>Naslov</th>
                     <th>Tip</th>
                     <th>Projekat</th>
+                    <th>Kreirao</th>
                     <th>Status</th>
                     <th>Datum</th>
                     <th></th>
@@ -133,16 +134,20 @@
             </thead>
             <tbody>
                 @forelse($items as $item)
+                    @php
+                        $canDelete = !empty($isAdmin) || (int) $item->user_id === (int) auth()->id();
+                    @endphp
                     <tr>
                         <td>{{ $item->id }}</td>
                         <td>{{ $item->title ?: '—' }}</td>
                         <td class="small">{{ $item->meetingTypeLabel() }}</td>
                         <td>{{ $item->project?->name ?? '—' }}</td>
+                        <td class="small">{{ $item->user?->name ?? '—' }}</td>
                         <td><span class="badge bg-secondary">{{ $item->status }}</span></td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td class="text-nowrap">
                             <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
-                            @if(!empty($isAdmin))
+                            @if($canDelete)
                                 <form method="POST"
                                       action="{{ route('meeting.zapisnik.destroy', $item) }}"
                                       class="d-inline"
@@ -155,7 +160,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-muted">Nema zapisnika. Izaberi tip sastanka i klikni „Novi zapisnik“.</td></tr>
+                    <tr><td colspan="8" class="text-muted">Nema zapisnika. Izaberi tip sastanka i klikni „Novi zapisnik“.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -26,7 +26,7 @@ class MeetingZapisnikController extends Controller
         $isAdmin = $request->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
 
         $items = MeetingZapisnik::query()
-            ->with('project:id,name')
+            ->with(['project:id,name', 'user:id,name'])
             ->when(! $isAdmin, fn ($q) => $q->where('user_id', $request->user()->id))
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
             ->latest()
@@ -93,7 +93,7 @@ class MeetingZapisnikController extends Controller
     public function show(MeetingZapisnik $zapisnik)
     {
         $this->authorizeOwner($zapisnik);
-        $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv']);
+        $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name']);
 
         $projects = Project::query()
             ->where('status', 'aktivan')
@@ -411,7 +411,7 @@ class MeetingZapisnikController extends Controller
 
     public function destroy(MeetingZapisnik $zapisnik)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizeOwner($zapisnik);
 
         if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
             Storage::disk('local')->delete($zapisnik->audio_path);
