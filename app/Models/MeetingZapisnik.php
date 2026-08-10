@@ -30,6 +30,9 @@ class MeetingZapisnik extends Model
                 'Ukloni vremenske oznake.',
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
+                'U teme i zaključke stavi SAMO poslovno bitno (projekat, ugovor, rok, nabavka, odgovornost, rizik, cena, kvalitet).',
+                'Upadice (šala, privatni razgovor, vreme/parking, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
+                'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
         ],
         'kooperanti' => [
@@ -47,6 +50,9 @@ class MeetingZapisnik extends Model
                 'Ukloni vremenske oznake.',
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
+                'U teme i zaključke stavi SAMO poslovno bitno (kooperant, obim, rok, nabavka, odgovornost, rizik, cena, kvalitet).',
+                'Upadice (šala, privatni razgovor, vreme/parking, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
+                'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
         ],
         'interni' => [
@@ -63,6 +69,9 @@ class MeetingZapisnik extends Model
                 'Ukloni vremenske oznake.',
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
+                'U teme i zaključke stavi SAMO poslovno bitno (organizacija, resursi, rok, odgovornost, rizik).',
+                'Upadice (šala, privatni razgovor, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
+                'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
         ],
         'investitori' => [
@@ -79,6 +88,9 @@ class MeetingZapisnik extends Model
                 'Ukloni vremenske oznake.',
                 'Jezik pisma: srpski latinica.',
                 'Pripremi zapisnik u Word formatu.',
+                'Strogo filtriraj: samo stavke relevantne za investitora (obim, rok, cena, odluke, rizici, zahtevi).',
+                'Upadice i interno ćaskanje IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
+                'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
             ],
         ],
     ];

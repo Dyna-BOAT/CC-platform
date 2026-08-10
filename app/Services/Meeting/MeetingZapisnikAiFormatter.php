@@ -32,7 +32,7 @@ class MeetingZapisnikAiFormatter
         }
 
         $cleaned = $this->lightCleanAsr($raw);
-        $sample = $this->sampleTranscript($cleaned, 7000);
+        $chunks = $this->selectChunksForExtract($this->chunkTranscript($cleaned, 9000, 700));
         $bag = $this->emptyBag();
         $ollamaErrors = [];
         $usedSentenceFallback = false;
@@ -51,12 +51,23 @@ class MeetingZapisnikAiFormatter
                 continue;
             }
 
-            [$part, $err] = $this->extractFactsOnce($zapisnik, $sample, $model);
-            if ($err !== null) {
-                $ollamaErrors[] = $model.': '.$err;
+            $modelBag = $this->emptyBag();
+            $anyOk = false;
+            foreach ($chunks as $chunk) {
+                [$part, $err] = $this->extractFactsOnce($zapisnik, $chunk, $model);
+                if ($err !== null) {
+                    $ollamaErrors[] = $model.': '.$err;
+                    continue;
+                }
+                $anyOk = true;
+                $modelBag = $this->mergeBags($modelBag, $part);
+            }
+
+            if (! $anyOk) {
                 continue;
             }
-            $bag = $this->dedupeBag($this->mergeBags($bag, $part));
+
+            $bag = $this->dedupeBag($modelBag);
             // Uspešan JSON (čak i tanak) — ne troši vreme na sledeći teški model
             break;
         }
@@ -67,6 +78,11 @@ class MeetingZapisnikAiFormatter
         if ($this->bagIsTooThin($bag)) {
             $bag = $this->dedupeBag($this->mergeBags($bag, $this->sentenceFallback($cleaned)));
             $usedSentenceFallback = ! $this->bagIsTooThin($bag);
+        }
+
+        // Drugi prolaz: pooštri bitno vs upadica (samo ako ima šta da filtrira)
+        if (! $this->bagIsTooThin($bag) && ! $usedSentenceFallback) {
+            $bag = $this->refineImportancePass($zapisnik, $bag, $models[0] ?? 'llama3.1:8b');
         }
 
         if ($this->bagIsTooThin($bag)) {
@@ -118,7 +134,125 @@ class MeetingZapisnikAiFormatter
     }
 
     /**
-     * @return array{0: array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}, 1: ?string}
+     * @return list<string>
+     */
+    private function chunkTranscript(string $text, int $size = 9000, int $overlap = 700): array
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return [];
+        }
+        $len = mb_strlen($text);
+        if ($len <= $size) {
+            return [$text];
+        }
+
+        $chunks = [];
+        $start = 0;
+        $guard = 0;
+        while ($start < $len && $guard < 12) {
+            $chunks[] = mb_substr($text, $start, $size);
+            $next = $start + $size - $overlap;
+            if ($next <= $start) {
+                $next = $start + $size;
+            }
+            $start = $next;
+            $guard++;
+        }
+
+        return $chunks;
+    }
+
+    /**
+     * @param  list<string>  $chunks
+     * @return list<string>
+     */
+    private function selectChunksForExtract(array $chunks): array
+    {
+        $n = count($chunks);
+        if ($n <= 3) {
+            return $chunks;
+        }
+        $mid = (int) floor(($n - 1) / 2);
+
+        return [$chunks[0], $chunks[$mid], $chunks[$n - 1]];
+    }
+
+    /**
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}  $bag
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}
+     */
+    private function refineImportancePass(MeetingZapisnik $zapisnik, array $bag, string $model): array
+    {
+        $payload = [
+            'teme' => array_slice($bag['teme'], 0, 16),
+            'dogovori' => array_slice($bag['dogovori'], 0, 16),
+            'problemi' => array_slice($bag['problemi'], 0, 12),
+            'otvoreno' => array_slice($bag['otvoreno'], 0, 12),
+            'zadaci' => array_slice($bag['zadaci'], 0, 12),
+            'upadice' => array_slice($bag['upadice'] ?? [], 0, 12),
+        ];
+
+        $system = <<<'SYS'
+Filtriraj nacrt zapisnika građevinskog sastanka.
+Vrati SAMO JSON:
+{"teme":["..."],"dogovori":["..."],"problemi":["..."],"otvoreno":["..."],"zadaci":[{"ko":"...","sta":"...","rok":"..."}],"upadice":["..."]}
+PRAVILA:
+- Ostavi u teme/dogovori/problemi/otvoreno/zadaci samo poslovno bitno (projekat, ugovor, rok, nabavka, odgovornost, rizik, cena, kvalitet, kooperant, investitor).
+- Premesti u upadice: šalu, privatni razgovor, parking/vreme/kafu, ASR šum, ponavljanje bez odluke, nebitan ćaskanje.
+- Ne izmišljaj nove stavke. Možeš skratiti tekst.
+- Bolje kraća tačna lista nego puna lista šuma.
+SYS;
+
+        $user = 'Tip: '.$zapisnik->meetingTypeLabel()
+            ."\nProjekat: ".($zapisnik->project?->name ?: '—')
+            ."\nNACRT JSON:\n".json_encode($payload, JSON_UNESCAPED_UNICODE);
+
+        $timeout = min(90, (int) config('ai.ollama.zapisnik_timeout', 120));
+
+        try {
+            $raw = $this->ollama->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $user],
+            ], $model, $timeout, [
+                'format' => 'json',
+                'temperature' => 0.1,
+                'num_predict' => 900,
+                'max_context_chars' => 8000,
+            ]);
+        } catch (\Throwable) {
+            return $bag;
+        }
+
+        $raw = $this->stripModelNoise($raw);
+        $parsed = json_decode($raw, true);
+        if (! is_array($parsed) && preg_match('/\{.*\}/s', $raw, $m)) {
+            $parsed = json_decode($m[0], true);
+        }
+        if (! is_array($parsed)) {
+            return $bag;
+        }
+
+        $refined = $this->normalizeExtract($parsed);
+        // zadrži grupe/imena/nereseno iz prvog prolaza ako refine ih nije dao
+        if ($refined['grupe'] === []) {
+            $refined['grupe'] = $bag['grupe'] ?? [];
+        }
+        if ($refined['imena'] === []) {
+            $refined['imena'] = $bag['imena'];
+        }
+        if (($refined['nereseno'] ?? []) === []) {
+            $refined['nereseno'] = $bag['nereseno'] ?? [];
+        }
+
+        $out = $this->dedupeBag($refined);
+
+        // Ako refine previše „očisti“ i ostane prazno — vrati original
+        return $this->bagIsTooThin($out) ? $bag : $out;
+    }
+
+    /**
+     * @return array{0: array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}, 1: ?string}
      */
     private function extractFactsOnce(MeetingZapisnik $zapisnik, string $chunk, string $model): array
     {
@@ -142,11 +276,16 @@ class MeetingZapisnikAiFormatter
         $system = <<<'SYS'
 Ti si AI zapisničar građevinskih sastanaka. Ulaz = Whisper ASR (sirovi transkript).
 Prati TAČNO uputstvo/prompt za tip sastanka koje je u user poruci.
-Ne izmišljaj. Kratko. Odgovori SAMO JSON-om (Word fajl se pravi u aplikaciji, ne ovde):
-{"imena":["Ime"],"teme":["tema"],"dogovori":["zaključak/dogovor"],"problemi":["potencijalni problem"],"otvoreno":["otvoreno pitanje"],"nerešeno_prošlo":["nerešeno od prošlog"],"grupe":[{"naziv":"projekat ili kooperant","stavke":["tačka"]}],"zadaci":[{"ko":"odgovorno lice","sta":"aktivnost","rok":"rok"}]}
+Ne izmišljaj. Odgovori SAMO JSON-om:
+{"imena":["Ime"],"teme":[{"naslov":"kratka tema","prioritet":"visok|srednji|nizak"}],"dogovori":["zaključak"],"problemi":["problem"],"otvoreno":["pitanje"],"nerešeno_prošlo":["..."],"grupe":[{"naziv":"projekat/kooperant","stavke":["tačka"]}],"zadaci":[{"ko":"...","sta":"...","rok":"..."}],"upadice":["sporedna digresija"]}
+KLJUČNO — razlikuj nivoe:
+- prioritet "visok": odluka, dogovor, rok, odgovornost, rizik, cena, ugovor, nabavka, zahtev investitora/kooperanta.
+- prioritet "srednji": korisna poslovna informacija bez jasne odluke.
+- prioritet "nizak" ili polje upadice: šala, privatno, parking/vreme/kafa, ASR šum, ćaskanje, ponavljanje bez nove informacije.
+U agendu/zaključke ulaze samo visok i srednji. Ne forsiraj broj stavki — bolje 2 tačne nego 8 šumnih.
 Ako uputstvo kaže „Grupiši po projektima“ → popuni grupe po projektima.
 Ako kaže „Grupiši po kooperantima“ → popuni grupe po kooperantima.
-Inače grupe može biti []. Minimum 3–8 korisnih stavki ako tekst nije prazan.
+Inače grupe može biti [].
 SYS;
 
         $user = $meta."\n\n=== TRANSKRIPT ===\n".$chunk."\n\n=== JSON ===";
@@ -157,9 +296,9 @@ SYS;
                 ['role' => 'user', 'content' => $user],
             ], $model, $timeout, [
                 'format' => 'json',
-                'temperature' => 0.15,
-                'num_predict' => 700,
-                'max_context_chars' => 9000,
+                'temperature' => 0.12,
+                'num_predict' => 1100,
+                'max_context_chars' => 12000,
             ]);
         } catch (\Throwable $e) {
             return [$this->emptyBag(), $e->getMessage()];
@@ -348,20 +487,46 @@ SYS;
             }
         }
 
+        $teme = [];
+        $upadice = $strings($parsed['upadice'] ?? $parsed['digressions'] ?? $parsed['side'] ?? []);
+        $rawTeme = $parsed['teme'] ?? $parsed['topics'] ?? $parsed['agenda'] ?? [];
+        if (is_array($rawTeme)) {
+            foreach ($rawTeme as $t) {
+                if (is_string($t) && trim($t) !== '') {
+                    $teme[] = trim($t);
+                    continue;
+                }
+                if (! is_array($t)) {
+                    continue;
+                }
+                $naslov = trim((string) ($t['naslov'] ?? $t['title'] ?? $t['tema'] ?? $t['text'] ?? ''));
+                if ($naslov === '') {
+                    continue;
+                }
+                $prio = mb_strtolower(trim((string) ($t['prioritet'] ?? $t['priority'] ?? $t['nivo'] ?? 'srednji')));
+                if (in_array($prio, ['nizak', 'low', 'upadica', 'noise', 'spam'], true)) {
+                    $upadice[] = $naslov;
+                    continue;
+                }
+                $teme[] = $naslov;
+            }
+        }
+
         return [
             'imena' => $strings($parsed['imena'] ?? $parsed['participants'] ?? []),
-            'teme' => $strings($parsed['teme'] ?? $parsed['topics'] ?? $parsed['agenda'] ?? []),
+            'teme' => $teme,
             'dogovori' => $strings($parsed['dogovori'] ?? $parsed['decisions'] ?? $parsed['conclusions'] ?? []),
             'problemi' => $strings($parsed['problemi'] ?? $parsed['problems'] ?? []),
             'otvoreno' => $strings($parsed['otvoreno'] ?? $parsed['open_questions'] ?? []),
             'nereseno' => $strings($parsed['nerešeno_prošlo'] ?? $parsed['nereseno'] ?? $parsed['unresolved'] ?? []),
             'grupe' => $grupe,
             'zadaci' => $zadaci,
+            'upadice' => $upadice,
         ];
     }
 
     /**
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}
      */
     private function emptyBag(): array
     {
@@ -374,13 +539,14 @@ SYS;
             'grupe' => [],
             'imena' => [],
             'zadaci' => [],
+            'upadice' => [],
         ];
     }
 
     /**
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $a
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $b
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice?: list<string>}  $a
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice?: list<string>}  $b
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}
      */
     private function mergeBags(array $a, array $b): array
     {
@@ -393,19 +559,21 @@ SYS;
             'grupe' => array_merge($a['grupe'] ?? [], $b['grupe'] ?? []),
             'imena' => array_merge($a['imena'], $b['imena']),
             'zadaci' => array_merge($a['zadaci'], $b['zadaci']),
+            'upadice' => array_merge($a['upadice'] ?? [], $b['upadice'] ?? []),
         ];
     }
 
     /**
-     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno?: list<string>, grupe?: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}  $bag
-     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>}
+     * @param  array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno?: list<string>, grupe?: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice?: list<string>}  $bag
+     * @return array{teme: list<string>, dogovori: list<string>, problemi: list<string>, otvoreno: list<string>, nereseno: list<string>, grupe: list<array{naziv: string, stavke: list<string>}>, imena: list<string>, zadaci: list<array{ko: string, sta: string, rok: string}>, upadice: list<string>}
      */
     private function dedupeBag(array $bag): array
     {
         $bag['nereseno'] = $bag['nereseno'] ?? [];
         $bag['grupe'] = $bag['grupe'] ?? [];
+        $bag['upadice'] = $bag['upadice'] ?? [];
 
-        foreach (['teme', 'dogovori', 'problemi', 'otvoreno', 'nereseno', 'imena'] as $key) {
+        foreach (['teme', 'dogovori', 'problemi', 'otvoreno', 'nereseno', 'imena', 'upadice'] as $key) {
             $bag[$key] = $this->uniqueFuzzyStrings($bag[$key]);
         }
 
@@ -456,6 +624,27 @@ SYS;
             $groups[] = ['naziv' => $naziv !== '' ? $naziv : 'Ostalo', 'stavke' => $stavke];
         }
         $bag['grupe'] = $groups;
+
+        // Tema koja je ujedno u upadice → ostaje samo u upadice
+        if (($bag['upadice'] ?? []) !== []) {
+            $upKeep = [];
+            foreach ($bag['teme'] as $t) {
+                $sig = mb_strtolower(preg_replace('/\s+/u', ' ', $t) ?? $t);
+                $isUp = false;
+                foreach ($bag['upadice'] as $u) {
+                    $us = mb_strtolower(preg_replace('/\s+/u', ' ', $u) ?? $u);
+                    similar_text(mb_substr($sig, 0, 120), mb_substr($us, 0, 120), $pct);
+                    if ($pct >= 82.0) {
+                        $isUp = true;
+                        break;
+                    }
+                }
+                if (! $isUp) {
+                    $upKeep[] = $t;
+                }
+            }
+            $bag['teme'] = $upKeep;
+        }
 
         return $bag;
     }
@@ -597,6 +786,14 @@ SYS;
             $lines[] = $n.') Dogovorene aktivnosti (pregled):';
             foreach ($bag['zadaci'] as $t) {
                 $lines[] = '   - '.$t['ko'].' — '.$t['sta'].' — rok: '.$t['rok'];
+            }
+            $lines[] = '';
+            $n++;
+        }
+        if (($bag['upadice'] ?? []) !== []) {
+            $lines[] = $n.') Sporedno / upadice (nije u zaključcima):';
+            foreach (array_slice($bag['upadice'], 0, 8) as $u) {
+                $lines[] = '   - '.$u;
             }
         }
 
