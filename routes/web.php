@@ -852,6 +852,8 @@ Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaControl
     ->name('analiza.saglasnost.upload');
 Route::get('/analiza-ponuda/anotacija/{ponudaDokument}/preview', [AnalizaPonudaController::class, 'previewDokumentZaAnotaciju'])
     ->name('analiza.anotacija.preview');
+Route::post('/analiza-ponuda/anotacija/{ponudaDokument}/drive-copy', [AnalizaPonudaController::class, 'copyDokumentZaIzmenuNaDrive'])
+    ->name('analiza.anotacija.drive-copy');
 Route::post('/analiza-ponuda/anotacija/{ponudaDokument}', [AnalizaPonudaController::class, 'saveAnotacija'])
     ->name('analiza.anotacija.save');
 

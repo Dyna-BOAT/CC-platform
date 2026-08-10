@@ -549,6 +549,110 @@ class AnalizaPonudaController extends Controller
     }
 
     /**
+     * Za Excel/CSV/tekst: kopiraj dokument na Drive kao Google Sheets/Docs
+     * radi izmene, pa sačuvaj link kao saglasnost ili reviziju.
+     */
+    public function copyDokumentZaIzmenuNaDrive(Request $request, $ponudaDokumentId)
+    {
+        $data = $request->validate([
+            'tip' => 'required|in:saglasnost,revizija',
+            'comment' => 'nullable|string|max:5000',
+        ]);
+
+        $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        $lista = $document->ponuda;
+        if (! $lista) {
+            return response()->json(['success' => false, 'error' => 'Dokument nije povezan sa listom ponuda.'], 422);
+        }
+        if (! $document->google_file_id) {
+            return response()->json(['success' => false, 'error' => 'Dokument nema Drive fajl.'], 422);
+        }
+
+        $filename = (string) ($document->filename ?: '');
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $sheetExts = ['xls', 'xlsx', 'xlsm', 'csv', 'ods', 'tsv'];
+        $docExts = ['txt', 'doc', 'docx', 'rtf', 'odt'];
+
+        if (in_array($ext, $sheetExts, true)) {
+            $nativeKind = 'spreadsheet';
+        } elseif (in_array($ext, $docExts, true)) {
+            // .txt → Sheets (kao što je traženo); Word → Docs
+            $nativeKind = ($ext === 'txt') ? 'spreadsheet' : 'document';
+        } else {
+            return response()->json([
+                'success' => false,
+                'error' => 'Ova akcija je za Excel/CSV/tekst. PDF/slike anotiraj u vieweru.',
+            ], 422);
+        }
+
+        $tip = $data['tip'];
+        $folder = $tip === 'saglasnost' ? 'Saglasnosti' : 'Revizije';
+        $baseName = pathinfo($filename !== '' ? $filename : 'ponuda', PATHINFO_FILENAME);
+        $suffix = $tip === 'saglasnost' ? 'saglasnost' : 'revizija';
+        $outName = $baseName.'_'.$suffix.'_'.now()->format('Ymd_His');
+
+        try {
+            $tenderStorage = new \App\Http\Adapter\TenderStorage();
+            $copied = $tenderStorage->copyGoogleFileAsNativeEditable(
+                (string) $document->google_file_id,
+                $outName,
+                $folder,
+                $nativeKind
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('copyDokumentZaIzmenuNaDrive failed', [
+                'id' => $ponudaDokumentId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'error' => 'Kopiranje na Drive nije uspelo: '.$e->getMessage(),
+            ], 502);
+        }
+
+        if (empty($copied)) {
+            return response()->json(['success' => false, 'error' => 'Kopiranje na Drive nije uspelo.'], 502);
+        }
+
+        if ($tip === 'saglasnost') {
+            $document->update([
+                'saglasnost_google_file_id' => $copied['file_id'],
+                'saglasnost_filename' => $copied['name'],
+            ]);
+        } else {
+            $document->update([
+                'revizija_google_file_id' => $copied['file_id'],
+                'revizija_filename' => $copied['name'],
+            ]);
+
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje')) {
+                $lista->revidovanje = true;
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment') && filled($data['comment'] ?? null)) {
+                    $lista->revidovanje_comment = $data['comment'];
+                }
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
+                    $lista->revidovanje_comment_user_id = Auth::id();
+                }
+                if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_at')) {
+                    $lista->revidovanje_comment_at = now();
+                }
+                $lista->save();
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'tip' => $tip,
+            'kind' => $nativeKind,
+            'file_id' => $copied['file_id'],
+            'name' => $copied['name'],
+            'edit_url' => $copied['edit_url'],
+            'view_url' => $copied['webViewLink'] ?? $copied['edit_url'],
+        ]);
+    }
+
+    /**
      * Sačuvaj anotiranu sliku (PNG) kao saglasnost ili dokument za reviziju.
      */
     public function saveAnotacija(Request $request, $ponudaDokumentId)

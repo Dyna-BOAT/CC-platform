@@ -271,18 +271,18 @@
                                                 id="odobrena_{{ $doc->id }}">
                                             <label class="form-check-label small mb-0 {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>
                                             @if($doc->saglasnost_google_file_id)
-                                            <a href="https://drive.google.com/file/d/{{ $doc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-outline-success">Saglasnost</a>
+                                            <a href="https://drive.google.com/open?id={{ $doc->saglasnost_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-success" title="Otvori saglasnost">Saglasnost</a>
                                             @else
                                             <button type="button" class="btn btn-sm btn-outline-secondary btn-upload-saglasnost" data-doc-id="{{ $doc->id }}" data-doc-filename="{{ $doc->filename }}">Upload saglasnosti</button>
                                             @endif
                                             @if(!empty($doc->revizija_google_file_id))
-                                            <a href="https://drive.google.com/file/d/{{ $doc->revizija_google_file_id }}/view" target="_blank" class="btn btn-sm btn-outline-warning">Revizija</a>
+                                            <a href="https://drive.google.com/open?id={{ $doc->revizija_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">Revizija</a>
                                             @endif
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
                                                     data-doc-id="{{ $doc->id }}"
                                                     data-doc-filename="{{ $doc->filename }}"
-                                                    title="Stikliraj / precrtaj / tekst i sačuvaj kao saglasnost ili reviziju">
+                                                    title="PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)">
                                                 Anotiraj
                                             </button>
                                         </div>

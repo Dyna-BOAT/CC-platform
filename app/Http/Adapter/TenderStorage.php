@@ -227,6 +227,66 @@ class TenderStorage
         ];
     }
 
+    /**
+     * Kopiraj postojeći Drive fajl u folder i konvertuj u Google Sheets / Docs radi izmene.
+     *
+     * @param  'spreadsheet'|'document'  $nativeKind
+     * @return array{file_id: string, name: string, folder_id: mixed, webViewLink: mixed, mime: string, edit_url: string}|null
+     */
+    public function copyGoogleFileAsNativeEditable(
+        string $sourceFileId,
+        string $newName,
+        string $folderPath,
+        string $nativeKind = 'spreadsheet'
+    ): ?array {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+        $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
+
+        $targetMime = $nativeKind === 'document'
+            ? 'application/vnd.google-apps.document'
+            : 'application/vnd.google-apps.spreadsheet';
+
+        $meta = new \Google\Service\Drive\DriveFile([
+            'name' => $newName,
+            'parents' => [$folderId],
+            'mimeType' => $targetMime,
+        ]);
+
+        $copied = $service->files->copy($sourceFileId, $meta, [
+            'fields' => 'id, name, webViewLink, mimeType',
+            'supportsAllDrives' => true,
+        ]);
+
+        try {
+            // link za izmenu (tim otvara Sheets/Docs)
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'writer',
+            ]);
+            $service->permissions->create($copied->id, $permission, [
+                'supportsAllDrives' => true,
+            ]);
+        } catch (\Exception $e) {
+            \Log::warning('Failed to set writer permission on native Drive copy: '.$e->getMessage());
+        }
+
+        $id = (string) $copied->id;
+        $mime = (string) ($copied->mimeType ?: $targetMime);
+        $editUrl = $nativeKind === 'document'
+            ? 'https://docs.google.com/document/d/'.$id.'/edit'
+            : 'https://docs.google.com/spreadsheets/d/'.$id.'/edit';
+
+        return [
+            'file_id' => $id,
+            'name' => (string) ($copied->name ?: $newName),
+            'folder_id' => $folderId,
+            'webViewLink' => $copied->webViewLink ?: $editUrl,
+            'mime' => $mime,
+            'edit_url' => $editUrl,
+        ];
+    }
+
     private function escapeDriveQueryValue(string $value): string
     {
         // Drive query string literals: escape \ i '

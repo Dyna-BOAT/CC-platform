@@ -152,6 +152,35 @@
     }
 </style>
 
+{{-- Modal: Excel/tekst → kopija na Drive (Sheets/Docs) --}}
+<div class="modal fade" id="anotacijaDriveCopyModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <div>
+                    <h5 class="modal-title fs-6 mb-0">Kopija za izmenu na Drive-u</h5>
+                    <div class="small text-muted text-truncate" id="anotDriveCopyDocName" style="max-width:70vw;">—</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small mb-2">
+                    Excel/CSV/tekst se kopira na Drive kao <strong>Google Sheet</strong> (Word kao Docs)
+                    da možeš da menjaš online. Link se čuva kao saglasnost ili revizija.
+                </p>
+                <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (za reviziju, opciono)</label>
+                <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
+                <div id="anotDriveCopyStatus" class="small text-muted"></div>
+            </div>
+            <div class="modal-footer d-flex flex-column flex-sm-row gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-warning" id="anotDriveCopyRevizijaBtn">Kopiraj kao reviziju</button>
+                <button type="button" class="btn btn-success" id="anotDriveCopySaglasnostBtn">Kopiraj kao saglasnost</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade anot-fs" id="anotacijaModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-fullscreen-lg-down">
         <div class="modal-content">
@@ -817,7 +846,72 @@
         });
     }
 
+    function isDriveEditableOfficeDoc(filename) {
+        return /\.(xlsx?|xlsm|csv|ods|tsv|txt|docx?|rtf|odt)$/i.test(filename || '');
+    }
+
+    function driveCopyStatus(msg, isErr) {
+        var el = document.getElementById('anotDriveCopyStatus');
+        if (!el) return;
+        el.textContent = msg || '';
+        el.className = 'small ' + (isErr ? 'text-danger' : 'text-muted');
+    }
+
+    function saveDriveCopyAnnotation(tip) {
+        if (!state.docId) return;
+        var btns = [
+            document.getElementById('anotDriveCopySaglasnostBtn'),
+            document.getElementById('anotDriveCopyRevizijaBtn')
+        ];
+        btns.forEach(function (b) { if (b) b.disabled = true; });
+        driveCopyStatus('Kopiram na Drive…');
+
+        var fd = new FormData();
+        fd.append('tip', tip);
+        fd.append('comment', (document.getElementById('anotDriveCopyComment') || {}).value || '');
+        fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+
+        var url = @json(url('/analiza-ponuda/anotacija')) + '/' + state.docId + '/drive-copy';
+        fetch(url, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        }).then(function (r) {
+            return r.json().then(function (j) { return { ok: r.ok, json: j }; });
+        }).then(function (out) {
+            btns.forEach(function (b) { if (b) b.disabled = false; });
+            if (!out.ok || !out.json || !out.json.success) {
+                driveCopyStatus((out.json && out.json.error) ? out.json.error : 'Kopiranje nije uspelo.', true);
+                return;
+            }
+            driveCopyStatus('Sačuvano. Otvaram za izmenu…');
+            var editUrl = out.json.edit_url || out.json.view_url;
+            if (editUrl) {
+                window.open(editUrl, '_blank', 'noopener');
+            }
+            window.location.reload();
+        }).catch(function (e) {
+            btns.forEach(function (b) { if (b) b.disabled = false; });
+            driveCopyStatus(e.message || 'Greška pri kopiranju.', true);
+        });
+    }
+
+    function openDriveCopyModal(docId, filename) {
+        state.docId = docId;
+        state.filename = filename || '';
+        document.getElementById('anotDriveCopyDocName').textContent = filename || ('#' + docId);
+        document.getElementById('anotDriveCopyComment').value = '';
+        driveCopyStatus('');
+        var modalEl = document.getElementById('anotacijaDriveCopyModal');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
     window.openAnotacijaModal = function (docId, filename) {
+        if (isDriveEditableOfficeDoc(filename)) {
+            openDriveCopyModal(docId, filename);
+            return;
+        }
         state.docId = docId;
         state.filename = filename || '';
         state.previewUrl = @json(url('/analiza-ponuda/anotacija')) + '/' + docId + '/preview';
@@ -885,6 +979,8 @@
         });
         document.getElementById('anotSaveSaglasnostBtn')?.addEventListener('click', function () { saveAnnotation('saglasnost'); });
         document.getElementById('anotSaveRevizijaBtn')?.addEventListener('click', function () { saveAnnotation('revizija'); });
+        document.getElementById('anotDriveCopySaglasnostBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('saglasnost'); });
+        document.getElementById('anotDriveCopyRevizijaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('revizija'); });
 
         document.querySelectorAll('.btn-anotiraj-dokument').forEach(function (btn) {
             btn.addEventListener('click', function () {
