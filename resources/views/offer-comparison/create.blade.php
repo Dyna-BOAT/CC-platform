@@ -29,8 +29,9 @@
         <input type="hidden" name="tender_id" value="{{ $tenderId }}">
         <input type="hidden" name="project_id" value="{{ $projectId ?? $project?->id }}">
         <input type="hidden" name="grupa_radova_id" id="oc-grupa-hidden" value="{{ old('grupa_radova_id', $grupaId) }}">
+        <input type="hidden" name="continue_without_predmer" id="oc-continue-without-predmer" value="0">
 
-        <div class="card mb-3">
+        <div class="card mb-3" id="oc-predmer-card">
             <div class="card-body">
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Naslov</label>
@@ -38,20 +39,20 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer (Excel)</h6>
+                <h6 class="fw-semibold">Predmer (Excel) <span class="text-muted fw-normal small">— opciono</span></h6>
                 <div class="row g-2 mb-2">
                     <div class="col-md-8">
                         <label class="form-label small">Drive link ili file ID</label>
-                        <input type="text" name="predmer_drive_url" class="form-control"
+                        <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
                                value="{{ old('predmer_drive_url') }}"
                                placeholder="https://drive.google.com/file/d/.../view">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small">ili upload</label>
-                        <input type="file" name="predmer_file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv">
+                        <input type="file" name="predmer_file" id="oc-predmer-file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv">
                     </div>
                 </div>
-                <div class="small text-muted">Za Drive preuzimanje potreban je projekat sa Google nalogom.</div>
+                <div class="small text-muted">Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).</div>
             </div>
         </div>
 
@@ -123,9 +124,36 @@
         </div>
 
         <div class="d-flex gap-2 justify-content-end">
-            <button type="submit" class="btn btn-primary">Uporedi sada</button>
+            <button type="submit" class="btn btn-primary" id="oc-submit-btn">Uporedi sada</button>
         </div>
     </form>
+</div>
+
+{{-- Dijalog: nema predmera --}}
+<div class="modal fade" id="ocPredmerModal" tabindex="-1" aria-labelledby="ocPredmerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ocPredmerModalLabel">Nema osnovnog predmera</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Nisi dodao/la predmer (Drive link ili Excel upload).</p>
+                <p class="mb-0 text-muted small">
+                    Možeš dodati osnovni predmer za analizu, ili nastaviti sa priloženim ponudama —
+                    tada se <strong>prva izabrana ponuda</strong> koristi kao osnova za poređenje.
+                </p>
+            </div>
+            <div class="modal-footer flex-column flex-sm-row gap-2">
+                <button type="button" class="btn btn-outline-primary w-100 w-sm-auto" id="oc-modal-add-predmer">
+                    Dodaj osnovni predmer za analizu
+                </button>
+                <button type="button" class="btn btn-primary w-100 w-sm-auto" id="oc-modal-continue-offers">
+                    Nastavi sa priloženim ponudama
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <template id="oc-bid-template">
@@ -248,6 +276,82 @@
             const last = wrap.querySelector('.oc-bid-row:last-child input[name*="[label]"]');
             if (last) last.value = 'Ponuda ' + String.fromCharCode(65 + (manualIdx - 101));
         });
+    }
+
+    // Predmer dijalog
+    const form = document.getElementById('oc-form');
+    const continueInput = document.getElementById('oc-continue-without-predmer');
+    const predmerUrl = document.getElementById('oc-predmer-url');
+    const predmerFile = document.getElementById('oc-predmer-file');
+    const predmerCard = document.getElementById('oc-predmer-card');
+    const modalEl = document.getElementById('ocPredmerModal');
+    let allowSubmit = false;
+    let predmerModal = null;
+
+    function hasPredmer() {
+        const url = (predmerUrl && predmerUrl.value || '').trim();
+        const hasFile = predmerFile && predmerFile.files && predmerFile.files.length > 0;
+        return url !== '' || hasFile;
+    }
+
+    function hasAnyOffers() {
+        const selected = ($ponude.val() || []);
+        if (selected.length > 0) return true;
+        if (!wrap) return false;
+        const rows = wrap.querySelectorAll('.oc-bid-row');
+        for (let i = 0; i < rows.length; i++) {
+            const drive = rows[i].querySelector('input[name*="[drive_url]"]');
+            const file = rows[i].querySelector('input[name*="[file]"]');
+            if ((drive && drive.value.trim()) || (file && file.files && file.files.length)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (form && modalEl && typeof bootstrap !== 'undefined') {
+        predmerModal = new bootstrap.Modal(modalEl);
+
+        form.addEventListener('submit', function (e) {
+            if (allowSubmit) {
+                allowSubmit = false;
+                return;
+            }
+            if (hasPredmer() || (continueInput && continueInput.value === '1')) {
+                return;
+            }
+            e.preventDefault();
+            if (!hasAnyOffers()) {
+                alert('Izaberi bar jednu ponudu sa liste ili dodaj ručno.');
+                return;
+            }
+            if (continueInput) continueInput.value = '0';
+            predmerModal.show();
+        });
+
+        const btnAdd = document.getElementById('oc-modal-add-predmer');
+        const btnContinue = document.getElementById('oc-modal-continue-offers');
+
+        if (btnAdd) {
+            btnAdd.addEventListener('click', function () {
+                predmerModal.hide();
+                if (predmerCard) {
+                    predmerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    predmerCard.classList.add('border', 'border-primary');
+                    setTimeout(function () { predmerCard.classList.remove('border', 'border-primary'); }, 2500);
+                }
+                if (predmerUrl) predmerUrl.focus();
+            });
+        }
+
+        if (btnContinue) {
+            btnContinue.addEventListener('click', function () {
+                if (continueInput) continueInput.value = '1';
+                predmerModal.hide();
+                allowSubmit = true;
+                form.requestSubmit();
+            });
+        }
     }
 })();
 </script>

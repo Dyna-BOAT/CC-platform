@@ -174,13 +174,16 @@ class OfferComparisonController extends Controller
             'bids.*.file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv|max:51200',
             'bids.*.selected' => 'nullable|in:0,1',
             'run_async' => 'nullable|boolean',
+            'continue_without_predmer' => 'nullable|boolean',
         ]);
 
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
         $hasPredmerUpload = $request->hasFile('predmer_file');
-        if (! $predmerFileId && ! $hasPredmerUpload) {
-            return back()->withInput()->with('error', 'Dodaj predmer: Drive link ili Excel upload.');
-        }
+        $continueWithoutPredmer = $request->boolean('continue_without_predmer');
+        $baselineFromOffer = false;
+        $predmerNameFromOffer = null;
+        $predmerUrlFromOffer = null;
+        $baselineBidLocalIndex = null;
 
         $bidRows = [];
         $seenFids = [];
@@ -191,7 +194,10 @@ class OfferComparisonController extends Controller
             $docs = PonudaDokument::query()
                 ->with(['ponuda.poslovniPartner:id,naziv', 'ponuda:id,poslovni_partner_id,poslovni_partner_name,naziv_ponudjaca'])
                 ->whereIn('id', $selectedDocIds)
-                ->get();
+                ->get()
+                // zadrži redosled izbora
+                ->sortBy(fn ($d) => array_search((int) $d->id, $selectedDocIds, true))
+                ->values();
 
             foreach ($docs as $doc) {
                 $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
@@ -244,6 +250,28 @@ class OfferComparisonController extends Controller
             return back()->withInput()->with('error', 'Izaberi bar jednu okačenu ponudu ili dodaj ručno (Drive / upload).');
         }
 
+        if (! $predmerFileId && ! $hasPredmerUpload) {
+            if (! $continueWithoutPredmer) {
+                return back()->withInput()->with('error', 'Dodaj predmer ili potvrdi nastavak sa priloženim ponudama.');
+            }
+
+            // Prva priložena ponuda = osnovni predmer (baza za poređenje)
+            $baseline = $bidRows[0];
+            if (! empty($baseline['drive_file_id'])) {
+                $predmerFileId = $baseline['drive_file_id'];
+                $predmerUrlFromOffer = $baseline['drive_url'] ?? null;
+                $predmerNameFromOffer = $baseline['file_name']
+                    ?: ('Osnova: '.($baseline['label'] ?: 'prva ponuda'));
+                $baselineFromOffer = true;
+            } elseif (! empty($baseline['has_file']) && $baseline['index'] !== null) {
+                $baselineBidLocalIndex = $baseline['index'];
+                $predmerNameFromOffer = $request->file('bids.'.$baseline['index'].'.file')->getClientOriginalName();
+                $baselineFromOffer = true;
+            } else {
+                return back()->withInput()->with('error', 'Prva izabrana ponuda nema fajl koji može biti osnovni predmer.');
+            }
+        }
+
         $tenderId = $data['tender_id'] ?? null;
         $projectId = $data['project_id'] ?? null;
         if (! $projectId && $tenderId) {
@@ -263,12 +291,15 @@ class OfferComparisonController extends Controller
             'user_id' => Auth::id(),
             'title' => $data['title'] ?: ('Poređenje '.($grupaLabel ? $grupaLabel.' · ' : '').now()->format('d.m.Y H:i')),
             'predmer_drive_file_id' => $predmerFileId,
-            'predmer_url' => $data['predmer_drive_url'] ?? null,
-            'predmer_name' => $hasPredmerUpload ? $request->file('predmer_file')->getClientOriginalName() : null,
+            'predmer_url' => $data['predmer_drive_url'] ?? $predmerUrlFromOffer,
+            'predmer_name' => $hasPredmerUpload
+                ? $request->file('predmer_file')->getClientOriginalName()
+                : $predmerNameFromOffer,
             'status' => 'draft',
             'meta' => array_filter([
                 'grupa_radova_id' => $grupaId,
                 'grupa_radova_label' => $grupaLabel,
+                'baseline_from_offer' => $baselineFromOffer ?: null,
             ]),
         ]);
 
@@ -276,6 +307,10 @@ class OfferComparisonController extends Controller
         try {
             if ($hasPredmerUpload) {
                 $localPaths['predmer'] = $runner->storeUploadedTemp($request->file('predmer_file'));
+            } elseif ($baselineBidLocalIndex !== null) {
+                $localPaths['predmer'] = $runner->storeUploadedTemp(
+                    $request->file('bids.'.$baselineBidLocalIndex.'.file')
+                );
             }
 
             foreach ($bidRows as $order => $row) {
