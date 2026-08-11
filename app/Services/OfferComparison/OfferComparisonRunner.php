@@ -30,6 +30,7 @@ class OfferComparisonRunner
         private readonly PredmerRowNormalizer $normalizer,
         private readonly ProjectStorage $projectStorage,
         private readonly TenderStorage $tenderStorage,
+        private readonly OfferPdfItemsParser $pdfParser,
     ) {}
 
     public static function extractDriveFileId(?string $urlOrId): ?string
@@ -68,7 +69,7 @@ class OfferComparisonRunner
                 if (! $comparison->predmer_drive_file_id) {
                     throw new \RuntimeException('Nedostaje predmer (Drive fajl ili upload).');
                 }
-                $dl = $this->downloadExcel($project, $comparison->predmer_drive_file_id);
+                $dl = $this->downloadOfferFile($project, $comparison->predmer_drive_file_id);
                 $predmerPath = $dl['path'];
                 $tempFiles[] = $predmerPath;
                 if (! $comparison->predmer_name) {
@@ -76,9 +77,9 @@ class OfferComparisonRunner
                 }
             }
 
-            $predmerItems = $this->parseExcelItems($predmerPath);
+            $predmerItems = $this->parseOfferItems($predmerPath);
             if ($predmerItems === []) {
-                throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel kolone: poz/šifra, opis, količina…).');
+                throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel/PDF: poz/šifra, opis, količina…).');
             }
 
             $bids = $comparison->bids()->orderBy('sort_order')->orderBy('id')->get();
@@ -93,14 +94,22 @@ class OfferComparisonRunner
                     if (! $bid->drive_file_id) {
                         throw new \RuntimeException('Ponuda „'.$bid->displayLabel().'” nema Drive fajl / upload.');
                     }
-                    $dl = $this->downloadExcel($project, $bid->drive_file_id);
+                    $dl = $this->downloadOfferFile($project, $bid->drive_file_id);
                     $path = $dl['path'];
                     $tempFiles[] = $path;
                     if (! $bid->file_name) {
                         $bid->update(['file_name' => $dl['name']]);
                     }
                 }
-                $bidItems[$bid->id] = $this->parseExcelItems($path);
+                try {
+                    $bidItems[$bid->id] = $this->parseOfferItems($path);
+                } catch (\Throwable $e) {
+                    throw new \RuntimeException(
+                        'Ponuda „'.$bid->displayLabel().'”: '.$e->getMessage(),
+                        0,
+                        $e
+                    );
+                }
             }
 
             DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems) {
@@ -229,6 +238,21 @@ class OfferComparisonRunner
     }
 
     /**
+     * Excel ili PDF ponuda/predmer.
+     *
+     * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
+     */
+    public function parseOfferItems(string $path): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if ($ext === 'pdf') {
+            return $this->pdfParser->parse($path);
+        }
+
+        return $this->parseExcelItems($path);
+    }
+
+    /**
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
      */
     public function parseExcelItems(string $path): array
@@ -324,7 +348,7 @@ class OfferComparisonRunner
     /**
      * @return array{path: string, name: string}
      */
-    private function downloadExcel(?Project $project, string $fileId): array
+    private function downloadOfferFile(?Project $project, string $fileId): array
     {
         $fileId = trim($fileId);
         if (! $project) {
@@ -338,11 +362,19 @@ class OfferComparisonRunner
         } catch (\Throwable $e) {
             // Fallback: CONFIG tender Google nalog
             try {
-                $dl = $this->tenderStorage->downloadGoogleFileIdToTemp($fileId, 'xlsx');
+                $dl = $this->tenderStorage->downloadGoogleFileIdToTemp($fileId, 'bin');
                 $path = $dl['path'];
-                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
-                if (in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv'], true)) {
-                    return ['path' => $path, 'name' => $dl['name'] ?? 'ponuda.xlsx'];
+                $name = (string) ($dl['name'] ?? 'dokument');
+                $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION) ?: pathinfo($path, PATHINFO_EXTENSION) ?: '');
+                if (in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
+                    // Normalizuj ekstenziju u temp imenu
+                    if ($ext && ! str_ends_with(strtolower($path), '.'.$ext)) {
+                        $newPath = $path.'.'.$ext;
+                        @rename($path, $newPath);
+                        $path = $newPath;
+                    }
+
+                    return ['path' => $path, 'name' => $name];
                 }
                 @unlink($path);
             } catch (\Throwable) {
@@ -376,7 +408,16 @@ class OfferComparisonRunner
                 'alt' => 'media',
                 'supportsAllDrives' => true,
             ]);
-            $ext = pathinfo($name, PATHINFO_EXTENSION) ?: 'xlsx';
+            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION) ?: '');
+            if ($ext === '' && str_contains($mime, 'pdf')) {
+                $ext = 'pdf';
+                if (! str_ends_with(mb_strtolower($name), '.pdf')) {
+                    $name .= '.pdf';
+                }
+            }
+            if ($ext === '') {
+                $ext = 'xlsx';
+            }
         }
 
         if ($response instanceof \Psr\Http\Message\ResponseInterface) {
@@ -414,8 +455,8 @@ class OfferComparisonRunner
     public function storeUploadedTemp(UploadedFile $file): string
     {
         $ext = strtolower($file->getClientOriginalExtension() ?: 'xlsx');
-        if (! in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv'], true)) {
-            throw new \InvalidArgumentException('Dozvoljen je samo Excel/CSV.');
+        if (! in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
+            throw new \InvalidArgumentException('Dozvoljen je Excel/CSV ili PDF.');
         }
         $path = sys_get_temp_dir().'/offer_up_'.uniqid('', true).'.'.$ext;
         $src = $file->getRealPath();

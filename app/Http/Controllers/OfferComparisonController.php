@@ -162,7 +162,7 @@ class OfferComparisonController extends Controller
             'project_id' => 'nullable|exists:projects,id',
             'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'predmer_drive_url' => 'nullable|string|max:1000',
-            'predmer_file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv|max:51200',
+            'predmer_file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
             'selected_dokument_ids' => 'nullable|array|max:15',
             'selected_dokument_ids.*' => 'integer|exists:ponuda_dokuments,id',
             'bids' => 'nullable|array|max:15',
@@ -171,7 +171,7 @@ class OfferComparisonController extends Controller
             'bids.*.drive_url' => 'nullable|string|max:1000',
             'bids.*.drive_file_id' => 'nullable|string|max:128',
             'bids.*.file_name' => 'nullable|string|max:255',
-            'bids.*.file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv|max:51200',
+            'bids.*.file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
             'bids.*.selected' => 'nullable|in:0,1',
             'run_async' => 'nullable|boolean',
             'continue_without_predmer' => 'nullable|boolean',
@@ -499,7 +499,9 @@ class OfferComparisonController extends Controller
                     'grupa_ids' => $grupaIds,
                     'grupa_label' => $grupaLabel,
                     'is_excel' => $isExcel,
-                    'option_label' => $partnerName.' · '.$grupaLabel.' · '.$fileLabel.($isExcel ? '' : ' (nije Excel)'),
+                    'is_pdf' => $this->looksLikePdf($filename),
+                    'option_label' => $partnerName.' · '.$grupaLabel.' · '.$fileLabel
+                        .($isExcel ? '' : ($this->looksLikePdf($filename) ? ' (PDF)' : ' (nije Excel)')),
                 ]);
             }
         }
@@ -537,6 +539,11 @@ class OfferComparisonController extends Controller
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
         return in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv'], true);
+    }
+
+    private function looksLikePdf(string $filename): bool
+    {
+        return strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'pdf';
     }
 
     private function ensureTables(): void

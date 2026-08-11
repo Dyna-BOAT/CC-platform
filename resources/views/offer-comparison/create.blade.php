@@ -49,7 +49,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small">ili upload</label>
-                        <input type="file" name="predmer_file" id="oc-predmer-file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv">
+                        <input type="file" name="predmer_file" id="oc-predmer-file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
                     </div>
                 </div>
                 <div class="small text-muted">Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).</div>
@@ -102,7 +102,7 @@
                         @else
                             Sa liste upita: {{ $allCount }} dokument(a)
                             @if($excelCount < $allCount)
-                                (Excel: {{ $excelCount }} — za automatsko poređenje biraj Excel fajlove).
+                                (Excel: {{ $excelCount }} · PDF i ostalo takođe mogu u poređenje).
                             @else
                                 · izaberi jednu ili više ponuda.
                             @endif
@@ -175,7 +175,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label small">Excel upload</label>
-                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv">
+                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
             </div>
             <div class="col-12">
                 <label class="form-label small">Drive link</label>
