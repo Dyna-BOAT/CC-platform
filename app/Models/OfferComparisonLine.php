@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class OfferComparisonLine extends Model
+{
+    protected $fillable = [
+        'offer_comparison_id',
+        'match_key',
+        'sifra',
+        'redni_broj',
+        'opis',
+        'jm',
+        'predmer_kolicina',
+        'predmer_cena',
+        'predmer_ukupno',
+        'in_predmer',
+        'sort_order',
+    ];
+
+    protected $casts = [
+        'predmer_kolicina' => 'float',
+        'predmer_cena' => 'float',
+        'predmer_ukupno' => 'float',
+        'in_predmer' => 'boolean',
+    ];
+
+    public function comparison(): BelongsTo
+    {
+        return $this->belongsTo(OfferComparison::class, 'offer_comparison_id');
+    }
+
+    public function values(): HasMany
+    {
+        return $this->hasMany(OfferComparisonLineValue::class, 'offer_comparison_line_id');
+    }
+
+    public function valueForBid(int $bidId): ?OfferComparisonLineValue
+    {
+        return $this->values->firstWhere('offer_comparison_bid_id', $bidId);
+    }
+}

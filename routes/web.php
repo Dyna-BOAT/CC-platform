@@ -850,6 +850,19 @@ Route::get('/analiza-ponuda/{tender}/{grupaRadova}', [AnalizaPonudaController::c
 Route::post('/tender/{tender}/grupa/{grupa}/upload', [AnalizaPonudaController::class, 'uploadAnaliza'])
     ->name('analiza.upload');
 
+Route::middleware(['auth'])->group(function () {
+    Route::get('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'index'])
+        ->name('offer-comparison.index');
+    Route::get('/poredjenje-ponuda/novo', [\App\Http\Controllers\OfferComparisonController::class, 'create'])
+        ->name('offer-comparison.create');
+    Route::post('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'store'])
+        ->name('offer-comparison.store');
+    Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
+        ->name('offer-comparison.show');
+    Route::post('/poredjenje-ponuda/{comparison}/rerun', [\App\Http\Controllers\OfferComparisonController::class, 'rerun'])
+        ->name('offer-comparison.rerun');
+});
+
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])
     ->name('analiza.saglasnost.upload');
 Route::get('/analiza-ponuda/anotacija/{ponudaDokument}/preview', [AnalizaPonudaController::class, 'previewDokumentZaAnotaciju'])
