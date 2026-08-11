@@ -181,25 +181,31 @@
                         (<strong>Tenderi / {{ $tenderDriveName }}</strong>). Lokalni prilozi sa forme biće uploadovani u taj folder.
                     </p>
                     <div class="row g-2 align-items-end">
-                        <div class="col-12 col-lg-3">
+                        <div class="col-12 col-md-6 col-xl">
                             <label class="form-label small mb-1">Folder (prvi nivo)</label>
                             <select class="form-select form-select-sm" id="saveDriveBase">
                                 <option value="">Učitavam...</option>
                             </select>
                         </div>
-                        <div class="col-12 col-lg-3">
+                        <div class="col-12 col-md-6 col-xl">
                             <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
                             <select class="form-select form-select-sm" id="saveDriveSub" disabled>
                                 <option value="">Prvo izaberi folder</option>
                             </select>
                         </div>
-                        <div class="col-12 col-lg-3">
+                        <div class="col-12 col-md-6 col-xl">
                             <label class="form-label small mb-1">Podfolder (treći nivo)</label>
                             <select class="form-select form-select-sm" id="saveDriveSubSub" disabled>
                                 <option value="">Prvo izaberi podfolder</option>
                             </select>
                         </div>
-                        <div class="col-12 col-lg-3">
+                        <div class="col-12 col-md-6 col-xl">
+                            <label class="form-label small mb-1">Podfolder (četvrti nivo)</label>
+                            <select class="form-select form-select-sm" id="saveDriveSubSubSub" disabled>
+                                <option value="">Prvo izaberi 3. nivo</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-xl-auto">
                             <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnSaveDriveRefresh">Osveži</button>
                         </div>
                     </div>

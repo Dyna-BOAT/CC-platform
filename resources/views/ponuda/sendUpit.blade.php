@@ -583,6 +583,7 @@ window.initUpitDriveFolderPicker = function () {
     const saveBaseEl = document.getElementById('saveDriveBase');
     const saveSubEl = document.getElementById('saveDriveSub');
     const saveSubSubEl = document.getElementById('saveDriveSubSub');
+    const saveSubSubSubEl = document.getElementById('saveDriveSubSubSub');
     const savePathEl = document.getElementById('saveDriveCurrentPath');
     const btnConfirmSaveFolder = document.getElementById('btnConfirmSaveFolder');
     const btnSaveDriveRefresh = document.getElementById('btnSaveDriveRefresh');
@@ -597,15 +598,20 @@ window.initUpitDriveFolderPicker = function () {
         || document.querySelector('input[name="_token"]')?.value
         || '';
 
-    function buildDrivePath(base, sub = '', subSub = '') {
-        return [base, sub, subSub]
+    function buildDrivePath(base, sub = '', subSub = '', subSubSub = '') {
+        return [base, sub, subSub, subSubSub]
             .map(part => (part || '').trim().replace(/^\/+|\/+$/g, ''))
             .filter(Boolean)
             .join('/');
     }
 
     function currentSaveFolderPath() {
-        return buildDrivePath(saveBaseEl?.value || '', saveSubEl?.value || '', saveSubSubEl?.value || '');
+        return buildDrivePath(
+            saveBaseEl?.value || '',
+            saveSubEl?.value || '',
+            saveSubSubEl?.value || '',
+            saveSubSubSubEl?.value || ''
+        );
     }
 
     function updateSaveFolderUi() {
@@ -614,8 +620,8 @@ window.initUpitDriveFolderPicker = function () {
         if (btnConfirmSaveFolder) btnConfirmSaveFolder.disabled = !path;
     }
 
-    async function loadDrivePath(base, sub = '', subSub = '') {
-        const path = buildDrivePath(base, sub, subSub);
+    async function loadDrivePath(base, sub = '', subSub = '', subSubSub = '') {
+        const path = buildDrivePath(base, sub, subSub, subSubSub);
         const url = new URL(listUrl, window.location.origin);
         url.searchParams.set('path', path);
         const res = await fetch(url.toString(), {
@@ -636,6 +642,11 @@ window.initUpitDriveFolderPicker = function () {
             saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
             saveSubSubEl.disabled = true;
             saveSubSubEl.value = '';
+        }
+        if (saveSubSubSubEl) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            saveSubSubSubEl.value = '';
         }
         try {
             const data = await loadDrivePath(saveBaseEl.value, '');
@@ -659,11 +670,21 @@ window.initUpitDriveFolderPicker = function () {
         if (!saveSubEl?.value) {
             saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
             saveSubSubEl.disabled = true;
+            if (saveSubSubSubEl) {
+                saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+                saveSubSubSubEl.disabled = true;
+                saveSubSubSubEl.value = '';
+            }
             updateSaveFolderUi();
             return;
         }
         saveSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
         saveSubSubEl.disabled = true;
+        if (saveSubSubSubEl) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            saveSubSubSubEl.value = '';
+        }
         try {
             const data = await loadDrivePath(saveBaseEl.value, saveSubEl.value, '');
             const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
@@ -677,6 +698,33 @@ window.initUpitDriveFolderPicker = function () {
             saveSubSubEl.disabled = false;
         } catch (e) {
             saveSubSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
+    async function loadSaveFourthLevel() {
+        if (!saveSubSubSubEl || !saveBaseEl?.value) return;
+        if (!saveSubSubEl?.value) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            updateSaveFolderUi();
+            return;
+        }
+        saveSubSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubSubSubEl.disabled = true;
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, saveSubEl?.value || '', saveSubSubEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubSubSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubSubSubEl.disabled = false;
+        } catch (e) {
+            saveSubSubSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
         }
         updateSaveFolderUi();
     }
@@ -707,7 +755,8 @@ window.initUpitDriveFolderPicker = function () {
 
     saveBaseEl.onchange = () => loadSaveSecondLevel();
     if (saveSubEl) saveSubEl.onchange = () => loadSaveThirdLevel();
-    if (saveSubSubEl) saveSubSubEl.onchange = () => updateSaveFolderUi();
+    if (saveSubSubEl) saveSubSubEl.onchange = () => loadSaveFourthLevel();
+    if (saveSubSubSubEl) saveSubSubSubEl.onchange = () => updateSaveFolderUi();
     if (btnSaveDriveRefresh) {
         btnSaveDriveRefresh.onclick = () => {
             if (saveBaseEl?.value) loadSaveSecondLevel();

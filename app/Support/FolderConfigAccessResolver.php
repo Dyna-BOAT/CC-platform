@@ -87,15 +87,35 @@ class FolderConfigAccessResolver
     {
         $folderPath = trim($folderPath, '/');
         $allowed = trim($allowed, '/');
-        if ($allowed === '') {
+        if ($allowed === '' || $folderPath === '') {
             return false;
         }
 
         $basename = basename($folderPath);
 
-        return $allowed === $folderPath
+        if ($allowed === $folderPath
             || $allowed === $basename
             || str_ends_with($folderPath, '/' . $allowed)
-            || str_starts_with($folderPath, $allowed . '/');
+            || str_starts_with($folderPath, $allowed . '/')) {
+            return true;
+        }
+
+        // Nasleđivanje: ako je bilo koji roditelj u putanji dozvoljen (po punom path-u ili basename),
+        // podfolderi (npr. 4. nivo kreiran u pickeru) ostaju otvoreni bez upisa u config.
+        $prefix = '';
+        foreach (explode('/', $folderPath) as $segment) {
+            $prefix = $prefix === '' ? $segment : $prefix.'/'.$segment;
+            if ($prefix === $folderPath) {
+                break;
+            }
+            if ($allowed === $prefix
+                || $allowed === $segment
+                || str_ends_with($prefix, '/'.$allowed)
+                || str_starts_with($prefix, $allowed.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

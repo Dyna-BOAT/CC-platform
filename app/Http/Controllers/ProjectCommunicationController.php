@@ -858,14 +858,16 @@ class ProjectCommunicationController extends Controller
         $fullPath = $parent !== '' ? trim($parent.'/'.$name, '/') : $name;
         $user = Auth::user();
 
-        // Ista pravila kao Dokumentacija: mora imati pristup roditelju (i novoj putanji).
-        if ($parent !== '' && ! ProjectFolderAccess::canAccess($user, $project, $parent)) {
-            return response()->json(['ok' => false, 'message' => 'Nemate pristup odredišnom folderu.'], 403);
-        }
-        if (! ProjectFolderAccess::canAccess($user, $project, $fullPath)) {
+        // Samo roditelj: novi podfolder nasleđuje pristup (ne mora u access-rules / panel).
+        if ($parent !== '') {
+            if (! ProjectFolderAccess::canAccess($user, $project, $parent)) {
+                return response()->json(['ok' => false, 'message' => 'Nemate pristup odredišnom folderu.'], 403);
+            }
+        } elseif (! ProjectFolderAccess::canAccess($user, $project, $fullPath)) {
+            // Root: i dalje samo dozvoljena top-level imena / full-access uloge.
             return response()->json([
                 'ok' => false,
-                'message' => 'Nemate pravo da kreirate folder na ovoj putanji (proveri dozvole uloge).',
+                'message' => 'Nemate pravo da kreirate folder na root putanji (proveri dozvole uloge).',
             ], 403);
         }
 

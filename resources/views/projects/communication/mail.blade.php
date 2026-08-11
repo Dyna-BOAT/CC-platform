@@ -611,25 +611,31 @@
             </div>
             <div class="modal-body">
                 <div class="row g-2 align-items-end">
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Folder (prvi nivo)</label>
                         <select class="form-select form-select-sm" id="driveBase">
                             <option value="">Učitavam...</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
                         <select class="form-select form-select-sm" id="driveSub" disabled>
                             <option value="">Prvo izaberi folder</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Podfolder (treći nivo)</label>
                         <select class="form-select form-select-sm" id="driveSubSub" disabled>
                             <option value="">Prvo izaberi podfolder</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
+                        <label class="form-label small mb-1">Podfolder (četvrti nivo)</label>
+                        <select class="form-select form-select-sm" id="driveSubSubSub" disabled>
+                            <option value="">Prvo izaberi 3. nivo</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-xl-auto">
                         <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnDriveLoad">Osveži</button>
                     </div>
                 </div>
@@ -663,25 +669,31 @@
                     Izaberite folder na Drive dokumentaciji projekta. Lokalni prilozi sa forme biće uploadovani u taj folder.
                 </p>
                 <div class="row g-2 align-items-end">
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Folder (prvi nivo)</label>
                         <select class="form-select form-select-sm" id="saveDriveBase">
                             <option value="">Učitavam...</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
                         <select class="form-select form-select-sm" id="saveDriveSub" disabled>
                             <option value="">Prvo izaberi folder</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <label class="form-label small mb-1">Podfolder (treći nivo)</label>
                         <select class="form-select form-select-sm" id="saveDriveSubSub" disabled>
                             <option value="">Prvo izaberi podfolder</option>
                         </select>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-md-6 col-xl">
+                        <label class="form-label small mb-1">Podfolder (četvrti nivo)</label>
+                        <select class="form-select form-select-sm" id="saveDriveSubSubSub" disabled>
+                            <option value="">Prvo izaberi 3. nivo</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-xl-auto">
                         <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnSaveDriveRefresh">Osveži</button>
                     </div>
                 </div>
@@ -704,7 +716,7 @@
                         </div>
                     </div>
                     <div class="small text-muted mt-1" id="saveDriveCreateHint">
-                        Folder se pravi unutar trenutno izabrane putanje (gore). Posle kreiranja biće selektovan.
+                        Folder se pravi unutar trenutno izabrane putanje (gore). Nasleđuje pristup roditelja — nije potreban upis u config.
                     </div>
                 </div>
             </div>
@@ -985,6 +997,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const baseEl = document.getElementById('driveBase');
     const subEl = document.getElementById('driveSub');
     const subSubEl = document.getElementById('driveSubSub');
+    const subSubSubEl = document.getElementById('driveSubSubSub');
     const driveCurrentPath = document.getElementById('driveCurrentPath');
     const driveSourceHint = document.getElementById('driveSourceHint');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -1128,8 +1141,8 @@ document.addEventListener('DOMContentLoaded', function(){
         updateDriveSelectionUi();
     }
 
-    function buildDrivePath(base, sub = '', subSub = '') {
-        return [base, sub, subSub]
+    function buildDrivePath(base, sub = '', subSub = '', subSubSub = '') {
+        return [base, sub, subSub, subSubSub]
             .map(part => (part || '').trim().replace(/^\/+|\/+$/g, ''))
             .filter(Boolean)
             .join('/');
@@ -1140,10 +1153,18 @@ document.addEventListener('DOMContentLoaded', function(){
         subSubEl.innerHTML = `<option value="">${message}</option>`;
         subSubEl.disabled = true;
         subSubEl.value = '';
+        resetDriveFourthSelect();
     }
 
-    async function loadDrivePath(base, sub = '', subSub = '') {
-        const path = buildDrivePath(base, sub, subSub);
+    function resetDriveFourthSelect(message = 'Prvo izaberi 3. nivo') {
+        if (!subSubSubEl) return;
+        subSubSubEl.innerHTML = `<option value="">${message}</option>`;
+        subSubSubEl.disabled = true;
+        subSubSubEl.value = '';
+    }
+
+    async function loadDrivePath(base, sub = '', subSub = '', subSubSub = '') {
+        const path = buildDrivePath(base, sub, subSub, subSubSub);
 
         const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
         const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
@@ -1203,7 +1224,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 subEl.value = '';
             }
 
-            renderDriveFiles(base, '', '', files);
+            renderDriveFiles(base, '', '', '', files);
         } catch (e) {
             if (subEl) {
                 subEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška pri učitavanju'}</option>`;
@@ -1238,15 +1259,47 @@ document.addEventListener('DOMContentLoaded', function(){
                 subSubEl.value = '';
             }
 
-            renderDriveFiles(base, sub, '', files);
+            renderDriveFiles(base, sub, '', '', files);
         } catch (e) {
             resetDriveSubSubSelect((e && e.message) ? e.message : 'Greška pri učitavanju');
             driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju fajlova.'}</div>`;
         }
     }
 
-    function renderDriveFiles(base, sub, subSub, files) {
-        const currentPath = buildDrivePath(base, sub, subSub);
+    async function loadFourthLevel() {
+        const base = (baseEl?.value || '').trim();
+        if (!base) return;
+        const sub = (subEl?.value || '').trim();
+        const subSub = (subSubEl?.value || '').trim();
+        resetDriveFourthSelect('Učitavam...');
+        driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
+        try {
+            const data = await loadDrivePath(base, sub, subSub, '');
+            const files = data.files || [];
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            const label = subSub || sub || base;
+
+            if (subSubSubEl) {
+                subSubSubEl.innerHTML = [
+                    `<option value="">(Root) ${label}</option>`,
+                    ...folderNames.map(n => {
+                        const safe = n.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                        return `<option value="${safe}">${safe}</option>`;
+                    })
+                ].join('');
+                subSubSubEl.disabled = false;
+                subSubSubEl.value = '';
+            }
+
+            renderDriveFiles(base, sub, subSub, '', files);
+        } catch (e) {
+            resetDriveFourthSelect((e && e.message) ? e.message : 'Greška pri učitavanju');
+            driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju fajlova.'}</div>`;
+        }
+    }
+
+    function renderDriveFiles(base, sub, subSub, subSubSub, files) {
+        const currentPath = buildDrivePath(base, sub, subSub, subSubSub);
         if (driveCurrentPath) {
             driveCurrentPath.textContent = `Dokumenta: ${currentPath}`;
         }
@@ -1285,10 +1338,18 @@ document.addEventListener('DOMContentLoaded', function(){
             await loadBaseFoldersFromProjectRoot();
             return;
         }
+        if (subSubSubEl?.value) {
+            await loadFourthLevel();
+            subSubSubEl.dispatchEvent(new Event('change'));
+            return;
+        }
         if (subSubEl?.value || subEl?.value) {
             await loadThirdLevel();
             if (subSubEl?.value) {
-                subSubEl.dispatchEvent(new Event('change'));
+                await loadFourthLevel();
+                if (subSubSubEl?.value) {
+                    subSubSubEl.dispatchEvent(new Event('change'));
+                }
             }
             return;
         }
@@ -1296,15 +1357,17 @@ document.addEventListener('DOMContentLoaded', function(){
     });
     baseEl?.addEventListener('change', loadSecondLevel);
     subEl?.addEventListener('change', loadThirdLevel);
-    subSubEl?.addEventListener('change', async function () {
+    subSubEl?.addEventListener('change', loadFourthLevel);
+    subSubSubEl?.addEventListener('change', async function () {
         const base = (baseEl?.value || '').trim();
         if (!base) return;
         const sub = (subEl?.value || '').trim();
-        const subSub = (this.value || '').trim();
+        const subSub = (subSubEl?.value || '').trim();
+        const subSubSub = (this.value || '').trim();
         driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
         try {
-            const data = await loadDrivePath(base, sub, subSub);
-            renderDriveFiles(base, sub, subSub, data.files || []);
+            const data = await loadDrivePath(base, sub, subSub, subSubSub);
+            renderDriveFiles(base, sub, subSub, subSubSub, data.files || []);
         } catch (e) {
             driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju fajlova.'}</div>`;
         }
@@ -1356,6 +1419,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const saveBaseEl = document.getElementById('saveDriveBase');
     const saveSubEl = document.getElementById('saveDriveSub');
     const saveSubSubEl = document.getElementById('saveDriveSubSub');
+    const saveSubSubSubEl = document.getElementById('saveDriveSubSubSub');
     const savePathEl = document.getElementById('saveDriveCurrentPath');
     const btnConfirmSaveFolder = document.getElementById('btnConfirmSaveFolder');
     const btnSaveDriveRefresh = document.getElementById('btnSaveDriveRefresh');
@@ -1369,7 +1433,12 @@ document.addEventListener('DOMContentLoaded', function(){
 
     function currentSaveFolderPath() {
         if (saveFolderOverride) return saveFolderOverride;
-        return buildDrivePath(saveBaseEl?.value || '', saveSubEl?.value || '', saveSubSubEl?.value || '');
+        return buildDrivePath(
+            saveBaseEl?.value || '',
+            saveSubEl?.value || '',
+            saveSubSubEl?.value || '',
+            saveSubSubSubEl?.value || ''
+        );
     }
 
     function updateSaveFolderUi() {
@@ -1413,6 +1482,11 @@ document.addEventListener('DOMContentLoaded', function(){
             saveSubSubEl.disabled = true;
             saveSubSubEl.value = '';
         }
+        if (saveSubSubSubEl) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            saveSubSubSubEl.value = '';
+        }
         try {
             const data = await loadDrivePath(saveBaseEl.value, '');
             const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
@@ -1435,11 +1509,21 @@ document.addEventListener('DOMContentLoaded', function(){
         if (!saveSubEl?.value) {
             saveSubSubEl.innerHTML = '<option value="">Prvo izaberi podfolder</option>';
             saveSubSubEl.disabled = true;
+            if (saveSubSubSubEl) {
+                saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+                saveSubSubSubEl.disabled = true;
+                saveSubSubSubEl.value = '';
+            }
             updateSaveFolderUi();
             return;
         }
         saveSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
         saveSubSubEl.disabled = true;
+        if (saveSubSubSubEl) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            saveSubSubSubEl.value = '';
+        }
         try {
             const data = await loadDrivePath(saveBaseEl.value, saveSubEl.value, '');
             const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
@@ -1457,6 +1541,33 @@ document.addEventListener('DOMContentLoaded', function(){
         updateSaveFolderUi();
     }
 
+    async function loadSaveFourthLevel() {
+        if (!saveSubSubSubEl || !saveBaseEl?.value) return;
+        if (!saveSubSubEl?.value) {
+            saveSubSubSubEl.innerHTML = '<option value="">Prvo izaberi 3. nivo</option>';
+            saveSubSubSubEl.disabled = true;
+            updateSaveFolderUi();
+            return;
+        }
+        saveSubSubSubEl.innerHTML = '<option value="">Učitavam...</option>';
+        saveSubSubSubEl.disabled = true;
+        try {
+            const data = await loadDrivePath(saveBaseEl.value, saveSubEl?.value || '', saveSubSubEl.value, '');
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            saveSubSubSubEl.innerHTML = [
+                '<option value="">(ovaj nivo — bez podfoldera)</option>',
+                ...folderNames.map(n => {
+                    const safe = n.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                    return `<option value="${safe}">${safe}</option>`;
+                }),
+            ].join('');
+            saveSubSubSubEl.disabled = false;
+        } catch (e) {
+            saveSubSubSubEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška'}</option>`;
+        }
+        updateSaveFolderUi();
+    }
+
     function applySelectedSaveFolder(path) {
         if (saveFolderTarget === 'typed') {
             if (typedAttachDrivePath) typedAttachDrivePath.value = path;
@@ -1469,7 +1580,8 @@ document.addEventListener('DOMContentLoaded', function(){
 
     saveBaseEl?.addEventListener('change', () => { saveFolderOverride = null; loadSaveSecondLevel(); });
     saveSubEl?.addEventListener('change', () => { saveFolderOverride = null; loadSaveThirdLevel(); });
-    saveSubSubEl?.addEventListener('change', () => { saveFolderOverride = null; updateSaveFolderUi(); });
+    saveSubSubEl?.addEventListener('change', () => { saveFolderOverride = null; loadSaveFourthLevel(); });
+    saveSubSubSubEl?.addEventListener('change', () => { saveFolderOverride = null; updateSaveFolderUi(); });
     btnSaveDriveRefresh?.addEventListener('click', () => {
         saveFolderOverride = null;
         if (saveBaseEl?.value) loadSaveSecondLevel();
@@ -1513,9 +1625,8 @@ document.addEventListener('DOMContentLoaded', function(){
             saveFolderOverride = fullPath;
             if (nameInput) nameInput.value = '';
             if (hint) {
-                hint.textContent = (data.already_exists ? 'Folder već postoji — selektovan: ' : 'Kreiran: ') + fullPath;
+                hint.textContent = (data.already_exists ? 'Folder već postoji — selektovan: ' : 'Kreiran (nasleđuje pristup roditelja): ') + fullPath;
             }
-            // Osveži padajuće liste i pokušaj selektovati novi folder u 2. ili 3. nivou
             const parts = fullPath.split('/').filter(Boolean);
             if (parts.length === 2 && saveBaseEl) {
                 saveBaseEl.value = parts[0];
@@ -1533,9 +1644,20 @@ document.addEventListener('DOMContentLoaded', function(){
                 if (saveSubSubEl) {
                     saveFolderOverride = null;
                     saveSubSubEl.value = parts[2];
+                    await loadSaveFourthLevel();
                 }
-            } else if (parts.length > 3) {
-                // dublje od 3 nivoa — ostavi override putanju
+            } else if (parts.length === 4 && saveBaseEl && saveSubEl && saveSubSubEl) {
+                saveBaseEl.value = parts[0];
+                await loadSaveSecondLevel();
+                saveSubEl.value = parts[1];
+                await loadSaveThirdLevel();
+                saveSubSubEl.value = parts[2];
+                await loadSaveFourthLevel();
+                if (saveSubSubSubEl) {
+                    saveFolderOverride = null;
+                    saveSubSubSubEl.value = parts[3];
+                }
+            } else if (parts.length > 4) {
                 saveFolderOverride = fullPath;
             } else if (parts.length === 1) {
                 await initSaveFolderBases();
