@@ -399,36 +399,28 @@ class ProjectCommunicationController extends Controller
             '4.0 Izvodjenje',
         ];
 
-        // Lists (latest 50 each) + eager attachments.
+        // Lists (latest) + eager attachments + optional search (predmet / prilozi).
         // Guard for environments where migrations haven't been run yet.
-        $rfi = $this->tableExists('project_comm_mail_rfi')
-            ? ProjectCommMailRfi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $rfc = $this->tableExists('project_comm_mail_rfc')
-            ? ProjectCommMailRfc::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $ms = $this->tableExists('project_comm_mail_ms')
-            ? ProjectCommMailMs::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $mts = $this->tableExists('project_comm_mail_mts')
-            ? ProjectCommMailMts::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $trm = $this->tableExists('project_comm_mail_trm')
-            ? ProjectCommMailTrm::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
+        $searchSubject = trim((string) $request->query('q_predmet', ''));
+        $searchAttachment = trim((string) $request->query('q_prilog', ''));
+        if (mb_strlen($searchSubject) > 120) {
+            $searchSubject = mb_substr($searchSubject, 0, 120);
+        }
+        if (mb_strlen($searchAttachment) > 120) {
+            $searchAttachment = mb_substr($searchAttachment, 0, 120);
+        }
+        $listLimit = ($searchSubject !== '' || $searchAttachment !== '') ? 200 : 50;
 
-        $obavestenja = $this->tableExists('project_comm_mail_obavestenja')
-            ? ProjectCommMailObavestenja::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $dopisi = $this->tableExists('project_comm_mail_dopisi')
-            ? ProjectCommMailDopisi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $td = $this->tableExists('project_comm_mail_td')
-            ? ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
-        $dopunskePonude = $this->tableExists('project_comm_mail_dopunske_ponude')
-            ? ProjectCommMailDopunskePonude::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
-            : collect();
+        $rfi = $this->loadCommList(ProjectCommMailRfi::class, 'project_comm_mail_rfi', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $rfc = $this->loadCommList(ProjectCommMailRfc::class, 'project_comm_mail_rfc', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $ms = $this->loadCommList(ProjectCommMailMs::class, 'project_comm_mail_ms', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $mts = $this->loadCommList(ProjectCommMailMts::class, 'project_comm_mail_mts', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $trm = $this->loadCommList(ProjectCommMailTrm::class, 'project_comm_mail_trm', $project->id, $listLimit, $searchSubject, $searchAttachment);
+
+        $obavestenja = $this->loadCommList(ProjectCommMailObavestenja::class, 'project_comm_mail_obavestenja', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $dopisi = $this->loadCommList(ProjectCommMailDopisi::class, 'project_comm_mail_dopisi', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $td = $this->loadCommList(ProjectCommMailTd::class, 'project_comm_mail_td', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $dopunskePonude = $this->loadCommList(ProjectCommMailDopunskePonude::class, 'project_comm_mail_dopunske_ponude', $project->id, $listLimit, $searchSubject, $searchAttachment);
 
         $mailPrefillSubject = 'Komunikacija — '.$project->name;
         $mailPrefillBody = '';
@@ -537,8 +529,53 @@ class ProjectCommunicationController extends Controller
             'dopunskaPonudaMode',
             'dopunskaPonudaStavke',
             'preselectedDinamikaIds',
-            'dinamikaVezaForMail'
+            'dinamikaVezaForMail',
+            'searchSubject',
+            'searchAttachment'
         ));
+    }
+
+    /**
+     * Učitaj jednu listu komunikacije, opciono filtriranu po predmetu i/ili imenu priloga.
+     *
+     * @param  class-string  $modelClass
+     */
+    private function loadCommList(
+        string $modelClass,
+        string $table,
+        int $projectId,
+        int $limit,
+        string $searchSubject = '',
+        string $searchAttachment = ''
+    ): \Illuminate\Support\Collection {
+        if (! $this->tableExists($table)) {
+            return collect();
+        }
+
+        $query = $modelClass::query()
+            ->where('project_id', $projectId)
+            ->latest()
+            ->with('attachments');
+
+        if ($searchSubject !== '') {
+            $like = '%'.$searchSubject.'%';
+            $query->where('subject', 'like', $like);
+        }
+
+        if ($searchAttachment !== '') {
+            $like = '%'.$searchAttachment.'%';
+            $query->whereHas('attachments', function ($q) use ($like, $table) {
+                $q->where('message_table', $table)
+                    ->where(function ($inner) use ($like) {
+                        $inner->where('original_name', 'like', $like);
+                        if ($this->cols('project_comm_attachments', ['path'])) {
+                            $inner->orWhere('path', 'like', $like);
+                        }
+                    });
+            });
+        }
+
+        return $query->limit($limit)->get();
     }
 
     /**

@@ -437,10 +437,56 @@
     @endphp
 
     <div class="card">
-        <div class="card-header bg-light">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
             <strong>Liste (poslato)</strong>
         </div>
         <div class="card-body">
+            <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end mb-3">
+                @foreach(request()->except(['q_predmet', 'q_prilog', 'page']) as $qk => $qv)
+                    @if(is_array($qv))
+                        @foreach($qv as $qi => $qvi)
+                            <input type="hidden" name="{{ $qk }}[{{ $qi }}]" value="{{ $qvi }}">
+                        @endforeach
+                    @else
+                        <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                    @endif
+                @endforeach
+                <div class="col-12 col-md-5">
+                    <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
+                    <input type="search" class="form-control form-control-sm" id="q_predmet" name="q_predmet"
+                           value="{{ $searchSubject ?? '' }}"
+                           placeholder="npr. RFI, obaveštenje, dinamika…"
+                           maxlength="120">
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label small mb-1" for="q_prilog">Pretraga po prilozima</label>
+                    <input type="search" class="form-control form-control-sm" id="q_prilog" name="q_prilog"
+                           value="{{ $searchAttachment ?? '' }}"
+                           placeholder="npr. naziv fajla, PDF…"
+                           maxlength="120">
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Traži</button>
+                    @if(!empty($searchSubject) || !empty($searchAttachment))
+                        <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-secondary btn-sm" title="Poništi pretragu">✕</a>
+                    @endif
+                </div>
+            </form>
+            @if(!empty($searchSubject) || !empty($searchAttachment))
+                <div class="small text-muted mb-2">
+                    Filter:
+                    @if(!empty($searchSubject))
+                        predmet „{{ $searchSubject }}”
+                    @endif
+                    @if(!empty($searchSubject) && !empty($searchAttachment))
+                        ·
+                    @endif
+                    @if(!empty($searchAttachment))
+                        prilog „{{ $searchAttachment }}”
+                    @endif
+                    — prikaz do 200 po listi.
+                </div>
+            @endif
             <ul class="nav nav-tabs" role="tablist">
                 @foreach($tabs as $t)
                     <li class="nav-item" role="presentation">
