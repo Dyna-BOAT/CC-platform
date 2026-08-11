@@ -66,9 +66,9 @@ class OfferComparisonController extends Controller
     {
         $this->ensureTables();
 
-        $tenderId = $request->integer('tender_id') ?: null;
-        $projectId = $request->integer('project_id') ?: null;
-        $grupaId = $request->integer('grupa_radova_id') ?: null;
+        $tenderId = $this->resolveIdParam($request, 'tender_id');
+        $projectId = $this->resolveIdParam($request, 'project_id');
+        $grupaId = $this->resolveIdParam($request, 'grupa_radova_id');
 
         if (! $tenderId && ! $projectId) {
             return redirect()
@@ -85,12 +85,12 @@ class OfferComparisonController extends Controller
         $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv', 'pib']);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
-        // Sve već okačene ponude (dokumenti) za tender/projekat — UI filtrira po kategoriji
+        // Isto kao analiza: svi okačeni dokumenti sa liste upita za ovaj tender/projekat
         $listaDocs = $this->collectListaDocuments(
             $tenderId,
             $projectId,
             null,
-            true
+            false
         );
 
         $kategorijeSaDokumentima = $listaDocs
@@ -143,7 +143,7 @@ class OfferComparisonController extends Controller
             $tenderId ? (int) $tenderId : null,
             $projectId ? (int) $projectId : null,
             $grupaId,
-            $request->boolean('excel_only', true)
+            $request->boolean('excel_only', false)
         );
 
         return response()->json([
@@ -365,22 +365,38 @@ class OfferComparisonController extends Controller
     /**
      * @return \Illuminate\Support\Collection<int, array<string, mixed>>
      */
-    private function collectListaDocuments(?int $tenderId, ?int $projectId, ?int $grupaId = null, bool $excelOnly = true)
+    private function collectListaDocuments(?int $tenderId, ?int $projectId, ?int $grupaId = null, bool $excelOnly = false)
     {
         if (! Schema::hasTable('lista_ponudas') || ! Schema::hasTable('ponuda_dokuments')) {
             return collect();
         }
 
         $listaQuery = ListaPonuda::query()
-            ->with(['poslovniPartner:id,naziv', 'documents', 'grupaRadova:id,sifra,naziv', 'grupeRadova:id,sifra,naziv'])
-            ->whereHas('documents', function ($q) {
-                $q->where(function ($d) {
-                    $d->whereNotNull('google_file_id')->where('google_file_id', '!=', '')
-                        ->orWhere(function ($p) {
-                            $p->whereNotNull('path')->where('path', '!=', '');
-                        });
-                });
+            ->with(['poslovniPartner:id,naziv', 'documents', 'grupaRadova:id,sifra,naziv', 'grupeRadova:id,sifra,naziv']);
+
+        // Isti opseg kao /analiza-ponuda: lista upita za tender, plus vezani projekat
+        if ($tenderId) {
+            $relatedProjectIds = Project::query()->where('tender_id', $tenderId)->pluck('id');
+            if ($projectId) {
+                $relatedProjectIds = $relatedProjectIds->push($projectId)->unique()->values();
+            }
+            $listaQuery->where(function ($q) use ($tenderId, $relatedProjectIds) {
+                $q->where('tender_id', $tenderId);
+                if ($relatedProjectIds->isNotEmpty()) {
+                    $q->orWhereIn('project_id', $relatedProjectIds);
+                }
             });
+        } elseif ($projectId) {
+            $tenderFromProject = Project::query()->where('id', $projectId)->value('tender_id');
+            $listaQuery->where(function ($q) use ($projectId, $tenderFromProject) {
+                $q->where('project_id', $projectId);
+                if ($tenderFromProject) {
+                    $q->orWhere('tender_id', $tenderFromProject);
+                }
+            });
+        } else {
+            return collect();
+        }
 
         if ($grupaId) {
             $listaQuery->where(function ($q) use ($grupaId) {
@@ -389,16 +405,10 @@ class OfferComparisonController extends Controller
             });
         }
 
-        if ($tenderId) {
-            $listaQuery->where('tender_id', $tenderId);
-        } elseif ($projectId) {
-            $listaQuery->where('project_id', $projectId);
-        }
-
         $out = collect();
-        $seenFileIds = [];
+        $seenKeys = [];
 
-        foreach ($listaQuery->latest()->limit(300)->get() as $lista) {
+        foreach ($listaQuery->latest()->limit(500)->get() as $lista) {
             $partnerName = $lista->poslovniPartner?->naziv
                 ?: ($lista->poslovni_partner_name ?: $lista->naziv_ponudjaca ?: 'Ponuda #'.$lista->id);
             $partnerId = $lista->poslovni_partner_id;
@@ -417,33 +427,74 @@ class OfferComparisonController extends Controller
 
             foreach ($lista->documents as $doc) {
                 /** @var PonudaDokument $doc */
-                $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
-                if ($fid === '' || isset($seenFileIds[$fid])) {
+                $fid = trim((string) ($doc->google_file_id ?: ''));
+                if ($fid === '') {
+                    // path ponekad drži file id
+                    $path = trim((string) ($doc->path ?: ''));
+                    if ($path !== '' && ! str_contains($path, '/') && ! str_contains($path, '\\')) {
+                        $fid = $path;
+                    }
+                }
+                if ($fid === '') {
                     continue;
                 }
+
                 $filename = (string) ($doc->filename ?: '');
-                if ($excelOnly && ! $this->looksLikeExcel($filename)) {
+                $isExcel = $this->looksLikeExcel($filename);
+                if ($excelOnly && ! $isExcel) {
                     continue;
                 }
-                $seenFileIds[$fid] = true;
+
+                $dedupeKey = $fid.'|'.$doc->id;
+                if (isset($seenKeys[$dedupeKey])) {
+                    continue;
+                }
+                $seenKeys[$dedupeKey] = true;
+
+                $fileLabel = $filename !== '' ? $filename : ('dokument-'.$doc->id);
                 $out->push([
                     'lista_ponuda_id' => $lista->id,
                     'dokument_id' => $doc->id,
                     'drive_file_id' => $fid,
-                    'file_name' => $filename !== '' ? $filename : ('dokument-'.$doc->id),
+                    'file_name' => $fileLabel,
                     'file_url' => 'https://drive.google.com/file/d/'.$fid.'/view',
                     'partner_id' => $partnerId,
                     'partner_name' => $partnerName,
                     'label' => $partnerName,
                     'grupa_ids' => $grupaIds,
                     'grupa_label' => $grupaLabel,
-                    'is_excel' => $this->looksLikeExcel($filename),
-                    'option_label' => $partnerName.' · '.$grupaLabel.' · '.($filename !== '' ? $filename : 'dokument'),
+                    'is_excel' => $isExcel,
+                    'option_label' => $partnerName.' · '.$grupaLabel.' · '.$fileLabel.($isExcel ? '' : ' (nije Excel)'),
                 ]);
             }
         }
 
-        return $out->sortBy('option_label', SORT_NATURAL | SORT_FLAG_CASE)->values();
+        return $out
+            ->sortBy([
+                ['is_excel', 'desc'],
+                ['option_label', 'asc'],
+            ])
+            ->values();
+    }
+
+    private function resolveIdParam(Request $request, string $key): ?int
+    {
+        $raw = $request->input($key);
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_int($raw) || (is_string($raw) && ctype_digit($raw))) {
+            $id = (int) $raw;
+
+            return $id > 0 ? $id : null;
+        }
+        if (is_string($raw) && preg_match('/(\d+)/', $raw, $m)) {
+            $id = (int) $m[1];
+
+            return $id > 0 ? $id : null;
+        }
+
+        return null;
     }
 
     private function looksLikeExcel(string $filename): bool

@@ -80,21 +80,31 @@
                 </div>
 
                 <div class="mb-2">
-                    <label class="form-label">Izaberi ponude</label>
+                    <label class="form-label">Izaberi ponude sa liste upita</label>
                     <select name="selected_dokument_ids[]" id="oc-ponude" class="form-select" multiple style="width:100%;">
                         @foreach($listaDocs as $doc)
                             <option value="{{ $doc['dokument_id'] }}"
                                     data-grupa-ids="{{ implode(',', $doc['grupa_ids'] ?? []) }}"
+                                    data-excel="{{ !empty($doc['is_excel']) ? '1' : '0' }}"
                                     @selected(collect(old('selected_dokument_ids', []))->contains($doc['dokument_id']))>
                                 {{ $doc['option_label'] }}
                             </option>
                         @endforeach
                     </select>
                     <div class="form-text" id="oc-ponude-hint">
-                        @if($listaDocs->isEmpty())
-                            Nema okačenih Excel dokumenata za ovaj tender/projekat.
+                        @php
+                            $excelCount = $listaDocs->where('is_excel', true)->count();
+                            $allCount = $listaDocs->count();
+                        @endphp
+                        @if($allCount === 0)
+                            Nema okačenih dokumenata na listi upita za ovaj tender/projekat.
                         @else
-                            Pronađeno {{ $listaDocs->count() }} okačenih Excel dokumenata. Izaberi jednu ili više.
+                            Sa liste upita: {{ $allCount }} dokument(a)
+                            @if($excelCount < $allCount)
+                                (Excel: {{ $excelCount }} — za automatsko poređenje biraj Excel fajlove).
+                            @else
+                                · izaberi jednu ili više ponuda.
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -204,11 +214,13 @@
 
         if (hint) {
             if (!allDocs.length) {
-                hint.textContent = 'Nema okačenih Excel dokumenata za ovaj tender/projekat.';
+                hint.textContent = 'Nema okačenih dokumenata na listi upita za ovaj tender/projekat.';
             } else if (!filtered.length) {
-                hint.textContent = 'Nema okačenih Excel ponuda za izabranu kategoriju.';
+                hint.textContent = 'Nema okačenih ponuda za izabranu kategoriju.';
             } else {
-                hint.textContent = 'Prikazano ' + filtered.length + ' od ' + allDocs.length + ' okačenih Excel dokumenata.';
+                const excelN = filtered.filter(function (d) { return d.is_excel; }).length;
+                hint.textContent = 'Prikazano ' + filtered.length + ' od ' + allDocs.length
+                    + ' dokumenata sa liste upita (Excel: ' + excelN + ').';
             }
         }
     }
