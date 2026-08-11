@@ -63,13 +63,20 @@
                     <label class="form-label">Pretraga po kategoriji radova</label>
                     <select id="oc-kategorija" class="form-select" style="width:100%;">
                         <option value="">Sve kategorije</option>
-                        @foreach($grupeZaFilter as $g)
+                        @forelse($grupeZaFilter as $g)
                             <option value="{{ $g->id }}" @selected((string)old('grupa_radova_id', $grupaId) === (string)$g->id)>
                                 {{ $g->sifra ? $g->sifra.' — ' : '' }}{{ $g->naziv }}
                             </option>
-                        @endforeach
+                        @empty
+                        @endforelse
                     </select>
-                    <div class="form-text">Ukucaj šifru ili naziv grupe radova da suziš listu ponuda.</div>
+                    <div class="form-text">
+                        @if($grupeZaFilter->isEmpty())
+                            Nema kategorija na okačenim dokumentima ponuda za ovaj tender/projekat.
+                        @else
+                            Prikazane su samo kategorije koje su dodate na okačene dokumente ponuda.
+                        @endif
+                    </div>
                 </div>
 
                 <div class="mb-2">

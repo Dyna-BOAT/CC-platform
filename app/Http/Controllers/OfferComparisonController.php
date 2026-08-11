@@ -95,18 +95,15 @@ class OfferComparisonController extends Controller
 
         $kategorijeSaDokumentima = $listaDocs
             ->flatMap(fn ($d) => $d['grupa_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
             ->unique()
             ->filter()
             ->values();
 
-        $grupeZaFilter = $grupeRadova->filter(
-            fn ($g) => $kategorijeSaDokumentima->isEmpty() || $kategorijeSaDokumentima->contains($g->id)
-        )->values();
-
-        // Ako nema dokumenata sa grupom, i dalje prikaži sve grupe radi pretrage
-        if ($grupeZaFilter->isEmpty()) {
-            $grupeZaFilter = $grupeRadova;
-        }
+        // Samo kategorije koje su stvarno dodate na okačene dokumente ponuda
+        $grupeZaFilter = $grupeRadova
+            ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
+            ->values();
 
         return view('offer-comparison.create', compact(
             'tender',
