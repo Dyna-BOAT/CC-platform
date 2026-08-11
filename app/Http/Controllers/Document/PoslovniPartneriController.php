@@ -50,8 +50,8 @@ class PoslovniPartneriController extends Controller
 
         $partners = PoslovniPartner::query()
             ->with('kontakti')
-            ->searchTerm($query)
-            ->select('id', 'naziv', 'email', 'drzava', 'pib', 'primarna_delatnost')
+            ->searchTermAutocomplete($query)
+            ->select('id', 'naziv', 'email', 'drzava', 'pib', 'primarna_delatnost', 'tip')
             ->limit(5)
             ->get()
             ->map(function ($partner) {

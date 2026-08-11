@@ -53,7 +53,7 @@
         @endforeach
     </select>
     <small id="tip-ostalo-hint" class="text-muted d-block mt-1" @if($selectedTip !== \App\Models\PoslovniPartner::TIP_OSTALO) style="display:none;" @endif>
-        Partneri tipa „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama.
+        Partneri tipa „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama po nazivu — mogu se naći samo pretragom po PIB-u.
     </small>
 </div>
 <div class="form-group">

@@ -177,6 +177,43 @@ class PoslovniPartner extends Model
         });
     }
 
+    /**
+     * Autocomplete: tip „Ostalo“ je sakriven iz pretrage po nazivu/delatnosti,
+     * ali se i dalje nalazi kada se traži po PIB-u.
+     */
+    public function scopeSearchTermAutocomplete($query, ?string $term)
+    {
+        $term = trim((string) $term);
+        if ($term === '') {
+            return $query->whereRaw('0 = 1');
+        }
+
+        $pibTerm = preg_replace('/\s+/', '', $term) ?? $term;
+
+        return $query->where(function ($q) use ($term, $pibTerm) {
+            // Vidljivi tipovi: naziv / PIB / delatnost
+            $q->where(function ($visible) use ($term) {
+                $visible->visibleInLists()
+                    ->where(function ($search) use ($term) {
+                        $search->where('naziv', 'like', '%'.$term.'%')
+                            ->orWhere('pib', 'like', '%'.$term.'%')
+                            ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
+                    });
+            });
+
+            // Tip „Ostalo“: samo po PIB-u
+            $q->orWhere(function ($hidden) use ($term, $pibTerm) {
+                $hidden->where('tip', self::TIP_OSTALO)
+                    ->where(function ($pibQ) use ($term, $pibTerm) {
+                        $pibQ->where('pib', 'like', '%'.$term.'%');
+                        if ($pibTerm !== $term) {
+                            $pibQ->orWhere('pib', 'like', '%'.$pibTerm.'%');
+                        }
+                    });
+            });
+        });
+    }
+
     /** @return array<string, string> */
     public static function tipOptions(): array
     {
