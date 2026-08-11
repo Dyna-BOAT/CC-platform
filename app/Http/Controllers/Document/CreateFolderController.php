@@ -59,6 +59,14 @@ class CreateFolderController extends Controller
             // Direktno kreiraj folder
             $disk->makeDirectory($fullPath);
 
+            try {
+                StructureFolder::firstOrCreate(
+                    ['path' => $fullPath],
+                    ['name' => $folderName]
+                );
+            } catch (\Throwable) {
+            }
+
             ProjectFolderCache::forget($project->id, $currentPath);
 
             return back()->with('success', 'Folder "' . $folderName . '" je kreiran.');

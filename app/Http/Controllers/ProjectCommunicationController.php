@@ -904,6 +904,17 @@ class ProjectCommunicationController extends Controller
                 \App\Support\ProjectFolderCache::forget($project->id, $parent);
             }
 
+            // Registruj putanju u strukturi (bez role/config) — da mapiranje Drive ID radi;
+            // pristup i dalje nasleđuje roditelja.
+            try {
+                \App\Models\StructureFolder::firstOrCreate(
+                    ['path' => $fullPath],
+                    ['name' => $name]
+                );
+            } catch (\Throwable) {
+                // ne blokiraj kreiranje na Drive-u ako structure insert padne
+            }
+
             return response()->json([
                 'ok' => true,
                 'already_exists' => false,

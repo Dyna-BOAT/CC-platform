@@ -1370,68 +1370,55 @@ class ProjectController extends Controller
         try {
             $data = Cache::remember($cacheKey, ProjectFolderCache::TTL_SECONDS, function () use ($disk, $dbFolders, $project, $currentPath) {
 
-                // Dohvati samo jedan nivo (ne rekurzivno)
-                $files = collect($disk->files($currentPath, false) ?: []);
-                $directories = collect($disk->directories($currentPath, false) ?: []);
+                // Dohvati samo jedan nivo (ne rekurzivno) — ID-jevi iz Drive metadata (radi i za 3./4. nivo).
+                $contents = collect($disk->listContents($currentPath ?: '', false) ?? []);
+                $files = $contents->filter(fn ($item) => $item->type() === 'file');
+                $directories = $contents->filter(fn ($item) => $item->type() === 'dir');
 
                 // Mapiraj baze foldera po path-u radi bržeg lookup-a
                 $folderMap = $dbFolders->mapWithKeys(fn($f) => [$f->structureFolder->path ?? '' => $f]);
 
                 // Dokumenti (fajlovi) u trenutnom folderu
-                $documents = $files->map(function ($f) use ($project, $currentPath) {
-                    $fileName = basename($f);
-
-                    // sigurnosna provera: nemoj zvat API sa praznim parametrom
-                    $parentId = $currentPath ?: $project->google_folder_id;
-                    $fileId = null;
-                    if (!empty($parentId) && !empty($fileName)) {
-                        try {
-                            $fileId = $this->getFileIdByName($project, $fileName, $parentId);
-                        } catch (\Throwable $e) {
-                            Log::warning("Neuspeo getFileIdByName za {$fileName} u {$parentId}: " . $e->getMessage());
-                            $fileId = null;
-                        }
-                    }
+                $documents = $files->map(function ($f) {
+                    $fileName = basename($f->path());
+                    $fileId = $f->extraMetadata()['id'] ?? null;
 
                     return [
                         'id' => $fileId,
                         'name' => $fileName,
-                        'path' => $f,
+                        'path' => $f->path(),
                         'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
                     ];
                 })->values()->toArray();
 
                 // Folderi samo trenutnog nivoa
                 $folders = $directories->map(function ($dir) use ($disk, $folderMap, $currentPath, $project) {
-                    $name = basename($dir);
+                    $name = basename($dir->path());
                     $folderPath = ltrim(($currentPath ? $currentPath . '/' : '') . $name, '/');
 
                     $folder = $folderMap[$folderPath] ?? null;
 
-                    // broj fajlova i last modified (samo trenutni nivo) — obezbedi da nema error-a
-                    $folderFiles = collect($disk->files($folderPath, false) ?: []);
+                    $childContents = collect($disk->listContents($folderPath, false) ?? []);
+                    $folderFiles = $childContents->filter(fn ($item) => $item->type() === 'file');
                     $fileCount = $folderFiles->count();
 
-                    $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
+                    $lastModifiedTs = $folderFiles->map(function ($f) use ($disk) {
+                        try {
+                            return $disk->lastModified($f->path()) ?? 0;
+                        } catch (\Throwable) {
+                            return 0;
+                        }
+                    })->max();
                     $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
 
-                    // VAŽNO: da Blade ne puca, svaki folder DOBIJA ključ 'documents' (može biti prazan niz)
-                    $documentsForFolder = $folderFiles->map(function ($f) use ($project, $folderPath) {
-                        $fileName = basename($f);
-                        $fileId = null;
-                        $parentId = $folderPath ?: $project->google_folder_id;
-                        if (!empty($parentId) && !empty($fileName)) {
-                            try {
-                                $fileId = $this->getFileIdByName($project, $fileName, $parentId);
-                            } catch (\Throwable $e) {
-                                Log::warning("Neuspeo getFileIdByName za {$fileName} u {$parentId}: " . $e->getMessage());
-                                $fileId = null;
-                            }
-                        }
+                    $documentsForFolder = $folderFiles->map(function ($f) {
+                        $fileName = basename($f->path());
+                        $fileId = $f->extraMetadata()['id'] ?? null;
+
                         return [
                             'id' => $fileId,
                             'name' => $fileName,
-                            'path' => $f,
+                            'path' => $f->path(),
                             'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
                         ];
                     })->values()->toArray();
@@ -1444,10 +1431,9 @@ class ProjectController extends Controller
                         'alarms' => $folder?->alarms ?? collect(),
                         'file_count' => $fileCount,
                         'last_modified' => $lastModified,
-                        // <-- obavezno documents ključ (može biti prazan niz)
                         'documents' => $documentsForFolder,
-                        // ensure view has google_folder_id key to avoid undefined index
-                        'google_folder_id' => $folder?->google_folder_id ?? '',
+                        'google_folder_id' => $folder?->google_folder_id
+                            ?? ($dir->extraMetadata()['id'] ?? ''),
                     ];
                 })
                 ->values()->toArray();
@@ -1592,6 +1578,8 @@ class ProjectController extends Controller
      *
      * 1. folder_roles (globalno) — putanja iz panela + nasleđivanje od roditelja
      * 2. config/access-rules.php — rezerva ako nema zapisa u bazi
+     * 3. nasleđivanje od roditelja — novi 3./4. nivo bez upisa u config ostaje otvoren
+     *    istim ulogama koje vide roditelja
      */
     private function canAccessFolder($user, string $folderPath, Project $project = null): bool
     {
@@ -1599,7 +1587,7 @@ class ProjectController extends Controller
             return false;
         }
 
-        $folderPath = trim($folderPath, '/');
+        $folderPath = trim(str_replace('\\', '/', $folderPath), '/');
         if ($folderPath === '') {
             return true;
         }
@@ -1616,7 +1604,19 @@ class ProjectController extends Controller
             return true;
         }
 
-        return $this->folderAllowedByAccessRules($folderPath, $user);
+        if ($this->folderAllowedByAccessRules($folderPath, $user)) {
+            return true;
+        }
+
+        // Podfolder (3.+ nivo): ako vidiš roditelja, vidiš i ovaj folder — bez upisa u config/panel.
+        if (str_contains($folderPath, '/')) {
+            $parent = trim(dirname($folderPath), '/\\');
+            if ($parent !== '' && $parent !== '.' && $parent !== $folderPath) {
+                return $this->canAccessFolder($user, $parent, $project);
+            }
+        }
+
+        return false;
     }
 
     /** Putanje za uparivanje sa folder_roles (panel čuva punu putanju). */
@@ -1791,25 +1791,19 @@ class ProjectController extends Controller
         }
 
         $structure = StructureFolder::where('path', $path)->first();
-        if (! $structure) {
-            return null;
-        }
 
-        $projectFolder = ProjectFolder::where('project_id', $project->id)
-            ->where('structure_folder_id', $structure->id)
-            ->first();
+        if ($structure) {
+            $projectFolder = ProjectFolder::where('project_id', $project->id)
+                ->where('structure_folder_id', $structure->id)
+                ->first();
 
-        $googleId = $projectFolder->google_folder_id ?? null;
-        if ($googleId) {
-            return $googleId;
-        }
-
-        if (! $create) {
-            return null;
+            $googleId = $projectFolder->google_folder_id ?? null;
+            if ($googleId) {
+                return $googleId;
+            }
         }
 
         try {
-            // Use existing Google auth helper to get Drive service
             $googleAuth = app()->make(GoogleAuthController::class);
             $drive = $googleAuth->getDriveServiceForProject($project);
             if (! $drive) {
@@ -1833,22 +1827,27 @@ class ProjectController extends Controller
 
                 if ($file) {
                     $parentId = $file->getId();
-                } else {
+                } elseif ($create) {
                     $meta = new DriveFile();
                     $meta->setName($seg);
                     $meta->setMimeType('application/vnd.google-apps.folder');
                     $meta->setParents([$parentId]);
                     $created = $drive->files->create($meta, ['fields' => 'id']);
                     $parentId = $created->id;
+                } else {
+                    return null;
                 }
             }
 
             $googleId = $parentId;
 
-            ProjectFolder::updateOrCreate(
-                ['project_id' => $project->id, 'structure_folder_id' => $structure->id],
-                ['google_folder_id' => $googleId, 'folder_name' => $structure->name]
-            );
+            // Mapiraj u bazu samo ako postoji structure zapis (novi ad-hoc folderi i dalje rade preko Drive ID-a).
+            if ($structure) {
+                ProjectFolder::updateOrCreate(
+                    ['project_id' => $project->id, 'structure_folder_id' => $structure->id],
+                    ['google_folder_id' => $googleId, 'folder_name' => $structure->name]
+                );
+            }
 
             Log::debug('Mapped google folder id', ['project_id' => $project->id, 'path' => $path, 'google_id' => $googleId]);
 
