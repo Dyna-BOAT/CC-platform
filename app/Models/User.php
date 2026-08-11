@@ -159,6 +159,24 @@ class User extends Authenticatable
         return is_array($roles) && $roles !== [] && $this->hasAnyRole($roles);
     }
 
+    /**
+     * Unos količina iz građevinske knjige na Gantt-u (klik na kooperanta).
+     * Uključuje finansijske uloge + rukovodioca radova na gradilištu AG.
+     */
+    public function canEnterGkKolicine(): bool
+    {
+        if ($this->canSeeFinanceSensitiveValues()) {
+            return true;
+        }
+
+        return $this->hasAnyRole([
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+        ]);
+    }
+
     public function canAccessUgovorInvestitor(): bool
     {
         return \App\Support\UgovorInvestitorAccess::canAccess($this);

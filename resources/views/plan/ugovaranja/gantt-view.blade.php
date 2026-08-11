@@ -8,6 +8,8 @@
             <div class="d-flex gap-2 flex-wrap">
                 @php
                     $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
+                    $canEnterGk = auth()->check() && auth()->user()->canEnterGkKolicine();
+                    $canOpenPartnerModal = $canSeeMoney || $canEnterGk;
                     $ganttRekapStavke = collect($ugovor?->rekapitulacijaStavke ?? []);
                     $ganttRekapPdfId = $ugovor?->ugovor_dokument_google_file_id ?? null;
                     $ganttRekapValuta = $ugovor?->valutaKod() ?? 'RSD';
@@ -42,11 +44,12 @@
             window.__ganttMonthlyWeekDetails = @json($hasPlanTimeline ? ($ganttMonthlyWeekDetails ?? []) : []);
             window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
             window.__ganttCanSeeMoney = @json($canSeeMoney);
+            window.__ganttCanEnterGk = @json($canEnterGk);
             window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
             window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
             window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
             window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
-            window.__ganttGkKolicinaByUgovorId = @json($canSeeMoney ? ($ganttGkKolicinaByUgovorId ?? []) : []);
+            window.__ganttGkKolicinaByUgovorId = @json($canEnterGk ? ($ganttGkKolicinaByUgovorId ?? []) : []);
             window.__ganttGkStoreUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project));
             window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project));
             window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
@@ -82,7 +85,7 @@
                             <strong>Broj aktivnosti:</strong> {{ $planItems->count() }}
                         </div>
                     </div>
-                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                    @if($canSeeMoney && $ugovor && $ugovor->pocetak && $ugovor->kraj)
                         <div class="row mt-3 pt-3 border-top" style="color: #333;">
                             <div class="col-md-12">
                                 <h6 class="mb-2" style="color: #333;">📋 Ugovoreni datumi (bazna linija):</h6>
@@ -97,7 +100,7 @@
                                 <strong>Ugovoreno trajanje:</strong> {{ \Carbon\Carbon::parse($ugovor->pocetak)->diffInDays(\Carbon\Carbon::parse($ugovor->kraj)) }} dana
                             </div>
                         </div>
-                    @else
+                    @elseif($canSeeMoney)
                         <div class="alert alert-warning mt-3 mb-0">
                             <small>⚠️ Projekat nema definisan ugovor sa investitorom ili ugovoreni datumi nisu postavljeni</small>
                         </div>
@@ -130,7 +133,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                                @if($canSeeMoney && $ugovor && $ugovor->pocetak && $ugovor->kraj)
                                     @php
                                         $ugovorPocetak = \Carbon\Carbon::parse($ugovor->pocetak);
                                         $ugovorKraj = \Carbon\Carbon::parse($ugovor->kraj);
@@ -144,7 +147,7 @@
                                         <td colspan="{{ $leftColspan }}" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
-                                                @if($canSeeMoney && $ugovor && $ugovor->vrednost_ugovora)
+                                                @if($ugovor->vrednost_ugovora)
                                                 | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
                                                 @endif
                                             </small>
@@ -246,6 +249,8 @@
                                             'minDate' => $minDate,
                                             'totalDays' => $totalDays,
                                             'canSeeMoney' => $canSeeMoney,
+                                            'canEnterGk' => $canEnterGk,
+                                            'canOpenPartnerModal' => $canOpenPartnerModal,
                                         ])
                                         @foreach($block['items'] as $childIndex => $item)
                                             @include('plan.ugovaranja.partials.gantt-item-row', [
@@ -256,6 +261,8 @@
                                                 'colors' => $colors,
                                                 'project' => $project,
                                                 'canSeeMoney' => $canSeeMoney,
+                                                'canEnterGk' => $canEnterGk,
+                                                'canOpenPartnerModal' => $canOpenPartnerModal,
                                                 'accordionChild' => true,
                                                 'accordionGroupId' => $block['key'],
                                             ])
@@ -269,6 +276,8 @@
                                             'colors' => $colors,
                                             'project' => $project,
                                             'canSeeMoney' => $canSeeMoney,
+                                            'canEnterGk' => $canEnterGk,
+                                            'canOpenPartnerModal' => $canOpenPartnerModal,
                                             'accordionChild' => false,
                                             'accordionGroupId' => null,
                                         ])
@@ -408,6 +417,7 @@
                     @endif
 
                     <!-- Ulazne situacije + GK količine za ugovor -->
+                    @if($canOpenPartnerModal)
                     <div class="modal fade" id="ganttUgovorSituacijeModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                             <div class="modal-content">
@@ -416,6 +426,8 @@
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
+                                    @if($canSeeMoney)
+                                    <div id="ganttSitFinanceSections">
                                     <h6 class="mb-2">Isplaćeno iz PSIT (ovaj projekat)</h6>
                                     <p class="small text-muted mb-2" id="ganttPsitEmptyHint">Nema PSIT knjiženja odliva za ovog kooperanta na analitici projekta.</p>
                                     <div class="table-responsive mb-4">
@@ -470,9 +482,11 @@
                                     </div>
 
                                     <hr>
+                                    </div>
+                                    @endif
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                         <h6 class="mb-0">Količine iz građevinske knjige</h6>
-                                        @if($canSeeMoney)
+                                        @if($canEnterGk)
                                         <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn">
                                             Uvezi iz odobrene ponude
                                         </button>
@@ -499,7 +513,7 @@
                                         </table>
                                     </div>
 
-                                    @if($canSeeMoney)
+                                    @if($canEnterGk)
                                     <form method="POST" action="{{ route('plan-ugovaranja.gantt-gk-kolicina.store', $project) }}" class="border rounded p-3 bg-light" id="ganttGkAddForm">
                                         @csrf
                                         <input type="hidden" name="ugovor_podizvodjac_id" id="ganttGkUgovorId" value="">
@@ -542,6 +556,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
 
                     <!-- Cash flow info modal -->
                     <div class="modal fade" id="cashflowInfoModal" tabindex="-1" aria-hidden="true">
@@ -714,7 +729,8 @@
             </div>
             @endif
 
-            <!-- Finansije (dostupne i bez Gantt timeline-a) -->
+            <!-- Finansije (samo uloge sa finansijskim pristupom — AG ovo ne vidi) -->
+            @if($canSeeMoney)
             <div class="card {{ $hasPlanTimeline ? 'mt-3' : '' }}">
                 <div class="card-header bg-success text-white">
                     <h5 class="mb-0">Finansijski pregled</h5>
@@ -1856,6 +1872,7 @@
                     @endif
                 </div>
             </div>
+            @endif
 
             @if($hasPlanTimeline)
             <!-- Legenda -->
@@ -2316,7 +2333,10 @@
 
                     const title = document.getElementById('ganttSitModalTitle');
                     if (title) {
-                        title.textContent = (partner ? (partner + ' — ') : '') + 'PSIT isplata / situacije / GK';
+                        const canMoney = !!window.__ganttCanSeeMoney;
+                        title.textContent = partner
+                            ? (partner + (canMoney ? ' — PSIT isplata / situacije / GK' : ' — građevinska knjiga'))
+                            : (canMoney ? 'PSIT isplata / situacije / GK' : 'Građevinska knjiga');
                     }
                     const lista = document.getElementById('ganttSitListaLink');
                     if (lista) lista.setAttribute('href', listaUrl);
@@ -2333,6 +2353,30 @@
                     renderPsit(aliases);
                     renderSituacije();
                     renderGk(ugovorId);
+                    if (!ugovorId && window.__ganttCanEnterGk) {
+                        const statusEl = document.getElementById('ganttGkImportStatus');
+                        if (statusEl) {
+                            statusEl.textContent = 'Za unos količina potreban je ugovor podizvođača na ovoj stavci plana.';
+                            statusEl.className = 'small mb-2 text-warning';
+                        }
+                        const form = document.getElementById('ganttGkAddForm');
+                        if (form) {
+                            form.querySelectorAll('input,button').forEach(function (el) {
+                                if (el.name === '_token') return;
+                                el.disabled = true;
+                            });
+                        }
+                    } else {
+                        const form = document.getElementById('ganttGkAddForm');
+                        if (form) {
+                            form.querySelectorAll('input,button').forEach(function (el) { el.disabled = false; });
+                        }
+                        const statusEl = document.getElementById('ganttGkImportStatus');
+                        if (statusEl && !statusEl.dataset.keep) {
+                            statusEl.textContent = '';
+                            statusEl.className = 'small mb-2';
+                        }
+                    }
                 });
             });
 

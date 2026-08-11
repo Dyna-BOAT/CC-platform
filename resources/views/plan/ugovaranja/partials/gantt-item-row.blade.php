@@ -195,7 +195,7 @@
                                                     : null;
                                             @endphp
                                             <small style="color: #555;">
-                                                @if($canSeeMoney && trim((string) ($item->kooperant ?? '')) !== '')
+                                                @if(($canOpenPartnerModal ?? $canSeeMoney) && trim((string) ($item->kooperant ?? '')) !== '')
                                                     @php
                                                         $koopPartnerNaziv = trim((string) ($ugovorPodizvodjac?->partner?->naziv ?? ''));
                                                         $koopAliases = array_values(array_unique(array_filter([
@@ -206,7 +206,7 @@
                                                     <button type="button"
                                                         class="btn btn-link btn-sm p-0 align-baseline text-decoration-underline js-gantt-ugovor-situacije"
                                                         style="color: #555; font-size: inherit;"
-                                                        title="Plaćene fakture / situacije iz PSIT za ovog kooperanta"
+                                                        title="{{ ($canSeeMoney ?? false) ? 'Plaćene fakture / situacije / GK količine' : 'Unesi količine iz građevinske knjige' }}"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#ganttUgovorSituacijeModal"
                                                         data-ugovor-id="{{ $ugovorPodizvodjac->id ?? '' }}"

@@ -2386,7 +2386,7 @@ class PlanUgovaranjaController extends Controller
      */
     public function storeGkKolicina(Request $request, Project $project)
     {
-        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
 
         $data = $request->validate([
             'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
@@ -2437,7 +2437,7 @@ class PlanUgovaranjaController extends Controller
 
     public function destroyGkKolicina(Project $project, UgovorGkKolicina $kolicina)
     {
-        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
         abort_unless((int) $kolicina->project_id === (int) $project->id, 404);
 
         $kolicina->delete();
@@ -2456,7 +2456,7 @@ class PlanUgovaranjaController extends Controller
         Project $project,
         OdobrenaPonudaKolicinaExtractor $extractor
     ) {
-        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
         abort_unless(Schema::hasTable('ugovor_gk_kolicinas'), 422, 'Tabela ugovor_gk_kolicinas nije dostupna.');
 
         $data = $request->validate([
