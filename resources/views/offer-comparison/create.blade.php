@@ -2,14 +2,17 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container" style="max-width: 920px;">
+<div class="container" style="max-width: 980px;">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="fw-bold mb-1">Novo poređenje ponuda</h2>
-            <p class="text-muted small mb-0">Predmer + Excel ponude (isti format). Match: šifra / rb.</p>
+            <p class="text-muted small mb-0">
+                @if($tender) Tender: <strong>{{ $tender->name }}</strong> @endif
+                @if($project) · Projekat: <strong>{{ $project->name }}</strong> @endif
+            </p>
         </div>
         <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $tenderId, 'project_id' => $projectId])) }}"
-           class="btn btn-outline-secondary btn-sm">← Lista</a>
+           class="btn btn-outline-secondary btn-sm">← Nazad</a>
     </div>
 
     @if(session('error'))
@@ -25,6 +28,7 @@
         @csrf
         <input type="hidden" name="tender_id" value="{{ $tenderId }}">
         <input type="hidden" name="project_id" value="{{ $projectId ?? $project?->id }}">
+        <input type="hidden" name="grupa_radova_id" id="oc-grupa-hidden" value="{{ old('grupa_radova_id', $grupaId) }}">
 
         <div class="card mb-3">
             <div class="card-body">
@@ -52,43 +56,52 @@
         </div>
 
         <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <strong>Ponude</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="oc-add-bid">+ Dodaj ponudu</button>
-            </div>
-            <div class="card-body" id="oc-bids">
-                @for($i = 0; $i < max(2, count(old('bids', [1,2]))); $i++)
-                    <div class="border rounded p-3 mb-2 oc-bid-row">
-                        <div class="row g-2">
-                            <div class="col-md-4">
-                                <label class="form-label small">Oznaka</label>
-                                <input type="text" name="bids[{{ $i }}][label]" class="form-control form-control-sm"
-                                       value="{{ old("bids.$i.label", 'Ponuda '.chr(65+$i)) }}">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small">Partner (opciono)</label>
-                                <select name="bids[{{ $i }}][poslovni_partner_id]" class="form-select form-select-sm">
-                                    <option value="">—</option>
-                                    @foreach($partners as $p)
-                                        <option value="{{ $p->id }}" @selected((string)old("bids.$i.poslovni_partner_id") === (string)$p->id)>
-                                            {{ $p->naziv }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small">Excel upload</label>
-                                <input type="file" name="bids[{{ $i }}][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv">
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small">Drive link</label>
-                                <input type="text" name="bids[{{ $i }}][drive_url]" class="form-control form-control-sm"
-                                       value="{{ old("bids.$i.drive_url") }}"
-                                       placeholder="https://drive.google.com/file/d/...">
-                            </div>
-                        </div>
+            <div class="card-body">
+                <h6 class="fw-semibold mb-3">Okačene ponude sa liste</h6>
+
+                <div class="mb-3">
+                    <label class="form-label">Pretraga po kategoriji radova</label>
+                    <select id="oc-kategorija" class="form-select" style="width:100%;">
+                        <option value="">Sve kategorije</option>
+                        @foreach($grupeZaFilter as $g)
+                            <option value="{{ $g->id }}" @selected((string)old('grupa_radova_id', $grupaId) === (string)$g->id)>
+                                {{ $g->sifra ? $g->sifra.' — ' : '' }}{{ $g->naziv }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Ukucaj šifru ili naziv grupe radova da suziš listu ponuda.</div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label">Izaberi ponude</label>
+                    <select name="selected_dokument_ids[]" id="oc-ponude" class="form-select" multiple style="width:100%;">
+                        @foreach($listaDocs as $doc)
+                            <option value="{{ $doc['dokument_id'] }}"
+                                    data-grupa-ids="{{ implode(',', $doc['grupa_ids'] ?? []) }}"
+                                    @selected(collect(old('selected_dokument_ids', []))->contains($doc['dokument_id']))>
+                                {{ $doc['option_label'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text" id="oc-ponude-hint">
+                        @if($listaDocs->isEmpty())
+                            Nema okačenih Excel dokumenata za ovaj tender/projekat.
+                        @else
+                            Pronađeno {{ $listaDocs->count() }} okačenih Excel dokumenata. Izaberi jednu ili više.
+                        @endif
                     </div>
-                @endfor
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Dodatne ponude (ručno)</strong>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="oc-add-bid">+ Dodaj</button>
+            </div>
+            <div class="card-body" id="oc-bids"></div>
+            <div class="card-footer small text-muted">
+                Samo ako ponuda nije okačena na listi — upload ili Drive link.
             </div>
         </div>
 
@@ -100,6 +113,7 @@
 
 <template id="oc-bid-template">
     <div class="border rounded p-3 mb-2 oc-bid-row">
+        <input type="hidden" name="bids[__I__][selected]" value="1">
         <div class="row g-2">
             <div class="col-md-4">
                 <label class="form-label small">Oznaka</label>
@@ -126,20 +140,96 @@
     </div>
 </template>
 
+<style>
+    #oc-kategorija + .select2-container .select2-selection--single,
+    #oc-ponude + .select2-container .select2-selection--multiple {
+        min-height: 38px;
+    }
+    #oc-ponude + .select2-container .select2-selection--multiple .select2-selection__choice {
+        white-space: normal;
+    }
+</style>
+
 <script>
 (function () {
+    const allDocs = @json($listaDocs->values());
+    const $kat = $('#oc-kategorija');
+    const $ponude = $('#oc-ponude');
+    const $grupaHidden = $('#oc-grupa-hidden');
+    const hint = document.getElementById('oc-ponude-hint');
+
+    $kat.select2({
+        placeholder: 'Pretraži kategoriju radova…',
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: function () { return 'Nema kategorije'; },
+            searching: function () { return 'Pretraga…'; }
+        }
+    });
+
+    $ponude.select2({
+        placeholder: 'Izaberi okačene ponude…',
+        allowClear: true,
+        width: '100%',
+        closeOnSelect: false,
+        language: {
+            noResults: function () { return 'Nema ponuda za izabranu kategoriju'; },
+            searching: function () { return 'Pretraga…'; }
+        }
+    });
+
+    function rebuildPonude(grupaId) {
+        const selected = ($ponude.val() || []).map(String);
+        const filtered = !grupaId
+            ? allDocs
+            : allDocs.filter(function (d) {
+                const ids = (d.grupa_ids || []).map(String);
+                return ids.indexOf(String(grupaId)) !== -1;
+            });
+
+        $ponude.empty();
+        filtered.forEach(function (doc) {
+            const opt = new Option(doc.option_label, String(doc.dokument_id), false, selected.indexOf(String(doc.dokument_id)) !== -1);
+            $ponude.append(opt);
+        });
+        $ponude.trigger('change');
+
+        if (hint) {
+            if (!allDocs.length) {
+                hint.textContent = 'Nema okačenih Excel dokumenata za ovaj tender/projekat.';
+            } else if (!filtered.length) {
+                hint.textContent = 'Nema okačenih Excel ponuda za izabranu kategoriju.';
+            } else {
+                hint.textContent = 'Prikazano ' + filtered.length + ' od ' + allDocs.length + ' okačenih Excel dokumenata.';
+            }
+        }
+    }
+
+    $kat.on('change', function () {
+        const gid = $kat.val() || '';
+        $grupaHidden.val(gid);
+        rebuildPonude(gid);
+    });
+
+    // initial filter if grupa preselected
+    if ($kat.val()) {
+        rebuildPonude($kat.val());
+    }
+
+    // manual bids
     const wrap = document.getElementById('oc-bids');
     const tpl = document.getElementById('oc-bid-template');
     const btn = document.getElementById('oc-add-bid');
-    if (!wrap || !tpl || !btn) return;
-    btn.addEventListener('click', function () {
-        const i = wrap.querySelectorAll('.oc-bid-row').length;
-        if (i >= 10) return;
-        const html = tpl.innerHTML.replaceAll('__I__', String(i));
-        wrap.insertAdjacentHTML('beforeend', html);
-        const last = wrap.querySelector('.oc-bid-row:last-child input[name*="[label]"]');
-        if (last) last.value = 'Ponuda ' + String.fromCharCode(65 + i);
-    });
+    let manualIdx = 100;
+    if (wrap && tpl && btn) {
+        btn.addEventListener('click', function () {
+            const html = tpl.innerHTML.replaceAll('__I__', String(manualIdx++));
+            wrap.insertAdjacentHTML('beforeend', html);
+            const last = wrap.querySelector('.oc-bid-row:last-child input[name*="[label]"]');
+            if (last) last.value = 'Ponuda ' + String.fromCharCode(65 + (manualIdx - 101));
+        });
+    }
 })();
 </script>
 @endsection

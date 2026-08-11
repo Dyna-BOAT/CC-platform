@@ -855,6 +855,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.index');
     Route::get('/poredjenje-ponuda/novo', [\App\Http\Controllers\OfferComparisonController::class, 'create'])
         ->name('offer-comparison.create');
+    Route::get('/poredjenje-ponuda/lista-dokumenta', [\App\Http\Controllers\OfferComparisonController::class, 'listaDocuments'])
+        ->name('offer-comparison.lista-documents');
     Route::post('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'store'])
         ->name('offer-comparison.store');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
