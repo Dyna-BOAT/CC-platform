@@ -3,18 +3,21 @@
 namespace App\Services\OfferComparison;
 
 use App\Services\AI\Drive\Extractors\PdfTextExtractor;
+use App\Services\AI\Ocr\PaddleOcrClient;
+use App\Services\AI\Ocr\PaddleOcrException;
 use App\Support\PredmerPositionKey;
 use App\Support\PredmerSifra;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Heurističko izvlačenje stavki (šifra/rb, količina, cena, ukupno) iz PDF ponude.
- * Radi najbolje na tekstualnim PDF-ovima; skenirane ide preko OCR-a (PaddleOCR).
+ * Tekstualni PDF → native extract; sken → obavezno PaddleOCR (jasna greška ako nije dostupan).
  */
 class OfferPdfItemsParser
 {
     public function __construct(
         private readonly PdfTextExtractor $pdf,
+        private readonly PaddleOcrClient $ocr,
     ) {}
 
     /**
@@ -22,13 +25,7 @@ class OfferPdfItemsParser
      */
     public function parse(string $path): array
     {
-        $text = trim($this->pdf->extract($path));
-        if ($text === '') {
-            throw new \RuntimeException(
-                'PDF nema izvučenog teksta. Ako je sken, uključi PaddleOCR ili dostavi Excel verziju ponude.'
-            );
-        }
-
+        $text = $this->resolveText($path);
         $lines = preg_split('/\R/u', $text) ?: [];
         $out = [];
         $seen = [];
@@ -53,7 +50,8 @@ class OfferPdfItemsParser
                 'sample' => mb_substr($text, 0, 400),
             ]);
             throw new \RuntimeException(
-                'Iz PDF ponude nisu prepoznate stavke (šifra/rb + cene). Probaj Excel verziju ili jasniji tekstualni PDF.'
+                'OCR/tekst iz PDF-a postoji ('.mb_strlen($text).' znakova), ali nisu prepoznate stavke '
+                .'(šifra/rb + cene). Za pouzdano poređenje dostavi Excel verziju ponude.'
             );
         }
 
@@ -64,6 +62,67 @@ class OfferPdfItemsParser
         return $out;
     }
 
+    private function resolveText(string $path): string
+    {
+        $minChars = (int) config('ai.paddleocr.min_chars', 80);
+
+        // 1) Native tekstualni sloj (bez OCR-a)
+        $native = '';
+        try {
+            $native = trim($this->pdf->extractNativeOnly($path));
+        } catch (\Throwable $e) {
+            Log::info('Offer PDF: native extract nije uspeo', ['error' => $e->getMessage()]);
+        }
+
+        if (mb_strlen($native) >= $minChars) {
+            return $native;
+        }
+
+        // 2) Sken / prazan tekst → obavezno OCR, sa jasnom greškom
+        if (! $this->ocr->enabled()) {
+            throw new \RuntimeException(
+                'PDF „'.basename($path).'” je sken (nema tekstualnog sloja). '
+                .'PaddleOCR nije uključen na serveru (PADDLEOCR_ENABLED). '
+                .'Uključi OCR ili uploaduj Excel verziju ponude.'
+            );
+        }
+
+        try {
+            $result = $this->ocr->ocrFile($path, basename($path), [
+                'max_pages' => (int) config('ai.paddleocr.max_pages', 40),
+                'dpi' => (int) config('ai.paddleocr.dpi', 150),
+            ]);
+            $ocrText = trim((string) ($result['text'] ?? ''));
+        } catch (PaddleOcrException $e) {
+            throw new \RuntimeException(
+                'PDF „'.basename($path).'” je sken. '.$e->getMessage()
+                .' Alternativa: uploaduj Excel verziju ponude i ponovo pokreni poređenje.',
+                0,
+                $e
+            );
+        } catch (\Throwable $e) {
+            throw new \RuntimeException(
+                'PDF „'.basename($path).'” je sken, a OCR nije uspeo: '.$e->getMessage()
+                .' Alternativa: Excel verzija ponude.',
+                0,
+                $e
+            );
+        }
+
+        if ($ocrText === '') {
+            throw new \RuntimeException(
+                'PaddleOCR je odgovorio, ali nije pročitao tekst iz „'.basename($path).'”. '
+                .'Proveri kvalitet skena ili dostavi Excel verziju.'
+            );
+        }
+
+        if ($native !== '' && ! str_contains($ocrText, $native)) {
+            return $native."\n\n".$ocrText;
+        }
+
+        return $ocrText;
+    }
+
     /**
      * @return array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}|null
      */
@@ -72,7 +131,6 @@ class OfferPdfItemsParser
         if ($line === '' || mb_strlen($line) < 6) {
             return null;
         }
-        // Preskoči očigledne naslove / zbirove
         $lower = mb_strtolower($line);
         if (preg_match('/\b(ukupno|rekapitulacija|potpis|mesto i datum|ponuda br)\b/u', $lower)) {
             if (! preg_match('/^\d/u', $line)) {
@@ -80,14 +138,11 @@ class OfferPdfItemsParser
             }
         }
 
-        // Tokenizuj: šifra na početku + brojevi na kraju
-        // Primer: 1.2.3 Opis radova m2 12,50 1.200,00 15.000,00
         if (! preg_match(
             '/^(\d+(?:\.\d+){0,6})\s+(.+?)\s+([A-Za-zčćžšđČĆŽŠĐ%\/\.]{1,12})?\s*([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?\s*$/u',
             $line,
             $m
         )) {
-            // Alternativa bez JM: 1.2 Opis ... 10 100,00 1000,00
             if (! preg_match(
                 '/^(\d+(?:\.\d+){0,6})\s+(.+?)\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?\s*$/u',
                 $line,
@@ -105,7 +160,6 @@ class OfferPdfItemsParser
             $sifra = $m[1];
             $opis = trim($m[2]);
             $jm = isset($m[3]) && $m[3] !== '' ? trim($m[3]) : null;
-            // Ako je „jm” zapravo broj, pomeri
             if ($jm !== null && $this->toFloat($jm) !== null && preg_match('/^[\d.,]+$/', $jm)) {
                 $opis = trim($opis.' '.$jm);
                 $jm = null;
@@ -123,13 +177,11 @@ class OfferPdfItemsParser
             return null;
         }
 
-        // 3 broja: količina, cena, ukupno | 2 broja: cena, ukupno (ili količina, cena)
         if ($n3 !== null) {
             $kolicina = $n1;
             $cena = $n2;
             $ukupno = $n3;
         } else {
-            // Ako n1*n2 ≈ nema trećeg — tretiraj kao količina + cena
             $kolicina = $n1;
             $cena = $n2;
             $ukupno = round($n1 * $n2, 4);
@@ -141,7 +193,6 @@ class OfferPdfItemsParser
             return null;
         }
 
-        // Odvoji čisti rb ako je celi broj
         $rb = PredmerPositionKey::pozicijaPredmeraInt($sifra);
         $opis = preg_replace('/\s+/u', ' ', $opis) ?: null;
 
@@ -166,12 +217,10 @@ class OfferPdfItemsParser
         if ($s === '') {
             return null;
         }
-        // 1.234.567,89
         if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/u', $s)) {
             $s = str_replace('.', '', $s);
             $s = str_replace(',', '.', $s);
         } elseif (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/u', $s)) {
-            // US-like thousands with comma
             $s = str_replace(',', '', $s);
         } elseif (str_contains($s, ',') && ! str_contains($s, '.')) {
             $s = str_replace(',', '.', $s);
