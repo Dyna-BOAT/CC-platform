@@ -145,7 +145,7 @@ class OfferComparisonRunner
                 foreach ($bids as $bid) {
                     $usedKeys = [];
                     foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $key = $item['match_key'];
+                        $key = $this->resolveItemMatchKey($item, $linesByKey);
                         $usedKeys[$key] = true;
 
                         if (! isset($linesByKey[$key])) {
@@ -215,6 +215,7 @@ class OfferComparisonRunner
                 'meta' => array_merge($comparison->meta ?? [], [
                     'predmer_rows' => count($predmerItems),
                     'bid_rows' => collect($bidItems)->map(fn ($rows) => count($rows))->all(),
+                    'match_mode' => 'sifra_rb_opis',
                     'finished_at' => now()->toIso8601String(),
                 ]),
             ]);
@@ -235,6 +236,45 @@ class OfferComparisonRunner
                 }
             }
         }
+    }
+
+    /**
+     * Upari stavku ponude sa postojećom linijom: šifra/rb, pa tačan opis, pa sličan opis (≥0.78).
+     *
+     * @param  array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $item
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     */
+    private function resolveItemMatchKey(array $item, array $linesByKey): string
+    {
+        $key = $item['match_key'];
+        if (isset($linesByKey[$key])) {
+            return $key;
+        }
+
+        $opisKey = PredmerPositionKey::opisKey($item['opis'] ?? null);
+        if ($opisKey !== null && isset($linesByKey[$opisKey])) {
+            return $opisKey;
+        }
+
+        // Fuzzy po opisu prema predmer linijama
+        $bestKey = null;
+        $bestScore = 0.0;
+        foreach ($linesByKey as $lineKey => $line) {
+            if (! $line->in_predmer) {
+                continue;
+            }
+            $score = PredmerPositionKey::opisSimilarity($item['opis'] ?? null, $line->opis);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestKey = $lineKey;
+            }
+        }
+
+        if ($bestKey !== null && $bestScore >= 0.78) {
+            return $bestKey;
+        }
+
+        return $key;
     }
 
     /**
@@ -277,11 +317,11 @@ class OfferComparisonRunner
 
             $sifra = $norm['sifra'] ?? null;
             $rb = $norm['redni_broj_pozicije'] ?? $norm['pozicija_predmera'] ?? null;
+            $opis = $norm['opis_aktivnosti'] ?? null;
             $key = PredmerPositionKey::sifraKey($sifra)
                 ?? PredmerPositionKey::rbKey($rb)
-                ?? null;
+                ?? PredmerPositionKey::opisKey($opis);
             if ($key === null) {
-                // poslednji fallback: opis hash — izbegavamo za MVP match
                 continue;
             }
             if (isset($seen[$key])) {
@@ -300,7 +340,7 @@ class OfferComparisonRunner
                 'match_key' => $key,
                 'sifra' => $sifra,
                 'redni_broj' => $rb !== null ? (string) $rb : null,
-                'opis' => $norm['opis_aktivnosti'] ?? null,
+                'opis' => $opis,
                 'jm' => $norm['jedinica_mere'] ?? null,
                 'kolicina' => $kolicina,
                 'cena' => $cena,

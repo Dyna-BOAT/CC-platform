@@ -10,11 +10,13 @@ use App\Support\PredmerSifra;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Heurističko izvlačenje stavki (šifra/rb, količina, cena, ukupno) iz PDF ponude.
- * Tekstualni PDF → native extract; sken → obavezno PaddleOCR (jasna greška ako nije dostupan).
+ * Izvlačenje stavki iz PDF ponude (native tekst ili OCR).
+ * Match: šifra/rb, a ako nema — po opisu pozicije.
  */
 class OfferPdfItemsParser
 {
+    private const JM = 'm2|m²|m3|m³|m1|m¹|kom|kg|t|h|ls|pauš|paus|set|kom\.|km|a|ha';
+
     public function __construct(
         private readonly PdfTextExtractor $pdf,
         private readonly PaddleOcrClient $ocr,
@@ -26,12 +28,13 @@ class OfferPdfItemsParser
     public function parse(string $path): array
     {
         $text = $this->resolveText($path);
-        $lines = preg_split('/\R/u', $text) ?: [];
+        $candidates = $this->mergeOcrLines($text);
+
         $out = [];
         $seen = [];
 
-        foreach ($lines as $line) {
-            $item = $this->parseLine(trim($line));
+        foreach ($candidates as $line) {
+            $item = $this->parseLine($line);
             if ($item === null) {
                 continue;
             }
@@ -47,11 +50,12 @@ class OfferPdfItemsParser
             Log::warning('Offer PDF: nijedna stavka nije prepoznata', [
                 'path' => $path,
                 'chars' => mb_strlen($text),
-                'sample' => mb_substr($text, 0, 400),
+                'sample' => mb_substr($text, 0, 600),
+                'merged_lines' => count($candidates),
             ]);
             throw new \RuntimeException(
                 'OCR/tekst iz PDF-a postoji ('.mb_strlen($text).' znakova), ali nisu prepoznate stavke '
-                .'(šifra/rb + cene). Za pouzdano poređenje dostavi Excel verziju ponude.'
+                .'(šifra/rb ili opis + cene). Za pouzdano poređenje dostavi Excel verziju ponude.'
             );
         }
 
@@ -66,7 +70,6 @@ class OfferPdfItemsParser
     {
         $minChars = (int) config('ai.paddleocr.min_chars', 80);
 
-        // 1) Native tekstualni sloj (bez OCR-a)
         $native = '';
         try {
             $native = trim($this->pdf->extractNativeOnly($path));
@@ -78,7 +81,6 @@ class OfferPdfItemsParser
             return $native;
         }
 
-        // 2) Sken / prazan tekst → obavezno OCR, sa jasnom greškom
         if (! $this->ocr->enabled()) {
             throw new \RuntimeException(
                 'PDF „'.basename($path).'” je sken (nema tekstualnog sloja). '
@@ -124,56 +126,121 @@ class OfferPdfItemsParser
     }
 
     /**
+     * OCR često lomi redove — spoji JM / brojeve sa prethodnim opisom.
+     *
+     * @return list<string>
+     */
+    private function mergeOcrLines(string $text): array
+    {
+        $raw = preg_split('/\R/u', $text) ?: [];
+        $merged = [];
+        $buf = '';
+
+        $flush = function () use (&$buf, &$merged) {
+            $t = trim(preg_replace('/\s+/u', ' ', $buf) ?? '');
+            if ($t !== '') {
+                $merged[] = $t;
+            }
+            $buf = '';
+        };
+
+        foreach ($raw as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '') {
+                continue;
+            }
+
+            $isJmOnly = (bool) preg_match('/^(?:'.self::JM.')\.?$/iu', $line);
+            $isNumsOnly = (bool) preg_match('/^[\d.,\s]+$/u', $line) && $this->countNumbers($line) >= 1;
+            $startsNewPos = (bool) preg_match('/^\d+(?:\.\d+){0,6}\b/u', $line);
+
+            if ($buf === '') {
+                $buf = $line;
+                continue;
+            }
+
+            if ($isJmOnly || $isNumsOnly) {
+                $buf .= ' '.$line;
+                // Ako već imamo 2+ broja na kraju — zatvori stavku
+                if ($this->trailingNumberCount($buf) >= 2) {
+                    $flush();
+                }
+                continue;
+            }
+
+            if ($startsNewPos && $this->trailingNumberCount($buf) >= 2) {
+                $flush();
+                $buf = $line;
+                continue;
+            }
+
+            // Novi opisni red bez šifre — ako buf već izgleda kao gotova stavka, flush
+            if ($this->trailingNumberCount($buf) >= 2 && preg_match('/^[\p{L}]/u', $line)) {
+                $flush();
+                $buf = $line;
+                continue;
+            }
+
+            $buf .= ' '.$line;
+        }
+        $flush();
+
+        return $merged;
+    }
+
+    /**
      * @return array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}|null
      */
     private function parseLine(string $line): ?array
     {
-        if ($line === '' || mb_strlen($line) < 6) {
+        if ($line === '' || mb_strlen($line) < 8) {
             return null;
         }
         $lower = mb_strtolower($line);
-        if (preg_match('/\b(ukupno|rekapitulacija|potpis|mesto i datum|ponuda br)\b/u', $lower)) {
-            if (! preg_match('/^\d/u', $line)) {
-                return null;
-            }
+        if (preg_match('/\b(rekapitulacija|potpis|mesto i datum|ponuda br|žiro|tekuci racun|tekuci račun|pdv|ukupno sa pdv)\b/u', $lower)) {
+            return null;
         }
 
+        // Traži 2–3 broja na kraju (količina/cena/ukupno)
         if (! preg_match(
-            '/^(\d+(?:\.\d+){0,6})\s+(.+?)\s+([A-Za-zčćžšđČĆŽŠĐ%\/\.]{1,12})?\s*([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?\s*$/u',
+            '/^(.*?)(?:\s+('.self::JM.')\.?)?\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?\s*$/iu',
             $line,
             $m
         )) {
-            if (! preg_match(
-                '/^(\d+(?:\.\d+){0,6})\s+(.+?)\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?\s*$/u',
-                $line,
-                $m2
-            )) {
-                return null;
-            }
-            $sifra = $m2[1];
-            $opis = trim($m2[2]);
-            $jm = null;
-            $n1 = $this->toFloat($m2[3]);
-            $n2 = $this->toFloat($m2[4]);
-            $n3 = isset($m2[5]) ? $this->toFloat($m2[5]) : null;
-        } else {
-            $sifra = $m[1];
-            $opis = trim($m[2]);
-            $jm = isset($m[3]) && $m[3] !== '' ? trim($m[3]) : null;
-            if ($jm !== null && $this->toFloat($jm) !== null && preg_match('/^[\d.,]+$/', $jm)) {
-                $opis = trim($opis.' '.$jm);
-                $jm = null;
-                $n1 = $this->toFloat($m[4]);
-                $n2 = $this->toFloat($m[5]);
-                $n3 = isset($m[6]) ? $this->toFloat($m[6]) : null;
-            } else {
-                $n1 = $this->toFloat($m[4]);
-                $n2 = $this->toFloat($m[5]);
-                $n3 = isset($m[6]) ? $this->toFloat($m[6]) : null;
-            }
+            return null;
         }
 
+        $head = trim($m[1] ?? '');
+        $jm = isset($m[2]) && $m[2] !== '' ? trim($m[2]) : null;
+        $n1 = $this->toFloat($m[3] ?? null);
+        $n2 = $this->toFloat($m[4] ?? null);
+        $n3 = isset($m[5]) ? $this->toFloat($m[5]) : null;
+
         if ($n1 === null || $n2 === null) {
+            return null;
+        }
+
+        // Opciona šifra/rb na početku
+        $sifra = null;
+        $opis = $head;
+        if (preg_match('/^(\d+(?:\.\d+){0,6})\s+(.+)$/u', $head, $hm)) {
+            $sifra = $hm[1];
+            $opis = trim($hm[2]);
+        }
+
+        $opis = preg_replace('/\s+/u', ' ', $opis) ?: '';
+        // Skini JM ako je ostao u opisu
+        if ($jm === null && preg_match('/^(.*)\s+('.self::JM.')\.?$/iu', $opis, $om)) {
+            $opis = trim($om[1]);
+            $jm = $om[2];
+        }
+
+        if (mb_strlen($opis) < 3 && $sifra === null) {
+            return null;
+        }
+
+        // Filtriraj "Ukupno ..." redove koji nisu pozicije
+        if (preg_match('/^\s*ukupno\b/iu', $opis) && $sifra === null) {
             return null;
         }
 
@@ -182,30 +249,54 @@ class OfferPdfItemsParser
             $cena = $n2;
             $ukupno = $n3;
         } else {
-            $kolicina = $n1;
-            $cena = $n2;
-            $ukupno = round($n1 * $n2, 4);
+            // 2 broja: češće količina + jed. cena (ili cena + ukupno)
+            if ($n1 > 0 && $n2 / max($n1, 1e-9) > 5 && $n2 > 50) {
+                // verovatno količina + ukupno bez jed. cene
+                $kolicina = $n1;
+                $ukupno = $n2;
+                $cena = round($n2 / $n1, 4);
+            } else {
+                $kolicina = $n1;
+                $cena = $n2;
+                $ukupno = round($n1 * $n2, 4);
+            }
         }
 
+        $rb = $sifra !== null ? PredmerPositionKey::pozicijaPredmeraInt($sifra) : null;
         $key = PredmerPositionKey::sifraKey($sifra)
-            ?? PredmerPositionKey::rbKey($sifra);
+            ?? PredmerPositionKey::rbKey($sifra)
+            ?? PredmerPositionKey::opisKey($opis);
+
         if ($key === null) {
             return null;
         }
-
-        $rb = PredmerPositionKey::pozicijaPredmeraInt($sifra);
-        $opis = preg_replace('/\s+/u', ' ', $opis) ?: null;
 
         return [
             'match_key' => $key,
             'sifra' => $sifra,
             'redni_broj' => $rb !== null ? (string) $rb : null,
-            'opis' => $opis,
+            'opis' => $opis !== '' ? $opis : null,
             'jm' => $jm,
             'kolicina' => $kolicina,
             'cena' => $cena,
             'ukupno' => $ukupno,
         ];
+    }
+
+    private function trailingNumberCount(string $line): int
+    {
+        if (! preg_match('/(?:([\d.,]+)\s*){1,4}$/u', $line, $m)) {
+            return 0;
+        }
+
+        return $this->countNumbers($m[0]);
+    }
+
+    private function countNumbers(string $s): int
+    {
+        preg_match_all('/\d+(?:[.,]\d+)*/u', $s, $m);
+
+        return count($m[0] ?? []);
     }
 
     private function toFloat(?string $raw): ?float
