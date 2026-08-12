@@ -454,24 +454,24 @@
                                                 $prikazPlanPocetak = $hasPlanirano && $planiraniPocetak ? $planiraniPocetak : $pocetakDate;
                                                 $prikazPlanKraj = $hasPlanirano && $planiraniKraj ? $planiraniKraj : $krajDate;
                                             @endphp
-                                            <div title="Planirani početak">{{ $prikazPlanPocetak->format('d.m.Y') }}</div>
-                                            <div class="text-muted" style="font-size: 10px;" title="Realni početak">
-                                                @if($hasRealno && $realniPocetak)
-                                                    {{ $realniPocetak->format('d.m.Y') }}
-                                                @else
-                                                    —
-                                                @endif
+                                            <div title="Planirani početak" style="color: {{ ($hasRealno && $realniPocetak) ? '#6c757d' : '#0d6efd' }};">
+                                                {{ $prikazPlanPocetak->format('d.m.Y') }}
                                             </div>
+                                            @if($hasRealno && $realniPocetak)
+                                                <div style="font-size: 10px; color: #006400; font-weight: 600;" title="Realni početak (dinamika)">
+                                                    {{ $realniPocetak->format('d.m.Y') }}
+                                                </div>
+                                            @endif
                                         </td>
                                         <td>
-                                            <div title="Planirani kraj">{{ $prikazPlanKraj->format('d.m.Y') }}</div>
-                                            <div class="text-muted" style="font-size: 10px;" title="Realni kraj">
-                                                @if($hasRealno && $realniKraj)
-                                                    {{ $realniKraj->format('d.m.Y') }}
-                                                @else
-                                                    —
-                                                @endif
+                                            <div title="Planirani kraj" style="color: {{ ($hasRealno && $realniKraj) ? '#6c757d' : '#0d6efd' }};">
+                                                {{ $prikazPlanKraj->format('d.m.Y') }}
                                             </div>
+                                            @if($hasRealno && $realniKraj)
+                                                <div style="font-size: 10px; color: #006400; font-weight: 600;" title="Realni kraj (dinamika)">
+                                                    {{ $realniKraj->format('d.m.Y') }}
+                                                </div>
+                                            @endif
                                         </td>
                                         <td class="text-center">
                                             <span>{{ $trajanje }}d</span>
