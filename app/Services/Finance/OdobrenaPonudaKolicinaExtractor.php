@@ -364,28 +364,42 @@ class OdobrenaPonudaKolicinaExtractor
         $ocrError = null;
         try {
             $ocr = $this->ocr->ocrFile($path, basename($path), [
-                'max_pages' => min(60, max(40, (int) config('ai.paddleocr.max_pages', 40))),
+                'max_pages' => min(80, max(60, (int) config('ai.paddleocr.max_pages', 40))),
                 'from_end' => false,
                 'dpi' => max(150, (int) config('ai.paddleocr.dpi', 150)),
             ]);
             $ocrText = $this->normalizePdfCharset(trim((string) ($ocr['text'] ?? '')));
+            Log::info('Odobrena ponuda OCR latin', [
+                'chars' => mb_strlen($ocrText),
+                'pages_ocr' => $ocr['pages_ocr'] ?? null,
+                'pages_total' => $ocr['pages_total'] ?? null,
+            ]);
 
             // Latin model na ćirilici daje šum (IpnKJyIM…) — probaj cyrillic model
             $needCyr = $ocrText === ''
                 || $this->scoreTextQuality($ocrText) < 30
-                || $this->sampleLooksGarbled($ocrText);
+                || $this->sampleLooksGarbled($ocrText)
+                || ! $this->textLooksLikeQuantityTable($ocrText);
             if ($needCyr) {
                 try {
                     $ocrCyr = $this->ocr->ocrFile($path, basename($path), [
-                        'max_pages' => min(60, max(40, (int) config('ai.paddleocr.max_pages', 40))),
+                        'max_pages' => min(80, max(60, (int) config('ai.paddleocr.max_pages', 40))),
                         'from_end' => false,
                         'dpi' => max(150, (int) config('ai.paddleocr.dpi', 150)),
                         'lang' => 'cyrillic',
                     ]);
                     $cyrText = $this->normalizePdfCharset(trim((string) ($ocrCyr['text'] ?? '')));
-                    if ($cyrText !== '' && $this->scoreTextQuality($cyrText) > $this->scoreTextQuality($ocrText)) {
-                        Log::info('Odobrena ponuda: biram OCR lang=cyrillic');
-                        $ocrText = $this->cyrillicToSerbianLatin($cyrText);
+                    if ($cyrText !== '') {
+                        $cyrLat = $this->cyrillicToSerbianLatin($cyrText);
+                        $preferCyr = $this->scoreTextQuality($cyrLat) > $this->scoreTextQuality($ocrText)
+                            || ($this->textLooksLikeQuantityTable($cyrLat) && ! $this->textLooksLikeQuantityTable($ocrText));
+                        if ($preferCyr) {
+                            Log::info('Odobrena ponuda: biram OCR lang=cyrillic', [
+                                'chars' => mb_strlen($cyrLat),
+                                'pages_ocr' => $ocrCyr['pages_ocr'] ?? null,
+                            ]);
+                            $ocrText = $cyrLat;
+                        }
                     }
                 } catch (\Throwable $e) {
                     Log::info('Odobrena ponuda: OCR cyrillic nije uspeo', ['error' => $e->getMessage()]);
@@ -701,6 +715,20 @@ PROMPT;
         }
 
         return $checked > 0 && $bad >= max(1, (int) ceil($checked * 0.4));
+    }
+
+    /** Da li tekst liči na tabelu predmera (šifre + JM + brojevi), ne samo propratno pismo. */
+    private function textLooksLikeQuantityTable(string $text): bool
+    {
+        $sample = mb_substr($text, 0, 8000);
+        $jm = preg_match_all('/\b(?:m2|m3|m²|m³|kom\.?|kg|m|h|sat|pau[sš])\b/iu', $sample) ?: 0;
+        $sifre = preg_match_all('/\b\d+\.\d{1,3}\b/u', $sample) ?: 0;
+        $qtyTail = preg_match_all(
+            '/\b(?:m2|m3|kom|kg|m|h)\s+((?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:[,.]\d{1,4})?)\b/iu',
+            $sample
+        ) ?: 0;
+
+        return ($jm >= 3 && $sifre >= 2) || $qtyTail >= 2;
     }
 
     /** Lagane zamene očiglednog OCR šuma (latin model). */
@@ -1082,7 +1110,7 @@ PROMPT;
      */
     private function parsePdfWithOllama(string $text): array
     {
-        $chunks = $this->pickQuantityChunks($text, 12000, 3);
+        $chunks = $this->pickQuantityChunks($text, 12000, mb_strlen($text) > 14000 ? 2 : 1);
         $merged = [];
         foreach ($chunks as $chunk) {
             $part = $this->parsePdfWithOllamaChunk($chunk);
