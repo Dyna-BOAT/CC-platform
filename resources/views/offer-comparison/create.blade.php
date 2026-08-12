@@ -9,6 +9,9 @@
             <p class="text-muted small mb-0">
                 @if($tender) Tender: <strong>{{ $tender->name }}</strong> @endif
                 @if($project) · Projekat: <strong>{{ $project->name }}</strong> @endif
+                @if(!($hasContext ?? false))
+                    Bez tendera / projekta — <strong>ručno dodaj dokumente</strong> (upload ili Drive).
+                @endif
             </p>
         </div>
         <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $tenderId, 'project_id' => $projectId])) }}"
@@ -39,7 +42,7 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer (Excel) <span class="text-muted fw-normal small">— opciono</span></h6>
+                <h6 class="fw-semibold">Predmer (Excel/PDF) <span class="text-muted fw-normal small">— opciono</span></h6>
                 <div class="row g-2 mb-2">
                     <div class="col-md-8">
                         <label class="form-label small">Drive link ili file ID</label>
@@ -56,9 +59,10 @@
             </div>
         </div>
 
+        @if($hasContext ?? false)
         <div class="card mb-3">
             <div class="card-body">
-                <h6 class="fw-semibold mb-3">Okačene ponude sa liste</h6>
+                <h6 class="fw-semibold mb-3">Okačene ponude sa liste <span class="text-muted fw-normal small">(opciono)</span></h6>
 
                 <div class="mb-3">
                     <label class="form-label">Pretraga po kategoriji radova</label>
@@ -98,7 +102,7 @@
                             $allCount = $listaDocs->count();
                         @endphp
                         @if($allCount === 0)
-                            Nema okačenih dokumenata na listi upita za ovaj tender/projekat.
+                            Nema okačenih dokumenata na listi upita — dodaj ponude ručno ispod.
                         @else
                             Sa liste upita: {{ $allCount }} dokument(a)
                             @if($excelCount < $allCount)
@@ -111,15 +115,26 @@
                 </div>
             </div>
         </div>
+        @else
+            <input type="hidden" id="oc-ponude" value="">
+            <div class="alert alert-info small">
+                Nisi vezala tender/projekat — <strong>obavezno ručno dodaj dokumente</strong> ispod (bar jednu ponudu: upload ili Drive).
+            </div>
+        @endif
 
-        <div class="card mb-3">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <strong>Dodatne ponude (ručno)</strong>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="oc-add-bid">+ Dodaj</button>
+        <div class="card mb-3 border-primary">
+            <div class="card-header d-flex justify-content-between align-items-center bg-primary-subtle">
+                <strong>Ponude — ručno dodavanje @if(!($hasContext ?? false))<span class="text-danger">*</span>@endif</strong>
+                <button type="button" class="btn btn-sm btn-primary" id="oc-add-bid">+ Dodaj dokument</button>
             </div>
             <div class="card-body" id="oc-bids"></div>
             <div class="card-footer small text-muted">
-                Samo ako ponuda nije okačena na listi — upload ili Drive link.
+                Obavezno bar jedan dokument: Excel/PDF upload ili Google Drive link
+                @if($hasContext ?? false)
+                    (ili izbor sa liste gore).
+                @else
+                    .
+                @endif
             </div>
         </div>
 
@@ -197,71 +212,73 @@
 
 <script>
 (function () {
-    const allDocs = @json($listaDocs->values());
+    const hasContext = @json((bool) ($hasContext ?? false));
+    const allDocs = @json(($listaDocs ?? collect())->values());
     const $kat = $('#oc-kategorija');
     const $ponude = $('#oc-ponude');
     const $grupaHidden = $('#oc-grupa-hidden');
     const hint = document.getElementById('oc-ponude-hint');
 
-    $kat.select2({
-        placeholder: 'Pretraži kategoriju radova…',
-        allowClear: true,
-        width: '100%',
-        language: {
-            noResults: function () { return 'Nema kategorije'; },
-            searching: function () { return 'Pretraga…'; }
-        }
-    });
-
-    $ponude.select2({
-        placeholder: 'Izaberi okačene ponude…',
-        allowClear: true,
-        width: '100%',
-        closeOnSelect: false,
-        language: {
-            noResults: function () { return 'Nema ponuda za izabranu kategoriju'; },
-            searching: function () { return 'Pretraga…'; }
-        }
-    });
-
-    function rebuildPonude(grupaId) {
-        const selected = ($ponude.val() || []).map(String);
-        const filtered = !grupaId
-            ? allDocs
-            : allDocs.filter(function (d) {
-                const ids = (d.grupa_ids || []).map(String);
-                return ids.indexOf(String(grupaId)) !== -1;
-            });
-
-        $ponude.empty();
-        filtered.forEach(function (doc) {
-            const opt = new Option(doc.option_label, String(doc.dokument_id), false, selected.indexOf(String(doc.dokument_id)) !== -1);
-            $ponude.append(opt);
+    if (hasContext && $kat.length && $.fn.select2) {
+        $kat.select2({
+            placeholder: 'Pretraži kategoriju radova…',
+            allowClear: true,
+            width: '100%',
+            language: {
+                noResults: function () { return 'Nema kategorije'; },
+                searching: function () { return 'Pretraga…'; }
+            }
         });
-        $ponude.trigger('change');
 
-        if (hint) {
-            if (!allDocs.length) {
-                hint.textContent = 'Nema okačenih dokumenata na listi upita za ovaj tender/projekat.';
-            } else if (!filtered.length) {
-                hint.textContent = 'Nema okačenih ponuda za izabranu kategoriju.';
-            } else {
-                const excelN = filtered.filter(function (d) { return d.is_excel; }).length;
-                hint.textContent = 'Prikazano ' + filtered.length + ' od ' + allDocs.length
-                    + ' dokumenata sa liste upita (Excel: ' + excelN + ').';
+        $ponude.select2({
+            placeholder: 'Izaberi okačene ponude…',
+            allowClear: true,
+            width: '100%',
+            closeOnSelect: false,
+            language: {
+                noResults: function () { return 'Nema ponuda za izabranu kategoriju'; },
+                searching: function () { return 'Pretraga…'; }
+            }
+        });
+
+        function rebuildPonude(grupaId) {
+            const selected = ($ponude.val() || []).map(String);
+            const filtered = !grupaId
+                ? allDocs
+                : allDocs.filter(function (d) {
+                    const ids = (d.grupa_ids || []).map(String);
+                    return ids.indexOf(String(grupaId)) !== -1;
+                });
+
+            $ponude.empty();
+            filtered.forEach(function (doc) {
+                const opt = new Option(doc.option_label, String(doc.dokument_id), false, selected.indexOf(String(doc.dokument_id)) !== -1);
+                $ponude.append(opt);
+            });
+            $ponude.trigger('change');
+
+            if (hint) {
+                if (!allDocs.length) {
+                    hint.textContent = 'Nema okačenih dokumenata — dodaj ponude ručno ispod.';
+                } else if (!filtered.length) {
+                    hint.textContent = 'Nema okačenih ponuda za izabranu kategoriju.';
+                } else {
+                    const excelN = filtered.filter(function (d) { return d.is_excel; }).length;
+                    hint.textContent = 'Prikazano ' + filtered.length + ' od ' + allDocs.length
+                        + ' dokumenata sa liste upita (Excel: ' + excelN + ').';
+                }
             }
         }
-    }
 
-    $kat.on('change', function () {
-        const gid = $kat.val() || '';
-        $grupaHidden.val(gid);
-        rebuildPonude(gid);
-    });
+        $kat.on('change', function () {
+            const gid = $kat.val() || '';
+            $grupaHidden.val(gid);
+            rebuildPonude(gid);
+        });
 
-    // initial filter if grupa preselected
-    if ($kat.val()) {
-        rebuildPonude($kat.val());
+        if ($kat.val()) {
+            rebuildPonude($kat.val());
+        }
     }
 
     // manual bids
@@ -269,13 +286,24 @@
     const tpl = document.getElementById('oc-bid-template');
     const btn = document.getElementById('oc-add-bid');
     let manualIdx = 100;
+
+    function addBidRow(label) {
+        if (!wrap || !tpl) return;
+        const html = tpl.innerHTML.replaceAll('__I__', String(manualIdx++));
+        wrap.insertAdjacentHTML('beforeend', html);
+        const last = wrap.querySelector('.oc-bid-row:last-child input[name*="[label]"]');
+        if (last) last.value = label || ('Ponuda ' + String.fromCharCode(65 + Math.max(0, manualIdx - 101)));
+    }
+
     if (wrap && tpl && btn) {
         btn.addEventListener('click', function () {
-            const html = tpl.innerHTML.replaceAll('__I__', String(manualIdx++));
-            wrap.insertAdjacentHTML('beforeend', html);
-            const last = wrap.querySelector('.oc-bid-row:last-child input[name*="[label]"]');
-            if (last) last.value = 'Ponuda ' + String.fromCharCode(65 + (manualIdx - 101));
+            addBidRow();
         });
+        // Bez konteksta: odmah jedna prazna stavka za ručni unos
+        if (!hasContext || !allDocs.length) {
+            addBidRow('Ponuda A');
+            addBidRow('Ponuda B');
+        }
     }
 
     // Predmer dijalog
@@ -295,8 +323,10 @@
     }
 
     function hasAnyOffers() {
-        const selected = ($ponude.val() || []);
-        if (selected.length > 0) return true;
+        if (hasContext && $ponude.length && $ponude.is('select')) {
+            const selected = ($ponude.val() || []);
+            if (selected.length > 0) return true;
+        }
         if (!wrap) return false;
         const rows = wrap.querySelectorAll('.oc-bid-row');
         for (let i = 0; i < rows.length; i++) {
@@ -317,14 +347,17 @@
                 allowSubmit = false;
                 return;
             }
+            if (!hasAnyOffers()) {
+                e.preventDefault();
+                alert('Dodaj bar jedan dokument ponude (upload ili Drive link)' + (hasContext ? ', ili izaberi sa liste.' : '.'));
+                const bidsCard = wrap && wrap.closest('.card');
+                if (bidsCard) bidsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             if (hasPredmer() || (continueInput && continueInput.value === '1')) {
                 return;
             }
             e.preventDefault();
-            if (!hasAnyOffers()) {
-                alert('Izaberi bar jednu ponudu sa liste ili dodaj ručno.');
-                return;
-            }
             if (continueInput) continueInput.value = '0';
             predmerModal.show();
         });

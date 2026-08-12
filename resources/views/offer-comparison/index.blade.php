@@ -7,7 +7,8 @@
         <div>
             <h2 class="fw-bold mb-1">Analiza / poređenje ponuda</h2>
             <p class="text-muted mb-0 small">
-                Izaberi tender ili projekat, pa uporedi predmer sa pristiglim Excel ponudama.
+                Tender ili projekat su opcioni. Dokumente (predmer / ponude) moraš dodati ručno — upload ili Drive link —
+                ili ih učitati sa liste ako izabereš kontekst.
             </p>
         </div>
     </div>
@@ -21,12 +22,12 @@
 
     <div class="card mb-4">
         <div class="card-body">
-            <h5 class="fw-semibold mb-3">Novo poređenje — izaberi kontekst</h5>
-            <form method="GET" action="{{ route('offer-comparison.create') }}" class="row g-3 align-items-end">
+            <h5 class="fw-semibold mb-3">Novo poređenje</h5>
+            <form method="GET" action="{{ route('offer-comparison.create') }}" class="row g-3 align-items-end" id="oc-hub-form">
                 <div class="col-md-5">
-                    <label class="form-label">Tender</label>
+                    <label class="form-label">Tender <span class="text-muted fw-normal">(opciono)</span></label>
                     <select name="tender_id" id="oc-hub-tender" class="form-select">
-                        <option value="">— izaberi tender —</option>
+                        <option value="">— bez tendera —</option>
                         @foreach($tenders as $t)
                             <option value="{{ $t->id }}" @selected((string)$tenderId === (string)$t->id)>
                                 #{{ $t->id }} — {{ $t->name }}
@@ -35,9 +36,9 @@
                     </select>
                 </div>
                 <div class="col-md-5">
-                    <label class="form-label">ili Projekat</label>
+                    <label class="form-label">Projekat <span class="text-muted fw-normal">(opciono)</span></label>
                     <select name="project_id" id="oc-hub-project" class="form-select">
-                        <option value="">— izaberi projekat —</option>
+                        <option value="">— bez projekta —</option>
                         @foreach($projects as $p)
                             <option value="{{ $p->id }}"
                                     data-tender-id="{{ $p->tender_id }}"
@@ -47,12 +48,18 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100">Nastavi</button>
+                <div class="col-md-2 d-grid gap-2">
+                    <button type="submit" class="btn btn-primary">Nastavi</button>
                 </div>
             </form>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a href="{{ route('offer-comparison.create') }}" class="btn btn-outline-primary btn-sm">
+                    Novo poređenje bez tendera / projekta
+                </a>
+            </div>
             <div class="small text-muted mt-2">
-                Ako su upiti slani preko platforme, na sledećem koraku možeš učitati Excel dokumente sa liste ponuda po grupi radova — bez kopiranja Drive linkova.
+                Bez konteksta: na sledećem koraku ručno okači predmer i ponude (Excel/PDF).
+                Sa tenderom/projektom: možeš i učitati dokumente sa liste upita.
             </div>
         </div>
     </div>
@@ -117,7 +124,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-muted">Nema poređenja. Izaberi tender/projekat i kreiraj novo.</td>
+                            <td colspan="8" class="text-muted">Nema poređenja. Kreiraj novo — sa ili bez tendera/projekta.</td>
                         </tr>
                     @endforelse
                 </tbody>

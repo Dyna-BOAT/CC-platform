@@ -70,12 +70,6 @@ class OfferComparisonController extends Controller
         $projectId = $this->resolveIdParam($request, 'project_id');
         $grupaId = $this->resolveIdParam($request, 'grupa_radova_id');
 
-        if (! $tenderId && ! $projectId) {
-            return redirect()
-                ->route('offer-comparison.index')
-                ->with('error', 'Prvo izaberi tender ili projekat.');
-        }
-
         $tender = $tenderId ? Tender::find($tenderId) : null;
         $project = $projectId ? Project::find($projectId) : ($tender?->project);
         if (! $projectId && $project) {
@@ -85,13 +79,12 @@ class OfferComparisonController extends Controller
         $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv', 'pib']);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
-        // Isto kao analiza: svi okačeni dokumenti sa liste upita za ovaj tender/projekat
-        $listaDocs = $this->collectListaDocuments(
-            $tenderId,
-            $projectId,
-            null,
-            false
-        );
+        $hasContext = (bool) ($tenderId || $projectId);
+
+        // Okačeni dokumenti sa liste upita — samo ako postoji tender/projekat
+        $listaDocs = $hasContext
+            ? $this->collectListaDocuments($tenderId, $projectId, null, false)
+            : collect();
 
         $kategorijeSaDokumentima = $listaDocs
             ->flatMap(fn ($d) => $d['grupa_ids'] ?? [])
@@ -100,7 +93,6 @@ class OfferComparisonController extends Controller
             ->filter()
             ->values();
 
-        // Samo kategorije koje su stvarno dodate na okačene dokumente ponuda
         $grupeZaFilter = $grupeRadova
             ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
             ->values();
@@ -114,7 +106,8 @@ class OfferComparisonController extends Controller
             'grupeRadova',
             'grupeZaFilter',
             'grupaId',
-            'listaDocs'
+            'listaDocs',
+            'hasContext'
         ));
     }
 
@@ -247,7 +240,21 @@ class OfferComparisonController extends Controller
         }
 
         if ($bidRows === []) {
-            return back()->withInput()->with('error', 'Izaberi bar jednu okačenu ponudu ili dodaj ručno (Drive / upload).');
+            return back()->withInput()->with(
+                'error',
+                'Dodaj bar jedan dokument ponude (upload ili Drive link). Tender/projekat nije obavezan.'
+            );
+        }
+
+        // Bez tendera/projekta — samo ručno dodati dokumenti (ne lista upita)
+        if (! ($data['tender_id'] ?? null) && ! ($data['project_id'] ?? null)) {
+            $hasManualFile = collect($bidRows)->contains(fn ($r) => ! empty($r['has_file']) || ! empty($r['drive_file_id']));
+            if (! $hasManualFile) {
+                return back()->withInput()->with(
+                    'error',
+                    'Bez tendera/projekta moraš ručno dodati dokumente (Excel/PDF upload ili Drive link).'
+                );
+            }
         }
 
         if (! $predmerFileId && ! $hasPredmerUpload) {
