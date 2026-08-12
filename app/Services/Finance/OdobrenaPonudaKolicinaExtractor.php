@@ -492,9 +492,25 @@ class OdobrenaPonudaKolicinaExtractor
         $best = $text;
         $bestScore = $this->scoreTextQuality($text);
 
-        // String može biti CP1251/1250 bajtovi pogrešno pročitani kao Latin-1/UTF-8.
-        foreach (['Windows-1251', 'ISO-8859-2', 'Windows-1250'] as $enc) {
-            $asUtf = @mb_convert_encoding($text, 'UTF-8', $enc);
+        // Samo enkodiranja koja mbstring stvarno podržava (Windows-1250 često nije na PHP build-u).
+        $encodings = [];
+        foreach (['Windows-1251', 'CP1251', 'ISO-8859-2', 'ISO-8859-1', 'Windows-1252'] as $enc) {
+            try {
+                $probe = @mb_convert_encoding('a', 'UTF-8', $enc);
+                if (is_string($probe)) {
+                    $encodings[] = $enc;
+                }
+            } catch (\ValueError $e) {
+                continue;
+            }
+        }
+
+        foreach ($encodings as $enc) {
+            try {
+                $asUtf = @mb_convert_encoding($text, 'UTF-8', $enc);
+            } catch (\ValueError $e) {
+                continue;
+            }
             if (! is_string($asUtf) || $asUtf === '' || $asUtf === $text) {
                 continue;
             }
@@ -894,7 +910,7 @@ PROMPT;
             return is_string($clean) ? $clean : $value;
         }
 
-        $converted = @mb_convert_encoding($value, 'UTF-8', 'UTF-8, ISO-8859-1, Windows-1252, ISO-8859-2, Windows-1251, Windows-1250');
+        $converted = @mb_convert_encoding($value, 'UTF-8', 'UTF-8, ISO-8859-1, Windows-1252, ISO-8859-2, Windows-1251');
         if (is_string($converted) && $converted !== '') {
             $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $converted);
 
