@@ -449,10 +449,30 @@
                                                 <span class="text-muted">-</span>
                                             @endif
                                         </td>
-                                        <td>{{ $pocetakDate->format('d.m.Y') }}</td>
-                                        <td>{{ $krajDate->format('d.m.Y') }}</td>
-                                        <td> @if($hasRealno) {{ $realniPocetak->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td> 
-                                        <td> @if($hasRealno) {{ $realniKraj->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td>
+                                        <td>
+                                            @php
+                                                $prikazPlanPocetak = $hasPlanirano && $planiraniPocetak ? $planiraniPocetak : $pocetakDate;
+                                                $prikazPlanKraj = $hasPlanirano && $planiraniKraj ? $planiraniKraj : $krajDate;
+                                            @endphp
+                                            <div title="Planirani početak">{{ $prikazPlanPocetak->format('d.m.Y') }}</div>
+                                            <div class="text-muted" style="font-size: 10px;" title="Realni početak">
+                                                @if($hasRealno && $realniPocetak)
+                                                    {{ $realniPocetak->format('d.m.Y') }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div title="Planirani kraj">{{ $prikazPlanKraj->format('d.m.Y') }}</div>
+                                            <div class="text-muted" style="font-size: 10px;" title="Realni kraj">
+                                                @if($hasRealno && $realniKraj)
+                                                    {{ $realniKraj->format('d.m.Y') }}
+                                                @else
+                                                    —
+                                                @endif
+                                            </div>
+                                        </td>
                                         <td class="text-center">
                                             <span>{{ $trajanje }}d</span>
                                             @if($odstupanjeKraja !== null)

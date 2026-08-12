@@ -74,20 +74,20 @@
     </td>
     <td>
         @if($minPoc)
-            <small style="color: #555;">{{ $minPoc->format('d.m.Y') }}</small>
+            <div title="Planirani početak (grupa)">{{ $minPoc->format('d.m.Y') }}</div>
+            <div class="text-muted" style="font-size: 10px;" title="Realni početak">—</div>
         @else
             <span class="text-muted">—</span>
         @endif
     </td>
     <td>
         @if($maxKraj)
-            <small style="color: #555;">{{ $maxKraj->format('d.m.Y') }}</small>
+            <div title="Planirani kraj (grupa)">{{ $maxKraj->format('d.m.Y') }}</div>
+            <div class="text-muted" style="font-size: 10px;" title="Realni kraj">—</div>
         @else
             <span class="text-muted">—</span>
         @endif
     </td>
-    <td><span class="text-muted">—</span></td>
-    <td><span class="text-muted">—</span></td>
     <td>
         @if($trajanjeGrupe > 0)
             <small style="color: #555;">{{ $trajanjeGrupe }}d</small>

@@ -132,10 +132,8 @@
                                     <th style="width: 150px; position: sticky; left: 250px; background: #f8f9fa; z-index: 10;">Kooperant</th>
                                     <th style="width: 120px;">Status</th>
                                     <th style="width: 120px;">Vrednost PU</th>
-                                    <th style="width: 100px;">Početak</th>
-                                    <th style="width: 100px;">Kraj</th>
-                                    <th style="width: 100px;">Realni početak</th>
-                                    <th style="width: 100px;">Realni kraj</th>
+                                    <th style="width: 110px;">Početak<br><small class="fw-normal text-muted">plan / real</small></th>
+                                    <th style="width: 110px;">Kraj<br><small class="fw-normal text-muted">plan / real</small></th>
                                     <th style="width: 80px;">Trajanje</th>
                                     <th style="width: 90px;">Napredak</th>
                                     <th style="min-width: 800px;">Timeline</th>
@@ -149,8 +147,8 @@
                                         $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
                                         $ugovorLeftPercent = ($minDate->diffInDays($ugovorPocetak, false) / $totalDays) * 100;
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
-                                        $leftColspan = 10;
-                                        $spacerColspan = 11;
+                                        $leftColspan = 8;
+                                        $spacerColspan = 9;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
                                         <td colspan="{{ $leftColspan }}" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
