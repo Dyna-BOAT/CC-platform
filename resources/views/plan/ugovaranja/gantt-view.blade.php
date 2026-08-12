@@ -188,12 +188,13 @@
                                 @php
                                     $ganttPuValue = static function ($it): array {
                                         $ug = $it->poslednjiUgovorPodizvodjac ?? null;
-                                        $valuta = strtoupper(trim((string) ($it->valuta ?? ($ug->valuta ?? '')))) ?: 'RSD';
+                                        $valuta = strtoupper(trim((string) ($ug->valuta ?? ($it->valuta ?? '')))) ?: 'RSD';
                                         $amount = 0.0;
-                                        if ($it->vrednost_radova !== null && $it->vrednost_radova !== '' && (float) $it->vrednost_radova > 0) {
-                                            $amount = (float) $it->vrednost_radova;
-                                        } elseif ($ug && (float) ($ug->vrednost ?? 0) > 0) {
+                                        if ($ug && (float) ($ug->vrednost ?? 0) > 0) {
                                             $amount = (float) $ug->vrednost;
+                                        } elseif ($it->vrednost_radova !== null && $it->vrednost_radova !== '' && (float) $it->vrednost_radova > 0) {
+                                            $amount = (float) $it->vrednost_radova;
+                                            $valuta = strtoupper(trim((string) ($it->valuta ?? $valuta))) ?: 'RSD';
                                         }
                                         return ['amount' => $amount, 'valuta' => $valuta];
                                     };
@@ -3120,6 +3121,10 @@
             }
 
             document.querySelectorAll('.js-gantt-amt[data-amount]').forEach(function (el) {
+                // Isplaćeno / Preostalo računa posebno iz PSIT + kurs (vidi ispod)
+                if (el.classList.contains('js-gantt-isplaceno-amt') || el.classList.contains('js-gantt-preostalo-amt')) {
+                    return;
+                }
                 const amount = parseFloat(el.getAttribute('data-amount') || '0');
                 const cur = el.getAttribute('data-currency') || 'RSD';
                 const valEl = el.querySelector('.js-gantt-amt-val');
@@ -3142,6 +3147,69 @@
                 }
                 if (curEl) {
                     curEl.textContent = showCur;
+                }
+            });
+
+            document.querySelectorAll('.js-gantt-pu-saldo').forEach(function (box) {
+                const ugovor = parseFloat(box.getAttribute('data-ugovor-amount') || '0');
+                const ugCur = box.getAttribute('data-ugovor-currency') || 'RSD';
+                const psitRsd = parseFloat(box.getAttribute('data-psit-rsd') || '0');
+                const preferPsit = box.getAttribute('data-prefer-psit') === '1';
+                const sitPaid = parseFloat(box.getAttribute('data-situacije-paid') || '0');
+                const sitCur = box.getAttribute('data-situacije-currency') || ugCur;
+                const limitPct = parseFloat(box.getAttribute('data-limit-pct') || '90');
+
+                function toUgovorCur(amount, fromCur) {
+                    if (!Number.isFinite(amount)) return 0;
+                    if (isEur(ugCur)) {
+                        return isRsd(fromCur) ? (amount / rate) : amount;
+                    }
+                    if (isRsd(ugCur)) {
+                        return isEur(fromCur) ? (amount * rate) : amount;
+                    }
+                    return amount;
+                }
+
+                let isplaceno = 0;
+                if (preferPsit && psitRsd > 0) {
+                    isplaceno = toUgovorCur(psitRsd, 'RSD');
+                } else if (sitPaid > 0) {
+                    isplaceno = toUgovorCur(sitPaid, sitCur);
+                }
+                const preostalo = Math.max(0, ugovor - isplaceno);
+                const pct = ugovor > 0 ? (isplaceno / ugovor * 100) : 0;
+
+                function paintAmt(el, value) {
+                    if (!el) return;
+                    el.setAttribute('data-amount', String(value));
+                    el.setAttribute('data-currency', ugCur);
+                    const valEl = el.querySelector('.js-gantt-amt-val');
+                    const curEl = el.querySelector('.js-gantt-amt-cur');
+                    let show = value;
+                    let showCur = ugCur;
+                    if (isRsd(ugCur)) {
+                        show = value / rate;
+                        showCur = 'EUR';
+                    } else if (isEur(ugCur)) {
+                        showCur = 'EUR';
+                    }
+                    if (valEl) {
+                        valEl.textContent = (!Number.isFinite(show) || Math.abs(show) < 0.0005) ? '—' : fmtEur(show, 2);
+                    }
+                    if (curEl) curEl.textContent = showCur;
+                }
+
+                paintAmt(box.querySelector('.js-gantt-isplaceno-amt'), isplaceno);
+                paintAmt(box.querySelector('.js-gantt-preostalo-amt'), preostalo);
+
+                const pctEl = box.querySelector('.js-gantt-iskorisceno-pct');
+                if (pctEl) {
+                    pctEl.textContent = fmtEur(pct, 1);
+                }
+                const iskEl = box.querySelector('.js-gantt-iskorisceno');
+                if (iskEl) {
+                    iskEl.classList.toggle('text-success', pct <= limitPct + 0.05);
+                    iskEl.classList.toggle('text-danger', pct > limitPct + 0.05);
                 }
             });
         }

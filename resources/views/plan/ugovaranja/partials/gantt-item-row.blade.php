@@ -277,139 +277,146 @@
                                         <td>
                                             @if($canSeeMoney)
                                                 @php
-                                                    $approvedValue = \App\Models\ListaPonuda::where('project_id', $project->id)
-                                                        ->where('plan_ugovaranja_id', $item->id)
-                                                        ->where('finalna', 'yes')
-                                                        ->value('vrednost_radova');
                                                     $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
-                                                    $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
-                                                    $valutaPu = $item->valuta ?? ($ugovorPod->valuta ?? null);
+                                                    $ugovorenaVrednost = $ugovorPod && (float) ($ugovorPod->vrednost ?? 0) > 0
+                                                        ? (float) $ugovorPod->vrednost
+                                                        : null;
+                                                    $valutaPu = strtoupper(trim((string) ($ugovorPod?->valuta ?? $item->valuta ?? 'RSD'))) ?: 'RSD';
+                                                    if ($ugovorenaVrednost === null && $item->vrednost_radova && (float) $item->vrednost_radova > 0) {
+                                                        $ugovorenaVrednost = (float) $item->vrednost_radova;
+                                                        $valutaPu = strtoupper(trim((string) ($item->valuta ?? $valutaPu))) ?: 'RSD';
+                                                    }
+                                                    $saldoGantt = ($ugovorPod && !empty($ganttSaldoByUgovorId[$ugovorPod->id]))
+                                                        ? $ganttSaldoByUgovorId[$ugovorPod->id]
+                                                        : null;
+                                                    $sitGantt = ($ugovorPod && !empty($ganttSituacijeByUgovorId[$ugovorPod->id]))
+                                                        ? $ganttSituacijeByUgovorId[$ugovorPod->id]
+                                                        : null;
+
+                                                    $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
+                                                    $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
+                                                    $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
+                                                    $normPartner = static function (string $s): string {
+                                                        return str_replace('.', '', mb_strtolower(trim($s)));
+                                                    };
+                                                    $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
+                                                    $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
+                                                        $p = $normPartner((string) ($r['partner'] ?? ''));
+                                                        if ($p === '' || $aliasNorms === []) {
+                                                            return false;
+                                                        }
+                                                        foreach ($aliasNorms as $a) {
+                                                            if ($a === '') {
+                                                                continue;
+                                                            }
+                                                            if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
+                                                                return true;
+                                                            }
+                                                        }
+                                                        return false;
+                                                    });
+                                                    $psitBroj = $psitRowsKoop->count();
+                                                    $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
+                                                    $eurRateDefault = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
+                                                    if ($eurRateDefault <= 0) {
+                                                        $eurRateDefault = 117.5;
+                                                    }
+                                                    $isEurPu = in_array($valutaPu, ['EUR', '€', 'EVRO', 'EURO'], true);
+                                                    $isRsdPu = in_array($valutaPu, ['RSD', 'DIN', 'РСД', ''], true) || $valutaPu === '—';
+                                                    // Isplaćeno: PSIT (RSD) → valuta ugovora; fallback situacije portal
+                                                    $isplacenoUValuti = 0.0;
+                                                    $isplacenoIzvor = null;
+                                                    if ($psitSumaRsd > 0) {
+                                                        $isplacenoUValuti = $isEurPu
+                                                            ? round($psitSumaRsd / $eurRateDefault, 2)
+                                                            : ($isRsdPu ? $psitSumaRsd : round($psitSumaRsd / $eurRateDefault, 2));
+                                                        $isplacenoIzvor = 'psit';
+                                                    } elseif ($sitGantt && (float) ($sitGantt['suma_placeno'] ?? 0) > 0) {
+                                                        $isplacenoUValuti = (float) $sitGantt['suma_placeno'];
+                                                        $isplacenoIzvor = 'situacije';
+                                                    }
+                                                    $ugovorIznos = (float) ($ugovorenaVrednost ?? ($saldoGantt['vrednost_ugovora'] ?? 0));
+                                                    $preostaloUValuti = $ugovorIznos > 0
+                                                        ? round(max(0, $ugovorIznos - $isplacenoUValuti), 2)
+                                                        : null;
+                                                    $iskoriscenoPct = $ugovorIznos > 0
+                                                        ? round($isplacenoUValuti / $ugovorIznos * 100, 1)
+                                                        : 0.0;
+                                                    $limitPct = (float) ($saldoGantt['limit_privremene_procenat'] ?? 90);
+                                                    $unutarLimita = $iskoriscenoPct <= $limitPct + 0.05;
                                                 @endphp
-                                                @if($item->vrednost_radova)
+                                                @if($ugovorenaVrednost)
                                                     <strong class="js-gantt-amt" style="color: #333;"
-                                                            data-amount="{{ (float) $item->vrednost_radova }}"
-                                                            data-currency="{{ strtoupper(trim((string) ($valutaPu ?: 'RSD'))) }}">
-                                                        <span class="js-gantt-amt-val">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</span>
-                                                        <span class="text-muted js-gantt-amt-cur">{{ $valutaPu ?: '—' }}</span>
-                                                    </strong>
-                                                @elseif($ugovorenaVrednost)
-                                                    <strong class="js-gantt-amt" style="color: #333;"
-                                                            data-amount="{{ (float) $ugovorenaVrednost }}"
-                                                            data-currency="{{ strtoupper(trim((string) ($valutaPu ?: 'RSD'))) }}">
+                                                            data-amount="{{ $ugovorenaVrednost }}"
+                                                            data-currency="{{ $valutaPu }}">
                                                         <span class="js-gantt-amt-val">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</span>
-                                                        <span class="text-muted js-gantt-amt-cur">{{ $valutaPu ?: '—' }}</span>
+                                                        <span class="text-muted js-gantt-amt-cur">{{ $valutaPu }}</span>
                                                     </strong>
                                                 @else
                                                     <span class="text-muted">nije unesena ugovorna vrednost</span>
                                                 @endif
-                                                @php
-                                                    $saldoGantt = ($ugovorPod && !empty($ganttSaldoByUgovorId[$ugovorPod->id]))
-                                                        ? $ganttSaldoByUgovorId[$ugovorPod->id]
-                                                        : null;
-                                                @endphp
-                                                @if($saldoGantt && (float) ($saldoGantt['vrednost_ugovora'] ?? 0) > 0)
-                                                    <div class="small mt-1" title="Avans + privremene do 90% ugovora; konačna = preostalo">
+                                                @if($ugovorIznos > 0)
+                                                    <div class="small mt-1 js-gantt-pu-saldo"
+                                                         data-ugovor-amount="{{ $ugovorIznos }}"
+                                                         data-ugovor-currency="{{ $valutaPu }}"
+                                                         data-psit-rsd="{{ $psitSumaRsd }}"
+                                                         data-situacije-paid="{{ (float) ($sitGantt['suma_placeno'] ?? 0) }}"
+                                                         data-situacije-currency="{{ strtoupper(trim((string) ($sitGantt['valuta'] ?? $valutaPu))) }}"
+                                                         data-prefer-psit="{{ $psitSumaRsd > 0 ? '1' : '0' }}"
+                                                         data-limit-pct="{{ $limitPct }}"
+                                                         title="Preostalo = vrednost ugovora podizvođača − već isplaćeno (PSIT / situacije)">
+                                                        @if($isplacenoUValuti > 0)
+                                                            <span class="text-success fw-semibold">Isplaćeno:
+                                                                <span class="js-gantt-amt js-gantt-isplaceno-amt"
+                                                                      data-amount="{{ $isplacenoUValuti }}"
+                                                                      data-currency="{{ $valutaPu }}">
+                                                                    <span class="js-gantt-amt-val">{{ number_format($isplacenoUValuti, 2, ',', '.') }}</span>
+                                                                    <span class="js-gantt-amt-cur">{{ $valutaPu }}</span>
+                                                                </span>
+                                                            </span>
+                                                            <br>
+                                                        @endif
                                                         <span class="text-primary fw-semibold">Preostalo:
-                                                            <span class="js-gantt-amt"
-                                                                  data-amount="{{ (float) ($saldoGantt['preostalo_za_konacnu'] ?? 0) }}"
-                                                                  data-currency="{{ strtoupper(trim((string) ($saldoGantt['valuta'] ?? 'RSD'))) }}">
-                                                                <span class="js-gantt-amt-val">{{ $saldoGantt['preostalo_za_konacnu_fmt'] }}</span>
-                                                                <span class="js-gantt-amt-cur">{{ $saldoGantt['valuta'] }}</span>
+                                                            <span class="js-gantt-amt js-gantt-preostalo-amt"
+                                                                  data-amount="{{ $preostaloUValuti }}"
+                                                                  data-currency="{{ $valutaPu }}">
+                                                                <span class="js-gantt-amt-val">{{ number_format((float) $preostaloUValuti, 2, ',', '.') }}</span>
+                                                                <span class="js-gantt-amt-cur">{{ $valutaPu }}</span>
                                                             </span>
                                                         </span>
                                                         <br>
-                                                        <span class="{{ !empty($saldoGantt['unutar_limita_90']) ? 'text-success' : 'text-danger' }}">
-                                                            Iskorišćeno {{ number_format((float) ($saldoGantt['iskorisceno_procenat'] ?? 0), 1, ',', '.') }}%
-                                                            / max {{ number_format((float) ($saldoGantt['limit_privremene_procenat'] ?? 90), 0, ',', '.') }}%
+                                                        <span class="js-gantt-iskorisceno {{ $unutarLimita ? 'text-success' : 'text-danger' }}">
+                                                            Iskorišćeno <span class="js-gantt-iskorisceno-pct">{{ number_format($iskoriscenoPct, 1, ',', '.') }}</span>%
+                                                            / max {{ number_format($limitPct, 0, ',', '.') }}%
                                                         </span>
-                                                        @php
-                                                            $sitGantt = ($ugovorPod && !empty($ganttSituacijeByUgovorId[$ugovorPod->id]))
-                                                                ? $ganttSituacijeByUgovorId[$ugovorPod->id]
-                                                                : null;
-                                                            $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
-                                                            $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
-                                                            $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
-                                                            $normPartner = static function (string $s): string {
-                                                                return str_replace('.', '', mb_strtolower(trim($s)));
-                                                            };
-                                                            $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
-                                                            $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
-                                                                $p = $normPartner((string) ($r['partner'] ?? ''));
-                                                                if ($p === '' || $aliasNorms === []) {
-                                                                    return false;
-                                                                }
-                                                                foreach ($aliasNorms as $a) {
-                                                                    if ($a === '') {
-                                                                        continue;
-                                                                    }
-                                                                    if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
-                                                                        return true;
-                                                                    }
-                                                                }
-                                                                return false;
-                                                            });
-                                                            $psitBroj = $psitRowsKoop->count();
-                                                            $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
-                                                        @endphp
-                                                        @if($ugovorPod)
+                                                        @if($psitBroj > 0)
                                                             <br>
-                                                            @if($psitBroj > 0)
-                                                                <span class="text-success" title="Detalj: klik na ime kooperanta">
-                                                                    PSIT isplata: {{ $psitBroj }}
-                                                                    · <span class="js-gantt-amt"
-                                                                            data-amount="{{ $psitSumaRsd }}"
-                                                                            data-currency="RSD">
-                                                                        <span class="js-gantt-amt-val">{{ number_format($psitSumaRsd, 2, ',', '.') }}</span>
-                                                                        <span class="js-gantt-amt-cur">RSD</span>
-                                                                    </span>
+                                                            <span class="text-success" title="Detalj: klik na ime kooperanta">
+                                                                PSIT isplata: {{ $psitBroj }}
+                                                                · <span class="js-gantt-amt"
+                                                                        data-amount="{{ $psitSumaRsd }}"
+                                                                        data-currency="RSD">
+                                                                    <span class="js-gantt-amt-val">{{ number_format($psitSumaRsd, 2, ',', '.') }}</span>
+                                                                    <span class="js-gantt-amt-cur">RSD</span>
                                                                 </span>
-                                                                <br>
-                                                            @endif
-                                                            @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
-                                                                <span class="text-muted">
-                                                                    Situacije (portal): {{ (int) $sitGantt['broj'] }}
-                                                                    ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
-                                                                    · isplaćeno
-                                                                    <span class="js-gantt-amt"
-                                                                          data-amount="{{ (float) ($sitGantt['suma_placeno'] ?? 0) }}"
-                                                                          data-currency="{{ strtoupper(trim((string) ($sitGantt['valuta'] ?? 'RSD'))) }}">
-                                                                        <span class="js-gantt-amt-val">{{ $sitGantt['suma_placeno_fmt'] }}</span>
-                                                                        <span class="js-gantt-amt-cur">{{ $sitGantt['valuta'] }}</span>
-                                                                    </span>
+                                                            </span>
+                                                        @endif
+                                                        @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
+                                                            <br>
+                                                            <span class="text-muted">
+                                                                Situacije (portal): {{ (int) $sitGantt['broj'] }}
+                                                                ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
+                                                                · isplaćeno
+                                                                <span class="js-gantt-amt"
+                                                                      data-amount="{{ (float) ($sitGantt['suma_placeno'] ?? 0) }}"
+                                                                      data-currency="{{ strtoupper(trim((string) ($sitGantt['valuta'] ?? 'RSD'))) }}">
+                                                                    <span class="js-gantt-amt-val">{{ $sitGantt['suma_placeno_fmt'] }}</span>
+                                                                    <span class="js-gantt-amt-cur">{{ $sitGantt['valuta'] }}</span>
                                                                 </span>
-                                                            @endif
+                                                            </span>
                                                         @endif
                                                     </div>
-                                                @elseif($ugovorPod)
-                                                    @php
-                                                        $sitGantt = !empty($ganttSituacijeByUgovorId[$ugovorPod->id])
-                                                            ? $ganttSituacijeByUgovorId[$ugovorPod->id]
-                                                            : null;
-                                                        $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
-                                                        $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
-                                                        $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
-                                                        $normPartner = static function (string $s): string {
-                                                            return str_replace('.', '', mb_strtolower(trim($s)));
-                                                        };
-                                                        $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
-                                                        $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
-                                                            $p = $normPartner((string) ($r['partner'] ?? ''));
-                                                            if ($p === '' || $aliasNorms === []) {
-                                                                return false;
-                                                            }
-                                                            foreach ($aliasNorms as $a) {
-                                                                if ($a === '') {
-                                                                    continue;
-                                                                }
-                                                                if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
-                                                                    return true;
-                                                                }
-                                                            }
-                                                            return false;
-                                                        });
-                                                        $psitBroj = $psitRowsKoop->count();
-                                                        $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
-                                                    @endphp
+                                                @elseif($ugovorPod && ($psitBroj > 0 || ($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)))
                                                     <div class="small mt-1">
                                                         @if($psitBroj > 0)
                                                             <span class="text-success" title="Detalj: klik na ime kooperanta">
