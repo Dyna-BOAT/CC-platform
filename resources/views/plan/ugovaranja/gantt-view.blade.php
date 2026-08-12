@@ -111,8 +111,17 @@
             <!-- Gantt chart -->
             @if($hasPlanTimeline)
             <div class="card">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-primary text-white d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <h5 class="mb-0">Gantt dijagram - Vremenska linija radova</h5>
+                    @if($canSeeMoney)
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <label for="ganttEurRateInput" class="small mb-0 text-white-50 text-nowrap">Kurs EUR (RSD)</label>
+                        <input type="number" id="ganttEurRateInput" class="form-control form-control-sm js-gantt-eur-rate-input"
+                               style="width: 7rem;" step="0.01" min="0.01" value="117.5"
+                               title="1 EUR = X RSD. Prazno / 0 → 117,5. Konvertuje RSD iznose u EUR na Gantt-u i cashflow-u.">
+                        <span class="badge text-bg-light text-dark js-gantt-eur-rate-badge" id="ganttEurRateBadge">prikaz EUR @ 117,5</span>
+                    </div>
+                    @endif
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="overflow-x: auto; max-width: 100%;">
@@ -148,7 +157,14 @@
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
                                                 @if($ugovor->vrednost_ugovora)
-                                                | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
+                                                | <strong>Ukupna vrednost:
+                                                    <span class="js-gantt-amt"
+                                                          data-amount="{{ (float) $ugovor->vrednost_ugovora }}"
+                                                          data-currency="{{ strtoupper(trim((string) ($ugovor->valuta ?? 'RSD'))) }}">
+                                                        <span class="js-gantt-amt-val">{{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }}</span>
+                                                        <span class="js-gantt-amt-cur">{{ $ugovor->valuta ?? 'RSD' }}</span>
+                                                    </span>
+                                                </strong>
                                                 @endif
                                             </small>
                                         </td>
@@ -1316,11 +1332,11 @@
                             </div>
                             <div class="small text-muted">Priliv (naplata), odliv po kontu ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) — prikaz u <strong>EUR</strong>.</div>
                             <div class="ms-auto d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 bg-light">
-                                <label for="ganttEurRateInput" class="small mb-0 fw-semibold text-nowrap">Kurs EUR (RSD)</label>
-                                <input type="number" id="ganttEurRateInput" class="form-control form-control-sm"
+                                <label for="ganttEurRateInputCashflow" class="small mb-0 fw-semibold text-nowrap">Kurs EUR (RSD)</label>
+                                <input type="number" id="ganttEurRateInputCashflow" class="form-control form-control-sm js-gantt-eur-rate-input"
                                        style="width: 7rem;" step="0.01" min="0.01" value="117.5"
                                        title="1 EUR = X RSD. Prazno / 0 → 117,5.">
-                                <span class="badge text-bg-primary" id="ganttEurRateBadge">prikaz EUR @ 117,5</span>
+                                <span class="badge text-bg-primary js-gantt-eur-rate-badge">prikaz EUR @ 117,5</span>
                             </div>
                         </div>
                         @php
@@ -3037,26 +3053,38 @@
         }
     });
 
-    // Kurs EUR: dinari → evri samo za prikaz cashflow tabele (JS, uvek pri promeni)
+    // Kurs EUR: RSD → EUR za prikaz na Gantt vremenskoj liniji + cashflow (JS, pri promeni kursa)
     (function () {
         const DEFAULT_RATE = 117.5;
         const STORAGE_KEY = 'gantt_eur_rsd_rate';
-        const input = document.getElementById('ganttEurRateInput');
-        const badge = document.getElementById('ganttEurRateBadge');
+        const inputs = Array.from(document.querySelectorAll('.js-gantt-eur-rate-input'));
+        const badges = Array.from(document.querySelectorAll('.js-gantt-eur-rate-badge'));
         const table = document.getElementById('ganttCashflowTable');
-        if (!input || !table) return;
+        if (!inputs.length) return;
 
-        function fmtEur(n) {
+        function fmtEur(n, maxFrac) {
             if (!Number.isFinite(n) || Math.abs(n) < 0.0005) return '—';
+            const mf = (typeof maxFrac === 'number') ? maxFrac : 2;
             try {
-                return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
+                return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: mf }).format(n);
             } catch (e) {
-                return n.toFixed(2);
+                return n.toFixed(mf);
             }
         }
 
-        function resolveRate() {
-            const raw = String(input.value || '').trim().replace(',', '.');
+        function isRsd(cur) {
+            const c = String(cur || '').trim().toUpperCase();
+            return c === '' || c === 'RSD' || c === 'DIN' || c === 'РСД' || c === '—';
+        }
+
+        function isEur(cur) {
+            const c = String(cur || '').trim().toUpperCase();
+            return c === 'EUR' || c === '€' || c === 'EVRO' || c === 'EURO';
+        }
+
+        function resolveRate(fromInput) {
+            const src = fromInput || inputs[0];
+            const raw = String(src.value || '').trim().replace(',', '.');
             let rate = parseFloat(raw);
             if (!Number.isFinite(rate) || rate <= 0) {
                 rate = DEFAULT_RATE;
@@ -3064,36 +3092,72 @@
             return rate;
         }
 
-        function applyRate() {
-            const rate = resolveRate();
-            if (String(input.value || '').trim() === '') {
-                input.value = String(DEFAULT_RATE);
-            }
-            try { localStorage.setItem(STORAGE_KEY, String(rate)); } catch (e) {}
-            if (badge) {
-                badge.textContent = 'prikaz EUR @ ' + String(rate).replace('.', ',');
-            }
-            table.querySelectorAll('.js-cf-amt[data-rsd]').forEach(function (td) {
-                const rsd = parseFloat(td.getAttribute('data-rsd') || '0');
-                if (!Number.isFinite(rsd) || Math.abs(rsd) < 0.0005) {
-                    td.textContent = '—';
-                    return;
+        function applyRate(fromInput) {
+            const rate = resolveRate(fromInput);
+            const rateLabel = String(rate).replace('.', ',');
+            inputs.forEach(function (inp) {
+                if (String(inp.value || '').trim() === '') {
+                    inp.value = String(DEFAULT_RATE);
+                } else if (fromInput && inp !== fromInput) {
+                    inp.value = String(rate);
                 }
-                td.textContent = fmtEur(rsd / rate);
             });
-            table.setAttribute('data-eur-rate', String(rate));
+            try { localStorage.setItem(STORAGE_KEY, String(rate)); } catch (e) {}
+            badges.forEach(function (badge) {
+                badge.textContent = 'prikaz EUR @ ' + rateLabel;
+            });
+
+            if (table) {
+                table.querySelectorAll('.js-cf-amt[data-rsd]').forEach(function (td) {
+                    const rsd = parseFloat(td.getAttribute('data-rsd') || '0');
+                    if (!Number.isFinite(rsd) || Math.abs(rsd) < 0.0005) {
+                        td.textContent = '—';
+                        return;
+                    }
+                    td.textContent = fmtEur(rsd / rate, 2);
+                });
+                table.setAttribute('data-eur-rate', String(rate));
+            }
+
+            document.querySelectorAll('.js-gantt-amt[data-amount]').forEach(function (el) {
+                const amount = parseFloat(el.getAttribute('data-amount') || '0');
+                const cur = el.getAttribute('data-currency') || 'RSD';
+                const valEl = el.querySelector('.js-gantt-amt-val');
+                const curEl = el.querySelector('.js-gantt-amt-cur');
+                if (!valEl) return;
+
+                let show = amount;
+                let showCur = cur;
+                if (isRsd(cur)) {
+                    show = amount / rate;
+                    showCur = 'EUR';
+                } else if (isEur(cur)) {
+                    showCur = 'EUR';
+                }
+
+                if (!Number.isFinite(show) || Math.abs(show) < 0.0005) {
+                    valEl.textContent = '—';
+                } else {
+                    valEl.textContent = fmtEur(show, 2);
+                }
+                if (curEl) {
+                    curEl.textContent = showCur;
+                }
+            });
         }
 
         try {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved && parseFloat(saved) > 0) {
-                input.value = saved;
+                inputs.forEach(function (inp) { inp.value = saved; });
             }
         } catch (e) {}
 
-        input.addEventListener('input', applyRate);
-        input.addEventListener('change', applyRate);
-        applyRate();
+        inputs.forEach(function (inp) {
+            inp.addEventListener('input', function () { applyRate(inp); });
+            inp.addEventListener('change', function () { applyRate(inp); });
+        });
+        applyRate(inputs[0]);
     })();
 </script>
 
