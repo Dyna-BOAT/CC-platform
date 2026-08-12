@@ -429,6 +429,7 @@ class OdobrenaPonudaKolicinaExtractor
             $sample
         ) ?: 0;
         $upperNoise = preg_match_all('/\b[A-ZČĆŽŠĐ]{5,}\b/u', $sample) ?: 0;
+        $mojibake = preg_match_all('/[ĐđŃńĹĺÂÃ]/u', $sample) ?: 0;
 
         $score = log($len + 1) * 8.0;
         $score += $diacritic * 2.5;
@@ -436,6 +437,7 @@ class OdobrenaPonudaKolicinaExtractor
         $score += $srWords * 18.0;
         $score -= $digitInWord * 10.0;
         $score -= max(0, $upperNoise - 8) * 2.0;
+        $score -= $mojibake * 4.0;
 
         return $score;
     }
@@ -711,7 +713,7 @@ PROMPT;
         ]);
     }
 
-    /** Probaj CP1251 / ISO-8859-2 kad native PDF „ćirilica“ izgleda kao šum. */
+    /** Probaj popravku enkodiranja — bez agresivnog CP1251 koji pravi ĐžŃ mojibake. */
     private function normalizePdfCharset(string $text): string
     {
         $text = $this->utf8($text);
@@ -719,23 +721,22 @@ PROMPT;
             return '';
         }
 
-        $best = $text;
-        $bestScore = $this->scoreTextQuality($text);
-
-        // Samo enkodiranja koja mbstring stvarno podržava (Windows-1250 često nije na PHP build-u).
-        $encodings = [];
-        foreach (['Windows-1251', 'CP1251', 'ISO-8859-2', 'ISO-8859-1', 'Windows-1252'] as $enc) {
-            try {
-                $probe = @mb_convert_encoding('a', 'UTF-8', $enc);
-                if (is_string($probe)) {
-                    $encodings[] = $enc;
-                }
-            } catch (\ValueError $e) {
-                continue;
+        // UTF-8 pročitan kao Latin-1 → "ŃĐžŃ" umesto ćirilice
+        if ($this->looksLikeUtf8Mojibake($text)) {
+            $fixed = $this->fixUtf8Mojibake($text);
+            if ($fixed !== $text && $this->scoreTextQuality($fixed) > $this->scoreTextQuality($text)) {
+                $text = $fixed;
             }
         }
 
-        foreach ($encodings as $enc) {
+        if (! $this->looksLikeUtf8Mojibake($text) && $this->scoreTextQuality($text) >= 20) {
+            return $text;
+        }
+
+        $best = $text;
+        $bestScore = $this->scoreTextQuality($text);
+
+        foreach (['Windows-1251', 'CP1251', 'ISO-8859-2'] as $enc) {
             try {
                 $asUtf = @mb_convert_encoding($text, 'UTF-8', $enc);
             } catch (\ValueError $e) {
@@ -744,14 +745,39 @@ PROMPT;
             if (! is_string($asUtf) || $asUtf === '' || $asUtf === $text) {
                 continue;
             }
+            if ($this->looksLikeUtf8Mojibake($asUtf)) {
+                continue;
+            }
             $sc = $this->scoreTextQuality($asUtf);
-            if ($sc > $bestScore + 8) {
+            if ($sc > $bestScore + 15) {
                 $best = $asUtf;
                 $bestScore = $sc;
             }
         }
 
         return $best;
+    }
+
+    private function looksLikeUtf8Mojibake(string $s): bool
+    {
+        $markers = preg_match_all('/[ĐđŃńĹĺÂÃÄÅÆČ]/u', $s) ?: 0;
+        $cyrillic = preg_match_all('/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/u', $s) ?: 0;
+
+        // Tipičan mojibake: mnogo Đ/Ń, skoro bez prave ćirilice
+        return $markers >= 5 && $cyrillic < 3;
+    }
+
+    private function fixUtf8Mojibake(string $s): string
+    {
+        $bytes = @iconv('UTF-8', 'ISO-8859-1//IGNORE', $s);
+        if (! is_string($bytes) || $bytes === '') {
+            return $s;
+        }
+        if (! mb_check_encoding($bytes, 'UTF-8')) {
+            return $s;
+        }
+
+        return $bytes;
     }
 
     /**
