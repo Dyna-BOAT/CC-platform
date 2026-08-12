@@ -128,8 +128,8 @@
                         <table class="table table-bordered mb-0">
                             <thead class="table-light sticky-top" style="top: 0; z-index: 10;">
                                 <tr>
-                                    <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
-                                    <th style="width: 150px; position: sticky; left: 250px; background: #f8f9fa; z-index: 10;">Kooperant</th>
+                                    <th style="width: 100px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
+                                    <th style="width: 150px; position: sticky; background: #f8f9fa; z-index: 10;">Kooperant</th>
                                     <th style="width: 120px;">Status</th>
                                     <th style="width: 120px;">Vrednost PU</th>
                                     <th style="width: 110px;">Početak<br><small class="fw-normal text-muted">plan / real</small></th>
