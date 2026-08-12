@@ -227,23 +227,38 @@ class OdobrenaPonudaKolicinaExtractor
         $heuristicUsable = $heuristic !== [] && ! $this->rowsLookGarbled($heuristic);
 
         if ($heuristicUsable && count($heuristic) >= 5) {
-            return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
+            return ['rows' => $this->finalizeQtyRows($heuristic), 'method' => 'pdf-heuristic'];
+        }
+
+        // OCR šum (ćirilica pročitana latin modelom) — lokalni oporavak pa Ollama
+        $recoveredText = $this->recoverOcrSerbian($text);
+        if ($recoveredText !== $text && $this->scoreTextQuality($recoveredText) > $this->scoreTextQuality($text) + 5) {
+            $fromRecovered = $this->parsePdfHeuristically($recoveredText);
+            if ($fromRecovered !== [] && ! $this->rowsLookGarbled($fromRecovered)) {
+                return ['rows' => $this->finalizeQtyRows($fromRecovered), 'method' => 'pdf-ocr-recover'];
+            }
+            if (count($fromRecovered) > count($heuristic)) {
+                $heuristic = $fromRecovered;
+            }
         }
 
         $ollamaError = null;
         try {
-            $ai = $this->parsePdfWithOllama($text);
+            $aiText = $this->scoreTextQuality($recoveredText) > $this->scoreTextQuality($text)
+                ? $recoveredText
+                : $text;
+            $ai = $this->parsePdfWithOllama($aiText);
             if ($ai !== [] && ! $this->rowsLookGarbled($ai)) {
-                if (count($ai) >= count($heuristic) || ! $heuristicUsable) {
-                    return ['rows' => $ai, 'method' => 'pdf-ollama'];
+                return ['rows' => $this->finalizeQtyRows($ai), 'method' => 'pdf-ollama'];
+            }
+            if ($heuristic !== [] && $this->rowsLookGarbled($heuristic)) {
+                $repaired = $this->repairRowOpisiWithOllama($heuristic);
+                if ($repaired !== [] && ! $this->rowsLookGarbled($repaired)) {
+                    return ['rows' => $this->finalizeQtyRows($repaired), 'method' => 'pdf-ollama-opis'];
                 }
             }
             if ($ai !== [] && $heuristic === []) {
-                return ['rows' => $ai, 'method' => 'pdf-ollama'];
-            }
-            // Heuristika ima redove ali OCR šum u opisu — Ollama popravka opisa
-            if ($heuristic !== [] && $this->rowsLookGarbled($heuristic) && $ai !== []) {
-                return ['rows' => $ai, 'method' => 'pdf-ollama-repair'];
+                return ['rows' => $this->finalizeQtyRows($ai), 'method' => 'pdf-ollama'];
             }
         } catch (\Throwable $e) {
             $ollamaError = $e->getMessage();
@@ -251,17 +266,24 @@ class OdobrenaPonudaKolicinaExtractor
         }
 
         if ($heuristicUsable) {
-            return ['rows' => $heuristic, 'method' => 'pdf-heuristic'];
+            return ['rows' => $this->finalizeQtyRows($heuristic), 'method' => 'pdf-heuristic'];
         }
 
         if ($heuristic !== []) {
-            // Poslednji pokušaj: lagani OCR cleanup pa vrati
             $cleaned = $this->cleanupGarbledRows($heuristic);
             if (! $this->rowsLookGarbled($cleaned)) {
-                return ['rows' => $cleaned, 'method' => 'pdf-heuristic-cleanup'];
+                return ['rows' => $this->finalizeQtyRows($cleaned), 'method' => 'pdf-heuristic-cleanup'];
             }
 
-            return ['rows' => $cleaned, 'method' => 'pdf-heuristic'];
+            $hint = $ollamaError
+                ? ' Ollama: '.$this->utf8($ollamaError)
+                : ' Pokreni Ollama tunel ili uvezi Excel ponudu.';
+
+            throw new \RuntimeException(
+                'PDF je pročitan, ali opisi su OCR šum (npr. ćirilica pročitana kao latin). '
+                .'Ne uvozim nečitljiv tekst.'.$hint
+                .' Primer: '.mb_substr((string) ($cleaned[0]['opis'] ?? ''), 0, 80)
+            );
         }
 
         $preview = $this->utf8(mb_substr(preg_replace('/\s+/u', ' ', $text) ?? '', 0, 180));
@@ -303,7 +325,29 @@ class OdobrenaPonudaKolicinaExtractor
             ]);
             $ocrText = $this->normalizePdfCharset(trim((string) ($ocr['text'] ?? '')));
 
-            // Ako OCR izgleda kao šum (latin model na lošem skenu), probaj viši DPI jednom
+            // Latin model na ćirilici daje šum (IpnKJyIM…) — probaj cyrillic model
+            $needCyr = $ocrText === ''
+                || $this->scoreTextQuality($ocrText) < 30
+                || $this->sampleLooksGarbled($ocrText);
+            if ($needCyr) {
+                try {
+                    $ocrCyr = $this->ocr->ocrFile($path, basename($path), [
+                        'max_pages' => min(60, max(40, (int) config('ai.paddleocr.max_pages', 40))),
+                        'from_end' => false,
+                        'dpi' => max(150, (int) config('ai.paddleocr.dpi', 150)),
+                        'lang' => 'cyrillic',
+                    ]);
+                    $cyrText = $this->normalizePdfCharset(trim((string) ($ocrCyr['text'] ?? '')));
+                    if ($cyrText !== '' && $this->scoreTextQuality($cyrText) > $this->scoreTextQuality($ocrText)) {
+                        Log::info('Odobrena ponuda: biram OCR lang=cyrillic');
+                        $ocrText = $this->cyrillicToSerbianLatin($cyrText);
+                    }
+                } catch (\Throwable $e) {
+                    Log::info('Odobrena ponuda: OCR cyrillic nije uspeo', ['error' => $e->getMessage()]);
+                }
+            }
+
+            // Ako i dalje šum, probaj viši DPI (latin)
             if ($ocrText !== '' && $this->scoreTextQuality($ocrText) < 25) {
                 try {
                     $ocrHi = $this->ocr->ocrFile($path, basename($path), [
@@ -443,12 +487,173 @@ class OdobrenaPonudaKolicinaExtractor
     {
         $out = [];
         foreach ($rows as $row) {
-            $opis = $this->fixOcrLatinNoise((string) ($row['opis'] ?? ''));
+            $opis = $this->recoverOcrSerbian((string) ($row['opis'] ?? ''));
             $row['opis'] = $opis !== '' ? $opis : ($row['opis'] ?? null);
+            $out[] = $this->splitSifraFromOpis($row);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>  $rows
+     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
+     */
+    private function finalizeQtyRows(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $opis = trim((string) ($row['opis'] ?? ''));
+            if ($opis !== '' && $this->opisLooksGarbled($opis)) {
+                $opis = $this->recoverOcrSerbian($opis);
+            }
+            $row['opis'] = $opis !== '' ? $opis : null;
+            $out[] = $this->splitSifraFromOpis($row);
+        }
+
+        return $this->uniqueRows($out);
+    }
+
+    /**
+     * @param  array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}  $row
+     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}
+     */
+    private function splitSifraFromOpis(array $row): array
+    {
+        $opis = trim((string) ($row['opis'] ?? ''));
+        $sifra = $this->strOrNull($row['sifra'] ?? null);
+        if ($opis !== '' && preg_match('/^(\d+(?:\.\d+){1,4})\s+(.+)$/u', $opis, $m)) {
+            if ($sifra === null) {
+                $sifra = $m[1];
+            }
+            $opis = trim($m[2]);
+        }
+        $row['sifra'] = $sifra;
+        $row['opis'] = $opis !== '' ? mb_substr($opis, 0, 1000) : null;
+
+        return $row;
+    }
+
+    /**
+     * Ollama: samo ispravi opise OCR šuma, zadrži JM/količinu.
+     *
+     * @param  list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>  $rows
+     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
+     */
+    private function repairRowOpisiWithOllama(array $rows): array
+    {
+        $payload = [];
+        foreach (array_slice($rows, 0, 80) as $i => $row) {
+            $payload[] = [
+                'i' => $i,
+                'sifra' => $row['sifra'] ?? null,
+                'opis_ocr' => $row['opis'] ?? '',
+                'jedinica' => $row['jedinica'] ?? null,
+                'kolicina' => $row['kolicina'] ?? null,
+            ];
+        }
+        $jsonIn = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (! is_string($jsonIn) || $jsonIn === '') {
+            return [];
+        }
+
+        $prompt = <<<'PROMPT'
+Ispravi OCR šum u "opis_ocr" u čitljiv SRPSKI LATINICA (građevinska ponuda).
+Primeri: "O6jekat - 1peko" → "Objekat - preko"; "EKNI1a ca HEO1IXOHOM" → "Ekipa sa neophodnom…".
+Zadrži smisao; ne izmišljaj nove stavke. Vrati ISKLJUČIVO JSON:
+{"stavke":[{"i":0,"sifra":"5.1","opis":"…","jedinica":"m","kolicina":50}]}
+PROMPT;
+
+        $raw = $this->ollama->chat([
+            ['role' => 'system', 'content' => 'Ispravljaš OCR šum u srpski latinica. Samo JSON.'],
+            ['role' => 'user', 'content' => $prompt."\n\nULAZ:\n".$jsonIn],
+        ], null, null, [
+            'format' => 'json',
+            'temperature' => 0.05,
+            'num_predict' => 3500,
+            'max_context_chars' => 14000,
+        ]);
+
+        $json = json_decode($raw, true);
+        if (! is_array($json) && preg_match('/\{.*\}/s', $raw, $m)) {
+            $json = json_decode($m[0], true);
+        }
+        $list = is_array($json) ? ($json['stavke'] ?? null) : null;
+        if (! is_array($list)) {
+            return [];
+        }
+
+        $byIndex = [];
+        foreach ($list as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $idx = (int) ($item['i'] ?? -1);
+            $opis = $this->strOrNull($item['opis'] ?? null);
+            if ($idx < 0 || $opis === null) {
+                continue;
+            }
+            $byIndex[$idx] = $opis;
+        }
+
+        $out = [];
+        foreach ($rows as $i => $row) {
+            if (isset($byIndex[$i])) {
+                $row['opis'] = $byIndex[$i];
+            }
+            if (isset($list[$i]) && is_array($list[$i]) && ! empty($list[$i]['sifra']) && empty($row['sifra'])) {
+                $row['sifra'] = $this->strOrNull($list[$i]['sifra']);
+            }
             $out[] = $row;
         }
 
         return $out;
+    }
+
+    /**
+     * Latin OCR na ćirilici: samo lagani fix; agresivni lookalike map kvari dobru latinicu.
+     * Pravi oporavak: OCR lang=cyrillic + Ollama.
+     */
+    private function recoverOcrSerbian(string $s): string
+    {
+        return $this->fixOcrLatinNoise(trim($s));
+    }
+
+    private function looksLikeCyrillicOcrAsLatin(string $s): bool
+    {
+        if ($s === '') {
+            return false;
+        }
+        $hY = preg_match_all('/[Hy]/u', $s) ?: 0;
+        $upper = preg_match_all('/\b[A-Z]{3,}\b/u', $s) ?: 0;
+
+        return $hY >= 2 || ($upper >= 2 && $this->opisLooksGarbled($s));
+    }
+
+    private function sampleLooksGarbled(string $text): bool
+    {
+        $sample = mb_substr(trim($text), 0, 800);
+        if ($sample === '') {
+            return true;
+        }
+        $lines = preg_split('/\n+/u', $sample) ?: [];
+        $bad = 0;
+        $checked = 0;
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (mb_strlen($line) < 8) {
+                continue;
+            }
+            $checked++;
+            if ($this->opisLooksGarbled($line) || $this->looksLikeCyrillicOcrAsLatin($line)) {
+                $bad++;
+            }
+            if ($checked >= 12) {
+                break;
+            }
+        }
+
+        return $checked > 0 && $bad >= max(1, (int) ceil($checked * 0.4));
     }
 
     /** Lagane zamene očiglednog OCR šuma (latin model). */
@@ -471,14 +676,39 @@ class OdobrenaPonudaKolicinaExtractor
             $s = str_ireplace($from, $to, $s);
         }
 
-        // 0 usred latin reči → O (B0AOBN → BOAOBN); 1 usred reči → l gde ima smisla ostaje Ollami
         $s = preg_replace_callback(
             '/\b([A-Za-zČĆŽŠĐčćžšđ]*?)0([A-Za-zČĆŽŠĐčćžšđ]+)\b/u',
             static fn ($m) => $m[1].'O'.$m[2],
             $s
         ) ?? $s;
 
+        // Ako je čista ćirilica iz OCR lang=cyrillic — u latinicu za UI
+        if (preg_match('/[А-Яа-яЂђЈјЉљЊњЋћЏџ]/u', $s) && ! preg_match('/[A-Za-z]{3,}/u', $s)) {
+            $s = $this->cyrillicToSerbianLatin($s);
+        }
+
         return trim(preg_replace('/\s+/u', ' ', $s) ?? $s);
+    }
+
+    private function cyrillicToSerbianLatin(string $s): string
+    {
+        $digraphs = [
+            'Љ' => 'Lj', 'љ' => 'lj', 'Њ' => 'Nj', 'њ' => 'nj',
+            'Џ' => 'Dž', 'џ' => 'dž',
+        ];
+        $s = strtr($s, $digraphs);
+
+        return strtr($s, [
+            'А' => 'A', 'а' => 'a', 'Б' => 'B', 'б' => 'b', 'В' => 'V', 'в' => 'v',
+            'Г' => 'G', 'г' => 'g', 'Д' => 'D', 'д' => 'd', 'Ђ' => 'Đ', 'ђ' => 'đ',
+            'Е' => 'E', 'е' => 'e', 'Ж' => 'Ž', 'ж' => 'ž', 'З' => 'Z', 'з' => 'z',
+            'И' => 'I', 'и' => 'i', 'Ј' => 'J', 'ј' => 'j', 'К' => 'K', 'к' => 'k',
+            'Л' => 'L', 'л' => 'l', 'М' => 'M', 'м' => 'm', 'Н' => 'N', 'н' => 'n',
+            'О' => 'O', 'о' => 'o', 'П' => 'P', 'п' => 'p', 'Р' => 'R', 'р' => 'r',
+            'С' => 'S', 'с' => 's', 'Т' => 'T', 'т' => 't', 'Ћ' => 'Ć', 'ћ' => 'ć',
+            'У' => 'U', 'у' => 'u', 'Ф' => 'F', 'ф' => 'f', 'Х' => 'H', 'х' => 'h',
+            'Ц' => 'C', 'ц' => 'c', 'Ч' => 'Č', 'ч' => 'č', 'Ш' => 'Š', 'ш' => 'š',
+        ]);
     }
 
     /** Probaj CP1251 / ISO-8859-2 kad native PDF „ćirilica“ izgleda kao šum. */

@@ -44,18 +44,24 @@ class PaddleOcrClient
         $maxPages = (int) ($options['max_pages'] ?? config('ai.paddleocr.max_pages', 40));
         $dpi = (int) ($options['dpi'] ?? config('ai.paddleocr.dpi', 150));
         $fromEnd = (bool) ($options['from_end'] ?? false);
+        $lang = isset($options['lang']) ? strtolower(trim((string) $options['lang'])) : '';
         $name = $filename ?: basename($absolutePath);
+
+        $form = [
+            'max_pages' => $maxPages,
+            'dpi' => $dpi,
+            'include_pages' => false,
+            'from_end' => $fromEnd ? '1' : '0',
+        ];
+        if ($lang !== '' && in_array($lang, ['latin', 'cyrillic', 'en'], true)) {
+            $form['lang'] = $lang;
+        }
 
         try {
             $response = Http::timeout($timeout)
                 ->connectTimeout($connectTimeout)
                 ->attach('file', file_get_contents($absolutePath), $name)
-                ->post($base.'/ocr', [
-                    'max_pages' => $maxPages,
-                    'dpi' => $dpi,
-                    'include_pages' => false,
-                    'from_end' => $fromEnd ? '1' : '0',
-                ]);
+                ->post($base.'/ocr', $form);
         } catch (ConnectionException $e) {
             Log::warning('PaddleOCR nije dostupan', [
                 'base' => $base,
