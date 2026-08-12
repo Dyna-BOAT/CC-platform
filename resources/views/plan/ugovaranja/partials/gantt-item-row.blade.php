@@ -187,7 +187,7 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td style="position: sticky; left: 250px; background: {{ $accordionChild ? '#fafbfc' : 'white' }}; z-index: 4; color: #333;">
+                                        <td style="position: sticky; left: 0; background: {{ $accordionChild ? '#fafbfc' : 'white' }}; z-index: 4; color: #333;">
                                             @php
                                                 $ugovorPodizvodjac = $item->poslednjiUgovorPodizvodjac ?? null;
                                                 $ugovorViewUrl = !empty($ugovorPodizvodjac?->google_file_id)

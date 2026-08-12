@@ -41,7 +41,7 @@
             <span class="badge bg-primary ms-1" style="font-size: 10px;">{{ $koopCount }} kooperant{{ $koopCount === 1 ? '' : 'a' }}</span>
         @endif
     </td>
-    <td style="position: sticky; left: 250px; background: #e9ecef; z-index: 4; color: #333;">
+    <td style="position: sticky; left: 0; background: #e9ecef; z-index: 4; color: #333;">
         <small class="text-muted">{{ $koopCount > 0 ? ($koopCount.' kooperant'.($koopCount === 1 ? '' : 'a')) : '—' }}</small>
         @if(!empty($group['kooperanti_names']))
             <div class="small" style="color: #555; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
