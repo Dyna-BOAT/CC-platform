@@ -243,30 +243,37 @@ class OdobrenaPonudaKolicinaExtractor
         }
 
         $ollamaError = null;
+        $ai = [];
+        $repaired = [];
         try {
             $aiText = $this->scoreTextQuality($recoveredText) > $this->scoreTextQuality($text)
                 ? $recoveredText
                 : $text;
             $ai = $this->parsePdfWithOllama($aiText);
-            if ($ai !== [] && ! $this->rowsLookGarbled($ai)) {
-                return ['rows' => $this->finalizeQtyRows($ai), 'method' => 'pdf-ollama'];
-            }
-            if ($heuristic !== [] && $this->rowsLookGarbled($heuristic)) {
+
+            // Ako heuristika ima VIŠE redova (čak i OCR šum) — ispravi opise, ne baci količine
+            if (count($heuristic) > count($ai)) {
                 $repaired = $this->repairRowOpisiWithOllama($heuristic);
-                if ($repaired !== [] && ! $this->rowsLookGarbled($repaired)) {
-                    return ['rows' => $this->finalizeQtyRows($repaired), 'method' => 'pdf-ollama-opis'];
-                }
-            }
-            if ($ai !== [] && $heuristic === []) {
-                return ['rows' => $this->finalizeQtyRows($ai), 'method' => 'pdf-ollama'];
+            } elseif ($heuristic !== [] && $this->rowsLookGarbled($heuristic) && $ai === []) {
+                $repaired = $this->repairRowOpisiWithOllama($heuristic);
             }
         } catch (\Throwable $e) {
             $ollamaError = $e->getMessage();
             Log::warning('Odobrena ponuda PDF Ollama parse failed', ['error' => $ollamaError]);
         }
 
-        if ($heuristicUsable) {
-            return ['rows' => $this->finalizeQtyRows($heuristic), 'method' => 'pdf-heuristic'];
+        $best = $this->pickBestQtyRows([
+            ['rows' => $ai, 'method' => 'pdf-ollama'],
+            ['rows' => $repaired, 'method' => 'pdf-ollama-opis'],
+            ['rows' => $heuristicUsable ? $heuristic : [], 'method' => 'pdf-heuristic'],
+            ['rows' => $this->rowsLookGarbled($heuristic) ? [] : $heuristic, 'method' => 'pdf-heuristic'],
+        ]);
+
+        if ($best !== null) {
+            return [
+                'rows' => $this->finalizeQtyRows($best['rows']),
+                'method' => $best['method'],
+            ];
         }
 
         if ($heuristic !== []) {
@@ -297,6 +304,44 @@ class OdobrenaPonudaKolicinaExtractor
             .$hint
             .' Uvodak teksta: '.$preview
         );
+    }
+
+    /**
+     * Izaberi skup sa najviše čitljivih stavki (ne prvu Ollama stavku).
+     *
+     * @param  list<array{rows: list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>, method: string}>  $candidates
+     * @return array{rows: list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>, method: string}|null
+     */
+    private function pickBestQtyRows(array $candidates): ?array
+    {
+        $best = null;
+        $bestScore = -1;
+        foreach ($candidates as $cand) {
+            $rows = $cand['rows'] ?? [];
+            if ($rows === []) {
+                continue;
+            }
+            $usable = ! $this->rowsLookGarbled($rows);
+            if (! $usable) {
+                continue;
+            }
+            $score = count($rows) * 10;
+            // Bonus ako ima više različitih šifara / JM
+            $sifre = [];
+            foreach ($rows as $r) {
+                $s = trim((string) ($r['sifra'] ?? ''));
+                if ($s !== '') {
+                    $sifre[$s] = true;
+                }
+            }
+            $score += count($sifre) * 3;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = $cand;
+            }
+        }
+
+        return $best;
     }
 
     private function resolvePdfText(string $path): string
@@ -1037,31 +1082,49 @@ PROMPT;
      */
     private function parsePdfWithOllama(string $text): array
     {
-        $chunk = $this->pickDenseQuantityChunk($text, 16000);
+        $chunks = $this->pickQuantityChunks($text, 12000, 3);
+        $merged = [];
+        foreach ($chunks as $chunk) {
+            $part = $this->parsePdfWithOllamaChunk($chunk);
+            foreach ($part as $row) {
+                $merged[] = $row;
+            }
+        }
+
+        return $this->uniqueRows($merged);
+    }
+
+    /**
+     * @return list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>
+     */
+    private function parsePdfWithOllamaChunk(string $chunk): array
+    {
         $prompt = <<<'PROMPT'
-Iz teksta ODOBRENE PONUDE izvuci stavke. Format redova ČESTO NEMA header, već:
-opis + dimenzije (npr. 125.55m X 52.7m) + jedinica mere (m2/m3/kom…) + količina.
-Tekst može biti OCR šum (npr. "O6jekat", "1peko", "HEO1IXOHOM") — ISPRAVI u čitljiv SRPSKI LATINICA
-(npr. Objekat, preko, neophodnom). Ne ostavljaj cifre usred reči.
-Vrati ISKLJUČIVO JSON:
-{"stavke":[{"sifra":"5.1","opis":"Ispitivanje i radovi do","jedinica":"m","kolicina":50}]}
+Iz teksta ODOBRENE PONUDE izvuci SVE stavke sa količinom — ne samo jednu.
+Format: šifra (npr. 5.1) · opis · JM (m/m2/m3/kom/h…) · količina.
+Tekst može biti OCR šum — ISPRAVI opis u čitljiv SRPSKI LATINICA.
+Vrati ISKLJUČIVO JSON sa SVIM stavkama:
+{"stavke":[
+  {"sifra":"5.1","opis":"…","jedinica":"m","kolicina":50},
+  {"sifra":"5.2","opis":"…","jedinica":"m","kolicina":50}
+]}
 Pravila:
-- dimenzije (m x m) SPADAJU u opis — to NIJE šum
-- kolicina: broj sa decimalnom TAČKOM ("6.620" ili "6.620,00" → 6620)
-- jedinica: m2, m3, kom, kg, m, h, …
-- opis: ispravan srpski latinica, bez OCR šuma
-STROGO ISKLJUČI: telefone, €/EUR cene, PDV, rekapitulaciju cena
+- izvuci SVAKU liniju koja ima JM + količinu
+- dimenzije (m x m) idu u opis
+- kolicina: broj ("1.000" ili "1.000,00" → 1000; "50,000" → 50)
+- NE izostavljaj stavke; NE mešaj €/EUR cene sa količinama
+- isključi: telefon, PDV, rekapitulaciju cena
 Ako nema stavki: {"stavke":[]}
 PROMPT;
 
         $raw = $this->ollama->chat([
-            ['role' => 'system', 'content' => 'Ti si parser ponuda. Tekst je često OCR šum — ispravi u srpski latinica. Odgovaraj samo JSON-om. Ne mešaj cene (€) sa količinama.'],
+            ['role' => 'system', 'content' => 'Parser građevinskih ponuda. Izvuci SVE stavke u JSON. Opise na srpskoj latinici.'],
             ['role' => 'user', 'content' => $prompt."\n\nTEKST:\n".$chunk],
         ], null, null, [
             'format' => 'json',
             'temperature' => 0.05,
-            'num_predict' => 4000,
-            'max_context_chars' => 18000,
+            'num_predict' => 6000,
+            'max_context_chars' => 16000,
         ]);
 
         $json = json_decode($raw, true);
@@ -1093,31 +1156,63 @@ PROMPT;
             }
         }
 
-        return $this->uniqueRows($out);
+        return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pickQuantityChunks(string $text, int $maxChars, int $maxChunks): array
+    {
+        $len = mb_strlen($text);
+        if ($len <= $maxChars) {
+            return [$text];
+        }
+
+        $window = $maxChars;
+        $step = (int) max(800, floor($window / 3));
+        $scored = [];
+        for ($start = 0; $start + (int) ($window * 0.4) < $len; $start += $step) {
+            $slice = mb_substr($text, $start, $window);
+            $nums = preg_match_all('/\d+([.,]\d+)?/u', $slice) ?: 0;
+            $jm = preg_match_all('/\b(?:m2|m3|m²|m³|kom|kg|m|h|sat)\b/iu', $slice) ?: 0;
+            $sifre = preg_match_all('/\b\d+\.\d+\b/u', $slice) ?: 0;
+            $scored[] = [
+                'start' => $start,
+                'score' => $nums + $jm * 5 + $sifre * 8,
+                'text' => $slice,
+            ];
+        }
+        usort($scored, static fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        $out = [];
+        $usedStarts = [];
+        foreach ($scored as $row) {
+            $tooClose = false;
+            foreach ($usedStarts as $u) {
+                if (abs($row['start'] - $u) < (int) ($window * 0.45)) {
+                    $tooClose = true;
+                    break;
+                }
+            }
+            if ($tooClose) {
+                continue;
+            }
+            $out[] = $row['text'];
+            $usedStarts[] = $row['start'];
+            if (count($out) >= $maxChunks) {
+                break;
+            }
+        }
+
+        return $out !== [] ? $out : [mb_substr($text, 0, $maxChars)];
     }
 
     private function pickDenseQuantityChunk(string $text, int $maxChars): string
     {
-        $len = mb_strlen($text);
-        if ($len <= $maxChars) {
-            return $text;
-        }
+        $chunks = $this->pickQuantityChunks($text, $maxChars, 1);
 
-        // Izaberi prozor sa najviše brojeva (predmer tabela).
-        $window = $maxChars;
-        $step = (int) max(500, floor($window / 4));
-        $bestStart = 0;
-        $bestScore = -1;
-        for ($start = 0; $start + (int) ($window * 0.5) < $len; $start += $step) {
-            $slice = mb_substr($text, $start, $window);
-            $score = preg_match_all('/\d+([.,]\d+)?/u', $slice) ?: 0;
-            if ($score > $bestScore) {
-                $bestScore = $score;
-                $bestStart = $start;
-            }
-        }
-
-        return mb_substr($text, $bestStart, $window);
+        return $chunks[0] ?? mb_substr($text, 0, $maxChars);
     }
 
     private function strOrNull(mixed $v): ?string
