@@ -196,7 +196,7 @@ class GanttCashflowPsitService
                 $eurByMonth[$monthKey] = ($eurByMonth[$monthKey] ?? 0) + $amount;
                 $kurs = (float) ($row->kurs ?? 0);
                 if ($kurs <= 0) {
-                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
                 }
                 $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + ($amount * $kurs);
             } else {
@@ -899,7 +899,7 @@ class GanttCashflowPsitService
         }
 
         if ($kurs <= 0) {
-            $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+            $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
         }
 
         return $amount * $kurs;

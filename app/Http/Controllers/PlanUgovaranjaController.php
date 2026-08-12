@@ -2609,9 +2609,9 @@ class PlanUgovaranjaController extends Controller
         $ukupno = app(IzlaznaSituacijaObracunService::class)->ugovorenaVrednost($ugovor);
         $valuta = $ugovor->valutaKod();
         $isEur = $valuta === 'EUR';
-        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
         if ($eurRate <= 0) {
-            $eurRate = 118.0;
+            $eurRate = 117.5;
         }
 
         // PSIT priliv može biti u RSD i/ili EUR — sve pretvori u valutu ugovora.
@@ -2666,7 +2666,7 @@ class PlanUgovaranjaController extends Controller
         int $ukupnoStavki,
         array $investitorNaplata,
     ): array {
-        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
         $isplGroupDefs = GanttCashflowPsitService::isplKontoGroupDefinitions();
         $isplKontaLabel = GanttCashflowPsitService::isplKontaLabel();
 

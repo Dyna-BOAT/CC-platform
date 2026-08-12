@@ -1312,9 +1312,16 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <div class="fw-bold">Cash flow (mesečno)
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
+                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Prikaz u EUR po unetom kursu (podrazumevano 117,5 RSD)."></i>
                             </div>
-                            <div class="small text-muted">Priliv (naplata), odliv po kontu ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) sa zbirnim redom — klik na ćeliju ili <i class="bi bi-info-circle"></i> za popup sa razbijanjem.</div>
+                            <div class="small text-muted">Priliv (naplata), odliv po kontu ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) — prikaz u <strong>EUR</strong>.</div>
+                            <div class="ms-auto d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 bg-light">
+                                <label for="ganttEurRateInput" class="small mb-0 fw-semibold text-nowrap">Kurs EUR (RSD)</label>
+                                <input type="number" id="ganttEurRateInput" class="form-control form-control-sm"
+                                       style="width: 7rem;" step="0.01" min="0.01" value="117.5"
+                                       title="1 EUR = X RSD. Prazno / 0 → 117,5.">
+                                <span class="badge text-bg-primary" id="ganttEurRateBadge">prikaz EUR @ 117,5</span>
+                            </div>
                         </div>
                         @php
                             $cfMonths = [];
@@ -1326,9 +1333,10 @@
                             $cfPrilivTotal = 0.0;
                             $cfOdlivTotal = 0.0;
                             $cfKumulativ = 0.0;
+                            $cfAvansTotal = 0.0;
                         @endphp
                         <div class="table-responsive">
-                            <table class="table table-bordered table-sm align-middle mb-0" style="font-size: 12px;">
+                            <table id="ganttCashflowTable" class="table table-bordered table-sm align-middle mb-0" style="font-size: 12px;" data-display-currency="EUR">
                                 <thead class="table-light">
                                     <tr>
                                         <th style="min-width: 160px; position: sticky; left: 0; background: #f8f9fa; z-index: 1;">Stavka</th>
@@ -1337,15 +1345,15 @@
                                         @endforeach
                                         <th class="text-end table-secondary" style="min-width: 120px;">Ukupno
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Zbir svih meseci u redu: ukupan priliv, ukupan odliv i ukupan neto tok za ceo period projekta (RSD)."></i>
+                                               title="Zbir svih meseci u redu, u EUR po unetom kursu."></i>
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
+                                    <tr class="js-cf-row" data-cf-role="priliv">
                                         <td class="fw-semibold text-success" style="position: sticky; left: 0; background: #fff; z-index: 1;">Priliv (naplata)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: novac stvarno naplaćen od investitora u datom mesecu. Kako: zbir potražuje (naplata) iz PS.IT knjiženja na kontu 2040, preračunat u RSD, grupisano po mesecu knjiženja. Odakle: PS.IT finansijski promet (stavke naloga za knjiženje) po analitici/OJ projekta."></i>
+                                               title="Šta: novac stvarno naplaćen od investitora u datom mesecu. Kako: zbir potražuje (naplata) iz PS.IT knjiženja na kontu 2040, preračunat u RSD pa prikazan u EUR po kursu. Odakle: PS.IT finansijski promet."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1353,9 +1361,9 @@
                                                 $cfPriliv = (float) ($ganttNaplacenoByMonth[$cfKey] ?? 0);
                                                 $cfPrilivTotal += $cfPriliv;
                                             @endphp
-                                            <td class="text-end text-success">{{ $cfPriliv != 0.0 ? number_format($cfPriliv, 0, ',', '.') : '—' }}</td>
+                                            <td class="text-end text-success js-cf-amt" data-rsd="{{ $cfPriliv }}">{{ $cfPriliv != 0.0 ? number_format($cfPriliv, 0, ',', '.') : '—' }}</td>
                                         @endforeach
-                                        <td class="text-end fw-bold text-success table-secondary">{{ number_format($cfPrilivTotal, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold text-success table-secondary js-cf-amt" data-rsd="{{ $cfPrilivTotal }}">{{ number_format($cfPrilivTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     @php
                                         $ganttIsplGroupsCf = \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions();
@@ -1403,10 +1411,10 @@
                                                 $cfGroupVal = (float) (($ganttIsplacenoByMonthByGroup[$groupKey][$cfKey] ?? 0) ?: 0);
                                                 $groupRowTotal += $cfGroupVal;
                                             @endphp
-                                            <td class="text-end text-danger small">{{ $cfFmtRsd($cfGroupVal) }}</td>
+                                            <td class="text-end text-danger small js-cf-amt" data-rsd="{{ $cfGroupVal }}">{{ $cfFmtRsd($cfGroupVal) }}</td>
                                         @endforeach
                                         @php $cfOdlivTotal += $groupRowTotal; @endphp
-                                        <td class="text-end fw-semibold text-danger table-secondary small">{{ $cfFmtRsd($groupRowTotal) }}</td>
+                                        <td class="text-end fw-semibold text-danger table-secondary small js-cf-amt" data-rsd="{{ $groupRowTotal }}">{{ $cfFmtRsd($groupRowTotal) }}</td>
                                     </tr>
                                     @endforeach
                                     <tr class="table-danger table-danger-subtle">
@@ -1429,19 +1437,21 @@
                                                     return $gk . ': ' . $cfFmtRsd($v);
                                                 })->implode(' · ');
                                             @endphp
-                                            <td class="text-end fw-bold text-danger js-cf-odliv-breakdown"
+                                            <td class="text-end fw-bold text-danger js-cf-odliv-breakdown js-cf-amt"
                                                 style="cursor: pointer;"
                                                 title="{{ $cfMonthTooltip }}"
                                                 data-cf-title="Odliv — {{ $cfMonth->format('M Y') }}"
-                                                data-cf-body="{{ e($cfOdlivBreakdownBody($cfKey)) }}">
+                                                data-cf-body="{{ e($cfOdlivBreakdownBody($cfKey)) }}"
+                                                data-rsd="{{ $cfOdlivMonth }}">
                                                 {{ $cfFmtRsd($cfOdlivMonth) }}
                                             </td>
                                         @endforeach
-                                        <td class="text-end fw-bold text-danger table-secondary js-cf-odliv-breakdown"
+                                        <td class="text-end fw-bold text-danger table-secondary js-cf-odliv-breakdown js-cf-amt"
                                             style="cursor: pointer;"
                                             title="{{ $cfOdlivPeriodTooltip }}"
                                             data-cf-title="Odliv (ukupno) — ceo period"
-                                            data-cf-body="{{ e($cfOdlivBreakdownBody(null)) }}">
+                                            data-cf-body="{{ e($cfOdlivBreakdownBody(null)) }}"
+                                            data-rsd="{{ $cfOdlivTotal }}">
                                             {{ $cfFmtRsd($cfOdlivTotal) }}
                                         </td>
                                     </tr>
@@ -1573,7 +1583,8 @@
                                                 $cfKey = $cfMonth->format('Y-m');
                                                 $cfPartnerAvans = (float) (($partnerRow['months'][$cfKey] ?? 0) ?: 0);
                                             @endphp
-                                            <td class="text-end text-danger small {{ $cfPartnerAvans > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            <td class="text-end text-danger small js-cf-amt {{ $cfPartnerAvans > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                                data-rsd="{{ $cfPartnerAvans }}"
                                                 @if($cfPartnerAvans > 0)
                                                 style="cursor: pointer;"
                                                 title="Klik za datum dospeća i valutu"
@@ -1582,7 +1593,8 @@
                                                 @endif
                                             >{{ $cfFmtRsd($cfPartnerAvans) }}</td>
                                         @endforeach
-                                        <td class="text-end fw-semibold text-danger table-secondary small {{ ((float) ($partnerRow['total'] ?? 0)) > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                        <td class="text-end fw-semibold text-danger table-secondary small js-cf-amt {{ ((float) ($partnerRow['total'] ?? 0)) > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            data-rsd="{{ (float) ($partnerRow['total'] ?? 0) }}"
                                             @if(((float) ($partnerRow['total'] ?? 0)) > 0)
                                             style="cursor: pointer;"
                                             title="Klik za datum dospeća i valutu"
@@ -1607,7 +1619,8 @@
                                                 $cfAvansMonth = (float) (($ganttPlanAvansByMonth[$cfKey] ?? 0) ?: 0);
                                                 $cfAvansTotal += $cfAvansMonth;
                                             @endphp
-                                            <td class="text-end fw-bold text-danger {{ $cfAvansMonth > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            <td class="text-end fw-bold text-danger js-cf-amt {{ $cfAvansMonth > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                                data-rsd="{{ $cfAvansMonth }}"
                                                 @if($cfAvansMonth > 0)
                                                 style="cursor: pointer;"
                                                 title="Klik za datum dospeća i valutu"
@@ -1618,7 +1631,8 @@
                                                 {{ $cfFmtRsd($cfAvansMonth) }}
                                             </td>
                                         @endforeach
-                                        <td class="text-end fw-bold text-danger table-secondary {{ $cfAvansTotal > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                        <td class="text-end fw-bold text-danger table-secondary js-cf-amt {{ $cfAvansTotal > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            data-rsd="{{ $cfAvansTotal }}"
                                             @if($cfAvansTotal > 0)
                                             style="cursor: pointer;"
                                             title="Klik za datum dospeća i valutu"
@@ -1632,7 +1646,7 @@
                                     <tr class="table-warning">
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) za taj mesec. Zeleno = pozitivan tok, crveno = negativan."></i>
+                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv − Plan avansa. Prikaz u EUR po unetom kursu."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1641,14 +1655,15 @@
                                                     - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0)
                                                     - (float) ($ganttPlanAvansByMonth[$cfKey] ?? 0);
                                             @endphp
-                                            <td class="text-end fw-semibold {{ $cfNeto < 0 ? 'text-danger' : ($cfNeto > 0 ? 'text-success' : '') }}">{{ $cfNeto != 0.0 ? number_format($cfNeto, 0, ',', '.') : '—' }}</td>
+                                            <td class="text-end fw-semibold js-cf-amt {{ $cfNeto < 0 ? 'text-danger' : ($cfNeto > 0 ? 'text-success' : '') }}" data-rsd="{{ $cfNeto }}">{{ $cfNeto != 0.0 ? number_format($cfNeto, 0, ',', '.') : '—' }}</td>
                                         @endforeach
-                                        <td class="text-end fw-bold {{ ($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal, 0, ',', '.') }}</td>
+                                        @php $cfNetoTotal = $cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal; @endphp
+                                        <td class="text-end fw-bold js-cf-amt {{ $cfNetoTotal < 0 ? 'text-danger' : 'text-success' }}" data-rsd="{{ $cfNetoTotal }}">{{ number_format($cfNetoTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff; z-index: 1;">Kumulativ
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: kumulativni (zbirni) neto tok od početka projekta do kraja tog meseca. Kako: tekući zbir svih neto tokova (mesec po mesec). Negativna vrednost znači da je do tog trenutka ukupno više isplaćeno nego naplaćeno. Odakle: kumulativ reda Neto tok."></i>
+                                               title="Šta: kumulativni (zbirni) neto tok od početka projekta do kraja tog meseca. Prikaz u EUR po unetom kursu."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1657,9 +1672,9 @@
                                                     - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0)
                                                     - (float) ($ganttPlanAvansByMonth[$cfKey] ?? 0);
                                             @endphp
-                                            <td class="text-end fw-semibold {{ $cfKumulativ < 0 ? 'text-danger' : ($cfKumulativ > 0 ? 'text-success' : '') }}">{{ number_format($cfKumulativ, 0, ',', '.') }}</td>
+                                            <td class="text-end fw-semibold js-cf-amt {{ $cfKumulativ < 0 ? 'text-danger' : ($cfKumulativ > 0 ? 'text-success' : '') }}" data-rsd="{{ $cfKumulativ }}">{{ number_format($cfKumulativ, 0, ',', '.') }}</td>
                                         @endforeach
-                                        <td class="text-end fw-bold table-secondary {{ ($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold table-secondary js-cf-amt {{ $cfNetoTotal < 0 ? 'text-danger' : 'text-success' }}" data-rsd="{{ $cfNetoTotal }}">{{ number_format($cfNetoTotal, 0, ',', '.') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3021,6 +3036,65 @@
             }
         }
     });
+
+    // Kurs EUR: dinari → evri samo za prikaz cashflow tabele (JS, uvek pri promeni)
+    (function () {
+        const DEFAULT_RATE = 117.5;
+        const STORAGE_KEY = 'gantt_eur_rsd_rate';
+        const input = document.getElementById('ganttEurRateInput');
+        const badge = document.getElementById('ganttEurRateBadge');
+        const table = document.getElementById('ganttCashflowTable');
+        if (!input || !table) return;
+
+        function fmtEur(n) {
+            if (!Number.isFinite(n) || Math.abs(n) < 0.0005) return '—';
+            try {
+                return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
+            } catch (e) {
+                return n.toFixed(2);
+            }
+        }
+
+        function resolveRate() {
+            const raw = String(input.value || '').trim().replace(',', '.');
+            let rate = parseFloat(raw);
+            if (!Number.isFinite(rate) || rate <= 0) {
+                rate = DEFAULT_RATE;
+            }
+            return rate;
+        }
+
+        function applyRate() {
+            const rate = resolveRate();
+            if (String(input.value || '').trim() === '') {
+                input.value = String(DEFAULT_RATE);
+            }
+            try { localStorage.setItem(STORAGE_KEY, String(rate)); } catch (e) {}
+            if (badge) {
+                badge.textContent = 'prikaz EUR @ ' + String(rate).replace('.', ',');
+            }
+            table.querySelectorAll('.js-cf-amt[data-rsd]').forEach(function (td) {
+                const rsd = parseFloat(td.getAttribute('data-rsd') || '0');
+                if (!Number.isFinite(rsd) || Math.abs(rsd) < 0.0005) {
+                    td.textContent = '—';
+                    return;
+                }
+                td.textContent = fmtEur(rsd / rate);
+            });
+            table.setAttribute('data-eur-rate', String(rate));
+        }
+
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved && parseFloat(saved) > 0) {
+                input.value = saved;
+            }
+        } catch (e) {}
+
+        input.addEventListener('input', applyRate);
+        input.addEventListener('change', applyRate);
+        applyRate();
+    })();
 </script>
 
 <style>
