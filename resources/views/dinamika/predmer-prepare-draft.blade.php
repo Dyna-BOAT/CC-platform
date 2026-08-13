@@ -100,8 +100,7 @@
             <em>Preskoči</em> = ne ide u predlog.
             Score ≥ 75 automatski predlaže povezivanje. Možeš promeniti match u padajućoj listi.
             <span class="d-block mt-1">
-                <strong>Kategorija:</strong> match na šifarnik (grupa → vrsta → pozicija).
-                Score ≥ 70 popunjava select-e. Ako nema poklapanja, stoji predlog za novu kategoriju (možeš je dodati u šifarnik).
+                <strong>Kategorija:</strong> match na šifarnik, ili izmeni pregled <em>Nova kategorija</em> (nivo, šifra, naziv) pa je dodaj.
             </span>
         </span>
     </div>
@@ -287,7 +286,7 @@
                         <td>
                             @if($katCandidates !== [])
                                 <select class="form-select form-select-sm js-kat-match" style="min-width:210px;">
-                                    <option value="">— izaberi match / ostavi predlog —</option>
+                                    <option value="">— nema / predlog nove —</option>
                                     @foreach($katCandidates as $kc)
                                         <option value="{{ $kc['key'] ?? '' }}"
                                                 data-grupa="{{ $kc['grupa_radova_id'] ?? '' }}"
@@ -300,17 +299,34 @@
                                     @endforeach
                                 </select>
                             @endif
-                            @if($katAction !== 'link' && $katPredlog !== '')
-                                <div class="small text-warning mt-1 js-kat-predlog">{{ $katPredlog }}</div>
-                                <button type="button"
-                                        class="btn btn-sm btn-outline-warning py-0 px-1 mt-1 js-kat-add"
-                                        data-nivo="{{ $katPredlogNivo }}"
-                                        data-naziv="{{ e($katPredlogNaziv) }}"
-                                        data-sifra="{{ e((string) $katPredlogSifra) }}">
+                            <div class="border rounded p-1 mt-1 bg-warning bg-opacity-10 js-kat-new {{ $katAction === 'link' ? 'd-none' : '' }}"
+                                 style="min-width:220px;">
+                                <div class="small fw-semibold mb-1">Nova kategorija</div>
+                                <div class="d-flex gap-1 mb-1">
+                                    <select class="form-select form-select-sm js-kat-nivo" style="max-width:42%;">
+                                        <option value="vrsta" @selected($katPredlogNivo === 'vrsta')>Vrsta</option>
+                                        <option value="pozicija" @selected($katPredlogNivo === 'pozicija' || $katPredlogNivo === '')>Pozicija</option>
+                                        <option value="podpozicija" @selected($katPredlogNivo === 'podpozicija')>Podpozicija</option>
+                                        <option value="grupa" @selected($katPredlogNivo === 'grupa')>Grupa</option>
+                                    </select>
+                                    <input type="text"
+                                           class="form-control form-control-sm js-kat-sifra"
+                                           value="{{ $katPredlogSifra }}"
+                                           maxlength="10"
+                                           placeholder="Šifra"
+                                           title="Šifra u šifarniku">
+                                </div>
+                                <textarea class="form-control form-control-sm js-kat-naziv"
+                                          rows="2"
+                                          maxlength="255"
+                                          placeholder="Naziv nove kategorije"
+                                          style="font-size:11px;">{{ $katPredlogNaziv }}</textarea>
+                                <button type="button" class="btn btn-sm btn-warning py-0 px-2 mt-1 js-kat-add">
                                     Dodaj u šifarnik
                                 </button>
-                            @elseif($katAction === 'link' && !empty($row['kat_label']))
-                                <div class="small text-success mt-1">{{ \Illuminate\Support\Str::limit($row['kat_label'], 70) }}</div>
+                            </div>
+                            @if($katAction === 'link' && !empty($row['kat_label']))
+                                <div class="small text-success mt-1 js-kat-linked-label">{{ \Illuminate\Support\Str::limit($row['kat_label'], 70) }}</div>
                             @endif
                         </td>
                         <td>
@@ -611,17 +627,22 @@ document.addEventListener('DOMContentLoaded', function () {
         sel.addEventListener('change', () => {
             const tr = sel.closest('tr');
             const opt = sel.selectedOptions[0];
-            if (!tr || !opt || !opt.value) return;
+            const box = tr?.querySelector('.js-kat-new');
+            const linked = tr?.querySelector('.js-kat-linked-label');
+            if (!tr || !opt) return;
+            if (!opt.value) {
+                if (box) box.classList.remove('d-none');
+                if (linked) linked.classList.add('d-none');
+                return;
+            }
             applyKategorijaToRow(tr, {
                 grupa_radova_id: opt.dataset.grupa || null,
                 vrsta_radova_id: opt.dataset.vrsta || null,
                 pozicija_radova_id: opt.dataset.pozicija || null,
                 podpozicija_radova_id: opt.dataset.podpozicija || null,
             });
-            const predlog = tr.querySelector('.js-kat-predlog');
-            const addBtn = tr.querySelector('.js-kat-add');
-            if (predlog) predlog.style.display = 'none';
-            if (addBtn) addBtn.style.display = 'none';
+            if (box) box.classList.add('d-none');
+            if (linked) linked.classList.remove('d-none');
         });
     });
 
@@ -629,13 +650,28 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', () => {
             const tr = btn.closest('tr');
             if (!tr) return;
+            const box = tr.querySelector('.js-kat-new');
             const grupa = tr.querySelector('.js-grupa')?.value || '';
             const vrsta = tr.querySelector('.js-vrsta')?.value || '';
             const poz = tr.querySelector('.js-pozicija')?.value || '';
             const jm = tr.querySelector('input[name$="[jedinica_mere]"]')?.value || '';
-            const nivo = btn.dataset.nivo || 'pozicija';
+            const nivo = box?.querySelector('.js-kat-nivo')?.value || 'pozicija';
+            const naziv = (box?.querySelector('.js-kat-naziv')?.value || '').trim();
+            const sifra = (box?.querySelector('.js-kat-sifra')?.value || '').trim();
+            if (!naziv) {
+                alert('Unesi naziv nove kategorije.');
+                return;
+            }
+            if (nivo === 'grupa' && !sifra) {
+                alert('Za novu grupu unesi šifru.');
+                return;
+            }
             if (nivo !== 'grupa' && !grupa) {
                 alert('Prvo izaberi grupu radova, pa dodaj kategoriju u šifarnik.');
+                return;
+            }
+            if (nivo === 'podpozicija' && !poz) {
+                alert('Za podpoziciju prvo izaberi (ili dodaj) poziciju.');
                 return;
             }
             btn.disabled = true;
@@ -649,8 +685,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
                 body: JSON.stringify({
                     nivo: nivo,
-                    naziv: btn.dataset.naziv || '',
-                    sifra: btn.dataset.sifra || '',
+                    naziv: naziv,
+                    sifra: sifra || null,
                     grupa_radova_id: grupa || null,
                     vrsta_radova_id: vrsta || null,
                     pozicija_radova_id: poz || null,
@@ -663,11 +699,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         throw new Error(data.error || 'Dodavanje kategorije nije uspelo.');
                     }
                     return applyKategorijaToRow(tr, data.item).then(() => {
-                        const predlog = tr.querySelector('.js-kat-predlog');
-                        if (predlog) {
-                            predlog.classList.remove('text-warning');
-                            predlog.classList.add('text-success');
-                            predlog.textContent = 'Dodato u šifarnik: ' + (data.item.naziv || '');
+                        if (box) {
+                            box.classList.remove('bg-warning');
+                            box.classList.add('border-success');
+                            const title = box.querySelector('.fw-semibold');
+                            if (title) title.textContent = 'Dodato u šifarnik';
                         }
                         btn.remove();
                     });
