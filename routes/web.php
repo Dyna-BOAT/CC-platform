@@ -713,6 +713,8 @@ Route::middleware('auth')->group(function () {
                 ->name('dinamika.predmer-prepare.upload');
             Route::post('/project/{project}/predmer-prepare/grupa', [PredmerAiPrepareController::class, 'storeGrupa'])
                 ->name('dinamika.predmer-prepare.store-grupa');
+            Route::post('/project/{project}/predmer-prepare/kategorija', [PredmerAiPrepareController::class, 'storeKategorija'])
+                ->name('dinamika.predmer-prepare.store-kategorija');
             Route::get('/project/{project}/predmer-prepare/draft/{draft}', [PredmerAiPrepareController::class, 'showDraft'])
                 ->name('dinamika.predmer-prepare.draft');
             Route::get('/project/{project}/predmer-prepare/draft/{draft}/ai-status', [PredmerAiPrepareController::class, 'aiEnrichmentStatus'])

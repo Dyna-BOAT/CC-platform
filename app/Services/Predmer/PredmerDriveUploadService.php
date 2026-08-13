@@ -83,7 +83,7 @@ class PredmerDriveUploadService
                 continue;
             }
             $ext = strtolower($file->getClientOriginalExtension());
-            if (!in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+            if (!in_array($ext, ['xlsx', 'xls', 'csv', 'zip', 'pdf'], true)) {
                 continue;
             }
 
@@ -102,7 +102,7 @@ class PredmerDriveUploadService
         }
 
         if ($names === []) {
-            throw new \RuntimeException('Nijedan validan fajl (xlsx, xls, csv, zip) nije uploadovan.');
+            throw new \RuntimeException('Nijedan validan fajl (xlsx, xls, csv, zip, pdf) nije uploadovan.');
         }
 
         return [

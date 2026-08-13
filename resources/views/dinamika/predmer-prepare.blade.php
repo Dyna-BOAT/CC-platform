@@ -53,7 +53,7 @@
         <div class="card-body">
             @if($isLocalPredmerSource)
                 <div class="alert alert-info small mb-3 py-2">
-                    Projekat nema povezan tender. Upload Excel predmera / predračuna:
+                    Projekat nema povezan tender. Upload Excel ili PDF predmera / predračuna:
                     <strong>lokalno</strong> za pripremu dinamike
                     @if(!empty($driveStatus['drive_ready']))
                         + arhiva na project Drive u folderu
@@ -116,15 +116,15 @@
                     @endforeach
                 </ul>
             @elseif($isLocalPredmerSource)
-                <p class="mb-3">Još nema uploadovanog Excel/ZIP fajla. Uploadujte predmer ili predračun ispod.</p>
+                <p class="mb-3">Još nema uploadovanog Excel/ZIP/PDF fajla. Uploadujte predmer ili predračun ispod.</p>
             @else
-                <p class="mb-3">Nema Excel/ZIP predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
+                <p class="mb-3">Nema Excel/ZIP/PDF predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
             @endif
 
             <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
                 @csrf
-                <label class="form-label small fw-semibold">Upload predmera / predračuna (Excel ili ZIP)</label>
-                <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip">
+                <label class="form-label small fw-semibold">Upload predmera / predračuna (Excel, PDF ili ZIP)</label>
+                <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip,application/pdf">
                 @if($isLocalPredmerSource)
                     <div class="form-text mb-2">
                         Fajlovi se čuvaju lokalno za učitavanje sheet-ova
@@ -133,7 +133,7 @@
                         @endif
                     </div>
                     <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
-                        <i class="bi bi-upload"></i> Upload Excel / ZIP
+                        <i class="bi bi-upload"></i> Upload Excel / PDF / ZIP
                     </button>
                 @else
                     <div class="form-text mb-2">Fajlovi idu u <code>{{ $folderPath }}</code> (poslednja verzija ponude, bez kreiranja nove verzije ako folder već postoji).</div>
@@ -152,24 +152,26 @@
     @endphp
     <div class="card mb-4 border-primary">
         <div class="card-header bg-primary bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <strong>Izbor grupa radova (Excel sheet-ovi)</strong>
+            <strong>Izbor grupa radova (Excel sheet-ovi i PDF predmeri)</strong>
             <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#predmerNovaGrupaModal">
                 <i class="bi bi-plus-lg"></i> Nova grupa radova
             </button>
         </div>
         <div class="card-body">
             <p class="small text-muted mb-3">
-                Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
-                (predlog je automatski ako se ime sheet-a poklapa), ili koristite <strong>naprednu pretragu</strong>
+                Označite sheet-ove / PDF-ove koje učitavate. Za svaki <strong>izaberite grupu radova</strong> iz kataloga
+                (predlog je automatski ako se ime poklapa), ili koristite <strong>naprednu pretragu</strong>
                 po šifri/nazivu. Ako grupa ne postoji, u rezultatima pretrage možete je <strong>odmah napraviti</strong>
-                (šifra + naziv). Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
+                (šifra + naziv). PDF sa tekstualnim slojem se čita direktno; skenirani PDF ide preko <strong>PaddleOCR</strong>
+                (mora biti uključen). Ne označavajte crteže — samo predmer / predračun.
+                Ako ništa ne označite, učitavaju se Excel sheet-ovi sa mapiranjem i PDF-ovi čije ime liči na predmer.
             </p>
             @if($sheetEntries === [])
                 <p class="small text-warning mb-0">
                     @if($isLocalPredmerSource)
-                        Nema pronađenih sheet-ova. Uploadujte Excel/ZIP iznad, pa osvežite stranicu.
+                        Nema pronađenih sheet-ova ni PDF predmera. Uploadujte Excel/PDF/ZIP iznad, pa osvežite stranicu.
                     @else
-                        Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.
+                        Nema pronađenih sheet-ova ni PDF predmera na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.
                     @endif
                 </p>
             @else
@@ -199,6 +201,9 @@
                                                        @checked($entry['default_selected'])>
                                                 @if(!empty($entry['source_label']))
                                                     <span class="text-muted">[{{ $entry['source_label'] }}]</span>
+                                                @endif
+                                                @if(($entry['source_kind'] ?? '') === 'pdf')
+                                                    <span class="badge bg-info text-dark">PDF</span>
                                                 @endif
                                                 <span class="text-break">{{ $entry['file_name'] }}</span>
                                             </label>
@@ -415,9 +420,10 @@
                     <code>Predmeri i predračuni</code> (ako je Drive autorizovan).
                 </li>
                 <li>
-                    <strong>Izvor Excel-a:</strong>
-                    sa tenderom — tenderska dokumentacija / prihvaćena ponuda na tender Drive-u;
+                    <strong>Izvor:</strong>
+                    sa tenderom — tenderska dokumentacija / prihvaćena ponuda (Excel ili PDF);
                     bez tendera — lokalni cache + folder arhive na project Drive-u.
+                    PDF: prvo native tekst, pa PaddleOCR za sken.
                 </li>
                 <li>
                     <strong>Napomena vs izvor:</strong> u dinamiku, <em>napomena</em> = faza (+ tekst);

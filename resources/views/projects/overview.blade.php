@@ -239,9 +239,9 @@
                     <h5 class="card-title">Priprema predmera</h5>
                     <p class="card-text text-muted small flex-grow-1">
                         @if($project->tender_id)
-                            Učitava predmer iz poslednje tenderske ponude na Drive-u, sortira pozicije i priprema datume za dinamiku.
+                            Učitava predmer iz tenderske dokumentacije (Excel ili PDF). PDF sa tekstom se čita direktno; sken ide preko PaddleOCR.
                         @else
-                            Projekat nema tender — možete <strong>uploadovati Excel predmer / predračun</strong> lokalno, pa pripremiti dinamiku.
+                            Projekat nema tender — možete <strong>uploadovati Excel ili PDF predmer / predračun</strong> lokalno, pa pripremiti dinamiku.
                         @endif
                     </p>
                     <div class="d-grid gap-2">

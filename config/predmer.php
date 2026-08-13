@@ -49,4 +49,14 @@ return [
         'docs' => base_path('docs/PREDMER_PARSING.md'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | PDF predmer (native tekst, pa PaddleOCR za sken)
+    |--------------------------------------------------------------------------
+    */
+    'pdf' => [
+        'max_pages' => (int) env('PREDMER_PDF_MAX_PAGES', 80),
+        'dpi' => (int) env('PREDMER_PDF_DPI', 150),
+    ],
+
 ];

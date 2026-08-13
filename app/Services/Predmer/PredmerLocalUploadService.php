@@ -55,7 +55,7 @@ class PredmerLocalUploadService
         $out = [];
         foreach ($disk->files($dir) as $path) {
             $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip', 'pdf'], true)) {
                 continue;
             }
             $name = basename($path);
@@ -91,7 +91,7 @@ class PredmerLocalUploadService
                 continue;
             }
             $ext = strtolower($file->getClientOriginalExtension());
-            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip', 'pdf'], true)) {
                 continue;
             }
             $original = $file->getClientOriginalName();
@@ -102,7 +102,7 @@ class PredmerLocalUploadService
         }
 
         if ($names === []) {
-            throw new \RuntimeException('Nijedan validan fajl (xlsx, xls, csv, zip) nije uploadovan.');
+            throw new \RuntimeException('Nijedan validan fajl (xlsx, xls, csv, zip, pdf) nije uploadovan.');
         }
 
         return [

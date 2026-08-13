@@ -13,6 +13,7 @@ class PredmerDinamikaProposalService
 {
     public function __construct(
         private readonly PredmerDinamikaMatcher $matcher,
+        private readonly PredmerKategorijaMatcher $kategorijaMatcher,
     ) {}
 
     /**
@@ -22,7 +23,9 @@ class PredmerDinamikaProposalService
      */
     public function matchedRows(PredmerPrepareDraft $draft): array
     {
-        return $this->matcher->enrich($draft->project, $draft->rows());
+        return $this->kategorijaMatcher->enrich(
+            $this->matcher->enrich($draft->project, $draft->rows())
+        );
     }
 
     /**
@@ -70,6 +73,7 @@ class PredmerDinamikaProposalService
         $linked = 0;
         $skipped = 0;
         $insertRows = [];
+        $linkUpdates = [];
 
         foreach ($selected as $row) {
             $action = (string) ($row['match_action'] ?? 'create');
@@ -80,40 +84,9 @@ class PredmerDinamikaProposalService
 
             if ($action === 'link' && ! empty($row['match_dinamika_id'])) {
                 $linked++;
-                $update = [];
-                if ($hasTip && ! empty($row['tip_angazovanja'])) {
-                    $update['tip_angazovanja'] = $row['tip_angazovanja'];
-                }
-                $jm = trim((string) ($row['jedinica_mere'] ?? ''));
-                if ($jm !== '') {
-                    $update['jedinica_mere'] = $jm;
-                }
-                $kol = $row['kolicina_final'] ?? $row['kolicina'] ?? null;
-                if ($kol !== null && $kol !== '') {
-                    $update['kolicina'] = is_numeric($kol) ? (float) $kol : null;
-                }
-                $opisLink = trim((string) ($row['opis_aktivnosti'] ?? ''));
-                if ($opisLink !== '') {
-                    $update['opis_radova'] = mb_substr($opisLink, 0, 65000);
-                }
-                $napLink = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika($row);
-                if ($napLink !== null) {
-                    $update['napomene'] = $napLink;
-                }
-                $sheet = trim((string) ($row['source_sheet'] ?? ''));
-                if ($hasSourceSheet && $sheet !== '') {
-                    $update['predmer_source_sheet'] = mb_substr($sheet, 0, 191);
-                }
-                if ($hasDraftId) {
-                    $update['predmer_prepare_draft_id'] = (int) $draft->id;
-                }
-                foreach (['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'] as $catKey) {
-                    if (! empty($row[$catKey])) {
-                        $update[$catKey] = (int) $row[$catKey];
-                    }
-                }
+                $update = $this->linkUpdatePayload($row, $draft, $hasTip, $hasSourceSheet, $hasDraftId);
                 if ($update !== []) {
-                    DinamikaIzvodjenja::where('id', (int) $row['match_dinamika_id'])->update($update);
+                    $linkUpdates[(int) $row['match_dinamika_id']] = $update;
                 }
                 continue;
             }
@@ -202,7 +175,30 @@ class PredmerDinamikaProposalService
             $created++;
         }
 
-        DB::transaction(function () use ($insertRows, $draft, $newVerzija, $created) {
+        DB::transaction(function () use (
+            $insertRows,
+            $linkUpdates,
+            $draft,
+            $project,
+            $latest,
+            $newVerzija,
+            $created,
+            $userId,
+            $now
+        ) {
+            $idMap = [];
+            if ($latest > 0) {
+                $idMap = $this->copyVersion($project->id, $latest, $newVerzija, $userId, $now);
+            }
+
+            foreach ($linkUpdates as $oldId => $update) {
+                $targetId = $idMap[$oldId] ?? $oldId;
+                $update['is_changed'] = true;
+                $update['updated_at'] = $now;
+                $update['updated_by'] = $userId;
+                DinamikaIzvodjenja::where('id', $targetId)->update($update);
+            }
+
             foreach (array_chunk($insertRows, 200) as $chunk) {
                 DinamikaIzvodjenja::insert($chunk);
             }
@@ -211,6 +207,7 @@ class PredmerDinamikaProposalService
             $meta = $draft->payload['meta'] ?? [];
             $meta['proposed_at'] = now()->toIso8601String();
             $meta['proposed_created'] = $created;
+            $meta['proposed_copied_from'] = $latest > 0 ? $latest : null;
             $payload = $draft->payload;
             $payload['meta'] = $meta;
             $draft->payload = $payload;
@@ -223,5 +220,88 @@ class PredmerDinamikaProposalService
             'linked' => $linked,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function linkUpdatePayload(
+        array $row,
+        PredmerPrepareDraft $draft,
+        bool $hasTip,
+        bool $hasSourceSheet,
+        bool $hasDraftId
+    ): array {
+        $update = [];
+        if ($hasTip && ! empty($row['tip_angazovanja'])) {
+            $update['tip_angazovanja'] = $row['tip_angazovanja'];
+        }
+        $jm = trim((string) ($row['jedinica_mere'] ?? ''));
+        if ($jm !== '') {
+            $update['jedinica_mere'] = $jm;
+        }
+        $kol = $row['kolicina_final'] ?? $row['kolicina'] ?? null;
+        if ($kol !== null && $kol !== '') {
+            $update['kolicina'] = is_numeric($kol) ? (float) $kol : null;
+        }
+        $opisLink = trim((string) ($row['opis_aktivnosti'] ?? ''));
+        if ($opisLink !== '') {
+            $update['opis_radova'] = mb_substr($opisLink, 0, 65000);
+        }
+        $napLink = PredmerAiEnrichmentSupport::resolveNapomenaForDinamika($row);
+        if ($napLink !== null) {
+            $update['napomene'] = $napLink;
+        }
+        $sheet = trim((string) ($row['source_sheet'] ?? ''));
+        if ($hasSourceSheet && $sheet !== '') {
+            $update['predmer_source_sheet'] = mb_substr($sheet, 0, 191);
+        }
+        if ($hasDraftId) {
+            $update['predmer_prepare_draft_id'] = (int) $draft->id;
+        }
+        foreach (['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'] as $catKey) {
+            if (! empty($row[$catKey])) {
+                $update[$catKey] = (int) $row[$catKey];
+            }
+        }
+
+        return $update;
+    }
+
+    /**
+     * @return array<int, int> oldId => newId
+     */
+    private function copyVersion(int $projectId, int $fromVerzija, int $toVerzija, ?int $userId, $now): array
+    {
+        $stavke = DinamikaIzvodjenja::query()
+            ->where('project_id', $projectId)
+            ->where('verzija_br', $fromVerzija)
+            ->get();
+
+        $skip = ['id', 'created_at', 'updated_at', 'potvrdjena_verzija_at', 'potvrdio_user_id'];
+        $idMap = [];
+
+        foreach ($stavke as $stavka) {
+            $attrs = $stavka->getAttributes();
+            foreach ($skip as $key) {
+                unset($attrs[$key]);
+            }
+            $fillable = array_flip(array_merge((new DinamikaIzvodjenja)->getFillable(), ['created_at', 'updated_at']));
+            $attrs = array_intersect_key($attrs, $fillable);
+            $attrs['verzija_br'] = $toVerzija;
+            $attrs['status_verzije'] = 'draft';
+            $attrs['tip_verzije'] = 'manual';
+            $attrs['copied_from_id'] = $stavka->id;
+            $attrs['is_changed'] = 0;
+            $attrs['user_id'] = $userId;
+            $attrs['updated_by'] = $userId;
+            $attrs['created_at'] = $now->toDateTimeString();
+            $attrs['updated_at'] = $now->toDateTimeString();
+
+            $copyId = (int) DinamikaIzvodjenja::query()->insertGetId($attrs);
+            $idMap[(int) $stavka->id] = $copyId;
+        }
+
+        return $idMap;
     }
 }

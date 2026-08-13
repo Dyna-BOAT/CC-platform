@@ -112,7 +112,7 @@ class PredmerProjectArchiveService
                 continue;
             }
             $ext = strtolower($file->getClientOriginalExtension());
-            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip', 'pdf'], true)) {
                 continue;
             }
 

@@ -22,6 +22,7 @@ class PredmerPrepareForAiService
         private readonly PredmerRowMerger $rowMerger,
         private readonly PredmerAiEnrichmentAgent $aiAgent,
         private readonly PredmerLocalUploadService $localUpload,
+        private readonly PredmerPdfReader $pdfReader,
     ) {}
 
     /**
@@ -40,6 +41,15 @@ class PredmerPrepareForAiService
 
         try {
             foreach ($files as $file) {
+                if ($file['extension'] === 'pdf') {
+                    $sheet = $this->pdfReader->virtualSheetName($file['name']);
+                    $entry = $this->sheetEntry($file, $file['name'], $sheet, $grupe);
+                    $entry['source_kind'] = 'pdf';
+                    $entry['default_selected'] = PredmerPdfReader::looksLikePredmerName($file['name']);
+                    $entries[] = $entry;
+                    continue;
+                }
+
                 if ($file['extension'] === 'zip') {
                     $z = $this->openLocalCopy($file, $temps);
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
@@ -88,12 +98,12 @@ class PredmerPrepareForAiService
         if ($files === []) {
             if (! $tender) {
                 throw new \RuntimeException(
-                    'Nema Excel/ZIP predmera. Uploadujte fajl ispod (projekat nema tender — lokalni upload).'
+                    'Nema Excel/ZIP/PDF predmera. Uploadujte fajl ispod (projekat nema tender — lokalni upload).'
                 );
             }
             $sources = $this->pathResolver->resolveSources($tender);
             $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
-            throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
+            throw new \RuntimeException('Nema Excel/ZIP/PDF predmera u: '.$paths);
         }
 
         $sources = $tender
@@ -129,6 +139,13 @@ class PredmerPrepareForAiService
                 if ($sheetFilter === []) {
                     continue;
                 }
+                if (
+                    ($file['extension'] ?? '') === 'pdf'
+                    && ($selectedSheetKeys === null || $selectedSheetKeys === [])
+                    && ! PredmerPdfReader::looksLikePredmerName($file['name'] ?? '')
+                ) {
+                    continue;
+                }
 
                 $fileLabel = $file['name'];
                 if (! empty($file['source_label'])) {
@@ -148,7 +165,8 @@ class PredmerPrepareForAiService
                             $loadedSheetEntries,
                             $file['path'],
                             $sheetGrupaMap,
-                            $grupeById
+                            $grupeById,
+                            basename($inner)
                         );
                     }
                     continue;
@@ -163,7 +181,8 @@ class PredmerPrepareForAiService
                     $loadedSheetEntries,
                     $file['path'],
                     $sheetGrupaMap,
-                    $grupeById
+                    $grupeById,
+                    $file['name']
                 );
             }
         } finally {
@@ -304,6 +323,7 @@ class PredmerPrepareForAiService
             'grupa_radova_naziv' => $grupa?->naziv,
             'grupa_radova_sifra' => $grupa?->sifra,
             'default_selected' => $this->isLikelyGrupaSheet($sheet),
+            'source_kind' => strtolower((string) ($file['extension'] ?? '')) === 'pdf' ? 'pdf' : 'excel',
         ];
     }
 
@@ -347,9 +367,15 @@ class PredmerPrepareForAiService
         array &$loadedSheetEntries,
         string $filePath,
         array $sheetGrupaMap,
-        Collection $grupeById
+        Collection $grupeById,
+        string $sourceFileName = ''
     ): void {
-        foreach ($this->excelReader->readFile($local, $sheetFilter) as $item) {
+        $ext = strtolower(pathinfo($sourceFileName !== '' ? $sourceFileName : $local, PATHINFO_EXTENSION));
+        $parsed = $ext === 'pdf'
+            ? $this->pdfReader->readFile($local, $sourceFileName !== '' ? $sourceFileName : $label, $sheetFilter)
+            : $this->excelReader->readFile($local, $sheetFilter);
+
+        foreach ($parsed as $item) {
             $loadedSheets[$item['sheet']] = ($loadedSheets[$item['sheet']] ?? 0) + 1;
             $sheetKey = $filePath.'::'.$item['sheet'];
             $grupaId = isset($sheetGrupaMap[$sheetKey]) ? (int) $sheetGrupaMap[$sheetKey] : 0;

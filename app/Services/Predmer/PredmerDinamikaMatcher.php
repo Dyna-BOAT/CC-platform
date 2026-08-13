@@ -37,10 +37,12 @@ class PredmerDinamikaMatcher
                 $candidates = $dinamika;
             }
 
-            $best = $this->bestMatch($row, $candidates);
+            $ranked = $this->rankMatches($row, $candidates);
+            $best = $ranked[0] ?? ['id' => null, 'score' => 0, 'label' => null];
             $row['match_dinamika_id'] = $best['id'] ?? null;
             $row['match_score'] = $best['score'] ?? 0;
             $row['match_label'] = $best['label'] ?? null;
+            $row['match_candidates'] = $ranked;
             $row['match_action'] = ($best['score'] ?? 0) >= 75 ? 'link' : 'create';
             $out[] = $row;
         }
@@ -50,15 +52,15 @@ class PredmerDinamikaMatcher
 
     /**
      * @param  Collection<int, DinamikaIzvodjenja>  $candidates
-     * @return array{id:?int, score:int, label:?string}
+     * @return list<array{id:int, score:int, label:string}>
      */
-    private function bestMatch(array $row, Collection $candidates): array
+    private function rankMatches(array $row, Collection $candidates): array
     {
         $opis = $this->norm((string) ($row['opis_aktivnosti'] ?? ''));
         $sifra = $this->norm((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
         $poz = $this->norm((string) ($row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? ''));
 
-        $best = ['id' => null, 'score' => 0, 'label' => null];
+        $ranked = [];
         foreach ($candidates as $din) {
             $score = 0;
             $dinSifra = $this->norm((string) ($din->sifra ?? $din->sifra_ugovaranja ?? ''));
@@ -76,16 +78,20 @@ class PredmerDinamikaMatcher
                 $score += (int) round($pct * 0.45);
             }
 
-            if ($score > $best['score']) {
-                $best = [
-                    'id' => (int) $din->id,
-                    'score' => min(100, $score),
-                    'label' => trim(($din->sifra ? '#'.$din->sifra.' ' : '').\Illuminate\Support\Str::limit((string) $din->opis_radova, 60)),
-                ];
+            if ($score < 25) {
+                continue;
             }
+
+            $ranked[] = [
+                'id' => (int) $din->id,
+                'score' => min(100, $score),
+                'label' => trim(($din->sifra ? '#'.$din->sifra.' ' : '').\Illuminate\Support\Str::limit((string) $din->opis_radova, 60)),
+            ];
         }
 
-        return $best;
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        return array_slice($ranked, 0, 8);
     }
 
     private function ensureTip(array $row): array

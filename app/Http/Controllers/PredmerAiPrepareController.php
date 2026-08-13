@@ -56,7 +56,7 @@ class PredmerAiPrepareController extends Controller
         $this->authorizePredmerPrepare();
         $request->validate([
             'files' => 'required|array|min:1',
-            'files.*' => 'required|file|max:512000|mimes:xlsx,xls,csv,zip',
+            'files.*' => 'required|file|max:512000|mimes:xlsx,xls,csv,zip,pdf',
         ]);
 
         try {
@@ -147,6 +147,118 @@ class PredmerAiPrepareController extends Controller
         return redirect()
             ->route('dinamika.predmer-prepare', $project)
             ->with('success', 'Grupa radova „'.$data['naziv'].'” je dodata. Izaberite je u listi sheet-ova.');
+    }
+
+    public function storeKategorija(Request $request, Project $project)
+    {
+        $this->authorizePredmerPrepare();
+
+        $data = $request->validate([
+            'nivo' => 'required|in:grupa,vrsta,pozicija,podpozicija',
+            'naziv' => 'required|string|max:255',
+            'sifra' => 'nullable|string|max:64',
+            'grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|integer|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|integer|exists:pozicija_radovas,id',
+            'jedinica_mere' => 'nullable|string|max:50',
+        ]);
+
+        $nivo = $data['nivo'];
+        $naziv = trim($data['naziv']);
+        $sifra = trim((string) ($data['sifra'] ?? ''));
+        if ($sifra !== '') {
+            $sifra = rtrim($sifra, '.');
+        }
+
+        $grupaId = isset($data['grupa_radova_id']) ? (int) $data['grupa_radova_id'] : 0;
+        $vrstaId = isset($data['vrsta_radova_id']) ? (int) $data['vrsta_radova_id'] : 0;
+        $pozId = isset($data['pozicija_radova_id']) ? (int) $data['pozicija_radova_id'] : 0;
+        $podId = 0;
+
+        try {
+            if ($nivo === 'grupa') {
+                if ($sifra === '') {
+                    throw new \InvalidArgumentException('Za novu grupu je potrebna šifra.');
+                }
+                if (GrupaRadova::where('sifra', $sifra)->exists()) {
+                    throw new \InvalidArgumentException('Šifra grupe već postoji: '.$sifra);
+                }
+                $g = GrupaRadova::create(['sifra' => $sifra, 'naziv' => $naziv]);
+                $grupaId = (int) $g->id;
+            } elseif ($nivo === 'vrsta') {
+                if ($grupaId <= 0) {
+                    throw new \InvalidArgumentException('Izaberite grupu radova pre dodavanja vrste.');
+                }
+                if ($sifra === '') {
+                    $sifra = $this->nextChildSifra(VrstaRadova::class, 'grupa_radova_id', $grupaId);
+                }
+                $v = VrstaRadova::create([
+                    'grupa_radova_id' => $grupaId,
+                    'naziv' => $naziv,
+                    'sifra' => $sifra,
+                ]);
+                $vrstaId = (int) $v->id;
+            } elseif ($nivo === 'pozicija') {
+                if ($vrstaId <= 0) {
+                    if ($grupaId <= 0) {
+                        throw new \InvalidArgumentException('Izaberite grupu (i po mogućstvu vrstu) pre dodavanja pozicije.');
+                    }
+                    $v = VrstaRadova::create([
+                        'grupa_radova_id' => $grupaId,
+                        'naziv' => mb_substr($naziv, 0, 80),
+                        'sifra' => $sifra !== '' ? $sifra : $this->nextChildSifra(VrstaRadova::class, 'grupa_radova_id', $grupaId),
+                    ]);
+                    $vrstaId = (int) $v->id;
+                }
+                $p = PozicijaRadova::create([
+                    'vrsta_radova_id' => $vrstaId,
+                    'naziv' => $naziv,
+                    'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 10) : $this->nextChildSifra(PozicijaRadova::class, 'vrsta_radova_id', $vrstaId, 10),
+                    'jedinica_mere' => $data['jedinica_mere'] ?? null,
+                ]);
+                $pozId = (int) $p->id;
+                $vrsta = VrstaRadova::query()->find($vrstaId, ['grupa_radova_id']);
+                if ($vrsta) {
+                    $grupaId = (int) $vrsta->grupa_radova_id;
+                }
+            } else {
+                if ($pozId <= 0) {
+                    throw new \InvalidArgumentException('Izaberite poziciju pre dodavanja podpozicije.');
+                }
+                $pp = PodpozicijaRadova::create([
+                    'pozicija_radova_id' => $pozId,
+                    'naziv' => $naziv,
+                    'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 10) : $this->nextChildSifra(PodpozicijaRadova::class, 'pozicija_radova_id', $pozId, 10),
+                ]);
+                $podId = (int) $pp->id;
+                $poz = PozicijaRadova::query()->with('vrsta:id,grupa_radova_id')->find($pozId);
+                $vrstaId = (int) ($poz?->vrsta_radova_id ?? 0);
+                $grupaId = (int) ($poz?->vrsta?->grupa_radova_id ?? 0);
+            }
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'item' => [
+                'type' => $nivo,
+                'naziv' => $naziv,
+                'sifra' => $sifra !== '' ? $sifra : null,
+                'grupa_radova_id' => $grupaId > 0 ? $grupaId : null,
+                'vrsta_radova_id' => $vrstaId > 0 ? $vrstaId : null,
+                'pozicija_radova_id' => $pozId > 0 ? $pozId : null,
+                'podpozicija_radova_id' => $podId > 0 ? $podId : null,
+            ],
+        ]);
+    }
+
+    private function nextChildSifra(string $model, string $parentCol, int $parentId, int $maxLen = 64): string
+    {
+        $count = $model::query()->where($parentCol, $parentId)->count() + 1;
+        $s = (string) $count;
+
+        return mb_substr($s, 0, $maxLen);
     }
 
     public function run(Request $request, Project $project, PredmerPrepareForAiService $service, PredmerDriveUploadService $driveUpload)

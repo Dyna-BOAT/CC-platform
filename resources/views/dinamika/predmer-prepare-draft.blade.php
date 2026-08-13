@@ -93,6 +93,17 @@
                 @endforeach
             </span>
         @endif
+        <span class="d-block mt-2">
+            <strong>Akcija po stavci:</strong>
+            <em>Kreiraj novo</em> = nova stavka u predlogu dinamike;
+            <em>Poveži postojeće</em> = ažurira pronađeni match (kopija u novoj verziji, stara verzija ostaje);
+            <em>Preskoči</em> = ne ide u predlog.
+            Score ≥ 75 automatski predlaže povezivanje. Možeš promeniti match u padajućoj listi.
+            <span class="d-block mt-1">
+                <strong>Kategorija:</strong> match na šifarnik (grupa → vrsta → pozicija).
+                Score ≥ 70 popunjava select-e. Ako nema poklapanja, stoji predlog za novu kategoriju (možeš je dodati u šifarnik).
+            </span>
+        </span>
     </div>
 
     @if($sources->count())
@@ -119,13 +130,19 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" id="sel-all">Označi sve</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="sel-none">Poništi</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="sel-create">Samo „kreiraj”</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="sel-link">Samo „poveži”</button>
+            <span class="vr mx-1"></span>
+            <span class="small text-muted">Označenima akcija:</span>
+            <button type="button" class="btn btn-sm btn-outline-dark js-bulk-action" data-action="create">Kreiraj novo</button>
+            <button type="button" class="btn btn-sm btn-outline-dark js-bulk-action" data-action="link">Poveži postojeće</button>
+            <button type="button" class="btn btn-sm btn-outline-dark js-bulk-action" data-action="skip">Preskoči</button>
             <span class="vr mx-1"></span>
             <span class="small text-muted">Bulk tip za označene:</span>
             <button type="button" class="btn btn-sm btn-outline-primary js-bulk-tip" data-tip="rad">Rad</button>
             <button type="button" class="btn btn-sm btn-outline-warning js-bulk-tip" data-tip="materijal">Materijal</button>
             <button type="button" class="btn btn-sm btn-outline-success js-bulk-tip" data-tip="radimaterijal">RiM</button>
             <button type="submit" class="btn btn-primary btn-sm ms-auto"
-                    onclick="return confirm('Kreirati novu draft verziju dinamike od označenih stavki?');">
+                    onclick="return confirm('Nova draft verzija dinamike: postojeća se kopira; „Poveži” ažurira match, „Kreiraj novo” dodaje stavku. Nastaviti?');">
                 Generiši predlog dinamike
             </button>
         </div>
@@ -151,6 +168,8 @@
                         <th style="min-width:130px;">Vrsta</th>
                         <th style="min-width:130px;">Pozicija</th>
                         <th style="min-width:130px;">Podpozicija</th>
+                        <th style="min-width:220px;">Match kategorija</th>
+                        <th>Kat.</th>
                         <th>JM</th>
                         <th style="min-width:100px;">Količina</th>
                         <th style="min-width:100px;">Cena</th>
@@ -178,6 +197,15 @@
                         $napomenaVal = trim((string) ($row['napomene'] ?? ''));
                         $aiStatus = $row['ai_status'] ?? '';
                         $aiPredlog = $row['ai_predlog_nova_kategorija'] ?? '';
+                        $candidates = is_array($row['match_candidates'] ?? null) ? $row['match_candidates'] : [];
+                        $hasMatch = ! empty($row['match_dinamika_id']) || $candidates !== [];
+                        $katCandidates = is_array($row['kat_candidates'] ?? null) ? $row['kat_candidates'] : [];
+                        $katScore = (int) ($row['kat_score'] ?? 0);
+                        $katAction = $row['kat_match_action'] ?? 'propose';
+                        $katPredlog = trim((string) ($row['kat_predlog'] ?? $row['ai_predlog_nova_kategorija'] ?? ''));
+                        $katPredlogNivo = $row['kat_predlog_nivo'] ?? 'pozicija';
+                        $katPredlogNaziv = $row['kat_predlog_naziv'] ?? '';
+                        $katPredlogSifra = $row['kat_predlog_sifra'] ?? ($row['sifra'] ?? '');
                     @endphp
                     <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}">
                         <td>
@@ -257,6 +285,40 @@
                             </select>
                         </td>
                         <td>
+                            @if($katCandidates !== [])
+                                <select class="form-select form-select-sm js-kat-match" style="min-width:210px;">
+                                    <option value="">— izaberi match / ostavi predlog —</option>
+                                    @foreach($katCandidates as $kc)
+                                        <option value="{{ $kc['key'] ?? '' }}"
+                                                data-grupa="{{ $kc['grupa_radova_id'] ?? '' }}"
+                                                data-vrsta="{{ $kc['vrsta_radova_id'] ?? '' }}"
+                                                data-pozicija="{{ $kc['pozicija_radova_id'] ?? '' }}"
+                                                data-podpozicija="{{ $kc['podpozicija_radova_id'] ?? '' }}"
+                                                @selected(($row['kat_match_key'] ?? '') === ($kc['key'] ?? '') && $katAction === 'link')>
+                                            {{ (int) ($kc['score'] ?? 0) }} · {{ \Illuminate\Support\Str::limit($kc['label'] ?? '', 70) }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
+                            @if($katAction !== 'link' && $katPredlog !== '')
+                                <div class="small text-warning mt-1 js-kat-predlog">{{ $katPredlog }}</div>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-warning py-0 px-1 mt-1 js-kat-add"
+                                        data-nivo="{{ $katPredlogNivo }}"
+                                        data-naziv="{{ e($katPredlogNaziv) }}"
+                                        data-sifra="{{ e((string) $katPredlogSifra) }}">
+                                    Dodaj u šifarnik
+                                </button>
+                            @elseif($katAction === 'link' && !empty($row['kat_label']))
+                                <div class="small text-success mt-1">{{ \Illuminate\Support\Str::limit($row['kat_label'], 70) }}</div>
+                            @endif
+                        </td>
+                        <td>
+                            <span class="badge {{ $katScore >= 70 ? 'bg-success' : ($katScore >= 40 ? 'bg-warning text-dark' : 'bg-light text-dark') }}">
+                                {{ $katScore }}
+                            </span>
+                        </td>
+                        <td>
                             <input type="text"
                                    name="rows[{{ $idx }}][jedinica_mere]"
                                    class="form-control form-control-sm"
@@ -315,11 +377,23 @@
                         <td>
                             <select name="rows[{{ $idx }}][match_action]" class="form-select form-select-sm js-action">
                                 <option value="create" @selected($action === 'create')>Kreiraj novo</option>
-                                <option value="link" @selected($action === 'link') @disabled(empty($row['match_dinamika_id']))>Poveži postojeće</option>
+                                <option value="link" @selected($action === 'link') @disabled(! $hasMatch)>Poveži postojeće</option>
                                 <option value="skip" @selected($action === 'skip')>Preskoči</option>
                             </select>
-                            @if(!empty($row['match_dinamika_id']))
-                                <input type="hidden" name="rows[{{ $idx }}][match_dinamika_id]" value="{{ $row['match_dinamika_id'] }}">
+                            @if($hasMatch)
+                                <select name="rows[{{ $idx }}][match_dinamika_id]" class="form-select form-select-sm mt-1 js-match-id" style="min-width:150px;">
+                                    @forelse($candidates as $cand)
+                                        <option value="{{ $cand['id'] }}" @selected((int) ($row['match_dinamika_id'] ?? 0) === (int) $cand['id'])>
+                                            {{ ($cand['score'] ?? 0) }} · {{ $cand['label'] ?? ('#'.$cand['id']) }}
+                                        </option>
+                                    @empty
+                                        @if(!empty($row['match_dinamika_id']))
+                                            <option value="{{ $row['match_dinamika_id'] }}" selected>
+                                                {{ $row['match_label'] ?? ('#'.$row['match_dinamika_id']) }}
+                                            </option>
+                                        @endif
+                                    @endforelse
+                                </select>
                             @endif
                         </td>
                         <td>
@@ -347,7 +421,7 @@
                             @if(!empty($row['match_label']))
                                 {{ $row['match_label'] }}
                             @else
-                                <span class="text-muted">nema</span>
+                                <span class="text-muted">nema matcha — kreiraj novo</span>
                             @endif
                         </td>
                         <td>
@@ -357,7 +431,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="19" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="21" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -375,6 +449,39 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('sel-none')?.addEventListener('click', () => sels().forEach(c => c.checked = false));
     document.getElementById('sel-create')?.addEventListener('click', () => {
         sels().forEach(c => { c.checked = c.dataset.action === 'create'; });
+    });
+    document.getElementById('sel-link')?.addEventListener('click', () => {
+        sels().forEach(c => { c.checked = c.dataset.action === 'link'; });
+    });
+    document.querySelectorAll('.js-action').forEach(sel => {
+        sel.addEventListener('change', () => {
+            const row = sel.closest('tr');
+            const cb = row?.querySelector('.js-row-sel');
+            if (cb) cb.dataset.action = sel.value;
+            if (sel.value === 'link') {
+                const matchSel = row?.querySelector('.js-match-id');
+                const linkOpt = [...sel.options].find(o => o.value === 'link');
+                if (linkOpt && matchSel && !matchSel.value) {
+                    sel.value = 'create';
+                    if (cb) cb.dataset.action = 'create';
+                }
+            }
+        });
+    });
+    document.querySelectorAll('.js-bulk-action').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const action = btn.dataset.action;
+            sels().filter(c => c.checked).forEach(c => {
+                const row = c.closest('tr');
+                const actionEl = row?.querySelector('.js-action');
+                if (!actionEl) return;
+                const opt = [...actionEl.options].find(o => o.value === action);
+                if (opt && !opt.disabled) {
+                    actionEl.value = action;
+                    c.dataset.action = action;
+                }
+            });
+        });
     });
     document.querySelectorAll('.js-bulk-tip').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -494,6 +601,81 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function () { return loadPozicije(tr, item.pozicija_radova_id || null); })
             .then(function () { return loadPodpozicije(tr, item.podpozicija_radova_id || null); });
     }
+
+    const storeKatUrl = @json(route('dinamika.predmer-prepare.store-kategorija', $project));
+    const csrfToken = document.querySelector('#predmer-propose-form input[name="_token"]')?.value
+        || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+        || '';
+
+    document.querySelectorAll('.js-kat-match').forEach(sel => {
+        sel.addEventListener('change', () => {
+            const tr = sel.closest('tr');
+            const opt = sel.selectedOptions[0];
+            if (!tr || !opt || !opt.value) return;
+            applyKategorijaToRow(tr, {
+                grupa_radova_id: opt.dataset.grupa || null,
+                vrsta_radova_id: opt.dataset.vrsta || null,
+                pozicija_radova_id: opt.dataset.pozicija || null,
+                podpozicija_radova_id: opt.dataset.podpozicija || null,
+            });
+            const predlog = tr.querySelector('.js-kat-predlog');
+            const addBtn = tr.querySelector('.js-kat-add');
+            if (predlog) predlog.style.display = 'none';
+            if (addBtn) addBtn.style.display = 'none';
+        });
+    });
+
+    document.querySelectorAll('.js-kat-add').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tr = btn.closest('tr');
+            if (!tr) return;
+            const grupa = tr.querySelector('.js-grupa')?.value || '';
+            const vrsta = tr.querySelector('.js-vrsta')?.value || '';
+            const poz = tr.querySelector('.js-pozicija')?.value || '';
+            const jm = tr.querySelector('input[name$="[jedinica_mere]"]')?.value || '';
+            const nivo = btn.dataset.nivo || 'pozicija';
+            if (nivo !== 'grupa' && !grupa) {
+                alert('Prvo izaberi grupu radova, pa dodaj kategoriju u šifarnik.');
+                return;
+            }
+            btn.disabled = true;
+            fetch(storeKatUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({
+                    nivo: nivo,
+                    naziv: btn.dataset.naziv || '',
+                    sifra: btn.dataset.sifra || '',
+                    grupa_radova_id: grupa || null,
+                    vrsta_radova_id: vrsta || null,
+                    pozicija_radova_id: poz || null,
+                    jedinica_mere: jm || null,
+                }),
+            })
+                .then(r => r.json().then(data => ({ ok: r.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok || !data.success) {
+                        throw new Error(data.error || 'Dodavanje kategorije nije uspelo.');
+                    }
+                    return applyKategorijaToRow(tr, data.item).then(() => {
+                        const predlog = tr.querySelector('.js-kat-predlog');
+                        if (predlog) {
+                            predlog.classList.remove('text-warning');
+                            predlog.classList.add('text-success');
+                            predlog.textContent = 'Dodato u šifarnik: ' + (data.item.naziv || '');
+                        }
+                        btn.remove();
+                    });
+                })
+                .catch(err => alert(err.message || String(err)))
+                .finally(() => { btn.disabled = false; });
+        });
+    });
 
     function initPredmerKategorijaSearch(input) {
         if (!input || input.dataset.kategorijaSearchBound === '1') return;

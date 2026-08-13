@@ -88,7 +88,7 @@ class TenderPredmerFileCollector
             }
 
             $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+            if (! in_array($ext, ['xlsx', 'xls', 'csv', 'zip', 'pdf'], true)) {
                 continue;
             }
 
