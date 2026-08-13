@@ -544,18 +544,19 @@
                                                 ])) : [];
                                                 $qtyTitle = $hasQtyK
                                                     ? (
-                                                        'Kontrola količine'
+                                                        'Količine: ugovorena ponuda vs realizacija'
                                                         . (match ($qtyK['izvor'] ?? '') {
-                                                            'predmer' => ' (predmer → dinamika)',
-                                                            'dinamika' => ' (dinamika)',
-                                                            'plan' => ' (plan ugovaranja)',
+                                                            'odobrena_ponuda' => ' (uvoz iz odobrene ponude)',
+                                                            'predmer' => ' (kontrola iz predmera, uvoz ponude još nije urađen)',
+                                                            'dinamika' => ' (kontrola iz dinamike, uvoz ponude još nije urađen)',
+                                                            'plan' => ' (kontrola iz plana, uvoz ponude još nije urađen)',
                                                             default => '',
                                                         })
-                                                        . ': plan ' . $qtyK['plan_qty_fmt']
+                                                        . ': ugovoreno ' . $qtyK['plan_qty_fmt']
                                                         . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
                                                         . ((float) ($qtyK['gk_qty'] ?? 0) > 0
-                                                            ? ('; GK ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
-                                                            : '; GK još nije uneta')
+                                                            ? ('; realizacija (ručni unos) ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
+                                                            : '; realizacija još nije uneta')
                                                         . (!empty($qtyK['opis']) ? (' — ' . $qtyK['opis']) : '')
                                                         . ($odobrenaParts !== [] ? (' — Odobrena ponuda: ' . implode(' · ', $odobrenaParts)) : '')
                                                     )

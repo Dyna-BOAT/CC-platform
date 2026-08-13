@@ -2941,44 +2941,65 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Planirana količina (predmer → dinamika → plan) vs GK, za zelenu kontrolnu liniju na Gantt-u.
+     * Zelena linija na Gantt-u: ugovorena ponuda (kontrola) vs ručna realizacija (GK).
      */
     private function attachGanttKolicinaKontrola($planItems, Project $project): void
     {
-        $gkByPlan = [];
+        $ponudaByPlan = [];
+        $realByPlan = [];
+        $jedinicaByPlan = [];
+        $opisByPlan = [];
+
         if (Schema::hasTable('ugovor_gk_kolicinas')) {
+            $cols = ['plan_ugovaranja_id', 'kolicina', 'izvor', 'jedinica', 'opis', 'napomena'];
             $gkRows = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
-                ->get(['plan_ugovaranja_id', 'kolicina']);
+                ->get($cols);
             foreach ($gkRows as $row) {
                 $pid = (int) ($row->plan_ugovaranja_id ?? 0);
                 if ($pid <= 0) {
                     continue;
                 }
-                $gkByPlan[$pid] = ($gkByPlan[$pid] ?? 0) + (float) $row->kolicina;
+                $qty = (float) $row->kolicina;
+                $izvor = strtolower(trim((string) ($row->izvor ?? 'rucno')));
+                if ($izvor === 'odobrena_ponuda') {
+                    $ponudaByPlan[$pid] = ($ponudaByPlan[$pid] ?? 0) + $qty;
+                    if (empty($jedinicaByPlan[$pid]) && filled($row->jedinica)) {
+                        $jedinicaByPlan[$pid] = trim((string) $row->jedinica);
+                    }
+                    $bit = trim((string) ($row->opis ?: $row->napomena ?: ''));
+                    if ($bit !== '') {
+                        $opisByPlan[$pid][] = $bit;
+                    }
+                } else {
+                    $realByPlan[$pid] = ($realByPlan[$pid] ?? 0) + $qty;
+                }
             }
         }
 
         foreach ($planItems as $item) {
-            $dins = collect($item->dinamike ?? []);
-            $withQty = $dins->filter(fn ($d) => $d->kolicina !== null && (float) $d->kolicina > 0);
-            $planQty = 0.0;
-            $jedinica = null;
-            $izvor = null;
-            $opisParts = [];
+            $pid = (int) $item->id;
+            $planQty = (float) ($ponudaByPlan[$pid] ?? 0);
+            $jedinica = $jedinicaByPlan[$pid] ?? null;
+            $izvor = $planQty > 0 ? 'odobrena_ponuda' : null;
+            $opisParts = array_values(array_unique($opisByPlan[$pid] ?? []));
 
-            if ($withQty->isNotEmpty()) {
-                $ver = (int) $withQty->max('verzija_br');
-                $ofVer = $withQty->where('verzija_br', $ver);
-                $planQty = (float) $ofVer->sum(fn ($d) => (float) $d->kolicina);
-                $jedinica = optional($ofVer->first(fn ($d) => filled($d->jedinica_mere)))->jedinica_mere;
-                $izvor = $ofVer->contains(fn ($d) => ! empty($d->predmer_prepare_draft_id))
-                    ? 'predmer'
-                    : 'dinamika';
-                foreach ($ofVer as $d) {
-                    $bit = trim((string) ($d->opis_radova ?: $d->napomene ?: ''));
-                    if ($bit !== '') {
-                        $opisParts[] = $bit;
+            if ($planQty <= 0) {
+                $dins = collect($item->dinamike ?? []);
+                $withQty = $dins->filter(fn ($d) => $d->kolicina !== null && (float) $d->kolicina > 0);
+                if ($withQty->isNotEmpty()) {
+                    $ver = (int) $withQty->max('verzija_br');
+                    $ofVer = $withQty->where('verzija_br', $ver);
+                    $planQty = (float) $ofVer->sum(fn ($d) => (float) $d->kolicina);
+                    $jedinica = $jedinica ?: optional($ofVer->first(fn ($d) => filled($d->jedinica_mere)))->jedinica_mere;
+                    $izvor = $ofVer->contains(fn ($d) => ! empty($d->predmer_prepare_draft_id))
+                        ? 'predmer'
+                        : 'dinamika';
+                    foreach ($ofVer as $d) {
+                        $bit = trim((string) ($d->opis_radova ?: $d->napomene ?: ''));
+                        if ($bit !== '') {
+                            $opisParts[] = $bit;
+                        }
                     }
                 }
             }
@@ -3000,8 +3021,8 @@ class PlanUgovaranjaController extends Controller
                 continue;
             }
 
-            $gkQty = (float) ($gkByPlan[(int) $item->id] ?? 0);
-            $pct = $planQty > 0 ? round($gkQty / $planQty * 100, 1) : null;
+            $realQty = (float) ($realByPlan[$pid] ?? 0);
+            $pct = $planQty > 0 ? round($realQty / $planQty * 100, 1) : null;
 
             $dinLista = collect($item->dinamike ?? [])
                 ->first(fn ($d) => $d->odobrenaListaPonuda);
@@ -3021,8 +3042,8 @@ class PlanUgovaranjaController extends Controller
             $item->gantt_kolicina_kontrola = [
                 'plan_qty' => $planQty,
                 'plan_qty_fmt' => SrAmountFormat::format($planQty, 3),
-                'gk_qty' => $gkQty,
-                'gk_qty_fmt' => SrAmountFormat::format($gkQty, 3),
+                'gk_qty' => $realQty,
+                'gk_qty_fmt' => SrAmountFormat::format($realQty, 3),
                 'jedinica' => $jedinica ? trim((string) $jedinica) : '',
                 'pct' => $pct,
                 'izvor' => $izvor,

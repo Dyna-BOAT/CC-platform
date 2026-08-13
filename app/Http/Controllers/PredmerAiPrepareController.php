@@ -14,6 +14,7 @@ use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerLocalUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use App\Services\Predmer\PredmerProjectArchiveService;
+use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -26,7 +27,7 @@ class PredmerAiPrepareController extends Controller
         PredmerLocalUploadService $localUpload,
         PredmerProjectArchiveService $projectArchive
     ) {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         $project->load('tender');
         $driveStatus = $project->tender
             ? $driveUpload->driveStatus($project->tender)
@@ -36,7 +37,7 @@ class PredmerAiPrepareController extends Controller
         $documentType = 'predmer';
         $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id, $documentType);
         $isLocalPredmerSource = ! (bool) $project->tender;
-        $canManagePredmerArchive = auth()->user()?->hasAnyRole(['admin', 'superadmin']);
+        $canManagePredmerArchive = UserRoleAccess::canPreparePredmer(auth()->user());
 
         return view('dinamika.predmer-prepare', compact(
             'project',
@@ -52,7 +53,7 @@ class PredmerAiPrepareController extends Controller
 
     public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         $request->validate([
             'files' => 'required|array|min:1',
             'files.*' => 'required|file|max:512000|mimes:xlsx,xls,csv,zip',
@@ -102,7 +103,7 @@ class PredmerAiPrepareController extends Controller
 
     public function storeGrupa(Request $request, Project $project)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
 
         $data = $request->validate([
             'naziv' => 'required|string|max:255',
@@ -150,7 +151,7 @@ class PredmerAiPrepareController extends Controller
 
     public function run(Request $request, Project $project, PredmerPrepareForAiService $service, PredmerDriveUploadService $driveUpload)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         $project->load('tender');
 
         $validated = $request->validate([
@@ -276,7 +277,7 @@ class PredmerAiPrepareController extends Controller
 
     public function aiEnrichmentStatus(Project $project, PredmerPrepareDraft $draft)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         abort_unless((int) $draft->project_id === (int) $project->id, 404);
 
         $meta = $draft->fresh()->payload['meta'] ?? [];
@@ -294,7 +295,7 @@ class PredmerAiPrepareController extends Controller
 
     public function retryAiEnrichment(Project $project, PredmerPrepareDraft $draft)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         abort_unless((int) $draft->project_id === (int) $project->id, 404);
 
         if (! config('predmer.ai.enabled', true) || config('predmer.ai.agent') === 'none') {
@@ -322,7 +323,7 @@ class PredmerAiPrepareController extends Controller
 
     public function showDraft(Project $project, PredmerPrepareDraft $draft, PredmerDinamikaProposalService $proposal)
     {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         abort_unless((int) $draft->project_id === (int) $project->id, 404);
 
         $matchedRows = $proposal->matchedRows($draft);
@@ -351,7 +352,7 @@ class PredmerAiPrepareController extends Controller
         PredmerPrepareDraft $draft,
         PredmerDinamikaProposalService $proposal
     ) {
-        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        $this->authorizePredmerPrepare();
         abort_unless((int) $draft->project_id === (int) $project->id, 404);
 
         $validated = $request->validate([
@@ -435,6 +436,11 @@ class PredmerAiPrepareController extends Controller
                 $result['linked'],
                 $result['skipped']
             ));
+    }
+
+    private function authorizePredmerPrepare(): void
+    {
+        abort_unless(UserRoleAccess::canPreparePredmer(auth()->user()), 403);
     }
 
     /**

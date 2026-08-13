@@ -232,26 +232,11 @@
             </div>
         </div>
         @endif
-        <!-- Dinamika izvođenja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">📊 Dinamika izvođenja</h5>
-                    <p class="card-text text-muted">Dinamika izvođenja projekta</p>
-                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endif
-
         @if(!empty($canGenerateDinamika))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
                 <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">⚡ Generiši dinamiku radova</h5>
+                    <h5 class="card-title">Priprema predmera</h5>
                     <p class="card-text text-muted small flex-grow-1">
                         @if($project->tender_id)
                             Učitava predmer iz poslednje tenderske ponude na Drive-u, sortira pozicije i priprema datume za dinamiku.
@@ -261,7 +246,7 @@
                     </p>
                     <div class="d-grid gap-2">
                         <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-eye"></i> Pregled pripreme / upload
+                            <i class="bi bi-eye"></i> Pregled pripreme
                         </a>
                         @if($project->tender_id)
                         <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}"
@@ -276,6 +261,21 @@
                             Dinamika izvođenja →
                         </a>
                     </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Dinamika izvođenja -->
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📊 Dinamika izvođenja</h5>
+                    <p class="card-text text-muted">Dinamika izvođenja projekta</p>
+                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Otvori
+                    </a>
                 </div>
             </div>
         </div>

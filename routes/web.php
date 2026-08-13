@@ -706,30 +706,24 @@ Route::middleware('auth')->group(function () {
         Route::get('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'planFiles'])->name('dinamika.plan-files');
         Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
-        Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare');
-        Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.upload');
-        Route::post('/project/{project}/predmer-prepare/grupa', [PredmerAiPrepareController::class, 'storeGrupa'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.store-grupa');
-        Route::get('/project/{project}/predmer-prepare/draft/{draft}', [PredmerAiPrepareController::class, 'showDraft'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.draft');
-        Route::get('/project/{project}/predmer-prepare/draft/{draft}/ai-status', [PredmerAiPrepareController::class, 'aiEnrichmentStatus'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.draft.ai-status');
-        Route::post('/project/{project}/predmer-prepare/draft/{draft}/ai-retry', [PredmerAiPrepareController::class, 'retryAiEnrichment'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.draft.ai-retry');
-        Route::post('/project/{project}/predmer-prepare/draft/{draft}/propose', [PredmerAiPrepareController::class, 'proposeDinamika'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.propose');
-        Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])
-            ->middleware('role:admin|superadmin')
-            ->name('dinamika.predmer-prepare.run');
+        Route::middleware('role:admin|superadmin|Koordinator projekta')->group(function () {
+            Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])
+                ->name('dinamika.predmer-prepare');
+            Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])
+                ->name('dinamika.predmer-prepare.upload');
+            Route::post('/project/{project}/predmer-prepare/grupa', [PredmerAiPrepareController::class, 'storeGrupa'])
+                ->name('dinamika.predmer-prepare.store-grupa');
+            Route::get('/project/{project}/predmer-prepare/draft/{draft}', [PredmerAiPrepareController::class, 'showDraft'])
+                ->name('dinamika.predmer-prepare.draft');
+            Route::get('/project/{project}/predmer-prepare/draft/{draft}/ai-status', [PredmerAiPrepareController::class, 'aiEnrichmentStatus'])
+                ->name('dinamika.predmer-prepare.draft.ai-status');
+            Route::post('/project/{project}/predmer-prepare/draft/{draft}/ai-retry', [PredmerAiPrepareController::class, 'retryAiEnrichment'])
+                ->name('dinamika.predmer-prepare.draft.ai-retry');
+            Route::post('/project/{project}/predmer-prepare/draft/{draft}/propose', [PredmerAiPrepareController::class, 'proposeDinamika'])
+                ->name('dinamika.predmer-prepare.propose');
+            Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])
+                ->name('dinamika.predmer-prepare.run');
+        });
     });
 });
 

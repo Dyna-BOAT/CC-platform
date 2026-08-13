@@ -410,7 +410,7 @@
             <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — kako radi Priprema predmera (korak po korak)</strong></h6>
             <ol class="small mb-2 ps-3">
                 <li>
-                    <strong>Preduslov:</strong> stranica je dostupna samo admin / superadmin.
+                    <strong>Preduslov:</strong> stranica je dostupna admin / superadmin i koordinatoru projekta.
                     Tender <em>nije obavezan</em> — bez tendera Excel ide lokalno + arhiva u project Drive
                     <code>Predmeri i predračuni</code> (ako je Drive autorizovan).
                 </li>

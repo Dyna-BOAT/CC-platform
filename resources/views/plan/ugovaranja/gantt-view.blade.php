@@ -1982,7 +1982,7 @@
                                 <div style="width: 50px; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; margin-right: 10px; position: relative; overflow: hidden;">
                                     <div style="width: 45%; height: 100%; background: #198754;"></div>
                                 </div>
-                                <span><strong>Kontrola količine</strong><br><small class="text-muted">Iznad vremenskog roka: planirana količina iz predmera/dinamike (puna širina). Tamnije zeleno = uneto iz građevinske knjige.</small></span>
+                                <span><strong>Kontrola količine</strong><br><small class="text-muted">Iznad vremenskog roka: količina iz <strong>ugovorene/odobrene ponude</strong> (puna širina). Tamnije zeleno = realizacija iz <strong>ručnog unosa</strong> građevinske knjige.</small></span>
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">

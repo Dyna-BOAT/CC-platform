@@ -48,6 +48,20 @@ class UserRoleAccess
         return $user->hasAnyRole(['admin', 'superadmin']);
     }
 
+    /** Priprema predmera (pregled, upload, predlog dinamike). */
+    public static function canPreparePredmer(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+        ]);
+    }
+
     /** Panel /panel/folders — dozvole pristupa folderima. */
     public static function canManageFolderPermissions(?User $user): bool
     {
