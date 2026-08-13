@@ -162,7 +162,22 @@
             <h5 class="mb-0"><i class="bi bi-people"></i> {{ $canManage ? 'Dodela rola korisnicima' : 'Korisnici i njihove role' }}</h5>
         </div>
         <div class="card-body">
-            <table class="table table-hover">
+            <style>
+                .users-assign-table { font-size: 0.78rem; }
+                .users-assign-table th,
+                .users-assign-table td { vertical-align: top; }
+                .users-assign-table .col-role {
+                    width: 36%;
+                    min-width: 280px;
+                    font-size: 0.92rem;
+                }
+                .users-assign-table .col-role select[multiple] {
+                    width: 100%;
+                    min-height: 9.5rem;
+                }
+            </style>
+            <div class="table-responsive">
+            <table class="table table-hover users-assign-table">
                 <thead class="table-light">
                     <tr>
                         <th>Ime</th>
@@ -172,7 +187,7 @@
                         <th>Status</th>
                         <th>Office</th>
                         <th>Sektor</th>
-                        <th>Role</th>
+                        <th class="col-role">Role</th>
                         @if($canManage)
                         <th>Akcija</th>
                         @endif
@@ -307,9 +322,9 @@
                                 {{ $user->sektor ?: '—' }}
                                 @endif
                             </td>
-                            <td>
+                            <td class="col-role">
                                 @if($canManage)
-                                <select name="roles[]" multiple class="form-control" size="3">
+                                <select name="roles[]" multiple class="form-select" size="8">
                                     @foreach($roles as $role)
                                     <option value="{{ $role->name }}" @if($user->hasRole($role->name)) selected @endif>
                                         {{ $role->name }}
@@ -341,6 +356,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 </div>
