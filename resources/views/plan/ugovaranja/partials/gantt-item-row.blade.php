@@ -520,10 +520,54 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <div style="position: relative; height: {{ ($hasPlanirano || $hasRealno) ? 78 : 48 }}px; background: #f8f9fa; border-radius: 3px;">
+                                            @php
+                                                $qtyK = $item->gantt_kolicina_kontrola ?? null;
+                                                $hasQtyK = is_array($qtyK) && (float) ($qtyK['plan_qty'] ?? 0) > 0;
+                                                $qtyPad = $hasQtyK ? 14 : 0;
+                                                $qtyFillPct = $hasQtyK
+                                                    ? min(100, max(0, (float) ($qtyK['pct'] ?? 0)))
+                                                    : 0;
+                                                $qtyJed = $hasQtyK ? trim((string) ($qtyK['jedinica'] ?? '')) : '';
+                                                $qtyLabel = $hasQtyK
+                                                    ? (
+                                                        ((float) ($qtyK['gk_qty'] ?? 0) > 0)
+                                                            ? ($qtyK['gk_qty_fmt'] . ' / ' . $qtyK['plan_qty_fmt'])
+                                                            : $qtyK['plan_qty_fmt']
+                                                    ) . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
+                                                    : '';
+                                                $qtyTitle = $hasQtyK
+                                                    ? (
+                                                        'Kontrola količine'
+                                                        . (match ($qtyK['izvor'] ?? '') {
+                                                            'predmer' => ' (predmer → dinamika)',
+                                                            'dinamika' => ' (dinamika)',
+                                                            'plan' => ' (plan ugovaranja)',
+                                                            default => '',
+                                                        })
+                                                        . ': plan ' . $qtyK['plan_qty_fmt']
+                                                        . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
+                                                        . ((float) ($qtyK['gk_qty'] ?? 0) > 0
+                                                            ? ('; GK ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
+                                                            : '; GK još nije uneta')
+                                                        . (!empty($qtyK['opis']) ? (' — ' . $qtyK['opis']) : '')
+                                                    )
+                                                    : '';
+                                            @endphp
+                                            <div style="position: relative; height: {{ (($hasPlanirano || $hasRealno) ? 78 : 48) + $qtyPad }}px; background: #f8f9fa; border-radius: 3px;">
+                                                @if($hasQtyK)
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
+                                                         title="{{ e($qtyTitle) }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <div style="width: {{ $qtyFillPct }}%; height: 100%; background: linear-gradient(90deg, #157347, #198754); border-radius: 2px;"></div>
+                                                        <small style="position: absolute; left: 4px; top: 0; color: #0f5132; font-weight: 700; font-size: 8px; line-height: 11px; white-space: nowrap;">
+                                                            {{ $qtyLabel }}
+                                                        </small>
+                                                    </div>
+                                                @endif
+
                                                 <!-- Napredak po vremenu (planirani period stavke plana vs danas); status završeno = 100% -->
                                                 @if(isset($item->procenat_izvedeno))
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: 2px; overflow: hidden; border: 1px solid #adb5bd; z-index: 3;"
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: {{ 2 + $qtyPad }}px; overflow: hidden; border: 1px solid #adb5bd; z-index: 3;"
                                                          title="{{ ($item->status ?? '') === 'zavrseno' ? 'Završeno: 100%' : 'Napredak po vremenu u odnosu na plan ' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ' (današnji dan: ' . now()->format('d.m.Y') . ')' }}"
                                                          data-bs-toggle="tooltip">
                                                         <div style="width: {{ min(100, max(0, $item->procenat_izvedeno)) }}%; height: 100%; background: linear-gradient(90deg, #198754, #20c997); border-radius: 2px;"></div>
@@ -532,7 +576,7 @@
 
                                                 <!-- Planirana verzija (iz importa) - svetlo plava, isprekidana -->
                                                 @if($hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: 16px; opacity: 0.8;"
+                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: {{ 16 + $qtyPad }}px; opacity: 0.8;"
                                                          title="PLANIRANO (Import): {{ $planiraniPocetak->format('d.m.Y') }} - {{ $planiraniKraj->format('d.m.Y') }} | Fajl: {{ $item->planirana_verzija['import_file_name'] ?? 'N/A' }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 3px; top: 2px; color: #1976D2; font-weight: bold; font-size: 9px;">
@@ -543,7 +587,7 @@
                                                 
                                                 <!-- Realna verzija - puna boja -->
                                                 @if($hasRealno)
-                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: 44px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: {{ 44 + $qtyPad }}px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
                                                          title="REALNO: {{ $realniPocetak->format('d.m.Y') }} - {{ $realniKraj->format('d.m.Y') }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
@@ -554,7 +598,7 @@
                                                 
                                                 <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
                                                 @if(!$hasRealno && !$hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: 16px;"
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ 16 + $qtyPad }}px;"
                                                          title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
@@ -571,7 +615,7 @@
                                                         $odstupanjeWidth = $maxRight - $minLeft;
                                                     @endphp
                                                     <div class="js-odstupanje-open"
-                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 31px; cursor:pointer;" 
+                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: {{ 31 + $qtyPad }}px; cursor:pointer;" 
                                                          title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
                                                          data-bs-toggle="modal"
                                                          data-bs-target="#odstupanjeModal"

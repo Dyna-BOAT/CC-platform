@@ -53,6 +53,7 @@
             window.__ganttGkStoreUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project));
             window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project));
             window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
+            window.__ganttKategorijaSearchUrl = @json(route('ajax.search-kategorije'));
         </script>
 
         @if(! $hasPlanTimeline)
@@ -533,6 +534,18 @@
                                         @csrf
                                         <input type="hidden" name="ugovor_podizvodjac_id" id="ganttGkUgovorId" value="">
                                         <input type="hidden" name="plan_ugovaranja_id" id="ganttGkPlanId" value="">
+                                        <div class="mb-2 position-relative">
+                                            <label class="form-label small mb-0" for="ganttGkKategorijaSearch">Napredna pretraga kategorija</label>
+                                            <input type="text"
+                                                   class="form-control form-control-sm"
+                                                   id="ganttGkKategorijaSearch"
+                                                   autocomplete="off"
+                                                   placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija, podpozicija)...">
+                                            <ul id="ganttGkKategorijaResults"
+                                                class="list-group position-absolute mt-1 w-100"
+                                                style="z-index: 1080; max-height: 260px; overflow-y: auto;"></ul>
+                                            <div class="form-text">Izbor popunjava šifru i opis. Jedinicu i količinu unesi ručno (ili ostavi slobodan tekst ako stavka nije u katalogu).</div>
+                                        </div>
                                         <div class="row g-2 align-items-end">
                                             <div class="col-md-2">
                                                 <label class="form-label small mb-0">Mesec</label>
@@ -540,11 +553,11 @@
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label small mb-0">Šifra</label>
-                                                <input type="text" name="sifra" class="form-control form-control-sm" maxlength="100">
+                                                <input type="text" name="sifra" id="ganttGkSifra" class="form-control form-control-sm" maxlength="100">
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label small mb-0">Opis</label>
-                                                <input type="text" name="opis" class="form-control form-control-sm" maxlength="1000">
+                                                <input type="text" name="opis" id="ganttGkOpis" class="form-control form-control-sm" maxlength="1000">
                                             </div>
                                             <div class="col-md-1">
                                                 <label class="form-label small mb-0">Jed.</label>
@@ -1938,6 +1951,14 @@
                         </div>
                         <div class="col-md-4 mb-3">
                             <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; margin-right: 10px; position: relative; overflow: hidden;">
+                                    <div style="width: 45%; height: 100%; background: #198754;"></div>
+                                </div>
+                                <span><strong>Kontrola količine</strong><br><small class="text-muted">Iznad vremenskog roka: planirana količina iz predmera/dinamike (puna širina). Tamnije zeleno = uneto iz građevinske knjige.</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
                                 <div style="width: 50px; height: 2px; background: #dc3545; margin-right: 10px;"></div>
                                 <span><strong>Linija odstupanja</strong><br><small class="text-muted">Pokazuje razliku između planiranog i realnog</small></span>
                             </div>
@@ -2018,6 +2039,7 @@
                     <li><strong>REALNO:</strong> Prikazuje stvarne datume izvođenja radova (realni_pocetak i realni_kraj)</li>
                     <li><strong>Odstupanje:</strong> Prikazuje se u koloni "Trajanje" i kao crvena linija na gantogramu</li>
                     <li><strong>Napredak (zelena traka / kolona):</strong> procenat po vremenu u odnosu na planirano trajanje stavke i današnji datum; status <strong>Završeno</strong> ⇒ 100%.</li>
+                    <li><strong>Kontrola količine (zelena linija iznad roka):</strong> planirana količina sa vezane stavke predmera/dinamike (kategorija + opis/napomena) za tog podizvođača. Popuna = količina uneta iz građevinske knjige.</li>
                     <li><strong>Ispod meseci:</strong> <strong>plan</strong> = udeo planiranih dana u mesecu; <strong>real</strong> = udeo izvedenog (realni interval / završeno / napredak do danas); <strong>PU</strong> = <strong>vrednost_radova</strong> sa stavki plana raspoređena po mesecu. Iznad meseci: zbir ugovora PU i zbir uračunatog ka investitoru.</li>
                     <li><strong>Ugovoreno · van dinamike:</strong> stavke sa ugovorom koje nisu na dinamici izvođenja (npr. Ostale usluge). Linija koristi datume sa ugovora podizvođača, a ako fale — raspon projekta. Status je Ugovoreno; kategorije se prikazuju uz naziv grupe.</li>
                 </ul>
@@ -2328,7 +2350,7 @@
                     : [];
                 if (hint) hint.style.display = rows.length ? 'none' : '';
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-muted">Još nema učitanih količina — biće iz skeniranih listova GK.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-muted">Još nema učitanih količina — uvezi iz odobrene ponude ili unesi ručno.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = rows.map(function (r) {
@@ -2480,6 +2502,78 @@
                     btn.disabled = false;
                 }
             });
+
+            (function initGkKategorijaSearch() {
+                const input = document.getElementById('ganttGkKategorijaSearch');
+                const resultsEl = document.getElementById('ganttGkKategorijaResults');
+                const searchUrl = window.__ganttKategorijaSearchUrl;
+                if (!input || !resultsEl || !searchUrl) return;
+
+                let timer = null;
+
+                function applyItem(item) {
+                    if (!item) return;
+                    const sifraEl = document.getElementById('ganttGkSifra');
+                    const opisEl = document.getElementById('ganttGkOpis');
+                    if (sifraEl) sifraEl.value = item.sifra || '';
+                    if (opisEl) opisEl.value = item.naziv || '';
+                    input.value = item.label || '';
+                    resultsEl.innerHTML = '';
+                }
+
+                resultsEl.addEventListener('mousedown', function (e) {
+                    const li = e.target.closest('li[data-kategorija-payload]');
+                    if (!li) return;
+                    e.preventDefault();
+                    try {
+                        applyItem(JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload)));
+                    } catch (err) {
+                        console.error('GK kategorija selection error', err);
+                    }
+                });
+
+                input.addEventListener('input', function () {
+                    const q = this.value.trim();
+                    clearTimeout(timer);
+                    resultsEl.innerHTML = '';
+                    if (q.length < 1) return;
+                    timer = setTimeout(function () {
+                        fetch(searchUrl + '?q=' + encodeURIComponent(q), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                        })
+                            .then(function (r) { return r.json(); })
+                            .then(function (data) {
+                                resultsEl.innerHTML = '';
+                                if (!data || !data.length) {
+                                    resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                                    return;
+                                }
+                                data.forEach(function (item) {
+                                    const li = document.createElement('li');
+                                    li.className = 'list-group-item list-group-item-action';
+                                    li.style.cursor = 'pointer';
+                                    li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
+                                    const typeLabel = item.type
+                                        ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                                        : '';
+                                    li.innerHTML = '<div class="fw-semibold">' + esc(item.label || '') + '</div>'
+                                        + (typeLabel ? '<div class="small text-muted">' + esc(typeLabel) + '</div>' : '');
+                                    resultsEl.appendChild(li);
+                                });
+                            })
+                            .catch(function (err) {
+                                console.error('GK kategorija search error', err);
+                            });
+                    }, 250);
+                });
+
+                document.addEventListener('mousedown', function (e) {
+                    if (e.target.closest('#ganttGkKategorijaSearch') || e.target.closest('#ganttGkKategorijaResults')) {
+                        return;
+                    }
+                    resultsEl.innerHTML = '';
+                });
+            })();
         })();
 
         // Grupa stavke modal fill

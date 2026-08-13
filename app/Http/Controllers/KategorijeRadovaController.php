@@ -96,6 +96,8 @@ class KategorijeRadovaController extends Controller
             $results[] = [
                 'type' => 'grupa',
                 'label' => $formatLabel($grupa->sifra, $grupa->naziv),
+                'sifra' => $grupa->sifra,
+                'naziv' => $grupa->naziv,
                 'grupa_radova_id' => $grupa->id,
                 'vrsta_radova_id' => null,
                 'pozicija_radova_id' => null,
@@ -118,6 +120,8 @@ class KategorijeRadovaController extends Controller
             $results[] = [
                 'type' => 'vrsta',
                 'label' => ($grupaLabel !== '' ? $grupaLabel . ' › ' : '') . $vrstaLabel,
+                'sifra' => $vrsta->sifra,
+                'naziv' => $vrsta->naziv,
                 'grupa_radova_id' => $vrsta->grupa_radova_id,
                 'vrsta_radova_id' => $vrsta->id,
                 'pozicija_radova_id' => null,
@@ -145,6 +149,8 @@ class KategorijeRadovaController extends Controller
             $results[] = [
                 'type' => 'pozicija',
                 'label' => implode(' › ', array_filter($parts)),
+                'sifra' => $pozicija->sifra,
+                'naziv' => $pozicija->naziv,
                 'grupa_radova_id' => $pozicija->vrsta?->grupa_radova_id,
                 'vrsta_radova_id' => $pozicija->vrsta_radova_id,
                 'pozicija_radova_id' => $pozicija->id,
@@ -183,6 +189,8 @@ class KategorijeRadovaController extends Controller
             $results[] = [
                 'type' => 'podpozicija',
                 'label' => implode(' › ', array_filter($parts)),
+                'sifra' => $podpozicija->sifra,
+                'naziv' => $podpozicija->naziv,
                 'grupa_radova_id' => $vrsta?->grupa_radova_id,
                 'vrsta_radova_id' => $pozicija?->vrsta_radova_id,
                 'pozicija_radova_id' => $podpozicija->pozicija_radova_id,

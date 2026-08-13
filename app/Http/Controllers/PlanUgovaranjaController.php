@@ -2026,6 +2026,8 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
+        $this->attachGanttKolicinaKontrola($planItems, $project);
+
         // Label na nivou grupe radova: ako bilo koja PU stavka u istoj grupi ima label (kriticna/stop),
         // prikaži badge uz naziv grupe i omogući da se vidi na kojoj tačno PU stavci je label postavljen.
         $groupLabelSources = [];
@@ -2928,6 +2930,81 @@ class PlanUgovaranjaController extends Controller
         }
 
         return $map;
+    }
+
+    /**
+     * Planirana količina (predmer → dinamika → plan) vs GK, za zelenu kontrolnu liniju na Gantt-u.
+     */
+    private function attachGanttKolicinaKontrola($planItems, Project $project): void
+    {
+        $gkByPlan = [];
+        if (Schema::hasTable('ugovor_gk_kolicinas')) {
+            $gkRows = UgovorGkKolicina::query()
+                ->where('project_id', $project->id)
+                ->get(['plan_ugovaranja_id', 'kolicina']);
+            foreach ($gkRows as $row) {
+                $pid = (int) ($row->plan_ugovaranja_id ?? 0);
+                if ($pid <= 0) {
+                    continue;
+                }
+                $gkByPlan[$pid] = ($gkByPlan[$pid] ?? 0) + (float) $row->kolicina;
+            }
+        }
+
+        foreach ($planItems as $item) {
+            $dins = collect($item->dinamike ?? []);
+            $withQty = $dins->filter(fn ($d) => $d->kolicina !== null && (float) $d->kolicina > 0);
+            $planQty = 0.0;
+            $jedinica = null;
+            $izvor = null;
+            $opisParts = [];
+
+            if ($withQty->isNotEmpty()) {
+                $ver = (int) $withQty->max('verzija_br');
+                $ofVer = $withQty->where('verzija_br', $ver);
+                $planQty = (float) $ofVer->sum(fn ($d) => (float) $d->kolicina);
+                $jedinica = optional($ofVer->first(fn ($d) => filled($d->jedinica_mere)))->jedinica_mere;
+                $izvor = $ofVer->contains(fn ($d) => ! empty($d->predmer_prepare_draft_id))
+                    ? 'predmer'
+                    : 'dinamika';
+                foreach ($ofVer as $d) {
+                    $bit = trim((string) ($d->opis_radova ?: $d->napomene ?: ''));
+                    if ($bit !== '') {
+                        $opisParts[] = $bit;
+                    }
+                }
+            }
+
+            if ($planQty <= 0 && $item->kolicina !== null && (float) $item->kolicina > 0) {
+                $planQty = (float) $item->kolicina;
+                $jedinica = $jedinica ?: $item->jedinica_mere;
+                $izvor = 'plan';
+                foreach ([$item->opis ?? null, $item->napomene ?? null] as $bit) {
+                    $bit = trim((string) $bit);
+                    if ($bit !== '') {
+                        $opisParts[] = $bit;
+                    }
+                }
+            }
+
+            if ($planQty <= 0) {
+                $item->gantt_kolicina_kontrola = null;
+                continue;
+            }
+
+            $gkQty = (float) ($gkByPlan[(int) $item->id] ?? 0);
+            $pct = $planQty > 0 ? round($gkQty / $planQty * 100, 1) : null;
+            $item->gantt_kolicina_kontrola = [
+                'plan_qty' => $planQty,
+                'plan_qty_fmt' => SrAmountFormat::format($planQty, 3),
+                'gk_qty' => $gkQty,
+                'gk_qty_fmt' => SrAmountFormat::format($gkQty, 3),
+                'jedinica' => $jedinica ? trim((string) $jedinica) : '',
+                'pct' => $pct,
+                'izvor' => $izvor,
+                'opis' => implode(' · ', array_unique(array_slice($opisParts, 0, 3))),
+            ];
+        }
     }
 
     /**
