@@ -535,6 +535,13 @@
                                                             : $qtyK['plan_qty_fmt']
                                                     ) . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
                                                     : '';
+                                                $odobrenaParts = $hasQtyK ? array_values(array_filter([
+                                                    $qtyK['odobrena_partner'] ?? null,
+                                                    (($canSeeMoney ?? false) && ! empty($qtyK['odobrena_vrednost_fmt']))
+                                                        ? $qtyK['odobrena_vrednost_fmt']
+                                                        : null,
+                                                    $qtyK['odobrena_fajl'] ?? null,
+                                                ])) : [];
                                                 $qtyTitle = $hasQtyK
                                                     ? (
                                                         'Kontrola količine'
@@ -550,6 +557,7 @@
                                                             ? ('; GK ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
                                                             : '; GK još nije uneta')
                                                         . (!empty($qtyK['opis']) ? (' — ' . $qtyK['opis']) : '')
+                                                        . ($odobrenaParts !== [] ? (' — Odobrena ponuda: ' . implode(' · ', $odobrenaParts)) : '')
                                                     )
                                                     : '';
                                             @endphp

@@ -16,6 +16,8 @@ class GanttPlanAvansService
      * @param  iterable<int>|null  $onlyPlanIds
      * @return array{
      *   by_month: array<string, float>,
+     *   by_month_eur: array<string, float>,
+     *   by_month_rsd: array<string, float>,
      *   details_by_month: array<string, list<array<string, mixed>>>,
      *   by_month_by_partner: array<string, array<string, float>>,
      *   totals_by_partner: array<string, float>
@@ -24,6 +26,8 @@ class GanttPlanAvansService
     public function forProject(Project $project, iterable $onlyPlanIds = null): array
     {
         $byMonth = [];
+        $byMonthEur = [];
+        $byMonthRsd = [];
         $detailsByMonth = [];
         $byMonthByPartner = [];
         $totalsByPartner = [];
@@ -107,6 +111,11 @@ class GanttPlanAvansService
             ];
 
             $byMonth[$monthKey] = round(($byMonth[$monthKey] ?? 0) + $amount, 2);
+            if (self::isEurValuta($valuta)) {
+                $byMonthEur[$monthKey] = round(($byMonthEur[$monthKey] ?? 0) + $amount, 2);
+            } else {
+                $byMonthRsd[$monthKey] = round(($byMonthRsd[$monthKey] ?? 0) + $amount, 2);
+            }
             $detailsByMonth[$monthKey] ??= [];
             $detailsByMonth[$monthKey][] = $row;
 
@@ -128,16 +137,27 @@ class GanttPlanAvansService
         unset($rows);
 
         ksort($byMonth);
+        ksort($byMonthEur);
+        ksort($byMonthRsd);
         ksort($detailsByMonth);
         ksort($byMonthByPartner);
         ksort($totalsByPartner);
 
         return [
             'by_month' => $byMonth,
+            'by_month_eur' => $byMonthEur,
+            'by_month_rsd' => $byMonthRsd,
             'details_by_month' => $detailsByMonth,
             'by_month_by_partner' => $byMonthByPartner,
             'totals_by_partner' => $totalsByPartner,
         ];
+    }
+
+    public static function isEurValuta(?string $valuta): bool
+    {
+        $c = strtoupper(trim((string) $valuta));
+
+        return in_array($c, ['EUR', '€', 'EVRO', 'EURO'], true);
     }
 
     /**

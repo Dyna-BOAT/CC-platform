@@ -1843,9 +1843,9 @@ class PlanUgovaranjaController extends Controller
             'vrstaRadova',
             'pozicijaRadova',
             'history',
-            'odobrenaPonuda.ponuda',
+            'odobrenaPonuda.ponuda.poslovniPartner',
             'odobrenaListaPonuda.poslovniPartner',
-            'dinamike.odobrenaListaPonuda',
+            'dinamike.odobrenaListaPonuda.poslovniPartner',
             'poslednjiUgovorPodizvodjac.partner',
             'files' => function ($q) {
                 $q->where('type', 'ugovor');
@@ -2130,10 +2130,14 @@ class PlanUgovaranjaController extends Controller
         }
 
         $ganttPlanAvansByMonth = [];
+        $ganttPlanAvansByMonthEur = [];
+        $ganttPlanAvansByMonthRsd = [];
         $ganttPlanAvansDetailsByMonth = [];
         try {
             $avansPack = app(GanttPlanAvansService::class)->forProject($project);
             $ganttPlanAvansByMonth = $avansPack['by_month'] ?? [];
+            $ganttPlanAvansByMonthEur = $avansPack['by_month_eur'] ?? [];
+            $ganttPlanAvansByMonthRsd = $avansPack['by_month_rsd'] ?? [];
             $ganttPlanAvansDetailsByMonth = $avansPack['details_by_month'] ?? [];
 
             foreach ($ganttPlanAvansDetailsByMonth as $monthRows) {
@@ -2153,6 +2157,8 @@ class PlanUgovaranjaController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Gantt plan avans nije učitan: '.$e->getMessage());
             $ganttPlanAvansByMonth = [];
+            $ganttPlanAvansByMonthEur = [];
+            $ganttPlanAvansByMonthRsd = [];
             $ganttPlanAvansDetailsByMonth = [];
         }
 
@@ -2364,6 +2370,8 @@ class PlanUgovaranjaController extends Controller
             'ganttTimelineValuta',
             'ganttIsEurTimeline',
             'ganttPlanAvansByMonth',
+            'ganttPlanAvansByMonthEur',
+            'ganttPlanAvansByMonthRsd',
             'ganttPlanAvansDetailsByMonth',
             'ganttTotalPuPlan',
             'ganttTotalPuByCurrency',
@@ -2994,6 +3002,22 @@ class PlanUgovaranjaController extends Controller
 
             $gkQty = (float) ($gkByPlan[(int) $item->id] ?? 0);
             $pct = $planQty > 0 ? round($gkQty / $planQty * 100, 1) : null;
+
+            $dinLista = collect($item->dinamike ?? [])
+                ->first(fn ($d) => $d->odobrenaListaPonuda);
+            $lista = $item->odobrenaListaPonuda
+                ?? optional($item->odobrenaPonuda)->ponuda
+                ?? optional($dinLista)->odobrenaListaPonuda;
+            $odobrenaPartner = trim((string) (
+                optional(optional($lista)->poslovniPartner)->naziv
+                ?: optional($lista)->naziv_ponudjaca
+                ?: optional($lista)->poslovni_partner_name
+                ?: ''
+            ));
+            $odobrenaFajl = trim((string) (optional($item->odobrenaPonuda)->filename ?? ''));
+            $odobrenaVrednost = $lista && $lista->vrednost_radova !== null ? (float) $lista->vrednost_radova : null;
+            $odobrenaValuta = $lista ? trim((string) ($lista->valuta_placanja ?? '')) : '';
+
             $item->gantt_kolicina_kontrola = [
                 'plan_qty' => $planQty,
                 'plan_qty_fmt' => SrAmountFormat::format($planQty, 3),
@@ -3003,6 +3027,12 @@ class PlanUgovaranjaController extends Controller
                 'pct' => $pct,
                 'izvor' => $izvor,
                 'opis' => implode(' · ', array_unique(array_slice($opisParts, 0, 3))),
+                'odobrena_partner' => $odobrenaPartner !== '' ? $odobrenaPartner : null,
+                'odobrena_fajl' => $odobrenaFajl !== '' ? $odobrenaFajl : null,
+                'odobrena_vrednost' => $odobrenaVrednost,
+                'odobrena_vrednost_fmt' => $odobrenaVrednost !== null
+                    ? (SrAmountFormat::format($odobrenaVrednost, 2) . ($odobrenaValuta !== '' ? (' ' . $odobrenaValuta) : ''))
+                    : null,
             ];
         }
     }
