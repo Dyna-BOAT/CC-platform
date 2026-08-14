@@ -15,6 +15,7 @@ class QdrantCollectionManager
         'drawings',
         'web',
         'predmer_playbook',
+        'normativi',
     ];
 
     public function __construct(

@@ -204,6 +204,22 @@ Route::post('/ai/documents', [\App\Http\Controllers\Ai\AiDocumentController::cla
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.documents.store');
 
+Route::get('/ai/normativi', [\App\Http\Controllers\Ai\NormativDocumentController::class, 'index'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.normativi.index');
+Route::post('/ai/normativi', [\App\Http\Controllers\Ai\NormativDocumentController::class, 'store'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.normativi.store');
+Route::post('/ai/normativi/{normativ}/retry', [\App\Http\Controllers\Ai\NormativDocumentController::class, 'retry'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.normativi.retry');
+Route::get('/ai/normativi/{normativ}/pdf', [\App\Http\Controllers\Ai\NormativDocumentController::class, 'show'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.normativi.show');
+Route::get('/ai/normativi/{normativ}/download', [\App\Http\Controllers\Ai\NormativDocumentController::class, 'download'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.normativi.download');
+
 Route::post('/ai/web-domains', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'storeDomain'])
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.web-domains.store');

@@ -77,7 +77,7 @@
                 @endif
             @endif
             <span class="d-block mt-1 text-muted">
-                Napomena: prvi deo pre zareza = faza podugovaranja. AI predlog kategorije je informativan dok ne odobrite novu u šifarniku.
+                Napomena: prvi deo pre zareza = naziv sheet-a (podela predmera / faza podugovaranja). AI predlog kategorije je informativan dok ne odobrite novu u šifarniku.
             </span>
         </div>
     @endif
@@ -194,6 +194,9 @@
                         $podId = (int) ($row['podpozicija_radova_id'] ?? 0);
                         $opisVal = trim((string) ($row['opis_aktivnosti'] ?? ''));
                         $napomenaVal = trim((string) ($row['napomene'] ?? ''));
+                        if ($napomenaVal === '' || str_starts_with($napomenaVal, 'Predmer draft #') || str_starts_with($napomenaVal, 'Predmer /')) {
+                            $napomenaVal = trim((string) ($row['source_sheet'] ?? $row['predmer_source_sheet'] ?? ''));
+                        }
                         $aiStatus = $row['ai_status'] ?? '';
                         $aiPredlog = $row['ai_predlog_nova_kategorija'] ?? '';
                         $candidates = is_array($row['match_candidates'] ?? null) ? $row['match_candidates'] : [];
@@ -416,7 +419,7 @@
                             <textarea name="rows[{{ $idx }}][napomene]"
                                       class="form-control form-control-sm"
                                       rows="2"
-                                      placeholder="Faza 1, lokacija…"
+                                      placeholder="Naziv sheet-a (faza)…"
                                       style="min-width:150px;font-size:11px;">{{ $napomenaVal }}</textarea>
                             @if($aiPredlog !== '')
                                 <div class="small text-info mt-1" title="Predlog nove kategorije">{{ \Illuminate\Support\Str::limit($aiPredlog, 40) }}</div>

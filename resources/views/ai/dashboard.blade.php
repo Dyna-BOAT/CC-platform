@@ -9,6 +9,14 @@
             i da li poslednje obrade (chunk → embedding → Qdrant) prolaze.
         </p>
 
+        <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>Baza građevinskih normativa</strong>
+                <div class="small">Masovni PDF upload, nastavivi OCR po stranama i indeksiranje u <code>scp_normativi</code>.</div>
+            </div>
+            <a href="{{ route('ai.normativi.index') }}" class="btn btn-primary btn-sm">Otvori normative</a>
+        </div>
+
         <div class="row g-3 mb-4">
             <div class="col-md-3">
                 <div class="card h-100 border {{ ($health['ok'] ?? false) ? 'border-success' : 'border-danger' }}">

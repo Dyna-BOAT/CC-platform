@@ -23,8 +23,23 @@ class PaddleOcrClient
     }
 
     /**
-     * @param  array{max_pages?: int, dpi?: int, from_end?: bool}  $options
-     * @return array{text: string, pages_ocr?: int, pages_total?: int, char_count?: int, truncated?: bool}
+     * @param  array{
+     *   max_pages?: int,
+     *   dpi?: int,
+     *   from_end?: bool,
+     *   start_page?: int,
+     *   end_page?: int,
+     *   include_pages?: bool,
+     *   lang?: string
+     * }  $options
+     * @return array{
+     *   text: string,
+     *   pages_ocr?: int,
+     *   pages_total?: int,
+     *   char_count?: int,
+     *   truncated?: bool,
+     *   pages?: list<array{page: int, text: string, lines?: list<string>}>
+     * }
      *
      * @throws PaddleOcrException
      */
@@ -44,15 +59,24 @@ class PaddleOcrClient
         $maxPages = (int) ($options['max_pages'] ?? config('ai.paddleocr.max_pages', 40));
         $dpi = (int) ($options['dpi'] ?? config('ai.paddleocr.dpi', 150));
         $fromEnd = (bool) ($options['from_end'] ?? false);
+        $startPage = isset($options['start_page']) ? max(1, (int) $options['start_page']) : null;
+        $endPage = isset($options['end_page']) ? max(1, (int) $options['end_page']) : null;
+        $includePages = (bool) ($options['include_pages'] ?? false);
         $lang = isset($options['lang']) ? strtolower(trim((string) $options['lang'])) : '';
         $name = $filename ?: basename($absolutePath);
 
         $form = [
             'max_pages' => $maxPages,
             'dpi' => $dpi,
-            'include_pages' => false,
+            'include_pages' => $includePages ? '1' : '0',
             'from_end' => $fromEnd ? '1' : '0',
         ];
+        if ($startPage !== null) {
+            $form['start_page'] = $startPage;
+        }
+        if ($endPage !== null) {
+            $form['end_page'] = max($startPage ?? 1, $endPage);
+        }
         if ($lang !== '' && in_array($lang, ['latin', 'cyrillic', 'en'], true)) {
             $form['lang'] = $lang;
         }
@@ -82,6 +106,22 @@ class PaddleOcrClient
 
         $json = $response->json() ?? [];
         $text = trim((string) ($json['text'] ?? ''));
+        $pages = [];
+        if ($includePages && is_array($json['pages'] ?? null)) {
+            foreach ($json['pages'] as $page) {
+                if (! is_array($page) || ! isset($page['page'])) {
+                    continue;
+                }
+                $pages[] = [
+                    'page' => (int) $page['page'],
+                    'text' => trim((string) ($page['text'] ?? '')),
+                    'lines' => array_values(array_filter(
+                        is_array($page['lines'] ?? null) ? $page['lines'] : [],
+                        'is_string'
+                    )),
+                ];
+            }
+        }
 
         return [
             'text' => $text,
@@ -89,6 +129,7 @@ class PaddleOcrClient
             'pages_total' => isset($json['pages_total']) ? (int) $json['pages_total'] : null,
             'char_count' => isset($json['char_count']) ? (int) $json['char_count'] : mb_strlen($text),
             'truncated' => (bool) ($json['truncated'] ?? false),
+            'pages' => $pages,
         ];
     }
 }

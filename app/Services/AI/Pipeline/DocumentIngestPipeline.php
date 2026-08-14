@@ -41,50 +41,56 @@ class DocumentIngestPipeline
             $this->qdrant->createCollection($collection);
         }
 
-        $points = [];
         $pointIds = [];
         $tokenEstimate = 0;
+        $embeddingBatchSize = max(1, (int) config('ai.embedding.batch_size', 16));
 
-        foreach ($chunks as $chunk) {
-            $vector = $this->embeddings->embed($chunk->text);
-            $pointId = $this->pointId($document->id, $chunk->index);
-            $pointIds[] = $pointId;
-            $tokenEstimate += max(1, (int) ceil(mb_strlen($chunk->text) / 4));
-
-            $meta = new AiDocumentPayload(
-                projectId: $document->project_id,
-                documentId: (int) $document->id,
-                documentType: (string) $document->document_type,
-                source: (string) ($document->source ?: 'mysql'),
-                uploadedBy: $document->uploaded_by,
-                createdAt: optional($document->created_at)?->toIso8601String() ?? now()->toIso8601String(),
-                version: (int) ($document->version ?? 1),
-                status: (string) ($document->status ?: 'active'),
-                chunkIndex: $chunk->index,
-                collection: $collection,
-                extra: array_filter([
-                    'title' => $document->title,
-                    'external_id' => $document->external_id,
-                    'drive_path' => $document->drive_path,
-                    'mime_type' => $document->mime_type,
-                    'source_url' => $document->source === 'web' ? $document->external_id : null,
-                    'tender_id' => $document->tender_id,
-                    'analiza_id' => $document->analiza_id,
-                ]),
+        foreach (array_chunk($chunks, $embeddingBatchSize) as $chunkBatch) {
+            $vectors = $this->embeddings->embedBatch(
+                array_map(fn ($chunk) => $chunk->text, $chunkBatch)
             );
+            if (count($vectors) !== count($chunkBatch)) {
+                throw new \RuntimeException('Embedding provider nije vratio vektor za svaki chunk.');
+            }
 
-            $points[] = [
-                'id' => $pointId,
-                'vector' => $vector,
-                'payload' => array_merge($meta->toArray(), [
-                    'text' => $chunk->text,
-                ]),
-            ];
-        }
+            $points = [];
+            foreach ($chunkBatch as $i => $chunk) {
+                $pointId = $this->pointId($document->id, $chunk->index);
+                $pointIds[] = $pointId;
+                $tokenEstimate += max(1, (int) ceil(mb_strlen($chunk->text) / 4));
 
-        // Upsert in batches of 32
-        foreach (array_chunk($points, 32) as $batch) {
-            $this->qdrant->upsert($collection, $batch);
+                $meta = new AiDocumentPayload(
+                    projectId: $document->project_id,
+                    documentId: (int) $document->id,
+                    documentType: (string) $document->document_type,
+                    source: (string) ($document->source ?: 'mysql'),
+                    uploadedBy: $document->uploaded_by,
+                    createdAt: optional($document->created_at)?->toIso8601String() ?? now()->toIso8601String(),
+                    version: (int) ($document->version ?? 1),
+                    status: (string) ($document->status ?: 'active'),
+                    chunkIndex: $chunk->index,
+                    collection: $collection,
+                    extra: array_filter([
+                        'title' => $document->title,
+                        'external_id' => $document->external_id,
+                        'drive_path' => $document->drive_path,
+                        'mime_type' => $document->mime_type,
+                        'source_url' => $document->source === 'web' ? $document->external_id : null,
+                        'tender_id' => $document->tender_id,
+                        'analiza_id' => $document->analiza_id,
+                    ]),
+                );
+
+                $points[] = [
+                    'id' => $pointId,
+                    'vector' => $vectors[$i],
+                    'payload' => array_merge($meta->toArray(), [
+                        'text' => $chunk->text,
+                    ]),
+                ];
+            }
+
+            $this->qdrant->upsert($collection, $points);
         }
 
         return [

@@ -23,9 +23,15 @@ class PredmerDinamikaProposalService
      */
     public function matchedRows(PredmerPrepareDraft $draft): array
     {
-        return $this->kategorijaMatcher->enrich(
+        $rows = $this->kategorijaMatcher->enrich(
             $this->matcher->enrich($draft->project, $draft->rows())
         );
+        foreach ($rows as &$row) {
+            PredmerAiEnrichmentSupport::applyBaseFields($row);
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**

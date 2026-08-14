@@ -57,6 +57,7 @@ return [
     'embedding' => [
         'dimensions' => (int) env('AI_EMBEDDING_DIMENSIONS', 768),
         'distance' => env('AI_EMBEDDING_DISTANCE', 'Cosine'),
+        'batch_size' => (int) env('AI_EMBEDDING_BATCH_SIZE', 16),
     ],
 
     'chunking' => [
@@ -106,6 +107,23 @@ return [
             'name' => 'predmer_playbook',
             'purpose' => 'Smernice parsiranja predmera Excel, layout sheet-ova, edge case primeri (globalno, ne po projektu)',
         ],
+        'normativi' => [
+            'name' => 'normativi',
+            'purpose' => 'Građevinski normativi za semantičko povezivanje sa predmerima i predračunima',
+        ],
+    ],
+
+    /*
+    | Veliki PDF normativi: privatni upload, nastavivi OCR po rasponima strana,
+    | pa indeksiranje kompletnog teksta u posebnu Qdrant kolekciju.
+    */
+    'normativi' => [
+        'max_upload_mb' => (int) env('NORMATIVI_MAX_UPLOAD_MB', 120),
+        'max_files_per_upload' => (int) env('NORMATIVI_MAX_FILES', 20),
+        'ocr_batch_pages' => (int) env('NORMATIVI_OCR_BATCH_PAGES', 80),
+        'ocr_dpi' => (int) env('NORMATIVI_OCR_DPI', 150),
+        'ocr_lang' => env('NORMATIVI_OCR_LANG', 'latin'),
+        'job_timeout' => (int) env('NORMATIVI_JOB_TIMEOUT', 1800),
     ],
 
     'web_sources' => [
@@ -182,6 +200,12 @@ return [
     | Custom types are stored in ai_document_types and default to collection "documents".
     */
     'document_types' => [
+        'normativ' => [
+            'label' => 'Građevinski normativ',
+            'collection_key' => 'normativi',
+            'requires_project' => false,
+            'default_scope' => 'global',
+        ],
         'zakon' => [
             'label' => 'Zakon',
             'collection_key' => 'legal',

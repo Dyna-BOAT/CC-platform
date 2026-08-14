@@ -18,6 +18,7 @@ class PredmerAiEnrichmentSupport
         if (isset($row['kolicina_final']) && $row['kolicina_final'] !== null) {
             $row['kolicina'] = $row['kolicina_final'];
         }
+        self::ensureSheetNapomena($row);
     }
 
     /**
@@ -39,28 +40,63 @@ class PredmerAiEnrichmentSupport
     }
 
     /**
-     * Napomena = faza (+ AI dodatak). NE sadrži izvor predmera (sheet/oznaka).
+     * Napomena: prvi deo pre zareza = naziv sheet-a (podela predmera / faza podugovaranja).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    public static function ensureSheetNapomena(array &$row): void
+    {
+        $sheet = self::sheetName($row);
+        if ($sheet === '') {
+            return;
+        }
+
+        $row['faza_podugovaranja'] = $sheet;
+        $row['napomene'] = self::resolveNapomenaForDinamika($row) ?? $sheet;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public static function sheetName(array $row): string
+    {
+        $sheet = trim((string) ($row['source_sheet'] ?? $row['predmer_source_sheet'] ?? ''));
+        if ($sheet === '') {
+            return '';
+        }
+        $sheet = str_replace(',', ' ', $sheet);
+
+        return trim(preg_replace('/\s+/u', ' ', $sheet) ?? $sheet);
+    }
+
+    /**
+     * Napomena = naziv sheet-a (+ opcioni dodatak posle zareza).
      *
      * @param  array<string, mixed>  $row
      */
     public static function resolveNapomenaForDinamika(array $row): ?string
     {
+        $sheet = self::sheetName($row);
         $napomena = trim((string) ($row['napomene'] ?? ''));
-        if ($napomena === '') {
-            $faza = trim((string) ($row['faza_podugovaranja'] ?? ''));
-            $napomena = $faza;
+        if ($napomena === '' && $sheet === '') {
+            $napomena = trim((string) ($row['faza_podugovaranja'] ?? ''));
         }
 
-        if ($napomena === '') {
-            return null;
+        if ($napomena === '' || str_starts_with($napomena, 'Predmer draft #') || str_starts_with($napomena, 'Predmer /')) {
+            return $sheet !== '' ? mb_substr($sheet, 0, 65000) : null;
         }
 
-        // Ne proširuj starim "Predmer draft #…" formatom u napomenu.
-        if (str_starts_with($napomena, 'Predmer draft #') || str_starts_with($napomena, 'Predmer /')) {
-            return null;
+        if ($sheet !== '' && ! str_starts_with(mb_strtolower($napomena), mb_strtolower($sheet))) {
+            $rest = $napomena;
+            if (str_contains($napomena, ',')) {
+                $rest = trim((string) (explode(',', $napomena, 2)[1] ?? ''));
+            }
+            $napomena = $rest !== '' && mb_strtolower($rest) !== mb_strtolower($sheet)
+                ? $sheet.', '.$rest
+                : $sheet;
         }
 
-        return mb_substr($napomena, 0, 65000);
+        return $napomena !== '' ? mb_substr($napomena, 0, 65000) : null;
     }
 
     /**

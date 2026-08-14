@@ -29,7 +29,10 @@ class PredmerAiEnrichmentValidator
             $tip = PredmerAiEnrichmentSupport::inferTipAngazovanja($row);
         }
 
-        $faza = $this->sanitizeFaza((string) ($aiItem['faza_podugovaranja'] ?? ''));
+        $sheet = PredmerAiEnrichmentSupport::sheetName($row);
+        $faza = $sheet !== ''
+            ? $this->sanitizeFaza($sheet)
+            : $this->sanitizeFaza((string) ($aiItem['faza_podugovaranja'] ?? ''));
         $dodatak = $this->sanitizeText((string) ($aiItem['napomena_dodatak'] ?? ''), 500);
         $napomene = $this->buildNapomena($faza, $dodatak);
 

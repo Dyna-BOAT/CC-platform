@@ -426,8 +426,9 @@
                     PDF: prvo native tekst, pa PaddleOCR za sken.
                 </li>
                 <li>
-                    <strong>Napomena vs izvor:</strong> u dinamiku, <em>napomena</em> = faza (+ tekst);
-                    sheet / oznaka / draft id idu u polja izvora (vidljivo u Opis popup-u), ne u napomenu.
+                    <strong>Napomena vs izvor:</strong> u dinamiku, <em>napomena</em> = naziv sheet-a
+                    (podela predmera) kao faza, plus opcioni tekst posle zareza.
+                    Oznaka / draft id idu u polja izvora (Opis popup), ne u napomenu.
                 </li>
                 <li>
                     <strong>Izbor sheet-ova:</strong> označi sheet-ove koje učitavaš.
