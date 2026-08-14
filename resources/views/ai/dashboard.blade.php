@@ -140,9 +140,9 @@
 
         <div class="card mb-4">
             <div class="card-header">
-                Ubaci tekst u AI bazu (copy-paste)
+                Ubaci u AI bazu (tekst ili PDF prilog)
                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                   title="Tekst se čuva u ai_documents i indeksira u Qdrant. Zakon može biti globalan; ugovori i zapisnici zahtevaju projekat."></i>
+                   title="Copy-paste ide u ai_documents. Skenirani PDF (bez markiranja teksta) ide kao prilog → OCR → Qdrant normativi. Otvorite/preuzmite prilog na /ai/normativi."></i>
             </div>
             <div class="card-body">
                 @if(empty($aiDocumentTypesReady))
@@ -151,13 +151,14 @@
                         za „Novi tip” pokrenite <code>php artisan migrate</code>.
                     </div>
                 @endif
-                <form method="POST" action="{{ route('ai.documents.store') }}" id="aiDocumentForm">
+                <form method="POST" action="{{ route('ai.documents.store') }}" id="aiDocumentForm"
+                      enctype="multipart/form-data">
                     @csrf
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Naslov</label>
-                            <input type="text" name="title" class="form-control" value="{{ old('title') }}" required
-                                   placeholder="npr. Zakon o planiranju i izgradnji — članovi o ugovorima">
+                            <input type="text" name="title" id="ai_title" class="form-control" value="{{ old('title') }}"
+                                   placeholder="npr. Zakon… ili ostavite prazno za PDF (uzima se ime fajla)">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Tip dokumenta</label>
@@ -199,15 +200,42 @@
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Tekst (copy-paste)</label>
-                            <textarea name="content" class="form-control" rows="10" required
-                                      placeholder="Nalepi tekst zakona, ugovora ili zapisnika…">{{ old('content') }}</textarea>
-                            <div class="form-text">Minimum ~20 karaktera. Sistem će tekst iseckati u chunkove i ubaciti u Qdrant.</div>
+                            <label class="form-label">PDF prilog (sken / knjiga normativa)</label>
+                            <input type="file" name="pdf" id="ai_pdf" class="form-control" accept="application/pdf,.pdf">
+                            <div class="form-text">
+                                Ako ne možete da kopirate tekst — dodajte PDF ovde. OCR radi u pozadini;
+                                prilog se otvara/preuzima na
+                                <a href="{{ route('ai.normativi.index') }}">AI → Normativi</a>.
+                                Max {{ (int) config('ai.normativi.max_upload_mb', 120) }} MB.
+                            </div>
+                        </div>
+                        <div class="col-md-4" id="ai_pdf_meta_wrap">
+                            <label class="form-label">Izdanje (opciono, za PDF)</label>
+                            <input type="text" name="edition" class="form-control" value="{{ old('edition') }}"
+                                   placeholder="npr. GN 2020">
+                        </div>
+                        <div class="col-md-4" id="ai_pdf_year_wrap">
+                            <label class="form-label">Godina (opciono)</label>
+                            <input type="number" name="publication_year" class="form-control"
+                                   value="{{ old('publication_year') }}" min="1800" max="{{ date('Y') + 1 }}">
+                        </div>
+                        <div class="col-md-4" id="ai_pdf_notes_wrap">
+                            <label class="form-label">Napomena (opciono)</label>
+                            <input type="text" name="notes" class="form-control" value="{{ old('notes') }}"
+                                   placeholder="npr. tom 1, sken">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Tekst (copy-paste) — nije potreban ako ima PDF</label>
+                            <textarea name="content" id="ai_content" class="form-control" rows="8"
+                                      placeholder="Nalepi tekst zakona, ugovora ili zapisnika… ili ostavi prazno i dodaj PDF prilog iznad">{{ old('content') }}</textarea>
+                            <div class="form-text" id="ai_content_hint">
+                                Minimum ~20 karaktera ako nema PDF. Sa PDF-om tekst nije obavezan.
+                            </div>
                         </div>
                         <div class="col-12 d-flex align-items-center gap-3 flex-wrap">
-                            <div class="form-check">
+                            <div class="form-check" id="ai_index_now_wrap">
                                 <input class="form-check-input" type="checkbox" value="1" name="index_now" id="ai_index_now" checked>
-                                <label class="form-check-label" for="ai_index_now">Indeksiraj odmah (sync)</label>
+                                <label class="form-check-label" for="ai_index_now">Indeksiraj odmah (sync) — samo za tekst</label>
                             </div>
                             <button type="submit" class="btn btn-primary">Sačuvaj i pošalji u AI bazu</button>
                         </div>
@@ -501,10 +529,18 @@
             var projectEl = document.getElementById('ai_project_id');
             var customWrap = document.getElementById('ai_custom_type_wrap');
             var customLabel = document.getElementById('ai_custom_type_label');
+            var titleEl = document.getElementById('ai_title');
+            var contentEl = document.getElementById('ai_content');
+            var pdfEl = document.getElementById('ai_pdf');
+            var indexNowWrap = document.getElementById('ai_index_now_wrap');
             if (!typeEl || !scopeEl) return;
 
             function selectedTypeOption() {
                 return typeEl.options[typeEl.selectedIndex];
+            }
+
+            function hasPdf() {
+                return !!(pdfEl && pdfEl.files && pdfEl.files.length > 0);
             }
 
             function syncForm() {
@@ -512,25 +548,37 @@
                 var isNew = typeEl.value === '__new__';
                 var requiresProject = opt && opt.getAttribute('data-requires-project') === '1';
                 var defaultScope = (opt && opt.getAttribute('data-default-scope')) || 'global';
+                var pdfMode = hasPdf();
 
                 if (customWrap) {
-                    customWrap.classList.toggle('d-none', !isNew);
+                    customWrap.classList.toggle('d-none', !isNew || pdfMode);
                 }
                 if (customLabel) {
-                    customLabel.required = isNew;
+                    customLabel.required = isNew && !pdfMode;
                 }
 
-                if (!isNew && requiresProject) {
+                if (titleEl) {
+                    titleEl.required = !pdfMode;
+                }
+                if (contentEl) {
+                    contentEl.required = !pdfMode;
+                    contentEl.disabled = pdfMode;
+                }
+                if (indexNowWrap) {
+                    indexNowWrap.style.display = pdfMode ? 'none' : '';
+                }
+
+                if (!isNew && requiresProject && !pdfMode) {
                     scopeEl.value = 'project';
                     scopeEl.disabled = true;
                 } else {
                     scopeEl.disabled = false;
-                    if (!isNew && scopeEl.dataset.userTouched !== '1') {
+                    if (!isNew && scopeEl.dataset.userTouched !== '1' && !pdfMode) {
                         scopeEl.value = defaultScope;
                     }
                 }
 
-                var isProject = scopeEl.value === 'project';
+                var isProject = scopeEl.value === 'project' && !pdfMode;
                 if (projectWrap) {
                     projectWrap.style.opacity = isProject ? '1' : '0.55';
                 }
@@ -550,6 +598,9 @@
                 scopeEl.dataset.userTouched = '1';
                 syncForm();
             });
+            if (pdfEl) {
+                pdfEl.addEventListener('change', syncForm);
+            }
             syncForm();
         })();
 
