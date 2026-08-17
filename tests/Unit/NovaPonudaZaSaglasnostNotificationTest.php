@@ -23,7 +23,7 @@ class NovaPonudaZaSaglasnostNotificationTest extends TestCase
 
         $this->assertSame('Nova ponuda — Anotiraj dokument', $payload['title']);
         $this->assertSame('Anotiraj dokument', $payload['action_label']);
-        $this->assertStringContainsString('/analiza-ponuda/17', $payload['url']);
+        $this->assertStringContainsString('/saglasnosti-na-ponude', $payload['url']);
         $this->assertStringContainsString('anotiraj_dokument=42', $payload['url']);
     }
 }

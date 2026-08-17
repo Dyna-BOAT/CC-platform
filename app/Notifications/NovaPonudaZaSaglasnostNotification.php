@@ -34,8 +34,7 @@ class NovaPonudaZaSaglasnostNotification extends Notification
 
     public function toDatabase(object $notifiable): array
     {
-        $url = route('analiza.ponuda', [
-            'tender' => $this->tenderId,
+        $url = route('saglasnosti.ponude.index', [
             'anotiraj_dokument' => $this->documentId,
         ]);
 

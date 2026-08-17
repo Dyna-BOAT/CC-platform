@@ -10,6 +10,7 @@ use App\Models\AnalizaFile;
 use App\Models\ListaPonuda;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
+use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
@@ -19,6 +20,52 @@ use Illuminate\Support\Facades\Schema;
 
 class AnalizaPonudaController extends Controller
 {
+    public function globalSaglasnosti(Request $request)
+    {
+        $query = PonudaDokument::query()
+            ->with([
+                'ponuda.project',
+                'ponuda.poslovniPartner',
+                'tender.project',
+                'poslovniPartner',
+                'uploader',
+                'odobrioUser',
+            ])
+            ->whereHas('ponuda');
+
+        if ($request->filled('project_id')) {
+            $projectId = (int) $request->input('project_id');
+            $query->where(function ($q) use ($projectId) {
+                $q->whereHas('ponuda', fn ($ponuda) => $ponuda->where('project_id', $projectId))
+                    ->orWhereHas('tender.project', fn ($project) => $project->whereKey($projectId));
+            });
+        }
+
+        if ($request->filled('tender_id')) {
+            $query->where('tender_id', (int) $request->input('tender_id'));
+        }
+
+        if ($request->filled('poslovni_partner_id')) {
+            $partnerId = (int) $request->input('poslovni_partner_id');
+            $query->where(function ($q) use ($partnerId) {
+                $q->where('poslovni_partner_id', $partnerId)
+                    ->orWhereHas('ponuda', fn ($ponuda) => $ponuda->where('poslovni_partner_id', $partnerId));
+            });
+        }
+
+        if ($request->integer('anotiraj_dokument') > 0) {
+            $query->orderByRaw('id = ? DESC', [$request->integer('anotiraj_dokument')]);
+        }
+        $query->orderByDesc('created_at');
+
+        return view('ponuda.saglasnosti-index', [
+            'documents' => $query->paginate(30)->withQueryString(),
+            'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
+            'tenders' => Tender::query()->orderByDesc('created_at')->get(['id', 'name']),
+            'partners' => PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->get(['id', 'naziv']),
+        ]);
+    }
+
     public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)
     {
         $podPozicija = PozicijaRadova::all();

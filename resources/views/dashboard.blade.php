@@ -93,6 +93,9 @@
                 $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
                 $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
             )))
+                <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-file-earmark-check"></i> Saglasnosti na ponude
+                </a><br />
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
                 </a><br />
