@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
+use App\Support\UpitPonudaAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +27,7 @@ class AnalizaPonudaController extends Controller
             ->with([
                 'ponuda.project',
                 'ponuda.poslovniPartner',
+                'ponuda.odustaliUser',
                 'tender.project',
                 'poslovniPartner',
                 'uploader',
@@ -63,7 +65,46 @@ class AnalizaPonudaController extends Controller
             'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
             'tenders' => Tender::query()->orderByDesc('created_at')->get(['id', 'name']),
             'partners' => PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->get(['id', 'naziv']),
+            'canMarkOdustali' => Auth::user()?->hasAnyRole([
+                ...UpitPonudaAccess::ADMIN_ROLES,
+                ...UpitPonudaAccess::REFERENT_ROLES,
+            ]) ?? false,
         ]);
+    }
+
+    public function updateOdustali(Request $request, ListaPonuda $ponuda)
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user?->hasAnyRole([
+                ...UpitPonudaAccess::ADMIN_ROLES,
+                ...UpitPonudaAccess::REFERENT_ROLES,
+            ]),
+            403,
+            'Samo referent može da evidentira odustajanje od ponude.'
+        );
+
+        $data = $request->validate([
+            'odustali' => ['required', 'boolean'],
+            'odustali_komentar' => ['nullable', 'required_if:odustali,1', 'string', 'max:255'],
+        ]);
+
+        $odustali = $request->boolean('odustali');
+        $ponuda->update([
+            'odustali' => $odustali,
+            'odustali_komentar' => $odustali
+                ? trim((string) ($data['odustali_komentar'] ?? ''))
+                : null,
+            'odustali_user_id' => $odustali ? $user->id : null,
+            'odustali_at' => $odustali ? now() : null,
+        ]);
+
+        return back()->with(
+            'success',
+            $odustali
+                ? 'Ponuda je označena kao „Odustali”.'
+                : 'Oznaka „Odustali” je uklonjena.'
+        );
     }
 
     public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)

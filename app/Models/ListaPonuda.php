@@ -36,6 +36,10 @@ class ListaPonuda extends Model
         'datum_slanja_ponude',
         'datum_ponude',
         'ponuda_odbijena',
+        'odustali',
+        'odustali_komentar',
+        'odustali_user_id',
+        'odustali_at',
         'vrednost_radova',
         'valuta_placanja',
         'materijal',
@@ -55,6 +59,8 @@ class ListaPonuda extends Model
         'radimaterijal' => 'boolean',
         'rad' => 'boolean',
         'revidovanje' => 'boolean',
+        'odustali' => 'boolean',
+        'odustali_at' => 'datetime',
         'revidovanje_comment_at' => 'datetime',
         'vrednost_radova' => 'decimal:2',
         'datum_ponude' => 'date',
@@ -67,6 +73,11 @@ class ListaPonuda extends Model
     public const EMAIL_STATUS_NIJE_POSLATO = 'nije_poslato';
     public const EMAIL_STATUS_DELIMICNO = 'delimicno';
     public const EMAIL_STATUS_BEZ_MAILA = 'bez_maila';
+
+    public function odustaliUser()
+    {
+        return $this->belongsTo(User::class, 'odustali_user_id');
+    }
 
     public function emailStatusLabel(): string
     {

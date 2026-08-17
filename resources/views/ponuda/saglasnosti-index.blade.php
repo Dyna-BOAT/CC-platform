@@ -17,6 +17,15 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="card shadow-sm mb-4">
         <div class="card-header fw-semibold">Pretraga ponuda</div>
@@ -116,7 +125,20 @@
                             </td>
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
                             <td>
-                                @if($document->approved)
+                                @if($document->ponuda?->odustali)
+                                    <span class="badge bg-dark">Odustali</span>
+                                    <div class="small text-muted mt-1">
+                                        {{ $document->ponuda->odustali_komentar }}
+                                    </div>
+                                    @if($document->ponuda->odustaliUser)
+                                        <div class="small text-muted">
+                                            Uneo/la {{ $document->ponuda->odustaliUser->name }}
+                                            @if($document->ponuda->odustali_at)
+                                                · {{ $document->ponuda->odustali_at->format('d.m.Y H:i') }}
+                                            @endif
+                                        </div>
+                                    @endif
+                                @elseif($document->approved)
                                     <span class="badge bg-success">Odobrena</span>
                                 @elseif($document->saglasnost_google_file_id)
                                     <span class="badge bg-info text-dark">Saglasnost dodata</span>
@@ -127,12 +149,24 @@
                                 @endif
                             </td>
                             <td class="text-end">
-                                <button type="button"
-                                        class="btn btn-sm btn-primary btn-anotiraj-dokument"
-                                        data-doc-id="{{ $document->id }}"
-                                        data-doc-filename="{{ $document->filename }}">
-                                    Anotiraj dokument
-                                </button>
+                                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary btn-anotiraj-dokument"
+                                            data-doc-id="{{ $document->id }}"
+                                            data-doc-filename="{{ $document->filename }}">
+                                        Anotiraj dokument
+                                    </button>
+                                    @if($canMarkOdustali)
+                                        <button type="button"
+                                                class="btn btn-sm {{ $document->ponuda?->odustali ? 'btn-outline-dark' : 'btn-outline-danger' }} btn-odustali"
+                                                data-ponuda-id="{{ $document->lista_ponuda_id }}"
+                                                data-partner="{{ $partner?->naziv ?? $document->poslovni_partner_name ?? 'Ponuda' }}"
+                                                data-odustali="{{ $document->ponuda?->odustali ? '1' : '0' }}"
+                                                data-komentar="{{ $document->ponuda?->odustali_komentar }}">
+                                            {{ $document->ponuda?->odustali ? 'Izmeni odustajanje' : 'Odustali' }}
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -153,5 +187,74 @@
     </div>
 </div>
 
+@if($canMarkOdustali)
+<div class="modal fade" id="odustaliModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" id="odustaliForm" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">Evidencija odustajanja</h5>
+                    <div class="small text-muted" id="odustaliPartner">—</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="odustali" value="0">
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="odustali" value="1"
+                           id="odustaliCheckbox">
+                    <label class="form-check-label fw-semibold" for="odustaliCheckbox">
+                        Ponudilac je odustao
+                    </label>
+                </div>
+                <label for="odustaliKomentar" class="form-label">Kratak komentar</label>
+                <textarea name="odustali_komentar" id="odustaliKomentar" class="form-control"
+                          rows="3" maxlength="255"
+                          placeholder="Npr. nema kapaciteta u traženom roku"></textarea>
+                <div class="form-text">Komentar je obavezan kada je ponuda označena kao „Odustali”.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Sačuvaj</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
 @include('ponuda.partials.anotacija-modal')
 @endsection
+
+@if($canMarkOdustali)
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modalElement = document.getElementById('odustaliModal');
+    var form = document.getElementById('odustaliForm');
+    var checkbox = document.getElementById('odustaliCheckbox');
+    var comment = document.getElementById('odustaliKomentar');
+    var partner = document.getElementById('odustaliPartner');
+    if (!modalElement || !form || !window.bootstrap) return;
+
+    var modal = new bootstrap.Modal(modalElement);
+    document.querySelectorAll('.btn-odustali').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            form.action = @json(url('/saglasnosti-na-ponude')) + '/' + ponudaId + '/odustali';
+            checkbox.checked = this.getAttribute('data-odustali') === '1';
+            comment.value = this.getAttribute('data-komentar') || '';
+            comment.required = checkbox.checked;
+            partner.textContent = this.getAttribute('data-partner') || 'Ponuda';
+            modal.show();
+        });
+    });
+
+    checkbox.addEventListener('change', function () {
+        comment.required = checkbox.checked;
+        if (!checkbox.checked) comment.value = '';
+    });
+});
+</script>
+@endpush
+@endif
