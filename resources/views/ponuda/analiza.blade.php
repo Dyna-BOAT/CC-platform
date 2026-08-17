@@ -289,6 +289,9 @@
                                                title="{{ $docIsInlinePreview ? 'Pregled u pregledaču' : 'Otvori na Drive-u' }}">
                                                 {{ $doc->filename }}
                                             </a>
+                                            @if($ponuda->ponuda_odbijena === 'da')
+                                            <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
+                                            @endif
                                             @if($doc->approved)
                                             <span class="badge bg-success">Odobrena</span>
                                             @if($doc->odobrioUser)
@@ -323,6 +326,9 @@
                                             @endif
                                             @if(!empty($doc->revizija_google_file_id))
                                             <a href="https://drive.google.com/open?id={{ $doc->revizija_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">Revizija</a>
+                                            @endif
+                                            @if(!empty($doc->odbijena_google_file_id))
+                                            <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">Odbijena</a>
                                             @endif
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"

@@ -649,8 +649,8 @@ class AnalizaPonudaController extends Controller
     public function copyDokumentZaIzmenuNaDrive(Request $request, $ponudaDokumentId)
     {
         $data = $request->validate([
-            'tip' => 'required|in:saglasnost,revizija',
-            'comment' => 'nullable|string|max:5000',
+            'tip' => 'required|in:saglasnost,revizija,odbijena',
+            'comment' => 'nullable|required_if:tip,odbijena|string|max:5000',
         ]);
 
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
@@ -680,9 +680,13 @@ class AnalizaPonudaController extends Controller
         }
 
         $tip = $data['tip'];
-        $folder = $tip === 'saglasnost' ? 'Saglasnosti' : 'Revizije';
+        $folder = match ($tip) {
+            'saglasnost' => 'Saglasnosti',
+            'revizija' => 'Revizije',
+            'odbijena' => 'Odbijene',
+        };
         $baseName = pathinfo($filename !== '' ? $filename : 'ponuda', PATHINFO_FILENAME);
-        $suffix = $tip === 'saglasnost' ? 'saglasnost' : 'revizija';
+        $suffix = $tip;
         $outName = $baseName.'_'.$suffix.'_'.now()->format('Ymd_His');
 
         try {
@@ -714,7 +718,7 @@ class AnalizaPonudaController extends Controller
                 'saglasnost_google_file_id' => $copied['file_id'],
                 'saglasnost_filename' => $copied['name'],
             ]);
-        } else {
+        } elseif ($tip === 'revizija') {
             $document->update([
                 'revizija_google_file_id' => $copied['file_id'],
                 'revizija_filename' => $copied['name'],
@@ -733,6 +737,18 @@ class AnalizaPonudaController extends Controller
                 }
                 $lista->save();
             }
+        } else {
+            $document->update([
+                'odbijena_google_file_id' => $copied['file_id'],
+                'odbijena_filename' => $copied['name'],
+                'approved' => false,
+                'odobrio_user_id' => null,
+                'odobreno_at' => null,
+            ]);
+            $lista->update([
+                'ponuda_odbijena' => 'da',
+                'razlog_odbijanja' => trim((string) $data['comment']),
+            ]);
         }
 
         return response()->json([
@@ -752,9 +768,9 @@ class AnalizaPonudaController extends Controller
     public function saveAnotacija(Request $request, $ponudaDokumentId)
     {
         $data = $request->validate([
-            'tip' => 'required|in:saglasnost,revizija',
+            'tip' => 'required|in:saglasnost,revizija,odbijena',
             'annotated_file' => 'required|file|max:102400',
-            'comment' => 'nullable|string|max:5000',
+            'comment' => 'nullable|required_if:tip,odbijena|string|max:5000',
             'page' => 'nullable|integer|min:0',
             'page_count' => 'nullable|integer|min:1',
         ]);
@@ -766,11 +782,15 @@ class AnalizaPonudaController extends Controller
         }
 
         $tip = $data['tip'];
-        $folder = $tip === 'saglasnost' ? 'Saglasnosti' : 'Revizije';
+        $folder = match ($tip) {
+            'saglasnost' => 'Saglasnosti',
+            'revizija' => 'Revizije',
+            'odbijena' => 'Odbijene',
+        };
         $page = (int) ($data['page'] ?? 1);
         $pageCount = (int) ($data['page_count'] ?? 1);
         $baseName = pathinfo((string) ($document->filename ?: 'ponuda'), PATHINFO_FILENAME);
-        $suffix = $tip === 'saglasnost' ? 'saglasnost' : 'revizija';
+        $suffix = $tip;
 
         $uploadedFile = $request->file('annotated_file');
         $ext = strtolower((string) $uploadedFile->getClientOriginalExtension());
@@ -807,7 +827,7 @@ class AnalizaPonudaController extends Controller
                 'saglasnost_google_file_id' => $uploaded['file_id'],
                 'saglasnost_filename' => $uploaded['name'],
             ]);
-        } else {
+        } elseif ($tip === 'revizija') {
             $document->update([
                 'revizija_google_file_id' => $uploaded['file_id'],
                 'revizija_filename' => $uploaded['name'],
@@ -826,6 +846,18 @@ class AnalizaPonudaController extends Controller
                 }
                 $lista->save();
             }
+        } else {
+            $document->update([
+                'odbijena_google_file_id' => $uploaded['file_id'],
+                'odbijena_filename' => $uploaded['name'],
+                'approved' => false,
+                'odobrio_user_id' => null,
+                'odobreno_at' => null,
+            ]);
+            $lista->update([
+                'ponuda_odbijena' => 'da',
+                'razlog_odbijanja' => trim((string) $data['comment']),
+            ]);
         }
 
         return response()->json([

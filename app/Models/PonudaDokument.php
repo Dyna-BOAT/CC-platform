@@ -23,6 +23,8 @@ class PonudaDokument extends Model
         'saglasnost_filename',
         'revizija_google_file_id',
         'revizija_filename',
+        'odbijena_google_file_id',
+        'odbijena_filename',
         'approved',
         'odobrio_user_id',
         'odobreno_at',

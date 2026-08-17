@@ -155,6 +155,11 @@
                                             @endif
                                         </div>
                                     @endif
+                                @elseif($document->ponuda?->ponuda_odbijena === 'da')
+                                    <span class="badge bg-danger mt-2">Odbijena</span>
+                                    @if($document->ponuda?->razlog_odbijanja)
+                                        <div class="small text-muted mt-1">{{ $document->ponuda->razlog_odbijanja }}</div>
+                                    @endif
                                 @elseif($document->approved)
                                     <span class="badge bg-success">Odobrena</span>
                                 @elseif($document->saglasnost_google_file_id)

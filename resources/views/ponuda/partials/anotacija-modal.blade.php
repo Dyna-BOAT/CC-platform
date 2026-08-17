@@ -176,15 +176,16 @@
             <div class="modal-body">
                 <p class="small mb-2">
                     Excel/CSV/tekst se kopira na Drive kao <strong>Google Sheet</strong> (Word kao Docs)
-                    da možeš da menjaš online. Link se čuva kao saglasnost ili revizija.
+                    da možeš da menjaš online. Link se čuva kao saglasnost, revizija ili odbijena ponuda.
                 </p>
-                <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (za reviziju, opciono)</label>
+                <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (obavezan za odbijenu ponudu)</label>
                 <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
                 <div id="anotDriveCopyStatus" class="small text-muted"></div>
                 <a id="anotDriveCopyOpenLink" class="btn btn-sm btn-outline-primary mt-2 d-none" href="#" target="_blank" rel="noopener">Otvori za izmenu</a>
             </div>
             <div class="modal-footer d-flex flex-column flex-sm-row gap-2">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-danger" id="anotDriveCopyOdbijenaBtn">Kopiraj kao odbijenu</button>
                 <button type="button" class="btn btn-warning" id="anotDriveCopyRevizijaBtn">Kopiraj kao reviziju</button>
                 <button type="button" class="btn btn-success" id="anotDriveCopySaglasnostBtn">Kopiraj kao saglasnost</button>
             </div>
@@ -235,13 +236,14 @@
                 </div>
 
                 <div class="anot-comment-wrap">
-                    <label class="form-label small mb-1" for="anotComment">Komentar (za reviziju, opciono)</label>
+                    <label class="form-label small mb-1" for="anotComment">Komentar (obavezan za odbijenu ponudu)</label>
                     <textarea id="anotComment" class="form-control" rows="2" placeholder="Npr. količine nisu usklađene sa predmerom…"></textarea>
                 </div>
             </div>
 
             <div class="modal-footer anot-footer d-flex flex-column flex-sm-row">
                 <button type="button" class="btn btn-outline-secondary anot-action-btn order-3 order-sm-1" data-bs-dismiss="modal">Zatvori</button>
+                <button type="button" class="btn btn-danger anot-action-btn order-2" id="anotSaveOdbijenaBtn">Sačuvaj kao odbijenu</button>
                 <button type="button" class="btn btn-warning anot-action-btn order-2" id="anotSaveRevizijaBtn">Sačuvaj za reviziju</button>
                 <button type="button" class="btn btn-success anot-action-btn order-1 order-sm-3" id="anotSaveSaglasnostBtn">Sačuvaj kao saglasnost</button>
             </div>
@@ -871,8 +873,18 @@
     }
 
     function saveAnnotation(tip) {
+        var commentValue = (document.getElementById('anotComment') || {}).value || '';
+        if (tip === 'odbijena' && !commentValue.trim()) {
+            status('Unesite razlog odbijanja.', true);
+            return;
+        }
+
         status('Čuvanje…');
-        var btns = [document.getElementById('anotSaveSaglasnostBtn'), document.getElementById('anotSaveRevizijaBtn')];
+        var btns = [
+            document.getElementById('anotSaveSaglasnostBtn'),
+            document.getElementById('anotSaveRevizijaBtn'),
+            document.getElementById('anotSaveOdbijenaBtn')
+        ];
         btns.forEach(function (b) { if (b) b.disabled = true; });
 
         var prep = state.pdfDoc
@@ -888,7 +900,7 @@
             fd.append('tip', tip);
             fd.append('page', String(file.page || 1));
             fd.append('page_count', String(state.pageCount || 1));
-            fd.append('comment', (document.getElementById('anotComment') || {}).value || '');
+            fd.append('comment', commentValue);
             fd.append('annotated_file', file.blob, file.filename);
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
 
@@ -927,9 +939,15 @@
 
     function saveDriveCopyAnnotation(tip) {
         if (!state.docId) return;
+        var commentValue = (document.getElementById('anotDriveCopyComment') || {}).value || '';
+        if (tip === 'odbijena' && !commentValue.trim()) {
+            driveCopyStatus('Unesite razlog odbijanja.', true);
+            return;
+        }
         var btns = [
             document.getElementById('anotDriveCopySaglasnostBtn'),
-            document.getElementById('anotDriveCopyRevizijaBtn')
+            document.getElementById('anotDriveCopyRevizijaBtn'),
+            document.getElementById('anotDriveCopyOdbijenaBtn')
         ];
         var openLink = document.getElementById('anotDriveCopyOpenLink');
         if (openLink) {
@@ -941,7 +959,7 @@
 
         var fd = new FormData();
         fd.append('tip', tip);
-        fd.append('comment', (document.getElementById('anotDriveCopyComment') || {}).value || '');
+        fd.append('comment', commentValue);
         fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
 
         var url = @json(url('/analiza-ponuda/anotacija')) + '/' + state.docId + '/drive-copy';
@@ -1069,8 +1087,10 @@
         });
         document.getElementById('anotSaveSaglasnostBtn')?.addEventListener('click', function () { saveAnnotation('saglasnost'); });
         document.getElementById('anotSaveRevizijaBtn')?.addEventListener('click', function () { saveAnnotation('revizija'); });
+        document.getElementById('anotSaveOdbijenaBtn')?.addEventListener('click', function () { saveAnnotation('odbijena'); });
         document.getElementById('anotDriveCopySaglasnostBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('saglasnost'); });
         document.getElementById('anotDriveCopyRevizijaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('revizija'); });
+        document.getElementById('anotDriveCopyOdbijenaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('odbijena'); });
 
         document.querySelectorAll('.btn-anotiraj-dokument').forEach(function (btn) {
             btn.addEventListener('click', function () {
