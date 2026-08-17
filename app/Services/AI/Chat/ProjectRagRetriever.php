@@ -40,6 +40,13 @@ class ProjectRagRetriever
         $merged = [];
         foreach ($definitions as $def) {
             $key = $def['key'];
+
+            // Normativi su globalna zbirka. Za ovaj intent ne obilazi ostale
+            // kolekcije jer to usporava kratka stručna pitanja.
+            if ($intent === 'normativi' && $key !== 'normativi') {
+                continue;
+            }
+
             $isPreferred = $preferredKeys === [] || in_array($key, $preferredKeys, true);
             $quota = $isPreferred ? max(5, $limit) : 2;
 
@@ -155,7 +162,7 @@ class ProjectRagRetriever
      */
     private function buildSearchFilter(int $projectId, string $collectionKey): ?array
     {
-        if (in_array($collectionKey, ['legal', 'web'], true)) {
+        if (in_array($collectionKey, ['legal', 'web', 'normativi'], true)) {
             return null;
         }
 
@@ -305,6 +312,10 @@ class ProjectRagRetriever
             }
         }
 
+        if (preg_match('/\bnormativ\w*|\bnormama?\b|standard\w*\s+rada|utro[sš]ak\s+(materijala|rada)|gra[dđ]evinsk\w*\s+norm/u', $q)) {
+            return 'normativi';
+        }
+
         if (preg_match('/uslov(i|e)?\s+pla[cć]anj|avans|rok\s+pla[cć]anj|valuta\s+pla[cć]anj|ugovor(a|u|om)?\s+(investitor|podizvo)/u', $q)
             || (str_contains($q, 'ugovor') && preg_match('/pla[cć]anj|uslov|klauzul|obavez|rok/u', $q))
             || str_contains($q, 'sumiraj uslove')) {
@@ -428,6 +439,7 @@ class ProjectRagRetriever
             'legal' => $query."\nZakon o planiranju i izgradnji. Ugovorne obaveze. Rokovi. Investitor. Podizvođač. Izvođač radova.",
             'tender' => $query."\nVrsta projekta. Način tenderisanja. Način obračuna.",
             'risk' => $query."\nRizik kašnjenje reklamacija ugovor dinamika finansijski organizacioni.",
+            'normativi' => $query."\nGrađevinski normativi i standardi rada. Norme rada, materijala, mehanizacije i opis izvođenja.",
             'weather' => $query."\nVremenska prognoza kiša padavine temperatura vetar oblačnost.",
             default => $query,
         };
@@ -447,6 +459,7 @@ class ProjectRagRetriever
             'nabavka' => ['documents'],
             'comm_mail' => ['meetings'],
             'risk' => ['risks', 'documents', 'contracts', 'legal', 'meetings'],
+            'normativi' => ['normativi'],
             'weather' => ['web'],
             default => [],
         };

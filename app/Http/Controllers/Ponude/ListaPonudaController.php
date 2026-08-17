@@ -294,7 +294,7 @@ class ListaPonudaController extends Controller
                     ?? $ponuda->poslovniPartner?->naziv,
                 'poslovni_partner_id' => $request->poslovni_partner_id
                     ?? $ponuda->poslovni_partner_id,
-                'tender_id' => $request->tender_id,
+                'tender_id' => $request->tender_id ?? $ponuda->tender_id,
             ]);
         }
 

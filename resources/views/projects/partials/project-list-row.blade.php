@@ -123,8 +123,8 @@
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
-                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriranje ponuda</small>
+                    <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Saglasnosti na ponude</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [

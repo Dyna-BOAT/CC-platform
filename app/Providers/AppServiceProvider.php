@@ -11,8 +11,10 @@ use App\Models\ProjectCommAttachment;
 use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectMesecnoPracenje;
 use App\Models\ProjectWeeklyReport;
+use App\Models\PonudaDokument;
 use App\Models\UgovorInvestitor;
 use App\Models\UgovorPodizvodjac;
+use App\Observers\PonudaDokumentObserver;
 use App\Observers\ProjectObserver;
 use App\Observers\ProjectAssistantCacheObserver;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
@@ -95,6 +97,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Project::observe(ProjectObserver::class);
+        PonudaDokument::observe(PonudaDokumentObserver::class);
 
         Event::listen(WorkerStopping::class, function (WorkerStopping $event): void {
             if (! app()->runningInConsole()) {

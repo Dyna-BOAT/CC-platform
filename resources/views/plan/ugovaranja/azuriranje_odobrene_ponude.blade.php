@@ -264,7 +264,7 @@
                     <select id="editPairingDocSelect" class="form-select" required>
                         <option value="">— Izaberite dokument —</option>
                         @if($odobrenePonudeSaSaglasnoscu->count())
-                            <optgroup label="Analiza ponuda (sa saglasnošću)">
+                            <optgroup label="Saglasnosti na ponude">
                                 @foreach($odobrenePonudeSaSaglasnoscu as $doc)
                                     @php
                                         $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';

@@ -144,7 +144,7 @@
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item active" aria-current="page">
                         <h5 class="mb-0">
-                            Ažuriranje ponuda - Tender: {{ $tender->name ?? $tender->naziv ?? 'Tender ' . $tender->id }}
+                            Saglasnosti na ponude — Tender: {{ $tender->name ?? $tender->naziv ?? 'Tender ' . $tender->id }}
                             @if($linkedProject)
                                 <span class="text-muted">·</span>
                                 Projekat: <strong>{{ $linkedProject->name }}</strong>

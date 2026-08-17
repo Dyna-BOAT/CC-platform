@@ -15,7 +15,7 @@
             <small>Nazad na tendere</small>
         </a>
         <a class="btn btn-sm btn-outline-dark" href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
-            <small>Ažuriraj statuse ponuda</small>
+            <small>Saglasnosti na ponude</small>
         </a>
         @if($tender->projects?->first()?->planStavke?->isNotEmpty())
         <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">

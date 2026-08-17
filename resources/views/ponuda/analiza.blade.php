@@ -60,7 +60,7 @@
                 @else
                 &#10071; Nema kategorije
                 @endif
-                &mdash; Analiza i odobrenje Ponude
+                &mdash; Saglasnosti na ponude
             </strong>
         </div>
 
@@ -302,7 +302,7 @@
                                                     data-doc-id="{{ $doc->id }}"
                                                     data-doc-filename="{{ $doc->filename }}"
                                                     title="PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)">
-                                                Anotiraj
+                                                Anotiraj dokument
                                             </button>
                                         </div>
                                     </li>

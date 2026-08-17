@@ -33,7 +33,8 @@ class ProjectAssistantChatService
             return $this->teamRoles->answer($project, $question);
         }
 
-        $hits = $this->retriever->retrieve($project, $question, 8);
+        $isNormativi = $intent === 'normativi';
+        $hits = $this->retriever->retrieve($project, $question, $isNormativi ? 4 : 8);
         $context = $this->retriever->buildContext($hits);
 
         $intentHint = match ($intent) {
@@ -47,6 +48,9 @@ class ProjectAssistantChatService
                 ."NE mešaj plan ugovaranja, listu kooperanata, status stavki dinamike ni „ima_ugovor_podizvodjaca“ sa uslovima plaćanja.\n"
                 ."Ako u kontekstu nema eksplicitnog teksta „Uslovi plaćanja: …“, reci jasno da uslovi plaćanja nisu indeksirani za ugovore ovog projekta (polje je prazno ili ugovor nije u indeksu).",
             'tender' => 'Intent: TENDER — koristi zapise iz scp_tenders (vrsta projekta, način tenderisanja, način obračuna).',
+            'normativi' => "Intent: GRAĐEVINSKI NORMATIVI.\n"
+                ."Koristi SAMO globalnu kolekciju scp_normativi.\n"
+                ."Navedi konkretne pronađene radove/norme i izvor. Ako nema pogodaka, reci da odgovarajući normativ nije pronađen.",
             default => 'Ako kontekst nije dovoljan, reci šta nedostaje — ne izmišljaj.',
         };
 
@@ -60,10 +64,15 @@ SYS;
 
         $user = "Kontekst iz indeksa projekta:\n\n{$context}\n\n---\n\nPitanje korisnika:\n{$question}";
 
-        $answer = $this->ollama->chat([
-            ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => $user],
-        ]);
+        $answer = $this->ollama->chat(
+            [
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $user],
+            ],
+            options: $isNormativi
+                ? ['num_predict' => 512, 'max_context_chars' => 8000]
+                : []
+        );
 
         $sources = array_map(fn ($hit) => $hit->toArray(), $hits);
 

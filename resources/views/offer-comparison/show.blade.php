@@ -36,7 +36,7 @@
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
                class="btn btn-outline-secondary btn-sm">← Lista</a>
             @if($comparison->tender_id)
-                <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Analiza ponuda</a>
+                <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Saglasnosti na ponude</a>
             @endif
             <form method="POST" action="{{ route('offer-comparison.rerun', $comparison) }}">
                 @csrf

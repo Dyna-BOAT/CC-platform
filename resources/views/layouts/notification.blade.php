@@ -39,6 +39,11 @@
                                     <p class="mb-0 text-muted small">
                                         {{ $notification->data['message'] ?? ($notification->data['opis'] ?? '') }}
                                     </p>
+                                    @if(!empty($notification->data['action_label']))
+                                    <span class="btn btn-sm btn-outline-primary mt-2">
+                                        {{ $notification->data['action_label'] }}
+                                    </span>
+                                    @endif
                                     @if(!empty($notification->data['iz_importa']))
                                     <span class="badge bg-primary" title="Verzija kreirana iz Excel importa"><i class="bi bi-file-earmark-excel"></i> Import</span>
                                     @else

@@ -44,6 +44,11 @@
                     <p class="mb-2 text-muted">
                         {{ $notification->data['message'] ?? ($notification->data['opis'] ?? '') }}
                     </p>
+                    @if(!empty($notification->data['action_label']))
+                    <span class="btn btn-sm btn-outline-primary mb-2">
+                        {{ $notification->data['action_label'] }}
+                    </span>
+                    @endif
                     
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                     <div class="mt-2 p-3 bg-light rounded">

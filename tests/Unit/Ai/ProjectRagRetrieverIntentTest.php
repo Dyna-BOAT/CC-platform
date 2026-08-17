@@ -34,4 +34,18 @@ class ProjectRagRetrieverIntentTest extends TestCase
             $retriever->detectIntent('Šta kaže zakon o planiranju i izgradnji o ugovornim obavezama?')
         );
     }
+
+    public function test_normativi_question_uses_normativi_intent(): void
+    {
+        $retriever = app(ProjectRagRetriever::class);
+
+        $this->assertSame(
+            'normativi',
+            $retriever->detectIntent('Šta ima od normativa za ravan krov?')
+        );
+        $this->assertSame(
+            'normativi',
+            $retriever->detectIntent('Pronađi građevinske norme rada za zidanje')
+        );
+    }
 }

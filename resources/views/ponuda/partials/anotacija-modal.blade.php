@@ -1077,6 +1077,23 @@
                 openAnotacijaModal(this.getAttribute('data-doc-id'), this.getAttribute('data-doc-filename') || '');
             });
         });
+
+        // Link iz obaveštenja otvara tačno dokument koji čeka anotaciju.
+        var requestedDocumentId = new URLSearchParams(window.location.search).get('anotiraj_dokument');
+        if (requestedDocumentId) {
+            var requestedButton = Array.from(document.querySelectorAll('.btn-anotiraj-dokument'))
+                .find(function (btn) {
+                    return btn.getAttribute('data-doc-id') === requestedDocumentId;
+                });
+
+            if (requestedButton) {
+                requestedButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                openAnotacijaModal(
+                    requestedButton.getAttribute('data-doc-id'),
+                    requestedButton.getAttribute('data-doc-filename') || ''
+                );
+            }
+        }
     });
 })();
 </script>

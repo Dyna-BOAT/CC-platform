@@ -17,7 +17,7 @@
     @if($project->tender_id)
         <div class="d-flex flex-wrap gap-2 mb-4">
             <a href="{{ route('lista-upita-ponuda', $project->tender_id) }}" class="btn btn-sm btn-outline-dark">Lista upita i ponuda</a>
-            <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-sm btn-outline-dark">Analiza ponuda</a>
+            <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-sm btn-outline-dark">Saglasnosti na ponude</a>
         </div>
     @endif
 

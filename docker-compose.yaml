@@ -112,7 +112,7 @@ services:
         php artisan migrate --force --no-interaction 2>&1 | tail -20 || true
         while true; do
           echo "[queue] starting worker $$(date -Iseconds)"
-          php artisan queue:work database --sleep=3 --tries=3 --timeout=360 --memory=512 --force -vvv
+          php artisan queue:work database --sleep=3 --tries=3 --timeout=1800 --memory=512 --force -vvv
           code=$$?
           echo "[queue] worker exited code=$$code — retry in 3s"
           sleep 3
