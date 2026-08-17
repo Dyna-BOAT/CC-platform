@@ -291,13 +291,39 @@
                         </select>
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label">Broj sastanka</label>
+                        <input type="text" name="meeting_number" class="form-control"
+                               value="{{ old('meeting_number', $zapisnik->meeting_number) }}"
+                               placeholder="npr. 003/26">
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label">Datum sastanka</label>
                         <input type="date" name="meeting_date" class="form-control"
                                value="{{ old('meeting_date', optional($zapisnik->meeting_date)->format('Y-m-d')) }}">
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label">Datum izrade zapisnika</label>
+                        <input type="date" name="record_date" class="form-control"
+                               value="{{ old('record_date', optional($zapisnik->record_date)->format('Y-m-d')) }}">
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label">Mesto</label>
                         <input type="text" name="location" class="form-control" value="{{ old('location', $zapisnik->location) }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Mesto čuvanja / fajl</label>
+                        <input type="text" name="storage_location" class="form-control"
+                               value="{{ old('storage_location', $zapisnik->storage_location ?: 'Server') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Vreme početka</label>
+                        <input type="time" name="start_time" class="form-control"
+                               value="{{ old('start_time', $zapisnik->start_time ? substr($zapisnik->start_time, 0, 5) : '') }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Vreme završetka</label>
+                        <input type="time" name="end_time" class="form-control"
+                               value="{{ old('end_time', $zapisnik->end_time ? substr($zapisnik->end_time, 0, 5) : '') }}">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Izlazni format</label>
@@ -309,6 +335,10 @@
                     <div class="col-12">
                         <label class="form-label">Učesnici</label>
                         <textarea name="participants" class="form-control" rows="2">{{ old('participants', $zapisnik->participants) }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Odsutni</label>
+                        <textarea name="absent_participants" class="form-control" rows="2">{{ old('absent_participants', $zapisnik->absent_participants) }}</textarea>
                     </div>
                     <div class="col-12">
                         <label class="form-label">Dnevni red / agenda</label>
@@ -329,6 +359,16 @@
                     <div class="col-md-6">
                         <label class="form-label">Aktivnosti / zadaci</label>
                         <textarea name="action_items" class="form-control" rows="5">{{ old('action_items', $zapisnik->action_items) }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Zapisnik vodio i izradio</label>
+                        <input type="text" name="prepared_by" class="form-control"
+                               value="{{ old('prepared_by', $zapisnik->prepared_by ?: $zapisnik->user?->name) }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Zapisnik dostavljen</label>
+                        <input type="text" name="distribution_list" class="form-control"
+                               value="{{ old('distribution_list', $zapisnik->distribution_list ?: 'Učesnicima sastanka, Uprava kompanije') }}">
                     </div>
                 </div>
                 <button type="submit" class="btn btn-dark mt-3">Sačuvaj format</button>

@@ -111,16 +111,24 @@ class MeetingZapisnik extends Model
         'project_id',
         'user_id',
         'title',
+        'meeting_number',
         'meeting_type',
         'grupa_radova_id',
         'meeting_date',
+        'record_date',
         'location',
+        'storage_location',
+        'start_time',
+        'end_time',
         'participants',
+        'absent_participants',
         'transcript',
         'transcript_raw',
         'agenda',
         'conclusions',
         'action_items',
+        'prepared_by',
+        'distribution_list',
         'whisper_job_id',
         'whisper_status',
         'ai_status',
@@ -134,6 +142,7 @@ class MeetingZapisnik extends Model
 
     protected $casts = [
         'meeting_date' => 'date',
+        'record_date' => 'date',
         'attachments' => 'array',
     ];
 

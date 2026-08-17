@@ -82,9 +82,16 @@ class MeetingZapisnikController extends Controller
             'meeting_type' => $meetingType,
             'grupa_radova_id' => $grupa?->id,
             'meeting_date' => now()->toDateString(),
+            'record_date' => now()->toDateString(),
+            'storage_location' => 'Server',
+            'prepared_by' => $request->user()->name,
+            'distribution_list' => 'Učesnicima sastanka, Uprava kompanije',
             'export_format' => 'docx',
             'status' => 'draft',
             'attachments' => [],
+        ]);
+        $zapisnik->update([
+            'meeting_number' => sprintf('%03d/%s', $zapisnik->id, now()->format('y')),
         ]);
 
         return redirect()->route('meeting.zapisnik.show', $zapisnik);
@@ -237,15 +244,23 @@ class MeetingZapisnikController extends Controller
         $data = $request->validate([
             'project_id' => 'nullable|exists:projects,id',
             'title' => 'nullable|string|max:255',
+            'meeting_number' => 'nullable|string|max:50',
             'meeting_type' => 'required|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
             'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'meeting_date' => 'nullable|date',
+            'record_date' => 'nullable|date',
             'location' => 'nullable|string|max:255',
+            'storage_location' => 'nullable|string|max:255',
+            'start_time' => 'nullable|date_format:H:i',
+            'end_time' => 'nullable|date_format:H:i',
             'participants' => 'nullable|string|max:5000',
+            'absent_participants' => 'nullable|string|max:5000',
             'agenda' => 'nullable|string|max:20000',
             'transcript' => 'nullable|string|max:500000',
             'conclusions' => 'nullable|string|max:50000',
             'action_items' => 'nullable|string|max:50000',
+            'prepared_by' => 'nullable|string|max:255',
+            'distribution_list' => 'nullable|string|max:5000',
             'export_format' => 'required|in:docx,pdf',
         ]);
 
