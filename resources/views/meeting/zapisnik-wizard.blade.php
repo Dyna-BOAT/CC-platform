@@ -115,8 +115,16 @@
                     <span class="small text-muted" id="rec-status">Spremano — snimak se ne čuva online.</span>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-danger" id="rec-start-btn">● Snimaj</button>
+                    <button type="button" class="btn btn-danger" id="rec-start-btn">● Snimaj mikrofon</button>
+                    <button type="button" class="btn btn-primary" id="rec-tab-start-btn">
+                        ● Snimaj mikrofon + drugi tab
+                    </button>
                     <button type="button" class="btn btn-outline-dark" id="rec-stop-btn" disabled>■ Zaustavi i preuzmi</button>
+                </div>
+                <div class="alert alert-info small mt-2 mb-0 py-2">
+                    Za Teams/Meet/Zoom u browseru izaberite „Snimaj mikrofon + drugi tab“, zatim u Chrome prozoru
+                    izaberite odgovarajući <strong>Chrome Tab</strong> i uključite <strong>Share tab audio</strong>.
+                    Preporučene su slušalice da se izbegne eho.
                 </div>
                 <div class="alert alert-warning small mt-2 mb-0 py-2">
                     <strong>Važno:</strong> snimak se <strong>ne čuva online</strong> (ni na serveru ni na Drive-u).
@@ -433,6 +441,7 @@
 
 (function () {
     const startBtn = document.getElementById('rec-start-btn');
+    const tabStartBtn = document.getElementById('rec-tab-start-btn');
     const stopBtn = document.getElementById('rec-stop-btn');
     const timerEl = document.getElementById('rec-timer');
     const statusEl = document.getElementById('rec-status');
@@ -445,6 +454,8 @@
     let tickTimer = null;
     let startedAt = 0;
     let mimeType = '';
+    let sourceStreams = [];
+    let audioContext = null;
 
     function pickMime() {
         const candidates = [
@@ -489,7 +500,39 @@
         setTimeout(() => URL.revokeObjectURL(url), 2000);
     }
 
-    async function startRec() {
+    function stopSourceStreams() {
+        sourceStreams.forEach(stream => stream.getTracks().forEach(track => track.stop()));
+        sourceStreams = [];
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+        }
+        if (audioContext) {
+            audioContext.close().catch(() => {});
+            audioContext = null;
+        }
+    }
+
+    async function buildMixedStream(streams) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+            throw new Error('Browser ne podržava mešanje zvuka mikrofona i taba.');
+        }
+        audioContext = new AudioCtx();
+        await audioContext.resume();
+        const destination = audioContext.createMediaStreamDestination();
+
+        streams.forEach(stream => {
+            const audioTracks = stream.getAudioTracks();
+            if (!audioTracks.length) return;
+            const audioOnlyStream = new MediaStream(audioTracks);
+            audioContext.createMediaStreamSource(audioOnlyStream).connect(destination);
+        });
+
+        return destination.stream;
+    }
+
+    async function startRec(includeTabAudio) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             setStatus('Browser ne podržava snimanje mikrofona.');
             return;
@@ -498,10 +541,53 @@
             setStatus('MediaRecorder nije dostupan u ovom browseru.');
             return;
         }
+
+        startBtn.disabled = true;
+        if (tabStartBtn) tabStartBtn.disabled = true;
+
         try {
-            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            if (includeTabAudio) {
+                if (!navigator.mediaDevices.getDisplayMedia) {
+                    throw new Error('Browser ne podržava deljenje zvuka taba. Koristite Chrome ili Edge.');
+                }
+
+                setStatus('Izaberite Chrome Tab i uključite „Share tab audio“…');
+                const tabStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: true,
+                    audio: true,
+                    preferCurrentTab: false,
+                    selfBrowserSurface: 'exclude',
+                    surfaceSwitching: 'include',
+                    systemAudio: 'include',
+                });
+                sourceStreams.push(tabStream);
+
+                if (!tabStream.getAudioTracks().length) {
+                    throw new Error('Zvuk taba nije podeljen. Ponovite i uključite „Share tab audio“.');
+                }
+
+                const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                sourceStreams.push(micStream);
+                mediaStream = await buildMixedStream([tabStream, micStream]);
+
+                const displayTrack = tabStream.getVideoTracks()[0];
+                if (displayTrack) {
+                    displayTrack.addEventListener('ended', function () {
+                        if (recorder && recorder.state !== 'inactive') stopRec();
+                    });
+                }
+            } else {
+                const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                sourceStreams.push(micStream);
+                mediaStream = micStream;
+            }
         } catch (e) {
-            setStatus('Nema dozvole za mikrofon (ili mikrofon nije dostupan).');
+            stopSourceStreams();
+            startBtn.disabled = false;
+            if (tabStartBtn) tabStartBtn.disabled = false;
+            setStatus(e && e.message
+                ? e.message
+                : 'Nema dozvole za mikrofon/tab ili audio izvor nije dostupan.');
             return;
         }
 
@@ -513,8 +599,9 @@
                 : new MediaRecorder(mediaStream);
         } catch (e) {
             setStatus('Ne mogu da pokrenem snimanje.');
-            mediaStream.getTracks().forEach(t => t.stop());
-            mediaStream = null;
+            stopSourceStreams();
+            startBtn.disabled = false;
+            if (tabStartBtn) tabStartBtn.disabled = false;
             return;
         }
 
@@ -525,10 +612,7 @@
             const type = mimeType || (chunks[0] && chunks[0].type) || 'audio/webm';
             const blob = new Blob(chunks, { type: type });
             chunks = [];
-            if (mediaStream) {
-                mediaStream.getTracks().forEach(t => t.stop());
-                mediaStream = null;
-            }
+            stopSourceStreams();
             if (blob.size < 1) {
                 setStatus('Snimak je prazan — pokušaj ponovo.');
                 return;
@@ -540,8 +624,11 @@
         recorder.start(1000);
         startedAt = Date.now();
         startBtn.disabled = true;
+        if (tabStartBtn) tabStartBtn.disabled = true;
         stopBtn.disabled = false;
-        setStatus('Snimanje u toku…');
+        setStatus(includeTabAudio
+            ? 'Snimanje mikrofona i zvuka izabranog taba u toku…'
+            : 'Snimanje mikrofona u toku…');
         if (tickTimer) clearInterval(tickTimer);
         tickTimer = setInterval(() => {
             const sec = Math.floor((Date.now() - startedAt) / 1000);
@@ -555,6 +642,7 @@
             tickTimer = null;
         }
         startBtn.disabled = false;
+        if (tabStartBtn) tabStartBtn.disabled = false;
         stopBtn.disabled = true;
         if (recorder && recorder.state !== 'inactive') {
             setStatus('Pripremam preuzimanje…');
@@ -563,7 +651,8 @@
         recorder = null;
     }
 
-    startBtn.addEventListener('click', startRec);
+    startBtn.addEventListener('click', function () { startRec(false); });
+    tabStartBtn?.addEventListener('click', function () { startRec(true); });
     stopBtn.addEventListener('click', stopRec);
 })();
 
