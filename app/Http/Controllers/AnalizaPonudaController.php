@@ -109,6 +109,11 @@ class AnalizaPonudaController extends Controller
 
     public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)
     {
+        $tender = $tenderId instanceof Tender
+            ? $tenderId
+            : Tender::findOrFail($tenderId);
+        $tenderId = (int) $tender->id;
+
         $podPozicija = PozicijaRadova::all();
         // dd($podPozicija);
         $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
@@ -137,7 +142,6 @@ class AnalizaPonudaController extends Controller
         }
 
         $ponude = $query->paginate(10);
-        $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');

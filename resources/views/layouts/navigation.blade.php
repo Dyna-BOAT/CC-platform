@@ -135,16 +135,27 @@
 
     @if(request()->routeIs('analiza.ponuda'))
         @php
-            $tenderId = request()->route('tender');
-            $tender = \App\Models\Tender::with('projects')->find($tenderId);
-            $linkedProject = $tender?->projects;
+            $tenderRouteValue = request()->route('tender');
+            if ($tenderRouteValue instanceof \App\Models\Tender) {
+                $tender = $tenderRouteValue->loadMissing('project');
+                $tenderId = $tender->id;
+            } else {
+                $tenderId = is_numeric($tenderRouteValue) ? (int) $tenderRouteValue : null;
+                $tender = $tenderId
+                    ? \App\Models\Tender::with('project')->find($tenderId)
+                    : null;
+            }
+            $linkedProject = $tender?->project;
+            $tenderLabel = $tender?->name
+                ?? $tender?->naziv
+                ?? ($tenderId ? 'Tender '.$tenderId : 'Tender nije pronađen');
         @endphp
         <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item active" aria-current="page">
                         <h5 class="mb-0">
-                            Saglasnosti na ponude — Tender: {{ $tender->name ?? $tender->naziv ?? 'Tender ' . $tender->id }}
+                            Saglasnosti na ponude — Tender: {{ $tenderLabel }}
                             @if($linkedProject)
                                 <span class="text-muted">·</span>
                                 Projekat: <strong>{{ $linkedProject->name }}</strong>
