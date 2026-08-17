@@ -79,7 +79,7 @@
                             <th class="col-datum">Datum</th>
                             <th class="vrednost-col">Vrednost</th>
                             <th class="col-tip">Tip angažovanja</th>
-                            <th class="col-revidovanje">Revidovanje</th>
+                            <th class="col-revidovanje">Revidovanje / Odustajanje</th>
                             <th class="kategorije-radova-col">Kategorije radova</th>
                             <th class="col-fajlovi">
                                 <span class="d-none d-md-inline">Fajlovi — levo: uračunato; desno: odobrena</span>
@@ -148,6 +148,33 @@
                                             <div class="mt-1">
                                                 <span class="text-muted">Uneto:</span>
                                                 {{ $ponuda->revidovanje_comment_at?->format('d.m.Y H:i') }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                <hr class="my-2">
+                                <input type="checkbox"
+                                       class="form-check-input btn-odustali"
+                                       data-ponuda-id="{{ $ponuda->id }}"
+                                       data-partner="{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: 'Ponuda' }}"
+                                       data-odustali="{{ $ponuda->odustali ? '1' : '0' }}"
+                                       data-komentar="{{ $ponuda->odustali_komentar }}"
+                                       @checked((bool) $ponuda->odustali)
+                                       @disabled(! $canMarkOdustali)>
+                                <div class="small mt-1 {{ $ponuda->odustali ? 'fw-semibold text-danger' : 'text-muted' }}">
+                                    Odustali
+                                </div>
+                                @if($ponuda->odustali && $ponuda->odustali_komentar)
+                                    <div class="small text-muted mt-1 text-start">
+                                        <div class="fw-semibold">Komentar:</div>
+                                        <div>{{ $ponuda->odustali_komentar }}</div>
+                                        @if($ponuda->odustaliUser)
+                                            <div class="mt-1">
+                                                Uneo/la {{ $ponuda->odustaliUser->name }}
+                                                @if($ponuda->odustali_at)
+                                                    · {{ $ponuda->odustali_at->format('d.m.Y H:i') }}
+                                                @endif
                                             </div>
                                         @endif
                                     </div>
@@ -1547,5 +1574,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 </style>
 
+@include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.anotacija-modal')
 @endsection

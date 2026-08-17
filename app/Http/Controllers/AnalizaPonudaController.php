@@ -117,6 +117,7 @@ class AnalizaPonudaController extends Controller
             ->with(
                 'project',
                 'poslovniPartner',
+                'odustaliUser',
                 'user',
                 'planUgovaranja',
                 'documents.odobrioUser',
@@ -143,6 +144,10 @@ class AnalizaPonudaController extends Controller
         $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))->get();
         $canApproveAny = PonudaOdobravanjeAccess::canApproveAny(Auth::user());
         $approverUsers = PonudaOdobravanjeAccess::selectableApprovers();
+        $canMarkOdustali = Auth::user()?->hasAnyRole([
+            ...UpitPonudaAccess::ADMIN_ROLES,
+            ...UpitPonudaAccess::REFERENT_ROLES,
+        ]) ?? false;
 
         return view('ponuda.analiza', compact(
             'ponude',
@@ -153,7 +158,8 @@ class AnalizaPonudaController extends Controller
             'analizaFiles',
             'planItems',
             'canApproveAny',
-            'approverUsers'
+            'approverUsers',
+            'canMarkOdustali'
         ));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)

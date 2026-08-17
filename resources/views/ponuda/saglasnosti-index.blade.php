@@ -85,7 +85,7 @@
                         <th>Projekat</th>
                         <th>Tender</th>
                         <th>Poslovni partner</th>
-                        <th>Status</th>
+                        <th>Revidovanje / Odustajanje</th>
                         <th class="text-end">Akcija</th>
                     </tr>
                 </thead>
@@ -125,8 +125,25 @@
                             </td>
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
                             <td>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox"
+                                           @checked((bool) $document->ponuda?->revidovanje) disabled>
+                                    <label class="form-check-label small">Revidovanje</label>
+                                </div>
+                                <div class="form-check">
+                                    <input type="checkbox"
+                                           class="form-check-input btn-odustali"
+                                           data-ponuda-id="{{ $document->lista_ponuda_id }}"
+                                           data-partner="{{ $partner?->naziv ?? $document->poslovni_partner_name ?? 'Ponuda' }}"
+                                           data-odustali="{{ $document->ponuda?->odustali ? '1' : '0' }}"
+                                           data-komentar="{{ $document->ponuda?->odustali_komentar }}"
+                                           @checked((bool) $document->ponuda?->odustali)
+                                           @disabled(! $canMarkOdustali)>
+                                    <label class="form-check-label small {{ $document->ponuda?->odustali ? 'fw-semibold text-danger' : '' }}">
+                                        Odustali
+                                    </label>
+                                </div>
                                 @if($document->ponuda?->odustali)
-                                    <span class="badge bg-dark">Odustali</span>
                                     <div class="small text-muted mt-1">
                                         {{ $document->ponuda->odustali_komentar }}
                                     </div>
@@ -156,16 +173,6 @@
                                             data-doc-filename="{{ $document->filename }}">
                                         Anotiraj dokument
                                     </button>
-                                    @if($canMarkOdustali)
-                                        <button type="button"
-                                                class="btn btn-sm {{ $document->ponuda?->odustali ? 'btn-outline-dark' : 'btn-outline-danger' }} btn-odustali"
-                                                data-ponuda-id="{{ $document->lista_ponuda_id }}"
-                                                data-partner="{{ $partner?->naziv ?? $document->poslovni_partner_name ?? 'Ponuda' }}"
-                                                data-odustali="{{ $document->ponuda?->odustali ? '1' : '0' }}"
-                                                data-komentar="{{ $document->ponuda?->odustali_komentar }}">
-                                            {{ $document->ponuda?->odustali ? 'Izmeni odustajanje' : 'Odustali' }}
-                                        </button>
-                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -187,74 +194,6 @@
     </div>
 </div>
 
-@if($canMarkOdustali)
-<div class="modal fade" id="odustaliModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" id="odustaliForm" class="modal-content">
-            @csrf
-            <div class="modal-header">
-                <div>
-                    <h5 class="modal-title">Evidencija odustajanja</h5>
-                    <div class="small text-muted" id="odustaliPartner">—</div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" name="odustali" value="0">
-                <div class="form-check mb-3">
-                    <input class="form-check-input" type="checkbox" name="odustali" value="1"
-                           id="odustaliCheckbox">
-                    <label class="form-check-label fw-semibold" for="odustaliCheckbox">
-                        Ponudilac je odustao
-                    </label>
-                </div>
-                <label for="odustaliKomentar" class="form-label">Kratak komentar</label>
-                <textarea name="odustali_komentar" id="odustaliKomentar" class="form-control"
-                          rows="3" maxlength="255"
-                          placeholder="Npr. nema kapaciteta u traženom roku"></textarea>
-                <div class="form-text">Komentar je obavezan kada je ponuda označena kao „Odustali”.</div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="submit" class="btn btn-primary">Sačuvaj</button>
-            </div>
-        </form>
-    </div>
-</div>
-@endif
-
+@include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.anotacija-modal')
 @endsection
-
-@if($canMarkOdustali)
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var modalElement = document.getElementById('odustaliModal');
-    var form = document.getElementById('odustaliForm');
-    var checkbox = document.getElementById('odustaliCheckbox');
-    var comment = document.getElementById('odustaliKomentar');
-    var partner = document.getElementById('odustaliPartner');
-    if (!modalElement || !form || !window.bootstrap) return;
-
-    var modal = new bootstrap.Modal(modalElement);
-    document.querySelectorAll('.btn-odustali').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var ponudaId = this.getAttribute('data-ponuda-id');
-            form.action = @json(url('/saglasnosti-na-ponude')) + '/' + ponudaId + '/odustali';
-            checkbox.checked = this.getAttribute('data-odustali') === '1';
-            comment.value = this.getAttribute('data-komentar') || '';
-            comment.required = checkbox.checked;
-            partner.textContent = this.getAttribute('data-partner') || 'Ponuda';
-            modal.show();
-        });
-    });
-
-    checkbox.addEventListener('change', function () {
-        comment.required = checkbox.checked;
-        if (!checkbox.checked) comment.value = '';
-    });
-});
-</script>
-@endpush
-@endif
