@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\NormativDocument;
 use App\Services\AI\Normativi\NormativPdfIngestService;
+use App\Services\AI\Ocr\PaddleOcrException;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -15,7 +16,9 @@ class ProcessNormativPdfBatchJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
+    public int $tries = 60;
+
+    public int $maxExceptions = 3;
 
     public int $timeout;
 
@@ -42,6 +45,23 @@ class ProcessNormativPdfBatchJob implements ShouldQueue
                 (int) $result['ai_document_id'],
                 $document->id
             );
+        } catch (PaddleOcrException $e) {
+            if ($e->reason === 'busy') {
+                $document->update([
+                    'status' => 'ocr_queued',
+                    'error' => null,
+                ]);
+                $this->release(30);
+
+                return;
+            }
+
+            $document->update([
+                'status' => 'ocr_failed',
+                'error' => $e->getMessage(),
+            ]);
+
+            throw $e;
         } catch (Throwable $e) {
             $document->update([
                 'status' => 'ocr_failed',

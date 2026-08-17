@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\AI\Ocr\PaddleOcrClient;
+use App\Services\AI\Ocr\PaddleOcrException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -57,5 +58,30 @@ class PaddleOcrClientTest extends TestCase
                 && str_contains($body, '22')
                 && str_contains($body, 'include_pages');
         });
+    }
+
+    public function test_http_503_is_reported_as_temporary_busy_state(): void
+    {
+        config()->set('ai.paddleocr.enabled', true);
+        config()->set('ai.paddleocr.base_url', 'http://ocr.test');
+
+        Http::fake([
+            'http://ocr.test/ocr' => Http::response(
+                ['detail' => 'OCR je zauzet. Probaj ponovo za trenutak.'],
+                503
+            ),
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'ocr_pdf_');
+        file_put_contents($path, '%PDF test');
+
+        try {
+            app(PaddleOcrClient::class)->ocrFile($path, 'normativi.pdf');
+            $this->fail('Očekivana je PaddleOCR busy greška.');
+        } catch (PaddleOcrException $e) {
+            $this->assertSame('busy', $e->reason);
+        } finally {
+            @unlink($path);
+        }
     }
 }

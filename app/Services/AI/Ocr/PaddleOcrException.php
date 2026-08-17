@@ -47,9 +47,21 @@ class PaddleOcrException extends RuntimeException
 
     public static function httpFailed(int $status, string $body): self
     {
+        if ($status === 503) {
+            return self::busy();
+        }
+
         return new self(
             "HTTP {$status} — ".mb_substr($body, 0, 300),
             'http'
+        );
+    }
+
+    public static function busy(): self
+    {
+        return new self(
+            'servis je trenutno zauzet drugim OCR zahtevom; obrada će automatski biti ponovljena.',
+            'busy'
         );
     }
 
