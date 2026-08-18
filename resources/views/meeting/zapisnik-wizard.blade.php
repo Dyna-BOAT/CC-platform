@@ -201,13 +201,19 @@
                 $aiBusy = in_array((string) $zapisnik->ai_status, ['queued', 'processing'], true);
             @endphp
             @if($aiBusy)
-                <div class="alert alert-warning mb-0" id="ai-poll-box">
-                    <strong>AI obrada u toku…</strong>
+                <div class="alert alert-warning mb-0" id="ai-poll-box" role="status" aria-live="polite">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
+                        <strong>AI obrada zapisnika je u toku…</strong>
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
+                             style="width: 100%"></div>
+                    </div>
                     <div id="ai-poll-msg">status: {{ $zapisnik->ai_status }}</div>
+                    <div class="small fw-semibold mt-1">Proteklo: <span class="ai-elapsed">00:00</span></div>
                     <div class="small text-muted mt-1">
-                        Ne zatvaraj tab. Provera da li PC stvarno radi Ollamu (WSL):
-                        <code>curl -s http://127.0.0.1:11434/api/ps</code>
-                        — ako vidiš model (npr. qwen / llama), radi.
+                        Stranica automatski proverava status. Možeš ostaviti ovaj tab otvoren.
                     </div>
                 </div>
             @elseif(($zapisnik->ai_status ?? '') === 'error')
@@ -251,11 +257,22 @@
                         </select>
                         <div class="form-text">Prikazuje se samo za sastanak sa kooperantima — AI fokusira izabranu grupu radova.</div>
                     </div>
-                    <button type="submit" class="btn btn-warning btn-lg"
-                            @disabled(!empty($aiServiceBusy))
-                            onclick="var s=document.getElementById('transcript-live'); var t=document.getElementById('ai-transcript-input'); if(s&&t&&s.value.trim()){t.value=s.value;} this.disabled=true; this.innerText='Pokrećem AI…'; this.form.submit();">
+                    <button type="submit" class="btn btn-warning btn-lg" id="ai-format-submit"
+                            @disabled(!empty($aiServiceBusy))>
                         {{ !empty($aiServiceBusy) ? 'AI zauzet — pokušaj kasnije' : 'Pokreni AI obradu (Ollama)' }}
                     </button>
+                    <div class="alert alert-warning mt-3 d-none" id="ai-start-indicator"
+                         role="status" aria-live="assertive">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
+                            <strong>AI obrada se pokreće — sačekaj…</strong>
+                        </div>
+                        <div class="progress mb-2" style="height: 8px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
+                                 style="width: 100%"></div>
+                        </div>
+                        <div class="small">Proteklo: <span class="ai-elapsed">00:00</span></div>
+                    </div>
                     <div class="form-text mt-2">
                         Radi u pozadini. Prvo <code>llama3.1:8b</code> (brzo), pa fallback iz Whisper teksta ako AI ne stigne.
                     </div>
@@ -368,8 +385,8 @@
                         <label class="form-label">Tok sastanka / diskusija (uredan tekst)</label>
                         <textarea name="transcript" id="transcript-edit" class="form-control" rows="18">{{ old('transcript', $zapisnik->transcript) }}</textarea>
                         <div class="form-text">
-                            Posle AI: kratak pregled + detaljan uređen tok (Whisper tekst u pasusima, bez jakog sažimanja).
-                            Zaključci i zadaci su posebno ispod.
+                            Posle AI: profesionalni zapisnik grupisan po aktivnim projektima (teme, konstatacije, zadaci).
+                            Sirovi Whisper ostaje gore u koraku 1 i ne briše se.
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -788,8 +805,70 @@
 })();
 
 (function () {
+    const form = document.getElementById('ai-format-form');
+    const button = document.getElementById('ai-format-submit');
+    const indicator = document.getElementById('ai-start-indicator');
+    const aiInitial = @json($zapisnik->ai_status);
+    const storageKey = @json('meeting-ai-start-'.$zapisnik->id);
+    let startedAt = null;
+    let elapsedTimer = null;
+
+    try {
+        startedAt = Number(sessionStorage.getItem(storageKey)) || null;
+    } catch (e) {}
+
+    if (['queued', 'processing'].includes(aiInitial) && !startedAt) {
+        startedAt = Date.now();
+        try { sessionStorage.setItem(storageKey, String(startedAt)); } catch (e) {}
+    }
+    if (!['queued', 'processing'].includes(aiInitial)) {
+        try { sessionStorage.removeItem(storageKey); } catch (e) {}
+        startedAt = null;
+    }
+
+    function formatElapsed(ms) {
+        const total = Math.max(0, Math.floor(ms / 1000));
+        const minutes = Math.floor(total / 60);
+        const seconds = total % 60;
+        return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    }
+
+    function renderElapsed() {
+        if (!startedAt) return;
+        document.querySelectorAll('.ai-elapsed').forEach((el) => {
+            el.textContent = formatElapsed(Date.now() - startedAt);
+        });
+    }
+
+    function startElapsedTimer() {
+        renderElapsed();
+        if (!elapsedTimer) elapsedTimer = setInterval(renderElapsed, 1000);
+    }
+
+    if (startedAt) startElapsedTimer();
+
+    if (form) {
+        form.addEventListener('submit', function () {
+            const source = document.getElementById('transcript-live');
+            const target = document.getElementById('ai-transcript-input');
+            if (source && target && source.value.trim()) target.value = source.value;
+
+            startedAt = Date.now();
+            try { sessionStorage.setItem(storageKey, String(startedAt)); } catch (e) {}
+            if (indicator) indicator.classList.remove('d-none');
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Pokrećem AI obradu…';
+            }
+            startElapsedTimer();
+        });
+    }
+})();
+
+(function () {
     const aiUrl = @json(route('meeting.zapisnik.ai-status', $zapisnik));
     const aiInitial = @json($zapisnik->ai_status);
+    const storageKey = @json('meeting-ai-start-'.$zapisnik->id);
     if (!['queued', 'processing'].includes(aiInitial)) return;
 
     const msg = document.getElementById('ai-poll-msg');
@@ -813,11 +892,13 @@
             }
             if (data.status === 'done') {
                 clearInterval(timer);
+                try { sessionStorage.removeItem(storageKey); } catch (e) {}
                 window.location.reload();
                 return;
             }
             if (data.status === 'error') {
                 clearInterval(timer);
+                try { sessionStorage.removeItem(storageKey); } catch (e) {}
                 window.location.reload();
             }
         } catch (e) {

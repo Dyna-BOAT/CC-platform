@@ -135,6 +135,10 @@ class ZapisnikDocxExporter
      */
     private function contentRows(MeetingZapisnik $z): array
     {
+        if (MeetingZapisnik::normalizeMeetingType($z->meeting_type) === 'koordinacioni') {
+            return $this->koordinacioniThemeRows($z);
+        }
+
         $topics = $this->listLines($z->agenda);
         $conclusions = $this->listLines($z->conclusions);
         $actions = $this->actionLines($z->action_items);
@@ -153,6 +157,100 @@ class ZapisnikDocxExporter
         }
 
         return $rows;
+    }
+
+    /**
+     * @return list<array{tema:string, konstatacije:string, akcija:string, odgovoran:string, rok:string}>
+     */
+    private function koordinacioniThemeRows(MeetingZapisnik $z): array
+    {
+        $sections = $this->parseThemeSections($z->conclusions);
+        $actions = $this->actionsByTheme($z->action_items);
+        $rows = [];
+        $always = ['DINAMIKA IZVOĐENJA', 'KAŠNJENJE RADOVA'];
+
+        foreach (MeetingZapisnik::KOORDINACIONI_TEME as $tema) {
+            $body = trim((string) ($sections[$tema] ?? ''));
+            $action = $actions[$tema] ?? ['akcija' => '', 'odgovoran' => '', 'rok' => ''];
+            if ($body === '' && $action['akcija'] === '' && ! in_array($tema, $always, true)) {
+                continue;
+            }
+            $rows[] = [
+                'tema' => $tema,
+                'konstatacije' => $body !== '' ? $body : 'Nije posebno konstatovano na ovom sastanku.',
+                'akcija' => $action['akcija'],
+                'odgovoran' => $action['odgovoran'],
+                'rok' => $action['rok'],
+            ];
+        }
+
+        return $rows !== [] ? $rows : [[
+            'tema' => 'RAZNO',
+            'konstatacije' => trim((string) $z->conclusions) ?: '—',
+            'akcija' => '',
+            'odgovoran' => '',
+            'rok' => '',
+        ]];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseThemeSections(?string $text): array
+    {
+        $out = [];
+        $current = null;
+        foreach (preg_split('/\R/u', trim((string) $text)) ?: [] as $line) {
+            $trim = trim($line);
+            $matched = null;
+            foreach (MeetingZapisnik::KOORDINACIONI_TEME as $tema) {
+                if (mb_strtoupper($trim) === $tema) {
+                    $matched = $tema;
+                    break;
+                }
+            }
+            if ($matched !== null) {
+                $current = $matched;
+                $out[$current] = $out[$current] ?? '';
+                continue;
+            }
+            if ($current === null) {
+                continue;
+            }
+            $out[$current] .= ($out[$current] !== '' ? "\n" : '').$line;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, array{akcija:string, odgovoran:string, rok:string}>
+     */
+    private function actionsByTheme(?string $text): array
+    {
+        $grouped = [];
+        foreach ($this->actionLines($text) as $row) {
+            $hay = $row['akcija'].' '.$row['odgovoran'];
+            $tema = 'RAZNO';
+            foreach (MeetingZapisnik::KOORDINACIONI_TEME as $candidate) {
+                if (str_contains(mb_strtoupper($hay), $candidate)) {
+                    $tema = $candidate;
+                    break;
+                }
+            }
+            $grouped[$tema][] = $row;
+        }
+
+        $out = [];
+        foreach ($grouped as $tema => $rows) {
+            $out[$tema] = [
+                'akcija' => implode("\n", array_map(fn ($r) => $r['akcija'], $rows)),
+                'odgovoran' => implode("\n", array_filter(array_map(fn ($r) => $r['odgovoran'], $rows))),
+                'rok' => implode("\n", array_filter(array_map(fn ($r) => $r['rok'], $rows))),
+            ];
+        }
+
+        return $out;
     }
 
     /**

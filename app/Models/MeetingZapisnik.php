@@ -19,7 +19,7 @@ class MeetingZapisnik extends Model
             'label' => 'Koordinacioni sastanak na gradilištu',
             'lines' => [
                 'Izradi profesionalan zapisnik sa sastanka.',
-                'Grupiši informacije po projektima.',
+                'Grupiši informacije po projektima iz liste aktivnih projekata u bazi; ASR izokrenuta imena mapiraj na tačan naziv.',
                 'Izdvoji zaključke.',
                 'Izdvoj potencijalne probleme.',
                 'Izdvoji dogovorene aktivnosti.',
@@ -33,7 +33,15 @@ class MeetingZapisnik extends Model
                 'U teme i zaključke stavi SAMO poslovno bitno (projekat, ugovor, rok, nabavka, odgovornost, rizik, cena, kvalitet).',
                 'Svaka tema u agendi mora imati kontekst: na šta se odnosi (projekat, država/tržište, firma, materijal ili usluga) — ne samo kratak naslov.',
                 'Upadice (šala, privatni razgovor, vreme/parking, ASR šum, ponavljanje bez odluke) IZOSTAVI iz agende/zaključaka ili označi kao upadica.',
-                'Ne izmišljaj teme da bi „popunio“ listu — bolje manje tačnih stavki.',
+                'Ne prepisuj transkript. Svaka tema i konstatacija mora biti konkretna poslovna stavka, ne naslov od 1–3 reči i ne sirova ASR rečenica.',
+                'Svaku vraćenu, odbijenu, neprihvaćenu ili pogrešnu ponudu tretiraj kao stavku visokog prioriteta i nikada je ne izostavljaj.',
+                'Za ponudu navedi projekat, predmet ponude, razlog vraćanja/odbijanja, sledeći korak, odgovorno lice i rok — samo ako postoje u transkriptu.',
+                'Format je kao DI.OB.01: fiksne teme, a unutar teme stavke PO PROJEKTU.',
+                'Obavezne teme, ovim redom: BZR; KVALITET RADOVA; DINAMIKA IZVOĐENJA; KAŠNJENJE RADOVA; FINANSIJE; NABAVKA / UGOVARANJE; NOVI PROJEKAT; RAZNO.',
+                'DINAMIKA IZVOĐENJA i KAŠNJENJE RADOVA su DVE ODVOJENE teme. Ne mešaj ih.',
+                'DINAMIKA IZVOĐENJA = plan, redosled, montaža, isporuka, kada se kreće sa radovima — za svaki pomenuti projekat.',
+                'KAŠNJENJE RADOVA = kašnjenje, zaostajanje, pucanje roka, dana ispred/iza plana — za svaki pomenuti projekat.',
+                'Ne piši opšte zaključke poput „potrebno rešiti ponudu“ ako transkript sadrži konkretniji podatak.',
             ],
         ],
         'kooperanti' => [
@@ -105,6 +113,18 @@ class MeetingZapisnik extends Model
         'kooperanti' => 'Sastanak sa kooperantima na gradilištu',
         'interni' => 'Interni sastanak',
         'investitori' => 'Sastanak sa investitorima',
+    ];
+
+    /** Fiksne teme DI.OB.01 za koordinacioni sastanak. */
+    public const KOORDINACIONI_TEME = [
+        'BZR',
+        'KVALITET RADOVA',
+        'DINAMIKA IZVOĐENJA',
+        'KAŠNJENJE RADOVA',
+        'FINANSIJE',
+        'NABAVKA / UGOVARANJE',
+        'NOVI PROJEKAT',
+        'RAZNO',
     ];
 
     protected $fillable = [
