@@ -59,7 +59,7 @@
     <div class="card mb-3">
         <div class="card-body">
             <form method="GET" action="{{ route('meeting.zapisnik.index') }}" class="row g-2 align-items-end">
-                <div class="col-md-8">
+                <div class="col-md-4">
                     <label class="form-label">Filtriraj po projektu</label>
                     <select name="project_id" class="form-select">
                         <option value="">Svi</option>
@@ -68,9 +68,24 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-4">
-                    <button class="btn btn-outline-dark w-100">Prikaži</button>
+                <div class="col-md-3">
+                    <label class="form-label">Datum od</label>
+                    <input type="date" name="date_from" class="form-control"
+                           value="{{ old('date_from', $dateFrom ?? '') }}">
                 </div>
+                <div class="col-md-3">
+                    <label class="form-label">Datum do</label>
+                    <input type="date" name="date_to" class="form-control"
+                           value="{{ old('date_to', $dateTo ?? '') }}">
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-outline-dark w-100">Filtriraj</button>
+                </div>
+                @if($project || !empty($dateFrom) || !empty($dateTo))
+                    <div class="col-12 text-end">
+                        <a href="{{ route('meeting.zapisnik.index') }}" class="small">Poništi filtere</a>
+                    </div>
+                @endif
             </form>
         </div>
     </div>

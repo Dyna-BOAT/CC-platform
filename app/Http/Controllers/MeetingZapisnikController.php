@@ -20,7 +20,15 @@ class MeetingZapisnikController extends Controller
 
     public function index(Request $request)
     {
-        $projectId = $request->integer('project_id') ?: null;
+        $filters = $request->validate([
+            'project_id' => 'nullable|integer|exists:projects,id',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date|after_or_equal:date_from',
+        ]);
+
+        $projectId = isset($filters['project_id']) ? (int) $filters['project_id'] : null;
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
         $project = $projectId ? Project::query()->find($projectId) : null;
 
         $isAdmin = $request->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
@@ -29,6 +37,8 @@ class MeetingZapisnikController extends Controller
         $items = MeetingZapisnik::query()
             ->with(['project:id,name', 'user:id,name'])
             ->when($projectId, fn ($q) => $q->where('project_id', $projectId))
+            ->when($dateFrom, fn ($q) => $q->whereDate('meeting_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('meeting_date', '<=', $dateTo))
             ->latest()
             ->limit(100)
             ->get();
@@ -49,7 +59,9 @@ class MeetingZapisnikController extends Controller
             'whisperHealth',
             'aiServiceBusy',
             'grupeRadova',
-            'isAdmin'
+            'isAdmin',
+            'dateFrom',
+            'dateTo'
         ));
     }
 
