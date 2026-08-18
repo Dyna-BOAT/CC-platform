@@ -185,6 +185,15 @@ class MeetingZapisnik extends Model
         return $this->belongsTo(\App\Models\Kategorije\GrupaRadova::class, 'grupa_radova_id');
     }
 
+    public function isCoordinationMeeting(): bool
+    {
+        if (self::normalizeMeetingType($this->meeting_type) === 'koordinacioni') {
+            return true;
+        }
+
+        return (bool) preg_match('/koordinacion/iu', (string) $this->title);
+    }
+
     public function meetingTypeLabel(): string
     {
         $key = (string) ($this->meeting_type ?: 'koordinacioni');

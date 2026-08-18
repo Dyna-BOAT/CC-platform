@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\MeetingZapisnik;
+use App\Services\AI\Chat\OllamaChatService;
 use App\Services\Meeting\MeetingZapisnikAiFormatter;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Throwable;
@@ -19,7 +20,7 @@ class FormatMeetingZapisnikJob
         public readonly int $zapisnikId,
     ) {}
 
-    public function handle(MeetingZapisnikAiFormatter $formatter): void
+    public function handle(MeetingZapisnikAiFormatter $formatter, OllamaChatService $ollama): void
     {
         @set_time_limit(900);
 
@@ -62,6 +63,8 @@ class FormatMeetingZapisnikJob
                 'ai_error' => mb_substr($e->getMessage(), 0, 2000),
                 'status' => trim((string) $zapisnik->transcript_raw) !== '' ? 'transcribed' : $zapisnik->status,
             ]);
+        } finally {
+            $ollama->unloadLoadedModels();
         }
     }
 }

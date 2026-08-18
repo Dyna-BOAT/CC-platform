@@ -10,7 +10,7 @@ class OllamaChatService
 {
     /**
      * @param  list<array{role: string, content: string}>  $messages
-     * @param  array{format?: string|array, temperature?: float, num_predict?: int, max_context_chars?: int}  $options
+     * @param  array{format?: string|array, temperature?: float, num_predict?: int, max_context_chars?: int, num_gpu?: int, keep_alive?: int|string}  $options
      */
     public function chat(array $messages, ?string $model = null, ?int $timeout = null, array $options = []): string
     {
@@ -28,17 +28,25 @@ class OllamaChatService
         // Skrati ekstremno dugačke poruke (VPN + 8B model = spor odgovor)
         $messages = $this->truncateMessages($messages, $maxContext);
 
+        $nativeOptions = [
+            'temperature' => $temperature,
+            'num_predict' => $numPredict,
+        ];
+        if (array_key_exists('num_gpu', $options)) {
+            $nativeOptions['num_gpu'] = (int) $options['num_gpu'];
+        }
+
         $nativePayload = [
             'model' => $model,
             'messages' => $messages,
             'stream' => false,
-            'options' => [
-                'temperature' => $temperature,
-                'num_predict' => $numPredict,
-            ],
+            'options' => $nativeOptions,
         ];
         if ($format !== null) {
             $nativePayload['format'] = $format;
+        }
+        if (array_key_exists('keep_alive', $options)) {
+            $nativePayload['keep_alive'] = $options['keep_alive'];
         }
 
         try {
@@ -94,6 +102,38 @@ class OllamaChatService
         }
 
         return trim($content);
+    }
+
+    /**
+     * Skini učitane Ollama modele sa GPU-a da Whisper CUDA ne ostane bez VRAM-a.
+     */
+    public function unloadLoadedModels(): void
+    {
+        $base = rtrim((string) config('ai.ollama.base_url'), '/');
+        if ($base === '') {
+            return;
+        }
+
+        try {
+            $ps = Http::timeout(8)->connectTimeout(5)->acceptJson()->get($base.'/api/ps');
+            $models = $ps->successful() ? ($ps->json('models') ?? []) : [];
+            if (! is_array($models) || $models === []) {
+                return;
+            }
+            foreach ($models as $row) {
+                $name = trim((string) (is_array($row) ? ($row['name'] ?? $row['model'] ?? '') : ''));
+                if ($name === '') {
+                    continue;
+                }
+                Http::timeout(20)->connectTimeout(5)->acceptJson()->asJson()->post($base.'/api/generate', [
+                    'model' => $name,
+                    'prompt' => '',
+                    'keep_alive' => 0,
+                ]);
+            }
+        } catch (\Throwable) {
+            // Whisper opstanak je važniji od ovog cleanup-a.
+        }
     }
 
     /**

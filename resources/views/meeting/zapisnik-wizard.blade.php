@@ -105,7 +105,10 @@
             @if(!empty($whisperHealth['error']))
                 <div class="small mt-1"><strong>Greška:</strong> {{ $whisperHealth['error'] }}</div>
             @endif
-            <p class="small mb-1 mt-2">Ako si upravo digao <em>novi</em> Cloudflare link, moraš ga upisati u <strong>serverski</strong> <code>.env</code> (ne samo lokalni) i pokrenuti <code>php artisan config:clear</code>.</p>
+            <p class="small mb-1 mt-2">
+                Ako je ovo krenulo <strong>odmah posle AI obrade zapisnika</strong>, Whisper na PC-u je verovatno pao
+                jer je Ollama uzela GPU. Pokreni ponovo Whisper API na WSL, pa osveži ovu stranicu.
+            </p>
             <p class="small mb-0">Trenutni tunnel (primer): <code>https://imaging-mpg-expectations-borough.trycloudflare.com</code></p>
             <ol class="mb-0 mt-2 small">
                 <li>Na PC-u: Whisper + <code>cloudflared</code> moraju ostati up</li>

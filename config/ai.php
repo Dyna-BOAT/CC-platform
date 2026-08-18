@@ -23,13 +23,16 @@ return [
         // Na CPU koristi llama3.1:8b (qwen2.5:14b je kvalitetniji ali često 10–60+ min).
         'zapisnik_model' => env('OLLAMA_ZAPISNIK_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
         // Max sekundi po AI pozivu; posle toga heuristika / sentence fallback
-        'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 90),
+        'zapisnik_timeout' => (int) env('OLLAMA_ZAPISNIK_TIMEOUT', 180),
         // Koliko Whisper teksta ući u „Detaljan tok“ (ne sažimati jako)
         'zapisnik_transcript_chars' => (int) env('OLLAMA_ZAPISNIK_TRANSCRIPT_CHARS', 60000),
-        // Drugi AI prolaz: gramatika/pravopis Whisper teksta (true = čitljiviji detaljan tok)
-        'zapisnik_polish' => filter_var(env('OLLAMA_ZAPISNIK_POLISH', true), FILTER_VALIDATE_BOOLEAN),
+        // Gramatika celog transkripta troši GPU/CPU i često sruši pravu ekstrakciju.
+        'zapisnik_polish' => filter_var(env('OLLAMA_ZAPISNIK_POLISH', false), FILTER_VALIDATE_BOOLEAN),
         // Max znakova za polish (ostatak ostaje light-clean; sprečava preduge job-ove)
         'zapisnik_polish_chars' => (int) env('OLLAMA_ZAPISNIK_POLISH_CHARS', 28000),
+        // 0 = CPU (ne dira Whisper CUDA na istom PC-u). Veći broj = GPU slojevi.
+        'zapisnik_num_gpu' => (int) env('OLLAMA_ZAPISNIK_NUM_GPU', 0),
+        'zapisnik_keep_alive' => env('OLLAMA_ZAPISNIK_KEEP_ALIVE', '15m'),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),

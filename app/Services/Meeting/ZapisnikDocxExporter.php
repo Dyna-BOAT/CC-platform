@@ -12,7 +12,7 @@ class ZapisnikDocxExporter
 {
     public function exportToTempFile(MeetingZapisnik $z): string
     {
-        if (MeetingZapisnik::normalizeMeetingType($z->meeting_type) !== 'koordinacioni') {
+        if (! $z->isCoordinationMeeting()) {
             return $this->exportGeneric($z);
         }
 
@@ -135,7 +135,7 @@ class ZapisnikDocxExporter
      */
     private function contentRows(MeetingZapisnik $z): array
     {
-        if (MeetingZapisnik::normalizeMeetingType($z->meeting_type) === 'koordinacioni') {
+        if ($z->isCoordinationMeeting()) {
             return $this->koordinacioniThemeRows($z);
         }
 

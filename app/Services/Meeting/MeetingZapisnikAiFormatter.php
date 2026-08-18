@@ -38,6 +38,8 @@ class MeetingZapisnikAiFormatter
         $ollamaErrors = [];
         $usedSentenceFallback = false;
 
+        $this->ollama->unloadLoadedModels();
+
         // llama prvo (brzo na CPU), pa eventualno konfigurisani model
         $models = array_values(array_unique(array_filter([
             'llama3.1:8b',
@@ -86,12 +88,13 @@ class MeetingZapisnikAiFormatter
         }
 
         $bag = $this->remapBagToOfficialProjects($bag, $catalog);
-        $bag = $this->buildThemeMatrix($zapisnik, $bag, $catalog);
 
-        if ($this->bagIsTooThin($bag)) {
+        $needsHeuristic = $this->bagIsTooThin($bag)
+            || ($zapisnik->isCoordinationMeeting() && ($bag['oblasti'] ?? []) === [] && ($bag['grupe'] ?? []) === []);
+        if ($needsHeuristic) {
             $bag = $this->dedupeBag($this->mergeBags($bag, $this->heuristicExtract($readable, $catalog)));
         }
-        if ($this->bagIsTooThin($bag)) {
+        if ($this->bagIsTooThin($bag) && ! $zapisnik->isCoordinationMeeting()) {
             $bag = $this->dedupeBag($this->mergeBags($bag, $this->sentenceFallback($readable)));
             $usedSentenceFallback = ! $this->bagIsTooThin($bag);
         }
@@ -124,6 +127,8 @@ class MeetingZapisnikAiFormatter
         if ($transcriptClean !== '') {
             $transcriptClean .= "\n\n[Sirovi Whisper transkript ostaje sačuvan u koraku 1 — nije izgubljen.]";
         }
+
+        $this->ollama->unloadLoadedModels();
 
         return [
             'transcript_clean' => $transcriptClean,
@@ -253,12 +258,12 @@ SYS;
             $raw = $this->ollama->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
-            ], $model, $timeout, [
+            ], $model, $timeout, $this->zapisnikChatOptions([
                 'format' => 'json',
                 'temperature' => 0.1,
-            'num_predict' => 1400,
-            'max_context_chars' => 14000,
-            ]);
+                'num_predict' => 1400,
+                'max_context_chars' => 14000,
+            ]));
         } catch (\Throwable) {
             return $bag;
         }
@@ -357,12 +362,12 @@ SYS;
             $raw = $this->ollama->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
-            ], $model, $timeout, [
+            ], $model, $timeout, $this->zapisnikChatOptions([
                 'format' => 'json',
                 'temperature' => 0.12,
                 'num_predict' => 2200,
                 'max_context_chars' => 16000,
-            ]);
+            ]));
         } catch (\Throwable $e) {
             return [$this->emptyBag(), $e->getMessage()];
         }
@@ -404,36 +409,57 @@ SYS;
             if ($matched) {
                 $currentProject = $matched;
             }
-            if (mb_strlen($p) < 20 || mb_strlen($p) > 320) {
+            if (mb_strlen($p) < 24 || mb_strlen($p) > 420) {
                 continue;
             }
             if (! preg_match($signals, $p)) {
                 continue;
             }
-            if (preg_match('/\b(znaš|mislim|ajde|ovaj)\b/iu', $p) && mb_strlen($p) < 50) {
+            if (preg_match('/\b(znaš|mislim|ajde|ovaj|čekaj|ne čuje)\b/iu', $p) && mb_strlen($p) < 55) {
                 continue;
             }
-            $item = $currentProject ? $currentProject.': '.$p : $p;
-            if (count($bag['dogovori']) < 18) {
+            $short = $this->shortenKonstatacija($p);
+            $project = $currentProject ?: 'Nerazvrstano';
+            $tema = $this->classifyItemTheme($p);
+            $item = $project.': '.$short;
+            if (count($bag['dogovori']) < 24) {
                 $bag['dogovori'][] = $item;
             }
-            if (count($bag['teme']) < 14) {
-                $tema = $currentProject
-                    ? $currentProject.' — '.mb_substr($p, 0, 120)
-                    : mb_substr($p, 0, 160).(mb_strlen($p) > 160 ? '…' : '');
-                $bag['teme'][] = $tema;
+            $foundOblast = false;
+            foreach ($bag['oblasti'] as $i => $oblast) {
+                if (($oblast['tema'] ?? '') === $tema) {
+                    $foundProj = false;
+                    foreach ($oblast['projekti'] as $j => $proj) {
+                        if (mb_strtolower($proj['naziv']) === mb_strtolower($project)) {
+                            $bag['oblasti'][$i]['projekti'][$j]['stavke'][] = $short;
+                            $foundProj = true;
+                            break;
+                        }
+                    }
+                    if (! $foundProj) {
+                        $bag['oblasti'][$i]['projekti'][] = ['naziv' => $project, 'stavke' => [$short]];
+                    }
+                    $foundOblast = true;
+                    break;
+                }
+            }
+            if (! $foundOblast) {
+                $bag['oblasti'][] = [
+                    'tema' => $tema,
+                    'projekti' => [['naziv' => $project, 'stavke' => [$short]]],
+                ];
             }
             if ($currentProject) {
                 $found = false;
                 foreach ($bag['grupe'] as $i => $g) {
                     if (mb_strtolower($g['naziv']) === mb_strtolower($currentProject)) {
-                        $bag['grupe'][$i]['stavke'][] = $p;
+                        $bag['grupe'][$i]['stavke'][] = $short;
                         $found = true;
                         break;
                     }
                 }
                 if (! $found) {
-                    $bag['grupe'][] = ['naziv' => $currentProject, 'stavke' => [$p]];
+                    $bag['grupe'][] = ['naziv' => $currentProject, 'stavke' => [$short]];
                 }
             }
         }
@@ -443,7 +469,10 @@ SYS;
                 if (count($bag['imena']) >= 15) {
                     break;
                 }
-                if (preg_match('/^(The|And|For|With|This|That|Kada|Kako|Znači|Mislim)$/u', $name)) {
+                if (preg_match('/^(The|And|For|With|This|That|Kada|Kako|Znači|Mislim|Čekaj|Vidim|Moramo|Tako|Ajmo|Hoćemo|Dobro|Znači)$/u', $name)) {
+                    continue;
+                }
+                if ($this->matchOfficialProject($name, $catalog)) {
                     continue;
                 }
                 $bag['imena'][] = $name;
@@ -873,11 +902,16 @@ SYS;
         $lines[] = $head.'.';
         $lines[] = '';
 
-        if ($type === 'koordinacioni' && ($bag['teme_matrix'] ?? []) !== []) {
+        if ($zapisnik->isCoordinationMeeting()) {
+            $matrix = $bag['teme_matrix'] ?? [];
+            if ($matrix === []) {
+                $bag = $this->buildThemeMatrix($zapisnik, $bag, $this->activeProjectCatalog());
+                $matrix = $bag['teme_matrix'] ?? [];
+            }
             $lines[] = 'Format DI.OB.01: teme sastanka, unutar teme po projektu.';
             $lines[] = 'DINAMIKA IZVOĐENJA i KAŠNJENJE RADOVA su odvojene teme.';
             $lines[] = '';
-            $lines[] = $this->formatThemeMatrix($bag['teme_matrix'], true);
+            $lines[] = $this->formatThemeMatrix($matrix, true);
             if ($bag['zadaci'] !== []) {
                 $lines[] = '';
                 $lines[] = 'Dogovorene aktivnosti:';
@@ -1018,11 +1052,11 @@ SYS;
                 $raw = $this->ollama->chat([
                     ['role' => 'system', 'content' => $system],
                     ['role' => 'user', 'content' => "Deo ".($i + 1)."/".count($chunks)." — uredi samo ovaj deo:\n\n".$chunk],
-                ], $model, $timeout, [
+                ], $model, $timeout, $this->zapisnikChatOptions([
                     'temperature' => 0.15,
                     'num_predict' => min(2800, max(400, (int) (mb_strlen($chunk) * 1.35))),
                     'max_context_chars' => 6000,
-                ]);
+                ]));
             } catch (\Throwable $e) {
                 $errors++;
                 $lastErr = $e->getMessage();
@@ -1129,14 +1163,21 @@ SYS;
         $names = array_values(array_filter(
             $this->uniqueFuzzyStrings($bag['imena']),
             function (string $n) {
-                if (mb_strlen($n) < 3 || mb_strlen($n) > 60) {
+                if (mb_strlen($n) < 4 || mb_strlen($n) > 40) {
                     return false;
                 }
                 if (preg_match('/\d{3,}/', $n)) {
                     return false;
                 }
+                if (preg_match('/^(čekaj|vidim|moramo|tako|ajmo|hoćemo|državši|dobro|znači|beocentar|daniela|ivane)$/iu', $n)) {
+                    return false;
+                }
+                $words = preg_split('/\s+/u', $n) ?: [];
+                if (count($words) > 3) {
+                    return false;
+                }
 
-                return (bool) preg_match('/\p{L}/u', $n);
+                return (bool) preg_match('/^\p{Lu}[\p{L}\-\']+(?:\s+\p{Lu}[\p{L}\-\']+)?$/u', $n);
             }
         ));
 
@@ -1149,7 +1190,7 @@ SYS;
     private function composeAgenda(MeetingZapisnik $zapisnik, array $bag): string
     {
         $type = MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null);
-        if ($type === 'koordinacioni') {
+        if ($zapisnik->isCoordinationMeeting()) {
             $lines = [];
             foreach (MeetingZapisnik::KOORDINACIONI_TEME as $i => $tema) {
                 $lines[] = ($i + 1).'. '.$tema;
@@ -1191,8 +1232,15 @@ SYS;
     private function composeConclusions(MeetingZapisnik $zapisnik, array $bag): string
     {
         $type = MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null);
-        if ($type === 'koordinacioni' && ($bag['teme_matrix'] ?? []) !== []) {
-            return $this->formatThemeMatrix($bag['teme_matrix'], true);
+        if ($zapisnik->isCoordinationMeeting()) {
+            $matrix = $bag['teme_matrix'] ?? [];
+            if ($matrix === []) {
+                $bag = $this->buildThemeMatrix($zapisnik, $bag, $this->activeProjectCatalog());
+                $matrix = $bag['teme_matrix'] ?? [];
+            }
+            if ($matrix !== []) {
+                return $this->formatThemeMatrix($matrix, true);
+            }
         }
 
         if (($bag['grupe'] ?? []) !== []) {
@@ -1244,13 +1292,55 @@ SYS;
             if ($tema === '') {
                 $tema = $this->classifyItemTheme($t['sta'] ?? '');
             }
-            $prefix = MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null) === 'koordinacioni' && $tema !== ''
+            $prefix = $zapisnik->isCoordinationMeeting() && $tema !== ''
                 ? $tema.' — '
                 : '';
             $lines[] = '- '.$prefix.$t['ko'].' — '.$t['sta'].' — '.$t['rok'];
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    private function zapisnikChatOptions(array $extra = []): array
+    {
+        return array_merge([
+            'num_gpu' => (int) config('ai.ollama.zapisnik_num_gpu', 0),
+            'keep_alive' => config('ai.ollama.zapisnik_keep_alive', '15m'),
+        ], $extra);
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private function constructionNicknames(): array
+    {
+        return [
+            ['beocentar', 'beo centar', 'beo centrum', 'bio centra', 'bio centar'],
+            ['pinoles', 'upinule', 'pinole'],
+            ['tropico', 'tropiku', 'tropiko'],
+            ['aradac', 'araca'],
+            ['otp'],
+            ['gospera', 'gostara'],
+            ['tisakop', 'tisa kop'],
+            ['korac', 'korać'],
+            ['feniks', 'feniksbus'],
+            ['viva'],
+        ];
+    }
+
+    private function shortenKonstatacija(string $text): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        $text = trim((string) preg_replace('/^(znači|dobro|evo|ajde|tako|ovaj)[,.]?\s+/iu', '', $text));
+        if (mb_strlen($text) > 220) {
+            $text = rtrim(mb_substr($text, 0, 217)).'…';
+        }
+
+        return $text;
     }
 
     /**
@@ -1304,6 +1394,23 @@ SYS;
                     if (! preg_match('/^(projekat|gradilište|gradiliste|objekat|centar|banka)$/iu', $token)) {
                         $out[] = $token;
                     }
+                }
+            }
+        }
+
+        $nameHay = mb_strtolower(preg_replace('/[\s\-_.\/]+/u', '', (string) $project->name) ?? '');
+        foreach ($this->constructionNicknames() as $group) {
+            $hit = false;
+            foreach ($group as $nick) {
+                $nickCompact = preg_replace('/[\s\-_.\/]+/u', '', mb_strtolower($nick)) ?? $nick;
+                if ($nickCompact !== '' && str_contains($nameHay, $nickCompact)) {
+                    $hit = true;
+                    break;
+                }
+            }
+            if ($hit) {
+                foreach ($group as $nick) {
+                    $out[] = $nick;
                 }
             }
         }
@@ -1370,9 +1477,15 @@ SYS;
                 } elseif ($aliasLower !== '' && (str_contains($hay, $aliasLower) || ($aliasCompact !== '' && str_contains($hayCompact, $aliasCompact)))) {
                     $score = 100 + $aliasLen;
                 } elseif ($aliasLen >= 5) {
-                    similar_text($hayCompact, $aliasCompact, $pct);
-                    if ($pct >= 86.0) {
-                        $score = (int) $pct;
+                    foreach (explode(' ', $hay) as $word) {
+                        if (mb_strlen($word) < 5) {
+                            continue;
+                        }
+                        similar_text($word, $aliasCompact, $pct);
+                        if ($pct >= 78.0) {
+                            $score = (int) $pct;
+                            break;
+                        }
                     }
                 }
                 if ($score > $bestScore) {
@@ -1382,7 +1495,7 @@ SYS;
             }
         }
 
-        return $bestScore >= 86 ? $best : null;
+        return $bestScore >= 78 ? $best : null;
     }
 
     /**
@@ -1501,7 +1614,7 @@ SYS;
      */
     private function buildThemeMatrix(MeetingZapisnik $zapisnik, array $bag, array $catalog): array
     {
-        if (MeetingZapisnik::normalizeMeetingType($zapisnik->meeting_type ?? null) !== 'koordinacioni') {
+        if (! $zapisnik->isCoordinationMeeting()) {
             return $bag;
         }
 
