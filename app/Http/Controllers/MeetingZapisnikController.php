@@ -76,7 +76,7 @@ class MeetingZapisnikController extends Controller
         $projectId = isset($data['project_id']) ? (int) $data['project_id'] : null;
         $project = $projectId ? Project::query()->find($projectId) : null;
         $meetingType = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
-        $grupaId = $meetingType === 'koordinacioni'
+        $grupaId = $meetingType === 'kooperanti'
             ? ($data['grupa_radova_id'] ?? null)
             : null;
         $grupa = $grupaId ? GrupaRadova::query()->find($grupaId) : null;
@@ -339,7 +339,7 @@ class MeetingZapisnikController extends Controller
         ]);
 
         $data['meeting_type'] = MeetingZapisnik::normalizeMeetingType($data['meeting_type'] ?? null);
-        if ($data['meeting_type'] !== 'koordinacioni') {
+        if ($data['meeting_type'] !== 'kooperanti') {
             $data['grupa_radova_id'] = null;
         }
         $zapisnik->fill($data);
@@ -366,7 +366,7 @@ class MeetingZapisnikController extends Controller
         if (! empty($data['meeting_type'])) {
             $zapisnik->meeting_type = MeetingZapisnik::normalizeMeetingType($data['meeting_type']);
         }
-        if ($zapisnik->meeting_type === 'koordinacioni') {
+        if ($zapisnik->meeting_type === 'kooperanti') {
             $zapisnik->grupa_radova_id = $data['grupa_radova_id'] ?? $zapisnik->grupa_radova_id;
         } else {
             $zapisnik->grupa_radova_id = null;

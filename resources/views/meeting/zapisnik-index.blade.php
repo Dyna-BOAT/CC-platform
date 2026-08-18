@@ -166,7 +166,7 @@
                             <option value="{{ $g->id }}">{{ trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv) }}</option>
                         @endforeach
                     </select>
-                    <div class="form-text">Samo za koordinacioni sastanak na gradilištu.</div>
+                    <div class="form-text">Samo za sastanak sa kooperantima na gradilištu.</div>
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100">Novi zapisnik</button>
@@ -179,7 +179,7 @@
                 const grupa = document.getElementById('create-grupa-radova');
                 if (!typeSel || !wrap) return;
                 function sync() {
-                    const show = typeSel.value === 'koordinacioni';
+                    const show = typeSel.value === 'kooperanti';
                     wrap.style.display = show ? '' : 'none';
                     if (!show && grupa) grupa.value = '';
                 }

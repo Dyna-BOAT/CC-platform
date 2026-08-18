@@ -291,9 +291,9 @@ SYS;
             ."\nNaslov: ".($zapisnik->title ?: '—')
             ."\n\n=== UPUTSTVO / PROMPT (kao u ChatGPT) ===\n"
             .$uputstvoPrompt;
-        if ($type === 'koordinacioni' && $grupaLabel !== '—') {
-            $meta .= "\n\nFOKUS: Ovaj koordinacioni sastanak odnosi se na grupu radova „{$grupaLabel}“. "
-                .'U temama, zaključcima i zadacima ističi šta je vezano za tu grupu radova (uz projekte).';
+        if ($type === 'kooperanti' && $grupaLabel !== '—') {
+            $meta .= "\n\nFOKUS: Ovaj sastanak sa kooperantima odnosi se na grupu radova „{$grupaLabel}“. "
+                .'U temama, zaključcima i zadacima ističi kooperante i obaveze vezane za tu grupu radova.';
         }
 
         $system = <<<'SYS'

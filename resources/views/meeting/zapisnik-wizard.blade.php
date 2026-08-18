@@ -9,7 +9,7 @@
             <p class="text-muted mb-0">
                 {{ $zapisnik->project?->name ? 'Projekat: '.$zapisnik->project->name : 'Bez projekta' }}
                 · <span class="badge bg-primary">{{ $zapisnik->meetingTypeLabel() }}</span>
-                @if($zapisnik->grupaRadova)
+                @if($zapisnik->meeting_type === 'kooperanti' && $zapisnik->grupaRadova)
                     · <span class="badge bg-secondary">{{ trim(($zapisnik->grupaRadova->sifra ? $zapisnik->grupaRadova->sifra.' — ' : '').$zapisnik->grupaRadova->naziv) }}</span>
                 @endif
                 @if($zapisnik->user)
@@ -249,7 +249,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <div class="form-text">Prikazuje se samo za koordinacioni sastanak — AI fokusira tu grupu radova.</div>
+                        <div class="form-text">Prikazuje se samo za sastanak sa kooperantima — AI fokusira izabranu grupu radova.</div>
                     </div>
                     <button type="submit" class="btn btn-warning btn-lg"
                             @disabled(!empty($aiServiceBusy))
@@ -488,7 +488,7 @@
         const grupa = selectId ? document.getElementById(selectId) : null;
         if (!typeSel || !wrap) return;
         function sync() {
-            const show = typeSel.value === 'koordinacioni';
+            const show = typeSel.value === 'kooperanti';
             wrap.style.display = show ? '' : 'none';
             if (!show && grupa) grupa.value = '';
         }
