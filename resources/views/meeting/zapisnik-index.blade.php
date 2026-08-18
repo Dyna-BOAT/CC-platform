@@ -50,6 +50,11 @@
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
 
     <div class="card mb-3">
         <div class="card-body">
@@ -70,7 +75,59 @@
         </div>
     </div>
 
+    <div class="card mb-3 border-success">
+        <div class="card-header bg-success text-white fw-semibold">Dodaj već gotov Word zapisnik</div>
+        <div class="card-body">
+            <p class="small text-muted">
+                Ako je zapisnik napravljen ručno, dodajte postojeći <strong>.docx</strong> fajl.
+                Biće sačuvan u aplikaciji i dostupan svim prijavljenim korisnicima za preuzimanje.
+            </p>
+            <form method="POST" action="{{ route('meeting.zapisnik.manual-word.store') }}"
+                  enctype="multipart/form-data" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-4">
+                    <label class="form-label">Projekat</label>
+                    <select name="project_id" class="form-select">
+                        <option value="">— bez projekta —</option>
+                        @foreach($projects as $p)
+                            <option value="{{ $p->id }}" @selected((int) old('project_id', $project?->id) === (int) $p->id)>
+                                {{ $p->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Tip sastanka</label>
+                    <select name="meeting_type" class="form-select" required>
+                        @foreach(\App\Models\MeetingZapisnik::MEETING_TYPES as $key => $label)
+                            <option value="{{ $key }}" @selected(old('meeting_type', 'koordinacioni') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Datum sastanka</label>
+                    <input type="date" name="meeting_date" class="form-control"
+                           value="{{ old('meeting_date', now()->format('Y-m-d')) }}">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Naziv zapisnika</label>
+                    <input type="text" name="title" class="form-control" value="{{ old('title') }}"
+                           placeholder="Ako ostane prazno, koristi se naziv Word fajla">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label">Gotov Word dokument (.docx, do 20 MB)</label>
+                    <input type="file" name="manual_docx" class="form-control"
+                           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-success w-100">Dodaj Word</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card mb-3 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">Novi zapisnik iz audio-snimka i AI obrade</div>
         <div class="card-body">
             <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="row g-2 align-items-end" id="zapisnik-create-form">
                 @csrf
@@ -144,7 +201,13 @@
                         <td class="small">{{ $item->meetingTypeLabel() }}</td>
                         <td>{{ $item->project?->name ?? '—' }}</td>
                         <td class="small">{{ $item->user?->name ?? '—' }}</td>
-                        <td><span class="badge bg-secondary">{{ $item->status }}</span></td>
+                        <td>
+                            @if($item->manual_docx_path)
+                                <span class="badge bg-success">Gotov Word</span>
+                            @else
+                                <span class="badge bg-secondary">{{ $item->status }}</span>
+                            @endif
+                        </td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td class="text-nowrap">
                             @if($canEditRow)
@@ -152,7 +215,13 @@
                             @else
                                 <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-secondary">Pregled</a>
                             @endif
-                            <a href="{{ route('meeting.zapisnik.export', $item) }}" class="btn btn-sm btn-outline-success">Word</a>
+                            @if($item->manual_docx_path)
+                                <a href="{{ route('meeting.zapisnik.manual-word.download', $item) }}"
+                                   class="btn btn-sm btn-success">Preuzmi Word</a>
+                            @else
+                                <a href="{{ route('meeting.zapisnik.export', $item) }}"
+                                   class="btn btn-sm btn-outline-success">Word</a>
+                            @endif
                             @if($canDelete)
                                 <form method="POST"
                                       action="{{ route('meeting.zapisnik.destroy', $item) }}"

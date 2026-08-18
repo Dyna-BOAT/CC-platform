@@ -97,6 +97,68 @@ class MeetingZapisnikController extends Controller
         return redirect()->route('meeting.zapisnik.show', $zapisnik);
     }
 
+    public function storeManualWord(Request $request)
+    {
+        $data = $request->validate([
+            'project_id' => 'nullable|exists:projects,id',
+            'meeting_type' => 'required|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
+            'title' => 'nullable|string|max:255',
+            'meeting_date' => 'nullable|date',
+            'manual_docx' => 'required|file|mimes:docx|max:20480',
+        ]);
+
+        $file = $request->file('manual_docx');
+        $originalName = mb_substr(
+            basename(str_replace('\\', '/', $file->getClientOriginalName())),
+            0,
+            255
+        );
+        $stored = $file->storeAs(
+            'meeting-zapisnici/manual',
+            Str::uuid().'.docx',
+            'local'
+        );
+
+        try {
+            $title = trim((string) ($data['title'] ?? ''));
+            if ($title === '') {
+                $title = pathinfo($originalName, PATHINFO_FILENAME);
+            }
+
+            $zapisnik = MeetingZapisnik::query()->create([
+                'project_id' => $data['project_id'] ?? null,
+                'user_id' => $request->user()->id,
+                'title' => $title,
+                'meeting_type' => MeetingZapisnik::normalizeMeetingType($data['meeting_type']),
+                'meeting_date' => $data['meeting_date'] ?? now()->toDateString(),
+                'record_date' => now()->toDateString(),
+                'storage_location' => 'Server',
+                'prepared_by' => $request->user()->name,
+                'distribution_list' => 'Učesnicima sastanka, Uprava kompanije',
+                'manual_docx_path' => $stored,
+                'manual_docx_original_name' => $originalName,
+                'manual_docx_uploaded_at' => now(),
+                'export_format' => 'docx',
+                'status' => 'uploaded',
+                'attachments' => [],
+            ]);
+            $zapisnik->update([
+                'meeting_number' => sprintf(
+                    '%03d/%s',
+                    $zapisnik->id,
+                    $zapisnik->meeting_date?->format('y') ?? now()->format('y')
+                ),
+            ]);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($stored);
+            throw $e;
+        }
+
+        return redirect()
+            ->route('meeting.zapisnik.index', array_filter(['project_id' => $zapisnik->project_id]))
+            ->with('success', 'Gotov Word zapisnik je dodat i dostupan za preuzimanje.');
+    }
+
     public function show(MeetingZapisnik $zapisnik)
     {
         $this->authorizeView($zapisnik);
@@ -422,6 +484,10 @@ class MeetingZapisnikController extends Controller
     {
         $this->authorizeView($zapisnik);
 
+        if ($zapisnik->manual_docx_path) {
+            return $this->downloadManualWord($zapisnik);
+        }
+
         if ($zapisnik->export_format === 'pdf') {
             return view('meeting.zapisnik-print', compact('zapisnik'));
         }
@@ -432,12 +498,30 @@ class MeetingZapisnikController extends Controller
         return response()->download($path, $filename)->deleteFileAfterSend(true);
     }
 
+    public function downloadManualWord(MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeView($zapisnik);
+
+        if (! $zapisnik->manual_docx_path
+            || ! Storage::disk('local')->exists($zapisnik->manual_docx_path)) {
+            abort(404, 'Ručni Word zapisnik nije pronađen.');
+        }
+
+        return Storage::disk('local')->download(
+            $zapisnik->manual_docx_path,
+            $zapisnik->manual_docx_original_name ?: 'Zapisnik_sastanka.docx'
+        );
+    }
+
     public function destroy(MeetingZapisnik $zapisnik)
     {
         $this->authorizeEdit($zapisnik);
 
         if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
             Storage::disk('local')->delete($zapisnik->audio_path);
+        }
+        if ($zapisnik->manual_docx_path && Storage::disk('local')->exists($zapisnik->manual_docx_path)) {
+            Storage::disk('local')->delete($zapisnik->manual_docx_path);
         }
 
         $attachments = is_array($zapisnik->attachments) ? $zapisnik->attachments : [];

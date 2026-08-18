@@ -174,6 +174,8 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.index');
     Route::post('/', [\App\Http\Controllers\MeetingZapisnikController::class, 'create'])
         ->name('meeting.zapisnik.create');
+    Route::post('/manual-word', [\App\Http\Controllers\MeetingZapisnikController::class, 'storeManualWord'])
+        ->name('meeting.zapisnik.manual-word.store');
     Route::get('/{zapisnik}', [\App\Http\Controllers\MeetingZapisnikController::class, 'show'])
         ->name('meeting.zapisnik.show');
     Route::post('/{zapisnik}/audio', [\App\Http\Controllers\MeetingZapisnikController::class, 'uploadAudio'])
@@ -192,6 +194,8 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.attachments.remove');
     Route::get('/{zapisnik}/export', [\App\Http\Controllers\MeetingZapisnikController::class, 'export'])
         ->name('meeting.zapisnik.export');
+    Route::get('/{zapisnik}/manual-word', [\App\Http\Controllers\MeetingZapisnikController::class, 'downloadManualWord'])
+        ->name('meeting.zapisnik.manual-word.download');
     Route::delete('/{zapisnik}', [\App\Http\Controllers\MeetingZapisnikController::class, 'destroy'])
         ->name('meeting.zapisnik.destroy');
 });

@@ -3,6 +3,8 @@
 namespace App\Services\Meeting;
 
 use App\Models\MeetingZapisnik;
+use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\SimpleType\Jc;
 use PhpOffice\PhpWord\TemplateProcessor;
 use RuntimeException;
 
@@ -10,6 +12,10 @@ class ZapisnikDocxExporter
 {
     public function exportToTempFile(MeetingZapisnik $z): string
     {
+        if (MeetingZapisnik::normalizeMeetingType($z->meeting_type) !== 'koordinacioni') {
+            return $this->exportGeneric($z);
+        }
+
         $templatePath = resource_path('templates/DI.OB.01-zapisnik-template.docx');
         if (! is_readable($templatePath)) {
             throw new RuntimeException('DI.OB.01 Word šablon nije pronađen.');
@@ -63,6 +69,63 @@ class ZapisnikDocxExporter
         $path = $tmp.'.docx';
         @unlink($tmp);
         $template->saveAs($path);
+
+        return $path;
+    }
+
+    private function exportGeneric(MeetingZapisnik $z): string
+    {
+        $z->loadMissing(['project:id,name']);
+
+        $phpWord = new PhpWord();
+        $phpWord->setDefaultFontName('Arial');
+        $phpWord->setDefaultFontSize(11);
+
+        $section = $phpWord->addSection([
+            'marginTop' => 900,
+            'marginBottom' => 900,
+            'marginLeft' => 1134,
+            'marginRight' => 1134,
+        ]);
+
+        $section->addText('STRUCTURA CONCEPT', ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER]);
+        $section->addTextBreak(1);
+        $section->addText(
+            mb_strtoupper($z->title ?: 'Zapisnik sa sastanka'),
+            ['bold' => true, 'size' => 16],
+            ['alignment' => Jc::CENTER]
+        );
+        $section->addTextBreak(1);
+
+        foreach ([
+            'Tip sastanka' => $z->meetingTypeLabel(),
+            'Projekat' => $z->project?->name ?? '—',
+            'Datum' => $z->meeting_date?->format('d.m.Y') ?? '—',
+            'Mesto' => $z->location ?: '—',
+            'Učesnici' => $z->participants ?: '—',
+        ] as $label => $value) {
+            $run = $section->addTextRun();
+            $run->addText($label.': ', ['bold' => true]);
+            $run->addText((string) $value);
+        }
+
+        foreach ([
+            '1. Dnevni red / agenda' => $z->agenda ?: '—',
+            '2. Tok sastanka' => $z->transcript ?: '—',
+            '3. Zaključci' => $z->conclusions ?: '—',
+            '4. Aktivnosti / zadaci' => $z->action_items ?: '—',
+        ] as $heading => $body) {
+            $section->addTextBreak(1);
+            $section->addText($heading, ['bold' => true, 'size' => 12, 'underline' => 'single']);
+            foreach (preg_split('/\R/u', (string) $body) ?: [] as $line) {
+                $section->addText($line !== '' ? $line : ' ');
+            }
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'zapisnik_');
+        $path = $tmp.'.docx';
+        @unlink($tmp);
+        \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($path);
 
         return $path;
     }

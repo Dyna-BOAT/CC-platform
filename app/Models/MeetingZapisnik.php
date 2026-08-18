@@ -135,6 +135,9 @@ class MeetingZapisnik extends Model
         'ai_error',
         'audio_path',
         'audio_original_name',
+        'manual_docx_path',
+        'manual_docx_original_name',
+        'manual_docx_uploaded_at',
         'attachments',
         'export_format',
         'status',
@@ -143,6 +146,7 @@ class MeetingZapisnik extends Model
     protected $casts = [
         'meeting_date' => 'date',
         'record_date' => 'date',
+        'manual_docx_uploaded_at' => 'datetime',
         'attachments' => 'array',
     ];
 

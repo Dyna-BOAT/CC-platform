@@ -40,6 +40,22 @@
         </div>
     @endif
 
+    @if($zapisnik->manual_docx_path)
+        <div class="card mb-3 border-success">
+            <div class="card-header bg-success text-white fw-semibold">Ručno izrađen Word zapisnik</div>
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <div class="fw-semibold">{{ $zapisnik->manual_docx_original_name ?: 'Zapisnik_sastanka.docx' }}</div>
+                    <div class="small text-muted">
+                        Dodat {{ $zapisnik->manual_docx_uploaded_at?->format('d.m.Y H:i') ?: $zapisnik->created_at?->format('d.m.Y H:i') }}
+                    </div>
+                </div>
+                <a href="{{ route('meeting.zapisnik.manual-word.download', $zapisnik) }}"
+                   class="btn btn-success">Preuzmi gotov Word</a>
+            </div>
+        </div>
+    @endif
+
     @php
         $whOk = ($whisperHealth['status'] ?? '') === 'OK';
         $panelUrl = rtrim((string) config('whisper.panel_url', config('whisper.base_url')), '/');
@@ -315,12 +331,16 @@
                         <input type="text" name="storage_location" class="form-control"
                                value="{{ old('storage_location', $zapisnik->storage_location ?: 'Server') }}">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-12 coordination-only mb-n2">
+                        <div class="fw-semibold">Trajanje koordinacionog sastanka</div>
+                        <div class="small text-muted">Unesite vreme početka i vreme završetka.</div>
+                    </div>
+                    <div class="col-md-2 coordination-only">
                         <label class="form-label">Vreme početka</label>
                         <input type="time" name="start_time" class="form-control"
                                value="{{ old('start_time', $zapisnik->start_time ? substr($zapisnik->start_time, 0, 5) : '') }}">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2 coordination-only">
                         <label class="form-label">Vreme završetka</label>
                         <input type="time" name="end_time" class="form-control"
                                value="{{ old('end_time', $zapisnik->end_time ? substr($zapisnik->end_time, 0, 5) : '') }}">
@@ -333,11 +353,11 @@
                         </select>
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Učesnici</label>
+                        <label class="form-label">Ko je prisustvovao sastanku</label>
                         <textarea name="participants" class="form-control" rows="2">{{ old('participants', $zapisnik->participants) }}</textarea>
                     </div>
-                    <div class="col-12">
-                        <label class="form-label">Odsutni</label>
+                    <div class="col-12 coordination-only">
+                        <label class="form-label">Ko je odsustvovao sa sastanka</label>
                         <textarea name="absent_participants" class="form-control" rows="2">{{ old('absent_participants', $zapisnik->absent_participants) }}</textarea>
                     </div>
                     <div class="col-12">
@@ -477,6 +497,19 @@
     }
     bindGrupaToggle('ai-meeting-type', 'ai-grupa-wrap', 'ai-grupa-radova');
     bindGrupaToggle('format-meeting-type', 'format-grupa-wrap', 'format-grupa-radova');
+
+    const formatType = document.getElementById('format-meeting-type');
+    const coordinationFields = document.querySelectorAll('.coordination-only');
+    function syncCoordinationFields() {
+        const show = formatType && formatType.value === 'koordinacioni';
+        coordinationFields.forEach((field) => {
+            field.style.display = show ? '' : 'none';
+        });
+    }
+    if (formatType) {
+        formatType.addEventListener('change', syncCoordinationFields);
+        syncCoordinationFields();
+    }
 })();
 
 (function () {
