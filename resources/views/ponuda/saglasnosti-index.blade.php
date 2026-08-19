@@ -192,8 +192,8 @@
             </table>
         </div>
         @if($documents->hasPages())
-            <div class="card-footer">
-                {{ $documents->links() }}
+            <div class="card-footer clearfix">
+                {{ $documents->links('pagination.custom') }}
             </div>
         @endif
     </div>

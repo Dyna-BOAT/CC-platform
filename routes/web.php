@@ -326,6 +326,14 @@ Route::get('/uputstvo/zapisnik-sastanka', function () {
     return view('uputstvo.zapisnik-sastanka');
 })->middleware(['auth'])->name('uputstvo.zapisnik-sastanka');
 
+Route::get('/uputstvo/zapisnik-sastanka-aplikacija', function () {
+    return view('uputstvo.zapisnik-sastanka-aplikacija');
+})->middleware(['auth'])->name('uputstvo.zapisnik-sastanka-aplikacija');
+
+Route::get('/uputstvo/pracenje-ponuda', function () {
+    return view('uputstvo.pracenje-ponuda');
+})->middleware(['auth'])->name('uputstvo.pracenje-ponuda');
+
 Route::get('/uputstvo/slanje-upita-ponudu', function () {
     return view('uputstvo.slanje-upita-ponudu');
 })->middleware(['auth'])->name('uputstvo.slanje-upita-ponudu');

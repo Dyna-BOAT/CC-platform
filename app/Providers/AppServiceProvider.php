@@ -23,6 +23,7 @@ use App\Services\Predmer\OllamaPredmerAiEnrichmentAgent;
 use App\Services\AI\Embeddings\EmbeddingProviderInterface;
 use App\Services\AI\Embeddings\FakeEmbeddingProvider;
 use App\Services\AI\Embeddings\OllamaEmbeddingProvider;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -95,6 +96,8 @@ class AppServiceProvider extends ServiceProvider
         if (str_starts_with($appUrl, 'https://')) {
             URL::forceScheme('https');
         }
+
+        Paginator::useBootstrapFive();
 
         Project::observe(ProjectObserver::class);
         PonudaDokument::observe(PonudaDokumentObserver::class);

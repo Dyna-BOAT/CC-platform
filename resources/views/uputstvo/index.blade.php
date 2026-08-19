@@ -14,6 +14,7 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item"><a href="{{ route('uputstvo.tenderski-proces') }}" class="text-primary">Tenderski proces</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.slanje-upita-ponudu') }}" class="text-primary">Slanje upita za ponudu (globalna forma i po projektu)</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-ponuda') }}" class="text-primary">Praćenje ponuda i ažuriranje statusa (po projektu i glavna pretraga)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.tender-evidencija') }}" class="text-primary">Evidencija i upravljanje listom tendera</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pravljenje-fakture') }}" class="text-primary">Pravljenje fakture (izlazne i ulazne situacije)</a></li>
@@ -28,7 +29,8 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.organizacija-dokumentacije') }}" class="text-primary">Dokumentacija</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.obavestenja') }}" class="text-primary">Obaveštenja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.komunikacija-mail') }}" class="text-primary">Komunikacija (mail) i veza sa dinamikom izvođenja</a></li>
-                        <li class="list-group-item"><a href="{{ route('uputstvo.zapisnik-sastanka') }}" class="text-primary">Kreiranje zapisnika sa sastanka</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}" class="text-primary">Zapisnik sastanka u aplikaciji (snimanje i transkript)</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.zapisnik-sastanka') }}" class="text-primary">Kreiranje zapisnika sa sastanka (telefon, TurboScribe, ChatGPT)</a></li>
                         <!-- Dodajte još uputstava po potrebi -->
                     </ul>
                 </div>

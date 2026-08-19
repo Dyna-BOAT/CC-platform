@@ -9,6 +9,7 @@
             <p class="text-muted mb-0">Audio → transkript (Whisper) → format zapisnika → prilozi → Word/PDF</p>
         </div>
         <div class="d-flex gap-2">
+            <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
             <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary btn-sm">← Dashboard</a>
         </div>
     </div>

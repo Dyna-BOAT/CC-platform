@@ -10,9 +10,17 @@
                     <i class="bi bi-journal-check"></i> Uputstvo: Kreiranje zapisnika sa sastanka
                 </h1>
                 <div class="d-flex gap-2">
+                    <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}" class="btn btn-sm btn-outline-primary">Uputstvo u aplikaciji</a>
                     <a href="{{ route('uputstvo.index') }}" class="btn btn-sm btn-outline-secondary">Sva uputstva</a>
                     <a href="{{ route('dashboard') }}" class="btn btn-sm btn-secondary">Nazad</a>
                 </div>
+            </div>
+
+            <div class="alert alert-info mb-4">
+                <strong>Preporučeni način:</strong> snimanje i transkript sada rade
+                <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}">direktno u aplikaciji</a>
+                (mikrofon ili online sastanak → Whisper → AI zapisnik → Word).
+                Ispod je stariji postupak: telefon, TurboScribe i ChatGPT.
             </div>
 
             <div class="card mb-4 shadow-sm border-info">

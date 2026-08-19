@@ -11,6 +11,9 @@
         @endif
     </h3>
     <div class="m-3" style="float: right;">
+        <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener" title="Uputstvo za praćenje ponuda">
+            <small>Uputstvo</small>
+        </a>
         <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary" style="margin-left: 10px;">
             <small>Nazad na tendere</small>
         </a>

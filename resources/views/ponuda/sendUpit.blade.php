@@ -7,6 +7,7 @@
 @endphp
 
 <div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
     <h3 @if(!empty($globalUpit)) id="globalUpitTitle" @endif>
         @if(!empty($resendLista))
             Ponovno slanje upita - tender: {{ $tender->name }}
@@ -21,6 +22,11 @@
             Upit za ponudu - tender: {{ $tender->name }}
         @endif
     </h3>
+        <div class="d-flex gap-2">
+            <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener">Uputstvo: praćenje ponuda</a>
+            <a href="{{ route('uputstvo.slanje-upita-ponudu') }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">Uputstvo: slanje upita</a>
+        </div>
+    </div>
 
     @if(!empty($resendLista))
         <div class="alert alert-warning">

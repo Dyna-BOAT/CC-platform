@@ -71,6 +71,10 @@
                        class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
+                    <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}"
+                       class="btn btn-link btn-sm w-100 mt-1">
+                        Uputstvo (snimanje i transkript)
+                    </a>
                     @if(filled(config('whisper.panel_url')))
                         <a href="{{ rtrim(config('whisper.panel_url'), '/') }}/panel"
                            class="btn btn-link btn-sm w-100 mt-1"
