@@ -46,7 +46,7 @@
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Gantt diagram</small>
+                        <small><i class="bi bi-bar-chart-steps"></i> Gantt diagram</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
