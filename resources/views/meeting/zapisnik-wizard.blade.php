@@ -133,15 +133,29 @@
     <div class="card mb-3 border-primary">
         <div class="card-header bg-primary text-white fw-semibold">1. Audio → transkript</div>
         <div class="card-body">
-            <div class="border rounded p-3 mb-3 bg-light">
+            <div class="border rounded p-3 mb-3 bg-light" id="zapisnik-rec-card">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <strong class="me-1">Snimi na stranici</strong>
                     <span class="badge bg-secondary" id="rec-timer">00:00</span>
                     <span class="small text-muted" id="rec-status">Spremano — snimak se ne čuva online.</span>
                 </div>
+                @if(($recordMode ?? null) === 'mic')
+                    <div class="alert alert-danger py-2 mb-2" id="rec-start-banner">
+                        Spremno za snimanje uživo (mikrofon). Kliknite da počnete — browser će zatražiti dozvolu.
+                        <button type="button" class="btn btn-danger btn-sm ms-2" id="rec-go-btn">Počni snimanje</button>
+                    </div>
+                @elseif(($recordMode ?? null) === 'tab')
+                    <div class="alert alert-primary py-2 mb-2" id="rec-start-banner">
+                        Online sastanak: kliknite, izaberite <strong>Chrome Tab</strong> (Teams/Meet/Zoom)
+                        i uključite <strong>Share tab audio</strong>. Preporučene su slušalice.
+                        <button type="button" class="btn btn-primary btn-sm mt-2 d-block" id="rec-go-btn">
+                            Počni snimanje (mikrofon + tab)
+                        </button>
+                    </div>
+                @endif
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-danger" id="rec-start-btn">● Snimaj mikrofon</button>
-                    <button type="button" class="btn btn-primary" id="rec-tab-start-btn">
+                    <button type="button" class="btn {{ ($recordMode ?? null) === 'mic' ? 'btn-danger' : 'btn-outline-danger' }}" id="rec-start-btn">● Snimaj mikrofon</button>
+                    <button type="button" class="btn {{ ($recordMode ?? null) === 'tab' ? 'btn-primary' : (($recordMode ?? null) === 'mic' ? 'btn-outline-primary' : 'btn-primary') }}" id="rec-tab-start-btn">
                         ● Snimaj mikrofon + drugi tab
                     </button>
                     <button type="button" class="btn btn-outline-dark" id="rec-stop-btn" disabled>■ Zaustavi i preuzmi</button>
@@ -544,6 +558,9 @@
     const stopBtn = document.getElementById('rec-stop-btn');
     const timerEl = document.getElementById('rec-timer');
     const statusEl = document.getElementById('rec-status');
+    const goBtn = document.getElementById('rec-go-btn');
+    const recCard = document.getElementById('zapisnik-rec-card');
+    const recordMode = @json($recordMode ?? null);
     if (!startBtn || !stopBtn) return;
 
     const baseName = @json('sastanak-'.$zapisnik->id.'-'.now()->format('Ymd-His'));
@@ -643,6 +660,7 @@
 
         startBtn.disabled = true;
         if (tabStartBtn) tabStartBtn.disabled = true;
+        if (goBtn) goBtn.disabled = true;
 
         try {
             if (includeTabAudio) {
@@ -684,6 +702,7 @@
             stopSourceStreams();
             startBtn.disabled = false;
             if (tabStartBtn) tabStartBtn.disabled = false;
+            if (goBtn) goBtn.disabled = false;
             setStatus(e && e.message
                 ? e.message
                 : 'Nema dozvole za mikrofon/tab ili audio izvor nije dostupan.');
@@ -701,6 +720,7 @@
             stopSourceStreams();
             startBtn.disabled = false;
             if (tabStartBtn) tabStartBtn.disabled = false;
+            if (goBtn) goBtn.disabled = false;
             return;
         }
 
@@ -724,6 +744,9 @@
         startedAt = Date.now();
         startBtn.disabled = true;
         if (tabStartBtn) tabStartBtn.disabled = true;
+        if (goBtn) goBtn.disabled = true;
+        const banner = document.getElementById('rec-start-banner');
+        if (banner) banner.remove();
         stopBtn.disabled = false;
         setStatus(includeTabAudio
             ? 'Snimanje mikrofona i zvuka izabranog taba u toku…'
@@ -742,6 +765,7 @@
         }
         startBtn.disabled = false;
         if (tabStartBtn) tabStartBtn.disabled = false;
+        if (goBtn) goBtn.disabled = false;
         stopBtn.disabled = true;
         if (recorder && recorder.state !== 'inactive') {
             setStatus('Pripremam preuzimanje…');
@@ -753,6 +777,16 @@
     startBtn.addEventListener('click', function () { startRec(false); });
     tabStartBtn?.addEventListener('click', function () { startRec(true); });
     stopBtn.addEventListener('click', stopRec);
+    goBtn?.addEventListener('click', function () { startRec(recordMode === 'tab'); });
+
+    if (recordMode && recCard) {
+        recCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('rec');
+            window.history.replaceState({}, '', url);
+        } catch (e) {}
+    }
 })();
 
 (function () {

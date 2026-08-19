@@ -71,6 +71,7 @@ class MeetingZapisnikController extends Controller
             'project_id' => 'nullable|exists:projects,id',
             'meeting_type' => 'nullable|in:'.implode(',', array_keys(MeetingZapisnik::MEETING_TYPES)),
             'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
+            'record_mode' => 'nullable|in:mic,tab',
         ]);
 
         $projectId = isset($data['project_id']) ? (int) $data['project_id'] : null;
@@ -106,7 +107,12 @@ class MeetingZapisnikController extends Controller
             'meeting_number' => sprintf('%03d/%s', $zapisnik->id, now()->format('y')),
         ]);
 
-        return redirect()->route('meeting.zapisnik.show', $zapisnik);
+        $recordMode = $data['record_mode'] ?? null;
+
+        return redirect()->route('meeting.zapisnik.show', array_filter([
+            'zapisnik' => $zapisnik,
+            'rec' => $recordMode,
+        ]));
     }
 
     public function storeManualWord(Request $request)
@@ -171,7 +177,7 @@ class MeetingZapisnikController extends Controller
             ->with('success', 'Gotov Word zapisnik je dodat i dostupan za preuzimanje.');
     }
 
-    public function show(MeetingZapisnik $zapisnik)
+    public function show(Request $request, MeetingZapisnik $zapisnik)
     {
         $this->authorizeView($zapisnik);
         $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name']);
@@ -185,6 +191,9 @@ class MeetingZapisnikController extends Controller
         $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
         $grupeRadova = $this->grupeRadovaOptions();
         $canEdit = $this->canEdit($zapisnik);
+        $recordMode = in_array($request->query('rec'), ['mic', 'tab'], true)
+            ? $request->query('rec')
+            : null;
 
         return view('meeting.zapisnik-wizard', compact(
             'zapisnik',
@@ -192,7 +201,8 @@ class MeetingZapisnikController extends Controller
             'whisperHealth',
             'aiServiceBusy',
             'grupeRadova',
-            'canEdit'
+            'canEdit',
+            'recordMode'
         ));
     }
 
