@@ -161,6 +161,36 @@
         </div>
         @endif
         
+        <!-- Gantt -->
+        @php
+            $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
+            $canOpenGantt = auth()->user()?->hasAnyRole(array_merge(
+                ['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'],
+                $rolesTehDir,
+                [
+                    'Koordinator projekta',
+                    'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
+                    'Pravnik',
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',
+                    'Referent tehnicke pripreme',
+                ]
+            ));
+        @endphp
+        @if($canOpenGantt)
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-bar-chart-steps"></i> Gantt diagram</h5>
+                    <p class="card-text text-muted">Vremenski pregled plana ugovaranja</p>
+                    <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <!-- Plan ugovaranja -->
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
