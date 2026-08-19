@@ -87,6 +87,30 @@
                 </a><br />
             @endif
 
+            {{-- Snimanje sastanka --}}
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
+                $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
+            )))
+                <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="d-inline">
+                    @csrf
+                    <input type="hidden" name="meeting_type" value="koordinacioni">
+                    <input type="hidden" name="record_mode" value="mic">
+                    <button type="submit" class="btn btn-danger mb-2 col-md-6">
+                        <i class="bi bi-mic"></i> Snimi sastanak
+                    </button>
+                </form><br />
+                <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="d-inline">
+                    @csrf
+                    <input type="hidden" name="meeting_type" value="koordinacioni">
+                    <input type="hidden" name="record_mode" value="tab">
+                    <button type="submit" class="btn btn-primary mb-2 col-md-6">
+                        <i class="bi bi-camera-video"></i> Snimi online sastanak
+                    </button>
+                </form><br />
+            @endif
+
             {{-- Lista tendera --}}
             @if(Auth::user()->hasAnyRole(array_merge(
                 $roles_admins, $roles_top, $roles_tp, $roles_nabavka,

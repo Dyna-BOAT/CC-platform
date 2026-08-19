@@ -68,13 +68,9 @@
                     <h5 class="card-title">Zapisnik Sastanka</h5>
                     <p class="card-text text-muted">Audio → Whisper → AI zapisnik → Word</p>
                     <a href="{{ route('meeting.zapisnik.index', ['project_id' => $project->id]) }}"
-                       class="btn btn-outline-dark btn-sm w-100 mb-1">
+                       class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
-                    @include('projects.partials.zapisnik-record-buttons', [
-                        'project' => $project,
-                        'fullWidth' => true,
-                    ])
                     @if(filled(config('whisper.panel_url')))
                         <a href="{{ rtrim(config('whisper.panel_url'), '/') }}/panel"
                            class="btn btn-link btn-sm w-100 mt-1"

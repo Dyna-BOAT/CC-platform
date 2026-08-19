@@ -33,7 +33,6 @@
                     @endif
                 </td>
                 <td class="d-flex flex-wrap gap-2">
-                    @include('projects.partials.zapisnik-record-buttons', ['project' => $project])
                     @if(auth()->user()->canAccessUgovorInvestitor())
                     <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
