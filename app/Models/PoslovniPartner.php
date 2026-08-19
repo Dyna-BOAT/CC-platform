@@ -162,36 +162,18 @@ class PoslovniPartner extends Model
 
     /**
      * Pretraga po nazivu, PIB-u ili opisu primarne delatnosti.
+     * Tip „Ostalo“ se ne prikazuje, osim kada se traži po PIB-u.
      */
     public function scopeSearchTerm($query, ?string $term)
     {
         $term = trim((string) $term);
         if ($term === '') {
-            return $query;
-        }
-
-        return $query->where(function ($q) use ($term) {
-            $q->where('naziv', 'like', '%'.$term.'%')
-                ->orWhere('pib', 'like', '%'.$term.'%')
-                ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
-        });
-    }
-
-    /**
-     * Autocomplete: tip „Ostalo“ je sakriven iz pretrage po nazivu/delatnosti,
-     * ali se i dalje nalazi kada se traži po PIB-u.
-     */
-    public function scopeSearchTermAutocomplete($query, ?string $term)
-    {
-        $term = trim((string) $term);
-        if ($term === '') {
-            return $query->whereRaw('0 = 1');
+            return $query->visibleInLists();
         }
 
         $pibTerm = preg_replace('/\s+/', '', $term) ?? $term;
 
         return $query->where(function ($q) use ($term, $pibTerm) {
-            // Vidljivi tipovi: naziv / PIB / delatnost
             $q->where(function ($visible) use ($term) {
                 $visible->visibleInLists()
                     ->where(function ($search) use ($term) {
@@ -201,7 +183,6 @@ class PoslovniPartner extends Model
                     });
             });
 
-            // Tip „Ostalo“: samo po PIB-u
             $q->orWhere(function ($hidden) use ($term, $pibTerm) {
                 $hidden->where('tip', self::TIP_OSTALO)
                     ->where(function ($pibQ) use ($term, $pibTerm) {
@@ -212,6 +193,19 @@ class PoslovniPartner extends Model
                     });
             });
         });
+    }
+
+    /**
+     * Autocomplete: prazan upit ne vraća ništa; inače ista pravila kao searchTerm.
+     */
+    public function scopeSearchTermAutocomplete($query, ?string $term)
+    {
+        $term = trim((string) $term);
+        if ($term === '') {
+            return $query->whereRaw('0 = 1');
+        }
+
+        return $query->searchTerm($term);
     }
 
     /** @return array<string, string> */

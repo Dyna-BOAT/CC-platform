@@ -23,6 +23,7 @@
                        class="form-control" 
                        placeholder="npr. naziv, PIB, armatura, HVAC, elektro..."
                        value="{{ request('search') }}">
+                <div class="form-text">Firme tipa „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u.</div>
             </div>
             <div class="col-md-4">
                 <label for="tip" class="form-label">Tip partnera</label>
