@@ -97,7 +97,8 @@
                     @csrf
                     <input type="hidden" name="meeting_type" value="koordinacioni">
                     <input type="hidden" name="record_mode" value="mic">
-                    <button type="submit" class="btn btn-danger mb-2 col-md-6">
+                    <button type="submit" class="btn mb-2 col-md-6 text-white"
+                            style="background-color:#0b2545;border-color:#0b2545;">
                         <i class="bi bi-mic"></i> Snimi sastanak
                     </button>
                 </form><br />
