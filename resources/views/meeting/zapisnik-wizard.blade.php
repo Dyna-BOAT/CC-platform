@@ -99,25 +99,31 @@
     @endif
 
     @if(! $whOk)
+        @php
+            $whErr = (string) ($whisperHealth['error'] ?? '');
+            $whHung = str_contains($whErr, 'timed out') || str_contains($whErr, 'cURL error 28');
+        @endphp
         <div class="alert alert-warning">
-            Collision ne može da dostigne Whisper na
-            <code>{{ $whisperBase ?: '(prazan WHISPER_BASE_URL)' }}</code>.
-            @if(!empty($whisperHealth['error']))
-                <div class="small mt-1"><strong>Greška:</strong> {{ $whisperHealth['error'] }}</div>
+            <strong>Whisper trenutno nije dostupan.</strong>
+            Lista i Word i dalje rade; transkripcija audio-snimka neće raditi dok se servis ne podigne.
+            <div class="small mt-2">
+                Server zove <code>{{ $whisperBase ?: '(prazan WHISPER_BASE_URL)' }}</code>
+                (WSL Whisper preko tunela na Hetzner host port 8000).
+            </div>
+            @if($whHung)
+                <div class="small mt-1">
+                    Tunel visí ili Whisper ne odgovara (nije connection refused — zato stranica ranije čeka 30 s).
+                </div>
+            @elseif($whErr !== '')
+                <div class="small mt-1 text-muted">{{ \Illuminate\Support\Str::limit($whErr, 180) }}</div>
             @endif
-            <p class="small mb-1 mt-2">
-                Ako je ovo krenulo <strong>odmah posle AI obrade zapisnika</strong>, Whisper na PC-u je verovatno pao
-                jer je Ollama uzela GPU. Pokreni ponovo Whisper API na WSL, pa osveži ovu stranicu.
-            </p>
-            <p class="small mb-0">Trenutni tunnel (primer): <code>https://imaging-mpg-expectations-borough.trycloudflare.com</code></p>
             <ol class="mb-0 mt-2 small">
-                <li>Na PC-u: Whisper + <code>cloudflared</code> moraju ostati up</li>
-                <li>Na serveru u <code>.env</code>:
-                    <code>WHISPER_BASE_URL=</code> i <code>WHISPER_PANEL_URL=</code> = <strong>isti</strong> novi URL</li>
-                <li><code>php artisan config:clear</code> (u Dockeru: <code>docker exec php-fpm php artisan config:clear</code>)</li>
-                <li>Provera: <code>docker exec php-fpm curl -sS https://imaging-mpg-expectations-borough.trycloudflare.com/health</code></li>
-                <li>Ili radi direktno na panelu (bez Laravel health):
-                    <a href="{{ $panelUrl }}/panel" target="_blank" rel="noopener">{{ $panelUrl }}/panel</a></li>
+                <li>Na WSL pokreni Whisper i ostavi terminal otvoren:
+                    <code>cd ~/whisper-api && source venv/bin/activate && uvicorn main:app --host 0.0.0.0 --port 8000</code></li>
+                <li>Provera na PC-u: <code>curl -sS --max-time 5 http://127.0.0.1:8000/health</code></li>
+                <li>Ako lokalno radi, a Collision i dalje ne vidi: ponovo podigni SSH reverse tunel za port 8000 ka Hetzneru.</li>
+                <li>Provera sa servera:
+                    <code>docker exec php-fpm curl -sS --max-time 5 http://172.19.0.1:8000/health</code></li>
             </ol>
         </div>
     @endif
