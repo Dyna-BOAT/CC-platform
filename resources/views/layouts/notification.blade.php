@@ -44,10 +44,12 @@
                                         {{ $notification->data['action_label'] }}
                                     </span>
                                     @endif
-                                    @if(!empty($notification->data['iz_importa']))
-                                    <span class="badge bg-primary" title="Verzija kreirana iz Excel importa"><i class="bi bi-file-earmark-excel"></i> Import</span>
-                                    @else
-                                    <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama"><i class="bi bi-pencil"></i> Izmene</span>
+                                    @if(array_key_exists('iz_importa', $notification->data))
+                                        @if(!empty($notification->data['iz_importa']))
+                                        <span class="badge bg-primary" title="Verzija kreirana iz Excel importa"><i class="bi bi-file-earmark-excel"></i> Import</span>
+                                        @else
+                                        <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama"><i class="bi bi-pencil"></i> Izmene</span>
+                                        @endif
                                     @endif
                                 </div>
                                 @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)

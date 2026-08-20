@@ -9,12 +9,22 @@ class UserController extends Controller
 {
     public function search(Request $request)
     {
-        $term = $request->get('q', '');
+        $term = trim((string) $request->get('q', ''));
+        if ($term === '') {
+            return response()->json([]);
+        }
+
+        $like = '%'.$term.'%';
+        $emailPrefix = $term.'%';
 
         $users = User::query()
-            ->where('name', 'like', "%{$term}%")
-            ->orWhere('email', 'like', "%{$term}%")
-            ->limit(10)
+            ->where(function ($q) use ($like) {
+                $q->where('email', 'like', $like)
+                    ->orWhere('name', 'like', $like);
+            })
+            ->orderByRaw('CASE WHEN email LIKE ? THEN 0 ELSE 1 END', [$emailPrefix])
+            ->orderBy('email')
+            ->limit(15)
             ->get(['id', 'name', 'email']);
 
         return response()->json($users);

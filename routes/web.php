@@ -200,6 +200,10 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.destroy');
 });
 
+Route::post('/obavestenja/email', [\App\Http\Controllers\EmailNotificationController::class, 'send'])
+    ->middleware(['auth', 'verified'])
+    ->name('notifications.email.send');
+
 Route::get('/ai', [\App\Http\Controllers\Ai\AiDashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.dashboard');

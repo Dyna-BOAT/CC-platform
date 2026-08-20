@@ -231,6 +231,9 @@
                             @else
                                 <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-secondary">Pregled</a>
                             @endif
+                            @if($canEditRow)
+                                @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $item])
+                            @endif
                             @if($item->manual_docx_path)
                                 <a href="{{ route('meeting.zapisnik.manual-word.download', $item) }}"
                                    class="btn btn-sm btn-success">Preuzmi Word</a>
@@ -257,4 +260,5 @@
         </table>
     </div>
 </div>
+@include('notifications.partials.send-email-modal')
 @endsection

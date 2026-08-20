@@ -226,4 +226,48 @@ class MeetingZapisnik extends Model
     {
         return self::MEETING_TYPE_PROMPTS;
     }
+
+    /**
+     * Primaoci iz polja učesnika (email + prikazno ime).
+     *
+     * @return list<array{email: string, label: string}>
+     */
+    public function participantRecipients(): array
+    {
+        $raw = trim((string) ($this->participants ?? ''));
+        if ($raw === '') {
+            return [];
+        }
+
+        $out = [];
+        $seen = [];
+        foreach (preg_split('/[;\n]+/u', $raw) ?: [] as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+
+            $label = $part;
+            $email = null;
+            if (preg_match('/^(.*?)\s*<([^>]+)>\s*$/u', $part, $m)) {
+                $label = trim($m[1]) !== '' ? trim($m[1]) : trim($m[2]);
+                $email = strtolower(trim($m[2]));
+            } elseif (preg_match('/^(.*?)\s*\(([^)]+@[^)]+)\)\s*$/u', $part, $m)) {
+                $label = trim($m[1]) !== '' ? trim($m[1]) : trim($m[2]);
+                $email = strtolower(trim($m[2]));
+            } elseif (preg_match('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $part, $m)) {
+                $email = strtolower($m[0]);
+                $label = $part === $m[0] ? $email : trim(str_replace($m[0], '', $part));
+                $label = trim($label, " \t\n\r\0\x0B,<>()") ?: $email;
+            }
+
+            if (! $email || ! filter_var($email, FILTER_VALIDATE_EMAIL) || isset($seen[$email])) {
+                continue;
+            }
+            $seen[$email] = true;
+            $out[] = ['email' => $email, 'label' => $label];
+        }
+
+        return $out;
+    }
 }

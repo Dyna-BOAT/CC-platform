@@ -18,7 +18,12 @@
                 · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
             </p>
         </div>
-        <a href="{{ route('meeting.zapisnik.index', ['project_id' => $zapisnik->project_id]) }}" class="btn btn-outline-secondary btn-sm">← Lista</a>
+        <div class="d-flex gap-2">
+            @if($canEdit ?? false)
+                @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $zapisnik])
+            @endif
+            <a href="{{ route('meeting.zapisnik.index', ['project_id' => $zapisnik->project_id]) }}" class="btn btn-outline-secondary btn-sm">← Lista</a>
+        </div>
     </div>
 
     @php $canEdit = $canEdit ?? false; @endphp
@@ -392,9 +397,27 @@
                             <option value="pdf" @selected(old('export_format', $zapisnik->export_format) === 'pdf')>PDF (štampa iz pregledača)</option>
                         </select>
                     </div>
-                    <div class="col-12">
-                        <label class="form-label">Ko je prisustvovao sastanku</label>
-                        <textarea name="participants" class="form-control" rows="2">{{ old('participants', $zapisnik->participants) }}</textarea>
+                    <div class="col-12" id="participants-picker">
+                        <label class="form-label" for="participants-search">Ko je prisustvovao sastanku</label>
+                        <div id="participants-chips" class="d-flex flex-wrap gap-2 mb-2"></div>
+                        <div class="position-relative">
+                            <div class="input-group">
+                                <input type="text"
+                                       id="participants-search"
+                                       class="form-control"
+                                       placeholder="Pretraži po emailu korisnika ili upiši mejl…"
+                                       autocomplete="off">
+                                <button type="button" class="btn btn-outline-dark" id="participants-add-email">
+                                    Dodaj email
+                                </button>
+                            </div>
+                            <ul id="participants-results" class="list-group position-absolute w-100 shadow-sm mt-1" style="z-index: 20; max-height: 240px; overflow: auto;"></ul>
+                        </div>
+                        <textarea name="participants" id="participants-value" class="d-none">{{ old('participants', $zapisnik->participants) }}</textarea>
+                        <div class="form-text">
+                            Kucajte email — prikazuju se svi korisnici. Ako osobe nema u sistemu, dopišite mejl i kliknite
+                            <strong>Dodaj email</strong> (ili Enter).
+                        </div>
                     </div>
                     <div class="col-12 coordination-only">
                         <label class="form-label">Ko je odsustvovao sa sastanka</label>
@@ -507,7 +530,7 @@
         </div>
     </div>
 
-    <div class="d-flex gap-2 mb-5">
+    <div class="d-flex flex-wrap gap-2 mb-5">
         <a href="{{ route('meeting.zapisnik.export', $zapisnik) }}" class="btn btn-success btn-lg">
             @if($zapisnik->export_format === 'pdf')
                 Otvori PDF pregled (štampa)
@@ -515,8 +538,18 @@
                 Preuzmi Word (.docx)
             @endif
         </a>
+        @if($canEdit ?? false)
+            @include('notifications.partials.zapisnik-send-email-button', [
+                'zapisnik' => $zapisnik,
+                'btnClass' => 'btn btn-outline-dark btn-lg',
+                'btnLabel' => 'Pošalji mail učesnicima',
+            ])
+        @endif
     </div>
 </div>
+@if($canEdit ?? false)
+    @include('notifications.partials.send-email-modal')
+@endif
 @endsection
 
 @push('scripts')
@@ -948,6 +981,180 @@
             if (msg) msg.textContent = 'Greška provere AI statusa.';
         }
     }, 5000);
+})();
+
+(function () {
+    const search = document.getElementById('participants-search');
+    const results = document.getElementById('participants-results');
+    const chips = document.getElementById('participants-chips');
+    const hidden = document.getElementById('participants-value');
+    const addBtn = document.getElementById('participants-add-email');
+    if (!search || !results || !chips || !hidden) return;
+
+    const searchUrl = @json(route('users.search'));
+    let selected = parseList(hidden.value);
+    let timer = null;
+
+    function parseList(raw) {
+        return String(raw || '')
+            .split(/[;\n]+/)
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .map((part) => {
+                let m = part.match(/^(.*?)\s*<([^>]+)>\s*$/);
+                if (m) {
+                    return { label: (m[1].trim() || m[2].trim()), email: m[2].trim().toLowerCase() };
+                }
+                m = part.match(/^(.*?)\s*\(([^)]+@[^)]+)\)\s*$/);
+                if (m) {
+                    return { label: m[1].trim() || m[2].trim(), email: m[2].trim().toLowerCase() };
+                }
+                const email = part.toLowerCase();
+                return { label: part, email: email };
+            });
+    }
+
+    function serialize() {
+        return selected.map((item) => {
+            if (item.email && item.email.includes('@') && item.label && item.label.toLowerCase() !== item.email) {
+                return item.label + ' <' + item.email + '>';
+            }
+            return item.label || item.email;
+        }).join('; ');
+    }
+
+    function keyOf(item) {
+        return (item.email || item.label || '').toLowerCase();
+    }
+
+    function render() {
+        chips.innerHTML = '';
+        selected.forEach((item, idx) => {
+            const tag = document.createElement('span');
+            tag.className = 'badge text-bg-light border d-inline-flex align-items-center gap-1';
+            tag.style.fontSize = '0.9em';
+            tag.style.fontWeight = '500';
+            const text = document.createElement('span');
+            text.textContent = item.email && item.email.includes('@') && item.label.toLowerCase() !== item.email
+                ? (item.label + ' · ' + item.email)
+                : (item.label || item.email);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-close ms-1';
+            btn.style.fontSize = '0.55em';
+            btn.setAttribute('aria-label', 'Ukloni');
+            btn.addEventListener('click', function () {
+                selected.splice(idx, 1);
+                hidden.value = serialize();
+                render();
+            });
+            tag.appendChild(text);
+            tag.appendChild(btn);
+            chips.appendChild(tag);
+        });
+        hidden.value = serialize();
+    }
+
+    function alreadyHas(email) {
+        const key = String(email || '').toLowerCase();
+        return selected.some((item) => keyOf(item) === key);
+    }
+
+    function addUser(user) {
+        const email = String(user.email || '').trim().toLowerCase();
+        if (!email || alreadyHas(email)) return;
+        selected.push({ label: (user.name || email).trim(), email: email });
+        hidden.value = serialize();
+        render();
+        search.value = '';
+        results.innerHTML = '';
+    }
+
+    function looksLikeEmail(value) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    }
+
+    function addTypedEmail() {
+        const value = search.value.trim();
+        if (!value) return;
+        if (!looksLikeEmail(value)) {
+            search.classList.add('is-invalid');
+            return;
+        }
+        search.classList.remove('is-invalid');
+        if (alreadyHas(value.toLowerCase())) {
+            search.value = '';
+            results.innerHTML = '';
+            return;
+        }
+        selected.push({ label: value, email: value.toLowerCase() });
+        hidden.value = serialize();
+        render();
+        search.value = '';
+        results.innerHTML = '';
+    }
+
+    function showResults(users) {
+        results.innerHTML = '';
+        if (!users.length) {
+            const empty = document.createElement('li');
+            empty.className = 'list-group-item text-muted small';
+            empty.textContent = looksLikeEmail(search.value.trim())
+                ? 'Nema korisnika sa tim mejlom — kliknite „Dodaj email”.'
+                : 'Nema korisnika. Dopišite pun email i dodajte.';
+            results.appendChild(empty);
+            return;
+        }
+        users.forEach((user) => {
+            const li = document.createElement('li');
+            li.className = 'list-group-item list-group-item-action';
+            li.style.cursor = 'pointer';
+            li.textContent = (user.name || '') + (user.email ? ' · ' + user.email : '');
+            li.addEventListener('click', function () { addUser(user); });
+            results.appendChild(li);
+        });
+    }
+
+    search.addEventListener('input', function () {
+        search.classList.remove('is-invalid');
+        const query = search.value.trim();
+        clearTimeout(timer);
+        results.innerHTML = '';
+        if (query.length < 1) return;
+        timer = setTimeout(function () {
+            fetch(searchUrl + '?q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } })
+                .then((res) => res.json())
+                .then(showResults)
+                .catch(function () {
+                    results.innerHTML = '<li class="list-group-item text-danger small">Greška pretrage.</li>';
+                });
+        }, 250);
+    });
+
+    search.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            const first = results.querySelector('.list-group-item-action');
+            if (first) {
+                first.click();
+                return;
+            }
+            addTypedEmail();
+        }
+        if (ev.key === 'Escape') {
+            results.innerHTML = '';
+        }
+    });
+
+    addBtn?.addEventListener('click', addTypedEmail);
+
+    document.addEventListener('click', function (ev) {
+        if (!ev.target.closest('#participants-picker')) {
+            results.innerHTML = '';
+        }
+    });
+
+    render();
 })();
 </script>
 @endpush
