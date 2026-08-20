@@ -8,7 +8,7 @@
     <div class="card">
         <div class="p-2">
             <form method="GET" action="{{ route('analiza.ponuda', $tender->id) }}" class="row g-3">
-                <div class="col-md-8">
+                <div class="col-md-6">
                     <label for="grupa" class="form-label">Filtriraj po grupi radova</label>
                     <select name="grupa" id="grupa" class="form-select">
                         <option value="">Sve grupe</option>
@@ -20,6 +20,13 @@
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="col-md-12 btn btn-outline-dark">Filtriraj</button>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <a href="{{ route('uputstvo.pracenje-ponuda') }}"
+                       class="btn btn-outline-info w-100"
+                       target="_blank" rel="noopener">
+                        Uputstvo
+                    </a>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <a href="{{ route('offer-comparison.create', ['tender_id' => $tender->id]) }}"

@@ -8,6 +8,7 @@
             <h2 class="h4 fw-bold mb-1">Saglasnosti na ponude</h2>
             <div class="text-muted small">Sve pristigle ponude — pretraga i anotiranje dokumenata</div>
         </div>
+        <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">Lista tendera</a>
     </div>
 
