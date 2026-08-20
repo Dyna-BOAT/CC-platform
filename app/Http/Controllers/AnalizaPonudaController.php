@@ -65,10 +65,10 @@ class AnalizaPonudaController extends Controller
             'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
             'tenders' => Tender::query()->orderByDesc('created_at')->get(['id', 'name']),
             'partners' => PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->get(['id', 'naziv']),
-            'canMarkOdustali' => Auth::user()?->hasAnyRole([
-                ...UpitPonudaAccess::ADMIN_ROLES,
-                ...UpitPonudaAccess::REFERENT_ROLES,
-            ]) ?? false,
+            'canMarkOdustali' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user())
+                || (Auth::user()?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
+            'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user()),
+            'approverUsers' => \App\Support\PonudaOdobravanjeAccess::selectableApprovers(),
         ]);
     }
 
@@ -76,12 +76,10 @@ class AnalizaPonudaController extends Controller
     {
         $user = Auth::user();
         abort_unless(
-            $user?->hasAnyRole([
-                ...UpitPonudaAccess::ADMIN_ROLES,
-                ...UpitPonudaAccess::REFERENT_ROLES,
-            ]),
+            PonudaOdobravanjeAccess::canChangeObradaStatus($user)
+                || $user?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES),
             403,
-            'Samo referent može da evidentira odustajanje od ponude.'
+            'Nemate pravo da menjate status odustajanja.'
         );
 
         $data = $request->validate([
@@ -148,10 +146,8 @@ class AnalizaPonudaController extends Controller
         $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))->get();
         $canApproveAny = PonudaOdobravanjeAccess::canApproveAny(Auth::user());
         $approverUsers = PonudaOdobravanjeAccess::selectableApprovers();
-        $canMarkOdustali = Auth::user()?->hasAnyRole([
-            ...UpitPonudaAccess::ADMIN_ROLES,
-            ...UpitPonudaAccess::REFERENT_ROLES,
-        ]) ?? false;
+        $canMarkOdustali = PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user())
+            || (Auth::user()?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false);
         $predmerProject = $tender->project
             ?? Project::query()->where('tender_id', $tenderId)->first(['id', 'name', 'tender_id']);
 
@@ -502,13 +498,15 @@ class AnalizaPonudaController extends Controller
             ], 422);
         }
 
-        // Ako je već vraćeno na reviziju i postoji autor komentara, izmenu komentara može da uradi samo taj korisnik.
+        // Ako je već vraćeno na reviziju i postoji autor komentara, izmenu komentara
+        // može da uradi autor ili admin.
         if (
             $checked
             && $ponuda->revidovanje
             && Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')
             && $ponuda->revidovanje_comment_user_id !== null
             && (int) $ponuda->revidovanje_comment_user_id !== (int) Auth::id()
+            && ! PonudaOdobravanjeAccess::isAdmin(Auth::user())
         ) {
             return response()->json([
                 'success' => false,
@@ -541,6 +539,34 @@ class AnalizaPonudaController extends Controller
         $ponuda->save();
 
         return response()->json(['success' => true, 'revidovanje' => (bool) $ponuda->revidovanje]);
+    }
+
+    public function odobriDokument(Request $request, PonudaDokument $ponudaDokument)
+    {
+        $user = Auth::user();
+        $ponudaDokument->loadMissing('ponuda');
+        abort_unless(PonudaOdobravanjeAccess::canApproveDokument($user, $ponudaDokument), 403);
+
+        $data = $request->validate([
+            'approved' => ['required', 'boolean'],
+            'odobrio_user_id' => ['nullable', 'integer'],
+        ]);
+
+        $approved = $request->boolean('approved');
+        $tenderId = (int) ($ponudaDokument->tender_id ?: $ponudaDokument->ponuda?->tender_id);
+        $grupaKey = $ponudaDokument->ponuda?->grupa_radova_id;
+
+        $this->applyOdobrenjaZaDokumente(
+            collect([$ponudaDokument]),
+            $approved ? [(int) $ponudaDokument->id] : [],
+            $tenderId,
+            $grupaKey,
+            $approved && ! empty($data['odobrio_user_id'])
+                ? [(int) $ponudaDokument->id => (int) $data['odobrio_user_id']]
+                : []
+        );
+
+        return response()->json(['success' => true, 'approved' => $approved]);
     }
 
     public function dodajPonudu(Request $request, $tenderId)
@@ -598,6 +624,7 @@ class AnalizaPonudaController extends Controller
         ]);
 
         $document = \App\Models\PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
         $tenderId = $document->ponuda->tender_id ?? null;
         if (!$tenderId) {
             return back()->with('error', 'Dokument nije povezan sa tenderom.');
@@ -625,6 +652,7 @@ class AnalizaPonudaController extends Controller
     public function previewDokumentZaAnotaciju($ponudaDokumentId)
     {
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
         if (! $document->google_file_id) {
             abort(404, 'Dokument nema Drive fajl.');
         }
@@ -661,6 +689,7 @@ class AnalizaPonudaController extends Controller
         ]);
 
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
         $lista = $document->ponuda;
         if (! $lista) {
             return response()->json(['success' => false, 'error' => 'Dokument nije povezan sa listom ponuda.'], 422);
@@ -783,6 +812,7 @@ class AnalizaPonudaController extends Controller
         ]);
 
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
         $lista = $document->ponuda;
         if (! $lista) {
             return response()->json(['success' => false, 'error' => 'Dokument nije povezan sa listom ponuda.'], 422);

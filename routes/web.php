@@ -902,18 +902,27 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])
+    ->middleware('auth')
     ->name('analiza.saglasnost.upload');
 Route::get('/analiza-ponuda/anotacija/{ponudaDokument}/preview', [AnalizaPonudaController::class, 'previewDokumentZaAnotaciju'])
+    ->middleware('auth')
     ->name('analiza.anotacija.preview');
 Route::post('/analiza-ponuda/anotacija/{ponudaDokument}/drive-copy', [AnalizaPonudaController::class, 'copyDokumentZaIzmenuNaDrive'])
+    ->middleware('auth')
     ->name('analiza.anotacija.drive-copy');
 Route::post('/analiza-ponuda/anotacija/{ponudaDokument}', [AnalizaPonudaController::class, 'saveAnotacija'])
+    ->middleware('auth')
     ->name('analiza.anotacija.save');
 
 Route::post('/analiza-ponuda/update-kategorije/{ponuda}', [AnalizaPonudaController::class, 'updateKategorije'])
+    ->middleware('auth')
     ->name('analiza.update-kategorije');
 Route::post('/analiza-ponuda/revidovanje/{ponuda}', [AnalizaPonudaController::class, 'setRevidovanje'])
+    ->middleware('auth')
     ->name('analiza.set-revidovanje');
+Route::post('/analiza-ponuda/dokument/{ponudaDokument}/odobri', [AnalizaPonudaController::class, 'odobriDokument'])
+    ->middleware('auth')
+    ->name('analiza.dokument.odobri');
 
 Route::post('/analiza-ponuda/{tender}/dodaj-ponudu', [AnalizaPonudaController::class, 'dodajPonudu'])
     ->name('analiza.dodaj-ponudu');

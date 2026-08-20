@@ -153,7 +153,10 @@
                                        data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
                                        @checked((bool)($ponuda->revidovanje ?? false))>
                                 <div class="small text-muted mt-1">Vraćeno na reviziju</div>
-                                @if((bool)($ponuda->revidovanje ?? false) && (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id())
+                                @if((bool)($ponuda->revidovanje ?? false) && (
+                                    (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id()
+                                    || \App\Support\PonudaOdobravanjeAccess::isAdmin(auth()->user())
+                                ))
                                     <button type="button"
                                             class="btn btn-sm btn-outline-secondary mt-1 btn-edit-revidovanje-comment icon-btn"
                                             data-ponuda-id="{{ $ponuda->id }}"
@@ -352,6 +355,7 @@
                                             @if(!empty($doc->odbijena_google_file_id))
                                             <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">Odbijena</a>
                                             @endif
+                                            @if(\App\Support\PonudaOdobravanjeAccess::canAnnotateDokument(auth()->user(), $doc))
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
                                                     data-doc-id="{{ $doc->id }}"
@@ -359,6 +363,7 @@
                                                     title="PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)">
                                                 Anotiraj dokument
                                             </button>
+                                            @endif
                                         </div>
                                     </li>
                                     @endforeach

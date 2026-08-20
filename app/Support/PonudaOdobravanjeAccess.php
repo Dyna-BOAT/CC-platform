@@ -7,7 +7,7 @@ use App\Models\User;
 use Spatie\Permission\Models\Role;
 
 /**
- * Ko sme da čekira „Odobrena” na dokumentu ponude.
+ * Ko sme da čekira „Odobrena”, anotira dokumente i menja statuse obrade ponuda.
  */
 class PonudaOdobravanjeAccess
 {
@@ -16,19 +16,25 @@ class PonudaOdobravanjeAccess
      */
     public static function approverRoles(): array
     {
-        return [
-            'admin',
-            'superadmin',
-            'Direktor',
-            'Zamenik direktora',
-            'Izvršni direktor',
-            'Izvrsni direktor',
-            'Finansijski direktor',
-            'Referent tehnicke pripreme',
-            'Referent tehničke pripreme',
-            'Rukovodilac službe tehnicke pripreme',
-            'Rukovodilac službe tehničke pripreme',
-        ];
+        return array_values(array_unique(array_merge(
+            [
+                'admin',
+                'superadmin',
+                'Direktor',
+                'direktor',
+                'Zamenik direktora',
+                'Izvršni direktor',
+                'Izvrsni direktor',
+                'Finansijski direktor',
+                'Operativni direktor',
+                'Operativni',
+                'Referent tehnicke pripreme',
+                'Referent tehničke pripreme',
+                'Rukovodilac službe tehnicke pripreme',
+                'Rukovodilac službe tehničke pripreme',
+            ],
+            TechnicalDirectorRoles::NAMES,
+        )));
     }
 
     /**
@@ -54,10 +60,25 @@ class PonudaOdobravanjeAccess
         return $cache;
     }
 
+    public static function isAdmin(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $user->getRoleNames()->contains(
+            static fn ($name) => in_array(mb_strtolower(trim((string) $name)), ['admin', 'superadmin'], true)
+        );
+    }
+
     public static function canApproveAny(?User $user): bool
     {
         if (! $user) {
             return false;
+        }
+
+        if (self::isAdmin($user) || UserRoleAccess::canUseDocumentFaksimil($user)) {
+            return true;
         }
 
         $roles = self::existingApproverRoles();
@@ -89,6 +110,40 @@ class PonudaOdobravanjeAccess
         }
 
         return false;
+    }
+
+    /** Anotacija dokumenata ponude (PDF/Excel) i ishod saglasnost / revizija / odbijena. */
+    public static function canAnnotateDokument(?User $user, ?PonudaDokument $doc = null): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if (self::canChangeObradaStatus($user)) {
+            return true;
+        }
+
+        if ($doc && self::canApproveDokument($user, $doc)) {
+            return true;
+        }
+
+        $referent = array_map(
+            static fn (string $name) => mb_strtolower(trim($name)),
+            UpitPonudaAccess::REFERENT_ROLES
+        );
+
+        return $user->getRoleNames()->contains(
+            static fn ($name) => in_array(mb_strtolower(trim((string) $name)), $referent, true)
+        );
+    }
+
+    /**
+     * Promena statusa obrade: odobrena, revidovanje, odustajanje.
+     * Uključuje admina i direktorske uloge.
+     */
+    public static function canChangeObradaStatus(?User $user): bool
+    {
+        return self::canApproveAny($user);
     }
 
     /**

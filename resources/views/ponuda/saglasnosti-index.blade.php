@@ -103,6 +103,8 @@
                                     ? route('analiza.anotacija.preview', $document)
                                     : 'https://drive.google.com/file/d/'.$document->google_file_id.'/view?usp=sharing')
                                 : '#';
+                            $canAnnotateDoc = \App\Support\PonudaOdobravanjeAccess::canAnnotateDokument(auth()->user(), $document);
+                            $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $document);
                         @endphp
                         <tr id="ponuda-dokument-{{ $document->id }}">
                             <td>
@@ -127,9 +129,23 @@
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
                             <td>
                                 <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox"
-                                           @checked((bool) $document->ponuda?->revidovanje) disabled>
+                                    <input class="form-check-input revidovanje-checkbox" type="checkbox"
+                                           data-ponuda-id="{{ $document->lista_ponuda_id }}"
+                                           data-revidovanje-comment="{{ e((string) ($document->ponuda?->revidovanje_comment ?? '')) }}"
+                                           @checked((bool) $document->ponuda?->revidovanje)
+                                           @disabled(! $canChangeObradaStatus)>
                                     <label class="form-check-label small">Revidovanje</label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input type="checkbox"
+                                           class="form-check-input odobrena-checkbox"
+                                           data-doc-id="{{ $document->id }}"
+                                           data-doc-name="{{ $document->filename }}"
+                                           data-was-approved="{{ $document->approved ? '1' : '0' }}"
+                                           data-odobrio-id="{{ $document->odobrio_user_id ?: '' }}"
+                                           @checked((bool) $document->approved)
+                                           @disabled(! $canApproveDoc)>
+                                    <label class="form-check-label small {{ $canApproveDoc ? '' : 'text-muted' }}">Odobrena</label>
                                 </div>
                                 <div class="form-check">
                                     <input type="checkbox"
@@ -173,12 +189,14 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    @if($canAnnotateDoc)
                                     <button type="button"
                                             class="btn btn-sm btn-primary btn-anotiraj-dokument"
                                             data-doc-id="{{ $document->id }}"
                                             data-doc-filename="{{ $document->filename }}">
                                         Anotiraj dokument
                                     </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -202,4 +220,5 @@
 
 @include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.anotacija-modal')
+@include('ponuda.partials.saglasnosti-status-modals')
 @endsection
