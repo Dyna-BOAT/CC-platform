@@ -180,6 +180,12 @@
                 </p>
                 <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (obavezan za odbijenu ponudu)</label>
                 <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
+                <div id="anotDriveCopySignatureWrap" class="form-check mb-2 d-none">
+                    <input class="form-check-input" type="checkbox" id="anotDriveCopyWithSignature" value="1" checked>
+                    <label class="form-check-label small" for="anotDriveCopyWithSignature">
+                        Potpiši dokument (potpis i pečat na početak i kraj sheet-a)
+                    </label>
+                </div>
                 <div id="anotDriveCopyStatus" class="small text-muted"></div>
                 <a id="anotDriveCopyOpenLink" class="btn btn-sm btn-outline-primary mt-2 d-none" href="#" target="_blank" rel="noopener">Otvori za izmenu</a>
             </div>
@@ -200,6 +206,9 @@
                 <div class="me-2 overflow-hidden">
                     <h5 class="modal-title mb-0 fs-6">Anotacija dokumenta</h5>
                     <div class="small text-muted text-truncate" id="anotacijaDocName" style="max-width:70vw;">—</div>
+                    <div id="anotContinueHint" class="small text-success d-none">
+                        Isti dokument saglasnosti — dodajte sledeći potpis, ne kreira se novi fajl.
+                    </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
@@ -227,6 +236,32 @@
                         </div>
                     </div>
                     <div id="anotStatus" class="small text-muted mt-1 mb-0">Učitavanje…</div>
+                    <div id="anotSignatureBar" class="d-none mt-2 pt-2 border-top">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <button type="button" class="btn btn-sm btn-dark" id="anotSignBtn">Potpiši dokument</button>
+                            <label class="small mb-0 d-flex align-items-center gap-1">
+                                Veličina
+                                <input type="range" id="anotSigWidth" min="80" max="420" step="10" value="180" style="width:90px">
+                            </label>
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" id="anotSigShowSigned" checked>
+                                <label class="form-check-label small" for="anotSigShowSigned">Potpisano</label>
+                            </div>
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" id="anotSigShowDate" checked>
+                                <label class="form-check-label small" for="anotSigShowDate">Datum</label>
+                            </div>
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" id="anotSigShowName" checked>
+                                <label class="form-check-label small" for="anotSigShowName">Ime i funkcija</label>
+                            </div>
+                            <div class="form-check form-check-inline mb-0" id="anotSigPecatWrap">
+                                <input class="form-check-input" type="checkbox" id="anotSigShowPecat" checked>
+                                <label class="form-check-label small" for="anotSigShowPecat">Pečat</label>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-1">Pri čuvanju saglasnosti potpis se stavlja na dokument. Možeš i ručno: Potpiši → prevuci → sačuvaj.</div>
+                    </div>
                 </div>
 
                 <div id="anotCanvasWrap">
@@ -254,8 +289,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+@php
+    $digitalSignature = auth()->user()?->digitalSignatureConfig() ?? ['can' => false, 'hasPotpis' => false];
+@endphp
 <script>
 (function () {
+    var DIGITAL_SIGNATURE = @json($digitalSignature);
     if (typeof pdfjsLib !== 'undefined') {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
@@ -272,6 +311,7 @@
         pageCount: 1,
         history: [],
         pageLayers: {}, // { [pageNum]: { w, h, objects: [...] } }
+        pendingSignatures: {}, // { [pageNum]: list of { which: 'start'|'end', sess } }
         drawingStrike: false,
         strikeStart: null,
         pinchActive: false,
@@ -280,7 +320,7 @@
         displayZoom: 1,
         minZoom: 0.5,
         maxZoom: 4,
-        pageNavLock: false
+        continueSaglasnost: false,
     };
 
     function status(msg, isErr) {
@@ -616,7 +656,7 @@
 
     function stashCurrentPage() {
         if (!state.canvas || !state.page) return;
-        var full = state.canvas.toJSON(['_isBackground', '_skipHistory']);
+        var full = state.canvas.toJSON(['_isBackground', '_skipHistory', '_isSignature']);
         var objects = (full.objects || []).filter(function (o) { return !o._isBackground; });
         state.pageLayers[state.page] = {
             w: state.canvas.getWidth(),
@@ -631,19 +671,276 @@
         if (!c || !layer || !layer.objects || !layer.objects.length) {
             return Promise.resolve();
         }
+        function applyAlive(alive) {
+            (alive || []).forEach(function (o) {
+                o.selectable = state.tool === 'select';
+                o.evented = state.tool === 'select' || state.tool === 'text';
+                c.add(o);
+            });
+            c.renderAll();
+            state.history = [];
+            pushHistory();
+        }
+        var result = fabric.util.enlivenObjects(layer.objects);
+        if (result && typeof result.then === 'function') {
+            return result.then(applyAlive);
+        }
         return new Promise(function (resolve) {
             fabric.util.enlivenObjects(layer.objects, function (alive) {
-                alive.forEach(function (o) {
-                    o.selectable = state.tool === 'select';
-                    o.evented = state.tool === 'select' || state.tool === 'text';
-                    c.add(o);
-                });
-                c.requestRenderAll();
-                state.history = [];
-                pushHistory();
+                applyAlive(alive);
                 resolve();
             });
         });
+    }
+
+    function signatureSession() {
+        var widthEl = document.getElementById('anotSigWidth');
+        return {
+            width: parseInt(widthEl && widthEl.value ? widthEl.value : (DIGITAL_SIGNATURE.width || 180), 10) || 180,
+            showSigned: !!(document.getElementById('anotSigShowSigned') && document.getElementById('anotSigShowSigned').checked),
+            showDate: !!(document.getElementById('anotSigShowDate') && document.getElementById('anotSigShowDate').checked),
+            showName: !!(document.getElementById('anotSigShowName') && document.getElementById('anotSigShowName').checked),
+            usePecat: !!(document.getElementById('anotSigShowPecat') && document.getElementById('anotSigShowPecat').checked && DIGITAL_SIGNATURE.hasPecat),
+            position: DIGITAL_SIGNATURE.position || 'start_end'
+        };
+    }
+
+    function signatureCaptionLines(sess) {
+        var lines = [];
+        if (sess.showSigned) lines.push('Potpisano');
+        if (sess.showDate) {
+            var d = new Date();
+            var dd = ('0' + d.getDate()).slice(-2);
+            var mm = ('0' + (d.getMonth() + 1)).slice(-2);
+            lines.push(dd + '.' + mm + '.' + d.getFullYear() + '.');
+        }
+        if (sess.showName) {
+            var n = DIGITAL_SIGNATURE.name || '';
+            var t = DIGITAL_SIGNATURE.titula || '';
+            if (n) lines.push(t ? (n + ' · ' + t) : n);
+        }
+        return lines;
+    }
+
+    function signatureAnchor(position, canvasW, canvasH, blockW, blockH, which) {
+        var pad = 18;
+        if (position === 'start_end') {
+            if (which === 'start') return { left: pad, top: pad };
+            return { left: pad, top: Math.max(pad, canvasH - blockH - pad) };
+        }
+        if (position === 'top_left') return { left: pad, top: pad };
+        if (position === 'top_right') return { left: Math.max(pad, canvasW - blockW - pad), top: pad };
+        if (position === 'bottom_left') return { left: pad, top: Math.max(pad, canvasH - blockH - pad) };
+        return { left: Math.max(pad, canvasW - blockW - pad), top: Math.max(pad, canvasH - blockH - pad) };
+    }
+
+    function urlToDataUrl(url) {
+        if (!url) return Promise.resolve(null);
+        if (String(url).indexOf('data:') === 0) return Promise.resolve(url);
+        return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+            if (!r.ok) throw new Error('Slika potpisa nije dostupna.');
+            return r.blob();
+        }).then(function (blob) {
+            return new Promise(function (resolve, reject) {
+                var reader = new FileReader();
+                reader.onload = function () { resolve(reader.result); };
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        });
+    }
+
+    function loadFabricImage(url, maxW) {
+        return urlToDataUrl(url).then(function (dataUrl) {
+            if (!dataUrl) return null;
+            return new Promise(function (resolve) {
+                fabric.Image.fromURL(dataUrl, function (img) {
+                    if (!img || !img.width) {
+                        resolve(null);
+                        return;
+                    }
+                    img.scaleToWidth(maxW);
+                    img.set({ left: 0, top: 0, originX: 'left', originY: 'top' });
+                    resolve(img);
+                });
+            });
+        }).catch(function () {
+            return null;
+        });
+    }
+
+    function buildSignatureGroup(sess, which) {
+        var pecatW = Math.round(sess.width * 0.55);
+        return Promise.all([
+            sess.usePecat ? loadFabricImage(DIGITAL_SIGNATURE.pecatUrl, pecatW) : Promise.resolve(null),
+            loadFabricImage(DIGITAL_SIGNATURE.potpisUrl, sess.width)
+        ]).then(function (imgs) {
+            var pecatImg = imgs[0];
+            var potpisImg = imgs[1];
+            if (!potpisImg) throw new Error('Nema slike potpisa. Sačuvajte je na Profilu.');
+
+            var objects = [];
+            var y = 0;
+            signatureCaptionLines(sess).forEach(function (line) {
+                objects.push(new fabric.Text(line, {
+                    left: 0,
+                    top: y,
+                    fontSize: 15,
+                    fill: '#111111',
+                    fontFamily: 'Arial, sans-serif',
+                    fontWeight: 600
+                }));
+                y += 20;
+            });
+            if (pecatImg) {
+                pecatImg.set({ top: y });
+                objects.push(pecatImg);
+                y += pecatImg.getScaledHeight() + 6;
+            }
+            potpisImg.set({ top: y });
+            objects.push(potpisImg);
+
+            var group = new fabric.Group(objects, {
+                selectable: true,
+                evented: true,
+                subTargetCheck: false,
+                originX: 'left',
+                originY: 'top'
+            });
+            group._isSignature = true;
+            return group;
+        });
+    }
+
+    function placeSignatureOnCurrentPage(sess, which) {
+        return buildSignatureGroup(sess, which).then(function (group) {
+            var c = ensureCanvas();
+            c.add(group);
+            group.set({ originX: 'left', originY: 'top' });
+            group.setCoords();
+            var bound = group.getBoundingRect(true);
+            var anchor = signatureAnchor(
+                sess.position,
+                c.getWidth(),
+                c.getHeight(),
+                bound.width || sess.width,
+                bound.height || 80,
+                which
+            );
+            group.set({
+                left: group.left + (anchor.left - bound.left),
+                top: group.top + (anchor.top - bound.top)
+            });
+            group.setCoords();
+            c.setActiveObject(group);
+            setTool('select');
+            c.renderAll();
+            pushHistory();
+        });
+    }
+
+    function applyPendingSignatures(pageNum) {
+        var pending = state.pendingSignatures[pageNum] || [];
+        if (!pending.length) return Promise.resolve();
+        state.pendingSignatures[pageNum] = [];
+        var chain = Promise.resolve();
+        pending.forEach(function (item) {
+            chain = chain.then(function () {
+                return placeSignatureOnCurrentPage(item.sess, item.which);
+            });
+        });
+        return chain;
+    }
+
+    function signDocument() {
+        if (!DIGITAL_SIGNATURE.can || !DIGITAL_SIGNATURE.hasPotpis) {
+            status('Prvo sačuvajte potpis na Profilu.', true);
+            return Promise.reject(new Error('Nema sačuvanog potpisa.'));
+        }
+        if (!state.canvas) {
+            status('Dokument još nije učitan.', true);
+            return Promise.reject(new Error('Dokument još nije učitan.'));
+        }
+        var sess = signatureSession();
+        var tasks = [];
+        if (sess.position === 'start_end' && state.pageCount > 1) {
+            if (state.page === 1) {
+                tasks.push(placeSignatureOnCurrentPage(sess, 'start'));
+            } else {
+                state.pendingSignatures[1] = (state.pendingSignatures[1] || []).concat([{ sess: sess, which: 'start' }]);
+            }
+            if (state.page === state.pageCount) {
+                tasks.push(placeSignatureOnCurrentPage(sess, 'end'));
+            } else {
+                state.pendingSignatures[state.pageCount] = (state.pendingSignatures[state.pageCount] || []).concat([{ sess: sess, which: 'end' }]);
+            }
+        } else {
+            var which = (sess.position === 'start_end' && state.page === state.pageCount) ? 'end' : 'start';
+            if (sess.position.indexOf('bottom') === 0) which = 'end';
+            if (sess.position.indexOf('top') === 0) which = 'start';
+            tasks.push(placeSignatureOnCurrentPage(sess, which));
+        }
+        status('Stavljam potpis…');
+        return Promise.all(tasks).then(function () {
+            status('Potpis je na dokumentu. Prevuci ga po potrebi, pa sačuvaj.');
+        }).catch(function (e) {
+            status(e.message || 'Potpisivanje nije uspelo.', true);
+            throw e;
+        });
+    }
+
+    function objectIsSignature(o) {
+        if (!o) return false;
+        if (o._isSignature) return true;
+        var objs = o.objects || [];
+        return objs.some(function (child) { return child && child._isSignature; });
+    }
+
+    function documentHasSignature() {
+        if (state.canvas && state.canvas.getObjects().some(function (o) { return o._isSignature; })) {
+            return true;
+        }
+        var keys = Object.keys(state.pageLayers || {});
+        for (var i = 0; i < keys.length; i++) {
+            var objs = (state.pageLayers[keys[i]].objects || []);
+            if (objs.some(objectIsSignature)) return true;
+        }
+        var pendingKeys = Object.keys(state.pendingSignatures || {});
+        for (var j = 0; j < pendingKeys.length; j++) {
+            if ((state.pendingSignatures[pendingKeys[j]] || []).length) return true;
+        }
+        return false;
+    }
+
+    function ensureSignatureForSaglasnost() {
+        if (!DIGITAL_SIGNATURE.can || !DIGITAL_SIGNATURE.hasPotpis) {
+            return Promise.resolve();
+        }
+        if (documentHasSignature()) {
+            return Promise.resolve();
+        }
+        return signDocument();
+    }
+
+    function initSignatureBar() {
+        var bar = document.getElementById('anotSignatureBar');
+        if (!bar) return;
+        var can = !!(DIGITAL_SIGNATURE && DIGITAL_SIGNATURE.can && DIGITAL_SIGNATURE.hasPotpis);
+        bar.classList.toggle('d-none', !can);
+        var widthEl = document.getElementById('anotSigWidth');
+        if (widthEl && DIGITAL_SIGNATURE.width) widthEl.value = DIGITAL_SIGNATURE.width;
+        var signed = document.getElementById('anotSigShowSigned');
+        var date = document.getElementById('anotSigShowDate');
+        var name = document.getElementById('anotSigShowName');
+        if (signed) signed.checked = DIGITAL_SIGNATURE.showSigned !== false;
+        if (date) date.checked = DIGITAL_SIGNATURE.showDate !== false;
+        if (name) name.checked = DIGITAL_SIGNATURE.showName !== false;
+        var pecatWrap = document.getElementById('anotSigPecatWrap');
+        var pecat = document.getElementById('anotSigShowPecat');
+        if (pecatWrap) pecatWrap.classList.toggle('d-none', !DIGITAL_SIGNATURE.hasPecat);
+        if (pecat) pecat.checked = !!DIGITAL_SIGNATURE.hasPecat;
+        var driveWrap = document.getElementById('anotDriveCopySignatureWrap');
+        if (driveWrap) driveWrap.classList.toggle('d-none', !can);
     }
 
     function setBackgroundFromDataUrl(dataUrl, w, h) {
@@ -743,6 +1040,8 @@
             return setBackgroundFromDataUrl(bmp.dataUrl, bmp.w, bmp.h).then(function () {
                 if (opts.skipRestore) return;
                 return restorePageAnnotations(pageNum).then(function () {
+                    return applyPendingSignatures(pageNum);
+                }).then(function () {
                     setTool(state.tool);
                 });
             });
@@ -805,7 +1104,7 @@
         c.discardActiveObject();
         c.setViewportTransform([1, 0, 0, 1, 0, 0]);
         c.setZoom(1);
-        c.requestRenderAll();
+        c.renderAll();
         return c.toDataURL({
             format: format || 'png',
             quality: quality == null ? 1 : quality,
@@ -887,13 +1186,21 @@
         ];
         btns.forEach(function (b) { if (b) b.disabled = true; });
 
-        var prep = state.pdfDoc
-            ? buildMultiPagePdfBlob().then(function (blob) {
-                return { blob: blob, filename: 'anotacija.pdf', page: state.pageCount > 1 ? 0 : 1 };
+        var ready = (tip === 'saglasnost')
+            ? ensureSignatureForSaglasnost().catch(function (e) {
+                throw new Error(e.message || 'Potpis nije mogao da se stavi. Proveri potpis na Profilu.');
             })
-            : canvasToBlob().then(function (blob) {
-                return { blob: blob, filename: 'anotacija.png', page: state.page || 1 };
-            });
+            : Promise.resolve();
+
+        var prep = ready.then(function () {
+            return state.pdfDoc
+                ? buildMultiPagePdfBlob().then(function (blob) {
+                    return { blob: blob, filename: 'anotacija.pdf', page: state.pageCount > 1 ? 0 : 1 };
+                })
+                : canvasToBlob().then(function (blob) {
+                    return { blob: blob, filename: 'anotacija.png', page: state.page || 1 };
+                });
+        });
 
         prep.then(function (file) {
             var fd = new FormData();
@@ -961,6 +1268,10 @@
         fd.append('tip', tip);
         fd.append('comment', commentValue);
         fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+        var withSig = document.getElementById('anotDriveCopyWithSignature');
+        if (withSig && withSig.checked) {
+            fd.append('with_signature', '1');
+        }
 
         var url = @json(url('/analiza-ponuda/anotacija')) + '/' + state.docId + '/drive-copy';
         fetch(url, {
@@ -1005,6 +1316,7 @@
         state.filename = filename || '';
         document.getElementById('anotDriveCopyDocName').textContent = filename || ('#' + docId);
         document.getElementById('anotDriveCopyComment').value = '';
+        initSignatureBar();
         driveCopyStatus('');
         var openLink = document.getElementById('anotDriveCopyOpenLink');
         if (openLink) {
@@ -1015,17 +1327,52 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
-    window.openAnotacijaModal = function (docId, filename) {
-        if (isDriveEditableOfficeDoc(filename)) {
+    function syncContinueSaglasnostUi() {
+        var title = document.querySelector('#anotacijaModal .modal-title');
+        var saveBtn = document.getElementById('anotSaveSaglasnostBtn');
+        if (title) {
+            title.textContent = state.continueSaglasnost
+                ? 'Nastavak obrade saglasnosti'
+                : 'Anotacija dokumenta';
+        }
+        if (saveBtn) {
+            saveBtn.textContent = state.continueSaglasnost
+                ? 'Sačuvaj saglasnost'
+                : 'Sačuvaj kao saglasnost';
+        }
+        var hint = document.getElementById('anotContinueHint');
+        if (hint) {
+            hint.classList.toggle('d-none', !state.continueSaglasnost);
+        }
+    }
+
+    window.openAnotacijaModal = function (docId, filename, opts) {
+        opts = opts || {};
+        var hasSaglasnost = opts.hasSaglasnost === true || opts.hasSaglasnost === '1';
+        var saglasnostFilename = opts.saglasnostFilename || '';
+        var saglasnostEditUrl = opts.saglasnostEditUrl || '';
+
+        if (hasSaglasnost && isDriveEditableOfficeDoc(filename)) {
+            if (saglasnostEditUrl) {
+                window.open(saglasnostEditUrl, '_blank', 'noopener');
+                return;
+            }
+            openDriveCopyModal(docId, filename);
+            return;
+        }
+        if (!hasSaglasnost && isDriveEditableOfficeDoc(filename)) {
             openDriveCopyModal(docId, filename);
             return;
         }
         state.docId = docId;
-        state.filename = filename || '';
-        state.previewUrl = @json(url('/analiza-ponuda/anotacija')) + '/' + docId + '/preview';
+        state.filename = hasSaglasnost ? (saglasnostFilename || filename || '') : (filename || '');
+        state.continueSaglasnost = !!hasSaglasnost;
+        state.previewUrl = @json(url('/analiza-ponuda/anotacija')) + '/' + docId + '/preview'
+            + (hasSaglasnost ? '?izvor=saglasnost' : '');
         state.saveUrl = @json(url('/analiza-ponuda/anotacija')) + '/' + docId;
-        document.getElementById('anotacijaDocName').textContent = filename || ('#' + docId);
+        document.getElementById('anotacijaDocName').textContent = state.filename || ('#' + docId);
         document.getElementById('anotComment').value = '';
+        syncContinueSaglasnostUi();
         var modalEl = document.getElementById('anotacijaModal');
         var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
@@ -1038,6 +1385,7 @@
                 lockBodyScroll(true);
                 ensureCanvas();
                 setTool('select');
+                initSignatureBar();
                 // sačekaj layout (fullscreen width) pa učitaj
                 setTimeout(function () {
                     loadPreview().catch(function (e) {
@@ -1053,6 +1401,9 @@
                 state.pdfDoc = null;
                 state.history = [];
                 state.pageLayers = {};
+                state.pendingSignatures = {};
+                state.continueSaglasnost = false;
+                syncContinueSaglasnostUi();
             });
         }
 
@@ -1088,13 +1439,23 @@
         document.getElementById('anotSaveSaglasnostBtn')?.addEventListener('click', function () { saveAnnotation('saglasnost'); });
         document.getElementById('anotSaveRevizijaBtn')?.addEventListener('click', function () { saveAnnotation('revizija'); });
         document.getElementById('anotSaveOdbijenaBtn')?.addEventListener('click', function () { saveAnnotation('odbijena'); });
+        document.getElementById('anotSignBtn')?.addEventListener('click', signDocument);
+        initSignatureBar();
         document.getElementById('anotDriveCopySaglasnostBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('saglasnost'); });
         document.getElementById('anotDriveCopyRevizijaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('revizija'); });
         document.getElementById('anotDriveCopyOdbijenaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('odbijena'); });
 
         document.querySelectorAll('.btn-anotiraj-dokument').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                openAnotacijaModal(this.getAttribute('data-doc-id'), this.getAttribute('data-doc-filename') || '');
+                openAnotacijaModal(
+                    this.getAttribute('data-doc-id'),
+                    this.getAttribute('data-doc-filename') || '',
+                    {
+                        hasSaglasnost: this.getAttribute('data-has-saglasnost'),
+                        saglasnostFilename: this.getAttribute('data-saglasnost-filename') || '',
+                        saglasnostEditUrl: this.getAttribute('data-saglasnost-edit-url') || ''
+                    }
+                );
             });
         });
 
@@ -1110,7 +1471,12 @@
                 requestedButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 openAnotacijaModal(
                     requestedButton.getAttribute('data-doc-id'),
-                    requestedButton.getAttribute('data-doc-filename') || ''
+                    requestedButton.getAttribute('data-doc-filename') || '',
+                    {
+                        hasSaglasnost: requestedButton.getAttribute('data-has-saglasnost'),
+                        saglasnostFilename: requestedButton.getAttribute('data-saglasnost-filename') || '',
+                        saglasnostEditUrl: requestedButton.getAttribute('data-saglasnost-edit-url') || ''
+                    }
                 );
             }
         }

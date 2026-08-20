@@ -15,6 +15,7 @@ use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\UpitPonudaAccess;
+use App\Services\Ponude\PonudaObradaActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -68,7 +69,51 @@ class AnalizaPonudaController extends Controller
             'canMarkOdustali' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user())
                 || (Auth::user()?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
             'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user()),
+            'canToggleRevidovanje' => \App\Support\PonudaOdobravanjeAccess::canToggleRevidovanje(Auth::user()),
             'approverUsers' => \App\Support\PonudaOdobravanjeAccess::selectableApprovers(),
+        ]);
+    }
+
+    private function ponudaActivity(): PonudaObradaActivityLogger
+    {
+        return app(PonudaObradaActivityLogger::class);
+    }
+
+    private function logAnotacijaActivity(
+        ListaPonuda $lista,
+        PonudaDokument $document,
+        string $tip,
+        ?string $comment,
+        ?string $filename
+    ): void {
+        $action = match ($tip) {
+            'saglasnost' => 'saglasnost',
+            'revizija' => 'revizija_dokument',
+            default => 'odbijena',
+        };
+
+        $this->ponudaActivity()->log(
+            $lista,
+            $action,
+            filled($comment) ? trim((string) $comment) : null,
+            $document,
+            ['filename' => $filename ?: $document->filename]
+        );
+    }
+
+    public function istorijaAktivnosti(Request $request, ListaPonuda $ponuda)
+    {
+        abort_unless(Auth::check(), 403);
+
+        $payload = $this->ponudaActivity()->historyPayload($ponuda);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json($payload);
+        }
+
+        return view('ponuda.istorija-aktivnosti', [
+            'ponuda' => $ponuda,
+            'payload' => $payload,
         ]);
     }
 
@@ -96,6 +141,12 @@ class AnalizaPonudaController extends Controller
             'odustali_user_id' => $odustali ? $user->id : null,
             'odustali_at' => $odustali ? now() : null,
         ]);
+
+        $this->ponudaActivity()->log(
+            $ponuda,
+            $odustali ? 'odustali' : 'odustali_uklonjeno',
+            $odustali ? trim((string) ($data['odustali_komentar'] ?? '')) : null
+        );
 
         return back()->with(
             'success',
@@ -306,7 +357,24 @@ class AnalizaPonudaController extends Controller
                 if ($hasOdobrenoAtCol && (! $wasApproved || empty($doc->odobreno_at))) {
                     $payload['odobreno_at'] = now();
                 }
+                $previousApproverId = (int) ($doc->odobrio_user_id ?? 0);
                 $doc->update($payload);
+                $lista = $doc->ponuda ?: ListaPonuda::find($doc->lista_ponuda_id);
+                $approverChanged = isset($payload['odobrio_user_id'])
+                    && $previousApproverId !== (int) $payload['odobrio_user_id'];
+                if ($lista && (! $wasApproved || $approverChanged)) {
+                    $this->ponudaActivity()->log(
+                        $lista,
+                        'odobrena',
+                        null,
+                        $doc,
+                        [
+                            'filename' => $doc->filename,
+                            'odobrio_user_id' => $payload['odobrio_user_id'] ?? $doc->odobrio_user_id,
+                            'odobrio' => $approver?->name ?? $user?->name,
+                        ]
+                    );
+                }
             } elseif ($wasApproved) {
                 $payload = ['approved' => false];
                 if ($hasOdobrioCol) {
@@ -316,6 +384,16 @@ class AnalizaPonudaController extends Controller
                     $payload['odobreno_at'] = null;
                 }
                 $doc->update($payload);
+                $lista = $doc->ponuda ?: ListaPonuda::find($doc->lista_ponuda_id);
+                if ($lista) {
+                    $this->ponudaActivity()->log(
+                        $lista,
+                        'odobrena_uklonjena',
+                        null,
+                        $doc,
+                        ['filename' => $doc->filename]
+                    );
+                }
             }
         }
 
@@ -448,6 +526,8 @@ class AnalizaPonudaController extends Controller
             $ponuda->materijali()->delete();
         }
 
+        $this->ponudaActivity()->log($ponuda, 'kategorije');
+
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
     }
 
@@ -475,21 +555,22 @@ class AnalizaPonudaController extends Controller
 
     public function setRevidovanje(Request $request, ListaPonuda $ponuda)
     {
-        // Minimal protection: only authenticated users that can access this tender.
-        if (!Auth::check()) abort(403);
+        if (! Auth::check()) {
+            abort(403);
+        }
 
         // If column not migrated yet, fail gracefully.
         if (!Schema::hasColumn('lista_ponudas', 'revidovanje')) {
             return response()->json(['success' => false, 'error' => 'Kolona revidovanje ne postoji (migracija nije puštena).'], 400);
         }
 
-        $data = $request->validate([
-            'revidovanje' => 'required|boolean',
+        $request->validate([
+            'revidovanje' => 'required',
             'comment' => 'nullable|string|max:5000',
         ]);
 
-        $checked = (bool) $data['revidovanje'];
-        $comment = trim((string) ($data['comment'] ?? ''));
+        $checked = $request->boolean('revidovanje');
+        $comment = trim((string) $request->input('comment', ''));
 
         if ($checked && $comment === '') {
             return response()->json([
@@ -514,6 +595,7 @@ class AnalizaPonudaController extends Controller
             ], 403);
         }
 
+        $wasRevidovanje = (bool) $ponuda->revidovanje;
         $ponuda->revidovanje = $checked;
         if ($checked) {
             if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment')) {
@@ -537,6 +619,14 @@ class AnalizaPonudaController extends Controller
             }
         }
         $ponuda->save();
+
+        $this->ponudaActivity()->log(
+            $ponuda,
+            $checked ? 'revidovanje' : 'revidovanje_uklonjeno',
+            $checked ? $comment : null,
+            null,
+            ['izmena_komentara' => $checked && $wasRevidovanje]
+        );
 
         return response()->json(['success' => true, 'revidovanje' => (bool) $ponuda->revidovanje]);
     }
@@ -625,6 +715,9 @@ class AnalizaPonudaController extends Controller
 
         $document = \App\Models\PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
         abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
+        if ($document->hasSaglasnost()) {
+            return back()->with('error', 'Saglasnost već postoji. Otvorite postojeći dokument i nastavite obradu (dualni potpis).');
+        }
         $tenderId = $document->ponuda->tender_id ?? null;
         if (!$tenderId) {
             return back()->with('error', 'Dokument nije povezan sa tenderom.');
@@ -643,25 +736,50 @@ class AnalizaPonudaController extends Controller
             'saglasnost_filename' => $uploaded[0]['name'],
         ]);
 
+        if ($document->ponuda) {
+            $this->ponudaActivity()->log(
+                $document->ponuda,
+                'saglasnost',
+                null,
+                $document,
+                ['filename' => $uploaded[0]['name']]
+            );
+        }
+
         return back()->with('success', 'Saglasnost uspešno uploadovana.');
     }
 
     /**
      * Proxy: stream ponude sa Drive-a za anotacijski viewer (auth obavezan).
      */
-    public function previewDokumentZaAnotaciju($ponudaDokumentId)
+    public function previewDokumentZaAnotaciju(Request $request, $ponudaDokumentId)
     {
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
         abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument(Auth::user(), $document), 403);
-        if (! $document->google_file_id) {
+
+        $izvor = (string) $request->query('izvor', 'original');
+        $fileId = match ($izvor) {
+            'saglasnost' => $document->saglasnost_google_file_id,
+            'revizija' => $document->revizija_google_file_id,
+            'odbijena' => $document->odbijena_google_file_id,
+            default => $document->google_file_id,
+        };
+        $name = match ($izvor) {
+            'saglasnost' => $document->saglasnost_filename ?: $document->filename,
+            'revizija' => $document->revizija_filename ?: $document->filename,
+            'odbijena' => $document->odbijena_filename ?: $document->filename,
+            default => $document->filename,
+        };
+
+        if (! $fileId) {
             abort(404, 'Dokument nema Drive fajl.');
         }
 
         try {
             $tenderStorage = new \App\Http\Adapter\TenderStorage();
-            $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->google_file_id);
+            $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $fileId);
         } catch (\Throwable $e) {
-            \Log::warning('previewDokumentZaAnotaciju failed', ['id' => $ponudaDokumentId, 'error' => $e->getMessage()]);
+            \Log::warning('previewDokumentZaAnotaciju failed', ['id' => $ponudaDokumentId, 'izvor' => $izvor, 'error' => $e->getMessage()]);
             abort(502, 'Ne mogu da preuzmem dokument sa Drive-a.');
         }
 
@@ -686,6 +804,7 @@ class AnalizaPonudaController extends Controller
         $data = $request->validate([
             'tip' => 'required|in:saglasnost,revizija,odbijena',
             'comment' => 'nullable|required_if:tip,odbijena|string|max:5000',
+            'with_signature' => 'nullable|boolean',
         ]);
 
         $document = PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
@@ -716,6 +835,50 @@ class AnalizaPonudaController extends Controller
         }
 
         $tip = $data['tip'];
+        if ($tip === 'saglasnost' && $document->hasSaglasnost()) {
+            $editUrl = $document->saglasnostEditUrl();
+            $withSignature = $request->boolean('with_signature');
+            $user = Auth::user();
+            if (
+                $withSignature
+                && $nativeKind === 'spreadsheet'
+                && $user
+                && $user->hasFaksimil()
+                && \App\Support\UserRoleAccess::canUseDocumentFaksimil($user)
+            ) {
+                try {
+                    $tenderStorage = new \App\Http\Adapter\TenderStorage();
+                    $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->saglasnost_google_file_id);
+                    $binary = (string) file_get_contents($downloaded['path']);
+                    @unlink($downloaded['path']);
+                    $stamped = app(\App\Services\Ponude\DocumentSignatureStamper::class)
+                        ->stampSpreadsheetContents($binary, $ext, $user);
+                    $tenderStorage->updateBinaryFile(
+                        (string) $document->saglasnost_google_file_id,
+                        $stamped,
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        $document->saglasnost_filename
+                    );
+                } catch (\Throwable $e) {
+                    \Log::warning('dual signature on existing saglasnost sheet failed', [
+                        'id' => $ponudaDokumentId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'tip' => $tip,
+                'kind' => $nativeKind,
+                'file_id' => $document->saglasnost_google_file_id,
+                'name' => $document->saglasnost_filename,
+                'edit_url' => $editUrl,
+                'view_url' => $document->saglasnostOpenUrl(),
+                'continued' => true,
+            ]);
+        }
+
         $folder = match ($tip) {
             'saglasnost' => 'Saglasnosti',
             'revizija' => 'Revizije',
@@ -724,15 +887,42 @@ class AnalizaPonudaController extends Controller
         $baseName = pathinfo($filename !== '' ? $filename : 'ponuda', PATHINFO_FILENAME);
         $suffix = $tip;
         $outName = $baseName.'_'.$suffix.'_'.now()->format('Ymd_His');
+        $withSignature = $request->boolean('with_signature');
+        $user = Auth::user();
 
         try {
             $tenderStorage = new \App\Http\Adapter\TenderStorage();
-            $copied = $tenderStorage->copyGoogleFileAsNativeEditable(
-                (string) $document->google_file_id,
-                $outName,
-                $folder,
-                $nativeKind
-            );
+            $copied = null;
+
+            if (
+                $withSignature
+                && $nativeKind === 'spreadsheet'
+                && $user
+                && $user->hasFaksimil()
+                && \App\Support\UserRoleAccess::canUseDocumentFaksimil($user)
+            ) {
+                $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->google_file_id);
+                $binary = (string) file_get_contents($downloaded['path']);
+                @unlink($downloaded['path']);
+                $stamped = app(\App\Services\Ponude\DocumentSignatureStamper::class)
+                    ->stampSpreadsheetContents($binary, $ext, $user);
+                $copied = $tenderStorage->uploadBinaryAsNativeEditable(
+                    $stamped,
+                    $outName.'.xlsx',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    $folder,
+                    'spreadsheet'
+                );
+            }
+
+            if (empty($copied)) {
+                $copied = $tenderStorage->copyGoogleFileAsNativeEditable(
+                    (string) $document->google_file_id,
+                    $outName,
+                    $folder,
+                    $nativeKind
+                );
+            }
         } catch (\Throwable $e) {
             \Log::warning('copyDokumentZaIzmenuNaDrive failed', [
                 'id' => $ponudaDokumentId,
@@ -786,6 +976,8 @@ class AnalizaPonudaController extends Controller
                 'razlog_odbijanja' => trim((string) $data['comment']),
             ]);
         }
+
+        $this->logAnotacijaActivity($lista, $document, $tip, $data['comment'] ?? null, $copied['name'] ?? null);
 
         return response()->json([
             'success' => true,
@@ -853,7 +1045,25 @@ class AnalizaPonudaController extends Controller
             : ($uploadedFile->getMimeType() ?: 'image/png');
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
-        $uploaded = $tenderStorage->uploadBinaryToPonuda($contents, $outName, $mime, $folder);
+        $uploaded = null;
+        if ($tip === 'saglasnost' && $document->hasSaglasnost()) {
+            try {
+                $uploaded = $tenderStorage->updateBinaryFile(
+                    (string) $document->saglasnost_google_file_id,
+                    $contents,
+                    $mime,
+                    $document->saglasnost_filename ?: $outName
+                );
+            } catch (\Throwable $e) {
+                \Log::warning('update saglasnost file failed, creating new', [
+                    'id' => $ponudaDokumentId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+        if (empty($uploaded)) {
+            $uploaded = $tenderStorage->uploadBinaryToPonuda($contents, $outName, $mime, $folder);
+        }
 
         if (empty($uploaded)) {
             return response()->json(['success' => false, 'error' => 'Upload anotacije nije uspeo.'], 502);
@@ -862,7 +1072,7 @@ class AnalizaPonudaController extends Controller
         if ($tip === 'saglasnost') {
             $document->update([
                 'saglasnost_google_file_id' => $uploaded['file_id'],
-                'saglasnost_filename' => $uploaded['name'],
+                'saglasnost_filename' => $uploaded['name'] ?? $document->saglasnost_filename,
             ]);
         } elseif ($tip === 'revizija') {
             $document->update([
@@ -896,6 +1106,8 @@ class AnalizaPonudaController extends Controller
                 'razlog_odbijanja' => trim((string) $data['comment']),
             ]);
         }
+
+        $this->logAnotacijaActivity($lista, $document, $tip, $data['comment'] ?? null, $uploaded['name'] ?? null);
 
         return response()->json([
             'success' => true,

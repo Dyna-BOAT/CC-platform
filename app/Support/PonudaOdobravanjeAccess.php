@@ -146,6 +146,12 @@ class PonudaOdobravanjeAccess
         return self::canApproveAny($user);
     }
 
+    /** Checkbox „Revidovanje” — isti krug kao anotacija (admin, direktori, referenti). */
+    public static function canToggleRevidovanje(?User $user): bool
+    {
+        return self::canAnnotateDokument($user, null);
+    }
+
     /**
      * Korisnici koji mogu biti izabrani u popup-u „Ko odobrava ponudu”.
      *

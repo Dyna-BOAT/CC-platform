@@ -112,7 +112,15 @@
                     <tbody>
                         @foreach($grupaPonude as $ponuda)
                         <tr>
-                            <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
+                            <td>
+                                <div>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</div>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary mt-1 btn-ponuda-istorija"
+                                        data-ponuda-id="{{ $ponuda->id }}"
+                                        title="Ko je šta evidentirao na ovoj ponudi">
+                                    Istorija
+                                </button>
+                            </td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
                             <td class="kategorije-radova-col vrednost-col">
                                 <div class="d-flex align-items-center gap-2">
@@ -149,8 +157,9 @@
                             <td class="text-center">
                                 <input type="checkbox"
                                        class="form-check-input revidovanje-checkbox"
+                                       form=""
                                        data-ponuda-id="{{ $ponuda->id }}"
-                                       data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
+                                       data-revidovanje-comment="{{ $ponuda->revidovanje_comment }}"
                                        @checked((bool)($ponuda->revidovanje ?? false))>
                                 <div class="small text-muted mt-1">Vraćeno na reviziju</div>
                                 @if((bool)($ponuda->revidovanje ?? false) && (
@@ -360,8 +369,11 @@
                                                     class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
                                                     data-doc-id="{{ $doc->id }}"
                                                     data-doc-filename="{{ $doc->filename }}"
-                                                    title="PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)">
-                                                Anotiraj dokument
+                                                    data-has-saglasnost="{{ $doc->hasSaglasnost() ? '1' : '0' }}"
+                                                    data-saglasnost-filename="{{ $doc->saglasnost_filename }}"
+                                                    data-saglasnost-edit-url="{{ $doc->saglasnostEditUrl() }}"
+                                                    title="{{ $doc->hasSaglasnost() ? 'Nastavi obradu postojeće saglasnosti (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)' }}">
+                                                {{ $doc->hasSaglasnost() ? 'Nastavi obradu' : 'Anotiraj dokument' }}
                                             </button>
                                             @endif
                                         </div>
@@ -909,19 +921,31 @@ document.addEventListener('DOMContentLoaded', function() {
     var revidActive = { checkbox: null, ponudaId: null, mode: 'new' };
 
     function postRevidovanje(ponudaId, checked, comment, cb) {
+        var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        var fd = new FormData();
+        fd.append('_token', token);
+        fd.append('revidovanje', checked ? '1' : '0');
+        if (comment) fd.append('comment', comment);
         fetch(revidBaseUrl + '/' + ponudaId, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
-                'Content-Type': 'application/json',
+                'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                'X-CSRF-TOKEN': token
             },
-            body: JSON.stringify({ revidovanje: checked, comment: comment || null })
+            body: fd
         }).then(function(r) {
-            return r.json().then(function(j){ return { ok: r.ok, json: j }; });
+            return r.text().then(function(text) {
+                var j = {};
+                try { j = text ? JSON.parse(text) : {}; } catch (e) { j = {}; }
+                return { ok: r.ok, json: j, status: r.status };
+            });
         }).then(function(out) {
             if (!out.ok || !out.json || !out.json.success) {
-                alert((out.json && out.json.error) ? out.json.error : 'Greška pri čuvanju revidovanja.');
+                var msg = (out.json && (out.json.error || out.json.message)) ? (out.json.error || out.json.message) : '';
+                if (!msg && out.status === 419) msg = 'Sesija je istekla. Osveži stranicu.';
+                alert(msg || 'Greška pri čuvanju revidovanja.');
                 if (cb) cb.checked = !checked;
                 return;
             }
@@ -933,7 +957,9 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     document.querySelectorAll('.revidovanje-checkbox').forEach(function(cb) {
-        cb.addEventListener('change', function() {
+        cb.addEventListener('click', function(e) { e.stopPropagation(); });
+        cb.addEventListener('change', function(e) {
+            e.stopPropagation();
             var ponudaId = this.getAttribute('data-ponuda-id');
             var checked = this.checked;
 
@@ -1609,4 +1635,5 @@ document.addEventListener('DOMContentLoaded', function() {
 
 @include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.anotacija-modal')
+@include('ponuda.partials.istorija-aktivnosti-modal')
 @endsection

@@ -20,7 +20,7 @@ class UserFaksimilTest extends TestCase
         $this->actingAs($user)
             ->get('/profile')
             ->assertOk()
-            ->assertDontSee('Faksimil / potpis za dokumente');
+            ->assertDontSee('Digitalni potpis / faksimil');
     }
 
     public function test_regular_user_cannot_upload_faksimil(): void
@@ -45,7 +45,7 @@ class UserFaksimilTest extends TestCase
         $this->actingAs($user)
             ->get('/profile')
             ->assertOk()
-            ->assertSee('Faksimil / potpis za dokumente');
+            ->assertSee('Digitalni potpis / faksimil');
 
         $this->actingAs($user)
             ->put(route('profile.faksimil.update'), [

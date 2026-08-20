@@ -79,6 +79,16 @@ class ListaPonuda extends Model
         return $this->belongsTo(User::class, 'odustali_user_id');
     }
 
+    public function revidovanjeCommentUser()
+    {
+        return $this->belongsTo(User::class, 'revidovanje_comment_user_id');
+    }
+
+    public function activities()
+    {
+        return $this->hasMany(ListaPonudaActivity::class, 'lista_ponuda_id')->orderByDesc('created_at');
+    }
+
     public function emailStatusLabel(): string
     {
         return match ($this->email_status) {

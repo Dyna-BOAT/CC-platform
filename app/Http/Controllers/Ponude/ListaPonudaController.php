@@ -13,6 +13,7 @@ use App\Models\PlanNabavka;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
+use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\User;
@@ -321,8 +322,17 @@ class ListaPonudaController extends Controller
             'vrednost_radova' => 'nullable|string|max:50',
         ]);
 
+        $stara = $ponuda->vrednost_radova;
         $ponuda->vrednost_radova = $validated['vrednost_radova'] ?? null;
         $ponuda->save();
+
+        app(PonudaObradaActivityLogger::class)->log(
+            $ponuda,
+            'vrednost',
+            null,
+            null,
+            ['stara' => $stara, 'nova' => $ponuda->vrednost_radova]
+        );
 
         return back()->with('success', 'Vrednost radova je ažurirana.');
     }
@@ -333,11 +343,20 @@ class ListaPonudaController extends Controller
             'tip_angazovanja' => 'required|in:rad,materijal,radimaterijal',
         ]);
 
+        $stari = $ponuda->radimaterijal ? 'radimaterijal' : ($ponuda->materijal ? 'materijal' : 'rad');
         $tip = $validated['tip_angazovanja'];
         $ponuda->rad = $tip === 'rad';
         $ponuda->materijal = $tip === 'materijal';
         $ponuda->radimaterijal = $tip === 'radimaterijal';
         $ponuda->save();
+
+        app(PonudaObradaActivityLogger::class)->log(
+            $ponuda,
+            'tip_angazovanja',
+            null,
+            null,
+            ['stari' => $stari, 'novi' => $tip]
+        );
 
         return back()->with('success', 'Tip angažovanja je ažuriran.');
     }

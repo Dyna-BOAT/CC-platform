@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::put('signature', [EmailSignatureController::class, 'update'])->name('signature.update');
     Route::put('profile/faksimil', [UserFaksimilController::class, 'update'])->name('profile.faksimil.update');
     Route::delete('profile/faksimil', [UserFaksimilController::class, 'destroy'])->name('profile.faksimil.destroy');
+    Route::delete('profile/faksimil/pecat', [UserFaksimilController::class, 'destroyPecat'])->name('profile.faksimil.pecat.destroy');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

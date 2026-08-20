@@ -74,6 +74,43 @@ class PonudaDokument extends Model
     {
         return $this->belongsTo(PonudaDokument::class, 'odobrena_ponuda_id');
     }
+
+    public function hasSaglasnost(): bool
+    {
+        return filled($this->saglasnost_google_file_id);
+    }
+
+    public function saglasnostOpenUrl(): ?string
+    {
+        if (! $this->hasSaglasnost()) {
+            return null;
+        }
+
+        return 'https://drive.google.com/open?id='.$this->saglasnost_google_file_id;
+    }
+
+    public function saglasnostPreviewUrl(): ?string
+    {
+        if (! $this->hasSaglasnost()) {
+            return null;
+        }
+
+        return url('/analiza-ponuda/anotacija/'.$this->id.'/preview?izvor=saglasnost');
+    }
+
+    public function saglasnostEditUrl(): ?string
+    {
+        if (! $this->hasSaglasnost()) {
+            return null;
+        }
+
+        $name = strtolower((string) ($this->saglasnost_filename ?: $this->filename));
+        if (preg_match('/\.(xlsx?|xlsm|csv|ods|tsv)$/i', $name)) {
+            return 'https://docs.google.com/spreadsheets/d/'.$this->saglasnost_google_file_id.'/edit';
+        }
+
+        return $this->saglasnostOpenUrl();
+    }
     // Many-to-Many veza ka grupama radova
     // public function grupeRadova()
     // {

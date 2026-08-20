@@ -29,6 +29,12 @@ class User extends Authenticatable
         'signature_phone',
         'signature_titula',
         'faksimil_path',
+        'pecat_path',
+        'signature_width',
+        'signature_default_position',
+        'signature_show_signed',
+        'signature_show_date',
+        'signature_show_name',
         'sektor',
         'password',
         'google_client_id',
@@ -72,6 +78,10 @@ class User extends Authenticatable
         'office_crna_gora' => 'boolean',
         'office_sm_net' => 'boolean',
         'is_active' => 'boolean',
+        'signature_show_signed' => 'boolean',
+        'signature_show_date' => 'boolean',
+        'signature_show_name' => 'boolean',
+        'signature_width' => 'integer',
     ];
 
     public function isActive(): bool
@@ -215,6 +225,77 @@ class User extends Authenticatable
         }
 
         return \Illuminate\Support\Facades\Storage::disk('public')->path($this->faksimil_path);
+    }
+
+    public function hasPecat(): bool
+    {
+        $path = trim((string) ($this->pecat_path ?? ''));
+
+        return $path !== '' && \Illuminate\Support\Facades\Storage::disk('public')->exists($path);
+    }
+
+    public function pecatUrl(): ?string
+    {
+        if (! $this->hasPecat()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->url($this->pecat_path);
+    }
+
+    public function pecatAbsolutePath(): ?string
+    {
+        if (! $this->hasPecat()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->path($this->pecat_path);
+    }
+
+    /**
+     * Podešavanja digitalnog potpisa za anotaciju PDF/Excel dokumenata.
+     *
+     * @return array{
+     *     can: bool,
+     *     hasPotpis: bool,
+     *     hasPecat: bool,
+     *     potpisUrl: ?string,
+     *     pecatUrl: ?string,
+     *     width: int,
+     *     position: string,
+     *     showSigned: bool,
+     *     showDate: bool,
+     *     showName: bool,
+     *     name: string,
+     *     titula: string,
+     *     profileUrl: string
+     * }
+     */
+    public function digitalSignatureConfig(): array
+    {
+        $width = (int) ($this->signature_width ?: 180);
+        $width = max(80, min(420, $width));
+        $position = (string) ($this->signature_default_position ?: 'start_end');
+        $allowed = ['start_end', 'bottom_right', 'bottom_left', 'top_right', 'top_left'];
+        if (! in_array($position, $allowed, true)) {
+            $position = 'start_end';
+        }
+
+        return [
+            'can' => \App\Support\UserRoleAccess::canUseDocumentFaksimil($this),
+            'hasPotpis' => $this->hasFaksimil(),
+            'hasPecat' => $this->hasPecat(),
+            'potpisUrl' => $this->hasFaksimil() ? '/storage/'.ltrim((string) $this->faksimil_path, '/') : null,
+            'pecatUrl' => $this->hasPecat() ? '/storage/'.ltrim((string) $this->pecat_path, '/') : null,
+            'width' => $width,
+            'position' => $position,
+            'showSigned' => $this->signature_show_signed !== false,
+            'showDate' => $this->signature_show_date !== false,
+            'showName' => $this->signature_show_name !== false,
+            'name' => (string) $this->name,
+            'titula' => trim((string) ($this->signature_titula ?? '')),
+            'profileUrl' => route('profile.edit'),
+        ];
     }
 }
 

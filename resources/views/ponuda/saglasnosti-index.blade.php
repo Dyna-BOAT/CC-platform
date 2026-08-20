@@ -129,12 +129,22 @@
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
                             <td>
                                 <div class="form-check mb-2">
+                                    @php
+                                        $canToggleThisRevidovanje = ($canToggleRevidovanje ?? false) || $canAnnotateDoc;
+                                        $revidCbId = 'revidovanje-'.$document->id;
+                                    @endphp
                                     <input class="form-check-input revidovanje-checkbox" type="checkbox"
+                                           id="{{ $revidCbId }}"
                                            data-ponuda-id="{{ $document->lista_ponuda_id }}"
-                                           data-revidovanje-comment="{{ e((string) ($document->ponuda?->revidovanje_comment ?? '')) }}"
+                                           data-revidovanje-comment="{{ $document->ponuda?->revidovanje_comment }}"
                                            @checked((bool) $document->ponuda?->revidovanje)
-                                           @disabled(! $canChangeObradaStatus)>
-                                    <label class="form-check-label small">Revidovanje</label>
+                                           @disabled(! $canToggleThisRevidovanje)>
+                                    <label class="form-check-label small {{ $canToggleThisRevidovanje ? '' : 'text-muted' }}" for="{{ $revidCbId }}">
+                                        Revidovanje
+                                    </label>
+                                    @if($document->ponuda?->revidovanje && filled($document->ponuda?->revidovanje_comment))
+                                        <div class="small text-muted mt-1" style="white-space:pre-wrap;">{{ $document->ponuda->revidovanje_comment }}</div>
+                                    @endif
                                 </div>
                                 <div class="form-check mb-2">
                                     <input type="checkbox"
@@ -179,8 +189,19 @@
                                     @endif
                                 @elseif($document->approved)
                                     <span class="badge bg-success">Odobrena</span>
-                                @elseif($document->saglasnost_google_file_id)
-                                    <span class="badge bg-info text-dark">Saglasnost dodata</span>
+                                @elseif($document->hasSaglasnost())
+                                    <div class="mt-2">
+                                        <a href="{{ $document->saglasnostPreviewUrl() }}"
+                                           target="_blank" rel="noopener"
+                                           class="badge bg-info text-dark text-decoration-none">
+                                            Saglasnost dodata
+                                        </a>
+                                        <div class="small mt-1">
+                                            <a href="{{ $document->saglasnostOpenUrl() }}" target="_blank" rel="noopener">
+                                                {{ $document->saglasnost_filename ?: 'Otvori saglasnost' }}
+                                            </a>
+                                        </div>
+                                    </div>
                                 @elseif($document->revizija_google_file_id)
                                     <span class="badge bg-warning text-dark">Za reviziju</span>
                                 @else
@@ -189,12 +210,31 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    @if($document->hasSaglasnost())
+                                        <a href="{{ $document->saglasnostOpenUrl() }}"
+                                           target="_blank" rel="noopener"
+                                           class="btn btn-sm btn-outline-success">
+                                            Otvori saglasnost
+                                        </a>
+                                    @endif
                                     @if($canAnnotateDoc)
                                     <button type="button"
-                                            class="btn btn-sm btn-primary btn-anotiraj-dokument"
+                                            class="btn btn-sm {{ $document->hasSaglasnost() ? 'btn-outline-primary' : 'btn-primary' }} btn-anotiraj-dokument"
                                             data-doc-id="{{ $document->id }}"
-                                            data-doc-filename="{{ $document->filename }}">
-                                        Anotiraj dokument
+                                            data-doc-filename="{{ $document->filename }}"
+                                            data-has-saglasnost="{{ $document->hasSaglasnost() ? '1' : '0' }}"
+                                            data-saglasnost-filename="{{ $document->saglasnost_filename }}"
+                                            data-saglasnost-edit-url="{{ $document->saglasnostEditUrl() }}"
+                                            title="{{ $document->hasSaglasnost() ? 'Nastavi obradu postojeće saglasnosti (dualni potpis)' : 'Anotiraj originalni dokument' }}">
+                                        {{ $document->hasSaglasnost() ? 'Nastavi obradu' : 'Anotiraj dokument' }}
+                                    </button>
+                                    @endif
+                                    @if($document->lista_ponuda_id)
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary btn-ponuda-istorija"
+                                            data-ponuda-id="{{ $document->lista_ponuda_id }}"
+                                            title="Ko je šta evidentirao na ovoj ponudi">
+                                        Istorija
                                     </button>
                                     @endif
                                 </div>
@@ -221,4 +261,5 @@
 @include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.anotacija-modal')
 @include('ponuda.partials.saglasnosti-status-modals')
+@include('ponuda.partials.istorija-aktivnosti-modal')
 @endsection

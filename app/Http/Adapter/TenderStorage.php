@@ -228,6 +228,104 @@ class TenderStorage
     }
 
     /**
+     * Zameni sadržaj postojećeg Drive fajla (dualni potpis na istoj saglasnosti).
+     *
+     * @return array{file_id: string, name: string, webViewLink: mixed}|null
+     */
+    public function updateBinaryFile(string $fileId, string $contents, string $mimeType, ?string $filename = null): ?array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+        $meta = new \Google\Service\Drive\DriveFile();
+        if ($filename) {
+            $meta->setName($filename);
+        }
+
+        $updated = $service->files->update(
+            $fileId,
+            $meta,
+            [
+                'data' => $contents,
+                'mimeType' => $mimeType,
+                'uploadType' => 'multipart',
+                'fields' => 'id, name, webViewLink',
+                'supportsAllDrives' => true,
+            ]
+        );
+
+        return [
+            'file_id' => (string) $updated->id,
+            'name' => (string) ($updated->name ?: $filename),
+            'webViewLink' => $updated->webViewLink ?? null,
+        ];
+    }
+
+    /**
+     * Upload lokalnog fajla i konvertuj u Google Sheets / Docs.
+     *
+     * @param  'spreadsheet'|'document'  $nativeKind
+     * @return array{file_id: string, name: string, folder_id: mixed, webViewLink: mixed, mime: string, edit_url: string}|null
+     */
+    public function uploadBinaryAsNativeEditable(
+        string $contents,
+        string $filename,
+        string $sourceMime,
+        string $folderPath,
+        string $nativeKind = 'spreadsheet'
+    ): ?array {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+        $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
+
+        $targetMime = $nativeKind === 'document'
+            ? 'application/vnd.google-apps.document'
+            : 'application/vnd.google-apps.spreadsheet';
+
+        $fileMetadata = new \Google\Service\Drive\DriveFile([
+            'name' => $filename,
+            'parents' => [$folderId],
+            'mimeType' => $targetMime,
+        ]);
+
+        $uploadedFile = $service->files->create(
+            $fileMetadata,
+            [
+                'data' => $contents,
+                'mimeType' => $sourceMime,
+                'uploadType' => 'multipart',
+                'fields' => 'id, name, webViewLink, mimeType',
+                'supportsAllDrives' => true,
+            ]
+        );
+
+        try {
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'writer',
+            ]);
+            $service->permissions->create($uploadedFile->id, $permission, [
+                'supportsAllDrives' => true,
+            ]);
+        } catch (\Exception $e) {
+            \Log::warning('Failed to set writer permission on uploaded native Drive file: '.$e->getMessage());
+        }
+
+        $id = (string) $uploadedFile->id;
+        $editUrl = $nativeKind === 'document'
+            ? 'https://docs.google.com/document/d/'.$id.'/edit'
+            : 'https://docs.google.com/spreadsheets/d/'.$id.'/edit';
+
+        return [
+            'file_id' => $id,
+            'name' => (string) ($uploadedFile->name ?: $filename),
+            'folder_id' => $folderId,
+            'webViewLink' => $uploadedFile->webViewLink ?: $editUrl,
+            'mime' => (string) ($uploadedFile->mimeType ?: $targetMime),
+            'edit_url' => $editUrl,
+        ];
+    }
+
+    /**
      * Kopiraj postojeći Drive fajl u folder i konvertuj u Google Sheets / Docs radi izmene.
      *
      * @param  'spreadsheet'|'document'  $nativeKind
