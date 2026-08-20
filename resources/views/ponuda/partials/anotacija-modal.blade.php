@@ -180,12 +180,11 @@
                 </p>
                 <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (obavezan za odbijenu ponudu)</label>
                 <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
-                <div id="anotDriveCopySignatureWrap" class="form-check mb-2 d-none">
-                    <input class="form-check-input" type="checkbox" id="anotDriveCopyWithSignature" value="1" checked>
-                    <label class="form-check-label small" for="anotDriveCopyWithSignature">
-                        Potpiši dokument (potpis i pečat na početak i kraj sheet-a)
-                    </label>
+                <div class="small text-muted mb-2">
+                    Potpis se uvek dodaje: ko je odobrio, ko je vratio na reviziju ili ko je odbio ponudu
+                    (list <strong>POTPIS</strong> + faksimil). Sačuva se kao Excel fajl da slika potpisa ostane vidljiva.
                 </div>
+                <div id="anotDriveCopySignatureWrap" class="d-none"></div>
                 <div id="anotDriveCopyStatus" class="small text-muted"></div>
                 <a id="anotDriveCopyOpenLink" class="btn btn-sm btn-outline-primary mt-2 d-none" href="#" target="_blank" rel="noopener">Otvori za izmenu</a>
             </div>
@@ -260,7 +259,7 @@
                                 <label class="form-check-label small" for="anotSigShowPecat">Pečat</label>
                             </div>
                         </div>
-                        <div class="small text-muted mt-1">Pri čuvanju saglasnosti potpis se stavlja na dokument. Možeš i ručno: Potpiši → prevuci → sačuvaj.</div>
+                        <div class="small text-muted mt-1">Pri čuvanju se na PDF utiskuje: ko je odobrio / vratio na reviziju / odbio, sa tvojim potpisom.</div>
                     </div>
                 </div>
 
@@ -1171,6 +1170,54 @@
         return step();
     }
 
+    function flattenPageToJpegBlob() {
+        var c = ensureCanvas();
+        c.discardActiveObject();
+        c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        c.setZoom(1);
+        c.renderAll();
+        var src = c.lowerCanvasEl || c.getElement();
+        var out = document.createElement('canvas');
+        out.width = src.width;
+        out.height = src.height;
+        var ctx = out.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(src, 0, 0);
+        return new Promise(function (resolve) {
+            if (out.toBlob) {
+                out.toBlob(function (blob) { resolve(blob); }, 'image/jpeg', 0.92);
+            } else {
+                resolve(dataUrlToBlob(out.toDataURL('image/jpeg', 0.92)));
+            }
+        });
+    }
+
+    function collectPageJpegBlobs() {
+        stashCurrentPage();
+        var returnTo = state.page;
+        var blobs = [];
+        var i = 1;
+        var total = state.pdfDoc ? state.pageCount : 1;
+
+        function step() {
+            if (i > total) {
+                var after = state.pdfDoc ? renderPdfPage(returnTo) : Promise.resolve();
+                return after.then(function () { return blobs; });
+            }
+            status('Pripremam stranu ' + i + ' / ' + total + ' za čuvanje…');
+            var load = state.pdfDoc ? renderPdfPage(i) : Promise.resolve();
+            return load.then(function () {
+                return flattenPageToJpegBlob();
+            }).then(function (blob) {
+                blobs.push(blob);
+                i += 1;
+                return step();
+            });
+        }
+        return step();
+    }
+
     function saveAnnotation(tip) {
         var commentValue = (document.getElementById('anotComment') || {}).value || '';
         if (tip === 'odbijena' && !commentValue.trim()) {
@@ -1186,30 +1233,16 @@
         ];
         btns.forEach(function (b) { if (b) b.disabled = true; });
 
-        var ready = (tip === 'saglasnost')
-            ? ensureSignatureForSaglasnost().catch(function (e) {
-                throw new Error(e.message || 'Potpis nije mogao da se stavi. Proveri potpis na Profilu.');
-            })
-            : Promise.resolve();
-
-        var prep = ready.then(function () {
-            return state.pdfDoc
-                ? buildMultiPagePdfBlob().then(function (blob) {
-                    return { blob: blob, filename: 'anotacija.pdf', page: state.pageCount > 1 ? 0 : 1 };
-                })
-                : canvasToBlob().then(function (blob) {
-                    return { blob: blob, filename: 'anotacija.png', page: state.page || 1 };
-                });
-        });
-
-        prep.then(function (file) {
+        collectPageJpegBlobs().then(function (blobs) {
             var fd = new FormData();
             fd.append('tip', tip);
-            fd.append('page', String(file.page || 1));
-            fd.append('page_count', String(state.pageCount || 1));
+            fd.append('page', '0');
+            fd.append('page_count', String(blobs.length || 1));
             fd.append('comment', commentValue);
-            fd.append('annotated_file', file.blob, file.filename);
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            blobs.forEach(function (blob, idx) {
+                fd.append('pages[]', blob, 'strana_' + (idx + 1) + '.jpg');
+            });
 
             return fetch(state.saveUrl, {
                 method: 'POST',
@@ -1225,7 +1258,7 @@
                 status((out.json && out.json.error) ? out.json.error : 'Čuvanje nije uspelo.', true);
                 return;
             }
-            status('Sačuvano (' + (state.pageCount || 1) + ' str.). Osvežavam…');
+            status('Sačuvano sa potpisom. Osvežavam…');
             window.location.reload();
         }).catch(function (e) {
             btns.forEach(function (b) { if (b) b.disabled = false; });
@@ -1268,10 +1301,7 @@
         fd.append('tip', tip);
         fd.append('comment', commentValue);
         fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
-        var withSig = document.getElementById('anotDriveCopyWithSignature');
-        if (withSig && withSig.checked) {
-            fd.append('with_signature', '1');
-        }
+        fd.append('with_signature', '1');
 
         var url = @json(url('/analiza-ponuda/anotacija')) + '/' + state.docId + '/drive-copy';
         fetch(url, {
@@ -1295,7 +1325,7 @@
                 openLink.classList.remove('d-none');
                 openLink.textContent = out.json.kind === 'document'
                     ? 'Otvori Google Docs'
-                    : 'Otvori Google Sheet';
+                    : 'Otvori sačuvani Excel (potpis)';
                 driveCopyStatus('Sačuvano. Tapni „Otvori…“, pa se vrati ovde — lista će se osvežiti.');
                 openLink.onclick = function () {
                     setTimeout(function () { window.location.reload(); }, 400);

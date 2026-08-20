@@ -104,11 +104,6 @@ class PonudaDokument extends Model
             return null;
         }
 
-        $name = strtolower((string) ($this->saglasnost_filename ?: $this->filename));
-        if (preg_match('/\.(xlsx?|xlsm|csv|ods|tsv)$/i', $name)) {
-            return 'https://docs.google.com/spreadsheets/d/'.$this->saglasnost_google_file_id.'/edit';
-        }
-
         return $this->saglasnostOpenUrl();
     }
     // Many-to-Many veza ka grupama radova

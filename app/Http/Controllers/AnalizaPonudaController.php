@@ -835,24 +835,19 @@ class AnalizaPonudaController extends Controller
         }
 
         $tip = $data['tip'];
+        $comment = trim((string) ($data['comment'] ?? ''));
+        $user = Auth::user();
+        $stamper = app(\App\Services\Ponude\DocumentSignatureStamper::class);
+
         if ($tip === 'saglasnost' && $document->hasSaglasnost()) {
             $editUrl = $document->saglasnostEditUrl();
-            $withSignature = $request->boolean('with_signature');
-            $user = Auth::user();
-            if (
-                $withSignature
-                && $nativeKind === 'spreadsheet'
-                && $user
-                && $user->hasFaksimil()
-                && \App\Support\UserRoleAccess::canUseDocumentFaksimil($user)
-            ) {
+            if ($nativeKind === 'spreadsheet' && $user) {
                 try {
                     $tenderStorage = new \App\Http\Adapter\TenderStorage();
                     $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->saglasnost_google_file_id);
                     $binary = (string) file_get_contents($downloaded['path']);
                     @unlink($downloaded['path']);
-                    $stamped = app(\App\Services\Ponude\DocumentSignatureStamper::class)
-                        ->stampSpreadsheetContents($binary, $ext, $user);
+                    $stamped = $stamper->stampSpreadsheetContents($binary, $ext, $user, $tip, $comment ?: null);
                     $tenderStorage->updateBinaryFile(
                         (string) $document->saglasnost_google_file_id,
                         $stamped,
@@ -866,6 +861,8 @@ class AnalizaPonudaController extends Controller
                     ]);
                 }
             }
+
+            $this->logAnotacijaActivity($lista, $document, $tip, $comment ?: null, $document->saglasnost_filename);
 
             return response()->json([
                 'success' => true,
@@ -887,32 +884,27 @@ class AnalizaPonudaController extends Controller
         $baseName = pathinfo($filename !== '' ? $filename : 'ponuda', PATHINFO_FILENAME);
         $suffix = $tip;
         $outName = $baseName.'_'.$suffix.'_'.now()->format('Ymd_His');
-        $withSignature = $request->boolean('with_signature');
-        $user = Auth::user();
 
         try {
             $tenderStorage = new \App\Http\Adapter\TenderStorage();
             $copied = null;
 
-            if (
-                $withSignature
-                && $nativeKind === 'spreadsheet'
-                && $user
-                && $user->hasFaksimil()
-                && \App\Support\UserRoleAccess::canUseDocumentFaksimil($user)
-            ) {
+            if ($nativeKind === 'spreadsheet' && $user) {
                 $downloaded = $tenderStorage->downloadGoogleFileIdToTemp((string) $document->google_file_id);
                 $binary = (string) file_get_contents($downloaded['path']);
                 @unlink($downloaded['path']);
-                $stamped = app(\App\Services\Ponude\DocumentSignatureStamper::class)
-                    ->stampSpreadsheetContents($binary, $ext, $user);
-                $copied = $tenderStorage->uploadBinaryAsNativeEditable(
+                $stamped = $stamper->stampSpreadsheetContents($binary, $ext, $user, $tip, $comment ?: null);
+                $copied = $tenderStorage->uploadBinaryToPonuda(
                     $stamped,
                     $outName.'.xlsx',
                     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                    $folder,
-                    'spreadsheet'
+                    $folder
                 );
+                if ($copied) {
+                    $copied['edit_url'] = $copied['webViewLink']
+                        ?? ('https://drive.google.com/file/d/'.$copied['file_id'].'/view');
+                    $copied['kind'] = 'spreadsheet';
+                }
             }
 
             if (empty($copied)) {
@@ -997,7 +989,9 @@ class AnalizaPonudaController extends Controller
     {
         $data = $request->validate([
             'tip' => 'required|in:saglasnost,revizija,odbijena',
-            'annotated_file' => 'required|file|max:102400',
+            'annotated_file' => 'nullable|file|max:102400',
+            'pages' => 'nullable|array|max:80',
+            'pages.*' => 'file|max:20480',
             'comment' => 'nullable|required_if:tip,odbijena|string|max:5000',
             'page' => 'nullable|integer|min:0',
             'page_count' => 'nullable|integer|min:1',
@@ -1020,29 +1014,61 @@ class AnalizaPonudaController extends Controller
         $pageCount = (int) ($data['page_count'] ?? 1);
         $baseName = pathinfo((string) ($document->filename ?: 'ponuda'), PATHINFO_FILENAME);
         $suffix = $tip;
+        $comment = trim((string) ($data['comment'] ?? ''));
+        $user = Auth::user();
+        $stamper = app(\App\Services\Ponude\DocumentSignatureStamper::class);
 
-        $uploadedFile = $request->file('annotated_file');
-        $ext = strtolower((string) $uploadedFile->getClientOriginalExtension());
-        $mimeGuess = strtolower((string) ($uploadedFile->getMimeType() ?: ''));
-        if ($ext === '') {
-            $ext = str_contains($mimeGuess, 'pdf') ? 'pdf' : 'png';
+        $pageFiles = $request->file('pages', []);
+        if (! is_array($pageFiles)) {
+            $pageFiles = $pageFiles ? [$pageFiles] : [];
         }
-        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'pdf'], true)) {
-            return response()->json(['success' => false, 'error' => 'Dozvoljeni formati: PDF, PNG, JPG.'], 422);
+        $pageFiles = array_values(array_filter($pageFiles));
+
+        if ($pageFiles !== []) {
+            $binaries = [];
+            foreach ($pageFiles as $pageFile) {
+                $binaries[] = (string) file_get_contents($pageFile->getRealPath());
+            }
+            try {
+                $contents = $stamper->stampRasterPagesToPdf($binaries, $user, $tip, $comment ?: null);
+            } catch (\Throwable $e) {
+                \Log::warning('stamp saglasnost pages failed', ['id' => $ponudaDokumentId, 'error' => $e->getMessage()]);
+                $contents = app(\App\Services\Ponude\JpegPdfBuilder::class)->fromJpegBinaries($binaries);
+            }
+            $ext = 'pdf';
+            $mime = 'application/pdf';
+            $pageCount = count($binaries);
+        } else {
+            $uploadedFile = $request->file('annotated_file');
+            if (! $uploadedFile) {
+                return response()->json(['success' => false, 'error' => 'Fajl anotacije nije poslat.'], 422);
+            }
+            $ext = strtolower((string) $uploadedFile->getClientOriginalExtension());
+            $mimeGuess = strtolower((string) ($uploadedFile->getMimeType() ?: ''));
+            if ($ext === '') {
+                $ext = str_contains($mimeGuess, 'pdf') ? 'pdf' : 'png';
+            }
+            if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'pdf'], true)) {
+                return response()->json(['success' => false, 'error' => 'Dozvoljeni formati: PDF, PNG, JPG.'], 422);
+            }
+            $raw = (string) file_get_contents($uploadedFile->getRealPath());
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) {
+                $contents = app(\App\Services\Ponude\JpegPdfBuilder::class)->fromJpegBinaries([
+                    $stamper->stampRasterContents($raw, $user, $tip, $comment ?: null, 'end'),
+                ]);
+                $ext = 'pdf';
+                $mime = 'application/pdf';
+            } else {
+                $contents = $raw;
+                $mime = 'application/pdf';
+            }
         }
 
         $outName = $baseName.'_'.$suffix;
-        if ($ext !== 'pdf' && $page > 0) {
-            $outName .= '_p'.$page;
-        } elseif ($ext === 'pdf' && $pageCount > 1) {
+        if ($ext === 'pdf' && $pageCount > 1) {
             $outName .= '_'.$pageCount.'str';
         }
         $outName .= '_'.now()->format('Ymd_His').'.'.$ext;
-
-        $contents = file_get_contents($uploadedFile->getRealPath());
-        $mime = $ext === 'pdf'
-            ? 'application/pdf'
-            : ($uploadedFile->getMimeType() ?: 'image/png');
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
         $uploaded = null;
