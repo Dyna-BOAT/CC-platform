@@ -145,10 +145,8 @@
                 </a><br />
             @endif
 
-            @if(Auth::user()->hasAnyRole(array_merge(
-                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
-                $roles_koord, $roles_pa
-            )))
+            @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda(Auth::user())
+                || Auth::user()->hasAnyRole(array_merge($roles_nabavka, $roles_pa)))
                 <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-table"></i> Analiza / poređenje ponuda
                 </a><br />

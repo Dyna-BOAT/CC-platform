@@ -38,11 +38,8 @@
                         <small>Ugovor (investitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
-                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
-                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
+                    @if(\App\Support\UserRoleAccess::canOpenGantt(auth()->user()))
+                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}"
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-outline-dark btn-sm">

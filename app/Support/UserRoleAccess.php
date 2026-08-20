@@ -110,6 +110,39 @@ class UserRoleAccess
         ]);
     }
 
+    /** Gantt / plan ugovaranja na pregledu i listi projekta. */
+    public static function canOpenGantt(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if (self::hasRolePrefix($user, 'koordinator')) {
+            return true;
+        }
+
+        return $user->hasAnyRole(array_merge(
+            [
+                'admin',
+                'superadmin',
+                'Direktor',
+                'Izvršni direktor',
+                'Izvrsni direktor',
+                'Operativni direktor',
+                'Operativni',
+                'Rukovodilac radova na gradilištu AG',
+                'Rukovodilac radova na gradilistu AG',
+                'Menadžer gradilišne dokumentacije',
+                'Menadzer gradilisne dokumentacije',
+                'Pravnik',
+                'Rukovodilac službe tehničke pripreme',
+                'Rukovodilac sektora za MEP',
+                'Referent tehnicke pripreme',
+            ],
+            TechnicalDirectorRoles::NAMES,
+        ));
+    }
+
     /** Panel /panel/folders — dozvole pristupa folderima. */
     public static function canManageFolderPermissions(?User $user): bool
     {

@@ -166,22 +166,7 @@
         @endif
         
         <!-- Gantt -->
-        @php
-            $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
-            $canOpenGantt = auth()->user()?->hasAnyRole(array_merge(
-                ['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'],
-                $rolesTehDir,
-                [
-                    'Koordinator projekta',
-                    'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
-                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
-                    'Pravnik',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',
-                    'Referent tehnicke pripreme',
-                ]
-            ));
-        @endphp
-        @if($canOpenGantt)
+        @if(\App\Support\UserRoleAccess::canOpenGantt(auth()->user()))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">

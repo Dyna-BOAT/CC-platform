@@ -161,11 +161,15 @@ class User extends Authenticatable
 
     /**
      * Unos količina iz građevinske knjige na Gantt-u (klik na kooperanta).
-     * Uključuje finansijske uloge + rukovodioca radova na gradilištu AG.
+     * Finansijske uloge, rukovodioci radova, menadžer dokumentacije i sve uloge Koordinator*.
      */
     public function canEnterGkKolicine(): bool
     {
         if ($this->canSeeFinanceSensitiveValues()) {
+            return true;
+        }
+
+        if (\App\Support\UserRoleAccess::hasRolePrefix($this, 'koordinator')) {
             return true;
         }
 
