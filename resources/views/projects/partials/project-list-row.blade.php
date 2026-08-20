@@ -119,10 +119,7 @@
                     </a>
                     @endauth
                     --}}
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG',
-                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
+                    @if($project->tender_id && \App\Support\UserRoleAccess::canOpenAnalizaPonuda(auth()->user()))
                     <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
                         <small>Saglasnosti na ponude</small>
                     </a>

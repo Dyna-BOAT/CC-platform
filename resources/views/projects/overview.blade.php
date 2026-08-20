@@ -300,6 +300,26 @@
         </div>
         @endif
 
+        @if($project->tender_id && \App\Support\UserRoleAccess::canOpenAnalizaPonuda(auth()->user()))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Analiza ponuda</h5>
+                    <p class="card-text text-muted small flex-grow-1">Saglasnosti na ponude po grupama radova i poređenje Excel-a</p>
+                    <div class="d-grid gap-2">
+                        <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
+                            Otvori analizu ponuda
+                        </a>
+                        <a href="{{ route('offer-comparison.index', ['tender_id' => $project->tender_id, 'project_id' => $project->id]) }}"
+                           class="btn btn-outline-primary btn-sm">
+                            Poređenje ponuda
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <!-- Dinamika izvođenja -->
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">

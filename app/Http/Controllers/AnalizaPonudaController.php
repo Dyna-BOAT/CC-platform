@@ -152,8 +152,8 @@ class AnalizaPonudaController extends Controller
             ...UpitPonudaAccess::ADMIN_ROLES,
             ...UpitPonudaAccess::REFERENT_ROLES,
         ]) ?? false;
-        $tender->loadMissing('project:id,name,tender_id');
-        $predmerProject = $tender->project;
+        $predmerProject = $tender->project
+            ?? Project::query()->where('tender_id', $tenderId)->first(['id', 'name', 'tender_id']);
 
         return view('ponuda.analiza', compact(
             'ponude',
