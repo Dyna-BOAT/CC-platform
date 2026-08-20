@@ -161,14 +161,21 @@ class MeetingZapisnik extends Model
         'attachments',
         'export_format',
         'status',
+        'email_sent_at',
     ];
 
     protected $casts = [
         'meeting_date' => 'date',
         'record_date' => 'date',
         'manual_docx_uploaded_at' => 'datetime',
+        'email_sent_at' => 'datetime',
         'attachments' => 'array',
     ];
+
+    public function emailWasSent(): bool
+    {
+        return $this->email_sent_at !== null;
+    }
 
     public function project(): BelongsTo
     {

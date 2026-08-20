@@ -4,9 +4,12 @@ namespace App\Services\Meeting;
 
 use App\Models\MeetingZapisnik;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\Settings;
 use PhpOffice\PhpWord\SimpleType\Jc;
 use PhpOffice\PhpWord\TemplateProcessor;
 use RuntimeException;
+use Throwable;
+use ZipArchive;
 
 class ZapisnikDocxExporter
 {
@@ -16,59 +19,121 @@ class ZapisnikDocxExporter
             return $this->exportGeneric($z);
         }
 
-        $templatePath = resource_path('templates/DI.OB.01-zapisnik-template.docx');
-        if (! is_readable($templatePath)) {
-            throw new RuntimeException('DI.OB.01 Word šablon nije pronađen.');
-        }
-
-        $z->loadMissing(['project:id,name', 'user:id,name']);
-        $template = new TemplateProcessor($templatePath);
-        $projectName = $z->project?->name ?? '—';
-        $meetingDate = $z->meeting_date?->format('d.m.Y') ?? '—';
-        $recordDate = $z->record_date?->format('d.m.Y') ?? now()->format('d.m.Y');
-        $meetingNumber = trim((string) $z->meeting_number);
-        if ($meetingNumber === '') {
-            $meetingNumber = sprintf('%03d/%s', $z->id, $z->meeting_date?->format('y') ?? now()->format('y'));
-        }
-
-        $subject = trim((string) ($z->title ?: $z->meetingTypeLabel()));
-        if ($projectName !== '—' && ! str_contains(mb_strtolower($subject), mb_strtolower($projectName))) {
-            $subject .= ' — '.$projectName;
-        }
-
-        $values = [
-            'document_title' => 'ZAPISNIK SA SASTANKA '.$meetingNumber.'/'.$meetingDate,
-            'meeting_number' => $meetingNumber,
-            'storage_location' => $z->storage_location ?: 'Server',
-            'subject' => $subject,
-            'project' => $projectName,
-            'meeting_date' => $meetingDate,
-            'location' => $z->location ?: '—',
-            'participants' => $this->multilineNames($z->participants),
-            'absent_participants' => $this->multilineNames($z->absent_participants),
-            'start_time' => $this->timeValue($z->start_time),
-            'end_time' => $this->timeValue($z->end_time),
-            'record_date' => $recordDate,
-            'prepared_by' => $z->prepared_by ?: ($z->user?->name ?? '—'),
-            'distribution_list' => $z->distribution_list ?: 'Učesnicima sastanka, Uprava kompanije',
-        ];
-        foreach ($values as $name => $value) {
-            $template->setValue($name, $value);
-        }
-
         $rows = $this->contentRows($z);
-        $template->cloneRow('tema', count($rows));
-        foreach ($rows as $index => $row) {
-            $number = $index + 1;
-            foreach (['tema', 'konstatacije', 'akcija', 'odgovoran', 'rok'] as $field) {
-                $template->setValue($field.'#'.$number, $row[$field]);
+        $templatePath = resource_path('templates/DI.OB.01-zapisnik-template.docx');
+        if (is_readable($templatePath)) {
+            try {
+                return $this->exportFromTemplate($z, $templatePath, $rows);
+            } catch (Throwable $e) {
+                report($e);
             }
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'zapisnik_');
-        $path = $tmp.'.docx';
-        @unlink($tmp);
-        $template->saveAs($path);
+        return $this->exportCoordinationPhpWord($z, $rows);
+    }
+
+    /**
+     * @param  list<array{tema:string, konstatacije:string, akcija:string, odgovoran:string, rok:string}>  $rows
+     */
+    private function exportFromTemplate(MeetingZapisnik $z, string $templatePath, array $rows): string
+    {
+        $z->loadMissing(['project:id,name', 'user:id,name']);
+        $previousEscape = Settings::isOutputEscapingEnabled();
+        Settings::setOutputEscapingEnabled(true);
+
+        try {
+            $template = new TemplateProcessor($templatePath);
+            foreach ($this->headerValues($z) as $name => $value) {
+                $template->setValue($name, $this->sanitizeText($value));
+            }
+
+            $safeRows = [];
+            foreach ($rows as $row) {
+                $safeRows[] = [
+                    'tema' => $this->sanitizeText($row['tema']),
+                    'konstatacije' => $this->sanitizeText($row['konstatacije']),
+                    'akcija' => $this->sanitizeText($row['akcija']),
+                    'odgovoran' => $this->sanitizeText($row['odgovoran']),
+                    'rok' => $this->sanitizeText($row['rok']),
+                ];
+            }
+
+            $template->cloneRowAndSetValues('tema', $safeRows);
+            $path = $this->tempDocxPath();
+            $template->saveAs($path);
+            $this->assertValidDocx($path);
+
+            return $path;
+        } finally {
+            Settings::setOutputEscapingEnabled($previousEscape);
+        }
+    }
+
+    /**
+     * @param  list<array{tema:string, konstatacije:string, akcija:string, odgovoran:string, rok:string}>  $rows
+     */
+    private function exportCoordinationPhpWord(MeetingZapisnik $z, array $rows): string
+    {
+        $z->loadMissing(['project:id,name', 'user:id,name']);
+        $phpWord = new PhpWord();
+        $phpWord->setDefaultFontName('Arial');
+        $phpWord->setDefaultFontSize(10);
+        $section = $phpWord->addSection([
+            'marginTop' => 900,
+            'marginBottom' => 900,
+            'marginLeft' => 1134,
+            'marginRight' => 1134,
+        ]);
+
+        $values = $this->headerValues($z);
+        $section->addText('STRUCTURA CONCEPT', ['bold' => true, 'size' => 12], ['alignment' => Jc::CENTER]);
+        $section->addText($values['document_title'], ['bold' => true, 'size' => 14], ['alignment' => Jc::CENTER]);
+        $section->addTextBreak(1);
+
+        foreach ([
+            'Sastanak broj' => $values['meeting_number'],
+            'Mesto čuvanja/Fajl' => $values['storage_location'],
+            'Predmet sastanka' => $values['subject'],
+            'Projekat' => $values['project'],
+            'Datum i vreme održavanja sastanka' => $values['meeting_date'],
+            'Mesto održavanja' => $values['location'],
+            'Prisutni' => $values['participants'],
+            'Odsutni' => $values['absent_participants'],
+            'Početak' => $values['start_time'],
+            'Završetak' => $values['end_time'],
+            'Zapisnik vodio' => $values['prepared_by'],
+            'Datum izrade' => $values['record_date'],
+            'Dostavljeno' => $values['distribution_list'],
+        ] as $label => $value) {
+            $run = $section->addTextRun();
+            $run->addText($label.': ', ['bold' => true]);
+            $this->addMultilineRun($run, $value);
+        }
+
+        $section->addTextBreak(1);
+        $table = $section->addTable([
+            'borderSize' => 6,
+            'borderColor' => '000000',
+            'cellMargin' => 80,
+            'width' => 100 * 50,
+            'unit' => 'pct',
+        ]);
+        $table->addRow();
+        foreach (['Tema', 'Konstatacije / zaključci', 'Akcija', 'Odgovoran', 'Rok'] as $heading) {
+            $table->addCell(1800, ['bgColor' => 'D9D9D9'])->addText($heading, ['bold' => true, 'size' => 9]);
+        }
+        foreach ($rows as $row) {
+            $table->addRow();
+            $table->addCell(1800)->addText($row['tema'], ['bold' => true, 'size' => 9]);
+            foreach (['konstatacije', 'akcija', 'odgovoran', 'rok'] as $field) {
+                $cell = $table->addCell(1800);
+                $this->addMultilineCell($cell, $row[$field]);
+            }
+        }
+
+        $path = $this->tempDocxPath();
+        \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($path);
+        $this->assertValidDocx($path);
 
         return $path;
     }
@@ -106,7 +171,7 @@ class ZapisnikDocxExporter
         ] as $label => $value) {
             $run = $section->addTextRun();
             $run->addText($label.': ', ['bold' => true]);
-            $run->addText((string) $value);
+            $this->addMultilineRun($run, (string) $value);
         }
 
         foreach ([
@@ -122,18 +187,51 @@ class ZapisnikDocxExporter
             }
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'zapisnik_');
-        $path = $tmp.'.docx';
-        @unlink($tmp);
+        $path = $this->tempDocxPath();
         \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($path);
+        $this->assertValidDocx($path);
 
         return $path;
+    }
+
+    /** @return array<string, string> */
+    private function headerValues(MeetingZapisnik $z): array
+    {
+        $projectName = $z->project?->name ?? '—';
+        $meetingDate = $z->meeting_date?->format('d.m.Y') ?? '—';
+        $recordDate = $z->record_date?->format('d.m.Y') ?? now()->format('d.m.Y');
+        $meetingNumber = trim((string) $z->meeting_number);
+        if ($meetingNumber === '') {
+            $meetingNumber = sprintf('%03d/%s', $z->id ?: 0, $z->meeting_date?->format('y') ?? now()->format('y'));
+        }
+
+        $subject = trim((string) ($z->title ?: $z->meetingTypeLabel()));
+        if ($projectName !== '—' && ! str_contains(mb_strtolower($subject), mb_strtolower($projectName))) {
+            $subject .= ' — '.$projectName;
+        }
+
+        return [
+            'document_title' => 'ZAPISNIK SA SASTANKA '.$meetingNumber.'/'.$meetingDate,
+            'meeting_number' => $meetingNumber,
+            'storage_location' => $z->storage_location ?: 'Server',
+            'subject' => $subject,
+            'project' => $projectName,
+            'meeting_date' => $meetingDate,
+            'location' => $z->location ?: '—',
+            'participants' => $this->multilineNames($z->participants),
+            'absent_participants' => $this->multilineNames($z->absent_participants),
+            'start_time' => $this->timeValue($z->start_time),
+            'end_time' => $this->timeValue($z->end_time),
+            'record_date' => $recordDate,
+            'prepared_by' => $z->prepared_by ?: ($z->user?->name ?? '—'),
+            'distribution_list' => $z->distribution_list ?: 'Učesnicima sastanka, Uprava kompanije',
+        ];
     }
 
     /**
      * @return list<array{tema:string, konstatacije:string, akcija:string, odgovoran:string, rok:string}>
      */
-    private function contentRows(MeetingZapisnik $z): array
+    public function contentRows(MeetingZapisnik $z): array
     {
         if ($z->isCoordinationMeeting()) {
             return $this->koordinacioniThemeRows($z);
@@ -164,11 +262,29 @@ class ZapisnikDocxExporter
      */
     private function koordinacioniThemeRows(MeetingZapisnik $z): array
     {
-        $sections = $this->parseThemeSections($z->conclusions);
-        $actions = $this->actionsByTheme($z->action_items);
-        $rows = [];
-        $always = ['DINAMIKA IZVOĐENJA', 'KAŠNJENJE RADOVA'];
+        $source = trim((string) ($z->conclusions ?: ''));
+        if ($source === '') {
+            $source = trim((string) ($z->transcript ?: ''));
+        }
 
+        $sections = $this->parseThemeSections($source);
+        $actions = $this->actionsByTheme($z->action_items);
+        $matched = array_filter($sections, fn (string $body) => trim($body) !== '');
+
+        if ($matched === [] && $source !== '') {
+            $action = $actions['RAZNO'] ?? ['akcija' => '', 'odgovoran' => '', 'rok' => ''];
+
+            return [[
+                'tema' => 'RAZNO',
+                'konstatacije' => $source,
+                'akcija' => $action['akcija'],
+                'odgovoran' => $action['odgovoran'],
+                'rok' => $action['rok'],
+            ]];
+        }
+
+        $always = ['DINAMIKA IZVOĐENJA', 'KAŠNJENJE RADOVA'];
+        $rows = [];
         foreach (MeetingZapisnik::KOORDINACIONI_TEME as $tema) {
             $body = trim((string) ($sections[$tema] ?? ''));
             $action = $actions[$tema] ?? ['akcija' => '', 'odgovoran' => '', 'rok' => ''];
@@ -186,7 +302,7 @@ class ZapisnikDocxExporter
 
         return $rows !== [] ? $rows : [[
             'tema' => 'RAZNO',
-            'konstatacije' => trim((string) $z->conclusions) ?: '—',
+            'konstatacije' => $source !== '' ? $source : '—',
             'akcija' => '',
             'odgovoran' => '',
             'rok' => '',
@@ -196,31 +312,46 @@ class ZapisnikDocxExporter
     /**
      * @return array<string, string>
      */
-    private function parseThemeSections(?string $text): array
+    public function parseThemeSections(?string $text): array
     {
         $out = [];
         $current = null;
         foreach (preg_split('/\R/u', trim((string) $text)) ?: [] as $line) {
-            $trim = trim($line);
-            $matched = null;
-            foreach (MeetingZapisnik::KOORDINACIONI_TEME as $tema) {
-                if (mb_strtoupper($trim) === $tema) {
-                    $matched = $tema;
-                    break;
-                }
-            }
+            $matched = $this->matchThemeHeading($line);
             if ($matched !== null) {
                 $current = $matched;
                 $out[$current] = $out[$current] ?? '';
                 continue;
             }
             if ($current === null) {
-                continue;
+                $current = 'RAZNO';
+                $out[$current] = $out[$current] ?? '';
             }
             $out[$current] .= ($out[$current] !== '' ? "\n" : '').$line;
         }
 
         return $out;
+    }
+
+    private function matchThemeHeading(string $line): ?string
+    {
+        $trim = trim($line);
+        if ($trim === '') {
+            return null;
+        }
+
+        $trim = preg_replace('/^#{1,6}\s+/u', '', $trim) ?? $trim;
+        $trim = preg_replace('/^\s*(?:\d+[.)]|[-•*])\s+/u', '', $trim) ?? $trim;
+        $trim = trim($trim, " \t:-");
+        $upper = mb_strtoupper($trim);
+
+        foreach (MeetingZapisnik::KOORDINACIONI_TEME as $tema) {
+            if ($upper === $tema) {
+                return $tema;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -230,10 +361,10 @@ class ZapisnikDocxExporter
     {
         $grouped = [];
         foreach ($this->actionLines($text) as $row) {
-            $hay = $row['akcija'].' '.$row['odgovoran'];
+            $hay = mb_strtoupper($row['akcija'].' '.$row['odgovoran']);
             $tema = 'RAZNO';
             foreach (MeetingZapisnik::KOORDINACIONI_TEME as $candidate) {
-                if (str_contains(mb_strtoupper($hay), $candidate)) {
+                if (str_contains($hay, $candidate) || str_contains(mb_strtoupper($row['akcija']), $candidate)) {
                     $tema = $candidate;
                     break;
                 }
@@ -302,5 +433,68 @@ class ZapisnikDocxExporter
         $value = trim((string) $value);
 
         return $value !== '' ? substr($value, 0, 5) : '—';
+    }
+
+    private function sanitizeText(string $value): string
+    {
+        $value = str_replace(["\r\n", "\r"], "\n", $value);
+        $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $value) ?? $value;
+
+        return $value;
+    }
+
+    private function addMultilineRun(\PhpOffice\PhpWord\Element\TextRun $run, string $value): void
+    {
+        $parts = preg_split('/\R/u', $value) ?: [$value];
+        foreach ($parts as $i => $part) {
+            if ($i > 0) {
+                $run->addTextBreak();
+            }
+            $run->addText($part !== '' ? $part : ' ');
+        }
+    }
+
+    private function addMultilineCell(\PhpOffice\PhpWord\Element\Cell $cell, string $value): void
+    {
+        $parts = preg_split('/\R/u', $value) ?: [''];
+        foreach ($parts as $part) {
+            $cell->addText($part !== '' ? $part : ' ', ['size' => 9]);
+        }
+    }
+
+    private function tempDocxPath(): string
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'zapisnik_');
+        $path = $tmp.'.docx';
+        @unlink($tmp);
+
+        return $path;
+    }
+
+    public function assertValidDocx(string $path): void
+    {
+        if (! is_readable($path)) {
+            throw new RuntimeException('Generisani Word fajl nije sačuvan.');
+        }
+
+        $zip = new ZipArchive();
+        $opened = $zip->open($path, ZipArchive::CHECKCONS);
+        if ($opened !== true) {
+            throw new RuntimeException('Generisani Word nije validan ZIP (kod '.$opened.').');
+        }
+
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+        if (! is_string($xml) || trim($xml) === '') {
+            throw new RuntimeException('Generisani Word nema document.xml.');
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $ok = simplexml_load_string($xml) !== false;
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (! $ok) {
+            throw new RuntimeException('Generisani Word ima neispravan XML — Microsoft Word ne može da ga otvori.');
+        }
     }
 }

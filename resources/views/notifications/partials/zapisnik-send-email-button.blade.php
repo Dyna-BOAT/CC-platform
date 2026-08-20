@@ -7,8 +7,16 @@
         .($mailDate ? "\nDatum: {$mailDate}" : '')
         .($mailProject ? "\nProjekat: {$mailProject}" : '')
         ."\n\nPregled u aplikaciji:\n{$viewUrl}\n";
-    $btnClass = $btnClass ?? 'btn btn-sm btn-outline-dark';
-    $btnLabel = $btnLabel ?? 'Pošalji mail';
+    $alreadySent = $zapisnik->emailWasSent();
+    $isLarge = str_contains((string) ($btnClass ?? ''), 'btn-lg');
+    $btnClass = 'btn '.($isLarge ? 'btn-lg' : 'btn-sm').' '.($alreadySent ? 'btn-secondary' : 'btn-outline-dark');
+    if ($alreadySent) {
+        $btnLabel = $isLarge ? 'Mail poslat — pošalji ponovo' : 'Mail poslat';
+        $btnTitle = 'Poslato '.$zapisnik->email_sent_at->format('d.m.Y H:i').' — možete poslati ponovo';
+    } else {
+        $btnLabel = $btnLabel ?? ($isLarge ? 'Pošalji mail učesnicima' : 'Pošalji mail');
+        $btnTitle = 'Pošalji email obaveštenje učesnicima';
+    }
 @endphp
 <button type="button"
         class="{{ $btnClass }} js-open-email-notification"
@@ -19,6 +27,6 @@
         data-subject="Zapisnik sastanka — {{ $mailTitle }}"
         data-body="{{ json_encode($mailBody, JSON_UNESCAPED_UNICODE) }}"
         data-recipients="{{ json_encode($zapisnik->participantRecipients()) }}"
-        title="Pošalji email obaveštenje učesnicima">
+        title="{{ $btnTitle }}">
     {{ $btnLabel }}
 </button>

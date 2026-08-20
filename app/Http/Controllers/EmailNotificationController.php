@@ -59,6 +59,8 @@ class EmailNotificationController extends Controller
         }
 
         if ($zapisnik) {
+            $zapisnik->forceFill(['email_sent_at' => now()])->save();
+
             User::query()
                 ->where(function ($q) use ($emails) {
                     foreach ($emails as $email) {
