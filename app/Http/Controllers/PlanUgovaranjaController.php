@@ -2181,7 +2181,7 @@ class PlanUgovaranjaController extends Controller
             ?? 'RSD';
         $ganttIsEurTimeline = strtoupper((string) $ganttTimelineValuta) === 'EUR';
 
-        // Priliv / Napl po mesecu: PSIT (konto 2040) — Cash flow mesečno + badge Napl + KPI naplate.
+        // Priliv / Napl po mesecu: PSIT (konta 2040 potraživanja + 4300 primljeni avansi).
         $ganttNaplacenoByMonth = [];
         $ganttNaplacenoEurByMonth = [];
         $ganttNaplacenoRsdByMonth = [];

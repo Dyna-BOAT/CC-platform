@@ -101,6 +101,7 @@
             Score ≥ 75 automatski predlaže povezivanje. Možeš promeniti match u padajućoj listi.
             <span class="d-block mt-1">
                 <strong>Kategorija:</strong> match na šifarnik, ili izmeni pregled <em>Nova kategorija</em> (nivo, šifra, naziv) pa je dodaj.
+                Kad dodaš grupu / vrstu / poziciju, sistem traži postojeću stavku dinamike na tom nivou (ako nema na poziciji, proverava vrstu pa grupu) i predlaže <em>Poveži postojeće</em>.
             </span>
         </span>
     </div>
@@ -209,7 +210,9 @@
                         $katPredlogNaziv = $row['kat_predlog_naziv'] ?? '';
                         $katPredlogSifra = $row['kat_predlog_sifra'] ?? ($row['sifra'] ?? '');
                     @endphp
-                    <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}">
+                    <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}"
+                        data-sifra="{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}"
+                        data-pozicija-predmera="{{ $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? '' }}">
                         <td>
                             <input type="checkbox" class="form-check-input js-row-sel" name="selected[]" value="{{ $idx }}"
                                    data-action="{{ $action }}" checked>
@@ -399,21 +402,20 @@
                                 <option value="link" @selected($action === 'link') @disabled(! $hasMatch)>Poveži postojeće</option>
                                 <option value="skip" @selected($action === 'skip')>Preskoči</option>
                             </select>
-                            @if($hasMatch)
-                                <select name="rows[{{ $idx }}][match_dinamika_id]" class="form-select form-select-sm mt-1 js-match-id" style="min-width:150px;">
-                                    @forelse($candidates as $cand)
-                                        <option value="{{ $cand['id'] }}" @selected((int) ($row['match_dinamika_id'] ?? 0) === (int) $cand['id'])>
-                                            {{ ($cand['score'] ?? 0) }} · {{ $cand['label'] ?? ('#'.$cand['id']) }}
+                            <select name="rows[{{ $idx }}][match_dinamika_id]" class="form-select form-select-sm mt-1 js-match-id {{ $hasMatch ? '' : 'd-none' }}" style="min-width:150px;">
+                                <option value="">— izaberi stavku —</option>
+                                @forelse($candidates as $cand)
+                                    <option value="{{ $cand['id'] }}" @selected((int) ($row['match_dinamika_id'] ?? 0) === (int) $cand['id'])>
+                                        {{ ($cand['score'] ?? 0) }} · {{ $cand['label'] ?? ('#'.$cand['id']) }}
+                                    </option>
+                                @empty
+                                    @if(!empty($row['match_dinamika_id']))
+                                        <option value="{{ $row['match_dinamika_id'] }}" selected>
+                                            {{ $row['match_label'] ?? ('#'.$row['match_dinamika_id']) }}
                                         </option>
-                                    @empty
-                                        @if(!empty($row['match_dinamika_id']))
-                                            <option value="{{ $row['match_dinamika_id'] }}" selected>
-                                                {{ $row['match_label'] ?? ('#'.$row['match_dinamika_id']) }}
-                                            </option>
-                                        @endif
-                                    @endforelse
-                                </select>
-                            @endif
+                                    @endif
+                                @endforelse
+                            </select>
                         </td>
                         <td>
                             <textarea name="rows[{{ $idx }}][napomene]"
@@ -436,7 +438,7 @@
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
-                        <td class="small">
+                        <td class="small js-match-label">
                             @if(!empty($row['match_label']))
                                 {{ $row['match_label'] }}
                             @else
@@ -444,7 +446,7 @@
                             @endif
                         </td>
                         <td>
-                            <span class="badge {{ $score >= 75 ? 'bg-success' : ($score >= 40 ? 'bg-warning text-dark' : 'bg-light text-dark') }}">
+                            <span class="badge js-match-score {{ $score >= 75 ? 'bg-success' : ($score >= 40 ? 'bg-warning text-dark' : 'bg-light text-dark') }}">
                                 {{ $score }}
                             </span>
                         </td>
@@ -462,6 +464,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const URL_VRSTE = @json(url('/ajax/vrste-radova'));
     const URL_POZ = @json(url('/ajax/pozicije-radova'));
     const URL_POD = @json(url('/ajax/podpozicije-radova'));
+    const csrfToken = document.querySelector('#predmer-propose-form input[name="_token"]')?.value
+        || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+        || '';
 
     const sels = () => [...document.querySelectorAll('.js-row-sel')];
     document.getElementById('sel-all')?.addEventListener('click', () => sels().forEach(c => c.checked = true));
@@ -618,13 +623,107 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return loadVrste(tr, item.vrsta_radova_id || null)
             .then(function () { return loadPozicije(tr, item.pozicija_radova_id || null); })
-            .then(function () { return loadPodpozicije(tr, item.podpozicija_radova_id || null); });
+            .then(function () { return loadPodpozicije(tr, item.podpozicija_radova_id || null); })
+            .then(function () { return rematchDinamika(tr); });
+    }
+
+    const matchDinamikaUrl = @json(route('dinamika.predmer-prepare.match-dinamika', $project));
+
+    function rematchDinamika(tr) {
+        if (!tr) return Promise.resolve();
+        const payload = {
+            opis_aktivnosti: tr.querySelector('textarea[name$="[opis_aktivnosti]"]')?.value || '',
+            sifra: tr.dataset.sifra || '',
+            pozicija_predmera: tr.dataset.pozicijaPredmera || '',
+            jedinica_mere: tr.querySelector('input[name$="[jedinica_mere]"]')?.value || '',
+            grupa_radova_id: tr.querySelector('.js-grupa')?.value || null,
+            vrsta_radova_id: tr.querySelector('.js-vrsta')?.value || null,
+            pozicija_radova_id: tr.querySelector('.js-pozicija')?.value || null,
+            podpozicija_radova_id: tr.querySelector('.js-podpozicija')?.value || null,
+        };
+        return fetch(matchDinamikaUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(payload),
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (!data || !data.success) return;
+                applyDinamikaMatch(tr, data);
+            })
+            .catch(() => {});
+    }
+
+    function applyDinamikaMatch(tr, data) {
+        const actionEl = tr.querySelector('.js-action');
+        const matchSel = tr.querySelector('.js-match-id');
+        const linkOpt = actionEl ? [...actionEl.options].find(o => o.value === 'link') : null;
+        const cb = tr.querySelector('.js-row-sel');
+        const candidates = Array.isArray(data.match_candidates) ? data.match_candidates : [];
+        const hasMatch = candidates.length > 0 || !!data.match_dinamika_id;
+        const action = data.match_action || (hasMatch && (data.match_score || 0) >= 75 ? 'link' : 'create');
+
+        if (linkOpt) {
+            linkOpt.disabled = !hasMatch;
+        }
+        if (matchSel) {
+            matchSel.innerHTML = '';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '— izaberi stavku —';
+            matchSel.appendChild(placeholder);
+            candidates.forEach(function (cand) {
+                const o = document.createElement('option');
+                o.value = String(cand.id);
+                o.textContent = (cand.score || 0) + ' · ' + (cand.label || ('#' + cand.id));
+                if (String(cand.id) === String(data.match_dinamika_id || '')) {
+                    o.selected = true;
+                }
+                matchSel.appendChild(o);
+            });
+            if (data.match_dinamika_id) {
+                matchSel.value = String(data.match_dinamika_id);
+            }
+            matchSel.classList.toggle('d-none', !hasMatch);
+        }
+        if (actionEl && actionEl.value !== 'skip') {
+            if (hasMatch && action === 'link' && linkOpt && !linkOpt.disabled) {
+                actionEl.value = 'link';
+            } else if (actionEl.value === 'link' && !hasMatch) {
+                actionEl.value = 'create';
+            }
+            if (cb) cb.dataset.action = actionEl.value;
+        }
+
+        const labelEl = tr.querySelector('.js-match-label');
+        if (labelEl) {
+            if (data.match_label) {
+                labelEl.textContent = data.match_label;
+            } else {
+                labelEl.innerHTML = '<span class="text-muted">nema matcha — kreiraj novo</span>';
+            }
+        }
+        const scoreEl = tr.querySelector('.js-match-score');
+        if (scoreEl) {
+            const score = parseInt(data.match_score || 0, 10);
+            scoreEl.textContent = String(score);
+            scoreEl.classList.remove('bg-success', 'bg-warning', 'text-dark', 'bg-light');
+            if (score >= 75) {
+                scoreEl.classList.add('bg-success');
+            } else if (score >= 40) {
+                scoreEl.classList.add('bg-warning', 'text-dark');
+            } else {
+                scoreEl.classList.add('bg-light', 'text-dark');
+            }
+        }
     }
 
     const storeKatUrl = @json(route('dinamika.predmer-prepare.store-kategorija', $project));
-    const csrfToken = document.querySelector('#predmer-propose-form input[name="_token"]')?.value
-        || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-        || '';
 
     document.querySelectorAll('.js-kat-match').forEach(sel => {
         sel.addEventListener('change', () => {
@@ -819,10 +918,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const grupa = tr.querySelector('.js-grupa');
         const vrsta = tr.querySelector('.js-vrsta');
         const poz = tr.querySelector('.js-pozicija');
+        const pod = tr.querySelector('.js-podpozicija');
         if (!grupa) return;
-        grupa.addEventListener('change', function () { loadVrste(tr, null); });
-        vrsta?.addEventListener('change', function () { loadPozicije(tr, null); });
-        poz?.addEventListener('change', function () { loadPodpozicije(tr, null); });
+        grupa.addEventListener('change', function () {
+            loadVrste(tr, null).then(function () { rematchDinamika(tr); });
+        });
+        vrsta?.addEventListener('change', function () {
+            loadPozicije(tr, null).then(function () { rematchDinamika(tr); });
+        });
+        poz?.addEventListener('change', function () {
+            loadPodpozicije(tr, null).then(function () { rematchDinamika(tr); });
+        });
+        pod?.addEventListener('change', function () { rematchDinamika(tr); });
     });
 
     const proposeForm = document.getElementById('predmer-propose-form');

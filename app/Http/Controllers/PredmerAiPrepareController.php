@@ -9,6 +9,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
 use App\Jobs\EnrichPredmerDraftJob;
+use App\Services\Predmer\PredmerDinamikaMatcher;
 use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerLocalUploadService;
@@ -251,6 +252,39 @@ class PredmerAiPrepareController extends Controller
                 'podpozicija_radova_id' => $podId > 0 ? $podId : null,
             ],
         ]);
+    }
+
+    public function matchDinamika(Request $request, Project $project, PredmerDinamikaMatcher $matcher)
+    {
+        $this->authorizePredmerPrepare();
+
+        $request->merge([
+            'grupa_radova_id' => $request->filled('grupa_radova_id') ? $request->integer('grupa_radova_id') : null,
+            'vrsta_radova_id' => $request->filled('vrsta_radova_id') ? $request->integer('vrsta_radova_id') : null,
+            'pozicija_radova_id' => $request->filled('pozicija_radova_id') ? $request->integer('pozicija_radova_id') : null,
+            'podpozicija_radova_id' => $request->filled('podpozicija_radova_id') ? $request->integer('podpozicija_radova_id') : null,
+        ]);
+
+        $data = $request->validate([
+            'opis_aktivnosti' => 'nullable|string|max:65000',
+            'sifra' => 'nullable|string|max:100',
+            'pozicija_predmera' => 'nullable|string|max:100',
+            'jedinica_mere' => 'nullable|string|max:50',
+            'grupa_radova_id' => 'nullable|integer',
+            'vrsta_radova_id' => 'nullable|integer',
+            'pozicija_radova_id' => 'nullable|integer',
+            'podpozicija_radova_id' => 'nullable|integer',
+        ]);
+
+        foreach (['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'] as $key) {
+            if ((int) ($data[$key] ?? 0) <= 0) {
+                $data[$key] = null;
+            }
+        }
+
+        $payload = $matcher->matchPayload($data, $matcher->loadLatest($project));
+
+        return response()->json(['success' => true] + $payload);
     }
 
     private function nextChildSifra(string $model, string $parentCol, int $parentId, int $maxLen = 64): string

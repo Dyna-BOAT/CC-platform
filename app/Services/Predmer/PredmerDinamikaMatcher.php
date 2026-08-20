@@ -5,56 +5,198 @@ namespace App\Services\Predmer;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class PredmerDinamikaMatcher
 {
+    public const LINK_SCORE = 75;
+
+    public const UNIQUE_CATEGORY_SCORE = 80;
+
     /**
      * @param  list<array<string, mixed>>  $predmerRows
      * @return list<array<string, mixed>>  rows with match_* fields
      */
     public function enrich(Project $project, array $predmerRows): array
     {
+        return $this->enrichRows($predmerRows, $this->loadLatest($project));
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    public function loadLatest(Project $project): Collection
+    {
         $latestVerzija = DinamikaIzvodjenja::where('project_id', $project->id)->max('verzija_br');
-        $dinamika = $latestVerzija
-            ? DinamikaIzvodjenja::where('project_id', $project->id)
-                ->where('verzija_br', $latestVerzija)
-                ->get(['id', 'sifra', 'sifra_ugovaranja', 'pozicija_predmera', 'opis_radova', 'grupa_radova_id', 'jedinica_mere', 'kolicina'])
-            : collect();
+        if (! $latestVerzija) {
+            return collect();
+        }
 
-        $byGrupa = $dinamika->groupBy(fn ($d) => (int) ($d->grupa_radova_id ?? 0));
+        return DinamikaIzvodjenja::where('project_id', $project->id)
+            ->where('verzija_br', $latestVerzija)
+            ->get([
+                'id',
+                'sifra',
+                'sifra_ugovaranja',
+                'pozicija_predmera',
+                'opis_radova',
+                'grupa_radova_id',
+                'vrsta_radova_id',
+                'pozicija_radova_id',
+                'podpozicija_radova_id',
+                'jedinica_mere',
+                'kolicina',
+            ]);
+    }
 
+    /**
+     * @param  list<array<string, mixed>>  $predmerRows
+     * @param  Collection<int, object>  $dinamika
+     * @return list<array<string, mixed>>
+     */
+    public function enrichRows(array $predmerRows, Collection $dinamika): array
+    {
         $out = [];
         foreach ($predmerRows as $i => $row) {
             if (($row['row_type'] ?? 'stavka') !== 'stavka') {
                 continue;
             }
-
-            $row = $this->ensureTip($row);
             $row['_idx'] = $i;
-            $grupaId = (int) ($row['grupa_radova_id'] ?? 0);
-            $candidates = $byGrupa->get($grupaId, collect());
-            if ($candidates->isEmpty()) {
-                $candidates = $dinamika;
-            }
-
-            $ranked = $this->rankMatches($row, $candidates);
-            $best = $ranked[0] ?? ['id' => null, 'score' => 0, 'label' => null];
-            $row['match_dinamika_id'] = $best['id'] ?? null;
-            $row['match_score'] = $best['score'] ?? 0;
-            $row['match_label'] = $best['label'] ?? null;
-            $row['match_candidates'] = $ranked;
-            $row['match_action'] = ($best['score'] ?? 0) >= 75 ? 'link' : 'create';
-            $out[] = $row;
+            $out[] = $this->matchRow($row, $dinamika);
         }
 
         return $out;
     }
 
     /**
-     * @param  Collection<int, DinamikaIzvodjenja>  $candidates
+     * @param  array<string, mixed>  $row
+     * @param  Collection<int, object>  $dinamika
+     * @return array<string, mixed>
+     */
+    public function matchRow(array $row, Collection $dinamika): array
+    {
+        $row = $this->ensureTip($row);
+        $candidates = $this->candidatesFor($row, $dinamika);
+        $categoryFiltered = $this->hasCategory($row) && $candidates->isNotEmpty();
+        $uniqueCategory = $categoryFiltered && $candidates->count() === 1;
+
+        $ranked = $this->rankMatches($row, $candidates, $uniqueCategory);
+        $best = $ranked[0] ?? ['id' => null, 'score' => 0, 'label' => null];
+        $row['match_dinamika_id'] = $best['id'] ?? null;
+        $row['match_score'] = $best['score'] ?? 0;
+        $row['match_label'] = $best['label'] ?? null;
+        $row['match_candidates'] = $ranked;
+        $row['match_action'] = $this->shouldLink($best, $uniqueCategory, $this->hasDeepCategory($row))
+            ? 'link'
+            : 'create';
+
+        return $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  Collection<int, object>  $dinamika
+     * @return array{
+     *     match_dinamika_id:?int,
+     *     match_score:int,
+     *     match_label:?string,
+     *     match_action:string,
+     *     match_candidates:list<array{id:int, score:int, label:string}>
+     * }
+     */
+    public function matchPayload(array $row, Collection $dinamika): array
+    {
+        $matched = $this->matchRow($row, $dinamika);
+
+        return [
+            'match_dinamika_id' => $matched['match_dinamika_id'] ?? null,
+            'match_score' => (int) ($matched['match_score'] ?? 0),
+            'match_label' => $matched['match_label'] ?? null,
+            'match_action' => (string) ($matched['match_action'] ?? 'create'),
+            'match_candidates' => is_array($matched['match_candidates'] ?? null) ? $matched['match_candidates'] : [],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  Collection<int, object>  $dinamika
+     * @return Collection<int, object>
+     */
+    private function candidatesFor(array $row, Collection $dinamika): Collection
+    {
+        $pod = (int) ($row['podpozicija_radova_id'] ?? 0);
+        $poz = (int) ($row['pozicija_radova_id'] ?? 0);
+        $vrsta = (int) ($row['vrsta_radova_id'] ?? 0);
+        $grupa = (int) ($row['grupa_radova_id'] ?? 0);
+
+        foreach ([
+            ['podpozicija_radova_id', $pod],
+            ['pozicija_radova_id', $poz],
+            ['vrsta_radova_id', $vrsta],
+            ['grupa_radova_id', $grupa],
+        ] as [$col, $id]) {
+            if ($id <= 0) {
+                continue;
+            }
+            $filtered = $dinamika->filter(fn ($d) => (int) ($d->{$col} ?? 0) === $id);
+            if ($filtered->isNotEmpty()) {
+                return $filtered->values();
+            }
+        }
+
+        if ($this->hasCategory($row)) {
+            return collect();
+        }
+
+        return $dinamika;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hasCategory(array $row): bool
+    {
+        return (int) ($row['grupa_radova_id'] ?? 0) > 0
+            || (int) ($row['vrsta_radova_id'] ?? 0) > 0
+            || (int) ($row['pozicija_radova_id'] ?? 0) > 0
+            || (int) ($row['podpozicija_radova_id'] ?? 0) > 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hasDeepCategory(array $row): bool
+    {
+        return (int) ($row['vrsta_radova_id'] ?? 0) > 0
+            || (int) ($row['pozicija_radova_id'] ?? 0) > 0
+            || (int) ($row['podpozicija_radova_id'] ?? 0) > 0;
+    }
+
+    /**
+     * @param  array{id:?int, score:int, label:?string}  $best
+     */
+    private function shouldLink(array $best, bool $uniqueCategory, bool $deepCategory): bool
+    {
+        $id = (int) ($best['id'] ?? 0);
+        $score = (int) ($best['score'] ?? 0);
+        if ($id <= 0 || $score <= 0) {
+            return false;
+        }
+        if ($uniqueCategory) {
+            return true;
+        }
+        if ($score >= self::LINK_SCORE) {
+            return true;
+        }
+
+        return $deepCategory && $score >= 50;
+    }
+
+    /**
+     * @param  Collection<int, object>  $candidates
      * @return list<array{id:int, score:int, label:string}>
      */
-    private function rankMatches(array $row, Collection $candidates): array
+    private function rankMatches(array $row, Collection $candidates, bool $uniqueCategory): array
     {
         $opis = $this->norm((string) ($row['opis_aktivnosti'] ?? ''));
         $sifra = $this->norm((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
@@ -62,7 +204,7 @@ class PredmerDinamikaMatcher
 
         $ranked = [];
         foreach ($candidates as $din) {
-            $score = 0;
+            $score = $this->categoryBonus($row, $din);
             $dinSifra = $this->norm((string) ($din->sifra ?? $din->sifra_ugovaranja ?? ''));
             $dinPoz = $this->norm((string) ($din->pozicija_predmera ?? ''));
             $dinOpis = $this->norm((string) ($din->opis_radova ?? ''));
@@ -78,6 +220,10 @@ class PredmerDinamikaMatcher
                 $score += (int) round($pct * 0.45);
             }
 
+            if ($uniqueCategory) {
+                $score = max($score, self::UNIQUE_CATEGORY_SCORE);
+            }
+
             if ($score < 25) {
                 continue;
             }
@@ -85,7 +231,7 @@ class PredmerDinamikaMatcher
             $ranked[] = [
                 'id' => (int) $din->id,
                 'score' => min(100, $score),
-                'label' => trim(($din->sifra ? '#'.$din->sifra.' ' : '').\Illuminate\Support\Str::limit((string) $din->opis_radova, 60)),
+                'label' => trim(($din->sifra ? '#'.$din->sifra.' ' : '').Str::limit((string) $din->opis_radova, 60)),
             ];
         }
 
@@ -94,6 +240,36 @@ class PredmerDinamikaMatcher
         return array_slice($ranked, 0, 8);
     }
 
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function categoryBonus(array $row, object $din): int
+    {
+        $pod = (int) ($row['podpozicija_radova_id'] ?? 0);
+        $poz = (int) ($row['pozicija_radova_id'] ?? 0);
+        $vrsta = (int) ($row['vrsta_radova_id'] ?? 0);
+        $grupa = (int) ($row['grupa_radova_id'] ?? 0);
+
+        if ($pod > 0 && $pod === (int) ($din->podpozicija_radova_id ?? 0)) {
+            return 50;
+        }
+        if ($poz > 0 && $poz === (int) ($din->pozicija_radova_id ?? 0)) {
+            return 40;
+        }
+        if ($vrsta > 0 && $vrsta === (int) ($din->vrsta_radova_id ?? 0)) {
+            return 25;
+        }
+        if ($grupa > 0 && $grupa === (int) ($din->grupa_radova_id ?? 0)) {
+            return 10;
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
     private function ensureTip(array $row): array
     {
         $tip = strtolower(trim((string) ($row['tip_angazovanja'] ?? '')));

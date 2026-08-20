@@ -936,7 +936,10 @@
                                                 <div class="small text-muted mt-1">
                                                     Izvor naplate (KPI): ukupan priliv projekta iz PSIT-a. Cash flow Priliv / Napl badge: PSIT po mesecu. Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
                                                     @if($canSeeMoney && ($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0)
-                                                        <span class="text-danger d-block">Nema PSIT priliva za ovaj projekat.</span>
+                                                        <span class="text-danger d-block">Nema PSIT priliva za ovaj projekat (konta 2040 / 4300, analitika projekta).</span>
+                                                        @if(!empty($ganttPsitNaplacenoContext['analitika_terms']))
+                                                            <span class="d-block">Tražena analitika: {{ implode(', ', $ganttPsitNaplacenoContext['analitika_terms']) }}</span>
+                                                        @endif
                                                     @endif
                                                 </div>
                                                 @if(!$canSeeMoney)
@@ -1381,7 +1384,7 @@
                                     <tr class="js-cf-row" data-cf-role="priliv">
                                         <td class="fw-semibold text-success" style="position: sticky; left: 0; background: #fff; z-index: 1;">Priliv (naplata)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: novac stvarno naplaćen od investitora u datom mesecu. Kako: zbir potražuje (naplata) iz PS.IT knjiženja na kontu 2040, preračunat u RSD pa prikazan u EUR po kursu. Odakle: PS.IT finansijski promet."></i>
+                                               title="Šta: novac stvarno naplaćen od investitora u datom mesecu. Kako: zbir potražuje iz PS.IT knjiženja na kontima 2040 (potraživanja) i 4300 (primljeni avansi), preračunat u RSD pa prikazan u EUR po kursu. Odakle: PS.IT finansijski promet."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1857,7 +1860,7 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (naplaćeno od investitora — PSIT)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nPrioritet filtera: 1) analitika vrste projekat po nazivu/zavodnom broju projekta, 2) fallback preko investitora sa ugovora i OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, analitika, OJ). Cash flow „Priliv (naplata)” = zbir kolone Napl (RSD ekv.).">
+                                                  data-cf-body="Napl (naplaćeno od investitora — PSIT)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontima 2040 (potraživanja) i 4300 (primljeni avansi) — sabira se kolona potražuje po valuti dokumenta.\n\nPrioritet filtera: 1) analitika vrste projekat po nazivu/zavodnom broju (i varijantama FENIKSBUS / FENIKS BUS), 2) fallback preko investitora sa ugovora i OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, analitika, OJ). Cash flow „Priliv (naplata)” = zbir kolone Napl (RSD ekv.).">
                                                 Napl
                                                 @if($canSeeMoney)
                                                     {{ $naplLabel !== '' ? $naplLabel : '—' }}

@@ -23,9 +23,9 @@ class PredmerDinamikaProposalService
      */
     public function matchedRows(PredmerPrepareDraft $draft): array
     {
-        $rows = $this->kategorijaMatcher->enrich(
-            $this->matcher->enrich($draft->project, $draft->rows())
-        );
+        // Prvo kategorija (šifarnik), pa dinamika — match po grupi/vrsti/poziciji koristi dodeljene ID-eve.
+        $rows = $this->kategorijaMatcher->enrich($draft->rows());
+        $rows = $this->matcher->enrich($draft->project, $rows);
         foreach ($rows as &$row) {
             PredmerAiEnrichmentSupport::applyBaseFields($row);
         }
@@ -56,8 +56,11 @@ class PredmerDinamikaProposalService
                 continue;
             }
             $row = $byIdx[$idx];
-            if (isset($rowOverrides[$idx]) && is_array($rowOverrides[$idx])) {
-                $row = array_merge($row, $rowOverrides[$idx]);
+            $override = (isset($rowOverrides[$idx]) && is_array($rowOverrides[$idx]))
+                ? $rowOverrides[$idx]
+                : [];
+            if ($override !== []) {
+                $row = $this->mergeOverrideKeepingCategoryMatch($row, $override);
             }
             $selected[] = $row;
         }
@@ -226,6 +229,32 @@ class PredmerDinamikaProposalService
             'linked' => $linked,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * Form „kreiraj” bez izabranog match-a ne sme da pregazi jak match po kategoriji.
+     * Ako korisnik namerno ostavi kreiranje uz postojeći match u padajućoj listi, ID ostaje i poštuje se create.
+     *
+     * @param  array<string, mixed>  $matched
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    private function mergeOverrideKeepingCategoryMatch(array $matched, array $override): array
+    {
+        $row = array_merge($matched, $override);
+        $formAction = (string) ($override['match_action'] ?? '');
+        $formMatchId = (int) ($override['match_dinamika_id'] ?? 0);
+        $matchedAction = (string) ($matched['match_action'] ?? '');
+        $matchedId = (int) ($matched['match_dinamika_id'] ?? 0);
+
+        if ($formAction === 'create' && $formMatchId <= 0 && $matchedAction === 'link' && $matchedId > 0) {
+            $row['match_action'] = 'link';
+            $row['match_dinamika_id'] = $matchedId;
+            $row['match_label'] = $matched['match_label'] ?? $row['match_label'] ?? null;
+            $row['match_score'] = $matched['match_score'] ?? $row['match_score'] ?? 0;
+        }
+
+        return $row;
     }
 
     /**

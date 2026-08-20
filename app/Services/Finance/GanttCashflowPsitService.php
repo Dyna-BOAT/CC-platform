@@ -144,7 +144,7 @@ class GanttCashflowPsitService
     /**
      * Kontekst za dijagnostiku kada Gantt prikaže prazno Napl.
      *
-     * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int, strategy: string, analitika_terms: list<string>}
+     * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int, strategy: string, analitika_terms: list<string>, konto_prefixes: list<string>}
      */
     public function naplacenoFetchContext(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
@@ -160,6 +160,7 @@ class GanttCashflowPsitService
             'oj_sifre' => $ojSifre,
             'strategy' => $strategy,
             'analitika_terms' => $analitikaTerms,
+            'konto_prefixes' => $this->naplacenoKontoPrefixes(),
             'row_count' => count($this->fetchNaplacenoRows($project, $from, $to)),
         ];
     }
@@ -511,29 +512,24 @@ class GanttCashflowPsitService
         $conn = 'sqlsrv_finance';
         $schema = $this->schemaPrefix($conn);
         $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
-        $kontoPrefix = trim((string) env('DB_FIN_GANTT_NAPLACENO_KONTO_PREFIX', '2040'));
-        if ($kontoPrefix === '') {
-            $kontoPrefix = '2040';
-        }
+        $kontoPrefixes = $this->naplacenoKontoPrefixes();
+        $kontoSql = implode(' OR ', array_fill(0, count($kontoPrefixes), 'k.broj LIKE ?'));
 
         $termSql = implode(' OR ', array_fill(0, count($analitikaTerms), '(pv.vrednost LIKE ? OR pv.opis LIKE ?)'));
-        $bindings = [
-            $cpPreduzeceId,
-            $kontoPrefix . '%',
-            $from->toDateString(),
-            $to->toDateString(),
-        ];
+        $bindings = [$cpPreduzeceId];
+        foreach ($kontoPrefixes as $prefix) {
+            $bindings[] = $prefix.'%';
+        }
+        $bindings[] = $from->toDateString();
+        $bindings[] = $to->toDateString();
         foreach ($analitikaTerms as $term) {
-            $like = '%' . $term . '%';
+            $like = '%'.$term.'%';
             $bindings[] = $like;
             $bindings[] = $like;
         }
 
-        $partnerFilterSql = '';
-        if ($partnerNaziv !== '') {
-            $partnerFilterSql = " AND REPLACE(LOWER(LTRIM(RTRIM(pp.naziv))), '.', '') = ? ";
-            $bindings[] = $this->normalizePartnerName($partnerNaziv);
-        }
+        // Analitika projekta je dovoljna — tačan naziv investitora u PSIT-u često nije isti kao u portalu
+        // (Feniksbus vs FENIKS BUS D.O.O.), pa partner nije hard filter.
 
         $sql = "
             SELECT
@@ -556,13 +552,12 @@ class GanttCashflowPsitService
             INNER JOIN {$schema}pp_vrsta_analitike va
                 ON va.pp_vrsta_analitike_id = pv.pp_vrsta_analitike_id
             WHERE n.cp_preduzece_id = ?
-              AND k.broj LIKE ?
+              AND ({$kontoSql})
               AND s.datum_promene >= ?
               AND s.datum_promene <= ?
               AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
               AND ({$termSql})
               AND (COALESCE(s.potrazuje, 0) > 0 OR COALESCE(s.dpotrazuje, 0) > 0)
-              {$partnerFilterSql}
         ";
 
         try {
@@ -730,21 +725,19 @@ class GanttCashflowPsitService
         $conn = 'sqlsrv_finance';
         $schema = $this->schemaPrefix($conn);
         $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
-        $kontoPrefix = trim((string) env('DB_FIN_GANTT_NAPLACENO_KONTO_PREFIX', '2040'));
-        if ($kontoPrefix === '') {
-            $kontoPrefix = '2040';
-        }
+        $kontoPrefixes = $this->naplacenoKontoPrefixes();
+        $kontoSql = implode(' OR ', array_fill(0, count($kontoPrefixes), 'k.broj LIKE ?'));
 
         $ojPlaceholders = implode(', ', array_fill(0, count($ojSifre), '?'));
         $partnerNorm = $this->normalizePartnerName($partnerNaziv);
-        $bindings = [
-            $cpPreduzeceId,
-            $kontoPrefix . '%',
-            $from->toDateString(),
-            $to->toDateString(),
-            $partnerNorm,
-            ...$ojSifre,
-        ];
+        $bindings = [$cpPreduzeceId];
+        foreach ($kontoPrefixes as $prefix) {
+            $bindings[] = $prefix.'%';
+        }
+        $bindings[] = $from->toDateString();
+        $bindings[] = $to->toDateString();
+        $bindings[] = $partnerNorm;
+        $bindings = array_merge($bindings, $ojSifre);
 
         $partnerMatchSql = "REPLACE(LOWER(LTRIM(RTRIM(pp.naziv))), '.', '') = ?";
         $amountFilterSql = '(COALESCE(s.potrazuje, 0) > 0 OR COALESCE(s.dpotrazuje, 0) > 0)';
@@ -774,7 +767,7 @@ class GanttCashflowPsitService
                 LEFT JOIN {$schema}pp_organizaciona_jedinica oj
                     ON oj.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
                 WHERE n.cp_preduzece_id = ?
-                  AND k.broj LIKE ?
+                  AND ({$kontoSql})
                   AND s.datum_promene >= ?
                   AND s.datum_promene <= ?
                   AND {$partnerMatchSql}
@@ -793,7 +786,7 @@ class GanttCashflowPsitService
                 LEFT JOIN {$schema}pp_organizaciona_jedinica oj
                     ON oj.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
                 WHERE n.cp_preduzece_id = ?
-                  AND k.broj LIKE ?
+                  AND ({$kontoSql})
                   AND s.datum_promene >= ?
                   AND s.datum_promene <= ?
                   AND {$partnerMatchSql}
@@ -838,26 +831,82 @@ class GanttCashflowPsitService
     }
 
     /**
+     * Konta priliva: 2040 potraživanja od kupaca + 4300 primljeni avansi.
+     *
      * @return list<string>
      */
-    private function resolveProjectAnalitikaTerms(Project $project): array
+    public function naplacenoKontoPrefixes(): array
+    {
+        $raw = trim((string) env('DB_FIN_GANTT_NAPLACENO_KONTO_PREFIXES', ''));
+        if ($raw === '') {
+            $legacy = trim((string) env('DB_FIN_GANTT_NAPLACENO_KONTO_PREFIX', ''));
+            $raw = $legacy !== '' ? $legacy : '2040,4300';
+        }
+
+        $prefixes = [];
+        foreach (explode(',', $raw) as $part) {
+            $part = trim($part);
+            if ($part !== '') {
+                $prefixes[] = $part;
+            }
+        }
+
+        return $prefixes !== [] ? array_values(array_unique($prefixes)) : ['2040', '4300'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function resolveProjectAnalitikaTerms(Project $project): array
     {
         $terms = [];
+        $this->pushAnalitikaTerm($terms, trim((string) ($project->name ?? '')));
+        $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
+        $this->pushAnalitikaTerm($terms, $zavodniBroj);
 
         $projectName = trim((string) ($project->name ?? ''));
-        $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
-
-        if ($projectName !== '') {
-            $terms[] = $projectName;
-        }
-        if ($zavodniBroj !== '') {
-            $terms[] = $zavodniBroj;
-        }
-        if ($projectName !== '' && $zavodniBroj !== '' && str_starts_with($projectName, $zavodniBroj . ' ')) {
-            $terms[] = trim(substr($projectName, strlen($zavodniBroj)));
+        $remainder = $projectName;
+        if ($zavodniBroj !== '' && str_starts_with($projectName, $zavodniBroj)) {
+            $remainder = trim(substr($projectName, strlen($zavodniBroj)));
+            $this->pushAnalitikaTerm($terms, $remainder);
         }
 
-        return array_values(array_unique(array_filter($terms, fn ($v) => $v !== '')));
+        $this->pushAnalitikaTerm($terms, $this->compactAnalitika($remainder));
+        $this->pushNicknameTerms($terms, $remainder);
+
+        return $terms;
+    }
+
+    /**
+     * @param  list<string>  $terms
+     */
+    private function pushNicknameTerms(array &$terms, string $remainder): void
+    {
+        $words = preg_split('/[\s\-_\/]+/u', trim($remainder), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($words) < 2) {
+            return;
+        }
+        $this->pushAnalitikaTerm($terms, $words[0].' '.$words[1]);
+        $this->pushAnalitikaTerm($terms, $words[0].$words[1]);
+    }
+
+    /**
+     * @param  list<string>  $terms
+     */
+    private function pushAnalitikaTerm(array &$terms, string $term): void
+    {
+        $term = trim($term);
+        if ($term === '' || mb_strlen($term) < 5) {
+            return;
+        }
+        if (! in_array($term, $terms, true)) {
+            $terms[] = $term;
+        }
+    }
+
+    private function compactAnalitika(string $s): string
+    {
+        return preg_replace('/[\s.\-_]+/u', '', trim($s)) ?? trim($s);
     }
 
     /**
