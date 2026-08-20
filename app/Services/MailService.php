@@ -407,7 +407,7 @@ class MailService
                 }
             }
             if ($greetingPlain !== '') {
-                $bodyText .= "\n\n" . $greetingPlain;
+                $bodyText .= "\n\n" . rtrim($greetingPlain) . "\n";
             }
             if ($signaturePlain !== '') {
                 $bodyText .= $signaturePlain;

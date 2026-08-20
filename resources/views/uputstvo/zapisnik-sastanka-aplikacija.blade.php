@@ -16,7 +16,8 @@
                 <div class="card-body">
                     <p class="lead mb-3">
                         Zapisnik se radi <strong>u Collision-u</strong>: snimanje na stranici (mikrofon ili online sastanak),
-                        transkript preko <strong>Whisper</strong>, zatim AI obrada i Word (obrazac DI.OB.01 za koordinacioni sastanak).
+                        transkript preko <strong>Whisper</strong>, zatim AI obrada, <strong>Word</strong> i
+                        <strong>email obaveštenje</strong> učesnicima (link za pregled u aplikaciji).
                     </p>
                     <div class="alert alert-warning py-2 mb-4">
                         <strong>Važno:</strong> audio se <strong>ne čuva na serveru</strong>. Posle snimanja obavezno
@@ -155,7 +156,7 @@
                             <h2 class="accordion-header" id="za-h-ai">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#za-c-ai" aria-expanded="false" aria-controls="za-c-ai">
-                                    5) AI obrada i Word
+                                    5) AI obrada
                                 </button>
                             </h2>
                             <div id="za-c-ai" class="accordion-collapse collapse"
@@ -166,12 +167,8 @@
                                             (koordinacioni, kooperanti, interni, investitori). Za kooperante izaberite i grupu radova.</li>
                                         <li>Pokrenite AI obradu. Stranica sama proverava status; može potrajati nekoliko minuta.</li>
                                         <li>Pregledajte teme, zaključke i akcije. Ispravite imena i rokove ručno ako treba.</li>
-                                        <li>Sačuvajte format, po potrebi dodajte priloge, pa preuzmite <strong>Word</strong>.</li>
+                                        <li>Kliknite <code>Sačuvaj format</code> — to je sadržaj koji ide u Word i u mejl.</li>
                                     </ol>
-                                    <p class="mb-2">
-                                        Za <strong>koordinacioni</strong> sastanak izvoz je obrazac <strong>DI.OB.01</strong>
-                                        (prisutni, odsutni, teme: BZR, kvalitet, dinamika, kašnjenje, finansije, nabavka, novi projekat, razno).
-                                    </p>
                                     <p class="mb-0 small text-muted">
                                         AI ne šalje audio ponovo na Whisper. Radi samo nad sirovim transkriptom.
                                         Menjati i brisati zapisnik može autor ili admin.
@@ -181,10 +178,95 @@
                         </div>
 
                         <div class="accordion-item">
+                            <h2 class="accordion-header" id="za-h-export-word">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#za-c-export-word" aria-expanded="false" aria-controls="za-c-export-word">
+                                    6) Preuzimanje Word-a
+                                </button>
+                            </h2>
+                            <div id="za-c-export-word" class="accordion-collapse collapse"
+                                 aria-labelledby="za-h-export-word" data-bs-parent="#zapisnikAppAccordion">
+                                <div class="accordion-body">
+                                    <p>Posle sačuvanog formata preuzmite dokument sa liste ili sa stranice zapisnika.</p>
+                                    <ul>
+                                        <li>Na listi: dugme <code>Word</code> (ili <code>Preuzmi Word</code> ako je ručno otpremljen fajl).</li>
+                                        <li>Na stranici zapisnika: veliko dugme <code>Preuzmi Word (.docx)</code> na dnu.</li>
+                                    </ul>
+                                    <p class="mb-2">
+                                        Za <strong>koordinacioni</strong> sastanak izvoz je obrazac <strong>DI.OB.01</strong>
+                                        (zaglavlje: broj, datum, mesto, prisutni, odsutni; tabela: tema, konstatacije, akcija, odgovoran, rok —
+                                        BZR, kvalitet, dinamika, kašnjenje, finansije, nabavka, novi projekat, razno).
+                                    </p>
+                                    <p class="mb-2">
+                                        Ostali tipovi sastanaka dobijaju jednostavniji Word (agenda, tok, zaključci, zadaci).
+                                    </p>
+                                    <div class="alert alert-light border mb-0 small">
+                                        Ako Word ne može da se otvori ili fali sadržaj, sačuvajte format ponovo pa preuzmite još jednom.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="za-h-mail">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#za-c-mail" aria-expanded="false" aria-controls="za-c-mail">
+                                    7) Slanje email obaveštenja učesnicima
+                                </button>
+                            </h2>
+                            <div id="za-c-mail" class="accordion-collapse collapse"
+                                 aria-labelledby="za-h-mail" data-bs-parent="#zapisnikAppAccordion">
+                                <div class="accordion-body">
+                                    <p class="mb-3">
+                                        Kad je zapisnik spreman, autor ili admin šalje obaveštenje učesnicima.
+                                        Primalac dobija mejl sa linkom za <strong>pregled u aplikaciji</strong>
+                                        (nije prilog Word-a).
+                                    </p>
+                                    <ol>
+                                        <li>Na listi zapisnika ili na stranici zapisnika kliknite <code>Pošalji mail</code>.</li>
+                                        <li>Otvori se forma: tip <strong>Zapisnik sastanka</strong>, primaoci, naslov i poruka.</li>
+                                        <li>Primaoci se unapred popune iz polja učesnika (<code>Ime &lt;email&gt;</code>). Možete dodati ili skinuti adrese.</li>
+                                        <li>Poruka već sadrži naslov, datum, projekat i link. Po potrebi je dopunite, pa <code>Pošalji email</code>.</li>
+                                    </ol>
+                                    <div class="alert alert-warning py-2 small">
+                                        Mejl ide sa <strong>vašeg Gmail naloga</strong>. Ako nije povezan:
+                                        Profil → <strong>Poveži Gmail nalog</strong>, pa pokušajte ponovo.
+                                    </div>
+                                    <ul class="small">
+                                        <li>Prva adresa je <strong>To</strong>, ostale <strong>CC</strong>.</li>
+                                        <li>Ko ima nalog u aplikaciji, dobija i obaveštenje u zvono.</li>
+                                        <li>Posle slanja dugme postaje sivo (<code>Mail poslat</code>), ali i dalje možete poslati ponovo.</li>
+                                    </ul>
+                                    @php
+                                        $mailShotPath = 'media/zapisnik-sastanka/email-obavestenje.png';
+                                        $mailShotExists = file_exists(public_path($mailShotPath));
+                                    @endphp
+                                    @if($mailShotExists)
+                                        <figure class="mb-0 mt-3">
+                                            <img src="{{ asset($mailShotPath) }}"
+                                                 alt="Primer mejla: Zapisnik sastanka sa linkom za pregled u aplikaciji"
+                                                 class="img-fluid rounded border shadow-sm"
+                                                 style="max-width: 100%;">
+                                            <figcaption class="text-muted small mt-2 mb-0">
+                                                Primer mejla koji primalac vidi: naslov zapisnika, datum, link za pregled u aplikaciji,
+                                                zatim <em>S poštovanjem</em> i potpis (logo).
+                                            </figcaption>
+                                        </figure>
+                                    @else
+                                        <div class="alert alert-secondary border small mb-0 mt-3">
+                                            Snimak ekrana primera mejla još nije u
+                                            <code>public/{{ $mailShotPath }}</code>.
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
                             <h2 class="accordion-header" id="za-h-word">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#za-c-word" aria-expanded="false" aria-controls="za-c-word">
-                                    6) Gotov Word bez snimanja
+                                    8) Gotov Word bez snimanja
                                 </button>
                             </h2>
                             <div id="za-c-word" class="accordion-collapse collapse"

@@ -35,6 +35,21 @@
                         Poređenje Excel
                     </a>
                 </div>
+                @if(!empty($predmerProject) && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
+                <div class="col-12">
+                    <div class="card border-primary mb-0">
+                        <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="fw-semibold">Priprema predmera</div>
+                                <div class="small text-muted">Pregled, upload i predlog dinamike za projekat {{ $predmerProject->name }}</div>
+                            </div>
+                            <a href="{{ route('dinamika.predmer-prepare', $predmerProject) }}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye"></i> Otvori pripremu predmera
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                @endif
             </form>
         </div>
     </div>

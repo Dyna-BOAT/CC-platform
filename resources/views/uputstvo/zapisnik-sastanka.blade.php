@@ -19,7 +19,7 @@
             <div class="alert alert-info mb-4">
                 <strong>Preporučeni način:</strong> snimanje i transkript sada rade
                 <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}">direktno u aplikaciji</a>
-                (mikrofon ili online sastanak → Whisper → AI zapisnik → Word).
+                (mikrofon ili online sastanak → Whisper → AI zapisnik → Word i mejl učesnicima).
                 Ispod je stariji postupak: telefon, TurboScribe i ChatGPT.
             </div>
 

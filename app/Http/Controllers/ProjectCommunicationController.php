@@ -622,6 +622,7 @@ class ProjectCommunicationController extends Controller
         $lines[] = 'Molimo Vas za saglasnost / povratnu informaciju u najkraćem mogućem roku.';
         $lines[] = '';
         $lines[] = 'S poštovanjem,';
+        $lines[] = '';
 
         return [
             'subject' => $subject,
@@ -681,6 +682,7 @@ class ProjectCommunicationController extends Controller
         $lines[] = 'Status aktivnosti: '.($din->status_aktivnosti ?? 'planirano');
         $lines[] = '';
         $lines[] = 'S poštovanjem,';
+        $lines[] = '';
 
         return [
             'subject' => $subject,
@@ -715,6 +717,7 @@ class ProjectCommunicationController extends Controller
         }
 
         $lines[] = 'S poštovanjem,';
+        $lines[] = '';
 
         return [
             'subject' => $subject,

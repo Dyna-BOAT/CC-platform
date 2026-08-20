@@ -59,6 +59,8 @@ class UserRoleAccess
             'admin',
             'superadmin',
             'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
         ]);
     }
 

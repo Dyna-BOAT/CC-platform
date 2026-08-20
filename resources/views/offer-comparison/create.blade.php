@@ -16,6 +16,11 @@
         </div>
         <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $tenderId, 'project_id' => $projectId])) }}"
            class="btn btn-outline-secondary btn-sm">← Nazad</a>
+        @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
+            <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
+                Priprema predmera
+            </a>
+        @endif
     </div>
 
     @if(session('error'))

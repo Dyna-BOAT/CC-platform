@@ -74,7 +74,7 @@ class EmailSignatureRenderer
         $linkText = $template ? trim((string) $template->learn_more_text) : '';
         $linkUrl = $template ? trim((string) $template->learn_more_url) : '';
 
-        $html = '<div lang="sr" style="margin-top:18px;padding-top:12px;border-top:1px solid #e9ecef;'
+        $html = '<div lang="sr" style="margin-top:0;padding-top:4px;border-top:1px solid #e9ecef;'
             . $this->blockStyle() . '">';
 
         // 1. Logo
@@ -198,8 +198,10 @@ class EmailSignatureRenderer
             return '';
         }
 
-        return '<div style="margin:12px 0 0 0;' . $this->blockStyle() . '">'
+        // Prazan red posle pozdrava (Gmail skuplja običan margin).
+        return '<div style="margin:16px 0 0 0;' . $this->blockStyle() . '">'
             . nl2br(e($greeting), false)
+            . '<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>'
             . '</div>';
     }
 
@@ -207,7 +209,7 @@ class EmailSignatureRenderer
     {
         $greeting = $this->resolveGreeting($user);
 
-        return $greeting !== '' ? $greeting : '';
+        return $greeting !== '' ? $greeting . "\n" : '';
     }
 
     private function renderCompanyLineHtml(?EmailSignatureTemplate $template, string $accent): string

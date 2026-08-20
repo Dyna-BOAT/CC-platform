@@ -152,6 +152,8 @@ class AnalizaPonudaController extends Controller
             ...UpitPonudaAccess::ADMIN_ROLES,
             ...UpitPonudaAccess::REFERENT_ROLES,
         ]) ?? false;
+        $tender->loadMissing('project:id,name,tender_id');
+        $predmerProject = $tender->project;
 
         return view('ponuda.analiza', compact(
             'ponude',
@@ -163,7 +165,8 @@ class AnalizaPonudaController extends Controller
             'planItems',
             'canApproveAny',
             'approverUsers',
-            'canMarkOdustali'
+            'canMarkOdustali',
+            'predmerProject'
         ));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
