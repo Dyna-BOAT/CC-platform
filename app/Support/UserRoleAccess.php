@@ -153,4 +153,43 @@ class UserRoleAccess
         return $user->hasRole(['superadmin', 'admin'])
             || $user->hasAnyRole(self::DIRECTOR_ROLES);
     }
+
+    /**
+     * Uloge koje stavljaju faksimil na dokumente pri obradi ponuda.
+     *
+     * @return list<string>
+     */
+    public static function documentFaksimilRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            [
+                'admin',
+                'superadmin',
+                'Direktor',
+                'direktor',
+                'Operativni direktor',
+                'Operativni',
+                'Zamenik direktora',
+                'Finansijski direktor',
+            ],
+            TechnicalDirectorRoles::NAMES,
+        )));
+    }
+
+    /** Upload faksimila na nalogu i stavljanje na PDF/Excel pri obradi ponuda. */
+    public static function canUseDocumentFaksimil(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $allowed = array_map(
+            static fn (string $name) => mb_strtolower(trim($name)),
+            self::documentFaksimilRoles()
+        );
+
+        return $user->getRoleNames()->contains(
+            static fn ($name) => in_array(mb_strtolower(trim((string) $name)), $allowed, true)
+        );
+    }
 }

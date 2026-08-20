@@ -28,6 +28,7 @@ class User extends Authenticatable
         'email_greeting',
         'signature_phone',
         'signature_titula',
+        'faksimil_path',
         'sektor',
         'password',
         'google_client_id',
@@ -189,6 +190,31 @@ class User extends Authenticatable
     public function partnerRatings()
     {
         return $this->hasMany(\App\Models\PartnerRating::class, 'user_id');
+    }
+
+    public function hasFaksimil(): bool
+    {
+        $path = trim((string) ($this->faksimil_path ?? ''));
+
+        return $path !== '' && \Illuminate\Support\Facades\Storage::disk('public')->exists($path);
+    }
+
+    public function faksimilUrl(): ?string
+    {
+        if (! $this->hasFaksimil()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->url($this->faksimil_path);
+    }
+
+    public function faksimilAbsolutePath(): ?string
+    {
+        if (! $this->hasFaksimil()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->path($this->faksimil_path);
     }
 }
 

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailSignatureController;
+use App\Http\Controllers\Auth\UserFaksimilController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -55,6 +56,8 @@ Route::middleware('auth')->group(function () {
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
     Route::put('signature', [EmailSignatureController::class, 'update'])->name('signature.update');
+    Route::put('profile/faksimil', [UserFaksimilController::class, 'update'])->name('profile.faksimil.update');
+    Route::delete('profile/faksimil', [UserFaksimilController::class, 'destroy'])->name('profile.faksimil.destroy');
 
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');

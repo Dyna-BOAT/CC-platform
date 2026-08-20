@@ -50,6 +50,14 @@
                         @include('profile.partials.signature')
                     </div>
                 </div>
+
+                @if(\App\Support\UserRoleAccess::canUseDocumentFaksimil($user))
+                <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                    <div class="max-w-xl">
+                        @include('profile.partials.faksimil')
+                    </div>
+                </div>
+                @endif
             </div>
         </div>
         <div class="shadow-lg bg-warning mt-6 rounded">
