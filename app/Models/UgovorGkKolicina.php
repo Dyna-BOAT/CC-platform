@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class UgovorGkKolicina extends Model
 {
@@ -39,5 +40,10 @@ class UgovorGkKolicina extends Model
     public function ugovorPodizvodjac(): BelongsTo
     {
         return $this->belongsTo(UgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
+
+    public function realizacije(): HasMany
+    {
+        return $this->hasMany(UgovorGkKolicinaRealizacija::class, 'ugovor_gk_kolicina_id');
     }
 }

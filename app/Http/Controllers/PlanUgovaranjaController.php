@@ -14,6 +14,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorGkKolicina;
+use App\Models\UgovorGkKolicinaRealizacija;
 use App\Services\Finance\GanttCashflowPsitService;
 use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
@@ -2319,6 +2320,7 @@ class PlanUgovaranjaController extends Controller
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
         $ganttSituacijeByUgovorId = $this->buildGanttSituacijeByUgovorId($project);
+        $ganttGkSitColsByUgovorId = $this->sitColsFromSituacijeMap($ganttSituacijeByUgovorId);
         $ganttGkKolicinaByUgovorId = $this->buildGanttGkKolicinaByUgovorId($project);
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
@@ -2385,6 +2387,7 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaNeugovorenePct',
             'ganttSaldoByUgovorId',
             'ganttSituacijeByUgovorId',
+            'ganttGkSitColsByUgovorId',
             'ganttGkKolicinaByUgovorId',
             'ganttFinanceChart',
             'ganttInvestitorNaplata'
@@ -2458,6 +2461,54 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Unos realizovane količine za jednu stavku predmera u jednoj ulaznoj situaciji.
+     */
+    public function storeGkKolicinaRealizacija(Request $request, Project $project, UgovorGkKolicina $kolicina)
+    {
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
+        abort_unless((int) $kolicina->project_id === (int) $project->id, 404);
+        abort_unless(Schema::hasTable('ugovor_gk_kolicina_realizacijas'), 422, 'Tabela realizacije nije dostupna.');
+
+        $data = $request->validate([
+            'situacija_ulazna_id' => 'required|integer|exists:situacija_ulazna,id',
+            'kolicina' => 'nullable',
+        ]);
+
+        $sit = SituacijaUlazna::query()
+            ->whereKey((int) $data['situacija_ulazna_id'])
+            ->where('project_id', $project->id)
+            ->where('ugovor_podizvodjac_id', $kolicina->ugovor_podizvodjac_id)
+            ->firstOrFail();
+
+        $raw = $data['kolicina'] ?? null;
+        $qty = is_string($raw) || is_numeric($raw)
+            ? self::parseLocalizedDecimal($raw)
+            : null;
+
+        if ($qty === null) {
+            UgovorGkKolicinaRealizacija::query()
+                ->where('ugovor_gk_kolicina_id', $kolicina->id)
+                ->where('situacija_ulazna_id', $sit->id)
+                ->delete();
+        } else {
+            UgovorGkKolicinaRealizacija::query()->updateOrCreate(
+                [
+                    'ugovor_gk_kolicina_id' => $kolicina->id,
+                    'situacija_ulazna_id' => $sit->id,
+                ],
+                ['kolicina' => $qty]
+            );
+        }
+
+        $serialized = $this->serializeGkKolicinaRows(collect([$kolicina->fresh()]))[0] ?? null;
+
+        return response()->json([
+            'ok' => true,
+            'row' => $serialized,
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
      * Uvezi količine iz povezane odobrene ponude (Excel / PDF+OCR) u ugovor_gk_kolicinas.
      * Zamenjuje prethodne redove sa izvor=odobrena_ponuda; ručne (rucno/sken) ostaju.
      */
@@ -2507,12 +2558,20 @@ class PlanUgovaranjaController extends Controller
 
         $saved = [];
         DB::transaction(function () use ($project, $ugovor, $planId, $rows, &$saved) {
-            UgovorGkKolicina::query()
+            $existing = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
                 ->where('izvor', 'odobrena_ponuda')
-                ->delete();
+                ->orderBy('id')
+                ->get();
+            $byKey = [];
+            foreach ($existing as $row) {
+                $key = $this->gkPredmerRowKey($row->sifra, $row->opis);
+                $byKey[$key] ??= [];
+                $byKey[$key][] = $row;
+            }
 
+            $keepIds = [];
             foreach ($rows as $row) {
                 $payload = [
                     'project_id' => $project->id,
@@ -2528,63 +2587,45 @@ class PlanUgovaranjaController extends Controller
                 if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
                     $payload['mesec'] = null;
                 }
-                $created = UgovorGkKolicina::create($payload);
-                $saved[] = $created;
+
+                $key = $this->gkPredmerRowKey($payload['sifra'], $payload['opis']);
+                $match = ($byKey[$key] ?? []) !== [] ? array_shift($byKey[$key]) : null;
+                if ($match) {
+                    $match->fill($payload);
+                    $match->save();
+                    $saved[] = $match;
+                    $keepIds[] = (int) $match->id;
+                } else {
+                    $created = UgovorGkKolicina::create($payload);
+                    $saved[] = $created;
+                    $keepIds[] = (int) $created->id;
+                }
             }
+
+            $obsolete = UgovorGkKolicina::query()
+                ->where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->where('izvor', 'odobrena_ponuda');
+            if ($keepIds !== []) {
+                $obsolete->whereNotIn('id', $keepIds);
+            }
+            $obsolete->delete();
         });
 
-        $outRows = [];
-        foreach ($saved as $row) {
-            $outRows[] = [
-                'id' => $row->id,
-                'mesec' => null,
-                'mesec_fmt' => null,
-                'sifra' => $row->sifra,
-                'opis' => $row->opis,
-                'jedinica' => $row->jedinica,
-                'kolicina' => (float) $row->kolicina,
-                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
-                'izvor' => $row->izvor,
-                'napomena' => $row->napomena,
-            ];
-        }
-
-        // Zadrži ručne / sken redove u odgovoru za UI refresh
-        $others = UgovorGkKolicina::query()
+        $all = UgovorGkKolicina::query()
             ->where('project_id', $project->id)
             ->where('ugovor_podizvodjac_id', $ugovor->id)
-            ->where('izvor', '!=', 'odobrena_ponuda')
             ->orderBy('id')
             ->get();
-        foreach ($others as $row) {
-            $mesec = Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')
-                ? (string) ($row->mesec ?? '')
-                : '';
-            $mesecFmt = null;
-            if (preg_match('/^(\d{4})-(\d{2})$/', $mesec, $m)) {
-                $mesecFmt = $m[2].'.'.$m[1].'.';
-            }
-            $outRows[] = [
-                'id' => $row->id,
-                'mesec' => $mesec !== '' ? $mesec : null,
-                'mesec_fmt' => $mesecFmt,
-                'sifra' => $row->sifra,
-                'opis' => $row->opis,
-                'jedinica' => $row->jedinica,
-                'kolicina' => (float) $row->kolicina,
-                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
-                'izvor' => $row->izvor,
-                'napomena' => $row->napomena,
-            ];
-        }
 
         return response()->json([
             'ok' => true,
             'imported' => count($saved),
             'method' => $extracted['method'] ?? null,
             'source' => $extracted['source'] ?? null,
-            'message' => 'Uvezeno '.count($saved).' stavki iz odobrene ponude ('.$extracted['method'].').',
-            'rows' => $outRows,
+            'message' => 'Uvezeno '.count($saved).' stavki predmera iz odobrene ponude ('.$extracted['method'].'). Unesi realizovane količine po situacijama.',
+            'rows' => $this->serializeGkKolicinaRows($all),
+            'sit_cols' => $this->buildGanttGkSitColsByUgovorId($project)[(int) $ugovor->id] ?? [],
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
@@ -2913,28 +2954,13 @@ class PlanUgovaranjaController extends Controller
         $rows = $query->orderBy('id')->get();
 
         $map = [];
-        foreach ($rows as $row) {
-            $uid = (int) $row->ugovor_podizvodjac_id;
-            $mesec = Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')
-                ? (string) ($row->mesec ?? '')
-                : '';
-            $mesecFmt = null;
-            if (preg_match('/^(\d{4})-(\d{2})$/', $mesec, $m)) {
-                $mesecFmt = $m[2] . '.' . $m[1] . '.';
+        foreach ($this->serializeGkKolicinaRows($rows) as $item) {
+            $uid = (int) ($item['ugovor_podizvodjac_id'] ?? 0);
+            if ($uid <= 0) {
+                continue;
             }
             $map[$uid] ??= [];
-            $map[$uid][] = [
-                'id' => $row->id,
-                'mesec' => $mesec !== '' ? $mesec : null,
-                'mesec_fmt' => $mesecFmt,
-                'sifra' => $row->sifra,
-                'opis' => $row->opis,
-                'jedinica' => $row->jedinica,
-                'kolicina' => (float) $row->kolicina,
-                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
-                'izvor' => $row->izvor,
-                'napomena' => $row->napomena,
-            ];
+            $map[$uid][] = $item;
         }
 
         return $map;
@@ -2973,6 +2999,22 @@ class PlanUgovaranjaController extends Controller
                     }
                 } else {
                     $realByPlan[$pid] = ($realByPlan[$pid] ?? 0) + $qty;
+                }
+            }
+        }
+
+        if (Schema::hasTable('ugovor_gk_kolicina_realizacijas') && Schema::hasTable('ugovor_gk_kolicinas')) {
+            $sitSums = UgovorGkKolicinaRealizacija::query()
+                ->join('ugovor_gk_kolicinas', 'ugovor_gk_kolicinas.id', '=', 'ugovor_gk_kolicina_realizacijas.ugovor_gk_kolicina_id')
+                ->where('ugovor_gk_kolicinas.project_id', $project->id)
+                ->whereNotNull('ugovor_gk_kolicinas.plan_ugovaranja_id')
+                ->groupBy('ugovor_gk_kolicinas.plan_ugovaranja_id')
+                ->selectRaw('ugovor_gk_kolicinas.plan_ugovaranja_id as plan_id, SUM(ugovor_gk_kolicina_realizacijas.kolicina) as qty')
+                ->get();
+            foreach ($sitSums as $sumRow) {
+                $pid = (int) $sumRow->plan_id;
+                if ($pid > 0) {
+                    $realByPlan[$pid] = ($realByPlan[$pid] ?? 0) + (float) $sumRow->qty;
                 }
             }
         }
@@ -3273,5 +3315,114 @@ class PlanUgovaranjaController extends Controller
             'maxVerzija',
             'promenePoVerziji'
         ));
+    }
+
+    private function gkPredmerRowKey(?string $sifra, ?string $opis): string
+    {
+        $s = mb_strtolower(trim((string) $sifra));
+        if ($s !== '') {
+            return 's:'.$s;
+        }
+
+        return 'o:'.mb_strtolower(trim((string) $opis));
+    }
+
+    /**
+     * Kolone situacija (bez iznosa) za predmer matricu.
+     *
+     * @param  array<int, array<string, mixed>>  $map
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function sitColsFromSituacijeMap(array $map): array
+    {
+        $out = [];
+        foreach ($map as $uid => $pack) {
+            $stavke = array_reverse(array_values($pack['stavke'] ?? []));
+            $cols = [];
+            foreach ($stavke as $s) {
+                $tip = trim((string) ($s['tip'] ?? ''));
+                $naziv = trim((string) ($s['naziv'] ?? ''));
+                $datum = trim((string) ($s['datum'] ?? ''));
+                $title = trim(implode(' · ', array_filter([$tip, $naziv], fn ($p) => $p !== '')));
+                if ($title === '') {
+                    $title = 'Sit. #'.($s['id'] ?? '');
+                }
+                $cols[] = [
+                    'id' => (int) ($s['id'] ?? 0),
+                    'tip' => $tip,
+                    'naziv' => $naziv,
+                    'datum' => $datum !== '' ? $datum : null,
+                    'label' => $title,
+                ];
+            }
+            $out[(int) $uid] = $cols;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function buildGanttGkSitColsByUgovorId(Project $project): array
+    {
+        return $this->sitColsFromSituacijeMap($this->buildGanttSituacijeByUgovorId($project));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, UgovorGkKolicina>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function serializeGkKolicinaRows($rows): array
+    {
+        $ids = $rows->pluck('id')->filter()->values();
+        $realByGk = [];
+        if ($ids->isNotEmpty() && Schema::hasTable('ugovor_gk_kolicina_realizacijas')) {
+            $reals = UgovorGkKolicinaRealizacija::query()
+                ->whereIn('ugovor_gk_kolicina_id', $ids->all())
+                ->get();
+            foreach ($reals as $real) {
+                $gid = (int) $real->ugovor_gk_kolicina_id;
+                $sid = (int) $real->situacija_ulazna_id;
+                $realByGk[$gid][$sid] = (float) $real->kolicina;
+            }
+        }
+
+        $out = [];
+        foreach ($rows as $row) {
+            if (! $row) {
+                continue;
+            }
+            $mesec = Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')
+                ? (string) ($row->mesec ?? '')
+                : '';
+            $mesecFmt = null;
+            if (preg_match('/^(\d{4})-(\d{2})$/', $mesec, $m)) {
+                $mesecFmt = $m[2].'.'.$m[1].'.';
+            }
+            $realMap = $realByGk[(int) $row->id] ?? [];
+            $realSum = array_sum($realMap);
+            $ugovoreno = (float) $row->kolicina;
+            $out[] = [
+                'id' => $row->id,
+                'ugovor_podizvodjac_id' => (int) $row->ugovor_podizvodjac_id,
+                'mesec' => $mesec !== '' ? $mesec : null,
+                'mesec_fmt' => $mesecFmt,
+                'sifra' => $row->sifra,
+                'opis' => $row->opis,
+                'jedinica' => $row->jedinica,
+                'kolicina' => $ugovoreno,
+                'kolicina_fmt' => SrAmountFormat::format($ugovoreno, 3),
+                'izvor' => $row->izvor,
+                'napomena' => $row->napomena,
+                'realizacije' => $realMap,
+                'realizovano' => $realSum,
+                'realizovano_fmt' => SrAmountFormat::format($realSum, 3),
+                'preostalo' => $ugovoreno - $realSum,
+                'preostalo_fmt' => SrAmountFormat::format($ugovoreno - $realSum, 3),
+            ];
+        }
+
+        return $out;
     }
 }
