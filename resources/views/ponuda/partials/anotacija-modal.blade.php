@@ -181,8 +181,7 @@
                 <label class="form-label small mb-1" for="anotDriveCopyComment">Komentar (obavezan za odbijenu ponudu)</label>
                 <textarea id="anotDriveCopyComment" class="form-control mb-2" rows="2" placeholder="Npr. količine nisu usklađene…"></textarea>
                 <div class="small text-muted mb-2">
-                    Potpis se uvek dodaje: ko je odobrio, ko je vratio na reviziju ili ko je odbio ponudu
-                    (list <strong>POTPIS</strong> + faksimil). Sačuva se kao Excel fajl da slika potpisa ostane vidljiva.
+                    Potpis se <strong>ne</strong> dodaje sada. Prvo svi unesu napomenu i status; potpis je poslednji korak.
                 </div>
                 <div id="anotDriveCopySignatureWrap" class="d-none"></div>
                 <div id="anotDriveCopyStatus" class="small text-muted"></div>
@@ -190,9 +189,10 @@
             </div>
             <div class="modal-footer d-flex flex-column flex-sm-row gap-2">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="button" class="btn btn-danger" id="anotDriveCopyOdbijenaBtn">Kopiraj kao odbijenu</button>
-                <button type="button" class="btn btn-warning" id="anotDriveCopyRevizijaBtn">Kopiraj kao reviziju</button>
-                <button type="button" class="btn btn-success" id="anotDriveCopySaglasnostBtn">Kopiraj kao saglasnost</button>
+                <button type="button" class="btn btn-outline-primary" id="anotDriveCopyPregledBtn">Sačuvaj samo napomenu</button>
+                <button type="button" class="btn btn-danger" id="anotDriveCopyOdbijenaBtn">Potpiši kao odbijenu</button>
+                <button type="button" class="btn btn-warning" id="anotDriveCopyRevizijaBtn">Potpiši za reviziju</button>
+                <button type="button" class="btn btn-success" id="anotDriveCopySaglasnostBtn">Potpiši saglasnost</button>
             </div>
         </div>
     </div>
@@ -259,7 +259,7 @@
                                 <label class="form-check-label small" for="anotSigShowPecat">Pečat</label>
                             </div>
                         </div>
-                        <div class="small text-muted mt-1">Pri čuvanju se na PDF utiskuje: ko je odobrio / vratio na reviziju / odbio, sa tvojim potpisom.</div>
+                        <div class="small text-muted mt-1">Potpis se dodaje tek na kraju, posle napomena svih koji obrađuju dokument.</div>
                     </div>
                 </div>
 
@@ -270,16 +270,32 @@
                 </div>
 
                 <div class="anot-comment-wrap">
-                    <label class="form-label small mb-1" for="anotComment">Komentar (obavezan za odbijenu ponudu)</label>
-                    <textarea id="anotComment" class="form-control" rows="2" placeholder="Npr. količine nisu usklađene sa predmerom…"></textarea>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-1" for="anotPregledStatus">Tvoj status (bez potpisa)</label>
+                            <select id="anotPregledStatus" class="form-select form-select-sm">
+                                <option value="saglasan">Saglasan</option>
+                                <option value="revizija">Za reviziju</option>
+                                <option value="odbijena">Odbija</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small mb-1" for="anotComment">Napomena</label>
+                            <textarea id="anotComment" class="form-control" rows="2" placeholder="Šta si pregledao/la — potpis ide tek na kraju"></textarea>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="anotSavePregledBtn">Sačuvaj napomenu i status</button>
+                        <span class="small text-muted align-self-center">Potpis je poseban, poslednji korak.</span>
+                    </div>
                 </div>
             </div>
 
             <div class="modal-footer anot-footer d-flex flex-column flex-sm-row">
                 <button type="button" class="btn btn-outline-secondary anot-action-btn order-3 order-sm-1" data-bs-dismiss="modal">Zatvori</button>
-                <button type="button" class="btn btn-danger anot-action-btn order-2" id="anotSaveOdbijenaBtn">Sačuvaj kao odbijenu</button>
-                <button type="button" class="btn btn-warning anot-action-btn order-2" id="anotSaveRevizijaBtn">Sačuvaj za reviziju</button>
-                <button type="button" class="btn btn-success anot-action-btn order-1 order-sm-3" id="anotSaveSaglasnostBtn">Sačuvaj kao saglasnost</button>
+                <button type="button" class="btn btn-danger anot-action-btn order-2" id="anotSaveOdbijenaBtn">Potpiši kao odbijenu</button>
+                <button type="button" class="btn btn-warning anot-action-btn order-2" id="anotSaveRevizijaBtn">Potpiši za reviziju</button>
+                <button type="button" class="btn btn-success anot-action-btn order-1 order-sm-3" id="anotSaveSaglasnostBtn">Potpiši saglasnost</button>
             </div>
         </div>
     </div>
@@ -1266,6 +1282,41 @@
         });
     }
 
+    function savePregledNote() {
+        var commentValue = (document.getElementById('anotComment') || {}).value || '';
+        var st = (document.getElementById('anotPregledStatus') || {}).value || 'saglasan';
+        if (!commentValue.trim()) {
+            status('Unesi napomenu. Potpis nije potreban u ovom koraku.', true);
+            return;
+        }
+        if (!state.docId) return;
+        var btn = document.getElementById('anotSavePregledBtn');
+        if (btn) btn.disabled = true;
+        status('Čuvam napomenu i status…');
+        var fd = new FormData();
+        fd.append('status', st);
+        fd.append('napomena', commentValue);
+        fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+        fetch(@json(url('/saglasnosti-na-ponude/dokument')) + '/' + state.docId + '/pregled', {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        }).then(function (r) {
+            return r.json().then(function (j) { return { ok: r.ok, json: j }; });
+        }).then(function (out) {
+            if (btn) btn.disabled = false;
+            if (!out.ok || !out.json || !out.json.success) {
+                status((out.json && (out.json.message || out.json.error)) || 'Čuvanje napomene nije uspelo.', true);
+                return;
+            }
+            status('Napomena i status sačuvani. Potpis dodaj tek na kraju.');
+        }).catch(function (e) {
+            if (btn) btn.disabled = false;
+            status(e.message || 'Greška.', true);
+        });
+    }
+
     function isDriveEditableOfficeDoc(filename) {
         return /\.(xlsx?|xlsm|csv|ods|tsv|txt|docx?|rtf|odt)$/i.test(filename || '');
     }
@@ -1366,9 +1417,7 @@
                 : 'Anotacija dokumenta';
         }
         if (saveBtn) {
-            saveBtn.textContent = state.continueSaglasnost
-                ? 'Sačuvaj saglasnost'
-                : 'Sačuvaj kao saglasnost';
+            saveBtn.textContent = 'Potpiši saglasnost';
         }
         var hint = document.getElementById('anotContinueHint');
         if (hint) {
@@ -1469,11 +1518,24 @@
         document.getElementById('anotSaveSaglasnostBtn')?.addEventListener('click', function () { saveAnnotation('saglasnost'); });
         document.getElementById('anotSaveRevizijaBtn')?.addEventListener('click', function () { saveAnnotation('revizija'); });
         document.getElementById('anotSaveOdbijenaBtn')?.addEventListener('click', function () { saveAnnotation('odbijena'); });
+        document.getElementById('anotSavePregledBtn')?.addEventListener('click', savePregledNote);
         document.getElementById('anotSignBtn')?.addEventListener('click', signDocument);
         initSignatureBar();
         document.getElementById('anotDriveCopySaglasnostBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('saglasnost'); });
         document.getElementById('anotDriveCopyRevizijaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('revizija'); });
         document.getElementById('anotDriveCopyOdbijenaBtn')?.addEventListener('click', function () { saveDriveCopyAnnotation('odbijena'); });
+        document.getElementById('anotDriveCopyPregledBtn')?.addEventListener('click', function () {
+            var commentValue = (document.getElementById('anotDriveCopyComment') || {}).value || '';
+            if (!commentValue.trim()) {
+                driveCopyStatus('Unesi napomenu. Potpis nije potreban u ovom koraku.', true);
+                return;
+            }
+            state.docId = state.docId || document.getElementById('anotDriveCopyDocName')?.getAttribute('data-doc-id');
+            document.getElementById('anotComment').value = commentValue;
+            var sel = document.getElementById('anotPregledStatus');
+            if (sel) sel.value = 'saglasan';
+            savePregledNote();
+        });
 
         document.querySelectorAll('.btn-anotiraj-dokument').forEach(function (btn) {
             btn.addEventListener('click', function () {

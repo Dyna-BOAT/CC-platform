@@ -115,7 +115,8 @@
                                     </ol>
                                     <p class="mb-2">Ostalo na istoj strani:</p>
                                     <ul class="mb-3">
-                                        <li><code>Anotiraj dokument</code> — beleške na PDF/slici; čuva se kao saglasnost, revizija ili odbijena.</li>
+                                        <li><code>Anotiraj dokument</code> — beleške na PDF/slici; čuva se kao saglasnost, revizija ili odbijena. Ako saglasnost već postoji: <code>Nastavi saglasnost</code>.</li>
+                                        <li><code>Nastavi obradu</code> — posle odobrenja: Excel pozicije ponude vežu se na kategorije radova (posao referenta, nije anotacija).</li>
                                         <li><strong>Vraćeno na reviziju</strong> — sa komentarom.</li>
                                         <li><strong>Odustali</strong> — partner odustao (uz komentar, ako imate pravo).</li>
                                         <li>Vrednost i tip angažovanja (Rad / Materijal / Rad i materijal) — olovka pored polja.</li>
@@ -178,6 +179,9 @@
                                         <li>Naziv tendera vodi na analizu tog projekta (ista strana koju koriste referenti),
                                             ako treba detalj po grupi radova.</li>
                                         <li><code>Anotiraj dokument</code> — pregled i beleške na dokumentu.</li>
+                                        <li><code>Unesi napomenu i status</code> — svako ko obrađuje dokument ostavlja
+                                            svoju napomenu (saglasan / za reviziju / odbija). Vidi se ko je šta uneo.
+                                            <strong>Potpis se dodaje tek na kraju</strong> (dugmad Potpiši saglasnost / reviziju / odbijenu).</li>
                                     </ol>
                                     <p class="mb-2">Bedževi u koloni statusa:</p>
                                     <ul>

@@ -889,6 +889,9 @@ Route::get('/saglasnosti-na-ponude/{ponuda}/istorija', [AnalizaPonudaController:
 Route::post('/saglasnosti-na-ponude/{ponuda}/odustali', [AnalizaPonudaController::class, 'updateOdustali'])
     ->middleware('auth')
     ->name('saglasnosti.ponude.odustali');
+Route::post('/saglasnosti-na-ponude/dokument/{ponudaDokument}/pregled', [AnalizaPonudaController::class, 'sacuvajPregled'])
+    ->middleware('auth')
+    ->name('saglasnosti.ponude.pregled');
 Route::get('/analiza-ponuda/{tender}/{grupaRadova?}', [AnalizaPonudaController::class, 'pregledAnaliza'])->name('analiza.ponuda');
 Route::post('/analiza-ponuda/{tender}/{grupaRadova?}/link-analiza-ponuda', [AnalizaPonudaController::class, 'linkAnalizaPonuda'])->name('link.analiza.ponuda');
 Route::get('/analiza-ponuda/{tender}/{grupaRadova}', [AnalizaPonudaController::class, 'showUploadForm'])->name('analiza.upload.form');

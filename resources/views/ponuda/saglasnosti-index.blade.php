@@ -86,6 +86,7 @@
                         <th>Projekat</th>
                         <th>Tender</th>
                         <th>Poslovni partner</th>
+                        <th>Obrada (napomene)</th>
                         <th>Revidovanje / Odustajanje</th>
                         <th class="text-end">Akcija</th>
                     </tr>
@@ -105,6 +106,16 @@
                                 : '#';
                             $canAnnotateDoc = \App\Support\PonudaOdobravanjeAccess::canAnnotateDokument(auth()->user(), $document);
                             $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $document);
+                            $pregledi = $document->relationLoaded('pregledi') ? $document->pregledi : collect();
+                            $mojPregled = $pregledi->firstWhere('user_id', auth()->id());
+                            $preglediPayload = $pregledi->map(fn ($p) => [
+                                'user' => $p->user?->name,
+                                'status' => $p->status,
+                                'status_label' => $p->statusLabel(),
+                                'badge' => $p->statusBadgeClass(),
+                                'napomena' => $p->napomena,
+                                'at' => $p->updated_at?->format('d.m.Y H:i'),
+                            ])->values();
                         @endphp
                         <tr id="ponuda-dokument-{{ $document->id }}">
                             <td>
@@ -127,6 +138,31 @@
                                 @endif
                             </td>
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
+                            <td style="min-width:220px;">
+                                @forelse($pregledi as $pregled)
+                                    <div class="border-bottom pb-1 mb-1">
+                                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                                            <span class="badge {{ $pregled->statusBadgeClass() }}">{{ $pregled->statusLabel() }}</span>
+                                            <strong class="small">{{ $pregled->user?->name ?? '—' }}</strong>
+                                        </div>
+                                        <div class="small" style="white-space:pre-wrap;">{{ $pregled->napomena }}</div>
+                                        <div class="small text-muted">{{ $pregled->updated_at?->format('d.m.Y H:i') }}</div>
+                                    </div>
+                                @empty
+                                    <span class="text-muted small">Nema unosa — sačekaj napomene pre potpisa.</span>
+                                @endforelse
+                                @if($canAnnotateDoc)
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary mt-1 btn-pregled-dokumenta"
+                                            data-url="{{ route('saglasnosti.ponude.pregled', $document) }}"
+                                            data-doc-name="{{ $document->filename }}"
+                                            data-my-status="{{ $mojPregled?->status }}"
+                                            data-my-napomena="{{ $mojPregled?->napomena }}"
+                                            data-pregledi='@json($preglediPayload)'>
+                                        {{ $mojPregled ? 'Izmeni svoju napomenu' : 'Unesi napomenu i status' }}
+                                    </button>
+                                @endif
+                            </td>
                             <td>
                                 <div class="form-check mb-2">
                                     @php
@@ -225,8 +261,8 @@
                                             data-has-saglasnost="{{ $document->hasSaglasnost() ? '1' : '0' }}"
                                             data-saglasnost-filename="{{ $document->saglasnost_filename }}"
                                             data-saglasnost-edit-url="{{ $document->saglasnostEditUrl() }}"
-                                            title="{{ $document->hasSaglasnost() ? 'Nastavi obradu postojeće saglasnosti (dualni potpis)' : 'Anotiraj originalni dokument' }}">
-                                        {{ $document->hasSaglasnost() ? 'Nastavi obradu' : 'Anotiraj dokument' }}
+                                            title="{{ $document->hasSaglasnost() ? 'Nastavi anotaciju; potpis tek na kraju' : 'Anotiraj originalni dokument' }}">
+                                        {{ $document->hasSaglasnost() ? 'Anotiraj' : 'Anotiraj dokument' }}
                                     </button>
                                     @endif
                                     @if($document->lista_ponuda_id)
@@ -242,7 +278,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
+                            <td colspan="7" class="text-center text-muted py-5">
                                 Nema dokumenata za izabrane filtere.
                             </td>
                         </tr>
@@ -259,6 +295,7 @@
 </div>
 
 @include('ponuda.partials.odustali-modal')
+@include('ponuda.partials.pregled-dokumenta-modal')
 @include('ponuda.partials.anotacija-modal')
 @include('ponuda.partials.saglasnosti-status-modals')
 @include('ponuda.partials.istorija-aktivnosti-modal')

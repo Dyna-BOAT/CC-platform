@@ -342,6 +342,21 @@
                                             @if(!empty($doc->odbijena_google_file_id))
                                             <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">Odbijena</a>
                                             @endif
+                                            @php
+                                                $obradaProject = $ponuda->project ?? ($predmerProject ?? null);
+                                                $obradaUrl = $obradaProject
+                                                    ? route('plan.odobrena-ponuda.predmer-kategorije', [$obradaProject, $ponuda], false)
+                                                        .'?fragment=1&dokument='.$doc->id
+                                                        .'&return_url='.urlencode(request()->getRequestUri())
+                                                    : '';
+                                            @endphp
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary btn-nastavi-obradu"
+                                                    data-url="{{ $obradaUrl }}"
+                                                    data-doc-name="{{ $doc->filename }}"
+                                                    title="Poveži Excel pozicije ponude sa kategorijama radova">
+                                                Nastavi obradu
+                                            </button>
                                             @if(\App\Support\PonudaOdobravanjeAccess::canAnnotateDokument(auth()->user(), $doc))
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
@@ -350,8 +365,8 @@
                                                     data-has-saglasnost="{{ $doc->hasSaglasnost() ? '1' : '0' }}"
                                                     data-saglasnost-filename="{{ $doc->saglasnost_filename }}"
                                                     data-saglasnost-edit-url="{{ $doc->saglasnostEditUrl() }}"
-                                                    title="{{ $doc->hasSaglasnost() ? 'Nastavi obradu postojeće saglasnosti (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)' }}">
-                                                {{ $doc->hasSaglasnost() ? 'Nastavi obradu' : 'Anotiraj dokument' }}
+                                                    title="{{ $doc->hasSaglasnost() ? 'Nastavi saglasnost (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)' }}">
+                                                {{ $doc->hasSaglasnost() ? 'Nastavi saglasnost' : 'Anotiraj dokument' }}
                                             </button>
                                             @endif
                                         </div>
@@ -1612,6 +1627,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </style>
 
 @include('ponuda.partials.odustali-modal')
+@include('ponuda.partials.predmer-kategorije-modal')
 @include('ponuda.partials.anotacija-modal')
 @include('ponuda.partials.istorija-aktivnosti-modal')
 @endsection

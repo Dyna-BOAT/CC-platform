@@ -49,6 +49,12 @@ class PonudaDokument extends Model
         return $this->belongsTo(User::class, 'odobrio_user_id');
     }
 
+    public function pregledi()
+    {
+        return $this->hasMany(PonudaDokumentPregled::class, 'ponuda_dokument_id')
+            ->orderByDesc('updated_at');
+    }
+
     public function uploader()
     {
         return $this->belongsTo(User::class, 'user_id');

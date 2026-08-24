@@ -9,6 +9,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\AnalizaFile;
 use App\Models\ListaPonuda;
 use App\Models\PonudaDokument;
+use App\Models\PonudaDokumentPregled;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
@@ -26,7 +27,7 @@ class AnalizaPonudaController extends Controller
     public function globalSaglasnosti(Request $request)
     {
         $query = PonudaDokument::query()
-            ->with([
+            ->with(array_values(array_filter([
                 'ponuda.project',
                 'ponuda.poslovniPartner',
                 'ponuda.odustaliUser',
@@ -34,7 +35,8 @@ class AnalizaPonudaController extends Controller
                 'poslovniPartner',
                 'uploader',
                 'odobrioUser',
-            ])
+                Schema::hasTable('ponuda_dokument_pregleds') ? 'pregledi.user' : null,
+            ])))
             ->whereHas('ponuda');
 
         if ($request->filled('project_id')) {
@@ -162,12 +164,69 @@ class AnalizaPonudaController extends Controller
         );
     }
 
+    public function sacuvajPregled(Request $request, PonudaDokument $ponudaDokument)
+    {
+        $user = Auth::user();
+        abort_unless(PonudaOdobravanjeAccess::canAnnotateDokument($user, $ponudaDokument), 403);
+        abort_unless(Schema::hasTable('ponuda_dokument_pregleds'), 503, 'Tabela za napomene još nije kreirana. Pokreni migracije.');
+
+        $data = $request->validate([
+            'status' => ['required', 'in:saglasan,revizija,odbijena'],
+            'napomena' => ['required', 'string', 'max:5000'],
+        ]);
+
+        $ponudaDokument->loadMissing('ponuda');
+        $lista = $ponudaDokument->ponuda;
+        abort_unless((bool) $lista, 404);
+
+        $pregled = PonudaDokumentPregled::query()->updateOrCreate(
+            [
+                'ponuda_dokument_id' => $ponudaDokument->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'status' => $data['status'],
+                'napomena' => trim($data['napomena']),
+            ]
+        );
+
+        $this->ponudaActivity()->log(
+            $lista,
+            'pregled',
+            $pregled->napomena,
+            $ponudaDokument,
+            [
+                'filename' => $ponudaDokument->filename,
+                'status' => $pregled->status,
+                'status_label' => $pregled->statusLabel(),
+            ]
+        );
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'pregled' => [
+                    'id' => $pregled->id,
+                    'user' => $user->name,
+                    'status' => $pregled->status,
+                    'status_label' => $pregled->statusLabel(),
+                    'badge' => $pregled->statusBadgeClass(),
+                    'napomena' => $pregled->napomena,
+                    'at' => $pregled->updated_at?->format('d.m.Y H:i'),
+                ],
+            ]);
+        }
+
+        return back()->with('success', 'Napomena i status su sačuvani. Potpis se dodaje tek na kraju.');
+    }
+
     public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)
     {
         $tender = $tenderId instanceof Tender
             ? $tenderId
             : Tender::findOrFail($tenderId);
         $tenderId = (int) $tender->id;
+        $tender->loadMissing('project');
 
         $podPozicija = PozicijaRadova::all();
         // dd($podPozicija);

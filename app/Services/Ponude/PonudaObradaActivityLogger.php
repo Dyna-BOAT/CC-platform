@@ -24,6 +24,7 @@ class PonudaObradaActivityLogger
         'saglasnost' => 'Sačuvana saglasnost',
         'revizija_dokument' => 'Sačuvan dokument za reviziju',
         'odbijena' => 'Ponuda odbijena',
+        'pregled' => 'Napomena i status obrade',
         'vrednost' => 'Izmenjena vrednost',
         'tip_angazovanja' => 'Izmenjen tip angažovanja',
         'kategorije' => 'Izmenjene kategorije radova',
@@ -120,7 +121,7 @@ class PonudaObradaActivityLogger
     {
         return match ($action) {
             'odobrena', 'saglasnost' => 'bg-success',
-            'revidovanje', 'revizija_dokument' => 'bg-warning text-dark',
+            'revidovanje', 'revizija_dokument', 'pregled' => 'bg-warning text-dark',
             'odustali', 'odbijena', 'odobrena_uklonjena' => 'bg-danger',
             'revidovanje_uklonjeno', 'odustali_uklonjeno' => 'bg-secondary',
             default => 'bg-primary',
@@ -139,6 +140,9 @@ class PonudaObradaActivityLogger
         $details = [];
         if (! empty($meta['odobrio'])) {
             $details[] = 'Odobrio/la: '.$meta['odobrio'];
+        }
+        if (! empty($meta['status_label'])) {
+            $details[] = 'Status: '.$meta['status_label'];
         }
         if (isset($meta['stara']) || isset($meta['nova'])) {
             $details[] = 'Staro: '.($meta['stara'] ?? '—').' → Novo: '.($meta['nova'] ?? '—');
