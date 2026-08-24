@@ -2619,7 +2619,7 @@
 
                 btn.disabled = true;
                 if (statusEl) {
-                    statusEl.textContent = 'Čitam odobrenu ponudu (Excel / PDF+OCR)…';
+                    statusEl.textContent = 'Tražim Excel u odobrenoj ponudi…';
                     statusEl.className = 'small mb-2 text-muted';
                 }
 

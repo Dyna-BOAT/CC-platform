@@ -130,7 +130,30 @@ class ProjectStorage
     }
 
     /**
+     * @return array{name: string, mime: string}
+     */
+    public function getDriveFileMeta(Project $project, string $fileId): array
+    {
+        $fileId = trim($fileId);
+        if ($fileId === '') {
+            throw new \InvalidArgumentException('Nedostaje Google file ID.');
+        }
+
+        $service = $this->getDriveServiceForProject($project);
+        $meta = $service->files->get($fileId, [
+            'fields' => 'id,name,mimeType',
+            'supportsAllDrives' => true,
+        ]);
+
+        return [
+            'name' => (string) ($meta->getName() ?: ''),
+            'mime' => (string) ($meta->getMimeType() ?: ''),
+        ];
+    }
+
+    /**
      * Preuzmi fajl sa Drive-a projekta po Google file ID u privremeni lokalni fajl.
+     * Google Sheets se eksportuje kao .xlsx (ne kao PDF).
      */
     public function downloadGoogleFileIdToTemp(Project $project, string $fileId, string $extension = 'pdf'): string
     {
@@ -140,10 +163,37 @@ class ProjectStorage
         }
 
         $service = $this->getDriveServiceForProject($project);
-        $response = $service->files->get($fileId, [
-            'alt' => 'media',
+        $meta = $service->files->get($fileId, [
+            'fields' => 'id,name,mimeType',
             'supportsAllDrives' => true,
         ]);
+        $name = (string) ($meta->getName() ?: '');
+        $mime = (string) ($meta->getMimeType() ?: '');
+
+        if ($mime === 'application/vnd.google-apps.spreadsheet') {
+            $response = $service->files->export(
+                $fileId,
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ['alt' => 'media']
+            );
+            $ext = 'xlsx';
+        } elseif (str_starts_with($mime, 'application/vnd.google-apps.')) {
+            $response = $service->files->export($fileId, 'application/pdf', ['alt' => 'media']);
+            $ext = 'pdf';
+        } else {
+            $response = $service->files->get($fileId, [
+                'alt' => 'media',
+                'supportsAllDrives' => true,
+            ]);
+            $extFromName = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+            $extFromMime = match (true) {
+                str_contains($mime, 'spreadsheetml'), $mime === 'application/vnd.ms-excel' => ($extFromName === 'xls' ? 'xls' : 'xlsx'),
+                $mime === 'application/pdf' => 'pdf',
+                default => '',
+            };
+            $hint = ltrim(strtolower($extension), '.');
+            $ext = $extFromMime ?: ($extFromName ?: ($hint !== '' ? $hint : 'bin'));
+        }
 
         if ($response instanceof \Psr\Http\Message\ResponseInterface) {
             $contents = (string) $response->getBody();
@@ -157,8 +207,8 @@ class ProjectStorage
             throw new \RuntimeException('Prazan sadržaj fajla sa Drive-a.');
         }
 
-        $ext = ltrim(strtolower($extension), '.') ?: 'pdf';
-        $path = sys_get_temp_dir().'/ugovor_pdf_'.uniqid('', true).'.'.$ext;
+        $ext = ltrim(strtolower($ext), '.') ?: 'bin';
+        $path = sys_get_temp_dir().'/odobrena_'.uniqid('', true).'.'.$ext;
         file_put_contents($path, $contents);
 
         return $path;

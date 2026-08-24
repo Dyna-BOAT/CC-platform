@@ -4,6 +4,7 @@ namespace App\Services\Finance;
 
 use App\Http\Adapter\ProjectStorage;
 use App\Models\PlanUgovaranjaFile;
+use App\Models\PonudaDokument;
 use App\Models\Project;
 use App\Models\UgovorPodizvodjac;
 use App\Services\AI\Chat\OllamaChatService;
@@ -37,47 +38,326 @@ class OdobrenaPonudaKolicinaExtractor
      */
     public function extractForUgovor(Project $project, UgovorPodizvodjac $ugovor): array
     {
-        $file = $this->resolveOdobrenaFile($ugovor);
-        if (! $file) {
+        $candidates = $this->collectOdobrenaCandidates($ugovor);
+        if ($candidates === []) {
             throw new \RuntimeException('Ugovor nema povezanu odobrenu ponudu. Prvo je poveži na planu podugovaranja.');
         }
 
-        [$localPath, $ext, $label] = $this->downloadToTemp($project, $file);
+        $candidates = $this->enrichCandidatesFromDrive($project, $candidates);
+        $candidates = self::sortCandidatesExcelFirst($candidates);
+        $excelErrors = [];
+        $pdfCandidates = [];
 
-        try {
-            if (in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
-                $rows = $this->fromExcel($localPath);
-                if ($rows === []) {
-                    throw new \RuntimeException('Iz Excel ponude nije pročitana nijedna stavka sa količinom (očekujem kolone opis / JM / količina).');
+        foreach ($candidates as $candidate) {
+            $kind = self::candidateKind($candidate);
+            // Ime u bazi može ostati .pdf i posle zamene Excelom — uvek prvo sniff/Excel.
+            try {
+                $result = $this->tryExtractExcel($project, $candidate);
+                if ($result !== null) {
+                    return $result;
                 }
+            } catch (\Throwable $e) {
+                if ($kind === 'excel') {
+                    $excelErrors[] = ($candidate['filename'] ?? 'excel').': '.$e->getMessage();
+                }
+            }
+            $pdfCandidates[] = $candidate;
+        }
 
-                return [
-                    'rows' => $this->sanitizeRows($rows),
-                    'method' => 'excel',
-                    'source' => $this->utf8($label),
-                    'filename' => $this->utf8($file->filename),
-                ];
+        $pdfErrors = [];
+        foreach ($pdfCandidates as $candidate) {
+            try {
+                return $this->tryExtractPdf($project, $candidate);
+            } catch (\Throwable $e) {
+                $pdfErrors[] = ($candidate['filename'] ?? 'pdf').': '.$e->getMessage();
+            }
+        }
+
+        $parts = array_merge(
+            $excelErrors !== [] ? ['Excel: '.implode('; ', $excelErrors)] : [],
+            $pdfErrors !== [] ? ['PDF: '.implode('; ', $pdfErrors)] : [],
+        );
+        if ($parts === []) {
+            $parts[] = 'Nijedan Excel (.xlsx / .xls) nije pronađen u odobrenoj ponudi, a PDF nije uspeo.';
+        }
+
+        throw new \RuntimeException($this->utf8(implode(' ', $parts)));
+    }
+
+    /**
+     * @param  array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}  $candidate
+     * @return array{rows: list<array<string, mixed>>, method: string, source: string, filename: ?string}|null
+     */
+    private function tryExtractExcel(Project $project, array $candidate): ?array
+    {
+        [$localPath, $ext, $label] = $this->downloadCandidate($project, $candidate);
+        try {
+            $ext = $this->sniffExtension($localPath, $ext);
+            $localPath = $this->ensureTempExtension($localPath, $ext);
+            if (! in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+                return null;
+            }
+            $rows = $this->fromExcel($localPath);
+            if ($rows === []) {
+                return null;
             }
 
-            if ($ext === 'pdf') {
-                $parsed = $this->fromPdf($localPath);
-
-                return [
-                    'rows' => $this->sanitizeRows($parsed['rows']),
-                    'method' => $parsed['method'],
-                    'source' => $this->utf8($label),
-                    'filename' => $this->utf8($file->filename),
-                ];
-            }
-
-            throw new \RuntimeException(
-                'Format fajla .'.$ext.' nije podržan za uvoz količina. Koristi PDF ili Excel (.xlsx / .xls).'
-            );
+            return [
+                'rows' => $this->sanitizeRows($rows),
+                'method' => 'excel',
+                'source' => $this->utf8($label),
+                'filename' => $this->utf8($candidate['filename'] ?? null),
+            ];
         } finally {
             if (is_file($localPath)) {
                 @unlink($localPath);
             }
         }
+    }
+
+    /**
+     * @param  array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}  $candidate
+     * @return array{rows: list<array<string, mixed>>, method: string, source: string, filename: ?string}
+     */
+    private function tryExtractPdf(Project $project, array $candidate): array
+    {
+        [$localPath, $ext, $label] = $this->downloadCandidate($project, $candidate);
+        try {
+            $ext = $this->sniffExtension($localPath, $ext);
+            $localPath = $this->ensureTempExtension($localPath, $ext);
+            if ($ext !== 'pdf') {
+                if (in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+                    $rows = $this->fromExcel($localPath);
+                    if ($rows !== []) {
+                        return [
+                            'rows' => $this->sanitizeRows($rows),
+                            'method' => 'excel',
+                            'source' => $this->utf8($label),
+                            'filename' => $this->utf8($candidate['filename'] ?? null),
+                        ];
+                    }
+                }
+                throw new \RuntimeException('Fajl nije PDF ni Excel: .'.$ext);
+            }
+
+            $parsed = $this->fromPdf($localPath);
+            $rows = $this->sanitizeRows($parsed['rows'] ?? []);
+            if ($rows === []) {
+                throw new \RuntimeException('Iz PDF ponude nije pročitana nijedna stavka sa količinom.');
+            }
+
+            return [
+                'rows' => $rows,
+                'method' => $parsed['method'],
+                'source' => $this->utf8($label),
+                'filename' => $this->utf8($candidate['filename'] ?? null),
+            ];
+        } finally {
+            if (is_file($localPath)) {
+                @unlink($localPath);
+            }
+        }
+    }
+
+    /**
+     * @return list<array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}>
+     */
+    private function collectOdobrenaCandidates(UgovorPodizvodjac $ugovor): array
+    {
+        $out = [];
+        $seen = [];
+
+        $add = function (string $filename, ?string $googleId, ?string $localFilename, string $label, int $id = 0) use (&$out, &$seen): void {
+            $googleId = trim((string) $googleId);
+            $filename = trim($filename);
+            $key = $googleId !== '' ? 'g:'.$googleId : 'n:'.mb_strtolower($filename);
+            if ($key === 'g:' || $key === 'n:' || isset($seen[$key])) {
+                return;
+            }
+            $seen[$key] = true;
+            $out[] = [
+                'filename' => $filename !== '' ? $filename : $label,
+                'google_file_id' => $googleId !== '' ? $googleId : null,
+                'local_filename' => $googleId === '' ? $localFilename : null,
+                'label' => $label,
+                'id' => $id,
+                'mime' => null,
+            ];
+        };
+
+        $linked = $this->resolveOdobrenaFile($ugovor);
+        if ($linked) {
+            $add(
+                (string) ($linked->filename ?? ''),
+                $linked->google_file_id,
+                (string) ($linked->filename ?? ''),
+                'ugovor_file:'.$linked->id,
+                (int) $linked->id
+            );
+        }
+
+        $plan = $ugovor->planUgovaranja;
+        if ($plan) {
+            $plan->loadMissing(['files', 'odobrenaPonuda', 'odobrenaListaPonuda.documents']);
+            foreach ($plan->files->sortByDesc('id') as $file) {
+                if (($file->type ?? '') !== 'odobrena_ponuda') {
+                    continue;
+                }
+                $add(
+                    (string) ($file->filename ?? ''),
+                    $file->google_file_id,
+                    (string) ($file->filename ?? ''),
+                    'plan_file:'.$file->id,
+                    (int) $file->id
+                );
+            }
+            $doc = $plan->odobrenaPonuda;
+            if ($doc instanceof PonudaDokument) {
+                $add(
+                    (string) ($doc->filename ?? ''),
+                    $doc->google_file_id,
+                    null,
+                    'plan_doc:'.$doc->id,
+                    (int) $doc->id
+                );
+            }
+            foreach ($plan->odobrenaListaPonuda?->documents ?? [] as $listaDoc) {
+                if (! $listaDoc instanceof PonudaDokument) {
+                    continue;
+                }
+                $add(
+                    (string) ($listaDoc->filename ?? ''),
+                    $listaDoc->google_file_id,
+                    null,
+                    'lista_doc:'.$listaDoc->id,
+                    (int) $listaDoc->id
+                );
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ime/MIME sa Drive-a (zamena fajla često ostavi staro .pdf u bazi).
+     *
+     * @param  list<array<string, mixed>>  $candidates
+     * @return list<array<string, mixed>>
+     */
+    private function enrichCandidatesFromDrive(Project $project, array $candidates): array
+    {
+        foreach ($candidates as &$candidate) {
+            $gid = trim((string) ($candidate['google_file_id'] ?? ''));
+            if ($gid === '') {
+                continue;
+            }
+            try {
+                $meta = $this->projectStorage->getDriveFileMeta($project, $gid);
+                if (($meta['name'] ?? '') !== '') {
+                    $candidate['filename'] = $meta['name'];
+                }
+                $candidate['mime'] = $meta['mime'] ?: null;
+            } catch (\Throwable) {
+                // ostaje ime iz baze
+            }
+        }
+        unset($candidate);
+
+        return $candidates;
+    }
+
+    /**
+     * @param  list<array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}>  $candidates
+     * @return list<array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}>
+     */
+    public static function sortCandidatesExcelFirst(array $candidates): array
+    {
+        usort($candidates, function (array $a, array $b) {
+            $pa = self::candidatePriority($a);
+            $pb = self::candidatePriority($b);
+            if ($pa !== $pb) {
+                return $pb <=> $pa;
+            }
+
+            return ((int) ($b['id'] ?? 0)) <=> ((int) ($a['id'] ?? 0));
+        });
+
+        return array_values($candidates);
+    }
+
+    public static function candidateKind(array $candidate): string
+    {
+        $mime = strtolower((string) ($candidate['mime'] ?? ''));
+        if ($mime !== '') {
+            if (str_contains($mime, 'spreadsheet') || str_contains($mime, 'excel')) {
+                return 'excel';
+            }
+            if (str_contains($mime, 'pdf')) {
+                return 'pdf';
+            }
+        }
+
+        return self::filenameKind((string) ($candidate['filename'] ?? ''));
+    }
+
+    public static function candidatePriority(array $candidate): int
+    {
+        $filename = (string) ($candidate['filename'] ?? '');
+        $base = self::filenamePriority($filename);
+        $kind = self::candidateKind($candidate);
+        $fileKind = self::filenameKind($filename);
+        if ($kind === 'excel' && $fileKind !== 'excel') {
+            $base += 100;
+        }
+
+        return $base;
+    }
+
+    public static function filenameKind(string $filename): string
+    {
+        $n = mb_strtolower($filename);
+        $ext = self::extensionFromName($filename);
+        if (in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv'], true)) {
+            return 'excel';
+        }
+        if ($ext === 'pdf' || str_ends_with($n, '.pdf')) {
+            return 'pdf';
+        }
+        if (preg_match('/predmer|\.xlsx|\.xls\b/u', $n)) {
+            return 'excel';
+        }
+
+        return 'unknown';
+    }
+
+    public static function filenamePriority(string $filename): int
+    {
+        $kind = self::filenameKind($filename);
+        $n = mb_strtolower($filename);
+        $score = match ($kind) {
+            'excel' => 100,
+            'unknown' => 40,
+            'pdf' => 10,
+            default => 0,
+        };
+        if (preg_match('/predmer|kolicin|količin|boq|specifikac/u', $n)) {
+            $score += 25;
+        }
+        if (str_ends_with($n, '.xlsx') || str_ends_with($n, '.xlsm')) {
+            $score += 10;
+        }
+        if (preg_match('/rekapitul|recap|saglasnost|analiza/u', $n)) {
+            $score -= 15;
+        }
+
+        return $score;
+    }
+
+    public static function extensionFromName(string $pathOrName): string
+    {
+        $ext = strtolower(pathinfo($pathOrName, PATHINFO_EXTENSION));
+
+        return preg_replace('/[^a-z0-9]/', '', $ext) ?? '';
     }
 
     private function resolveOdobrenaFile(UgovorPodizvodjac $ugovor): ?PlanUgovaranjaFile
@@ -102,10 +382,13 @@ class OdobrenaPonudaKolicinaExtractor
         $filename = trim((string) ($file->filename ?? ''));
 
         if ($googleId !== '') {
-            $guessExt = $this->guessExtension($filename) ?: 'pdf';
+            $guessExt = $this->guessExtension($filename);
+            if ($guessExt === '') {
+                $guessExt = self::filenameKind($filename) === 'excel' ? 'xlsx' : 'bin';
+            }
             $path = $this->projectStorage->downloadGoogleFileIdToTemp($project, $googleId, $guessExt);
 
-            return [$path, $this->guessExtension($path) ?: $guessExt, 'drive:'.$googleId];
+            return [$path, $this->sniffExtension($path, $guessExt), 'drive:'.$googleId];
         }
 
         if ($filename === '') {
@@ -131,14 +414,69 @@ class OdobrenaPonudaKolicinaExtractor
             throw new \RuntimeException('Neuspelo kopiranje lokalne odobrene ponude.');
         }
 
-        return [$tmp, $ext, 'local:'.$relative];
+        return [$tmp, $this->sniffExtension($tmp, $ext), 'local:'.$relative];
+    }
+
+    /**
+     * @param  array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}  $candidate
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function downloadCandidate(Project $project, array $candidate): array
+    {
+        $file = new PlanUgovaranjaFile([
+            'filename' => (string) (($candidate['local_filename'] ?? null) ?: ($candidate['filename'] ?? '')),
+            'google_file_id' => $candidate['google_file_id'] ?? null,
+        ]);
+        [$path, $ext, $label] = $this->downloadToTemp($project, $file);
+
+        return [$path, $ext, (string) ($candidate['label'] ?? $label)];
+    }
+
+    private function sniffExtension(string $path, string $hint = ''): string
+    {
+        $hint = strtolower($hint);
+        $fh = @fopen($path, 'rb');
+        $head = $fh ? (string) fread($fh, 8) : '';
+        if ($fh) {
+            fclose($fh);
+        }
+        if (str_starts_with($head, '%PDF')) {
+            return 'pdf';
+        }
+        if (str_starts_with($head, 'PK')) {
+            return 'xlsx';
+        }
+        if (strlen($head) >= 2 && $head[0] === "\xD0" && $head[1] === "\xCF") {
+            return 'xls';
+        }
+        if (in_array($hint, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
+            return $hint === 'xlsm' ? 'xlsx' : $hint;
+        }
+
+        return $hint !== '' ? $hint : 'bin';
+    }
+
+    private function ensureTempExtension(string $path, string $ext): string
+    {
+        $ext = ltrim(strtolower($ext), '.');
+        if ($ext === '' || ! is_file($path)) {
+            return $path;
+        }
+        $current = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        if ($current === $ext) {
+            return $path;
+        }
+        $renamed = preg_replace('/\.[^.]+$/', '', $path).'.'.$ext;
+        if (@rename($path, $renamed) && is_file($renamed)) {
+            return $renamed;
+        }
+
+        return $path;
     }
 
     private function guessExtension(string $pathOrName): string
     {
-        $ext = strtolower(pathinfo($pathOrName, PATHINFO_EXTENSION));
-
-        return preg_replace('/[^a-z0-9]/', '', $ext) ?? '';
+        return self::extensionFromName($pathOrName);
     }
 
     /**
