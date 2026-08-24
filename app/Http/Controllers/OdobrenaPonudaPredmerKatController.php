@@ -121,7 +121,17 @@ class OdobrenaPonudaPredmerKatController extends Controller
             }
         }
 
-        if ((! $draft || $draft->draftRows->isEmpty()) && $doc) {
+        $meta = $draft?->meta() ?? [];
+        $usable = $draft?->draftRows
+            ? $draft->draftRows->filter(function ($r) {
+                return trim((string) ($r->sifra ?: $r->pozicija_predmera ?: '')) !== ''
+                    || trim((string) ($r->opis_aktivnosti ?? '')) !== '';
+            })->count()
+            : 0;
+        $oldStyle = $draft && empty($meta['method']);
+        $needsExcel = $doc && (! $draft || $draft->draftRows->isEmpty() || $usable === 0 || $oldStyle);
+
+        if ($needsExcel) {
             try {
                 $loaded = $service->loadFromExcel($project, $listaPonuda, $doc, auth()->id());
                 $draft = $loaded['draft'];

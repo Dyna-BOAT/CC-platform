@@ -18,7 +18,6 @@ class OdobrenaPonudaPredmerKatService
 
     public function __construct(
         private readonly OdobrenaPonudaKolicinaExtractor $extractor,
-        private readonly PredmerKategorijaMatcher $matcher,
     ) {}
 
     public function latestDraft(ListaPonuda $lista): ?PredmerPrepareDraft
@@ -60,40 +59,38 @@ class OdobrenaPonudaPredmerKatService
     {
         $extracted = $this->extractor->extractForPonudaDokument($project, $doc);
         $rows = $extracted['rows'] ?? [];
-        $preferGrupa = (int) ($lista->grupa_radova_id ?? 0);
-
-        $enriched = $this->matcher->enrich(array_map(function (array $row) use ($preferGrupa) {
-            $row['opis_aktivnosti'] = $row['opis'] ?? $row['opis_aktivnosti'] ?? '';
-            if ($preferGrupa > 0) {
-                $row['grupa_radova_id'] = $preferGrupa;
-            }
-
-            return $row;
-        }, $rows));
+        $lista->loadMissing(['grupaRadova', 'vrstaRadova', 'pozicijaRadova']);
+        $inherit = $this->inheritFromLista($lista);
+        $previous = $this->kategorijeByPredmerKey($lista);
 
         $linked = 0;
         $payloadRows = [];
-        foreach ($enriched as $row) {
-            $linkedAction = ($row['kat_match_action'] ?? '') === 'link';
-            if ($linkedAction) {
+        foreach ($rows as $row) {
+            $sifra = $this->str($row['sifra'] ?? null);
+            $opis = $this->str($row['opis'] ?? $row['opis_aktivnosti'] ?? null);
+            $key = $this->rowKey($sifra, $opis);
+            $prev = $previous[$key] ?? null;
+            $kat = ($prev && ($prev['vrsta_radova_id'] || $prev['pozicija_radova_id'] || $prev['grupa_radova_id']))
+                ? array_merge($inherit, array_filter($prev))
+                : $inherit;
+            if (! empty($kat['vrsta_radova_id']) || ! empty($kat['pozicija_radova_id'])) {
                 $linked++;
             }
+
             $payloadRows[] = [
                 'row_type' => 'stavka',
-                'sifra' => $row['sifra'] ?? null,
-                'pozicija_predmera' => $row['sifra'] ?? null,
-                'opis_aktivnosti' => $row['opis'] ?? $row['opis_aktivnosti'] ?? null,
-                'jedinica_mere' => $row['jedinica'] ?? $row['jedinica_mere'] ?? null,
+                'sifra' => $sifra,
+                'pozicija_predmera' => $sifra,
+                'opis_aktivnosti' => $opis,
+                'jedinica_mere' => $this->str($row['jedinica'] ?? $row['jedinica_mere'] ?? null),
                 'kolicina' => $row['kolicina'] ?? null,
-                'grupa_radova_id' => $linkedAction
-                    ? ($row['grupa_radova_id'] ?? $preferGrupa ?: null)
-                    : ($preferGrupa ?: null),
-                'vrsta_radova_id' => $linkedAction ? ($row['vrsta_radova_id'] ?? null) : null,
-                'pozicija_radova_id' => $linkedAction ? ($row['pozicija_radova_id'] ?? null) : null,
-                'podpozicija_radova_id' => $linkedAction ? ($row['podpozicija_radova_id'] ?? null) : null,
-                'kat_label' => $row['kat_label'] ?? $row['kat_predlog'] ?? null,
-                'kat_score' => $row['kat_score'] ?? null,
-                'kat_match_action' => $row['kat_match_action'] ?? null,
+                'napomene' => $this->str($row['napomena'] ?? $row['napomene'] ?? null),
+                'grupa_radova_id' => $kat['grupa_radova_id'] ?? null,
+                'vrsta_radova_id' => $kat['vrsta_radova_id'] ?? null,
+                'pozicija_radova_id' => $kat['pozicija_radova_id'] ?? null,
+                'podpozicija_radova_id' => $kat['podpozicija_radova_id'] ?? null,
+                'kat_label' => $kat['kat_label'] ?? null,
+                'izvor' => 'odobrena_ponuda',
             ];
         }
 
@@ -115,6 +112,7 @@ class OdobrenaPonudaPredmerKatService
             'ponuda_dokument_id' => $doc->id,
             'filename' => $extracted['filename'] ?? $doc->filename,
             'source' => $extracted['source'] ?? null,
+            'method' => $extracted['method'] ?? 'excel',
         ]);
         $draft->save();
         if (method_exists($draft, 'syncNormalizedRowsFromPayload')) {
@@ -126,6 +124,54 @@ class OdobrenaPonudaPredmerKatService
             'extracted' => count($payloadRows),
             'linked' => $linked,
         ];
+    }
+
+    /**
+     * Ista logika kao Gantt uvoz: kategorija sa odobrene liste (grupa, pa jedna vrsta/pozicija ako postoji).
+     *
+     * @return array{grupa_radova_id: ?int, vrsta_radova_id: ?int, pozicija_radova_id: ?int, podpozicija_radova_id: ?int, kat_label: ?string}
+     */
+    public function inheritFromLista(ListaPonuda $lista): array
+    {
+        $g = $lista->grupa_radova_id ? (int) $lista->grupa_radova_id : null;
+        $v = null;
+        $p = null;
+        $vrste = $lista->vrstaRadova ?? collect();
+        if ($vrste->count() === 1) {
+            $v = (int) $vrste->first()->id;
+        }
+        $poz = $lista->pozicijaRadova ?? collect();
+        if ($poz->count() === 1) {
+            $p = (int) $poz->first()->id;
+        }
+
+        $parts = [];
+        if ($lista->grupaRadova) {
+            $parts[] = trim(($lista->grupaRadova->sifra ? $lista->grupaRadova->sifra.' ' : '').($lista->grupaRadova->naziv ?? ''));
+        }
+        if ($v && $vrste->isNotEmpty()) {
+            $vr = $vrste->first();
+            $parts[] = trim(($vr->sifra ? $vr->sifra.' ' : '').($vr->naziv ?? ''));
+        }
+        if ($p && $poz->isNotEmpty()) {
+            $pozicija = $poz->first();
+            $parts[] = trim(($pozicija->sifra ? $pozicija->sifra.' ' : '').($pozicija->naziv ?? ''));
+        }
+
+        return [
+            'grupa_radova_id' => $g,
+            'vrsta_radova_id' => $v,
+            'pozicija_radova_id' => $p,
+            'podpozicija_radova_id' => null,
+            'kat_label' => $parts !== [] ? implode(' → ', array_filter($parts)) : null,
+        ];
+    }
+
+    private function str(mixed $v): ?string
+    {
+        $s = trim((string) $v);
+
+        return $s === '' ? null : $s;
     }
 
     /**

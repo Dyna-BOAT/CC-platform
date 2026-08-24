@@ -48,14 +48,16 @@
     @endif
 
     @if($doc)
-        <div class="alert alert-light border py-2 small">
-            Dokument: <strong>{{ $doc->filename }}</strong>
+        <div class="alert {{ $rows->isNotEmpty() ? 'alert-success' : 'alert-light' }} border py-2 small">
+            <strong>Odobrena ponuda:</strong>
             @if($doc->google_file_id)
-                · <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank" rel="noopener">Otvori</a>
+                <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank" rel="noopener">{{ $doc->filename }}</a>
+            @else
+                {{ $doc->filename }}
             @endif
+            <span class="text-muted">(Excel pozicije, isto kao na Ganttu)</span>
             @if($draft)
-                · status <span class="badge bg-{{ $draft->status === 'confirmed' ? 'success' : 'secondary' }}">{{ $draft->status }}</span>
-                · {{ $draft->row_count }} stavki
+                · {{ $rows->count() }} stavki
             @endif
             <form method="POST" action="{{ route('plan.odobrena-ponuda.predmer-kategorije.reload', [$project, $lista]) }}" class="d-inline ms-2">
                 @csrf
@@ -70,7 +72,8 @@
     @endif
 
     <p class="small text-muted">
-        Predlog se traži u šifarniku unutar grupe sa liste. Vrsta i pozicija se mogu izmeniti ručno, pa sačuvati.
+        Šifra, opis, jedinica i količina dolaze iz Excela odobrene ponude (isti uvoz kao Gantt).
+        Kategorija (grupa sa liste) se dodele ovde po stavci.
     </p>
 
     @if($rows->isNotEmpty())
@@ -80,16 +83,16 @@
                 <input type="hidden" name="return_url" value="{{ $returnUrl }}">
             @endif
             <div class="table-responsive">
-                <table class="table table-sm table-bordered align-middle" style="font-size: 0.85rem;">
+                <table class="table table-sm table-bordered align-middle mb-2" style="font-size: 0.85rem;">
                     <thead class="table-light">
                         <tr>
-                            <th>Šifra</th>
-                            <th>Opis</th>
+                            <th style="min-width:90px;">Šifra</th>
+                            <th style="min-width:220px;">Opis</th>
                             <th>Jed.</th>
-                            <th class="text-end">Kol.</th>
-                            <th>Vrsta</th>
-                            <th>Pozicija</th>
-                            <th>Podpozicija</th>
+                            <th class="text-end" style="min-width:90px;">Ugovoreno</th>
+                            <th style="min-width:160px;">Vrsta</th>
+                            <th style="min-width:160px;">Pozicija</th>
+                            <th style="min-width:140px;">Podpozicija</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -97,12 +100,27 @@
                             @php
                                 $rid = (int) $row->id;
                                 $gId = (int) ($row->grupa_radova_id ?: $lista->grupa_radova_id);
+                                $opis = trim((string) ($row->opis_aktivnosti ?? ''));
+                                $napomena = trim((string) ($row->napomene ?? ''));
+                                $kolicina = $row->kolicina;
                             @endphp
                             <tr>
                                 <td>{{ $row->sifra ?: $row->pozicija_predmera ?: '—' }}</td>
-                                <td style="max-width:280px;">{{ $row->opis_aktivnosti ?: '—' }}</td>
+                                <td style="max-width:280px;">
+                                    {{ $opis !== '' ? $opis : '—' }}
+                                    @if($napomena !== '')
+                                        <div class="small text-muted">{{ $napomena }}</div>
+                                    @endif
+                                    <span class="badge bg-light text-dark">odobrena_ponuda</span>
+                                </td>
                                 <td>{{ $row->jedinica_mere ?: '—' }}</td>
-                                <td class="text-end">{{ $row->kolicina !== null ? $row->kolicina : '—' }}</td>
+                                <td class="text-end">
+                                    @if($kolicina === null || $kolicina === '')
+                                        —
+                                    @else
+                                        {{ number_format((float) $kolicina, 3, ',', '.') }}
+                                    @endif
+                                </td>
                                 <td>
                                     <input type="hidden" name="rows[{{ $rid }}][grupa_radova_id]" value="{{ $gId }}">
                                     <select name="rows[{{ $rid }}][vrsta_radova_id]" class="form-select form-select-sm js-kat-vrsta">
