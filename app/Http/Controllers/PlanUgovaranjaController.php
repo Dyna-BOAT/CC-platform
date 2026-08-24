@@ -2327,8 +2327,8 @@ class PlanUgovaranjaController extends Controller
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
         $ganttSituacijeByUgovorId = $this->buildGanttSituacijeByUgovorId($project);
-        $ganttGkSitColsByUgovorId = $this->sitColsFromSituacijeMap($ganttSituacijeByUgovorId);
         $ganttGkKolicinaByUgovorId = $this->buildGanttGkKolicinaByUgovorId($project);
+        $ganttGkMeseci = $this->buildGanttGkMeseci($minDate, $maxDate);
         $ganttOdobrenaPonudaByUgovorId = $this->buildGanttOdobrenaPonudaByUgovorId($project);
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
@@ -2395,8 +2395,8 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaNeugovorenePct',
             'ganttSaldoByUgovorId',
             'ganttSituacijeByUgovorId',
-            'ganttGkSitColsByUgovorId',
             'ganttGkKolicinaByUgovorId',
+            'ganttGkMeseci',
             'ganttOdobrenaPonudaByUgovorId',
             'ganttFinanceChart',
             'ganttInvestitorNaplata'
@@ -2485,25 +2485,22 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Unos realizovane količine za jednu stavku predmera u jednoj ulaznoj situaciji.
+     * Unos realizovane količine za jednu stavku predmera iz odobrene ponude, po mesecu.
+     * Nije vezano za ulazne situacije / PSIT.
      */
     public function storeGkKolicinaRealizacija(Request $request, Project $project, UgovorGkKolicina $kolicina)
     {
         abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
         abort_unless((int) $kolicina->project_id === (int) $project->id, 404);
         abort_unless(Schema::hasTable('ugovor_gk_kolicina_realizacijas'), 422, 'Tabela realizacije nije dostupna.');
+        abort_unless(Schema::hasColumn('ugovor_gk_kolicina_realizacijas', 'mesec'), 422, 'Migracija za mesec nije pokrenuta.');
 
         $data = $request->validate([
-            'situacija_ulazna_id' => 'required|integer|exists:situacija_ulazna,id',
+            'mesec' => ['required', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
             'kolicina' => 'nullable',
         ]);
 
-        $sit = SituacijaUlazna::query()
-            ->whereKey((int) $data['situacija_ulazna_id'])
-            ->where('project_id', $project->id)
-            ->where('ugovor_podizvodjac_id', $kolicina->ugovor_podizvodjac_id)
-            ->firstOrFail();
-
+        $mesec = $data['mesec'];
         $raw = $data['kolicina'] ?? null;
         $qty = is_string($raw) || is_numeric($raw)
             ? self::parseLocalizedDecimal($raw)
@@ -2512,13 +2509,13 @@ class PlanUgovaranjaController extends Controller
         if ($qty === null) {
             UgovorGkKolicinaRealizacija::query()
                 ->where('ugovor_gk_kolicina_id', $kolicina->id)
-                ->where('situacija_ulazna_id', $sit->id)
+                ->where('mesec', $mesec)
                 ->delete();
         } else {
             UgovorGkKolicinaRealizacija::query()->updateOrCreate(
                 [
                     'ugovor_gk_kolicina_id' => $kolicina->id,
-                    'situacija_ulazna_id' => $sit->id,
+                    'mesec' => $mesec,
                 ],
                 ['kolicina' => $qty]
             );
@@ -2688,9 +2685,8 @@ class PlanUgovaranjaController extends Controller
             'method' => $extracted['method'] ?? null,
             'source' => $extracted['source'] ?? null,
             'ponuda' => $extracted['ponuda'] ?? null,
-            'message' => 'Uvezeno '.count($saved).' stavki predmera iz Excela odobrene ponude.'.$katMsg.' Unesi realizovane količine po situacijama.',
+            'message' => 'Uvezeno '.count($saved).' stavki predmera iz Excela odobrene ponude.'.$katMsg.' Unesi realizovane količine po mesecu (nije vezano za situacije).',
             'rows' => $this->serializeGkKolicinaRows($all),
-            'sit_cols' => $this->buildGanttGkSitColsByUgovorId($project)[(int) $ugovor->id] ?? [],
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
@@ -3610,45 +3606,42 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Kolone situacija (bez iznosa) za predmer matricu.
+     * Meseci za unos realizacije predmera (nije vezano za situacije).
      *
-     * @param  array<int, array<string, mixed>>  $map
-     * @return array<int, list<array<string, mixed>>>
+     * @return list<array{value: string, label: string}>
      */
-    private function sitColsFromSituacijeMap(array $map): array
+    private function buildGanttGkMeseci(?Carbon $minDate, ?Carbon $maxDate): array
     {
+        $start = $minDate
+            ? Carbon::parse($minDate)->copy()->startOfMonth()
+            : now()->copy()->startOfMonth()->subMonths(2);
+        $end = $maxDate
+            ? Carbon::parse($maxDate)->copy()->startOfMonth()
+            : now()->copy()->startOfMonth()->addMonths(2);
+        if ($start->gt($end)) {
+            [$start, $end] = [$end->copy(), $start->copy()];
+        }
+        if ($start->diffInMonths($end) > 36) {
+            $end = $start->copy()->addMonths(36);
+        }
+
+        $names = [
+            1 => 'januar', 2 => 'februar', 3 => 'mart', 4 => 'april',
+            5 => 'maj', 6 => 'jun', 7 => 'jul', 8 => 'avgust',
+            9 => 'septembar', 10 => 'oktobar', 11 => 'novembar', 12 => 'decembar',
+        ];
         $out = [];
-        foreach ($map as $uid => $pack) {
-            $stavke = array_reverse(array_values($pack['stavke'] ?? []));
-            $cols = [];
-            foreach ($stavke as $s) {
-                $tip = trim((string) ($s['tip'] ?? ''));
-                $naziv = trim((string) ($s['naziv'] ?? ''));
-                $datum = trim((string) ($s['datum'] ?? ''));
-                $title = trim(implode(' · ', array_filter([$tip, $naziv], fn ($p) => $p !== '')));
-                if ($title === '') {
-                    $title = 'Sit. #'.($s['id'] ?? '');
-                }
-                $cols[] = [
-                    'id' => (int) ($s['id'] ?? 0),
-                    'tip' => $tip,
-                    'naziv' => $naziv,
-                    'datum' => $datum !== '' ? $datum : null,
-                    'label' => $title,
-                ];
-            }
-            $out[(int) $uid] = $cols;
+        $cursor = $start->copy();
+        while ($cursor->lte($end)) {
+            $n = (int) $cursor->format('n');
+            $out[] = [
+                'value' => $cursor->format('Y-m'),
+                'label' => ($names[$n] ?? $cursor->format('m')).' '.$cursor->format('Y').'.',
+            ];
+            $cursor->addMonth();
         }
 
         return $out;
-    }
-
-    /**
-     * @return array<int, list<array<string, mixed>>>
-     */
-    private function buildGanttGkSitColsByUgovorId(Project $project): array
-    {
-        return $this->sitColsFromSituacijeMap($this->buildGanttSituacijeByUgovorId($project));
     }
 
     /**
@@ -3665,8 +3658,11 @@ class PlanUgovaranjaController extends Controller
                 ->get();
             foreach ($reals as $real) {
                 $gid = (int) $real->ugovor_gk_kolicina_id;
-                $sid = (int) $real->situacija_ulazna_id;
-                $realByGk[$gid][$sid] = (float) $real->kolicina;
+                $ym = trim((string) ($real->mesec ?? ''));
+                if ($ym === '' || ! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym)) {
+                    continue;
+                }
+                $realByGk[$gid][$ym] = (float) $real->kolicina;
             }
         }
 

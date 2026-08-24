@@ -54,7 +54,7 @@
             window.__ganttOdobrenaPonudaByUgovorId = @json($canOpenPartnerModal ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
             window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project));
             window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
-            window.__ganttGkSitColsByUgovorId = @json($canOpenPartnerModal ? ($ganttGkSitColsByUgovorId ?? []) : []);
+            window.__ganttGkMeseci = @json($canOpenPartnerModal ? ($ganttGkMeseci ?? []) : []);
         </script>
 
         @if(! $hasPlanTimeline)
@@ -502,14 +502,14 @@
                                     </div>
                                     @endif
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                        <h6 class="mb-0">Predmer / količine po situacijama</h6>
+                                        <h6 class="mb-0">Predmer iz odobrene ponude</h6>
                                         @if($canEnterGk)
                                         <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn">
                                             Uvezi iz odobrene ponude
                                         </button>
                                         @endif
                                     </div>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel). Klik na red pozicije otvara unos realizovanih količina po situacijama.</p>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi Excel odobrene ponude. Klik na red otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).</p>
                                     <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
                                     <input type="hidden" id="ganttGkUgovorId" value="">
@@ -532,7 +532,7 @@
                                             </tbody>
                                         </table>
                                     </div>
-                                    <p class="small text-muted mb-0" id="ganttGkRowHint" style="display:none;">Klikni red pozicije da uneseš realizovane količine po situacijama.</p>
+                                    <p class="small text-muted mb-0" id="ganttGkRowHint" style="display:none;">Klikni red pozicije da uneseš realizovane količine po mesecu. Situacije i PSIT su odvojeni, iznad.</p>
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -550,20 +550,29 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="mb-3" id="ganttGkRealMeta"></div>
+                                    <p class="small text-muted mb-2">Količine sa odobrene ponude, po mesecu. Nije vezano za situacije ni PSIT isplate.</p>
                                     <div class="table-responsive">
                                         <table class="table table-sm table-bordered align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
-                                                    <th>Situacija</th>
-                                                    <th>Datum</th>
+                                                    <th>Mesec</th>
                                                     <th class="text-end" style="width: 9rem;">Realizovana količina</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="ganttGkRealBody">
-                                                <tr><td colspan="3" class="text-muted">—</td></tr>
+                                                <tr><td colspan="2" class="text-muted">—</td></tr>
                                             </tbody>
                                         </table>
                                     </div>
+                                    @if($canEnterGk)
+                                    <div class="d-flex flex-wrap align-items-end gap-2 mt-3">
+                                        <div>
+                                            <label class="form-label small mb-0" for="ganttGkAddMesec">Dodaj mesec</label>
+                                            <input type="month" class="form-control form-control-sm" id="ganttGkAddMesec" value="{{ now()->format('Y-m') }}">
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="ganttGkAddMesecBtn">Dodaj</button>
+                                    </div>
+                                    @endif
                                     <p class="small text-muted mt-2 mb-0" id="ganttGkRealHint">Čuva se čim izađeš iz polja ili pritisneš Enter.</p>
                                 </div>
                                 <div class="modal-footer">
@@ -2238,7 +2247,7 @@
         (function initGanttUgovorSituacijeModal() {
             const sitMap = window.__ganttSituacijeByUgovorId || {};
             const gkMap = window.__ganttGkKolicinaByUgovorId || {};
-            const sitColsMap = window.__ganttGkSitColsByUgovorId || {};
+            const monthCols = Array.isArray(window.__ganttGkMeseci) ? window.__ganttGkMeseci : [];
             const isplRowsAll = Array.isArray(window.__ganttIsplDetailRows) ? window.__ganttIsplDetailRows : [];
             const destroyBase = String(window.__ganttGkDestroyBase || '').replace(/\/$/, '');
             const canEnterGk = !!window.__ganttCanEnterGk;
@@ -2372,9 +2381,40 @@
                 }
             }
 
-            function sitColsFor(ugovorId) {
-                if (!ugovorId) return [];
-                return sitColsMap[ugovorId] || sitColsMap[String(ugovorId)] || [];
+            function monthLabel(ym) {
+                const names = {
+                    '01': 'januar', '02': 'februar', '03': 'mart', '04': 'april',
+                    '05': 'maj', '06': 'jun', '07': 'jul', '08': 'avgust',
+                    '09': 'septembar', '10': 'oktobar', '11': 'novembar', '12': 'decembar'
+                };
+                const parts = String(ym || '').split('-');
+                if (parts.length !== 2) return String(ym || '—');
+                return (names[parts[1]] || parts[1]) + ' ' + parts[0] + '.';
+            }
+
+            function monthsForRow(row) {
+                const seen = {};
+                const list = [];
+                monthCols.forEach(function (m) {
+                    const v = m && m.value ? String(m.value) : '';
+                    if (!v || seen[v]) return;
+                    seen[v] = true;
+                    list.push({ value: v, label: m.label || monthLabel(v) });
+                });
+                Object.keys((row && row.realizacije) || {}).forEach(function (ym) {
+                    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) || seen[ym]) return;
+                    seen[ym] = true;
+                    list.push({ value: ym, label: monthLabel(ym) });
+                });
+                list.sort(function (a, b) { return String(a.value).localeCompare(String(b.value)); });
+                return list;
+            }
+
+            function realQty(row, mesec) {
+                const map = row && row.realizacije ? row.realizacije : {};
+                const v = map[mesec] ?? map[String(mesec)];
+                if (v === null || v === undefined || v === '') return '';
+                return v;
             }
 
             function ponudaFor(ugovorId) {
@@ -2460,13 +2500,6 @@
                 return '<span class="text-muted small">sa liste kad se učitaju Excel pozicije</span>';
             }
 
-            function realQty(row, sitId) {
-                const map = row && row.realizacije ? row.realizacije : {};
-                const v = map[sitId] ?? map[String(sitId)];
-                if (v === null || v === undefined || v === '') return '';
-                return v;
-            }
-
             function gkRowsFor(ugovorId) {
                 if (!ugovorId) return [];
                 return gkMap[ugovorId] || gkMap[String(ugovorId)] || [];
@@ -2512,7 +2545,7 @@
                 }
 
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Još nema predmera — uvezi iz odobrene ponude. Klik na red zatim otvara unos realizovanih količina po situacijama.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Još nema predmera — uvezi iz odobrene ponude. Klik na red zatim otvara unos realizovanih količina po mesecu.</td></tr>';
                     return;
                 }
 
@@ -2566,26 +2599,25 @@
                 if (!tbody || !row) return;
                 currentGkRowId = String(row.id);
                 renderGkRealMeta(row);
-                const cols = sitColsFor(currentGkUgovorId);
+                const cols = monthsForRow(row);
                 if (hint) {
                     hint.textContent = canEnterGk
-                        ? 'Čuva se čim izađeš iz polja ili pritisneš Enter.'
-                        : 'Pregled realizovanih količina po situacijama.';
+                        ? 'Čuva se čim izađeš iz polja ili pritisneš Enter. Nije vezano za situacije / PSIT.'
+                        : 'Pregled realizovanih količina po mesecu.';
                 }
                 if (!cols.length) {
-                    tbody.innerHTML = '<tr><td colspan="3" class="text-muted">Nema ulaznih situacija za ovog kooperanta. Kad se evidentira situacija, ovde unosiš realizovanu količinu.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="2" class="text-muted">Nema meseci za unos — dodaj mesec ispod.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = cols.map(function (c) {
-                    const q = realQty(row, c.id);
+                    const q = realQty(row, c.value);
                     const qtyCell = canEnterGk
                         ? ('<input type="text" inputmode="decimal" class="form-control form-control-sm text-end js-gk-sit-qty"'
-                            + ' data-gk-id="' + esc(row.id) + '" data-sit-id="' + esc(c.id) + '"'
+                            + ' data-gk-id="' + esc(row.id) + '" data-mesec="' + esc(c.value) + '"'
                             + ' value="' + esc(q === '' ? '' : q) + '" placeholder="—">')
                         : esc(q === '' ? '—' : fmtQty(q));
                     return '<tr>'
-                        + '<td>' + esc(c.label || c.tip || ('Sit. #' + c.id)) + '</td>'
-                        + '<td>' + esc(c.datum || '—') + '</td>'
+                        + '<td>' + esc(c.label || monthLabel(c.value)) + '</td>'
                         + '<td class="text-end p-1">' + qtyCell + '</td>'
                         + '</tr>';
                 }).join('');
@@ -2602,11 +2634,11 @@
 
             async function saveGkSitQty(input) {
                 const gkId = input.getAttribute('data-gk-id');
-                const sitId = input.getAttribute('data-sit-id');
-                if (!destroyBase || !gkId || !sitId) return;
+                const mesec = input.getAttribute('data-mesec');
+                if (!destroyBase || !gkId || !mesec) return;
                 const fd = new FormData();
                 fd.append('_method', 'PUT');
-                fd.append('situacija_ulazna_id', sitId);
+                fd.append('mesec', mesec);
                 fd.append('kolicina', String(input.value || '').trim());
                 input.classList.remove('is-invalid', 'is-valid');
                 try {
@@ -2744,6 +2776,18 @@
                 document.body.classList.add('modal-open');
             });
 
+            document.getElementById('ganttGkAddMesecBtn')?.addEventListener('click', function () {
+                const input = document.getElementById('ganttGkAddMesec');
+                const ym = String(input && input.value ? input.value : '').trim();
+                if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return;
+                const exists = monthCols.some(function (m) { return String(m.value) === ym; });
+                if (!exists) {
+                    monthCols.push({ value: ym, label: monthLabel(ym) });
+                }
+                const row = findGkRow(currentGkRowId);
+                if (row) renderGkRealizacija(row);
+            });
+
             document.getElementById('ganttGkImportOdobrenaBtn')?.addEventListener('click', async function () {
                 const btn = this;
                 const ugovorId = document.getElementById('ganttGkUgovorId')?.value;
@@ -2794,10 +2838,6 @@
                     window.__ganttGkKolicinaByUgovorId[String(ugovorId)] = rows;
                     gkMap[ugovorId] = rows;
                     gkMap[String(ugovorId)] = rows;
-                    if (Array.isArray(data.sit_cols)) {
-                        sitColsMap[ugovorId] = data.sit_cols;
-                        sitColsMap[String(ugovorId)] = data.sit_cols;
-                    }
                     renderGk(ugovorId);
                     if (statusEl) {
                         statusEl.textContent = data.message || ('Uvezeno ' + (data.imported || rows.length) + ' stavki.');

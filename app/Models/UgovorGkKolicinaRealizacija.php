@@ -11,7 +11,7 @@ class UgovorGkKolicinaRealizacija extends Model
 
     protected $fillable = [
         'ugovor_gk_kolicina_id',
-        'situacija_ulazna_id',
+        'mesec',
         'kolicina',
     ];
 
@@ -22,10 +22,5 @@ class UgovorGkKolicinaRealizacija extends Model
     public function gkKolicina(): BelongsTo
     {
         return $this->belongsTo(UgovorGkKolicina::class, 'ugovor_gk_kolicina_id');
-    }
-
-    public function situacijaUlazna(): BelongsTo
-    {
-        return $this->belongsTo(SituacijaUlazna::class, 'situacija_ulazna_id');
     }
 }
