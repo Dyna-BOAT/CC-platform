@@ -8,6 +8,8 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Services\Meeting\ZapisnikDocxExporter;
 use App\Services\Whisper\WhisperApiClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -188,6 +190,8 @@ class MeetingZapisnikController extends Controller
             ->get(['id', 'name']);
 
         $whisperHealth = $this->whisper->enabled() ? $this->whisper->health() : ['status' => 'disabled'];
+        $this->refreshWhisperJob($zapisnik);
+        $whisperJobError = $this->whisperErrorOf($zapisnik);
         $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
         $grupeRadova = $this->grupeRadovaOptions();
         $canEdit = $this->canEdit($zapisnik);
@@ -202,7 +206,8 @@ class MeetingZapisnikController extends Controller
             'aiServiceBusy',
             'grupeRadova',
             'canEdit',
-            'recordMode'
+            'recordMode',
+            'whisperJobError'
         ));
     }
 
@@ -229,7 +234,20 @@ class MeetingZapisnikController extends Controller
 
         $file = $request->file('audio');
         $dir = 'meeting-zapisnici/'.$zapisnik->id;
-        $stored = $file->storeAs($dir, 'audio_'.Str::random(8).'.'.$file->getClientOriginalExtension(), 'local');
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if ($ext === '') {
+            $mime = (string) $file->getMimeType();
+            $ext = str_contains($mime, 'webm') ? 'webm'
+                : (str_contains($mime, 'ogg') ? 'ogg'
+                : (str_contains($mime, 'mp4') || str_contains($mime, 'm4a') ? 'm4a'
+                : (str_contains($mime, 'wav') ? 'wav'
+                : (str_contains($mime, 'mpeg') || str_contains($mime, 'mp3') ? 'mp3' : 'webm'))));
+        }
+        $originalName = $file->getClientOriginalName() ?: ('snimak.'.$ext);
+        if (! str_contains($originalName, '.')) {
+            $originalName .= '.'.$ext;
+        }
+        $stored = $file->storeAs($dir, 'audio_'.Str::random(8).'.'.$ext, 'local');
         $absolute = Storage::disk('local')->path($stored);
 
         if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
@@ -238,24 +256,27 @@ class MeetingZapisnikController extends Controller
 
         $zapisnik->update([
             'audio_path' => $stored,
-            'audio_original_name' => $file->getClientOriginalName(),
+            'audio_original_name' => $originalName,
             'whisper_job_id' => null,
             'whisper_status' => 'uploading',
             'transcript_raw' => null,
             'status' => 'transcribing',
         ]);
+        $this->setWhisperError($zapisnik, null);
 
         try {
-            $job = $this->whisper->submit($absolute, $file->getClientOriginalName());
+            $job = $this->whisper->submit($absolute, $originalName);
             $zapisnik->update([
                 'whisper_job_id' => $job['job_id'],
                 'whisper_status' => $job['status'],
             ]);
+            $this->setWhisperError($zapisnik, null);
         } catch (\Throwable $e) {
             $zapisnik->update([
                 'whisper_status' => 'error',
                 'status' => 'draft',
             ]);
+            $this->setWhisperError($zapisnik, $e->getMessage());
 
             return back()->with('error', $e->getMessage());
         }
@@ -281,6 +302,7 @@ class MeetingZapisnikController extends Controller
         if (! $zapisnik->whisper_job_id) {
             return response()->json([
                 'status' => $zapisnik->whisper_status ?: 'none',
+                'error' => $this->whisperErrorOf($zapisnik),
                 'transcript' => $zapisnik->transcript_raw ?: $zapisnik->transcript,
             ]);
         }
@@ -288,34 +310,25 @@ class MeetingZapisnikController extends Controller
         try {
             $job = $this->whisper->job($zapisnik->whisper_job_id);
         } catch (\Throwable $e) {
-            return response()->json(['status' => 'error', 'error' => $e->getMessage()], 502);
+            Log::warning('Whisper poll failed', [
+                'zapisnik_id' => $zapisnik->id,
+                'job_id' => $zapisnik->whisper_job_id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'poll_error',
+                'error' => $e->getMessage(),
+                'transcript' => $zapisnik->transcript_raw ?: $zapisnik->transcript,
+            ]);
         }
 
-        $status = (string) ($job['status'] ?? 'unknown');
-        $zapisnik->whisper_status = $status;
-
-        if ($status === 'done') {
-            $text = (string) data_get($job, 'result.text', '');
-            if ($text !== '') {
-                $zapisnik->transcript_raw = $text;
-                if (! in_array((string) $zapisnik->status, ['ready'], true)
-                    || trim((string) $zapisnik->transcript) === '') {
-                    $zapisnik->transcript = $text;
-                }
-                if ((string) $zapisnik->status !== 'ready') {
-                    $zapisnik->status = 'transcribed';
-                }
-            }
-        } elseif ($status === 'error') {
-            $zapisnik->status = 'draft';
-        }
-
-        $zapisnik->save();
+        $this->applyWhisperJob($zapisnik, $job);
 
         return response()->json([
-            'status' => $status,
+            'status' => (string) ($job['status'] ?? $zapisnik->whisper_status),
             'queue_position' => $job['queue_position'] ?? null,
-            'error' => $job['error'] ?? null,
+            'error' => $job['error'] ?? $this->whisperErrorOf($zapisnik),
             'transcript' => $zapisnik->transcript_raw ?: $zapisnik->transcript,
             'duration_sec' => $job['duration_sec'] ?? data_get($job, 'result.duration'),
         ]);
@@ -604,5 +617,84 @@ class MeetingZapisnikController extends Controller
             ->orderBy('sifra')
             ->orderBy('naziv')
             ->get(['id', 'sifra', 'naziv']);
+    }
+
+    private function hasWhisperErrorColumn(): bool
+    {
+        return Schema::hasColumn('meeting_zapisnici', 'whisper_error');
+    }
+
+    private function whisperErrorOf(MeetingZapisnik $zapisnik): ?string
+    {
+        if (! $this->hasWhisperErrorColumn()) {
+            return null;
+        }
+        $err = trim((string) ($zapisnik->whisper_error ?? ''));
+
+        return $err !== '' ? $err : null;
+    }
+
+    private function setWhisperError(MeetingZapisnik $zapisnik, ?string $error): void
+    {
+        if (! $this->hasWhisperErrorColumn()) {
+            return;
+        }
+        $zapisnik->whisper_error = $error !== null && $error !== ''
+            ? mb_substr($error, 0, 2000)
+            : null;
+        $zapisnik->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $job
+     */
+    private function applyWhisperJob(MeetingZapisnik $zapisnik, array $job): void
+    {
+        $status = (string) ($job['status'] ?? 'unknown');
+        $zapisnik->whisper_status = $status;
+
+        if ($status === 'done') {
+            $text = (string) data_get($job, 'result.text', '');
+            if ($text !== '') {
+                $zapisnik->transcript_raw = $text;
+                if (! in_array((string) $zapisnik->status, ['ready'], true)
+                    || trim((string) $zapisnik->transcript) === '') {
+                    $zapisnik->transcript = $text;
+                }
+                if ((string) $zapisnik->status !== 'ready') {
+                    $zapisnik->status = 'transcribed';
+                }
+            }
+            if ($this->hasWhisperErrorColumn()) {
+                $zapisnik->whisper_error = null;
+            }
+        } elseif ($status === 'error') {
+            $zapisnik->status = 'draft';
+            if ($this->hasWhisperErrorColumn()) {
+                $err = (string) ($job['error'] ?? $job['detail'] ?? $job['message'] ?? '');
+                $zapisnik->whisper_error = $err !== '' ? mb_substr($err, 0, 2000) : $zapisnik->whisper_error;
+            }
+        }
+
+        $zapisnik->save();
+    }
+
+    private function refreshWhisperJob(MeetingZapisnik $zapisnik): void
+    {
+        if (! $this->whisper->enabled() || ! $zapisnik->whisper_job_id) {
+            return;
+        }
+        if (! in_array((string) $zapisnik->whisper_status, ['error'], true)) {
+            return;
+        }
+
+        try {
+            $job = $this->whisper->job($zapisnik->whisper_job_id);
+            $this->applyWhisperJob($zapisnik, $job);
+        } catch (\Throwable $e) {
+            if ((string) $zapisnik->whisper_status === 'error' && ! $this->whisperErrorOf($zapisnik)) {
+                $this->setWhisperError($zapisnik, $e->getMessage());
+            }
+        }
     }
 }

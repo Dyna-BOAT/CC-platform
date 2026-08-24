@@ -151,6 +151,7 @@ class MeetingZapisnik extends Model
         'distribution_list',
         'whisper_job_id',
         'whisper_status',
+        'whisper_error',
         'ai_status',
         'ai_error',
         'audio_path',

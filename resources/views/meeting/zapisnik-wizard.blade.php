@@ -80,7 +80,16 @@
             <span class="badge bg-warning text-dark">AI obrada zauzeta</span>
         @endif
         @if(!empty($zapisnik->whisper_status))
-            <span class="badge bg-info text-dark" id="whisper-badge">Whisper job: {{ $zapisnik->whisper_status }}</span>
+            @php
+                $whJob = (string) $zapisnik->whisper_status;
+                $whJobClass = match ($whJob) {
+                    'done' => 'bg-success',
+                    'error', 'cancelled' => 'bg-danger',
+                    'queued', 'processing', 'uploading' => 'bg-warning text-dark',
+                    default => 'bg-info text-dark',
+                };
+            @endphp
+            <span class="badge {{ $whJobClass }}" id="whisper-badge">Whisper job: {{ $whJob }}</span>
         @endif
         <a href="{{ $panelUrl }}/panel" class="btn btn-sm btn-dark" target="_blank" rel="noopener">
             Otvori Whisper panel
@@ -130,6 +139,20 @@
                 <li>Provera sa servera:
                     <code>docker exec php-fpm curl -sS --max-time 5 http://172.19.0.1:8000/health</code></li>
             </ol>
+        </div>
+    @endif
+
+    @if((string) $zapisnik->whisper_status === 'error')
+        <div class="alert alert-danger" id="whisper-job-error">
+            <strong>Whisper job nije uspeo.</strong>
+            Servis je online, ali ovaj snimak nije transkrikovan.
+            @if(!empty($whisperJobError))
+                <div class="small mt-2 font-monospace">{{ $whisperJobError }}</div>
+            @endif
+            <div class="small mt-2">
+                Pošalji isti ili drugi audio fajl ponovo (dugme ispod).
+                Česti uzroci: Whisper je restartovan usred posla, webm snimak bez ffmpeg na PC-u, prazan/oštećen fajl, ili nestanak job-a.
+            </div>
         </div>
     @endif
 
@@ -842,7 +865,15 @@
             try {
                 const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
-                if (badge) badge.textContent = 'Whisper job: ' + (data.status || '?');
+                if (badge && data.status && data.status !== 'poll_error') {
+                    badge.textContent = 'Whisper job: ' + data.status;
+                    badge.className = 'badge ' + (
+                        data.status === 'done' ? 'bg-success'
+                        : (data.status === 'error' || data.status === 'cancelled') ? 'bg-danger'
+                        : (data.status === 'queued' || data.status === 'processing' || data.status === 'uploading') ? 'bg-warning text-dark'
+                        : 'bg-info text-dark'
+                    );
+                }
                 if (data.transcript) {
                     if (live) live.value = data.transcript;
                     if (edit && !edit.dataset.dirty) edit.value = data.transcript;
@@ -857,13 +888,19 @@
                         msg.textContent = 'Whisper obrađuje tvoj snimak…';
                     } else if (data.status === 'done') {
                         msg.textContent = 'Transkript spreman — idi na korak 2 (AI obrada).';
+                    } else if (data.status === 'poll_error') {
+                        msg.textContent = 'Privremena greška provere statusa (tunel/Whisper). Ponavljam… '
+                            + (data.error ? String(data.error).slice(0, 120) : '');
                     } else if (data.status === 'error') {
-                        msg.textContent = data.error || 'Greška Whisper. Ako je servis bio zauzet, pokušaj kasnije.';
+                        msg.textContent = data.error || 'Greška Whisper. Pošalji snimak ponovo.';
                     }
                 }
                 if (data.status === 'done') {
                     clearInterval(timer);
                     setTimeout(function () { window.location.reload(); }, 800);
+                    return;
+                }
+                if (data.status === 'poll_error') {
                     return;
                 }
                 if (['error', 'cancelled'].includes(data.status)) {
