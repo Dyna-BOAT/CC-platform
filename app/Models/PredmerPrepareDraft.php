@@ -19,6 +19,8 @@ class PredmerPrepareDraft extends Model
         'dinamika_verzija_br',
         'confirmed_at',
         'confirmed_by',
+        'lista_ponuda_id',
+        'ponuda_dokument_id',
         'payload',
     ];
 

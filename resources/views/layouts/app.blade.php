@@ -45,10 +45,13 @@
         <main class="flex-fill">
             <!-- <div class="container py-4"> -->
             <div>
-                @if (session('success') || session('error') || session('warning') || (isset($errors) && $errors->any()))
+                @if (session('success') || session('info') || session('error') || session('warning') || (isset($errors) && $errors->any()))
                     <div class="container py-3">
                         @if (session('success'))
                             <div class="alert alert-success mb-2">{{ session('success') }}</div>
+                        @endif
+                        @if (session('info'))
+                            <div class="alert alert-info mb-2">{{ session('info') }}</div>
                         @endif
                         @if (session('warning'))
                             <div class="alert alert-warning mb-2">{{ session('warning') }}</div>

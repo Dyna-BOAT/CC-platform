@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PlanPodugovaranjaController;
+use App\Http\Controllers\OdobrenaPonudaPredmerKatController;
 use App\Http\Controllers\Admin\KategorijeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -534,6 +535,9 @@ Route::middleware('auth')->group(function () {
     Route::post('projects/{project}/azuriranje-odobrene-ponude/delete-empty-plan', [PlanPodugovaranjaController::class, 'deleteEmptyGroupedPlan'])->name('plan.odobrena-ponuda.delete-empty-plan');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/update-links', [PlanPodugovaranjaController::class, 'updateOdobrenaPonudaLinks'])->name('plan.odobrena-ponuda.update-links');
+    Route::get('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije', [OdobrenaPonudaPredmerKatController::class, 'show'])->name('plan.odobrena-ponuda.predmer-kategorije');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije/reload', [OdobrenaPonudaPredmerKatController::class, 'reload'])->name('plan.odobrena-ponuda.predmer-kategorije.reload');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije', [OdobrenaPonudaPredmerKatController::class, 'save'])->name('plan.odobrena-ponuda.predmer-kategorije.save');
 
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');

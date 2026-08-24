@@ -11,9 +11,28 @@
         </div>
     </div>
     <p class="text-muted small mb-3">
-        U padajućoj listi su: (1) sve ponude iz <strong>analize / liste ponuda</strong> koje imaju <strong>dodat dokument</strong> (saglasnost nije obavezna), i (2) dokumenti sa <strong>plana podugovaranja</strong> ili plana ugovaranja (Drive ili lokalni upload), ako nisu već isti fajl kao u analizi.
-        Izaberite ponudu i <strong>stavku plana</strong> na koju je želite da vežete — možete prebaciti ponudu sa jedne stavke plana na drugu.
+        Ugovaranje: izaberite <strong>odobrenu ponudu</strong> i <strong>stavku plana</strong> na koju je želite da vežete.
+        Saglasnost na analizi nije obavezna da bi se dokument video ovde.
     </p>
+    @if(($odobrenePonudeSaSaglasnoscu ?? collect())->filter(fn ($d) => $d->approved && $d->ponuda)->isNotEmpty())
+        <div class="card border-secondary mb-3">
+            <div class="card-body py-3">
+                <h6 class="card-title mb-1">Priprema za izvođenje</h6>
+                <p class="small text-muted mb-2 mb-md-1">
+                    Odvojeno od odobrenja: Excel pozicije odobrene ponude vežu se na kategorije (grupa → vrsta → pozicija), pa kasnije ulaze u građevinsku knjigu.
+                    Predmer iz tenderske dokumentacije (dinamika) je druga priprema — ovde je predmer iz <strong>ugovorene ponude podizvođača</strong>.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach($odobrenePonudeSaSaglasnoscu->filter(fn ($d) => $d->approved && $d->ponuda) as $doc)
+                        <a href="{{ route('plan.odobrena-ponuda.predmer-kategorije', [$project, $doc->ponuda]) }}" class="btn btn-sm btn-outline-primary">
+                            {{ $doc->ponuda->poslovniPartner?->naziv ?? $doc->filename }} — predmer → kategorije
+                        </a>
+                    @endforeach
+                    <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-sm btn-outline-secondary">Priprema predmera (dinamika)</a>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <div class="row">
         <div class="col-lg-5">

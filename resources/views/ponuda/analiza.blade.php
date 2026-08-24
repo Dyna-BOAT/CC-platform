@@ -38,30 +38,8 @@
             </form>
         </div>
     </div>
-    @if(!empty($predmerProject) && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
-    <div class="card border-primary mt-3 mb-3">
-        <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <h5 class="card-title mb-1">Priprema predmera</h5>
-                <p class="card-text text-muted small mb-0">
-                    Pregled, upload i predlog dinamike za projekat {{ $predmerProject->name }}
-                </p>
-            </div>
-            <a href="{{ route('dinamika.predmer-prepare', $predmerProject) }}" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-eye"></i> Otvori pripremu predmera
-            </a>
-        </div>
-    </div>
-    @endif
-
-    <!-- <div class="d-flex justify-content-end mb-2 mt-2">
-        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#dodajPonuduModal">
-            + Dodaj ponudu na listu
-        </button>
-    </div> -->
-
     @if($ponude->isEmpty())
-    <div class="alert alert-info">
+    <div class="alert alert-info mt-3">
         Nema ponuda za izabranu grupu radova.
     </div>
     @else

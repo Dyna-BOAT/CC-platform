@@ -511,7 +511,7 @@
                                         </button>
                                         @endif
                                     </div>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel) ili unesi stavku ručno. Kolone situacija se pune iz ulaznih situacija ovog kooperanta.</p>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel) ili unesi stavku ručno. Kategorija dolazi sa liste ponuda; Excel pozicije se vežu kad se učitaju na listi. Kolone situacija se pune iz ulaznih situacija ovog kooperanta.</p>
                                     <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
                                     <div class="table-responsive mb-3">
@@ -2469,17 +2469,17 @@
 
             function katCell(r) {
                 const label = String(r.kat_label || '').trim();
-                const linked = !!(r.grupa_radova_id || r.vrsta_radova_id || r.pozicija_radova_id || r.podpozicija_radova_id);
-                const score = r.kat_score != null ? Number(r.kat_score) : 0;
+                const deep = !!(r.pozicija_radova_id || r.podpozicija_radova_id);
+                const linked = !!(r.grupa_radova_id || r.vrsta_radova_id || deep);
+                const shown = label.length > 60 ? (label.slice(0, 57) + '…') : label;
+                if (deep && label) {
+                    return '<span class="badge bg-success" title="' + esc(label) + '">' + esc(shown) + '</span>';
+                }
                 if (linked && label) {
-                    return '<span class="badge bg-success" title="' + esc(label) + (score ? (' (' + score + ')') : '') + '">'
-                        + esc(label.length > 60 ? (label.slice(0, 57) + '…') : label) + '</span>';
+                    return '<span class="badge bg-info text-dark" title="Kategorija sa liste ponuda / stavke plana">'
+                        + esc(shown) + '</span>';
                 }
-                if (score >= 40 && label) {
-                    return '<span class="badge bg-warning text-dark" title="Proveri povezivanje">'
-                        + esc(label.length > 60 ? (label.slice(0, 57) + '…') : label) + '</span>';
-                }
-                return '<span class="text-muted small">nije povezano</span>';
+                return '<span class="text-muted small">sa liste kad se učitaju Excel pozicije</span>';
             }
 
             function realQty(row, sitId) {

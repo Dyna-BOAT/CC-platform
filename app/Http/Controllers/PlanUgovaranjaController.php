@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Exports\PlanUgovaranjaExport;
-use App\Models\ListaPonuda;
-use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\DinamikaIzvodjenjaHistory;
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use App\Models\ListaPonuda;
+use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
@@ -20,6 +24,7 @@ use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\OdobrenaPonudaExtractException;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
+use App\Services\Predmer\OdobrenaPonudaPredmerKatService;
 use App\Services\Predmer\PredmerKategorijaMatcher;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
@@ -2536,7 +2541,6 @@ class PlanUgovaranjaController extends Controller
         Request $request,
         Project $project,
         OdobrenaPonudaKolicinaExtractor $extractor,
-        PredmerKategorijaMatcher $katMatcher
     ) {
         abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
         abort_unless(Schema::hasTable('ugovor_gk_kolicinas'), 422, 'Tabela ugovor_gk_kolicinas nije dostupna.');
@@ -2588,15 +2592,8 @@ class PlanUgovaranjaController extends Controller
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
-        $preferGrupa = (int) ($plan?->grupa_radova_id ?? 0);
-        $rows = $katMatcher->enrich(array_map(function (array $row) use ($preferGrupa) {
-            $row['opis_aktivnosti'] = $row['opis'] ?? $row['opis_aktivnosti'] ?? '';
-            if ($preferGrupa > 0 && empty($row['grupa_radova_id'])) {
-                $row['grupa_radova_id'] = $preferGrupa;
-            }
-
-            return $row;
-        }, $rows));
+        $stamped = $this->stampGkKategorijeFromListaPonuda($project, $plan, $rows);
+        $rows = $stamped['rows'];
 
         $hasKat = Schema::hasColumn('ugovor_gk_kolicinas', 'grupa_radova_id');
         $linkedKat = 0;
@@ -2633,14 +2630,15 @@ class PlanUgovaranjaController extends Controller
                     $payload['mesec'] = null;
                 }
                 if ($hasKat) {
-                    $linked = ($row['kat_match_action'] ?? '') === 'link';
-                    $payload['grupa_radova_id'] = $linked ? ($row['grupa_radova_id'] ?? null) : null;
-                    $payload['vrsta_radova_id'] = $linked ? ($row['vrsta_radova_id'] ?? null) : null;
-                    $payload['pozicija_radova_id'] = $linked ? ($row['pozicija_radova_id'] ?? null) : null;
-                    $payload['podpozicija_radova_id'] = $linked ? ($row['podpozicija_radova_id'] ?? null) : null;
-                    $payload['kat_label'] = $row['kat_label'] ?? $row['kat_predlog'] ?? null;
+                    $hasIds = ! empty($row['grupa_radova_id']) || ! empty($row['vrsta_radova_id'])
+                        || ! empty($row['pozicija_radova_id']) || ! empty($row['podpozicija_radova_id']);
+                    $payload['grupa_radova_id'] = $row['grupa_radova_id'] ?? null;
+                    $payload['vrsta_radova_id'] = $row['vrsta_radova_id'] ?? null;
+                    $payload['pozicija_radova_id'] = $row['pozicija_radova_id'] ?? null;
+                    $payload['podpozicija_radova_id'] = $row['podpozicija_radova_id'] ?? null;
+                    $payload['kat_label'] = $row['kat_label'] ?? null;
                     $payload['kat_score'] = isset($row['kat_score']) ? (int) $row['kat_score'] : null;
-                    if ($linked) {
+                    if ($hasIds) {
                         $linkedKat++;
                     }
                 }
@@ -2675,9 +2673,13 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('id')
             ->get();
 
-        $katMsg = $hasKat
-            ? ' Povezano '.$linkedKat.' / '.count($saved).' stavki sa šifarnikom kategorija.'
-            : '';
+        $katMsg = '';
+        if ($hasKat) {
+            $katMsg = ' Kategorija sa odobrene liste / povezanih pozicija predmera'
+                .($stamped['from_dinamika'] > 0
+                    ? ' ('.$stamped['from_dinamika'].' po poziciji predmera).'
+                    : ' (Excel pozicije još nisu povezane sa kategorijama posle odobrenja).');
+        }
 
         return response()->json([
             'ok' => true,
@@ -2703,6 +2705,193 @@ class PlanUgovaranjaController extends Controller
         $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $value);
 
         return is_string($clean) ? $clean : '';
+    }
+
+    /**
+     * Kategorije predmera: prvo sa dinamike (ako su Excel pozicije već učitane),
+     * inače sa stavke plana / odobrene liste ponuda (grupa → vrsta → pozicija).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{rows: list<array<string, mixed>>, from_dinamika: int, from_lista: int}
+     */
+    private function stampGkKategorijeFromListaPonuda(Project $project, ?PlanUgovaranja $plan, array $rows): array
+    {
+        if ($plan) {
+            $plan->loadMissing([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'podpozicijaRadova',
+                'odobrenaListaPonuda.grupaRadova',
+                'odobrenaListaPonuda.vrstaRadova',
+                'odobrenaListaPonuda.pozicijaRadova',
+            ]);
+        }
+
+        $lista = $plan?->odobrenaListaPonuda;
+        $inherit = $this->inheritKatFromListaAndPlan($plan, $lista instanceof ListaPonuda ? $lista : null);
+        $fromDraft = $lista instanceof ListaPonuda
+            ? app(OdobrenaPonudaPredmerKatService::class)->kategorijeByPredmerKey($lista)
+            : [];
+        $dinByKey = $this->dinamikaKatByPredmerKey($project, $plan);
+
+        $fromPredmer = 0;
+        $fromDinamika = 0;
+        $fromLista = 0;
+        foreach ($rows as $i => $row) {
+            $key = $this->gkPredmerRowKey($row['sifra'] ?? null, $row['opis'] ?? null);
+            $draftKat = $fromDraft[$key] ?? null;
+            if ($draftKat && ($draftKat['pozicija_radova_id'] || $draftKat['vrsta_radova_id'] || $draftKat['grupa_radova_id'])) {
+                $rows[$i] = array_merge($row, $draftKat, [
+                    'kat_label' => $this->katLabelFromIds(
+                        $draftKat['grupa_radova_id'] ?? null,
+                        $draftKat['vrsta_radova_id'] ?? null,
+                        $draftKat['pozicija_radova_id'] ?? null,
+                        $draftKat['podpozicija_radova_id'] ?? null
+                    ),
+                    'kat_score' => 100,
+                ]);
+                $fromPredmer++;
+                continue;
+            }
+            $din = $dinByKey[$key] ?? null;
+            if ($din && ($din['grupa_radova_id'] || $din['vrsta_radova_id'] || $din['pozicija_radova_id'])) {
+                $rows[$i] = array_merge($row, $din, ['kat_score' => 100]);
+                $fromDinamika++;
+                continue;
+            }
+
+            $rows[$i] = array_merge($row, $inherit);
+            if ($inherit['grupa_radova_id'] || $inherit['vrsta_radova_id'] || $inherit['pozicija_radova_id']) {
+                $fromLista++;
+            }
+        }
+
+        return [
+            'rows' => $rows,
+            'from_dinamika' => $fromPredmer + $fromDinamika,
+            'from_lista' => $fromLista,
+        ];
+    }
+
+    /**
+     * @return array{
+     *   grupa_radova_id: ?int,
+     *   vrsta_radova_id: ?int,
+     *   pozicija_radova_id: ?int,
+     *   podpozicija_radova_id: ?int,
+     *   kat_label: ?string,
+     *   kat_score: ?int
+     * }
+     */
+    private function inheritKatFromListaAndPlan(?PlanUgovaranja $plan, ?ListaPonuda $lista): array
+    {
+        $g = $plan?->grupa_radova_id ?: $lista?->grupa_radova_id;
+        $v = $plan?->vrsta_radova_id;
+        $p = $plan?->pozicija_radova_id;
+        $pp = $plan?->podpozicija_radova_id;
+
+        if (! $v && $lista) {
+            $vrste = $lista->vrstaRadova ?? collect();
+            if ($vrste->count() === 1) {
+                $v = (int) $vrste->first()->id;
+            }
+        }
+        if (! $p && $lista) {
+            $poz = $lista->pozicijaRadova ?? collect();
+            if ($poz->count() === 1) {
+                $p = (int) $poz->first()->id;
+            }
+        }
+
+        $g = $g ? (int) $g : null;
+        $v = $v ? (int) $v : null;
+        $p = $p ? (int) $p : null;
+        $pp = $pp ? (int) $pp : null;
+
+        return [
+            'grupa_radova_id' => $g,
+            'vrsta_radova_id' => $v,
+            'pozicija_radova_id' => $p,
+            'podpozicija_radova_id' => $pp,
+            'kat_label' => $this->katLabelFromIds($g, $v, $p, $pp),
+            'kat_score' => ($g || $v || $p) ? 100 : null,
+        ];
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function dinamikaKatByPredmerKey(Project $project, ?PlanUgovaranja $plan): array
+    {
+        if (! $plan || ! Schema::hasTable('dinamika_izvodjenjas')) {
+            return [];
+        }
+
+        $query = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->where('plan_ugovaranja_id', $plan->id);
+        $latest = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->max('verzija_br');
+        if ($latest) {
+            $query->where('verzija_br', $latest);
+        }
+
+        $map = [];
+        foreach ($query->get() as $din) {
+            $sifra = trim((string) ($din->pozicija_predmera ?: $din->sifra ?: ''));
+            $key = $this->gkPredmerRowKey($sifra !== '' ? $sifra : null, $din->opis_radova);
+            $ids = [
+                'grupa_radova_id' => $din->grupa_radova_id ? (int) $din->grupa_radova_id : null,
+                'vrsta_radova_id' => $din->vrsta_radova_id ? (int) $din->vrsta_radova_id : null,
+                'pozicija_radova_id' => $din->pozicija_radova_id ? (int) $din->pozicija_radova_id : null,
+                'podpozicija_radova_id' => $din->podpozicija_radova_id ? (int) $din->podpozicija_radova_id : null,
+            ];
+            if (! ($ids['grupa_radova_id'] || $ids['vrsta_radova_id'] || $ids['pozicija_radova_id'])) {
+                continue;
+            }
+            $ids['kat_label'] = $this->katLabelFromIds(
+                $ids['grupa_radova_id'],
+                $ids['vrsta_radova_id'],
+                $ids['pozicija_radova_id'],
+                $ids['podpozicija_radova_id']
+            );
+            $map[$key] = $ids;
+        }
+
+        return $map;
+    }
+
+    private function katLabelFromIds(?int $grupaId, ?int $vrstaId, ?int $pozId, ?int $podId): ?string
+    {
+        $parts = [];
+        if ($grupaId) {
+            $g = GrupaRadova::query()->find($grupaId, ['sifra', 'naziv']);
+            if ($g) {
+                $parts[] = trim(($g->sifra ? $g->sifra.' ' : '').$g->naziv);
+            }
+        }
+        if ($vrstaId) {
+            $v = VrstaRadova::query()->find($vrstaId, ['sifra', 'naziv']);
+            if ($v) {
+                $parts[] = trim(($v->sifra ? $v->sifra.' ' : '').$v->naziv);
+            }
+        }
+        if ($pozId) {
+            $p = PozicijaRadova::query()->find($pozId, ['sifra', 'naziv']);
+            if ($p) {
+                $parts[] = trim(($p->sifra ? $p->sifra.' ' : '').$p->naziv);
+            }
+        }
+        if ($podId) {
+            $pp = PodpozicijaRadova::query()->find($podId, ['sifra', 'naziv']);
+            if ($pp) {
+                $parts[] = trim(($pp->sifra ? $pp->sifra.' ' : '').$pp->naziv);
+            }
+        }
+
+        return $parts !== [] ? implode(' › ', $parts) : null;
     }
 
     /**

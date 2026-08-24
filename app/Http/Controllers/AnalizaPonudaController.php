@@ -15,6 +15,7 @@ use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\UpitPonudaAccess;
+use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -77,6 +78,11 @@ class AnalizaPonudaController extends Controller
     private function ponudaActivity(): PonudaObradaActivityLogger
     {
         return app(PonudaObradaActivityLogger::class);
+    }
+
+    private function odobrenaNotifier(): OdobrenaPonudaApprovalNotifier
+    {
+        return app(OdobrenaPonudaApprovalNotifier::class);
     }
 
     private function logAnotacijaActivity(
@@ -327,6 +333,7 @@ class AnalizaPonudaController extends Controller
         $odobrenaSet = array_fill_keys($odobrenaIds, true);
         $hasOdobrioCol = Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id');
         $hasOdobrenoAtCol = Schema::hasColumn('ponuda_dokuments', 'odobreno_at');
+        $notifyResults = [];
 
         foreach ($documentsInGrupa as $doc) {
             if (! PonudaOdobravanjeAccess::canApproveDokument($user, $doc)) {
@@ -374,6 +381,9 @@ class AnalizaPonudaController extends Controller
                             'odobrio' => $approver?->name ?? $user?->name,
                         ]
                     );
+                }
+                if (! $wasApproved) {
+                    $notifyResults[] = $this->odobrenaNotifier()->notify($doc, $lista);
                 }
             } elseif ($wasApproved) {
                 $payload = ['approved' => false];
@@ -457,6 +467,11 @@ class AnalizaPonudaController extends Controller
                     'status' => $isUgovoren ? $plan->status : 'u toku ugovaranja',
                 ]);
             }
+        }
+
+        $info = $this->odobrenaNotifier()->infoMessage($notifyResults);
+        if ($info) {
+            session()->flash('info', $info);
         }
     }
 

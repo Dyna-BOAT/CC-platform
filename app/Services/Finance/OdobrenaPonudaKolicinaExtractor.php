@@ -47,9 +47,44 @@ class OdobrenaPonudaKolicinaExtractor
             );
         }
 
+        return $this->extractFromCandidates($project, $candidates);
+    }
+
+    /**
+     * Excel stavke iz odobrenog dokumenta ponude (korak posle odobrenja, pre ugovora).
+     *
+     * @return array{rows: list<array<string, mixed>>, method: string, source: string, filename: ?string, ponuda: array<string, mixed>}
+     */
+    public function extractForPonudaDokument(Project $project, PonudaDokument $doc): array
+    {
+        $gid = trim((string) ($doc->google_file_id ?? ''));
+        $filename = trim((string) ($doc->filename ?? ''));
+        if ($gid === '' && $filename === '') {
+            throw new OdobrenaPonudaExtractException(
+                'Odobrena ponuda nema fajl. Uploaduj Excel (.xlsx) na dokument ponude.',
+                'missing',
+                null
+            );
+        }
+
+        return $this->extractFromCandidates($project, [[
+            'filename' => $filename !== '' ? $filename : 'odobrena ponuda',
+            'google_file_id' => $gid !== '' ? $gid : null,
+            'local_filename' => $gid === '' ? $filename : null,
+            'label' => 'ponuda_doc:'.$doc->id,
+            'id' => (int) $doc->id,
+            'mime' => null,
+        ]]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $candidates
+     * @return array{rows: list<array<string, mixed>>, method: string, source: string, filename: ?string, ponuda: array<string, mixed>}
+     */
+    public function extractFromCandidates(Project $project, array $candidates): array
+    {
         $candidates = $this->enrichCandidatesFromDrive($project, $candidates);
         $candidates = self::sortCandidatesExcelFirst($candidates);
-        $excelErrors = [];
         $sawExcel = false;
         $firstMeta = $this->ponudaMeta($candidates[0]);
 
@@ -78,7 +113,6 @@ class OdobrenaPonudaKolicinaExtractor
                         $e
                     );
                 }
-                $excelErrors[] = ($candidate['filename'] ?? 'fajl').': '.$e->getMessage();
             }
         }
 
