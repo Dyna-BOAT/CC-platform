@@ -18,7 +18,9 @@ use App\Models\UgovorGkKolicinaRealizacija;
 use App\Services\Finance\GanttCashflowPsitService;
 use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
+use App\Services\Finance\OdobrenaPonudaExtractException;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
+use App\Services\Predmer\PredmerKategorijaMatcher;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
 use App\Support\SrAmountFormat;
@@ -2322,6 +2324,7 @@ class PlanUgovaranjaController extends Controller
         $ganttSituacijeByUgovorId = $this->buildGanttSituacijeByUgovorId($project);
         $ganttGkSitColsByUgovorId = $this->sitColsFromSituacijeMap($ganttSituacijeByUgovorId);
         $ganttGkKolicinaByUgovorId = $this->buildGanttGkKolicinaByUgovorId($project);
+        $ganttOdobrenaPonudaByUgovorId = $this->buildGanttOdobrenaPonudaByUgovorId($project);
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
             $ugovor,
@@ -2389,6 +2392,7 @@ class PlanUgovaranjaController extends Controller
             'ganttSituacijeByUgovorId',
             'ganttGkSitColsByUgovorId',
             'ganttGkKolicinaByUgovorId',
+            'ganttOdobrenaPonudaByUgovorId',
             'ganttFinanceChart',
             'ganttInvestitorNaplata'
         ));
@@ -2410,6 +2414,11 @@ class PlanUgovaranjaController extends Controller
             'jedinica' => 'nullable|string|max:50',
             'kolicina' => 'required|numeric',
             'napomena' => 'nullable|string|max:2000',
+            'grupa_radova_id' => 'nullable|integer',
+            'vrsta_radova_id' => 'nullable|integer',
+            'pozicija_radova_id' => 'nullable|integer',
+            'podpozicija_radova_id' => 'nullable|integer',
+            'kat_label' => 'nullable|string|max:500',
         ]);
 
         $ugovor = UgovorPodizvodjac::query()
@@ -2439,6 +2448,16 @@ class PlanUgovaranjaController extends Controller
         ];
         if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
             $payload['mesec'] = $data['mesec'] ?? null;
+        }
+        if (Schema::hasColumn('ugovor_gk_kolicinas', 'grupa_radova_id')) {
+            $payload['grupa_radova_id'] = $data['grupa_radova_id'] ?? null;
+            $payload['vrsta_radova_id'] = $data['vrsta_radova_id'] ?? null;
+            $payload['pozicija_radova_id'] = $data['pozicija_radova_id'] ?? null;
+            $payload['podpozicija_radova_id'] = $data['podpozicija_radova_id'] ?? null;
+            $payload['kat_label'] = $data['kat_label'] ?? null;
+            $payload['kat_score'] = ($data['grupa_radova_id'] ?? $data['vrsta_radova_id'] ?? $data['pozicija_radova_id'])
+                ? PredmerKategorijaMatcher::LINK_SCORE
+                : null;
         }
 
         UgovorGkKolicina::create($payload);
@@ -2509,13 +2528,15 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Uvezi količine iz povezane odobrene ponude (Excel / PDF+OCR) u ugovor_gk_kolicinas.
+     * Uvezi količine iz Excel odobrene ponude u ugovor_gk_kolicinas.
+     * PDF / oštećen / nedostajući fajl vraća reason (missing|not_excel|corrupt|empty), bez OCR.
      * Zamenjuje prethodne redove sa izvor=odobrena_ponuda; ručne (rucno/sken) ostaju.
      */
     public function importGkKolicinaFromOdobrenaPonuda(
         Request $request,
         Project $project,
-        OdobrenaPonudaKolicinaExtractor $extractor
+        OdobrenaPonudaKolicinaExtractor $extractor,
+        PredmerKategorijaMatcher $katMatcher
     ) {
         abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
         abort_unless(Schema::hasTable('ugovor_gk_kolicinas'), 422, 'Tabela ugovor_gk_kolicinas nije dostupna.');
@@ -2531,19 +2552,28 @@ class PlanUgovaranjaController extends Controller
             ->firstOrFail();
 
         $planId = $data['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id;
+        $plan = null;
         if ($planId) {
-            $planOk = PlanUgovaranja::query()
+            $plan = PlanUgovaranja::query()
                 ->whereKey((int) $planId)
                 ->where('project_id', $project->id)
-                ->exists();
-            abort_unless($planOk, 422);
+                ->first();
+            abort_unless((bool) $plan, 422);
         }
 
         try {
             $extracted = $extractor->extractForUgovor($project, $ugovor);
+        } catch (OdobrenaPonudaExtractException $e) {
+            return response()->json([
+                'ok' => false,
+                'reason' => $e->reason,
+                'message' => $this->utf8ForJson($e->getMessage()),
+                'ponuda' => $e->ponuda,
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (\Throwable $e) {
             return response()->json([
                 'ok' => false,
+                'reason' => 'error',
                 'message' => $this->utf8ForJson($e->getMessage()),
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
@@ -2552,12 +2582,27 @@ class PlanUgovaranjaController extends Controller
         if ($rows === []) {
             return response()->json([
                 'ok' => false,
+                'reason' => 'empty',
                 'message' => 'Nijedna stavka sa količinom nije pronađena u odobrenoj ponudi.',
+                'ponuda' => $extracted['ponuda'] ?? null,
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         }
 
+        $preferGrupa = (int) ($plan?->grupa_radova_id ?? 0);
+        $rows = $katMatcher->enrich(array_map(function (array $row) use ($preferGrupa) {
+            $row['opis_aktivnosti'] = $row['opis'] ?? $row['opis_aktivnosti'] ?? '';
+            if ($preferGrupa > 0 && empty($row['grupa_radova_id'])) {
+                $row['grupa_radova_id'] = $preferGrupa;
+            }
+
+            return $row;
+        }, $rows));
+
+        $hasKat = Schema::hasColumn('ugovor_gk_kolicinas', 'grupa_radova_id');
+        $linkedKat = 0;
+
         $saved = [];
-        DB::transaction(function () use ($project, $ugovor, $planId, $rows, &$saved) {
+        DB::transaction(function () use ($project, $ugovor, $planId, $rows, $hasKat, &$saved, &$linkedKat) {
             $existing = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
@@ -2586,6 +2631,18 @@ class PlanUgovaranjaController extends Controller
                 ];
                 if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
                     $payload['mesec'] = null;
+                }
+                if ($hasKat) {
+                    $linked = ($row['kat_match_action'] ?? '') === 'link';
+                    $payload['grupa_radova_id'] = $linked ? ($row['grupa_radova_id'] ?? null) : null;
+                    $payload['vrsta_radova_id'] = $linked ? ($row['vrsta_radova_id'] ?? null) : null;
+                    $payload['pozicija_radova_id'] = $linked ? ($row['pozicija_radova_id'] ?? null) : null;
+                    $payload['podpozicija_radova_id'] = $linked ? ($row['podpozicija_radova_id'] ?? null) : null;
+                    $payload['kat_label'] = $row['kat_label'] ?? $row['kat_predlog'] ?? null;
+                    $payload['kat_score'] = isset($row['kat_score']) ? (int) $row['kat_score'] : null;
+                    if ($linked) {
+                        $linkedKat++;
+                    }
                 }
 
                 $key = $this->gkPredmerRowKey($payload['sifra'], $payload['opis']);
@@ -2618,12 +2675,18 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('id')
             ->get();
 
+        $katMsg = $hasKat
+            ? ' Povezano '.$linkedKat.' / '.count($saved).' stavki sa šifarnikom kategorija.'
+            : '';
+
         return response()->json([
             'ok' => true,
             'imported' => count($saved),
+            'kategorije_povezano' => $linkedKat,
             'method' => $extracted['method'] ?? null,
             'source' => $extracted['source'] ?? null,
-            'message' => 'Uvezeno '.count($saved).' stavki predmera iz odobrene ponude ('.$extracted['method'].'). Unesi realizovane količine po situacijama.',
+            'ponuda' => $extracted['ponuda'] ?? null,
+            'message' => 'Uvezeno '.count($saved).' stavki predmera iz Excela odobrene ponude.'.$katMsg.' Unesi realizovane količine po situacijama.',
             'rows' => $this->serializeGkKolicinaRows($all),
             'sit_cols' => $this->buildGanttGkSitColsByUgovorId($project)[(int) $ugovor->id] ?? [],
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -2961,6 +3024,36 @@ class PlanUgovaranjaController extends Controller
             }
             $map[$uid] ??= [];
             $map[$uid][] = $item;
+        }
+
+        return $map;
+    }
+
+    /**
+     * Link i vrsta odobrene ponude po ugovoru (za Gantt popup, bez preuzimanja fajla).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildGanttOdobrenaPonudaByUgovorId(Project $project): array
+    {
+        $ugovori = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->with([
+                'odobrenaPonudaFile',
+                'planUgovaranja.files',
+                'planUgovaranja.odobrenaPonuda',
+                'planUgovaranja.odobrenaListaPonuda.documents',
+            ])
+            ->get();
+
+        if ($ugovori->isEmpty()) {
+            return [];
+        }
+
+        $extractor = app(OdobrenaPonudaKolicinaExtractor::class);
+        $map = [];
+        foreach ($ugovori as $ugovor) {
+            $map[(int) $ugovor->id] = $extractor->describeForUgovor($ugovor);
         }
 
         return $map;
@@ -3403,7 +3496,7 @@ class PlanUgovaranjaController extends Controller
             $realMap = $realByGk[(int) $row->id] ?? [];
             $realSum = array_sum($realMap);
             $ugovoreno = (float) $row->kolicina;
-            $out[] = [
+            $item = [
                 'id' => $row->id,
                 'ugovor_podizvodjac_id' => (int) $row->ugovor_podizvodjac_id,
                 'mesec' => $mesec !== '' ? $mesec : null,
@@ -3421,6 +3514,15 @@ class PlanUgovaranjaController extends Controller
                 'preostalo' => $ugovoreno - $realSum,
                 'preostalo_fmt' => SrAmountFormat::format($ugovoreno - $realSum, 3),
             ];
+            if (Schema::hasColumn('ugovor_gk_kolicinas', 'grupa_radova_id')) {
+                $item['grupa_radova_id'] = $row->grupa_radova_id;
+                $item['vrsta_radova_id'] = $row->vrsta_radova_id;
+                $item['pozicija_radova_id'] = $row->pozicija_radova_id;
+                $item['podpozicija_radova_id'] = $row->podpozicija_radova_id;
+                $item['kat_label'] = $row->kat_label;
+                $item['kat_score'] = $row->kat_score !== null ? (int) $row->kat_score : null;
+            }
+            $out[] = $item;
         }
 
         return $out;

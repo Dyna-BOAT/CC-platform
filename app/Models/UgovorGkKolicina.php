@@ -21,6 +21,12 @@ class UgovorGkKolicina extends Model
         'kolicina',
         'izvor',
         'napomena',
+        'grupa_radova_id',
+        'vrsta_radova_id',
+        'pozicija_radova_id',
+        'podpozicija_radova_id',
+        'kat_label',
+        'kat_score',
     ];
 
     protected $casts = [

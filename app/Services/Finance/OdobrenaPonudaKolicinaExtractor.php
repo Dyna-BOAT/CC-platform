@@ -40,48 +40,83 @@ class OdobrenaPonudaKolicinaExtractor
     {
         $candidates = $this->collectOdobrenaCandidates($ugovor);
         if ($candidates === []) {
-            throw new \RuntimeException('Ugovor nema povezanu odobrenu ponudu. Prvo je poveži na planu podugovaranja.');
+            throw new OdobrenaPonudaExtractException(
+                'Nema odobrene ponude za ovog kooperanta. Poveži Excel (.xlsx) na planu podugovaranja.',
+                'missing',
+                null
+            );
         }
 
         $candidates = $this->enrichCandidatesFromDrive($project, $candidates);
         $candidates = self::sortCandidatesExcelFirst($candidates);
         $excelErrors = [];
-        $pdfCandidates = [];
+        $sawExcel = false;
+        $firstMeta = $this->ponudaMeta($candidates[0]);
 
         foreach ($candidates as $candidate) {
             $kind = self::candidateKind($candidate);
-            // Ime u bazi može ostati .pdf i posle zamene Excelom — uvek prvo sniff/Excel.
+            if ($kind === 'excel') {
+                $sawExcel = true;
+            }
             try {
                 $result = $this->tryExtractExcel($project, $candidate);
                 if ($result !== null) {
+                    $result['ponuda'] = $this->ponudaMeta($candidate);
+
                     return $result;
                 }
+            } catch (OdobrenaPonudaExtractException $e) {
+                throw $e;
             } catch (\Throwable $e) {
-                if ($kind === 'excel') {
-                    $excelErrors[] = ($candidate['filename'] ?? 'excel').': '.$e->getMessage();
+                if ($kind === 'excel' || $this->looksCorrupt($e)) {
+                    throw new OdobrenaPonudaExtractException(
+                        'Excel odobrene ponude je oštećen ili se ne može otvoriti'
+                            .($candidate['filename'] ? ' ('.$candidate['filename'].')' : '')
+                            .': '.$e->getMessage(),
+                        'corrupt',
+                        $this->ponudaMeta($candidate),
+                        $e
+                    );
                 }
-            }
-            $pdfCandidates[] = $candidate;
-        }
-
-        $pdfErrors = [];
-        foreach ($pdfCandidates as $candidate) {
-            try {
-                return $this->tryExtractPdf($project, $candidate);
-            } catch (\Throwable $e) {
-                $pdfErrors[] = ($candidate['filename'] ?? 'pdf').': '.$e->getMessage();
+                $excelErrors[] = ($candidate['filename'] ?? 'fajl').': '.$e->getMessage();
             }
         }
 
-        $parts = array_merge(
-            $excelErrors !== [] ? ['Excel: '.implode('; ', $excelErrors)] : [],
-            $pdfErrors !== [] ? ['PDF: '.implode('; ', $pdfErrors)] : [],
+        if ($sawExcel) {
+            throw new OdobrenaPonudaExtractException(
+                'Excel odobrene ponude je pronađen, ali nema stavki sa količinom (očekujem kolone opis / JM / količina).',
+                'empty',
+                $firstMeta
+            );
+        }
+
+        throw new OdobrenaPonudaExtractException(
+            'Odobrena ponuda nije Excel (.xlsx / .xls). Otvori fajl i zameni Excelom.'
+                .($firstMeta['filename'] ? ' Trenutni fajl: '.$firstMeta['filename'] : ''),
+            'not_excel',
+            $firstMeta
         );
-        if ($parts === []) {
-            $parts[] = 'Nijedan Excel (.xlsx / .xls) nije pronađen u odobrenoj ponudi, a PDF nije uspeo.';
+    }
+
+    /**
+     * Podaci za popup (bez preuzimanja fajla).
+     *
+     * @return array{has_file: bool, filename: ?string, kind: string, url: ?string, google_file_id: ?string}
+     */
+    public function describeForUgovor(UgovorPodizvodjac $ugovor): array
+    {
+        $candidates = self::sortCandidatesExcelFirst($this->collectOdobrenaCandidates($ugovor));
+        if ($candidates === []) {
+            return [
+                'has_file' => false,
+                'filename' => null,
+                'kind' => 'none',
+                'url' => null,
+                'google_file_id' => null,
+            ];
         }
 
-        throw new \RuntimeException($this->utf8(implode(' ', $parts)));
+        return $this->ponudaMeta($candidates[0]) + ['has_file' => true];
     }
 
     /**
@@ -185,7 +220,9 @@ class OdobrenaPonudaKolicinaExtractor
             ];
         };
 
-        $linked = $this->resolveOdobrenaFile($ugovor);
+        $linked = $ugovor->relationLoaded('odobrenaPonudaFile')
+            ? $ugovor->odobrenaPonudaFile
+            : $this->resolveOdobrenaFile($ugovor);
         if ($linked) {
             $add(
                 (string) ($linked->filename ?? ''),
@@ -264,6 +301,38 @@ class OdobrenaPonudaKolicinaExtractor
         unset($candidate);
 
         return $candidates;
+    }
+
+    /**
+     * @param  array<string, mixed>  $candidate
+     * @return array{filename: ?string, kind: string, url: ?string, google_file_id: ?string}
+     */
+    public function ponudaMeta(array $candidate): array
+    {
+        $gid = trim((string) ($candidate['google_file_id'] ?? ''));
+        $filename = trim((string) ($candidate['filename'] ?? ''));
+        $local = trim((string) ($candidate['local_filename'] ?? ''));
+        $url = null;
+        if ($gid !== '') {
+            $url = 'https://drive.google.com/file/d/'.$gid.'/view';
+        } elseif ($local !== '') {
+            $rel = ltrim(str_replace('\\', '/', $local), '/');
+            $url = asset('storage/'.$rel);
+        }
+
+        return [
+            'filename' => $filename !== '' ? $filename : null,
+            'kind' => self::candidateKind($candidate),
+            'url' => $url,
+            'google_file_id' => $gid !== '' ? $gid : null,
+        ];
+    }
+
+    private function looksCorrupt(\Throwable $e): bool
+    {
+        $msg = mb_strtolower($e->getMessage());
+
+        return (bool) preg_match('/zip|ole|corrupt|cannot be loaded|not a valid|crc|unrecognized/i', $msg);
     }
 
     /**

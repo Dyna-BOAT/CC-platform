@@ -52,6 +52,8 @@
             window.__ganttGkKolicinaByUgovorId = @json($canOpenPartnerModal ? ($ganttGkKolicinaByUgovorId ?? []) : []);
             window.__ganttGkStoreUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project));
             window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project));
+            window.__ganttOdobrenaPonudaByUgovorId = @json($canOpenPartnerModal ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
+            window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project));
             window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
             window.__ganttGkSitColsByUgovorId = @json($canOpenPartnerModal ? ($ganttGkSitColsByUgovorId ?? []) : []);
             window.__ganttKategorijaSearchUrl = @json(route('ajax.search-kategorije'));
@@ -509,7 +511,8 @@
                                         </button>
                                         @endif
                                     </div>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel/PDF) ili unesi stavku ručno. Kolone situacija se pune iz ulaznih situacija ovog kooperanta.</p>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel) ili unesi stavku ručno. Kolone situacija se pune iz ulaznih situacija ovog kooperanta.</p>
+                                    <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
                                     <div class="table-responsive mb-3">
                                         <table class="table table-sm table-bordered align-middle mb-0" id="ganttGkMatrixTable" style="font-size: 0.85rem;">
@@ -545,7 +548,12 @@
                                             <ul id="ganttGkKategorijaResults"
                                                 class="list-group position-absolute mt-1 w-100"
                                                 style="z-index: 1080; max-height: 260px; overflow-y: auto;"></ul>
-                                            <div class="form-text">Izbor popunjava šifru i opis. Jedinicu i količinu unesi ručno (ili ostavi slobodan tekst ako stavka nije u katalogu).</div>
+                                            <input type="hidden" name="grupa_radova_id" id="ganttGkGrupaId" value="">
+                                            <input type="hidden" name="vrsta_radova_id" id="ganttGkVrstaId" value="">
+                                            <input type="hidden" name="pozicija_radova_id" id="ganttGkPozicijaId" value="">
+                                            <input type="hidden" name="podpozicija_radova_id" id="ganttGkPodpozicijaId" value="">
+                                            <input type="hidden" name="kat_label" id="ganttGkKatLabel" value="">
+                                            <div class="form-text">Izbor popunjava šifru, opis i kategoriju. Jedinicu i količinu unesi ručno (ili ostavi slobodan tekst ako stavka nije u katalogu).</div>
                                         </div>
                                         <div class="row g-2 align-items-end">
                                             <div class="col-md-2">
@@ -2391,6 +2399,89 @@
                 return sitColsMap[ugovorId] || sitColsMap[String(ugovorId)] || [];
             }
 
+            function ponudaFor(ugovorId) {
+                const map = window.__ganttOdobrenaPonudaByUgovorId || {};
+                if (!ugovorId) return { has_file: false, kind: 'none' };
+                return map[ugovorId] || map[String(ugovorId)] || { has_file: false, kind: 'none' };
+            }
+
+            function applyPonudaMeta(ugovorId, ponuda, reason) {
+                if (!ugovorId) return;
+                const map = window.__ganttOdobrenaPonudaByUgovorId = window.__ganttOdobrenaPonudaByUgovorId || {};
+                const prev = ponudaFor(ugovorId);
+                const next = Object.assign({}, prev, ponuda || {});
+                next.reason = reason || null;
+                if (ponuda) {
+                    next.has_file = !!(ponuda.filename || ponuda.url || ponuda.google_file_id || prev.has_file);
+                }
+                map[ugovorId] = next;
+                map[String(ugovorId)] = next;
+                renderPonudaBox(ugovorId);
+            }
+
+            function renderPonudaBox(ugovorId) {
+                const box = document.getElementById('ganttGkPonudaBox');
+                if (!box) return;
+                if (!ugovorId) {
+                    box.innerHTML = '';
+                    box.className = 'small mb-2';
+                    return;
+                }
+                const p = ponudaFor(ugovorId);
+                const pageUrl = window.__ganttOdobrenaPonudaPageUrl || '';
+                const kind = p.kind || (p.has_file ? 'unknown' : 'none');
+                const reason = p.reason || '';
+                const name = p.filename || 'odobrena ponuda';
+                const fileLink = p.url
+                    ? ('<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(name) + '</a>')
+                    : esc(name);
+                const pageLink = pageUrl
+                    ? (' <a href="' + esc(pageUrl) + '" target="_blank" rel="noopener">Otvori stranicu odobrene ponude</a>')
+                    : '';
+
+                let cls = 'alert alert-light border py-2 px-3 mb-2';
+                let body = '';
+                if (!p.has_file || kind === 'none' || reason === 'missing') {
+                    cls = 'alert alert-warning py-2 px-3 mb-2';
+                    body = '<strong>Nema odobrene ponude</strong> za ovog kooperanta. Poveži Excel (.xlsx) na planu podugovaranja.' + pageLink;
+                } else if (reason === 'corrupt') {
+                    cls = 'alert alert-danger py-2 px-3 mb-2';
+                    body = '<strong>Excel je oštećen</strong> ili se ne može otvoriti: ' + fileLink + '.' + pageLink;
+                } else if (reason === 'empty') {
+                    cls = 'alert alert-warning py-2 px-3 mb-2';
+                    body = '<strong>Excel je pronađen</strong> (' + fileLink + '), ali nema stavki sa količinom (očekujem kolone opis / JM / količina).' + pageLink;
+                } else if (reason === 'not_excel' || kind === 'pdf') {
+                    cls = 'alert alert-warning py-2 px-3 mb-2';
+                    body = '<strong>Odobrena ponuda nije Excel</strong> (.xlsx / .xls): ' + fileLink
+                        + '. Otvori fajl i zameni Excelom.' + pageLink;
+                } else if (kind === 'excel') {
+                    cls = 'alert alert-success py-2 px-3 mb-2';
+                    body = '<strong>Odobrena ponuda:</strong> ' + fileLink
+                        + ' <span class="text-muted">(Excel, spreman za uvoz)</span>' + pageLink;
+                } else {
+                    cls = 'alert alert-info py-2 px-3 mb-2';
+                    body = '<strong>Odobrena ponuda:</strong> ' + fileLink
+                        + '. Uvoz očekuje Excel (.xlsx). Ako fajl nije Excel, zameni ga.' + pageLink;
+                }
+                box.className = cls;
+                box.innerHTML = body;
+            }
+
+            function katCell(r) {
+                const label = String(r.kat_label || '').trim();
+                const linked = !!(r.grupa_radova_id || r.vrsta_radova_id || r.pozicija_radova_id || r.podpozicija_radova_id);
+                const score = r.kat_score != null ? Number(r.kat_score) : 0;
+                if (linked && label) {
+                    return '<span class="badge bg-success" title="' + esc(label) + (score ? (' (' + score + ')') : '') + '">'
+                        + esc(label.length > 60 ? (label.slice(0, 57) + '…') : label) + '</span>';
+                }
+                if (score >= 40 && label) {
+                    return '<span class="badge bg-warning text-dark" title="Proveri povezivanje">'
+                        + esc(label.length > 60 ? (label.slice(0, 57) + '…') : label) + '</span>';
+                }
+                return '<span class="text-muted small">nije povezano</span>';
+            }
+
             function realQty(row, sitId) {
                 const map = row && row.realizacije ? row.realizacije : {};
                 const v = map[sitId] ?? map[String(sitId)];
@@ -2408,13 +2499,14 @@
                     ? (gkMap[ugovorId] || gkMap[String(ugovorId)] || [])
                     : [];
                 const cols = sitColsFor(ugovorId);
-                const extra = cols.length + 7;
+                const extra = cols.length + 8;
                 if (hint) hint.style.display = rows.length ? 'none' : '';
 
                 if (thead) {
                     thead.innerHTML = '<tr>'
                         + '<th class="gk-sticky" style="min-width:90px;left:0;">Šifra</th>'
                         + '<th class="gk-sticky" style="min-width:220px;left:90px;">Opis</th>'
+                        + '<th style="min-width:160px;">Kategorija</th>'
                         + '<th>Jed.</th>'
                         + '<th class="text-end">Ugovoreno</th>'
                         + cols.map(function (c) {
@@ -2458,6 +2550,7 @@
                         + '<td class="gk-sticky" style="left:90px;background:#fff;max-width:280px;">' + esc(r.opis || '—')
                         + (r.napomena ? ('<div class="small text-muted">' + esc(r.napomena) + '</div>') : '')
                         + ' <span class="badge bg-light text-dark">' + esc(r.izvor || 'rucno') + '</span></td>'
+                        + '<td style="max-width:220px;">' + katCell(r) + '</td>'
                         + '<td>' + esc(r.jedinica || '—') + '</td>'
                         + '<td class="text-end">' + esc(r.kolicina_fmt != null ? r.kolicina_fmt : fmtQty(r.kolicina)) + '</td>'
                         + sitCells
@@ -2550,6 +2643,7 @@
                     renderPsit(aliases);
                     renderSituacije();
                     renderGk(ugovorId);
+                    renderPonudaBox(ugovorId);
                     if (!ugovorId && window.__ganttCanEnterGk) {
                         const statusEl = document.getElementById('ganttGkImportStatus');
                         if (statusEl) {
@@ -2638,10 +2732,12 @@
                         body: fd,
                         credentials: 'same-origin',
                     });
-                    const data = await res.json();
+                    const data = await res.json().catch(function () { return {}; });
                     if (!res.ok || !data.ok) {
+                        applyPonudaMeta(ugovorId, data.ponuda, data.reason);
                         throw new Error(data.message || ('Greška HTTP ' + res.status));
                     }
+                    applyPonudaMeta(ugovorId, data.ponuda || { kind: 'excel', has_file: true }, null);
                     const rows = Array.isArray(data.rows) ? data.rows : [];
                     window.__ganttGkKolicinaByUgovorId = window.__ganttGkKolicinaByUgovorId || {};
                     window.__ganttGkKolicinaByUgovorId[ugovorId] = rows;
@@ -2681,6 +2777,15 @@
                     const opisEl = document.getElementById('ganttGkOpis');
                     if (sifraEl) sifraEl.value = item.sifra || '';
                     if (opisEl) opisEl.value = item.naziv || '';
+                    const setHid = function (id, val) {
+                        const el = document.getElementById(id);
+                        if (el) el.value = val || '';
+                    };
+                    setHid('ganttGkGrupaId', item.grupa_radova_id);
+                    setHid('ganttGkVrstaId', item.vrsta_radova_id);
+                    setHid('ganttGkPozicijaId', item.pozicija_radova_id);
+                    setHid('ganttGkPodpozicijaId', item.podpozicija_radova_id);
+                    setHid('ganttGkKatLabel', item.label || '');
                     input.value = item.label || '';
                     resultsEl.innerHTML = '';
                 }

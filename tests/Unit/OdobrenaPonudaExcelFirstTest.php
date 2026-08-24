@@ -53,4 +53,18 @@ class OdobrenaPonudaExcelFirstTest extends TestCase
         $this->assertSame('excel', OdobrenaPonudaKolicinaExtractor::candidateKind($sorted[0]));
         $this->assertSame('new', $sorted[0]['google_file_id']);
     }
+
+    public function test_extract_exception_carries_reason_and_ponuda(): void
+    {
+        $ponuda = ['filename' => 'sken.pdf', 'kind' => 'pdf', 'url' => 'https://drive.google.com/file/d/x/view', 'google_file_id' => 'x'];
+        $e = new \App\Services\Finance\OdobrenaPonudaExtractException(
+            'Odobrena ponuda nije Excel.',
+            'not_excel',
+            $ponuda
+        );
+
+        $this->assertSame('not_excel', $e->reason);
+        $this->assertSame('sken.pdf', $e->ponuda['filename']);
+        $this->assertSame('Odobrena ponuda nije Excel.', $e->getMessage());
+    }
 }
