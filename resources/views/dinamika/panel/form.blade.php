@@ -136,6 +136,36 @@
                name="kraj_ir">
     </div>
 
+    <div class="col-md-4">
+        <label for="{{ $stavka_id }}trajanje" class="form-label">Trajanje</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}trajanje"
+               name="trajanje"
+               placeholder="npr. 7 days"
+               value="{{ isset($stavka) ? ($stavka->trajanje ?? '') : '' }}">
+    </div>
+
+    <div class="col-md-4">
+        <label for="{{ $stavka_id }}prethodnici" class="form-label">Prethodnici</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}prethodnici"
+               name="prethodnici"
+               placeholder="npr. 2SS+10 days"
+               value="{{ isset($stavka) ? ($stavka->prethodnici ?? '') : '' }}">
+    </div>
+
+    <div class="col-md-4">
+        <label for="{{ $stavka_id }}naslednici" class="form-label">Naslednici</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}naslednici"
+               name="naslednici"
+               placeholder="npr. 6SS+72 days,8SS"
+               value="{{ isset($stavka) ? ($stavka->naslednici ?? '') : '' }}">
+    </div>
+
     <div class="col-md-6">
         <label for="{{ $stavka_id }}realni_pocetak" class="form-label">Realni početak</label>
         <input type="date" 

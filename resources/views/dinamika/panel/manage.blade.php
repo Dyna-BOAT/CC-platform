@@ -806,6 +806,36 @@
                                             value="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}">
                                     </div>
 
+                                    <div class="col-12 col-md-4">
+                                        <label for="{{ $stavka_id }}trajanje" class="form-label small mb-1">Trajanje</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}trajanje"
+                                            name="trajanje"
+                                            value="{{ $stavka->trajanje ?? '' }}"
+                                            placeholder="npr. 7 days">
+                                    </div>
+
+                                    <div class="col-12 col-md-4">
+                                        <label for="{{ $stavka_id }}prethodnici" class="form-label small mb-1">Prethodnici</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}prethodnici"
+                                            name="prethodnici"
+                                            value="{{ $stavka->prethodnici ?? '' }}"
+                                            placeholder="npr. 2SS+10 days">
+                                    </div>
+
+                                    <div class="col-12 col-md-4">
+                                        <label for="{{ $stavka_id }}naslednici" class="form-label small mb-1">Naslednici</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}naslednici"
+                                            name="naslednici"
+                                            value="{{ $stavka->naslednici ?? '' }}"
+                                            placeholder="npr. 6SS+72 days,8SS">
+                                    </div>
+
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}realni_pocetak" class="form-label small mb-1">Realni početak</label>
                                         <input type="date"
@@ -1964,6 +1994,9 @@
             setIfPresent('napomene', data?.napomene);
             setIfPresent('jedinica_mere', data?.jedinica_mere);
             setIfPresent('kolicina', data?.kolicina, formatKolicinaLikeOpis);
+            setIfPresent('trajanje', data?.trajanje);
+            setIfPresent('prethodnici', data?.prethodnici);
+            setIfPresent('naslednici', data?.naslednici);
             setIfPresent('planirana_vrednost_radova', data?.planirana_vrednost_radova, function (v) {
                 return formatPlainToLocalized(v, 2);
             });

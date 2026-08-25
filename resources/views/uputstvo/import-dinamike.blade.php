@@ -92,76 +92,97 @@
                                 </tr>
                                 <tr>
                                     <td>6</td>
+                                    <td><code>trajanje</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Trajanje aktivnosti (tekst, npr. iz MS Project Duration). Alias: <code>duration</code>.</td>
+                                    <td><code>7 days</code>, <code>10 days</code></td>
+                                </tr>
+                                <tr>
+                                    <td>7</td>
                                     <td><code>planirani_pocetak</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirani datum početka izvođenja radova</td>
                                     <td><code>1.5.2026</code> ili <code>45047</code></td>
                                 </tr>
                                 <tr>
-                                    <td>7</td>
+                                    <td>8</td>
                                     <td><code>planirani_kraj</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirani datum završetka izvođenja radova</td>
                                     <td><code>7.5.2026</code> ili <code>45053</code></td>
                                 </tr>
                                 <tr>
-                                    <td>8</td>
+                                    <td>9</td>
+                                    <td><code>prethodnici</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Zavisnosti (prethodnici) u MS Project formatu. Aliasi: <code>prethodnik</code>, <code>predecessors</code>. Čuva se kao tekst (bez parsiranja grafa).</td>
+                                    <td><code>2SS+10 days</code><br><code>6SS+72 days,5SS+10 days,8SS</code><br><code>24,30SS+10 days</code></td>
+                                </tr>
+                                <tr>
+                                    <td>10</td>
+                                    <td><code>naslednici</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Zavisnosti (naslednici) u istom formatu. Aliasi: <code>naslednik</code>, <code>successors</code>.</td>
+                                    <td><code>2SS+10 days</code></td>
+                                </tr>
+                                <tr>
+                                    <td>11</td>
                                     <td><code>datum_ugovaranja</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Datum potpisivanja ugovora</td>
                                     <td><code>15.4.2026</code> ili <code>45031</code></td>
                                 </tr>
                                 <tr>
-                                    <td>9</td>
+                                    <td>12</td>
                                     <td><code>realni_pocetak</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Realni datum početka radova (evidentira se u dinamici)</td>
                                     <td><code>20.4.2026</code> ili <code>45036</code></td>
                                 </tr>
                                 <tr>
-                                    <td>10</td>
+                                    <td>13</td>
                                     <td><code>realni_kraj</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Realni datum kraja radova (evidentira se u dinamici)</td>
                                     <td><code>10.5.2026</code> ili <code>45056</code></td>
                                 </tr>
                                 <tr>
-                                    <td>11</td>
+                                    <td>14</td>
                                     <td><code>cena</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirana cena radova iz tenderske ponude</td>
                                     <td><code>150000</code></td>
                                 </tr>
                                 <tr>
-                                    <td>12</td>
+                                    <td>15</td>
                                     <td><code>napomene</code></td>
                                     <td><span class="badge bg-warning">Obavezno</span></td>
                                     <td>U slučaju da za istu kategoriju radova postoji više izvožača, faza ili objekata.</td>
                                     <td>PRIMER: <code>Objekat A</code><br><code>Od ose A-B</code><br><code>1 podizvođač</code><br><code>2 podizvođač</code></td>
                                 </tr>
                                 <tr>
-                                    <td>13</td>
+                                    <td>16</td>
                                     <td><code>lokacija_na_objektu_opis</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Opis lokacije na objektu (primarno polje za “token” lokacije/faze pri grupisanju).</td>
                                     <td><code>Ulaz A, etaža 2</code></td>
                                 </tr>
                                 <tr>
-                                    <td>14</td>
+                                    <td>17</td>
                                     <td><code>lokacija_na_objektu_slika</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Link ka planu/slikama (URL ili putanja).</td>
                                     <td><code>https://...</code></td>
                                 </tr>
                                 <tr>
-                                    <td>15</td>
+                                    <td>18</td>
                                     <td><code>lokacija_pin_x</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Pin X koordinata (procenti 0-100 ili dogovoreni format).</td>
                                     <td><code>34.1250</code></td>
                                 </tr>
                                 <tr>
-                                    <td>16</td>
+                                    <td>19</td>
                                     <td><code>lokacija_pin_y</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Pin Y koordinata (procenti 0-100 ili dogovoreni format).</td>
@@ -199,8 +220,11 @@
                                             <th>opis_aktivnosti</th>
                                             <th>kolicina</th>
                                             <th>jedinica mere</th>
+                                            <th>trajanje</th>
                                             <th>planirani_pocetak</th>
                                             <th>planirani_kraj</th>
+                                            <th>prethodnici</th>
+                                            <th>naslednici</th>
                                             <th>datum_ugovaranja</th>
                                             <th>realni_pocetak</th>
                                             <th>realni_kraj</th>
@@ -219,8 +243,11 @@
                                             <td>Geodetski radovi</td>
                                             <td></td>
                                             <td></td>
+                                            <td>7 days</td>
                                             <td>1.5.2026</td>
                                             <td>7.5.2026</td>
+                                            <td></td>
+                                            <td>2SS+10 days</td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
@@ -237,8 +264,11 @@
                                             <td>Snimanje građevinskih osa</td>
                                             <td></td>
                                             <td></td>
+                                            <td>3 days</td>
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
+                                            <td>2SS+10 days</td>
+                                            <td>6SS+72 days,5SS+10 days,8SS</td>
                                             <td></td>
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
@@ -255,8 +285,11 @@
                                             <td>Elaborat</td>
                                             <td></td>
                                             <td></td>
+                                            <td>4 days</td>
                                             <td>3.5.2026</td>
                                             <td>6.5.2026</td>
+                                            <td>24,30SS+10 days</td>
+                                            <td></td>
                                             <td></td>
                                             <td>3.5.2026</td>
                                             <td>6.5.2026</td>
@@ -273,29 +306,17 @@
                                             <td>Formiranje gradilišta</td>
                                             <td></td>
                                             <td></td>
+                                            <td></td>
                                             <td>5.5.2026</td>
                                             <td>10.5.2026</td>
+                                            <td></td>
+                                            <td></td>
                                             <td>1.5.2026</td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
-                                            <td></td>
-                                            <td></td>
-                                        </tr>
-                                            <td>4.0.0.</td>
-                                            <td>4.0.0.</td>
-                                            <td>Suvomontažni radovi</td>
-                                            <td></td>
-                                            <td></td>
-                                            <td>5.5.2026</td>
-                                            <td>10.5.2026</td>
-                                            <td>1.5.2026</td>
-                                            <td></td>
-                                            <td></td>
-                                            <td></td>
-                                            <td>Objekat 1</td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
@@ -306,13 +327,38 @@
                                             <td>Suvomontažni radovi</td>
                                             <td></td>
                                             <td></td>
+                                            <td></td>
+                                            <td>5.5.2026</td>
+                                            <td>10.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>1.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>Objekat 1</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                        </tr>
+                                        <tr>
+                                            <td>4.0.0.</td>
+                                            <td>4.0.0.</td>
+                                            <td>Suvomontažni radovi</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                             <td>5.6.2026</td>
                                             <td>10.7.2026</td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
+                                            <td></td>
+                                            <td></td>
                                             <td>Objekat 2</td>
+                                            <td></td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
@@ -325,6 +371,18 @@
                     <div class="alert alert-info mt-3">
                         <i class="bi bi-info-circle"></i>
                         <strong>Napomena:</strong> “Dokument izmene” se ne unosi kroz Excel, već se dodaje upload-om na izmeni stavke dinamike.
+                    </div>
+
+                    <h5 class="text-dark mt-4"><i class="bi bi-diagram-3"></i> 2.3 Trajanje, prethodnici i naslednici (MS Project)</h5>
+                    <div class="alert alert-light border">
+                        <p>Kolone <code>trajanje</code>, <code>prethodnici</code> i <code>naslednici</code> čuvaju se kao tekst, u istom obliku kao u MS Project-u (bez automatskog računanja zavisnosti u portalu).</p>
+                        <ul class="mb-2">
+                            <li><strong>Tip veze:</strong> <code>FS</code> (Finish–Start, podrazumevano), <code>SS</code> (Start–Start), <code>FF</code> (Finish–Finish), <code>SF</code> (Start–Finish)</li>
+                            <li><strong>Pomeraj:</strong> <code>+N days</code> ili <code>-N days</code> (npr. <code>2SS+10 days</code>)</li>
+                            <li><strong>Više veza:</strong> razdvojene zarezom (npr. <code>6SS+72 days,5SS+10 days,8SS</code>)</li>
+                            <li><strong>Samo ID:</strong> broj zadatka bez tipa = FS (npr. <code>24,30SS+10 days</code>)</li>
+                        </ul>
+                        <p class="mb-0 small text-muted">Prihvaćeni engleski nazivi kolona: <code>Duration</code>, <code>Predecessors</code>, <code>Successors</code> (case-insensitive).</p>
                     </div>
                 </div>
             </div>

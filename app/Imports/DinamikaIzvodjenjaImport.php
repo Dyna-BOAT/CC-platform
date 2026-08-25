@@ -410,52 +410,6 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             return null;
         }
 
-        // Copy-tracking (link to previous version item if possible)
-        $copiedFromId = null;
-        $isChanged = true;
-        try {
-            $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
-            $curVer = (int) ($this->extra['verzija_br'] ?? 1);
-            $projectId = (int) ($this->extra['project_id'] ?? 0);
-            $sifraKey = trim((string) ($sifraNormalized ?? ($row['sifra'] ?? '')));
-
-            if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && $sifraKey !== '' && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
-                $prev = DinamikaIzvodjenja::where('project_id', $projectId)
-                    ->where('verzija_br', $prevVer)
-                    ->where('sifra', $sifraKey)
-                    ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
-                    ->orderByDesc('id')
-                    ->first();
-
-                if ($prev) {
-                    $copiedFromId = $prev->id;
-
-                    // Compare key fields to decide "is_changed"
-                    $same =
-                        (string)($prev->sifra_ugovaranja ?? '') === (string)($sifra_ugovaranja ?? '') &&
-                        (string)($prev->wbs_kod ?? '') === (string)($wbsKod ?? '') &&
-                        (string)($prev->grupa_radova_id ?? '') === (string)($grupa_id ?? '') &&
-                        (string)($prev->vrsta_radova_id ?? '') === (string)($vrsta_id ?? '') &&
-                        (string)($prev->pozicija_radova_id ?? '') === (string)($pozicija_id ?? '') &&
-                        (string)($prev->podpozicija_radova_id ?? '') === (string)($podpozicija_id ?? '') &&
-                        (string)($prev->opis_radova ?? '') === (string)($row['opis_aktivnosti'] ?? '') &&
-                        (string)trim((string)($prev->napomene ?? '')) === (string)trim($napomeneNormalized) &&
-                        (string)($prev->pocetak_ir ?? '') === (string)($pocetak_ir ?? '') &&
-                        (string)($prev->kraj_ir ?? '') === (string)($kraj_ir ?? '') &&
-                        (string)($prev->realni_pocetak ?? '') === (string)($realni_pocetak ?? '') &&
-                        (string)($prev->realni_kraj ?? '') === (string)($realni_kraj ?? '') &&
-                        (string)($prev->status_aktivnosti ?? '') === (string)($row['status_aktivnosti'] ?? '') &&
-                        (string)($prev->jedinica_mere ?? '') === (string)($jedinica_mere ?? '') &&
-                        (string)($prev->kolicina ?? '') === (string)($kolicina ?? '') &&
-                        (string)($prev->planirana_vrednost_radova ?? '') === (string)($price ?? '');
-
-                    $isChanged = !$same;
-                }
-            }
-        } catch (\Throwable $e) {
-            // If anything fails, keep defaults (treat as "new/changed")
-        }
-
         $rawPozicijaPredmera = $getCell($row, [
             'pozicija_predmera', 'pozicija predmera', 'br_predmera', 'br predmera', 'poz', 'poz.',
         ]);
@@ -484,6 +438,73 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
 
         $opisAktivnosti = $getCell($row, ['opis_aktivnosti', 'opis aktivnosti', 'task name', 'task_name', 'naziv'])
             ?? ($row['opis_aktivnosti'] ?? null);
+
+        // MS Project-style dependency / duration strings — store raw (no graph parsing)
+        $normalizeTextCell = static function ($value): ?string {
+            if ($value === null) {
+                return null;
+            }
+            $s = trim((string) $value);
+            return $s === '' ? null : $s;
+        };
+        $trajanje = $normalizeTextCell($getCell($row, [
+            'trajanje', 'duration', 'trajanje_radova', 'trajanje radova',
+        ]));
+        $prethodnici = $normalizeTextCell($getCell($row, [
+            'prethodnici', 'prethodnik', 'predecessors', 'predecessor',
+        ]));
+        $naslednici = $normalizeTextCell($getCell($row, [
+            'naslednici', 'naslednik', 'successors', 'successor',
+        ]));
+
+        // Copy-tracking (link to previous version item if possible)
+        $copiedFromId = null;
+        $isChanged = true;
+        try {
+            $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
+            $curVer = (int) ($this->extra['verzija_br'] ?? 1);
+            $projectId = (int) ($this->extra['project_id'] ?? 0);
+            $sifraKey = trim((string) ($sifraNormalized ?? ($row['sifra'] ?? '')));
+
+            if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && $sifraKey !== '' && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
+                $prev = DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->where('verzija_br', $prevVer)
+                    ->where('sifra', $sifraKey)
+                    ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($prev) {
+                    $copiedFromId = $prev->id;
+
+                    // Compare key fields to decide "is_changed"
+                    $same =
+                        (string)($prev->sifra_ugovaranja ?? '') === (string)($sifra_ugovaranja ?? '') &&
+                        (string)($prev->wbs_kod ?? '') === (string)($wbsKod ?? '') &&
+                        (string)($prev->grupa_radova_id ?? '') === (string)($grupa_id ?? '') &&
+                        (string)($prev->vrsta_radova_id ?? '') === (string)($vrsta_id ?? '') &&
+                        (string)($prev->pozicija_radova_id ?? '') === (string)($pozicija_id ?? '') &&
+                        (string)($prev->podpozicija_radova_id ?? '') === (string)($podpozicija_id ?? '') &&
+                        (string)($prev->opis_radova ?? '') === (string)($opisAktivnosti ?? '') &&
+                        (string)trim((string)($prev->napomene ?? '')) === (string)trim($napomeneNormalized) &&
+                        (string)($prev->pocetak_ir ?? '') === (string)($pocetak_ir ?? '') &&
+                        (string)($prev->kraj_ir ?? '') === (string)($kraj_ir ?? '') &&
+                        (string)($prev->trajanje ?? '') === (string)($trajanje ?? '') &&
+                        (string)($prev->prethodnici ?? '') === (string)($prethodnici ?? '') &&
+                        (string)($prev->naslednici ?? '') === (string)($naslednici ?? '') &&
+                        (string)($prev->realni_pocetak ?? '') === (string)($realni_pocetak ?? '') &&
+                        (string)($prev->realni_kraj ?? '') === (string)($realni_kraj ?? '') &&
+                        (string)($prev->status_aktivnosti ?? '') === (string)($row['status_aktivnosti'] ?? '') &&
+                        (string)($prev->jedinica_mere ?? '') === (string)($jedinica_mere ?? '') &&
+                        (string)($prev->kolicina ?? '') === (string)($kolicina ?? '') &&
+                        (string)($prev->planirana_vrednost_radova ?? '') === (string)($price ?? '');
+
+                    $isChanged = !$same;
+                }
+            }
+        } catch (\Throwable $e) {
+            // If anything fails, keep defaults (treat as "new/changed")
+        }
 
         Log::info('Dinamika import: creating Dinamika row', [
             'project_id' => $this->extra['project_id'] ?? null,
@@ -514,6 +535,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'jedinica_mere' => $jedinica_mere,
             'pocetak_ir' => $pocetak_ir,  // Planirani početak
             'kraj_ir' => $kraj_ir,  // Planirani kraj
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'trajanje') ? ['trajanje' => $trajanje] : []),
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'prethodnici') ? ['prethodnici' => $prethodnici] : []),
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'naslednici') ? ['naslednici' => $naslednici] : []),
             'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Datum potpisivanja ugovora
             'realni_pocetak' => $realni_pocetak,  // Datum početka radova
             'realni_kraj' => $realni_kraj,  // Datum kraja radova

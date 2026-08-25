@@ -24,8 +24,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 'Geodetski radovi',            // opis_aktivnosti
                 '',                             // kolicina
                 '',                             // jedinica_mere
+                '7 days',                      // trajanje
                 '1.5.2026',                    // planirani_pocetak
                 '7.5.2026',                    // planirani_kraj
+                '',                            // prethodnici
+                '2SS+10 days',                 // naslednici
                 '15.4.2026',                   // datum_ugovaranja
                 '2.5.2026',                    // datum_pocetka_radova
                 '6.5.2026',                    // datum_kraja_radova
@@ -44,8 +47,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 'Snimanje građevinskih osa',
                 '',                             // kolicina
                 '',                             // jedinica_mere
+                '3 days',                      // trajanje
                 '2.5.2026',
                 '4.5.2026',
+                '2SS+10 days',                 // prethodnici
+                '6SS+72 days,5SS+10 days,8SS', // naslednici
                 '',
                 '2.5.2026',
                 '4.5.2026',
@@ -64,8 +70,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 'Elaborat',
                 '',                             // kolicina
                 '',                             // jedinica_mere
+                '4 days',                      // trajanje
                 '3.5.2026',
                 '6.5.2026',
+                '24,30SS+10 days',             // prethodnici
+                '',                            // naslednici
                 '',
                 '3.5.2026',
                 '6.5.2026',
@@ -89,8 +98,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'opis_aktivnosti',
             'kolicina',
             'jedinica_mere',
+            'trajanje',
             'planirani_pocetak',
             'planirani_kraj',
+            'prethodnici',
+            'naslednici',
             'datum_ugovaranja',
             'realni_pocetak',
             'realni_kraj',
@@ -135,17 +147,20 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'E' => 35,  // opis_aktivnosti
             'F' => 15,  // kolicina
             'G' => 10,  // jedinica_mere
-            'H' => 15,  // planirani_pocetak
-            'I' => 12,  // planirani_kraj
-            'J' => 15,  // datum_ugovaranja
-            'K' => 15,  // realni_pocetak
-            'L' => 15,  // realni_kraj
-            'M' => 15,  // cena
-            'N' => 35,  // napomene
-            'O' => 35,  // lokacija_na_objektu_opis
-            'P' => 40,  // lokacija_na_objektu_slika
-            'Q' => 14,  // lokacija_pin_x
-            'R' => 14,  // lokacija_pin_y
+            'H' => 12,  // trajanje
+            'I' => 15,  // planirani_pocetak
+            'J' => 12,  // planirani_kraj
+            'K' => 28,  // prethodnici
+            'L' => 28,  // naslednici
+            'M' => 15,  // datum_ugovaranja
+            'N' => 15,  // realni_pocetak
+            'O' => 15,  // realni_kraj
+            'P' => 15,  // cena
+            'Q' => 35,  // napomene
+            'R' => 35,  // lokacija_na_objektu_opis
+            'S' => 40,  // lokacija_na_objektu_slika
+            'T' => 14,  // lokacija_pin_x
+            'U' => 14,  // lokacija_pin_y
         ];
     }
 }

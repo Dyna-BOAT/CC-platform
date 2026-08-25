@@ -173,13 +173,16 @@ foreach ($lines as $line) {
         'opis_aktivnosti' => $taskName,
         'kolicina' => $kolicina,
         'jedinica_mere' => $jm,
+        'trajanje' => $duration,
         'planirani_pocetak' => $planStart,
         'planirani_kraj' => $planEnd,
+        'prethodnici' => $predAndRest,
+        'naslednici' => '',
         'datum_ugovaranja' => '',
         'realni_pocetak' => '',
         'realni_kraj' => '',
         'cena' => '',
-        'napomene' => trim($duration . ($predAndRest !== '' ? ' | ' . $predAndRest : '')),
+        'napomene' => '',
         'lokacija_na_objektu_opis' => '',
         'lokacija_na_objektu_slika' => '',
         'lokacija_pin_x' => '',
@@ -194,7 +197,8 @@ if ($rows === []) {
 
 $headers = [
     'sifra_ugovaranja', 'sifra', 'opis_aktivnosti', 'kolicina', 'jedinica_mere',
-    'planirani_pocetak', 'planirani_kraj', 'datum_ugovaranja', 'realni_pocetak', 'realni_kraj',
+    'trajanje', 'planirani_pocetak', 'planirani_kraj', 'prethodnici', 'naslednici',
+    'datum_ugovaranja', 'realni_pocetak', 'realni_kraj',
     'cena', 'napomene', 'lokacija_na_objektu_opis', 'lokacija_na_objektu_slika',
     'lokacija_pin_x', 'lokacija_pin_y',
 ];
