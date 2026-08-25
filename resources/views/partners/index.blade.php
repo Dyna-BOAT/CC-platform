@@ -215,9 +215,11 @@
                     @endif
                 </td>
                 <td>{{ $partner->updatedBy ? $partner->updatedBy->name : 'N/A' }} ({{ $partner->updated_at ? $partner->updated_at->format('d.m.Y H:i') : 'N/A' }})</td>
-                <td>
+                <td class="text-nowrap">
                     <a href="{{ route('poslovni-partner.panel', $partner) }}" class="btn btn-sm btn-info">Prikaži</a>
-                    <a href="{{ route('partners.edit', $partner) }}" class="btn btn-sm btn-warning">Izmeni</a>
+                    @if(!empty($canManagePartners) && $canManagePartners)
+                        <a href="{{ route('partners.edit', $partner) }}" class="btn btn-sm btn-warning">Izmeni</a>
+                    @endif
                 </td>
             </tr>
             @endforeach

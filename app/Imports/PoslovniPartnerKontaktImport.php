@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
+use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Support\PoslovniPartnerTaxonomy;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -16,6 +17,8 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
     private int|null $actorUserId;
 
     private bool $canImportResearchFields;
+
+    private PoslovniPartnerActivityLogger $activity;
 
     private int $partnersCreated = 0;
 
@@ -30,6 +33,7 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
     {
         $this->actorUserId = $actorUserId;
         $this->canImportResearchFields = $canImportResearchFields;
+        $this->activity = app(PoslovniPartnerActivityLogger::class);
     }
 
     public function collection(Collection $rows)
@@ -125,11 +129,25 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
 
                 $partner = PoslovniPartner::query()->where($lookup)->first();
                 if ($partner) {
+                    $before = $this->activity->partnerSnapshot($partner);
                     $partner->fill($data);
                     $partner->save();
+                    $partner->refresh();
+                    $changes = $this->activity->diffAttributes(
+                        $before,
+                        $this->activity->partnerSnapshot($partner)
+                    );
+                    if ($changes !== []) {
+                        $this->activity->log($partner, 'import', 'Ažuriranje partnera preko Excel importa', [
+                            'changes' => $changes,
+                        ], null, $this->actorUserId);
+                    }
                     $this->partnersUpdated++;
                 } else {
                     $partner = PoslovniPartner::create($data);
+                    $this->activity->log($partner, 'import', 'Kreiranje partnera preko Excel importa', [
+                        'snapshot' => $this->activity->partnerSnapshot($partner),
+                    ], null, $this->actorUserId);
                     $this->partnersCreated++;
                 }
 
@@ -160,13 +178,14 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
 
                     $existing = $contactQuery->first();
                     if (! $existing) {
-                        $partner->kontakti()->create([
+                        $created = $partner->kontakti()->create([
                             'ime' => $kontaktPunoIme,
                             'prezime' => null,
                             'email' => $kontaktEmail !== '' ? $kontaktEmail : null,
                             'telefon' => $kontaktTelefon !== '' ? $kontaktTelefon : null,
                             'pozicija' => $kontaktPozicija !== '' ? $kontaktPozicija : null,
                         ]);
+                        $this->activity->logKontaktCreated($partner, $created);
                         $this->contactsCreated++;
                     }
                 }

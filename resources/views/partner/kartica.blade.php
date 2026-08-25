@@ -9,6 +9,12 @@
 <div class="container py-5">
 
     <h3>{{ $partner->naziv }}</h3>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ route('partners.index') }}" class="btn btn-sm btn-outline-secondary">← Lista partnera</a>
+        @if($canManagePartners)
+            <a href="{{ route('partners.edit', $partner) }}" class="btn btn-sm btn-warning">Izmeni partnera</a>
+        @endif
+    </div>
     <p>
         Email: {{ $partner->email ?? '-' }} <br>
         PIB: {{ $partner->pib ?? '-' }} <br>
@@ -44,6 +50,59 @@
         Broj dana plaćanja: {{ $partner->broj_dana_placanja !== null ? $partner->broj_dana_placanja : '-' }} <br>
         Datum plaćanja: {{ $partner->datum_placanja ? \Carbon\Carbon::parse($partner->datum_placanja)->format('d.m.Y') : '-' }}
     </p>
+
+    <hr>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Istorija izmena</h5>
+        <span class="small text-muted">ko je šta menjao / dodavao kontakte</span>
+    </div>
+    @php $partnerActivityEntries = $partnerActivityEntries ?? []; @endphp
+    @if(count($partnerActivityEntries) > 0)
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered align-middle bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:140px;">Datum</th>
+                        <th style="width:160px;">Korisnik</th>
+                        <th style="width:160px;">Akcija</th>
+                        <th>Detalji</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($partnerActivityEntries as $entry)
+                        <tr>
+                            <td class="small text-nowrap">{{ $entry['at'] ?? '—' }}</td>
+                            <td class="small">{{ $entry['user'] ?? '—' }}</td>
+                            <td>
+                                <span class="badge {{ $entry['badge'] ?? 'bg-secondary' }}">
+                                    {{ $entry['action_label'] ?? ($entry['action'] ?? '—') }}
+                                </span>
+                                @if(!empty($entry['legacy']))
+                                    <span class="badge bg-light text-muted border">stari trag</span>
+                                @endif
+                            </td>
+                            <td class="small">
+                                @if(!empty($entry['comment']))
+                                    <div class="mb-1">{{ $entry['comment'] }}</div>
+                                @endif
+                                @if(!empty($entry['details']))
+                                    <ul class="mb-0 ps-3">
+                                        @foreach($entry['details'] as $detail)
+                                            <li>{{ $detail }}</li>
+                                        @endforeach
+                                    </ul>
+                                @elseif(empty($entry['comment']))
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @else
+        <p class="text-muted mb-4">Još nema sačuvane istorije izmena za ovog partnera.</p>
+    @endif
 
     <hr>
     <div class="d-flex justify-content-between align-items-center mb-3">

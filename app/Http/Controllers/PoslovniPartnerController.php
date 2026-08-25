@@ -10,6 +10,7 @@ use App\Models\KontaktOsoba;
 use App\Models\PartnerRating;
 use App\Models\PoslovniPartner;
 use App\Support\PoslovniPartnerTaxonomy;
+use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,11 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PoslovniPartnerController extends Controller
 {
+    private function partnerActivity(): PoslovniPartnerActivityLogger
+    {
+        return app(PoslovniPartnerActivityLogger::class);
+    }
+
     private const RUKOVODILAC_NABAVKE_ROLES = [
         'Rukovodilac službe nabavke',
         'Rukovodilac sluzbe nabavke',
@@ -228,11 +234,14 @@ class PoslovniPartnerController extends Controller
             'partners' => $partners,
             'tipPartneraOptions' => PoslovniPartnerTaxonomy::tipPartneraOptions(),
             'delatnostOptions' => PoslovniPartnerTaxonomy::delatnostOptions(),
+            'canManagePartners' => $this->canManagePartners(),
         ]);
     }
 
     public function create()
     {
+        $this->assertCanManagePartners();
+
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
         $grupe = GrupaRadova::orderBy('sifra')->get();
         $vrste = VrstaRadova::orderBy('naziv')->get();
@@ -325,6 +334,7 @@ class PoslovniPartnerController extends Controller
         }
 
         $partner = PoslovniPartner::create($data);
+        $this->partnerActivity()->logCreated($partner);
 
         // Save kategorije radova
         if ($request->has('kategorije_radova')) {
@@ -355,6 +365,8 @@ class PoslovniPartnerController extends Controller
 
     public function edit(PoslovniPartner $partner)
     {
+        $this->assertCanManagePartners();
+
         $partner->load(['kategorijeRadova', 'kontakti']);
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
         $grupe = \App\Models\Kategorije\GrupaRadova::orderBy('sifra')->get();
@@ -443,7 +455,14 @@ class PoslovniPartnerController extends Controller
             $data['fleksibilnost_placanja'] = null;
         }
 
+        $before = $this->partnerActivity()->partnerSnapshot($partner);
         $partner->update($data);
+        $partner->refresh();
+        $this->partnerActivity()->logUpdated(
+            $partner,
+            $before,
+            $this->partnerActivity()->partnerSnapshot($partner)
+        );
 
         // Update kategorije radova - delete old and add new
         if ($request->has('kategorije_radova')) {
@@ -483,14 +502,30 @@ class PoslovniPartnerController extends Controller
             'ugovoriKooperant.aneksi',
             'kontakti',
             'ratings.user',
+            'updatedBy',
         ]);
 
         $ponudeStats = $partner->ponudeStatistika();
         $ugovoreniPeriod = $partner->ugovoreniPeriod();
         $ugovoriKooperanta = $partner->ugovoriKooperant()->with(['planUgovaranja.project', 'planUgovaranja.grupaRadova', 'aneksi'])->orderBy('created_at', 'desc')->get();
         $emailUpitStatsRows = $emailUpitStats->statsForPartnerDisplay($partner);
+        $partnerActivityEntries = $this->partnerActivity()->entriesForPartner(
+            $partner,
+            $this->canSeePartnerResearchFields()
+        );
+        $partnerActivityEntries = array_values(array_filter(
+            $partnerActivityEntries,
+            static fn (array $e) => empty($e['hidden'])
+        ));
 
-        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta', 'emailUpitStatsRows'))
+        return view('partner.kartica', compact(
+            'partner',
+            'ponudeStats',
+            'ugovoreniPeriod',
+            'ugovoriKooperanta',
+            'emailUpitStatsRows',
+            'partnerActivityEntries'
+        ))
             ->with('canManagePartners', $this->canManagePartners())
             ->with('canSeePartnerResearchFields', $this->canSeePartnerResearchFields());
     }
@@ -531,7 +566,8 @@ class PoslovniPartnerController extends Controller
         $data['prezime'] = null;
         $data['inactive'] = (bool) ($data['inactive'] ?? false);
 
-        $partner->kontakti()->create($data);
+        $kontakt = $partner->kontakti()->create($data);
+        $this->partnerActivity()->logKontaktCreated($partner, $kontakt);
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno dodata!');
     }
@@ -556,7 +592,15 @@ class PoslovniPartnerController extends Controller
         $data['ime'] = trim((string) ($data['ime'] ?? ''));
         $data['prezime'] = null;
         $data['inactive'] = (bool) ($data['inactive'] ?? false);
+        $before = $this->partnerActivity()->kontaktSnapshot($kontakt);
         $kontakt->update($data);
+        $kontakt->refresh();
+        $this->partnerActivity()->logKontaktUpdated(
+            $partner,
+            $kontakt,
+            $before,
+            $this->partnerActivity()->kontaktSnapshot($kontakt)
+        );
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno ažurirana!');
     }
@@ -569,7 +613,7 @@ class PoslovniPartnerController extends Controller
                 continue;
             }
 
-            $partner->kontakti()->create([
+            $created = $partner->kontakti()->create([
                 'ime' => $ime,
                 'prezime' => null,
                 'email' => $kontakt['email'] ?? null,
@@ -577,6 +621,7 @@ class PoslovniPartnerController extends Controller
                 'pozicija' => $kontakt['pozicija'] ?? null,
                 'inactive' => false,
             ]);
+            $this->partnerActivity()->logKontaktCreated($partner, $created);
         }
     }
 
