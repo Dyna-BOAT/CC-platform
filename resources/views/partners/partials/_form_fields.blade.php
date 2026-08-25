@@ -2,13 +2,18 @@
     $partner = $partner ?? null;
     $val = fn (string $field, $default = '') => old($field, $partner?->$field ?? $default);
     $selectedTip = old('tip', $partner?->tip ?? '');
-    $selectedTipPartnera = old('tip_partnera', $partner?->tip_partnera ?? '');
-    $selectedDelatnost = old('delatnost', $partner?->delatnost ?? '');
+    $selectedTipPartnera = \App\Support\PoslovniPartnerTaxonomy::normalizeList(
+        old('tip_partnera', $partner?->tip_partnera ?? [])
+    );
+    $selectedDelatnost = \App\Support\PoslovniPartnerTaxonomy::normalizeList(
+        old('delatnost', $partner?->delatnost ?? [])
+    );
     $tipPartneraOptions = \App\Support\PoslovniPartnerTaxonomy::tipPartneraOptions();
     $delatnostOptions = \App\Support\PoslovniPartnerTaxonomy::delatnostOptions();
     $delatnostTipMap = collect(config('poslovni-partner-taxonomy.delatnosti', []))
         ->mapWithKeys(fn ($item, $key) => [$key => $item['tip_partnera'] ?? null])
         ->all();
+    $canSeePartnerResearchFields = $canSeePartnerResearchFields ?? false;
 @endphp
 
 <div class="form-group">
@@ -65,24 +70,27 @@
 </div>
 <div class="form-group">
     <label for="tip_partnera">Tip partnera</label>
-    <select class="form-control" id="tip_partnera" name="tip_partnera">
-        <option value="">Izaberite tip partnera</option>
+    <select class="form-control js-partner-tip-partnera" id="tip_partnera" name="tip_partnera[]" multiple>
         @foreach($tipPartneraOptions as $value => $label)
-            <option value="{{ $value }}" @selected($selectedTipPartnera === $value)>{{ $label }}</option>
+            <option value="{{ $value }}" @selected(in_array($value, $selectedTipPartnera, true))>{{ $label }}</option>
         @endforeach
     </select>
+    <small class="text-muted d-block mt-1">Možete izabrati više tipova partnera.</small>
+    @error('tip_partnera') <div class="text-danger small">{{ $message }}</div> @enderror
+    @error('tip_partnera.*') <div class="text-danger small">{{ $message }}</div> @enderror
 </div>
 <div class="form-group">
     <label for="delatnost">Delatnost</label>
-    <select class="form-control" id="delatnost" name="delatnost">
-        <option value="">Izaberite delatnost</option>
+    <select class="form-control js-partner-delatnost" id="delatnost" name="delatnost[]" multiple>
         @foreach($delatnostOptions as $value => $label)
             <option value="{{ $value }}"
                     data-tip-partnera="{{ $delatnostTipMap[$value] ?? '' }}"
-                    @selected($selectedDelatnost === $value)>{{ $label }}</option>
+                    @selected(in_array($value, $selectedDelatnost, true))>{{ $label }}</option>
         @endforeach
     </select>
-    <small class="text-muted d-block mt-1">Izbor delatnosti može automatski predložiti tip partnera; oba polja se mogu birati nezavisno.</small>
+    <small class="text-muted d-block mt-1">Možete izabrati više delatnosti. Unosom teksta filtrirajte listu. Izbor delatnosti može predložiti tip partnera.</small>
+    @error('delatnost') <div class="text-danger small">{{ $message }}</div> @enderror
+    @error('delatnost.*') <div class="text-danger small">{{ $message }}</div> @enderror
 </div>
 <div class="form-group">
     <label for="subcategory_id">Potkategorija</label>
@@ -112,7 +120,33 @@
     <label for="partner_status_komentar">Komentar (status)</label>
     <textarea class="form-control" id="partner_status_komentar" name="partner_status_komentar" rows="2">{{ old('partner_status_komentar', $partner?->partner_status_komentar ?? '') }}</textarea>
 </div>
-<div id="podizvodjac-meta" style="display:none;">
+@if($canSeePartnerResearchFields)
+<div class="form-group">
+    <label for="prihod_2025">Prihod (2025)</label>
+    <input type="number"
+           step="0.01"
+           min="0"
+           class="form-control @error('prihod_2025') is-invalid @enderror"
+           id="prihod_2025"
+           name="prihod_2025"
+           value="{{ $val('prihod_2025') }}"
+           placeholder="npr. 1250000.00">
+    @error('prihod_2025') <div class="invalid-feedback">{{ $message }}</div> @enderror
+</div>
+<div class="form-group">
+    <label for="broj_zaposlenih">Broj zaposlenih</label>
+    <input type="number"
+           min="0"
+           step="1"
+           class="form-control @error('broj_zaposlenih') is-invalid @enderror"
+           id="broj_zaposlenih"
+           name="broj_zaposlenih"
+           value="{{ $val('broj_zaposlenih') }}"
+           placeholder="npr. 45">
+    @error('broj_zaposlenih') <div class="invalid-feedback">{{ $message }}</div> @enderror
+</div>
+@endif
+<div id="podizvodjac-meta">
     <div class="form-group">
         <label for="kadrovski_potencijal">Kadrovski potencijal</label>
         <select class="form-control" id="kadrovski_potencijal" name="kadrovski_potencijal">
@@ -146,67 +180,48 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const tipEl = document.getElementById('tip');
-    const metaEl = document.getElementById('podizvodjac-meta');
-    const tipPartneraEl = document.getElementById('tip_partnera');
-    const delatnostEl = document.getElementById('delatnost');
-    if (!tipEl || !metaEl) return;
-
-    function toggleMeta() {
-        if (tipEl.value === 'podizvodjac') {
-            metaEl.style.display = '';
-        } else {
-            metaEl.style.display = 'none';
-            ['kadrovski_potencijal', 'inostranstvo', 'fleksibilnost_placanja'].forEach(function (id) {
-                const el = document.getElementById(id);
-                if (el) el.value = '';
-            });
-        }
+    const tipSelect = document.getElementById('tip');
+    const tipHint = document.getElementById('tip-ostalo-hint');
+    if (tipSelect && tipHint) {
+        const syncTipHint = function () {
+            tipHint.style.display = tipSelect.value === 'ostalo' ? 'block' : 'none';
+        };
+        tipSelect.addEventListener('change', syncTipHint);
+        syncTipHint();
     }
 
-    function filterDelatnostiByTip() {
-        if (!delatnostEl || !tipPartneraEl) return;
-        const selectedTipPartnera = tipPartneraEl.value;
-        const currentDelatnost = delatnostEl.value;
-
-        Array.from(delatnostEl.options).forEach(function (opt, idx) {
-            if (idx === 0) {
-                opt.hidden = false;
-                return;
-            }
-            const mappedTip = opt.getAttribute('data-tip-partnera') || '';
-            opt.hidden = selectedTipPartnera !== '' && mappedTip !== selectedTipPartnera;
-        });
-
-        if (currentDelatnost) {
-            const currentOpt = delatnostEl.querySelector('option[value="' + CSS.escape(currentDelatnost) + '"]');
-            if (currentOpt && currentOpt.hidden) {
-                delatnostEl.value = '';
-            }
-        }
+    if (!window.jQuery || !jQuery.fn.select2) {
+        return;
     }
 
-    tipEl.addEventListener('change', function () {
-        toggleMeta();
-        const hint = document.getElementById('tip-ostalo-hint');
-        if (hint) {
-            hint.style.display = tipEl.value === 'ostalo' ? '' : 'none';
-        }
+    const $ = jQuery;
+    const $tipPartnera = $('#tip_partnera');
+    const $delatnost = $('#delatnost');
+
+    $tipPartnera.select2({
+        width: '100%',
+        placeholder: 'Izaberite tip(ove) partnera',
+        allowClear: true,
+        closeOnSelect: false
     });
 
-    tipPartneraEl?.addEventListener('change', filterDelatnostiByTip);
-
-    delatnostEl?.addEventListener('change', function () {
-        const opt = delatnostEl.options[delatnostEl.selectedIndex];
-        const suggestedTip = opt?.getAttribute('data-tip-partnera') || '';
-        if (suggestedTip && tipPartneraEl && !tipPartneraEl.value) {
-            tipPartneraEl.value = suggestedTip;
-            filterDelatnostiByTip();
-        }
+    $delatnost.select2({
+        width: '100%',
+        placeholder: 'Pretražite i izaberite delatnost(i)',
+        allowClear: true,
+        closeOnSelect: false
     });
 
-    toggleMeta();
-    filterDelatnostiByTip();
+    $delatnost.on('select2:select', function (e) {
+        const tipKey = e.params?.data?.element?.getAttribute('data-tip-partnera') || '';
+        if (!tipKey || !$tipPartnera.length) {
+            return;
+        }
+        const current = $tipPartnera.val() || [];
+        if (!current.includes(tipKey)) {
+            $tipPartnera.val(current.concat([tipKey])).trigger('change');
+        }
+    });
 });
 </script>
 @endpush

@@ -112,6 +112,21 @@ class PoslovniPartnerController extends Controller
         ]);
     }
 
+    private function canSeePartnerResearchFields(): bool
+    {
+        $u = auth()->user();
+        if (! $u) {
+            return false;
+        }
+
+        return $u->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Istraživanje i razvoj',
+            'Istrazivanje i razvoj',
+        ]);
+    }
+
     public function exportTemplate()
     {
         $fileName = 'poslovni_partner_i_kontakti_template.xlsx';
@@ -131,7 +146,10 @@ class PoslovniPartnerController extends Controller
             'file' => 'required|file|mimes:xlsx,xls,csv',
         ]);
 
-        $import = new \App\Imports\PoslovniPartnerKontaktImport(auth()->id());
+        $import = new \App\Imports\PoslovniPartnerKontaktImport(
+            auth()->id(),
+            $this->canSeePartnerResearchFields()
+        );
 
         DB::beginTransaction();
         try {
@@ -160,16 +178,27 @@ class PoslovniPartnerController extends Controller
             $query->visibleInLists();
         }
 
-        if ($request->filled('tip')) {
-            $query->where('tip', $request->tip);
+        // Uloga partnera (`tip`) — filter sakriven u UI; ostaje u bazi.
+        // if ($request->filled('tip')) {
+        //     $query->where('tip', $request->tip);
+        // }
+
+        $tipPartneraFilter = PoslovniPartnerTaxonomy::normalizeList($request->input('tip_partnera'));
+        if ($tipPartneraFilter !== []) {
+            $query->where(function ($q) use ($tipPartneraFilter) {
+                foreach ($tipPartneraFilter as $tipKey) {
+                    $q->orWhereJsonContains('tip_partnera', $tipKey);
+                }
+            });
         }
 
-        if ($request->filled('tip_partnera')) {
-            $query->where('tip_partnera', $request->tip_partnera);
-        }
-
-        if ($request->filled('delatnost')) {
-            $query->where('delatnost', $request->delatnost);
+        $delatnostFilter = PoslovniPartnerTaxonomy::normalizeList($request->input('delatnost'));
+        if ($delatnostFilter !== []) {
+            $query->where(function ($q) use ($delatnostFilter) {
+                foreach ($delatnostFilter as $delatnostKey) {
+                    $q->orWhereJsonContains('delatnost', $delatnostKey);
+                }
+            });
         }
 
         if ($request->filled('mesto')) {
@@ -180,9 +209,10 @@ class PoslovniPartnerController extends Controller
             $query->where('drzava', 'like', '%'.$request->drzava.'%');
         }
 
-        if ($request->filled('partner_status')) {
-            $query->where('partner_status', $request->partner_status);
-        }
+        // Status — uklonjen iz napredne pretrage (ostaje na formi/kartici).
+        // if ($request->filled('partner_status')) {
+        //     $query->where('partner_status', $request->partner_status);
+        // }
 
         $partners = $query
             ->with([
@@ -208,7 +238,14 @@ class PoslovniPartnerController extends Controller
         $vrste = VrstaRadova::orderBy('naziv')->get();
         $pozicije = PozicijaRadova::orderBy('naziv')->get();
         $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
-        return view('partners.create', compact('subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
+        return view('partners.create', [
+            'subcategories' => $subcategories,
+            'grupe' => $grupe,
+            'vrste' => $vrste,
+            'pozicije' => $pozicije,
+            'podpozicije' => $podpozicije,
+            'canSeePartnerResearchFields' => $this->canSeePartnerResearchFields(),
+        ]);
     }
 
     public function store(Request $request)
@@ -228,11 +265,15 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
-            'tip_partnera' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
-            'delatnost' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
+            'tip_partnera' => 'nullable|array',
+            'tip_partnera.*' => 'string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
+            'delatnost' => 'nullable|array',
+            'delatnost.*' => 'string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',
+            'prihod_2025' => 'nullable|numeric|min:0|max:9999999999999.99',
+            'broj_zaposlenih' => 'nullable|integer|min:0|max:10000000',
             'kadrovski_potencijal' => 'nullable|string|max:255',
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
@@ -257,13 +298,27 @@ class PoslovniPartnerController extends Controller
 
         $data = $request->all();
         $data['user_id'] = auth()->id();
+        $data['tip_partnera'] = PoslovniPartnerTaxonomy::normalizeList($request->input('tip_partnera'));
+        $data['delatnost'] = PoslovniPartnerTaxonomy::normalizeList($request->input('delatnost'));
+        if ($data['tip_partnera'] === []) {
+            $data['tip_partnera'] = null;
+        }
+        if ($data['delatnost'] === []) {
+            $data['delatnost'] = null;
+        }
+
+        if (! $this->canSeePartnerResearchFields()) {
+            unset($data['prihod_2025'], $data['broj_zaposlenih']);
+        } else {
+            $data['prihod_2025'] = $request->filled('prihod_2025') ? $request->input('prihod_2025') : null;
+            $data['broj_zaposlenih'] = $request->filled('broj_zaposlenih') ? (int) $request->input('broj_zaposlenih') : null;
+        }
 
         if (!empty($data['website'])) {
             $data['website'] = trim((string) $data['website']);
         }
 
-        // Only persist dropdowns when type is podizvodjac
-        if ($data['tip'] !== 'podizvodjac') {
+        if (($data['tip'] ?? null) !== 'podizvodjac') {
             $data['kadrovski_potencijal'] = null;
             $data['inostranstvo'] = null;
             $data['fleksibilnost_placanja'] = null;
@@ -306,7 +361,15 @@ class PoslovniPartnerController extends Controller
         $vrste = \App\Models\Kategorije\VrstaRadova::orderBy('naziv')->get();
         $pozicije = \App\Models\Kategorije\PozicijaRadova::orderBy('naziv')->get();
         $podpozicije = \App\Models\Kategorije\PodpozicijaRadova::orderBy('naziv')->get();
-        return view('partners.edit', compact('partner', 'subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
+        return view('partners.edit', [
+            'partner' => $partner,
+            'subcategories' => $subcategories,
+            'grupe' => $grupe,
+            'vrste' => $vrste,
+            'pozicije' => $pozicije,
+            'podpozicije' => $podpozicije,
+            'canSeePartnerResearchFields' => $this->canSeePartnerResearchFields(),
+        ]);
     }
 
     public function update(Request $request, PoslovniPartner $partner)
@@ -326,11 +389,15 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
-            'tip_partnera' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
-            'delatnost' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
+            'tip_partnera' => 'nullable|array',
+            'tip_partnera.*' => 'string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
+            'delatnost' => 'nullable|array',
+            'delatnost.*' => 'string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',
+            'prihod_2025' => 'nullable|numeric|min:0|max:9999999999999.99',
+            'broj_zaposlenih' => 'nullable|integer|min:0|max:10000000',
             'kadrovski_potencijal' => 'nullable|string|max:255',
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
@@ -350,12 +417,27 @@ class PoslovniPartnerController extends Controller
 
         $data = $request->all();
         $data['user_id'] = auth()->id();
+        $data['tip_partnera'] = PoslovniPartnerTaxonomy::normalizeList($request->input('tip_partnera'));
+        $data['delatnost'] = PoslovniPartnerTaxonomy::normalizeList($request->input('delatnost'));
+        if ($data['tip_partnera'] === []) {
+            $data['tip_partnera'] = null;
+        }
+        if ($data['delatnost'] === []) {
+            $data['delatnost'] = null;
+        }
+
+        if (! $this->canSeePartnerResearchFields()) {
+            unset($data['prihod_2025'], $data['broj_zaposlenih']);
+        } else {
+            $data['prihod_2025'] = $request->filled('prihod_2025') ? $request->input('prihod_2025') : null;
+            $data['broj_zaposlenih'] = $request->filled('broj_zaposlenih') ? (int) $request->input('broj_zaposlenih') : null;
+        }
 
         if (!empty($data['website'])) {
             $data['website'] = trim((string) $data['website']);
         }
 
-        if ($data['tip'] !== 'podizvodjac') {
+        if (($data['tip'] ?? null) !== 'podizvodjac') {
             $data['kadrovski_potencijal'] = null;
             $data['inostranstvo'] = null;
             $data['fleksibilnost_placanja'] = null;
@@ -409,7 +491,8 @@ class PoslovniPartnerController extends Controller
         $emailUpitStatsRows = $emailUpitStats->statsForPartnerDisplay($partner);
 
         return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta', 'emailUpitStatsRows'))
-            ->with('canManagePartners', $this->canManagePartners());
+            ->with('canManagePartners', $this->canManagePartners())
+            ->with('canSeePartnerResearchFields', $this->canSeePartnerResearchFields());
     }
 
     public function upsertRating(Request $request, PoslovniPartner $partner)

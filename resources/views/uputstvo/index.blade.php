@@ -20,7 +20,7 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.pravljenje-fakture') }}" class="text-primary">Pravljenje fakture (izlazne i ulazne situacije)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.import-dinamike') }}" class="text-primary">Priprema i import dinamike izvođenja za potrebe praćenja projekta</a></li>
                         <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <span>Import poslovnog partnera i kontakata (Excel template)</span>
+                            <a href="{{ route('uputstvo.import-poslovnih-partnera') }}" class="text-primary">Import poslovnog partnera i kontakata (Excel)</a>
                             <a href="{{ route('partners.export-template') }}" class="btn btn-sm btn-outline-success" target="_blank">
                                 <i class="bi bi-file-earmark-excel"></i> Preuzmi template
                             </a>

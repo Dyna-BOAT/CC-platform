@@ -301,6 +301,10 @@ Route::get('/uputstvo/import-dinamike', function () {
     return view('uputstvo.import-dinamike');
 })->middleware(['auth'])->name('uputstvo.import-dinamike');
 
+Route::get('/uputstvo/import-poslovnih-partnera', function () {
+    return view('uputstvo.import-poslovnih-partnera');
+})->middleware(['auth'])->name('uputstvo.import-poslovnih-partnera');
+
 Route::get('/uputstvo/kreiranje-kategorija', function () {
     return view('uputstvo.kreiranje-kategorija');
 })->middleware(['auth'])->name('uputstvo.kreiranje-kategorija');

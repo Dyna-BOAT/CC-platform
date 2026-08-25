@@ -11,21 +11,28 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
     {
         return [
             [
-                'ACME d.o.o.',          // partner_naziv
-                'dobavljac',            // partner_tip (investitor|podizvodjac|dobavljac|projektant)
-                'office@acme.rs',       // partner_email
-                '123456789',            // partner_pib
-                '01234567',             // partner_identifikacioni_broj
-                'Beograd',              // partner_mesto
-                'Srbija',               // partner_drzava
-                '',                     // partner_subcategory_id (opciono)
-                '',                     // partner_broj_dana_placanja (opciono)
-                '',                     // partner_datum_placanja (YYYY-MM-DD) (opciono)
-                'Petar Petrović',       // kontakt_ime (ime i prezime u jednom polju)
-                '',                     // kontakt_prezime (zastarelo — spaja se u kontakt_ime)
-                'petar@acme.rs',        // kontakt_email (opciono)
-                '+381 64 123 456',      // kontakt_telefon (opciono)
-                'Nabavka',              // kontakt_pozicija (opciono)
+                'ACME d.o.o.',
+                'dobavljac',
+                'office@acme.rs',
+                '123456789',
+                '01234567',
+                'Beograd',
+                'Srbija',
+                'gradjevinski_materijal_i_elementi|sistemi_oprema_i_uredjaji',
+                'elektro_materijal|boje_lakovi_premazi',
+                'Trgovina građevinskim materijalom',
+                'aktivan',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'Petar Petrović',
+                '',
+                'petar@acme.rs',
+                '+381 64 123 456',
+                'Nabavka',
             ],
             [
                 'ACME d.o.o.',
@@ -35,6 +42,13 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
                 '01234567',
                 'Beograd',
                 'Srbija',
+                'gradjevinski_materijal_i_elementi|sistemi_oprema_i_uredjaji',
+                'elektro_materijal|boje_lakovi_premazi',
+                'Trgovina građevinskim materijalom',
+                'aktivan',
+                '',
+                '',
+                '',
                 '',
                 '',
                 '',
@@ -57,6 +71,13 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
             'partner_identifikacioni_broj',
             'partner_mesto',
             'partner_drzava',
+            'partner_tip_partnera',
+            'partner_delatnost',
+            'partner_primarna_delatnost',
+            'partner_status',
+            'partner_status_komentar',
+            'partner_prihod_2025',
+            'partner_broj_zaposlenih',
             'partner_subcategory_id',
             'partner_broj_dana_placanja',
             'partner_datum_placanja',
@@ -68,4 +89,3 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
         ];
     }
 }
-

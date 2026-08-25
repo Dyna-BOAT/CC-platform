@@ -4,6 +4,7 @@
 @php
     $canSeeFinance = auth()->user()->canSeeFinanceSensitiveValues();
     $canManagePartners = $canManagePartners ?? false;
+    $canSeePartnerResearchFields = $canSeePartnerResearchFields ?? false;
 @endphp
 <div class="container py-5">
 
@@ -13,10 +14,32 @@
         PIB: {{ $partner->pib ?? '-' }} <br>
         Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }} <br>
         Uloga: {{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }} <br>
-        Tip partnera: {{ \App\Models\PoslovniPartner::tipPartneraLabel($partner->tip_partnera) }} <br>
-        Delatnost: {{ \App\Models\PoslovniPartner::delatnostLabel($partner->delatnost) }} <br>
+        Tip partnera: {{ \App\Models\PoslovniPartner::tipPartneraLabels($partner->tip_partnera) }} <br>
+        Delatnost: {{ \App\Models\PoslovniPartner::delatnostLabels($partner->delatnost) }} <br>
         @if(!empty($partner->primarna_delatnost))
             Primarna delatnost: {{ $partner->primarna_delatnost }} <br>
+        @endif
+        @if(!empty($partner->partner_status))
+            @php
+                $stLabel = match ((string) $partner->partner_status) {
+                    'proveriti_bilanse' => 'Proveriti bilanse',
+                    'aktivan' => 'Aktivan',
+                    'potencijalni_partner' => 'Potencijalni partner',
+                    'nije_za_saradnju' => 'Nije za saradnju',
+                    default => (string) $partner->partner_status,
+                };
+            @endphp
+            Status: {{ $stLabel }} <br>
+            @if(!empty($partner->partner_status_komentar))
+                Komentar (status): {{ $partner->partner_status_komentar }} <br>
+            @endif
+        @endif
+        @if(!empty($canSeePartnerResearchFields) && $canSeePartnerResearchFields)
+            Prihod (2025):
+            {{ $partner->prihod_2025 !== null
+                ? number_format((float) $partner->prihod_2025, 2, ',', '.')
+                : '—' }} <br>
+            Broj zaposlenih: {{ $partner->broj_zaposlenih !== null ? $partner->broj_zaposlenih : '—' }} <br>
         @endif
         Broj dana plaćanja: {{ $partner->broj_dana_placanja !== null ? $partner->broj_dana_placanja : '-' }} <br>
         Datum plaćanja: {{ $partner->datum_placanja ? \Carbon\Carbon::parse($partner->datum_placanja)->format('d.m.Y') : '-' }}

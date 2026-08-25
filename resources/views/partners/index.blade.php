@@ -28,6 +28,7 @@
                        value="{{ request('search') }}">
                 <div class="form-text">Firme uloge „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u.</div>
             </div>
+            {{-- Uloga partnera — filter sakriven; kolona `tip` ostaje u bazi.
             <div class="col-md-3">
                 <label for="tip" class="form-label">Uloga partnera</label>
                 <select name="tip" id="tip" class="form-select">
@@ -38,6 +39,8 @@
                     @endforeach
                 </select>
             </div>
+            --}}
+            {{-- Status uklonjen iz napredne pretrage (ostaje na formi/kartici).
             <div class="col-md-3">
                 <label for="partner_status" class="form-label">Status</label>
                 <select name="partner_status" id="partner_status" class="form-select">
@@ -48,28 +51,27 @@
                     <option value="nije_za_saradnju" @selected(request('partner_status') === 'nije_za_saradnju')>Nije za saradnju</option>
                 </select>
             </div>
+            --}}
             <div class="col-md-4">
                 <label for="tip_partnera" class="form-label">Tip partnera</label>
-                <select name="tip_partnera" id="tip_partnera" class="form-select">
-                    <option value="">Svi tipovi</option>
+                @php
+                    $selectedTipPartneraFilter = \App\Support\PoslovniPartnerTaxonomy::normalizeList(request('tip_partnera'));
+                @endphp
+                <select name="tip_partnera[]" id="tip_partnera" class="form-select js-filter-tip-partnera" multiple>
                     @foreach($tipPartneraOptions as $value => $label)
-                        <option value="{{ $value }}" @selected(request('tip_partnera') === $value)>{{ $label }}</option>
+                        <option value="{{ $value }}" @selected(in_array($value, $selectedTipPartneraFilter, true))>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="col-md-4">
                 <label for="delatnost" class="form-label">Delatnost</label>
-                <select name="delatnost" id="delatnost" class="form-select">
-                    <option value="">Sve delatnosti</option>
+                @php
+                    $selectedDelatnostFilter = \App\Support\PoslovniPartnerTaxonomy::normalizeList(request('delatnost'));
+                @endphp
+                <select name="delatnost[]" id="delatnost" class="form-select js-filter-delatnost" multiple>
                     @foreach($delatnostOptions as $value => $label)
-                        @php
-                            $mappedTip = config('poslovni-partner-taxonomy.delatnosti.'.$value.'.tip_partnera');
-                            $hiddenByTip = request('tip_partnera') && request('tip_partnera') !== $mappedTip;
-                        @endphp
                         <option value="{{ $value }}"
-                                data-tip-partnera="{{ $mappedTip }}"
-                                @if($hiddenByTip) hidden @endif
-                                @selected(request('delatnost') === $value)>{{ $label }}</option>
+                                @selected(in_array($value, $selectedDelatnostFilter, true))>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
@@ -123,7 +125,7 @@
                 <th>Delatnost</th>
                 <th>Primarna delatnost</th>
                 <th>PIB</th>
-                <th>Uloga</th>
+                {{-- <th>Uloga</th> --}}
                 <th>Status</th>
                 <th>Ocena</th>
                 <th>Poslednja promena</th>
@@ -148,16 +150,16 @@
                     @endif
                 </td>
                 <td style="min-width:180px;">
-                    <div class="small">{{ \App\Models\PoslovniPartner::tipPartneraLabel($partner->tip_partnera) }}</div>
+                    <div class="small">{{ \App\Models\PoslovniPartner::tipPartneraLabels($partner->tip_partnera) }}</div>
                 </td>
                 <td style="min-width:220px;">
-                    <div class="small">{{ \App\Models\PoslovniPartner::delatnostLabel($partner->delatnost) }}</div>
+                    <div class="small">{{ \App\Models\PoslovniPartner::delatnostLabels($partner->delatnost) }}</div>
                 </td>
                 <td style="min-width:220px;">
                     <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)($partner->primarna_delatnost ?? ''), 250) }}</div>
                 </td>
                 <td>{{ $partner->pib }}</td>
-                <td>{{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }}</td>
+                {{-- <td>{{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }}</td> --}}
                 <td style="min-width:190px;">
                     @php
                         $st = (string)($partner->partner_status ?? '');
@@ -290,33 +292,22 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const tipPartneraEl = document.getElementById('tip_partnera');
-    const delatnostEl = document.getElementById('delatnost');
-    if (!tipPartneraEl || !delatnostEl) return;
-
-    function filterDelatnosti() {
-        const selectedTip = tipPartneraEl.value;
-        const current = delatnostEl.value;
-
-        Array.from(delatnostEl.options).forEach(function (opt, idx) {
-            if (idx === 0) {
-                opt.hidden = false;
-                return;
-            }
-            const mappedTip = opt.getAttribute('data-tip-partnera') || '';
-            opt.hidden = selectedTip !== '' && mappedTip !== selectedTip;
-        });
-
-        if (current) {
-            const currentOpt = delatnostEl.querySelector('option[value="' + CSS.escape(current) + '"]');
-            if (currentOpt && currentOpt.hidden) {
-                delatnostEl.value = '';
-            }
-        }
+    if (!window.jQuery || !jQuery.fn.select2) {
+        return;
     }
-
-    tipPartneraEl.addEventListener('change', filterDelatnosti);
-    filterDelatnosti();
+    const $ = jQuery;
+    $('.js-filter-tip-partnera').select2({
+        width: '100%',
+        placeholder: 'Svi tipovi',
+        allowClear: true,
+        closeOnSelect: false
+    });
+    $('.js-filter-delatnost').select2({
+        width: '100%',
+        placeholder: 'Pretražite delatnost…',
+        allowClear: true,
+        closeOnSelect: false
+    });
 });
 </script>
 @endpush

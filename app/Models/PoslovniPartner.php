@@ -37,6 +37,8 @@ class PoslovniPartner extends Model
         'primarna_delatnost',
         'partner_status',
         'partner_status_komentar',
+        'prihod_2025',
+        'broj_zaposlenih',
         'kadrovski_potencijal_id',
         'kadrovski_potencijal',
         'inostranstvo_opcija_id',
@@ -50,6 +52,10 @@ class PoslovniPartner extends Model
 
     protected $casts = [
         'email_upiti_last_sent_at' => 'datetime',
+        'tip_partnera' => 'array',
+        'delatnost' => 'array',
+        'prihod_2025' => 'decimal:2',
+        'broj_zaposlenih' => 'integer',
     ];
 
     public function ugovoriInvestitora()
@@ -187,8 +193,8 @@ class PoslovniPartner extends Model
                             ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
 
                         $delatnostKeys = PoslovniPartnerTaxonomy::delatnostKeysMatchingTerm($term);
-                        if ($delatnostKeys !== []) {
-                            $search->orWhereIn('delatnost', $delatnostKeys);
+                        foreach ($delatnostKeys as $delatnostKey) {
+                            $search->orWhereJsonContains('delatnost', $delatnostKey);
                         }
                     });
             });
@@ -256,9 +262,25 @@ class PoslovniPartner extends Model
         return PoslovniPartnerTaxonomy::tipPartneraLabel($tipPartnera);
     }
 
+    /**
+     * @param  array<int, string>|string|null  $tipPartnera
+     */
+    public static function tipPartneraLabels(array|string|null $tipPartnera): string
+    {
+        return PoslovniPartnerTaxonomy::tipPartneraLabels($tipPartnera);
+    }
+
     public static function delatnostLabel(?string $delatnost): string
     {
         return PoslovniPartnerTaxonomy::delatnostLabel($delatnost);
+    }
+
+    /**
+     * @param  array<int, string>|string|null  $delatnost
+     */
+    public static function delatnostLabels(array|string|null $delatnost): string
+    {
+        return PoslovniPartnerTaxonomy::delatnostLabels($delatnost);
     }
 
     public static function isHiddenFromLists(?string $tip): bool
