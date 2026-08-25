@@ -843,6 +843,7 @@
                                             id="{{ $stavka_id }}realni_pocetak"
                                             name="realni_pocetak"
                                             value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
+                                        <div class="form-text small">Dopunska: planirani datumi se pomeraju prema realnom početku.</div>
                                     </div>
 
                                     <div class="col-12 col-md-6">
@@ -892,6 +893,9 @@
                                             <label class="form-check-label" for="{{ $stavka_id }}dopunska_ponuda">
                                                 Dopunska ponuda
                                             </label>
+                                            <div class="form-text small">
+                                                Pri unosu realnog početka planirani početak/kraj se pomeraju za isti broj dana.
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

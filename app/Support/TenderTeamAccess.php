@@ -47,6 +47,10 @@ class TenderTeamAccess
             return false;
         }
 
+        if (TenderProcessAccess::canManageProcess($user)) {
+            return true;
+        }
+
         if (self::hasTeamFullAccess($user, $tender)) {
             return true;
         }
@@ -68,6 +72,10 @@ class TenderTeamAccess
     {
         if (! $user) {
             return false;
+        }
+
+        if (TenderProcessAccess::canManageProcess($user)) {
+            return true;
         }
 
         if (self::hasTeamFullAccess($user, $tender)) {
@@ -94,6 +102,10 @@ class TenderTeamAccess
     {
         if (! $user) {
             return false;
+        }
+
+        if (TenderProcessAccess::canManageProcess($user)) {
+            return true;
         }
 
         if (self::hasTeamFullAccess($user, $tender)) {

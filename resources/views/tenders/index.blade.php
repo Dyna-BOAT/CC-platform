@@ -174,7 +174,7 @@
                 'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
                 'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
                 'Istraživanje i razvoj'
-            ]))
+            ]) || \App\Support\TenderProcessAccess::canManageProcess(auth()->user()))
                 <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
                     <small>+ Upiši tender</small>
                 </button>

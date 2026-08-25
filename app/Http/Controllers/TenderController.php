@@ -12,6 +12,7 @@ use App\Models\TenderPonuda;
 use App\Models\User;
 use App\Services\ProjectLicnaKartaTep0Sync;
 use App\Support\TechnicalDirectorRoles;
+use App\Support\TenderProcessAccess;
 use App\Support\TenderSektori;
 use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
@@ -212,6 +213,10 @@ class TenderController extends Controller
             return true;
         }
 
+        if (TenderProcessAccess::canManageProcess($u) && $this->canViewTender($tender)) {
+            return true;
+        }
+
         if ($u->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'Rukovodilac pravne sluzbe'])
             && $this->canViewTender($tender)) {
             return true;
@@ -230,7 +235,8 @@ class TenderController extends Controller
             return false;
         }
 
-        return ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_DOCS_AND_OFFER_ROLES))
+        return (($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_DOCS_AND_OFFER_ROLES))
+                || TenderProcessAccess::canManageProcess($u))
                 && $this->canViewTender($tender))
             || $this->userHasTeamFullAccessOnTender($u, $tender);
     }
@@ -239,7 +245,8 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_EDIT_ROLES))) {
+        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_EDIT_ROLES))
+            || TenderProcessAccess::canManageProcess($u)) {
             return true;
         }
 
@@ -250,7 +257,8 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_CREATE_ROLES));
+        return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_CREATE_ROLES))
+            || TenderProcessAccess::canManageProcess($u);
     }
 
     private function canDeleteTender(Tender $tender): bool

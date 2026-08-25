@@ -443,14 +443,29 @@ class DinamikaIzvodjenjaController extends Controller
 
         $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
 
+        // Dopunska: realni_pocetak sidro → pomeri planirane datume za Δ dana
+        $dopunskaShift = $this->changeLogger()->applyDopunskaRealStartShift(
+            $newDopunska,
+            $beforeAttributes,
+            [
+                'realni_pocetak' => $request->realni_pocetak,
+                'pocetak_ir' => $request->pocetak_ir,
+                'kraj_ir' => $request->kraj_ir,
+                'realni_kraj' => $request->realni_kraj,
+            ]
+        );
+        $effectivePocetakIr = $dopunskaShift['pocetak_ir'] ?? $request->pocetak_ir;
+        $effectiveKrajIr = $dopunskaShift['kraj_ir'] ?? $request->kraj_ir;
+        $effectiveRealniKraj = $dopunskaShift['realni_kraj'] ?? $request->realni_kraj;
+
         $dateShiftAttrs = $this->changeLogger()->applyDateShiftTracking(
             $dinamika,
             $beforeAttributes,
             [
-                'pocetak_ir' => $request->pocetak_ir,
-                'kraj_ir' => $request->kraj_ir,
+                'pocetak_ir' => $effectivePocetakIr,
+                'kraj_ir' => $effectiveKrajIr,
                 'realni_pocetak' => $request->realni_pocetak,
-                'realni_kraj' => $request->realni_kraj,
+                'realni_kraj' => $effectiveRealniKraj,
             ],
             $request->napomene
         );
@@ -483,13 +498,13 @@ class DinamikaIzvodjenjaController extends Controller
             'lokacija_pin_y' => $request->exists('lokacija_pin_y')
                 ? $request->lokacija_pin_y
                 : $dinamika->lokacija_pin_y,
-            'pocetak_ir' => $request->pocetak_ir,
-            'kraj_ir' => $request->kraj_ir,
+            'pocetak_ir' => $effectivePocetakIr,
+            'kraj_ir' => $effectiveKrajIr,
             'trajanje' => $request->trajanje,
             'prethodnici' => $request->prethodnici,
             'naslednici' => $request->naslednici,
             'realni_pocetak' => $request->realni_pocetak,
-            'realni_kraj' => $request->realni_kraj,
+            'realni_kraj' => $effectiveRealniKraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'label' => $request->label,
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
@@ -567,6 +582,28 @@ class DinamikaIzvodjenjaController extends Controller
             $lokacijaSlika = Storage::disk('public')->url($path);
         }
 
+        $isDopunska = $request->boolean('dopunska_ponuda');
+        // Kreiranje dopunske sa realnim početkom: pomeri planirane datume odmah
+        // (beforeAttributes: plan iz request-a, realni_pocetak null → Δ = real − plan)
+        $dopunskaShift = [];
+        if ($isDopunska && $request->filled('realni_pocetak') && $request->filled('pocetak_ir')) {
+            $dopunskaShift = $this->changeLogger()->applyDopunskaRealStartShift(
+                true,
+                [
+                    'pocetak_ir' => $request->pocetak_ir,
+                    'kraj_ir' => $request->kraj_ir,
+                    'realni_pocetak' => null,
+                    'realni_kraj' => $request->realni_kraj,
+                ],
+                [
+                    'realni_pocetak' => $request->realni_pocetak,
+                    'pocetak_ir' => $request->pocetak_ir,
+                    'kraj_ir' => $request->kraj_ir,
+                    'realni_kraj' => $request->realni_kraj,
+                ]
+            );
+        }
+
         $din = DinamikaIzvodjenja::create(array_merge([
             'project_id' => $projectId,
             'user_id' => auth()->id(),
@@ -583,18 +620,18 @@ class DinamikaIzvodjenjaController extends Controller
             'lokacija_na_objektu_slika' => $lokacijaSlika,
             'lokacija_pin_x' => $request->lokacija_pin_x,
             'lokacija_pin_y' => $request->lokacija_pin_y,
-            'pocetak_ir' => $request->pocetak_ir,
-            'kraj_ir' => $request->kraj_ir,
+            'pocetak_ir' => $dopunskaShift['pocetak_ir'] ?? $request->pocetak_ir,
+            'kraj_ir' => $dopunskaShift['kraj_ir'] ?? $request->kraj_ir,
             'trajanje' => $request->trajanje,
             'prethodnici' => $request->prethodnici,
             'naslednici' => $request->naslednici,
             'realni_pocetak' => $request->realni_pocetak,
-            'realni_kraj' => $request->realni_kraj,
+            'realni_kraj' => $dopunskaShift['realni_kraj'] ?? $request->realni_kraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
-            'dopunska_ponuda' => $request->boolean('dopunska_ponuda'),
+            'dopunska_ponuda' => $isDopunska,
             'verzija_br' => $request->verzija_br,
             'status_verzije' => 'draft',
             'tip_verzije' => 'manual',

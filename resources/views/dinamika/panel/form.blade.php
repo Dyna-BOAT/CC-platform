@@ -172,6 +172,7 @@
                class="form-control" 
                id="{{ $stavka_id }}realni_pocetak" 
                name="realni_pocetak">
+        <div class="form-text">Za dopunsku ponudu: planirani datumi se pomeraju prema ovom datumu (Δ = realni − planirani početak).</div>
     </div>
 
     <div class="col-md-6">
@@ -225,6 +226,7 @@
             </label>
             <div class="form-text">
                 Označi ako je nova stavka dodatni/dopunski rad i treba pokrenuti slanje ponude investitoru.
+                Realni početak tada postaje sidro: planirani datumi se pomeraju za Δ dana.
             </div>
         </div>
     </div>

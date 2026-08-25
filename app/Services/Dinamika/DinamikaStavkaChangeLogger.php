@@ -359,6 +359,96 @@ class DinamikaStavkaChangeLogger
     }
 
     /**
+     * Dopunska ponuda: realni_pocetak je sidro vremenske ose.
+     *
+     * Kada se na dopunskoj stavci postavi/promeni realni početak, planirani datumi
+     * (pocetak_ir / kraj_ir) pomeraju se za isti Δ dana = realni_pocetak − stari planirani početak.
+     * Trajanje (razmak početak–kraj) ostaje isto. Naslednici se ne kaskadiraju (nema grafa zavisnosti).
+     * Prethodne planirane vrednosti ide u pomereno_* preko applyDateShiftTracking.
+     *
+     * @param  array<string, mixed>  $beforeAttributes  captureAttributes() pre izmene
+     * @param  array<string, mixed>  $newValues  request: realni_pocetak, pocetak_ir, kraj_ir, realni_kraj
+     * @return array{pocetak_ir?: string, kraj_ir?: string, realni_kraj?: string}
+     */
+    public function applyDopunskaRealStartShift(
+        bool $isDopunska,
+        array $beforeAttributes,
+        array $newValues
+    ): array {
+        if (!$isDopunska) {
+            return [];
+        }
+
+        $newRealStart = $newValues['realni_pocetak'] ?? null;
+        if ($newRealStart === null || $newRealStart === '') {
+            return [];
+        }
+
+        $oldRealStart = Arr::get($beforeAttributes, 'realni_pocetak');
+        if ($this->valuesEqual('realni_pocetak', $oldRealStart, $newRealStart)) {
+            return [];
+        }
+
+        // Sidro: postojeći planirani početak (pre ove izmene), inače plan iz request-a
+        $planStart = Arr::get($beforeAttributes, 'pocetak_ir');
+        if ($planStart === null || $planStart === '') {
+            $planStart = $newValues['pocetak_ir'] ?? null;
+        }
+        if ($planStart === null || $planStart === '') {
+            // Nema šta da se pomeri — samo uskladi planirani početak sa realnim
+            return ['pocetak_ir' => $this->dateKey($newRealStart)];
+        }
+
+        try {
+            $planStartDt = Carbon::parse($planStart)->startOfDay();
+            $realStartDt = Carbon::parse($newRealStart)->startOfDay();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        // Δ dana: pozitivno ako realni kasni u odnosu na plan
+        $deltaDays = (int) $planStartDt->diffInDays($realStartDt, false);
+        if ($deltaDays === 0) {
+            return [];
+        }
+
+        $out = [
+            // Novi planirani početak = realni početak (sidro)
+            'pocetak_ir' => $realStartDt->format('Y-m-d'),
+        ];
+
+        $planEnd = Arr::get($beforeAttributes, 'kraj_ir');
+        if ($planEnd === null || $planEnd === '') {
+            $planEnd = $newValues['kraj_ir'] ?? null;
+        }
+        if ($planEnd !== null && $planEnd !== '') {
+            try {
+                $out['kraj_ir'] = Carbon::parse($planEnd)->startOfDay()
+                    ->addDays($deltaDays)
+                    ->format('Y-m-d');
+            } catch (\Throwable) {
+                // ignore
+            }
+        }
+
+        // Ako realni kraj već postoji i korisnik ga nije menjao u ovom request-u — pomeri i njega
+        $oldRealEnd = Arr::get($beforeAttributes, 'realni_kraj');
+        $reqRealEnd = $newValues['realni_kraj'] ?? null;
+        if ($oldRealEnd !== null && $oldRealEnd !== ''
+            && $this->valuesEqual('realni_kraj', $oldRealEnd, $reqRealEnd)) {
+            try {
+                $out['realni_kraj'] = Carbon::parse($oldRealEnd)->startOfDay()
+                    ->addDays($deltaDays)
+                    ->format('Y-m-d');
+            } catch (\Throwable) {
+                // ignore
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  list<string>  $lines
      */
     public function appendDateShiftNotes(string $napomene, array $lines): string
