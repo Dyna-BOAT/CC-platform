@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container">
+<div class="lg-container">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h5>Poslovni Partneri</h5>
         <div class="d-flex gap-2">
