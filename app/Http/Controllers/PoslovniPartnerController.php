@@ -9,6 +9,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\KontaktOsoba;
 use App\Models\PartnerRating;
 use App\Models\PoslovniPartner;
+use App\Support\PoslovniPartnerTaxonomy;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -159,9 +160,28 @@ class PoslovniPartnerController extends Controller
             $query->visibleInLists();
         }
 
-        // Filter by type
         if ($request->filled('tip')) {
             $query->where('tip', $request->tip);
+        }
+
+        if ($request->filled('tip_partnera')) {
+            $query->where('tip_partnera', $request->tip_partnera);
+        }
+
+        if ($request->filled('delatnost')) {
+            $query->where('delatnost', $request->delatnost);
+        }
+
+        if ($request->filled('mesto')) {
+            $query->where('mesto', 'like', '%'.$request->mesto.'%');
+        }
+
+        if ($request->filled('drzava')) {
+            $query->where('drzava', 'like', '%'.$request->drzava.'%');
+        }
+
+        if ($request->filled('partner_status')) {
+            $query->where('partner_status', $request->partner_status);
         }
 
         $partners = $query
@@ -173,8 +193,12 @@ class PoslovniPartnerController extends Controller
             ])
             ->orderBy('naziv', 'asc')
             ->get();
-        
-        return view('partners.index', compact('partners'));
+
+        return view('partners.index', [
+            'partners' => $partners,
+            'tipPartneraOptions' => PoslovniPartnerTaxonomy::tipPartneraOptions(),
+            'delatnostOptions' => PoslovniPartnerTaxonomy::delatnostOptions(),
+        ]);
     }
 
     public function create()
@@ -204,6 +228,8 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
+            'tip_partnera' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
+            'delatnost' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',
@@ -300,6 +326,8 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
+            'tip_partnera' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validTipPartneraKeys()),
+            'delatnost' => 'nullable|string|in:'.implode(',', PoslovniPartnerTaxonomy::validDelatnostKeys()),
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',

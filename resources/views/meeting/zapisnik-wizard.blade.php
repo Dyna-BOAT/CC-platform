@@ -132,10 +132,10 @@
                 <div class="small mt-1 text-muted">{{ \Illuminate\Support\Str::limit($whErr, 180) }}</div>
             @endif
             <ol class="mb-0 mt-2 small">
-                <li>Na WSL pokreni Whisper i ostavi terminal otvoren:
-                    <code>cd ~/whisper-api && source venv/bin/activate && uvicorn main:app --host 0.0.0.0 --port 8000</code></li>
-                <li>Provera na PC-u: <code>curl -sS --max-time 5 http://127.0.0.1:8000/health</code></li>
-                <li>Ako lokalno radi, a Collision i dalje ne vidi: ponovo podigni SSH reverse tunel za port 8000 ka Hetzneru.</li>
+                <li>Na WSL (RTX 3050): <code>cd ~/whisper-api && bash restart-whisper.sh</code>
+                    ili trajno: <code>bash install-whisper-service.sh</code> (systemd <code>Restart=always</code>)</li>
+                <li>Provera: <code>curl -sS --max-time 5 http://127.0.0.1:8000/health</code></li>
+                <li>Ako lokalno radi, a Collision ne vidi: ponovo SSH reverse tunel za port 8000 ka Hetzneru.</li>
                 <li>Provera sa servera:
                     <code>docker exec php-fpm curl -sS --max-time 5 http://172.19.0.1:8000/health</code></li>
             </ol>

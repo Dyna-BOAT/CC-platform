@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\MeetingZapisnik;
 use App\Models\Project;
 use App\Models\Kategorije\GrupaRadova;
+use App\Notifications\WhisperTranscriptionDoneNotification;
 use App\Services\Meeting\ZapisnikDocxExporter;
 use App\Services\Whisper\WhisperApiClient;
+use App\Support\NotificationSubscriptions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -259,6 +261,7 @@ class MeetingZapisnikController extends Controller
             'audio_path' => $stored,
             'audio_original_name' => $originalName,
             'whisper_status' => 'uploading',
+            'whisper_notified_at' => null,
             'transcript_raw' => null,
             'status' => 'transcribing',
         ]);
@@ -284,6 +287,7 @@ class MeetingZapisnikController extends Controller
 
         $zapisnik->update([
             'whisper_status' => 'uploading',
+            'whisper_notified_at' => null,
             'status' => 'transcribing',
         ]);
         $this->setWhisperError($zapisnik, null);
@@ -431,26 +435,31 @@ class MeetingZapisnikController extends Controller
             );
         }
 
-        // Ako Whisper GPU radi, Ollama na istom PC-u često sporije / pada — upozori, ali ne blokiraj
+        // RTX 3050 4GB: Whisper large-v3 drži CUDA; Ollama na GPU = OOM i Whisper umire.
+        // Zapisnik AI ide na CPU (num_gpu=0), ali dok Whisper aktivno transkribuje — sačekaj.
         $health = $this->whisper->enabled() ? $this->whisper->health() : [];
         $whisperBusy = ! empty($health['busy']) || (int) ($health['queue_size'] ?? 0) > 0;
+        if ($whisperBusy) {
+            return back()->with(
+                'error',
+                'Whisper trenutno radi na GPU-u (isti PC). Sačekaj da završi korak 1, pa tek onda pokreni AI obradu (Ollama na CPU).'
+            );
+        }
 
         $zapisnik->ai_status = 'queued';
         $zapisnik->ai_error = null;
         $zapisnik->status = 'ai_processing';
         $zapisnik->save();
 
-        // Posle HTTP odgovora — bez 504 dok Qwen radi (može 2–10+ min).
+        // Posle HTTP odgovora — bez 504 dok Ollama radi (može nekoliko minuta na CPU).
         \App\Jobs\FormatMeetingZapisnikJob::dispatchAfterResponse($zapisnik->id);
-
-        $msg = 'AI obrada je pokrenuta u pozadini (Qwen/Ollama). Stranica prati status — ne zatvaraj tab.';
-        if ($whisperBusy) {
-            $msg = 'AI obrada je pokrenuta, ali Whisper je trenutno zauzet na istom PC-u — može duže da traje. Sačekaj ili pokušaj kasnije ako padne.';
-        }
 
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', $msg);
+            ->with(
+                'success',
+                'AI obrada je pokrenuta u pozadini (Ollama na CPU, da Whisper ostane na GPU). Stranica prati status — ne zatvaraj tab.'
+            );
     }
 
     public function aiStatus(MeetingZapisnik $zapisnik)
@@ -725,6 +734,7 @@ class MeetingZapisnikController extends Controller
      */
     private function applyWhisperJob(MeetingZapisnik $zapisnik, array $job): void
     {
+        $previousStatus = (string) $zapisnik->whisper_status;
         $status = (string) ($job['status'] ?? 'unknown');
         $zapisnik->whisper_status = $status;
 
@@ -756,6 +766,13 @@ class MeetingZapisnikController extends Controller
         }
 
         $zapisnik->save();
+
+        if ($status === 'done' && $previousStatus !== 'done') {
+            $text = trim((string) ($zapisnik->transcript_raw ?: data_get($job, 'result.text', '')));
+            if ($text !== '') {
+                $this->maybeNotifyWhisperComplete($zapisnik);
+            }
+        }
     }
 
     private function refreshWhisperJob(MeetingZapisnik $zapisnik): void
@@ -781,5 +798,52 @@ class MeetingZapisnikController extends Controller
                 $this->setWhisperError($zapisnik, $msg);
             }
         }
+    }
+
+    private function maybeNotifyWhisperComplete(MeetingZapisnik $zapisnik): void
+    {
+        if (! $this->hasWhisperNotifiedColumn()) {
+            return;
+        }
+
+        $zapisnik->loadMissing(['user:id,name,email', 'project:id,name']);
+
+        $user = $zapisnik->user;
+        if (! $user?->email) {
+            return;
+        }
+
+        if (! NotificationSubscriptions::shouldSendTo($user, WhisperTranscriptionDoneNotification::class)) {
+            return;
+        }
+
+        $claimed = MeetingZapisnik::query()
+            ->where('id', $zapisnik->id)
+            ->whereNull('whisper_notified_at')
+            ->update(['whisper_notified_at' => now()]);
+
+        if ($claimed === 0) {
+            return;
+        }
+
+        try {
+            $user->notify(new WhisperTranscriptionDoneNotification($zapisnik));
+        } catch (\Throwable $e) {
+            Log::warning('Whisper completion notification failed', [
+                'zapisnik_id' => $zapisnik->id,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function hasWhisperNotifiedColumn(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            $has = Schema::hasColumn('meeting_zapisnici', 'whisper_notified_at');
+        }
+
+        return $has;
     }
 }

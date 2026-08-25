@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PoslovniPartnerTaxonomy;
 use Illuminate\Database\Eloquent\Model;
 
 class PoslovniPartner extends Model
@@ -30,6 +31,8 @@ class PoslovniPartner extends Model
         'mesto',
         'drzava',
         'tip',
+        'tip_partnera',
+        'delatnost',
         'user_id',
         'primarna_delatnost',
         'partner_status',
@@ -179,7 +182,14 @@ class PoslovniPartner extends Model
                     ->where(function ($search) use ($term) {
                         $search->where('naziv', 'like', '%'.$term.'%')
                             ->orWhere('pib', 'like', '%'.$term.'%')
+                            ->orWhere('mesto', 'like', '%'.$term.'%')
+                            ->orWhere('drzava', 'like', '%'.$term.'%')
                             ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
+
+                        $delatnostKeys = PoslovniPartnerTaxonomy::delatnostKeysMatchingTerm($term);
+                        if ($delatnostKeys !== []) {
+                            $search->orWhereIn('delatnost', $delatnostKeys);
+                        }
                     });
             });
 
@@ -227,6 +237,28 @@ class PoslovniPartner extends Model
         }
 
         return self::tipOptions()[$tip] ?? ucfirst($tip);
+    }
+
+    /** @return array<string, string> */
+    public static function tipPartneraOptions(): array
+    {
+        return PoslovniPartnerTaxonomy::tipPartneraOptions();
+    }
+
+    /** @return array<string, string> */
+    public static function delatnostOptions(): array
+    {
+        return PoslovniPartnerTaxonomy::delatnostOptions();
+    }
+
+    public static function tipPartneraLabel(?string $tipPartnera): string
+    {
+        return PoslovniPartnerTaxonomy::tipPartneraLabel($tipPartnera);
+    }
+
+    public static function delatnostLabel(?string $delatnost): string
+    {
+        return PoslovniPartnerTaxonomy::delatnostLabel($delatnost);
     }
 
     public static function isHiddenFromLists(?string $tip): bool

@@ -12,38 +12,82 @@
         </div>
     </div>
 
-    <!-- Search and Filter Form -->
+    <!-- Napredna pretraga -->
     <form method="GET" action="{{ route('partners.index') }}" class="card p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">Napredna pretraga</h6>
+        </div>
         <div class="row g-3">
             <div class="col-md-6">
-                <label for="search" class="form-label">Pretraga po nazivu, PIB-u ili delatnosti</label>
-                <input type="text" 
-                       name="search" 
-                       id="search" 
-                       class="form-control" 
-                       placeholder="npr. naziv, PIB, armatura, HVAC, elektro..."
+                <label for="search" class="form-label">Pretraga po nazivu, PIB-u, mestu ili delatnosti</label>
+                <input type="text"
+                       name="search"
+                       id="search"
+                       class="form-control"
+                       placeholder="npr. naziv, PIB, Beograd, armatura, HVAC, elektro..."
                        value="{{ request('search') }}">
-                <div class="form-text">Firme tipa „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u.</div>
+                <div class="form-text">Firme uloge „Ostalo“ nisu u listi; nađete ih samo pretragom po PIB-u.</div>
             </div>
-            <div class="col-md-4">
-                <label for="tip" class="form-label">Tip partnera</label>
+            <div class="col-md-3">
+                <label for="tip" class="form-label">Uloga partnera</label>
                 <select name="tip" id="tip" class="form-select">
-                    <option value="">Svi tipovi</option>
+                    <option value="">Sve uloge</option>
                     @foreach(\App\Models\PoslovniPartner::tipOptions() as $value => $label)
                         @continue($value === \App\Models\PoslovniPartner::TIP_OSTALO)
                         <option value="{{ $value }}" {{ request('tip') == $value ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-outline-dark w-100">Pretraži</button>
+            <div class="col-md-3">
+                <label for="partner_status" class="form-label">Status</label>
+                <select name="partner_status" id="partner_status" class="form-select">
+                    <option value="">Svi statusi</option>
+                    <option value="proveriti_bilanse" @selected(request('partner_status') === 'proveriti_bilanse')>Proveriti bilanse</option>
+                    <option value="aktivan" @selected(request('partner_status') === 'aktivan')>Aktivan</option>
+                    <option value="potencijalni_partner" @selected(request('partner_status') === 'potencijalni_partner')>Potencijalni partner</option>
+                    <option value="nije_za_saradnju" @selected(request('partner_status') === 'nije_za_saradnju')>Nije za saradnju</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="tip_partnera" class="form-label">Tip partnera</label>
+                <select name="tip_partnera" id="tip_partnera" class="form-select">
+                    <option value="">Svi tipovi</option>
+                    @foreach($tipPartneraOptions as $value => $label)
+                        <option value="{{ $value }}" @selected(request('tip_partnera') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="delatnost" class="form-label">Delatnost</label>
+                <select name="delatnost" id="delatnost" class="form-select">
+                    <option value="">Sve delatnosti</option>
+                    @foreach($delatnostOptions as $value => $label)
+                        @php
+                            $mappedTip = config('poslovni-partner-taxonomy.delatnosti.'.$value.'.tip_partnera');
+                            $hiddenByTip = request('tip_partnera') && request('tip_partnera') !== $mappedTip;
+                        @endphp
+                        <option value="{{ $value }}"
+                                data-tip-partnera="{{ $mappedTip }}"
+                                @if($hiddenByTip) hidden @endif
+                                @selected(request('delatnost') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="mesto" class="form-label">Mesto</label>
+                <input type="text" name="mesto" id="mesto" class="form-control" value="{{ request('mesto') }}" placeholder="npr. Beograd">
+            </div>
+            <div class="col-md-2">
+                <label for="drzava" class="form-label">Država</label>
+                <input type="text" name="drzava" id="drzava" class="form-control" value="{{ request('drzava') }}" placeholder="npr. Srbija">
+            </div>
+            <div class="col-md-12 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-dark">Pretraži</button>
+                @if(request()->hasAny(['search', 'tip', 'tip_partnera', 'delatnost', 'mesto', 'drzava', 'partner_status']))
+                    <a href="{{ route('partners.index') }}" class="btn btn-secondary">Očisti filtere</a>
+                @endif
             </div>
         </div>
-        @if(request('search') || request('tip'))
-        <div class="mt-2">
-            <a href="{{ route('partners.index') }}" class="btn btn-sm btn-secondary">Očisti filtere</a>
-        </div>
-        @endif
     </form>
 
     @if($partners->isEmpty())
@@ -75,9 +119,11 @@
         <thead>
             <tr>
                 <th>Naziv</th>
+                <th>Tip partnera</th>
+                <th>Delatnost</th>
                 <th>Primarna delatnost</th>
                 <th>PIB</th>
-                <th>Tip</th>
+                <th>Uloga</th>
                 <th>Status</th>
                 <th>Ocena</th>
                 <th>Poslednja promena</th>
@@ -100,6 +146,12 @@
                             </a>
                         </div>
                     @endif
+                </td>
+                <td style="min-width:180px;">
+                    <div class="small">{{ \App\Models\PoslovniPartner::tipPartneraLabel($partner->tip_partnera) }}</div>
+                </td>
+                <td style="min-width:220px;">
+                    <div class="small">{{ \App\Models\PoslovniPartner::delatnostLabel($partner->delatnost) }}</div>
                 </td>
                 <td style="min-width:220px;">
                     <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)($partner->primarna_delatnost ?? ''), 250) }}</div>
@@ -234,4 +286,38 @@
     @endif
     @endif
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const tipPartneraEl = document.getElementById('tip_partnera');
+    const delatnostEl = document.getElementById('delatnost');
+    if (!tipPartneraEl || !delatnostEl) return;
+
+    function filterDelatnosti() {
+        const selectedTip = tipPartneraEl.value;
+        const current = delatnostEl.value;
+
+        Array.from(delatnostEl.options).forEach(function (opt, idx) {
+            if (idx === 0) {
+                opt.hidden = false;
+                return;
+            }
+            const mappedTip = opt.getAttribute('data-tip-partnera') || '';
+            opt.hidden = selectedTip !== '' && mappedTip !== selectedTip;
+        });
+
+        if (current) {
+            const currentOpt = delatnostEl.querySelector('option[value="' + CSS.escape(current) + '"]');
+            if (currentOpt && currentOpt.hidden) {
+                delatnostEl.value = '';
+            }
+        }
+    }
+
+    tipPartneraEl.addEventListener('change', filterDelatnosti);
+    filterDelatnosti();
+});
+</script>
+@endpush
 @endsection

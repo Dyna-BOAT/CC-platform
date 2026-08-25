@@ -58,6 +58,14 @@ class OllamaChatService
                 ->post($base.'/api/chat', $nativePayload);
 
             if (! $response->successful()) {
+                // /v1 ne poštuje options.num_gpu — na 4GB VRAM bi učitao model na CUDA i ubio Whisper.
+                if (array_key_exists('num_gpu', $options) && (int) $options['num_gpu'] === 0) {
+                    throw new RuntimeException(sprintf(
+                        'Ollama /api/chat failed [%d] (CPU-only zapisnik, bez /v1 fallback): %s',
+                        $response->status(),
+                        mb_substr($response->body(), 0, 400)
+                    ));
+                }
                 $openAiPayload = [
                     'model' => $model,
                     'messages' => $messages,

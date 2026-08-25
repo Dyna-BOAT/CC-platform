@@ -30,9 +30,10 @@ return [
         'zapisnik_polish' => filter_var(env('OLLAMA_ZAPISNIK_POLISH', false), FILTER_VALIDATE_BOOLEAN),
         // Max znakova za polish (ostatak ostaje light-clean; sprečava preduge job-ove)
         'zapisnik_polish_chars' => (int) env('OLLAMA_ZAPISNIK_POLISH_CHARS', 28000),
-        // 0 = CPU (ne dira Whisper CUDA na istom PC-u). Veći broj = GPU slojevi.
+        // 0 = CPU (ne dira Whisper CUDA na istom PC-u / RTX 3050 4GB). Veći broj = GPU slojevi.
         'zapisnik_num_gpu' => (int) env('OLLAMA_ZAPISNIK_NUM_GPU', 0),
-        'zapisnik_keep_alive' => env('OLLAMA_ZAPISNIK_KEEP_ALIVE', '15m'),
+        // 0 = odmah skini model posle poziva (VRAM/RAM za Whisper). '15m' drži model u memoriji.
+        'zapisnik_keep_alive' => env('OLLAMA_ZAPISNIK_KEEP_ALIVE', '0'),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 600),
         'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 600)),
         'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 20),

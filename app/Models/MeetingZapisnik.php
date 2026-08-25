@@ -152,6 +152,7 @@ class MeetingZapisnik extends Model
         'whisper_job_id',
         'whisper_status',
         'whisper_error',
+        'whisper_notified_at',
         'ai_status',
         'ai_error',
         'audio_path',
@@ -170,6 +171,7 @@ class MeetingZapisnik extends Model
         'record_date' => 'date',
         'manual_docx_uploaded_at' => 'datetime',
         'email_sent_at' => 'datetime',
+        'whisper_notified_at' => 'datetime',
         'attachments' => 'array',
     ];
 

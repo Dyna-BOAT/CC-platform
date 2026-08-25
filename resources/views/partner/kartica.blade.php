@@ -12,6 +12,12 @@
         Email: {{ $partner->email ?? '-' }} <br>
         PIB: {{ $partner->pib ?? '-' }} <br>
         Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }} <br>
+        Uloga: {{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }} <br>
+        Tip partnera: {{ \App\Models\PoslovniPartner::tipPartneraLabel($partner->tip_partnera) }} <br>
+        Delatnost: {{ \App\Models\PoslovniPartner::delatnostLabel($partner->delatnost) }} <br>
+        @if(!empty($partner->primarna_delatnost))
+            Primarna delatnost: {{ $partner->primarna_delatnost }} <br>
+        @endif
         Broj dana plaćanja: {{ $partner->broj_dana_placanja !== null ? $partner->broj_dana_placanja : '-' }} <br>
         Datum plaćanja: {{ $partner->datum_placanja ? \Carbon\Carbon::parse($partner->datum_placanja)->format('d.m.Y') : '-' }}
     </p>

@@ -2,6 +2,13 @@
     $partner = $partner ?? null;
     $val = fn (string $field, $default = '') => old($field, $partner?->$field ?? $default);
     $selectedTip = old('tip', $partner?->tip ?? '');
+    $selectedTipPartnera = old('tip_partnera', $partner?->tip_partnera ?? '');
+    $selectedDelatnost = old('delatnost', $partner?->delatnost ?? '');
+    $tipPartneraOptions = \App\Support\PoslovniPartnerTaxonomy::tipPartneraOptions();
+    $delatnostOptions = \App\Support\PoslovniPartnerTaxonomy::delatnostOptions();
+    $delatnostTipMap = collect(config('poslovni-partner-taxonomy.delatnosti', []))
+        ->mapWithKeys(fn ($item, $key) => [$key => $item['tip_partnera'] ?? null])
+        ->all();
 @endphp
 
 <div class="form-group">
@@ -45,16 +52,37 @@
     <input type="date" class="form-control" id="datum_placanja" name="datum_placanja" value="{{ $val('datum_placanja') }}">
 </div>
 <div class="form-group">
-    <label for="tip">Tip</label>
+    <label for="tip">Uloga partnera</label>
     <select class="form-control" id="tip" name="tip" required>
-        <option value="">Izaberite tip</option>
+        <option value="">Izaberite ulogu</option>
         @foreach(\App\Models\PoslovniPartner::tipOptions() as $value => $label)
             <option value="{{ $value }}" @selected($selectedTip === $value)>{{ $label }}</option>
         @endforeach
     </select>
     <small id="tip-ostalo-hint" class="text-muted d-block mt-1" @if($selectedTip !== \App\Models\PoslovniPartner::TIP_OSTALO) style="display:none;" @endif>
-        Partneri tipa „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama po nazivu — mogu se naći samo pretragom po PIB-u.
+        Partneri uloge „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama po nazivu — mogu se naći samo pretragom po PIB-u.
     </small>
+</div>
+<div class="form-group">
+    <label for="tip_partnera">Tip partnera</label>
+    <select class="form-control" id="tip_partnera" name="tip_partnera">
+        <option value="">Izaberite tip partnera</option>
+        @foreach($tipPartneraOptions as $value => $label)
+            <option value="{{ $value }}" @selected($selectedTipPartnera === $value)>{{ $label }}</option>
+        @endforeach
+    </select>
+</div>
+<div class="form-group">
+    <label for="delatnost">Delatnost</label>
+    <select class="form-control" id="delatnost" name="delatnost">
+        <option value="">Izaberite delatnost</option>
+        @foreach($delatnostOptions as $value => $label)
+            <option value="{{ $value }}"
+                    data-tip-partnera="{{ $delatnostTipMap[$value] ?? '' }}"
+                    @selected($selectedDelatnost === $value)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <small class="text-muted d-block mt-1">Izbor delatnosti može automatski predložiti tip partnera; oba polja se mogu birati nezavisno.</small>
 </div>
 <div class="form-group">
     <label for="subcategory_id">Potkategorija</label>
@@ -66,8 +94,8 @@
     </select>
 </div>
 <div class="form-group">
-    <label for="primarna_delatnost">Primarna delatnost</label>
-    <textarea class="form-control" id="primarna_delatnost" name="primarna_delatnost" rows="3" placeholder="Opis čime se bavi firma...">{{ old('primarna_delatnost', $partner?->primarna_delatnost ?? '') }}</textarea>
+    <label for="primarna_delatnost">Primarna delatnost (slobodan opis)</label>
+    <textarea class="form-control" id="primarna_delatnost" name="primarna_delatnost" rows="3" placeholder="Dodatni opis čime se bavi firma...">{{ old('primarna_delatnost', $partner?->primarna_delatnost ?? '') }}</textarea>
 </div>
 <div class="form-group">
     <label for="partner_status">Status</label>
@@ -120,6 +148,8 @@
 document.addEventListener('DOMContentLoaded', function() {
     const tipEl = document.getElementById('tip');
     const metaEl = document.getElementById('podizvodjac-meta');
+    const tipPartneraEl = document.getElementById('tip_partnera');
+    const delatnostEl = document.getElementById('delatnost');
     if (!tipEl || !metaEl) return;
 
     function toggleMeta() {
@@ -134,6 +164,28 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function filterDelatnostiByTip() {
+        if (!delatnostEl || !tipPartneraEl) return;
+        const selectedTipPartnera = tipPartneraEl.value;
+        const currentDelatnost = delatnostEl.value;
+
+        Array.from(delatnostEl.options).forEach(function (opt, idx) {
+            if (idx === 0) {
+                opt.hidden = false;
+                return;
+            }
+            const mappedTip = opt.getAttribute('data-tip-partnera') || '';
+            opt.hidden = selectedTipPartnera !== '' && mappedTip !== selectedTipPartnera;
+        });
+
+        if (currentDelatnost) {
+            const currentOpt = delatnostEl.querySelector('option[value="' + CSS.escape(currentDelatnost) + '"]');
+            if (currentOpt && currentOpt.hidden) {
+                delatnostEl.value = '';
+            }
+        }
+    }
+
     tipEl.addEventListener('change', function () {
         toggleMeta();
         const hint = document.getElementById('tip-ostalo-hint');
@@ -141,7 +193,20 @@ document.addEventListener('DOMContentLoaded', function() {
             hint.style.display = tipEl.value === 'ostalo' ? '' : 'none';
         }
     });
+
+    tipPartneraEl?.addEventListener('change', filterDelatnostiByTip);
+
+    delatnostEl?.addEventListener('change', function () {
+        const opt = delatnostEl.options[delatnostEl.selectedIndex];
+        const suggestedTip = opt?.getAttribute('data-tip-partnera') || '';
+        if (suggestedTip && tipPartneraEl && !tipPartneraEl.value) {
+            tipPartneraEl.value = suggestedTip;
+            filterDelatnostiByTip();
+        }
+    });
+
     toggleMeta();
+    filterDelatnostiByTip();
 });
 </script>
 @endpush
