@@ -8,6 +8,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Services\Meeting\ZapisnikDocxExporter;
 use App\Services\Whisper\WhisperApiClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -257,42 +258,37 @@ class MeetingZapisnikController extends Controller
         $zapisnik->update([
             'audio_path' => $stored,
             'audio_original_name' => $originalName,
-            'whisper_job_id' => null,
             'whisper_status' => 'uploading',
             'transcript_raw' => null,
             'status' => 'transcribing',
         ]);
         $this->setWhisperError($zapisnik, null);
 
-        try {
-            $job = $this->whisper->submit($absolute, $originalName);
-            $zapisnik->update([
-                'whisper_job_id' => $job['job_id'],
-                'whisper_status' => $job['status'],
-            ]);
-            $this->setWhisperError($zapisnik, null);
-        } catch (\Throwable $e) {
-            $zapisnik->update([
-                'whisper_status' => 'error',
-                'status' => 'draft',
-            ]);
-            $this->setWhisperError($zapisnik, $e->getMessage());
+        return $this->dispatchWhisperAudio($zapisnik, $absolute, $originalName, $busy);
+    }
 
-            return back()->with('error', $e->getMessage());
+    public function retryAudio(MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeEdit($zapisnik);
+
+        $path = (string) ($zapisnik->audio_path ?? '');
+        if ($path === '' || ! Storage::disk('local')->exists($path)) {
+            return back()->with('error', 'Nema sačuvanog snimka za ponovno slanje. Izaberi fajl ispod.');
         }
 
-        $pos = $job['queue_position'] ?? null;
-        $msg = 'Audio je poslat na Whisper. Sačekaj transkript…';
-        if ($pos !== null && (int) $pos > 1) {
-            $msg = 'Whisper je zauzet — tvoj snimak je u redu (pozicija '.(int) $pos.'). '
-                .'Sačekaj ili osveži stranicu kasnije.';
-        } elseif ($busy) {
-            $msg = 'Whisper trenutno obrađuje drugi snimak — tvoj je u redu. Sačekaj transkript…';
-        }
+        $health = $this->whisper->enabled() ? $this->whisper->health() : [];
+        $queued = (int) ($health['queue_size'] ?? 0);
+        $busy = ! empty($health['busy']) || $queued > 0;
+        $absolute = Storage::disk('local')->path($path);
+        $filename = $zapisnik->audio_original_name ?: basename($path);
 
-        return redirect()
-            ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', $msg);
+        $zapisnik->update([
+            'whisper_status' => 'uploading',
+            'status' => 'transcribing',
+        ]);
+        $this->setWhisperError($zapisnik, null);
+
+        return $this->dispatchWhisperAudio($zapisnik, $absolute, $filename, $busy);
     }
 
     public function whisperStatus(MeetingZapisnik $zapisnik)
@@ -315,6 +311,21 @@ class MeetingZapisnikController extends Controller
                 'job_id' => $zapisnik->whisper_job_id,
                 'error' => $e->getMessage(),
             ]);
+
+            if (str_contains($e->getMessage(), 'nije pronađen')) {
+                $msg = 'Whisper je restartovan pa ovaj job više ne postoji. Pošalji snimak ponovo.';
+                $zapisnik->update([
+                    'whisper_status' => 'error',
+                    'status' => 'draft',
+                ]);
+                $this->setWhisperError($zapisnik, $msg);
+
+                return response()->json([
+                    'status' => 'error',
+                    'error' => $msg,
+                    'transcript' => $zapisnik->transcript_raw ?: $zapisnik->transcript,
+                ]);
+            }
 
             return response()->json([
                 'status' => 'poll_error',
@@ -619,30 +630,94 @@ class MeetingZapisnikController extends Controller
             ->get(['id', 'sifra', 'naziv']);
     }
 
+    private function dispatchWhisperAudio(
+        MeetingZapisnik $zapisnik,
+        string $absolute,
+        string $filename,
+        bool $busy
+    ) {
+        try {
+            $job = $this->whisper->submit($absolute, $filename);
+            $zapisnik->update([
+                'whisper_job_id' => $job['job_id'],
+                'whisper_status' => $job['status'],
+            ]);
+            $this->setWhisperError($zapisnik, null);
+        } catch (\Throwable $e) {
+            $zapisnik->update([
+                'whisper_status' => 'error',
+                'status' => 'draft',
+            ]);
+            $this->setWhisperError($zapisnik, $e->getMessage());
+
+            return back()->with('error', $this->humanizeWhisperError($e->getMessage()));
+        }
+
+        $pos = $job['queue_position'] ?? null;
+        $msg = 'Audio je poslat na Whisper. Sačekaj transkript…';
+        if ($busy || ((int) ($pos ?? 0) >= 1)) {
+            $msg = 'Whisper trenutno obrađuje drugi snimak — tvoj je u redu'
+                .($pos ? ' (pozicija '.(int) $pos.')' : '')
+                .'. Bedž će ostati queued dok prethodni ne završi.';
+        }
+
+        return redirect()
+            ->route('meeting.zapisnik.show', $zapisnik)
+            ->with('success', $msg);
+    }
+
     private function hasWhisperErrorColumn(): bool
     {
-        return Schema::hasColumn('meeting_zapisnici', 'whisper_error');
+        static $has = null;
+        if ($has === null) {
+            $has = Schema::hasColumn('meeting_zapisnici', 'whisper_error');
+        }
+
+        return $has;
     }
 
     private function whisperErrorOf(MeetingZapisnik $zapisnik): ?string
     {
-        if (! $this->hasWhisperErrorColumn()) {
-            return null;
+        $err = '';
+        if ($this->hasWhisperErrorColumn()) {
+            $err = trim((string) ($zapisnik->whisper_error ?? ''));
         }
-        $err = trim((string) ($zapisnik->whisper_error ?? ''));
+        if ($err === '') {
+            $err = trim((string) Cache::get('whisper_err:'.$zapisnik->id, ''));
+        }
 
-        return $err !== '' ? $err : null;
+        return $err !== '' ? $this->humanizeWhisperError($err) : null;
     }
 
     private function setWhisperError(MeetingZapisnik $zapisnik, ?string $error): void
     {
-        if (! $this->hasWhisperErrorColumn()) {
-            return;
-        }
-        $zapisnik->whisper_error = $error !== null && $error !== ''
+        $value = $error !== null && $error !== ''
             ? mb_substr($error, 0, 2000)
             : null;
-        $zapisnik->save();
+        if ($this->hasWhisperErrorColumn()) {
+            $zapisnik->whisper_error = $value;
+            $zapisnik->save();
+        }
+        $key = 'whisper_err:'.$zapisnik->id;
+        if ($value) {
+            Cache::put($key, $value, now()->addHours(12));
+        } else {
+            Cache::forget($key);
+        }
+    }
+
+    private function humanizeWhisperError(string $raw): string
+    {
+        if (str_contains($raw, 'trajanje') || str_contains($raw, 'Neispravan audio')) {
+            return 'Chrome WebM snimak nije ušao u red (nema trajanje u fajlu). '
+                .'Snimak je sačuvan — klikni „Pošalji ponovo sačuvani snimak“. '
+                .'Whisper sada prima WebM u red ako je servis restartovan.';
+        }
+        if (str_contains($raw, 'nije pronađen')) {
+            return 'Whisper je restartovan pa ovaj job više ne postoji. Pošalji snimak ponovo.';
+        }
+
+        return $raw;
     }
 
     /**
@@ -668,11 +743,15 @@ class MeetingZapisnikController extends Controller
             if ($this->hasWhisperErrorColumn()) {
                 $zapisnik->whisper_error = null;
             }
+            $this->setWhisperError($zapisnik, null);
         } elseif ($status === 'error') {
             $zapisnik->status = 'draft';
+            $err = (string) ($job['error'] ?? $job['detail'] ?? $job['message'] ?? '');
             if ($this->hasWhisperErrorColumn()) {
-                $err = (string) ($job['error'] ?? $job['detail'] ?? $job['message'] ?? '');
                 $zapisnik->whisper_error = $err !== '' ? mb_substr($err, 0, 2000) : $zapisnik->whisper_error;
+            }
+            if ($err !== '') {
+                $this->setWhisperError($zapisnik, $err);
             }
         }
 

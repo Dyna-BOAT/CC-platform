@@ -144,15 +144,23 @@
 
     @if((string) $zapisnik->whisper_status === 'error')
         <div class="alert alert-danger" id="whisper-job-error">
-            <strong>Whisper job nije uspeo.</strong>
-            Servis je online, ali ovaj snimak nije transkrikovan.
+            <strong>Transkripcija nije uspela.</strong>
             @if(!empty($whisperJobError))
-                <div class="small mt-2 font-monospace">{{ $whisperJobError }}</div>
+                <div class="mt-2">{{ $whisperJobError }}</div>
+            @else
+                <div class="small mt-2">
+                    Prethodni pokušaj nije ušao u Whisper red (najčešće Chrome WebM). Servis je online — pošalji snimak ponovo.
+                </div>
             @endif
-            <div class="small mt-2">
-                Pošalji isti ili drugi audio fajl ponovo (dugme ispod).
-                Česti uzroci: Whisper je restartovan usred posla, webm snimak bez ffmpeg na PC-u, prazan/oštećen fajl, ili nestanak job-a.
-            </div>
+            @if($canEdit && $zapisnik->audio_path)
+                <form method="POST" action="{{ route('meeting.zapisnik.audio.retry', $zapisnik) }}" class="mt-3 mb-0">
+                    @csrf
+                    <button class="btn btn-danger">Pošalji ponovo sačuvani snimak</button>
+                    @if($zapisnik->audio_original_name)
+                        <span class="small text-muted ms-2">{{ $zapisnik->audio_original_name }}</span>
+                    @endif
+                </form>
+            @endif
         </div>
     @endif
 
@@ -201,7 +209,7 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('meeting.zapisnik.audio', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <form method="POST" action="{{ route('meeting.zapisnik.audio', $zapisnik) }}" enctype="multipart/form-data" class="row g-2 align-items-end" id="whisper-upload-form">
                 @csrf
                 <div class="col-md-8">
                     <label class="form-label">Audio fajl (mp3, wav, m4a, webm…)</label>
@@ -211,7 +219,16 @@
                     @endif
                 </div>
                 <div class="col-md-4">
-                    <button class="btn btn-primary w-100">Pošalji na Whisper</button>
+                    @php $whMineBusy = in_array((string) $zapisnik->whisper_status, ['queued', 'processing', 'uploading'], true); @endphp
+                    <button class="btn btn-primary w-100" id="whisper-upload-btn" @disabled($whMineBusy)>
+                        @if($whMineBusy)
+                            Transkripcija u toku…
+                        @elseif($whBusy)
+                            Pošalji u red (Whisper zauzet)
+                        @else
+                            Pošalji na Whisper
+                        @endif
+                    </button>
                 </div>
             </form>
 
@@ -225,8 +242,14 @@
                 <textarea id="transcript-live" class="form-control" rows="10" readonly
                     placeholder="Posle Whisper-a ovde će biti sirovi tekst sa snimka…">{{ $rawShow }}</textarea>
                 <div class="small text-muted mt-1" id="whisper-poll-msg">
-                    @if(in_array($zapisnik->whisper_status, ['queued', 'processing'], true))
-                        Transkripcija u toku — stranica proverava status…
+                    @if(in_array($zapisnik->whisper_status, ['queued', 'processing', 'uploading'], true))
+                        @if($zapisnik->whisper_status === 'queued')
+                            U redu — čeka da se prethodni Whisper job završi. Stranica proverava status…
+                        @elseif($zapisnik->whisper_status === 'uploading')
+                            Slanje na Whisper…
+                        @else
+                            Transkripcija u toku — stranica proverava status…
+                        @endif
                     @else
                         Korak 1 = samo prepoznavanje govora. Sređivanje u zapisnik je korak 2 (Ollama). Sirovi tekst se čuva odvojeno i ne briše se AI obradom.
                     @endif
@@ -848,7 +871,7 @@
 (function () {
     const statusUrl = @json(route('meeting.zapisnik.whisper-status', $zapisnik));
     const initial = @json($zapisnik->whisper_status);
-    if (['queued', 'processing'].includes(initial)) {
+    if (['queued', 'processing', 'uploading'].includes(initial)) {
         const badge = document.getElementById('whisper-badge');
         const live = document.getElementById('transcript-live');
         const edit = document.getElementById('transcript-edit');
@@ -881,7 +904,9 @@
                     if (aiIn) aiIn.value = data.transcript;
                 }
                 if (msg) {
-                    if (data.status === 'queued') {
+                    } else if (data.status === 'uploading') {
+                        msg.textContent = 'Slanje na Whisper…';
+                    } else if (data.status === 'queued') {
                         msg.textContent = 'Whisper je zauzet — tvoj snimak čeka u redu (pozicija: '
                             + (data.queue_position ?? '—') + '). Sačekaj ili osveži kasnije.';
                     } else if (data.status === 'processing') {
@@ -915,6 +940,17 @@
             edit.addEventListener('input', () => { edit.dataset.dirty = '1'; });
         }
     }
+})();
+
+(function () {
+    const form = document.getElementById('whisper-upload-form');
+    const btn = document.getElementById('whisper-upload-btn');
+    form?.addEventListener('submit', function () {
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Šaljem u red…';
+        }
+    });
 })();
 
 (function () {

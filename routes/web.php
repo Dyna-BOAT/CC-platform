@@ -181,6 +181,8 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.show');
     Route::post('/{zapisnik}/audio', [\App\Http\Controllers\MeetingZapisnikController::class, 'uploadAudio'])
         ->name('meeting.zapisnik.audio');
+    Route::post('/{zapisnik}/audio/retry', [\App\Http\Controllers\MeetingZapisnikController::class, 'retryAudio'])
+        ->name('meeting.zapisnik.audio.retry');
     Route::get('/{zapisnik}/whisper-status', [\App\Http\Controllers\MeetingZapisnikController::class, 'whisperStatus'])
         ->name('meeting.zapisnik.whisper-status');
     Route::post('/{zapisnik}/format', [\App\Http\Controllers\MeetingZapisnikController::class, 'saveFormat'])
