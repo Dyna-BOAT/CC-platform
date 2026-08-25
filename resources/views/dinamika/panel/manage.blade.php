@@ -701,12 +701,11 @@
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
+                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova</label>
                                         <select class="form-select form-select-sm din-cat-vrsta"
                                                 id="{{ $stavka_id }}vrsta_radova_id"
                                                 name="vrsta_radova_id"
-                                                data-din-prefix="{{ $stavka_id }}"
-                                                required>
+                                                data-din-prefix="{{ $stavka_id }}">
                                             <option value="">Izaberi vrstu...</option>
                                             @foreach($vrste as $vrsta)
                                                 @if((int) $vrsta->grupa_radova_id === (int) $stavka->grupa_radova_id)

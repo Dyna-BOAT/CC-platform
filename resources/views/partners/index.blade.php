@@ -3,12 +3,12 @@
 
 @section('content')
 <div class="lg-container">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h5>Poslovni Partneri</h5>
-        <div class="d-flex gap-2">
-            <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark">Import (Excel)</a>
-            <a href="{{ route('partners.export-template') }}" class="btn btn-outline-secondary">Template</a>
-            <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h5 class="mb-0">Poslovni Partneri</h5>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark btn-sm">Import (Excel)</a>
+            <a href="{{ route('partners.export-template') }}" class="btn btn-outline-secondary btn-sm">Template</a>
+            <a href="{{ route('partners.create') }}" class="btn btn-primary btn-sm">Dodaj Novog Partnera</a>
         </div>
     </div>
 
@@ -83,10 +83,10 @@
                 <label for="drzava" class="form-label">Država</label>
                 <input type="text" name="drzava" id="drzava" class="form-control" value="{{ request('drzava') }}" placeholder="npr. Srbija">
             </div>
-            <div class="col-md-12 d-flex gap-2">
-                <button type="submit" class="btn btn-outline-dark">Pretraži</button>
+            <div class="col-md-12 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-outline-dark btn-sm">Pretraži</button>
                 @if(request()->hasAny(['search', 'tip', 'tip_partnera', 'delatnost', 'mesto', 'drzava', 'partner_status']))
-                    <a href="{{ route('partners.index') }}" class="btn btn-secondary">Očisti filtere</a>
+                    <a href="{{ route('partners.index') }}" class="btn btn-secondary btn-sm">Očisti filtere</a>
                 @endif
             </div>
         </div>
@@ -117,19 +117,20 @@
         ]);
         $uid = auth()->id();
     @endphp
-    <table class="table table-striped">
+    <div class="table-responsive">
+    <table class="table table-striped mb-0">
         <thead>
             <tr>
-                <th>Naziv</th>
-                <th>Tip partnera</th>
-                <th>Delatnost</th>
-                <th>Primarna delatnost</th>
-                <th>PIB</th>
+                <th class="text-nowrap">Naziv</th>
+                <th class="text-nowrap">Tip partnera</th>
+                <th class="text-nowrap">Delatnost</th>
+                <th class="text-nowrap">Primarna delatnost</th>
+                <th class="text-nowrap">PIB</th>
                 {{-- <th>Uloga</th> --}}
-                <th>Status</th>
-                <th>Ocena</th>
-                <th>Poslednja promena</th>
-                <th>Akcije</th>
+                <th class="text-nowrap">Status</th>
+                <th class="text-nowrap">Ocena</th>
+                <th class="text-nowrap">Poslednja promena</th>
+                <th class="text-nowrap">Akcije</th>
             </tr>
         </thead>
         <tbody>
@@ -225,6 +226,7 @@
             @endforeach
         </tbody>
     </table>
+    </div>
 
     @if($canRate)
         <!-- Modal: Partner rating -->
