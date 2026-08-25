@@ -763,7 +763,8 @@ class MeetingZapisnikController extends Controller
         if (! $this->whisper->enabled() || ! $zapisnik->whisper_job_id) {
             return;
         }
-        if (! in_array((string) $zapisnik->whisper_status, ['error'], true)) {
+        // Pri učitavanju stranice povuci status dok je job u toku (ili stuck posle Whisper restarta).
+        if (! in_array((string) $zapisnik->whisper_status, ['queued', 'processing', 'uploading'], true)) {
             return;
         }
 
@@ -771,8 +772,13 @@ class MeetingZapisnikController extends Controller
             $job = $this->whisper->job($zapisnik->whisper_job_id);
             $this->applyWhisperJob($zapisnik, $job);
         } catch (\Throwable $e) {
-            if ((string) $zapisnik->whisper_status === 'error' && ! $this->whisperErrorOf($zapisnik)) {
-                $this->setWhisperError($zapisnik, $e->getMessage());
+            if (str_contains($e->getMessage(), 'nije pronađen')) {
+                $msg = 'Whisper je restartovan pa ovaj job više ne postoji. Pošalji snimak ponovo.';
+                $zapisnik->update([
+                    'whisper_status' => 'error',
+                    'status' => 'draft',
+                ]);
+                $this->setWhisperError($zapisnik, $msg);
             }
         }
     }

@@ -904,7 +904,7 @@
                     if (aiIn) aiIn.value = data.transcript;
                 }
                 if (msg) {
-                    } else if (data.status === 'uploading') {
+                    if (data.status === 'uploading') {
                         msg.textContent = 'Slanje na Whisper…';
                     } else if (data.status === 'queued') {
                         msg.textContent = 'Whisper je zauzet — tvoj snimak čeka u redu (pozicija: '
