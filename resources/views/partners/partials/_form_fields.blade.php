@@ -69,26 +69,47 @@
     </small>
 </div>
 <div class="form-group">
-    <label for="tip_partnera">Tip partnera</label>
-    <select class="form-control js-partner-tip-partnera" id="tip_partnera" name="tip_partnera[]" multiple>
+    <label class="d-block">Tip partnera</label>
+    <div class="border rounded p-2 bg-white" id="tip-partnera-checkboxes">
         @foreach($tipPartneraOptions as $value => $label)
-            <option value="{{ $value }}" @selected(in_array($value, $selectedTipPartnera, true))>{{ $label }}</option>
+            <div class="form-check">
+                <input class="form-check-input js-tip-partnera-cb"
+                       type="checkbox"
+                       name="tip_partnera[]"
+                       id="tip_partnera_{{ $value }}"
+                       value="{{ $value }}"
+                       @checked(in_array($value, $selectedTipPartnera, true))>
+                <label class="form-check-label" for="tip_partnera_{{ $value }}">{{ $label }}</label>
+            </div>
         @endforeach
-    </select>
+    </div>
     <small class="text-muted d-block mt-1">Možete izabrati više tipova partnera.</small>
     @error('tip_partnera') <div class="text-danger small">{{ $message }}</div> @enderror
     @error('tip_partnera.*') <div class="text-danger small">{{ $message }}</div> @enderror
 </div>
 <div class="form-group">
-    <label for="delatnost">Delatnost</label>
-    <select class="form-control js-partner-delatnost" id="delatnost" name="delatnost[]" multiple>
+    <label class="d-block" for="delatnost-filter">Delatnost</label>
+    <input type="search"
+           id="delatnost-filter"
+           class="form-control form-control-sm mb-2"
+           placeholder="Pretraži delatnosti…"
+           autocomplete="off">
+    <div class="border rounded p-2 bg-white" id="delatnost-checkboxes" style="max-height: 280px; overflow-y: auto;">
         @foreach($delatnostOptions as $value => $label)
-            <option value="{{ $value }}"
-                    data-tip-partnera="{{ $delatnostTipMap[$value] ?? '' }}"
-                    @selected(in_array($value, $selectedDelatnost, true))>{{ $label }}</option>
+            <div class="form-check js-delatnost-item"
+                 data-tip-partnera="{{ $delatnostTipMap[$value] ?? '' }}"
+                 data-label="{{ mb_strtolower($label) }}">
+                <input class="form-check-input js-delatnost-cb"
+                       type="checkbox"
+                       name="delatnost[]"
+                       id="delatnost_{{ $value }}"
+                       value="{{ $value }}"
+                       @checked(in_array($value, $selectedDelatnost, true))>
+                <label class="form-check-label" for="delatnost_{{ $value }}">{{ $label }}</label>
+            </div>
         @endforeach
-    </select>
-    <small class="text-muted d-block mt-1">Možete izabrati više delatnosti. Unosom teksta filtrirajte listu. Izbor delatnosti može predložiti tip partnera.</small>
+    </div>
+    <small class="text-muted d-block mt-1">Možete izabrati više delatnosti. Unosom teksta filtrirajte listu. Izbor delatnosti može označiti odgovarajući tip partnera.</small>
     @error('delatnost') <div class="text-danger small">{{ $message }}</div> @enderror
     @error('delatnost.*') <div class="text-danger small">{{ $message }}</div> @enderror
 </div>
@@ -190,37 +211,27 @@ document.addEventListener('DOMContentLoaded', function() {
         syncTipHint();
     }
 
-    if (!window.jQuery || !jQuery.fn.select2) {
-        return;
+    const delatnostFilter = document.getElementById('delatnost-filter');
+    const delatnostItems = document.querySelectorAll('.js-delatnost-item');
+    if (delatnostFilter && delatnostItems.length) {
+        delatnostFilter.addEventListener('input', function () {
+            const q = (delatnostFilter.value || '').trim().toLowerCase();
+            delatnostItems.forEach(function (item) {
+                const label = item.getAttribute('data-label') || '';
+                item.style.display = (!q || label.indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
     }
 
-    const $ = jQuery;
-    const $tipPartnera = $('#tip_partnera');
-    const $delatnost = $('#delatnost');
-
-    $tipPartnera.select2({
-        width: '100%',
-        placeholder: 'Izaberite tip(ove) partnera',
-        allowClear: true,
-        closeOnSelect: false
-    });
-
-    $delatnost.select2({
-        width: '100%',
-        placeholder: 'Pretražite i izaberite delatnost(i)',
-        allowClear: true,
-        closeOnSelect: false
-    });
-
-    $delatnost.on('select2:select', function (e) {
-        const tipKey = e.params?.data?.element?.getAttribute('data-tip-partnera') || '';
-        if (!tipKey || !$tipPartnera.length) {
-            return;
-        }
-        const current = $tipPartnera.val() || [];
-        if (!current.includes(tipKey)) {
-            $tipPartnera.val(current.concat([tipKey])).trigger('change');
-        }
+    document.querySelectorAll('.js-delatnost-cb').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            if (!cb.checked) return;
+            const item = cb.closest('.js-delatnost-item');
+            const tipKey = item ? (item.getAttribute('data-tip-partnera') || '') : '';
+            if (!tipKey) return;
+            const tipCb = document.getElementById('tip_partnera_' + tipKey);
+            if (tipCb) tipCb.checked = true;
+        });
     });
 });
 </script>
