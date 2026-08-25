@@ -1992,6 +1992,15 @@
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 18px; margin-right: 10px; position: relative;">
+                                    <div style="position:absolute; left:0; width:55%; height:100%; background: rgba(108,117,125,0.18); border:1px dashed #6c757d; border-radius:3px;"></div>
+                                    <div style="position:absolute; left:35%; width:55%; height:100%; background: rgba(255,193,7,0.35); border:1px solid #ff9800; border-radius:3px;"></div>
+                                </div>
+                                <span><strong>Pomeranje datuma</strong><br><small class="text-muted">Siva PRE traka = stari datumi; narandžasta POMERENO = novi datumi nakon pomeranja na dinamici</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-success">-5d</span>
                                 <span class="badge bg-danger">+3d</span>
@@ -2229,7 +2238,9 @@
                 setText('odst_poc', (op !== null && op !== '' ? ((Number(op) > 0 ? '+' : '') + op + 'd') : '—'));
                 setText('odst_kraj', (ok !== null && ok !== '' ? ((Number(ok) > 0 ? '+' : '') + ok + 'd') : '—'));
                 setText('odst_ver', this.getAttribute('data-src-ver'));
-                setText('odst_label', this.getAttribute('data-src-label'));
+                const rawLabel = (this.getAttribute('data-src-label') || '').trim().toLowerCase();
+                const labelMap = { stop: 'STOP', kriticna: 'Kritična', pomereno: 'Pomereno' };
+                setText('odst_label', labelMap[rawLabel] || this.getAttribute('data-src-label'));
                 setText('odst_napomena', this.getAttribute('data-src-napomena'));
 
                 const spi = this.getAttribute('data-src-plan-id');

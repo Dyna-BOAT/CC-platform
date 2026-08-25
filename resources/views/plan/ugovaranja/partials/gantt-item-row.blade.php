@@ -47,11 +47,63 @@
         $odstupanjeKraja = $realniKraj->diffInDays($planiraniKraj, false);
     }
 
+    // Poslednje pomeranje planiranih / realnih datuma (ghost traka)
+    $pomeranjePlan = is_array($item->pomeranje_plan ?? null) ? $item->pomeranje_plan : null;
+    $hasPomeranjePlan = $pomeranjePlan
+        && !empty($pomeranjePlan['from_pocetak'])
+        && !empty($pomeranjePlan['from_kraj'])
+        && !empty($pomeranjePlan['to_pocetak'])
+        && !empty($pomeranjePlan['to_kraj']);
+    $pomeranjeFromPocetak = null;
+    $pomeranjeFromKraj = null;
+    $pomeranjeToPocetak = null;
+    $pomeranjeToKraj = null;
+    $pomeranjeFromLeft = 0;
+    $pomeranjeFromWidth = 0;
+    $pomeranjeToLeft = 0;
+    $pomeranjeToWidth = 0;
+    $pomeranjeDeltaStart = null;
+    if ($hasPomeranjePlan) {
+        $pomeranjeFromPocetak = \Carbon\Carbon::parse($pomeranjePlan['from_pocetak']);
+        $pomeranjeFromKraj = \Carbon\Carbon::parse($pomeranjePlan['from_kraj']);
+        $pomeranjeToPocetak = \Carbon\Carbon::parse($pomeranjePlan['to_pocetak']);
+        $pomeranjeToKraj = \Carbon\Carbon::parse($pomeranjePlan['to_kraj']);
+        $pomeranjeFromTrajanje = max(0, $pomeranjeFromPocetak->diffInDays($pomeranjeFromKraj));
+        $pomeranjeToTrajanje = max(0, $pomeranjeToPocetak->diffInDays($pomeranjeToKraj));
+        $pomeranjeFromLeft = ($minDate->diffInDays($pomeranjeFromPocetak, false) / $totalDays) * 100;
+        $pomeranjeFromWidth = ($pomeranjeFromTrajanje / $totalDays) * 100;
+        $pomeranjeToLeft = ($minDate->diffInDays($pomeranjeToPocetak, false) / $totalDays) * 100;
+        $pomeranjeToWidth = ($pomeranjeToTrajanje / $totalDays) * 100;
+        $pomeranjeDeltaStart = $pomeranjeFromPocetak->diffInDays($pomeranjeToPocetak, false);
+    }
+
+    $pomeranjeRealno = is_array($item->pomeranje_realno ?? null) ? $item->pomeranje_realno : null;
+    $hasPomeranjeRealno = $pomeranjeRealno
+        && !empty($pomeranjeRealno['from_pocetak'])
+        && !empty($pomeranjeRealno['from_kraj'])
+        && !empty($pomeranjeRealno['to_pocetak'])
+        && !empty($pomeranjeRealno['to_kraj']);
+    $pomeranjeRealFromLeft = 0;
+    $pomeranjeRealFromWidth = 0;
+    if ($hasPomeranjeRealno) {
+        $prFromP = \Carbon\Carbon::parse($pomeranjeRealno['from_pocetak']);
+        $prFromK = \Carbon\Carbon::parse($pomeranjeRealno['from_kraj']);
+        $prFromTrajanje = max(0, $prFromP->diffInDays($prFromK));
+        $pomeranjeRealFromLeft = ($minDate->diffInDays($prFromP, false) / $totalDays) * 100;
+        $pomeranjeRealFromWidth = ($prFromTrajanje / $totalDays) * 100;
+    }
+
+    $showPomeranjeLane = $hasPomeranjePlan || $hasPomeranjeRealno;
+
     // Popup source (napomena/STOP) iz dinamike
     $src = $item->odstupanje_source ?? null;
     $srcLabel = is_array($src) ? ($src['label'] ?? null) : null;
     $srcNapomena = is_array($src) ? ($src['napomene'] ?? null) : null;
     $srcVer = is_array($src) ? ($src['verzija_br'] ?? null) : null;
+    if ($srcNapomena === null && $hasPomeranjePlan) {
+        $srcNapomena = $pomeranjePlan['napomene'] ?? null;
+        $srcVer = $srcVer ?? ($pomeranjePlan['verzija_br'] ?? null);
+    }
 @endphp
 <tr @if($accordionChild) class="gantt-grupa-child" data-gantt-grupa="{{ $accordionGroupId }}" @endif>
                                         <td style="position: sticky; left: 0; background: {{ $accordionChild ? '#fafbfc' : 'white' }}; z-index: 5; color: #333;{{ $accordionChild ? ' padding-left: 1.25rem;' : '' }}">
@@ -475,6 +527,25 @@
                                         </td>
                                         <td class="text-center">
                                             <span>{{ $trajanje }}d</span>
+                                            @if($hasPomeranjePlan && $pomeranjeDeltaStart !== null && $pomeranjeDeltaStart != 0)
+                                                <br>
+                                                <small
+                                                    class="badge bg-warning text-dark js-odstupanje-open"
+                                                    style="cursor: pointer;"
+                                                    title="Pomeranje planiranog početka"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $pomeranjeDeltaStart }}"
+                                                    data-odstupanje-kraj="{{ $pomeranjeFromKraj && $pomeranjeToKraj ? $pomeranjeFromKraj->diffInDays($pomeranjeToKraj, false) : '' }}"
+                                                    data-src-ver="{{ $pomeranjePlan['verzija_br'] ?? '' }}"
+                                                    data-src-label="pomereno"
+                                                    data-src-napomena="{{ e((string)($pomeranjePlan['napomene'] ?? '')) }}"
+                                                >
+                                                    Pomereno {{ $pomeranjeDeltaStart > 0 ? '+' : '' }}{{ $pomeranjeDeltaStart }}d
+                                                </small>
+                                            @endif
                                             @if($odstupanjeKraja !== null)
                                                 <br>
                                                 <small
@@ -562,7 +633,7 @@
                                                     )
                                                     : '';
                                             @endphp
-                                            <div style="position: relative; height: {{ (($hasPlanirano || $hasRealno) ? 78 : 48) + $qtyPad }}px; background: #f8f9fa; border-radius: 3px;">
+                                            <div style="position: relative; height: {{ (($hasPlanirano || $hasRealno || $showPomeranjeLane) ? 78 : 48) + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; background: #f8f9fa; border-radius: 3px;">
                                                 @if($hasQtyK)
                                                     <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
                                                          title="{{ e($qtyTitle) }}"
@@ -583,9 +654,53 @@
                                                     </div>
                                                 @endif
 
+                                                <!-- Prethodna pozicija (pomeranje) - svetlo siva ghost traka -->
+                                                @if($hasPomeranjePlan)
+                                                    <div style="position: absolute; left: {{ $pomeranjeFromLeft }}%; width: {{ max(0.5, $pomeranjeFromWidth) }}%; height: 18px; background: rgba(108, 117, 125, 0.18); border: 1px dashed #6c757d; border-radius: 3px; top: {{ 14 + $qtyPad }}px; z-index: 2;"
+                                                         title="PRE (pre pomeranja): {{ $pomeranjeFromPocetak->format('d.m.Y') }} - {{ $pomeranjeFromKraj->format('d.m.Y') }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 3px; top: 1px; color: #495057; font-weight: 600; font-size: 8px;">
+                                                            PRE
+                                                        </small>
+                                                    </div>
+                                                    <div style="position: absolute; left: {{ $pomeranjeToLeft }}%; width: {{ max(0.5, $pomeranjeToWidth) }}%; height: 18px; background: rgba(255, 193, 7, 0.35); border: 1px solid #ff9800; border-radius: 3px; top: {{ 14 + $qtyPad }}px; z-index: 3;"
+                                                         title="NOVO (posle pomeranja): {{ $pomeranjeToPocetak->format('d.m.Y') }} - {{ $pomeranjeToKraj->format('d.m.Y') }}{{ $pomeranjeDeltaStart !== null ? ' · Δ start ' . ($pomeranjeDeltaStart > 0 ? '+' : '') . $pomeranjeDeltaStart . 'd' : '' }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 3px; top: 1px; color: #e65100; font-weight: 700; font-size: 8px;">
+                                                            POMERENO
+                                                        </small>
+                                                    </div>
+                                                    @php
+                                                        $pomMinLeft = min($pomeranjeFromLeft, $pomeranjeToLeft);
+                                                        $pomMaxRight = max($pomeranjeFromLeft + $pomeranjeFromWidth, $pomeranjeToLeft + $pomeranjeToWidth);
+                                                        $pomSpan = max(0.5, $pomMaxRight - $pomMinLeft);
+                                                    @endphp
+                                                    <div class="js-odstupanje-open"
+                                                         style="position: absolute; left: {{ $pomMinLeft }}%; width: {{ $pomSpan }}%; height: 2px; background: #ff9800; top: {{ 33 + $qtyPad }}px; cursor:pointer; z-index: 2;"
+                                                         title="Pomeranje plana: {{ $pomeranjeFromPocetak->format('d.m.Y') }} → {{ $pomeranjeToPocetak->format('d.m.Y') }}"
+                                                         data-bs-toggle="modal"
+                                                         data-bs-target="#odstupanjeModal"
+                                                         data-plan-id="{{ $item->id }}"
+                                                         data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                         data-odstupanje-poc="{{ $pomeranjeDeltaStart }}"
+                                                         data-odstupanje-kraj="{{ $pomeranjeFromKraj && $pomeranjeToKraj ? $pomeranjeFromKraj->diffInDays($pomeranjeToKraj, false) : '' }}"
+                                                         data-src-ver="{{ $pomeranjePlan['verzija_br'] ?? '' }}"
+                                                         data-src-label="pomereno"
+                                                         data-src-napomena="{{ e((string)($pomeranjePlan['napomene'] ?? '')) }}"
+                                                    ></div>
+                                                @endif
+
+                                                @if($hasPomeranjeRealno)
+                                                    <div style="position: absolute; left: {{ $pomeranjeRealFromLeft }}%; width: {{ max(0.5, $pomeranjeRealFromWidth) }}%; height: 14px; background: rgba(108, 117, 125, 0.15); border: 1px dashed #6c757d; border-radius: 3px; top: {{ ($hasPomeranjePlan ? 38 : 14) + $qtyPad }}px; z-index: 2;"
+                                                         title="PRE realno (pre pomeranja)"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 3px; top: 0; color: #495057; font-size: 8px;">PRE R</small>
+                                                    </div>
+                                                @endif
+
                                                 <!-- Planirana verzija (iz importa) - svetlo plava, isprekidana -->
                                                 @if($hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: {{ 16 + $qtyPad }}px; opacity: 0.8;"
+                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: {{ 16 + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; opacity: 0.8;"
                                                          title="PLANIRANO (Import): {{ $planiraniPocetak->format('d.m.Y') }} - {{ $planiraniKraj->format('d.m.Y') }} | Fajl: {{ $item->planirana_verzija['import_file_name'] ?? 'N/A' }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 3px; top: 2px; color: #1976D2; font-weight: bold; font-size: 9px;">
@@ -596,7 +711,7 @@
                                                 
                                                 <!-- Realna verzija - puna boja -->
                                                 @if($hasRealno)
-                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: {{ 44 + $qtyPad }}px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: {{ 44 + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
                                                          title="REALNO: {{ $realniPocetak->format('d.m.Y') }} - {{ $realniKraj->format('d.m.Y') }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
@@ -606,7 +721,7 @@
                                                 @endif
                                                 
                                                 <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
-                                                @if(!$hasRealno && !$hasPlanirano)
+                                                @if(!$hasRealno && !$hasPlanirano && !$hasPomeranjePlan)
                                                     <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ 16 + $qtyPad }}px;"
                                                          title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
                                                          data-bs-toggle="tooltip">
@@ -624,7 +739,7 @@
                                                         $odstupanjeWidth = $maxRight - $minLeft;
                                                     @endphp
                                                     <div class="js-odstupanje-open"
-                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: {{ 31 + $qtyPad }}px; cursor:pointer;" 
+                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: {{ 31 + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; cursor:pointer;" 
                                                          title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
                                                          data-bs-toggle="modal"
                                                          data-bs-target="#odstupanjeModal"

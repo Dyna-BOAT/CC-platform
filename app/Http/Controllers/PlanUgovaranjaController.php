@@ -1975,6 +1975,83 @@ class PlanUgovaranjaController extends Controller
                 ];
             }
 
+            // Poslednje pomeranje datuma (ghost traka na Ganttu): pomereno_* ili prethodnik (copied_from).
+            $item->pomeranje_plan = null;
+            $item->pomeranje_realno = null;
+            $latestDinForShift = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->whereNotNull('pocetak_ir')
+                ->whereNotNull('kraj_ir')
+                ->orderByRaw("CASE WHEN status_verzije = 'confirmed' THEN 0 ELSE 1 END")
+                ->orderBy('verzija_br', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($latestDinForShift) {
+                $hasPomerenoCols = false;
+                try {
+                    $hasPomerenoCols = \Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_pocetak_ir');
+                } catch (\Throwable $e) {
+                    $hasPomerenoCols = false;
+                }
+
+                $fromPoc = $hasPomerenoCols ? ($latestDinForShift->pomereno_pocetak_ir ?? null) : null;
+                $fromKraj = $hasPomerenoCols ? ($latestDinForShift->pomereno_kraj_ir ?? null) : null;
+                if ((!$fromPoc || !$fromKraj) && !empty($latestDinForShift->copied_from_id)) {
+                    $prevDin = \App\Models\DinamikaIzvodjenja::where('id', (int) $latestDinForShift->copied_from_id)->first();
+                    if ($prevDin && $prevDin->pocetak_ir && $prevDin->kraj_ir) {
+                        $samePlan = (string) ($prevDin->pocetak_ir?->format('Y-m-d') ?? $prevDin->pocetak_ir)
+                            === (string) ($latestDinForShift->pocetak_ir?->format('Y-m-d') ?? $latestDinForShift->pocetak_ir)
+                            && (string) ($prevDin->kraj_ir?->format('Y-m-d') ?? $prevDin->kraj_ir)
+                            === (string) ($latestDinForShift->kraj_ir?->format('Y-m-d') ?? $latestDinForShift->kraj_ir);
+                        if (!$samePlan) {
+                            $fromPoc = $prevDin->pocetak_ir;
+                            $fromKraj = $prevDin->kraj_ir;
+                        }
+                    }
+                }
+                if ($fromPoc && $fromKraj) {
+                    $toPoc = $latestDinForShift->pocetak_ir;
+                    $toKraj = $latestDinForShift->kraj_ir;
+                    $same = (string) (\Carbon\Carbon::parse($fromPoc)->format('Y-m-d'))
+                        === (string) ($toPoc?->format('Y-m-d') ?? $toPoc)
+                        && (string) (\Carbon\Carbon::parse($fromKraj)->format('Y-m-d'))
+                        === (string) ($toKraj?->format('Y-m-d') ?? $toKraj);
+                    if (!$same && $toPoc && $toKraj) {
+                        $item->pomeranje_plan = [
+                            'from_pocetak' => $fromPoc,
+                            'from_kraj' => $fromKraj,
+                            'to_pocetak' => $toPoc,
+                            'to_kraj' => $toKraj,
+                            'verzija_br' => $latestDinForShift->verzija_br,
+                            'napomene' => $latestDinForShift->napomene,
+                            'dinamika_id' => $latestDinForShift->id,
+                        ];
+                    }
+                }
+
+                $fromRealPoc = $hasPomerenoCols ? ($latestDinForShift->pomereno_realni_pocetak ?? null) : null;
+                $fromRealKraj = $hasPomerenoCols ? ($latestDinForShift->pomereno_realni_kraj ?? null) : null;
+                $toRealPoc = $latestDinForShift->realni_pocetak;
+                $toRealKraj = $latestDinForShift->realni_kraj;
+                if ($fromRealPoc && $fromRealKraj && $toRealPoc && $toRealKraj) {
+                    $sameReal = (string) (\Carbon\Carbon::parse($fromRealPoc)->format('Y-m-d'))
+                        === (string) ($toRealPoc?->format('Y-m-d') ?? $toRealPoc)
+                        && (string) (\Carbon\Carbon::parse($fromRealKraj)->format('Y-m-d'))
+                        === (string) ($toRealKraj?->format('Y-m-d') ?? $toRealKraj);
+                    if (!$sameReal) {
+                        $item->pomeranje_realno = [
+                            'from_pocetak' => $fromRealPoc,
+                            'from_kraj' => $fromRealKraj,
+                            'to_pocetak' => $toRealPoc,
+                            'to_kraj' => $toRealKraj,
+                            'verzija_br' => $latestDinForShift->verzija_br,
+                            'napomene' => $latestDinForShift->napomene,
+                            'dinamika_id' => $latestDinForShift->id,
+                        ];
+                    }
+                }
+            }
+
             // Izvor odstupanja / napomene: verzija dinamike gde je pomeran datum ili je dodata STOP labela.
             // Pravilo: uzmi najnoviju potvrđenu verziju za ovu stavku koja ima:
             // - label=stop, ili
@@ -2134,6 +2211,25 @@ class PlanUgovaranjaController extends Controller
                 $realniKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
                 if (!$minDate || $realniPocetak < $minDate) $minDate = $realniPocetak;
                 if (!$maxDate || $realniKraj > $maxDate) $maxDate = $realniKraj;
+            }
+
+            foreach (['pomeranje_plan', 'pomeranje_realno'] as $pomeranjeKey) {
+                $pom = $item->{$pomeranjeKey} ?? null;
+                if (!is_array($pom)) {
+                    continue;
+                }
+                foreach (['from_pocetak', 'from_kraj', 'to_pocetak', 'to_kraj'] as $dk) {
+                    if (empty($pom[$dk])) {
+                        continue;
+                    }
+                    $d = \Carbon\Carbon::parse($pom[$dk]);
+                    if (!$minDate || $d < $minDate) {
+                        $minDate = $d;
+                    }
+                    if (!$maxDate || $d > $maxDate) {
+                        $maxDate = $d;
+                    }
+                }
             }
         }
 

@@ -460,6 +460,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         // Copy-tracking (link to previous version item if possible)
         $copiedFromId = null;
         $isChanged = true;
+        $prev = null;
         try {
             $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
             $curVer = (int) ($this->extra['verzija_br'] ?? 1);
@@ -514,7 +515,22 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
         ]);
 
-        $m = DinamikaIzvodjenja::create([
+        $napomeneForCreate = $napomeneNormalized !== '' ? $napomeneNormalized : null;
+        $dateShiftAttrs = [];
+        if ($isChanged && isset($prev) && $prev instanceof DinamikaIzvodjenja) {
+            $dateShiftAttrs = app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)
+                ->applyDateShiftFromPrevious($prev, [
+                    'pocetak_ir' => $pocetak_ir,
+                    'kraj_ir' => $kraj_ir,
+                    'realni_pocetak' => $realni_pocetak,
+                    'realni_kraj' => $realni_kraj,
+                ], $napomeneForCreate);
+            if (array_key_exists('napomene', $dateShiftAttrs)) {
+                $napomeneForCreate = $dateShiftAttrs['napomene'];
+            }
+        }
+
+        $m = DinamikaIzvodjenja::create(array_merge([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
@@ -541,7 +557,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Datum potpisivanja ugovora
             'realni_pocetak' => $realni_pocetak,  // Datum početka radova
             'realni_kraj' => $realni_kraj,  // Datum kraja radova
-            'napomene' => $napomeneNormalized !== '' ? $napomeneNormalized : null,
+            'napomene' => $napomeneForCreate,
             'lokacija_na_objektu_opis' => $lokacijaOpis ? trim((string) $lokacijaOpis) : null,
             'lokacija_na_objektu_slika' => $lokacijaSlika ? trim((string) $lokacijaSlika) : null,
             'lokacija_pin_x' => $lokacijaPinX,
@@ -555,7 +571,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? null,
-        ]);
+        ], (
+            Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_pocetak_ir')
+                ? array_intersect_key($dateShiftAttrs, array_flip([
+                    'pomereno_pocetak_ir',
+                    'pomereno_kraj_ir',
+                    'pomereno_realni_pocetak',
+                    'pomereno_realni_kraj',
+                ]))
+                : []
+        )));
         $this->imported++;
 
         if ($m instanceof \App\Models\DinamikaIzvodjenja) {

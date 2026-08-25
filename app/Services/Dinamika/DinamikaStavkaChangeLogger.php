@@ -80,6 +80,11 @@ class DinamikaStavkaChangeLogger
         'verzija_br' => 'Verzija dinamike',
     ];
 
+    /** Polja datuma koja ulaze u „pomeranje” na Ganttu / napomenu. */
+    public const DATE_SHIFT_PLAN_FIELDS = ['pocetak_ir', 'kraj_ir'];
+
+    public const DATE_SHIFT_REAL_FIELDS = ['realni_pocetak', 'realni_kraj'];
+
     /** Snapshot za vremenske serije / ML. */
     public const SNAPSHOT_ATTRIBUTES = [
         'pocetak_ir',
@@ -273,6 +278,132 @@ class DinamikaStavkaChangeLogger
         });
 
         return $entries;
+    }
+
+    /**
+     * Ako su planirani/realni datumi pomereni: sačuvaj prethodnu traku (pomereno_*)
+     * i dopuni napomene jasnim redom „Pomeranje datuma: …”.
+     *
+     * @param  array<string, mixed>  $beforeAttributes  captureAttributes() pre izmene
+     * @param  array<string, mixed>  $newValues  nova vrednost polja (request)
+     * @return array<string, mixed>  atributi za merge u update/create
+     */
+    public function applyDateShiftTracking(
+        DinamikaIzvodjenja $stavka,
+        array $beforeAttributes,
+        array $newValues,
+        ?string $napomeneBase = null
+    ): array {
+        $out = [];
+        $lines = [];
+
+        $planChanged = false;
+        foreach (self::DATE_SHIFT_PLAN_FIELDS as $field) {
+            if (!array_key_exists($field, $newValues)) {
+                continue;
+            }
+            if (!$this->valuesEqual($field, Arr::get($beforeAttributes, $field), $newValues[$field])) {
+                $planChanged = true;
+                $lines[] = $this->formatDateShiftLine($field, Arr::get($beforeAttributes, $field), $newValues[$field]);
+            }
+        }
+        if ($planChanged) {
+            $out['pomereno_pocetak_ir'] = $this->dateKey(Arr::get($beforeAttributes, 'pocetak_ir'));
+            $out['pomereno_kraj_ir'] = $this->dateKey(Arr::get($beforeAttributes, 'kraj_ir'));
+        }
+
+        $realChanged = false;
+        foreach (self::DATE_SHIFT_REAL_FIELDS as $field) {
+            if (!array_key_exists($field, $newValues)) {
+                continue;
+            }
+            if (!$this->valuesEqual($field, Arr::get($beforeAttributes, $field), $newValues[$field])) {
+                $realChanged = true;
+                $lines[] = $this->formatDateShiftLine($field, Arr::get($beforeAttributes, $field), $newValues[$field]);
+            }
+        }
+        if ($realChanged) {
+            $out['pomereno_realni_pocetak'] = $this->dateKey(Arr::get($beforeAttributes, 'realni_pocetak'));
+            $out['pomereno_realni_kraj'] = $this->dateKey(Arr::get($beforeAttributes, 'realni_kraj'));
+        }
+
+        if ($lines === []) {
+            return $out;
+        }
+
+        $base = $napomeneBase !== null
+            ? (string) $napomeneBase
+            : (string) ($stavka->napomene ?? '');
+        $out['napomene'] = $this->appendDateShiftNotes($base, $lines);
+
+        return $out;
+    }
+
+    /**
+     * Za import / kopiju verzije: postavi pomereno_* i dopuni napomenu ako se datumi razlikuju od prethodnika.
+     *
+     * @return array<string, mixed>
+     */
+    public function applyDateShiftFromPrevious(
+        ?DinamikaIzvodjenja $previous,
+        array $newDates,
+        ?string $napomeneBase = null
+    ): array {
+        if (!$previous) {
+            return [];
+        }
+
+        $before = $this->captureAttributes($previous);
+
+        return $this->applyDateShiftTracking($previous, $before, $newDates, $napomeneBase);
+    }
+
+    /**
+     * @param  list<string>  $lines
+     */
+    public function appendDateShiftNotes(string $napomene, array $lines): string
+    {
+        $lines = array_values(array_filter(array_map('trim', $lines)));
+        if ($lines === []) {
+            return $napomene;
+        }
+
+        $existing = trim($napomene);
+        $toAdd = [];
+        foreach ($lines as $line) {
+            if ($existing !== '' && str_contains($existing, $line)) {
+                continue;
+            }
+            $toAdd[] = $line;
+        }
+        if ($toAdd === []) {
+            return $napomene;
+        }
+
+        $block = implode("\n", $toAdd);
+
+        return $existing === '' ? $block : ($existing . "\n" . $block);
+    }
+
+    public function formatDateShiftLine(string $field, mixed $old, mixed $new): string
+    {
+        $label = self::FIELD_LABELS[$field] ?? $field;
+
+        return 'Pomeranje datuma: ' . $label . ' '
+            . $this->formatDateSr($old) . ' → ' . $this->formatDateSr($new);
+    }
+
+    public function formatDateSr(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+
+        try {
+            return Carbon::parse($value)->format('d.m.Y');
+        } catch (\Throwable) {
+            return (string) $value;
+        }
     }
 
     private function valuesEqual(string $attr, mixed $old, mixed $new): bool

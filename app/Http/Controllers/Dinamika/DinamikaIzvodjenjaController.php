@@ -443,6 +443,26 @@ class DinamikaIzvodjenjaController extends Controller
 
         $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
 
+        $dateShiftAttrs = $this->changeLogger()->applyDateShiftTracking(
+            $dinamika,
+            $beforeAttributes,
+            [
+                'pocetak_ir' => $request->pocetak_ir,
+                'kraj_ir' => $request->kraj_ir,
+                'realni_pocetak' => $request->realni_pocetak,
+                'realni_kraj' => $request->realni_kraj,
+            ],
+            $request->napomene
+        );
+        if (!Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_pocetak_ir')) {
+            unset(
+                $dateShiftAttrs['pomereno_pocetak_ir'],
+                $dateShiftAttrs['pomereno_kraj_ir'],
+                $dateShiftAttrs['pomereno_realni_pocetak'],
+                $dateShiftAttrs['pomereno_realni_kraj']
+            );
+        }
+
         $dinamika->update(array_merge([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
@@ -451,7 +471,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pozicija_radova_id' => $request->pozicija_radova_id,
             'podpozicija_radova_id' => $request->podpozicija_radova_id,
             'opis_radova' => $request->opis_radova,
-            'napomene' => $request->napomene,
+            'napomene' => $dateShiftAttrs['napomene'] ?? $request->napomene,
             'dokument_izmene_path' => $dokumentIzmenePath,
             'lokacija_na_objektu_opis' => $request->exists('lokacija_na_objektu_opis')
                 ? $request->lokacija_na_objektu_opis
@@ -479,7 +499,7 @@ class DinamikaIzvodjenjaController extends Controller
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ], ($this->hasWbsKodColumn() && $this->canSeeWbs()) ? ['wbs_kod' => $request->wbs_kod] : []));
+        ], $dateShiftAttrs, ($this->hasWbsKodColumn() && $this->canSeeWbs()) ? ['wbs_kod' => $request->wbs_kod] : []));
 
         $dinamika->refresh();
         $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
