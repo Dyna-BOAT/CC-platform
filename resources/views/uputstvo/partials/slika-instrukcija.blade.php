@@ -1,5 +1,6 @@
 @php
-    $imagePath = 'media/proces-ponuda/' . $filename;
+    $folder = $folder ?? 'proces-ponuda';
+    $imagePath = 'media/' . $folder . '/' . $filename;
     $imageExists = file_exists(public_path($imagePath));
 @endphp
 

@@ -313,6 +313,10 @@ Route::get('/uputstvo/plan-ugovaranja', function () {
     return view('uputstvo.plan-ugovaranja');
 })->middleware(['auth'])->name('uputstvo.plan-ugovaranja');
 
+Route::get('/uputstvo/pracenje-kolicina-gantt', function () {
+    return view('uputstvo.pracenje-kolicina-gantt');
+})->middleware(['auth'])->name('uputstvo.pracenje-kolicina-gantt');
+
 Route::get('/uputstvo/obavestenja', function () {
     return view('uputstvo.obavestenja');
 })->middleware(['auth'])->name('uputstvo.obavestenja');

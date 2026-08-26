@@ -20,6 +20,9 @@
                         <i class="bi bi-table"></i> Završna rekapitulacija
                     </button>
                 @endif
+                <a href="{{ route('uputstvo.pracenje-kolicina-gantt') }}" class="btn btn-outline-info" target="_blank" rel="noopener" title="Uputstvo za praćenje količina iz odobrene ponude">
+                    <i class="bi bi-journal-text"></i> Uputstvo
+                </a>
                 <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
                     ← Nazad na plan
                 </a>
