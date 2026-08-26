@@ -64,7 +64,9 @@ class PoslovniPartneriController extends Controller
                         $emails[] = $kontakt->email;
                     }
                 }
-                $partner->emails = array_unique($emails);
+                // array_values: array_unique keeps gaps (e.g. partner email == kontakt email),
+                // which JSON-encodes as an object — sendUpit JS then skips To/Cc (.length / .forEach).
+                $partner->emails = array_values(array_unique(array_filter($emails)));
                 return $partner;
             });
         return response()->json($partners);

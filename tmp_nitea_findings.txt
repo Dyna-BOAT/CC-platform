@@ -1,0 +1,51 @@
+=== NITEA INVESTIGATION — BLOCKED ===
+Timestamp: 2026-08-26 (agent run)
+
+GOAL: Investigate why NITEA d.o.o. contact emails don't show in To/Cc on "Pošalji upit/ponudu".
+
+=== RESULT: INVESTIGATION COULD NOT COMPLETE ===
+
+Only partial probe succeeded before the shell broke:
+
+1) docker ps (via wsl -d Ubuntu)
+   ERROR: The command 'docker' could not be found in this WSL 2 distro.
+   Message recommends activating WSL integration in Docker Desktop settings.
+   https://docs.docker.com/go/wsl2/
+
+2) All follow-up shell tasks failed with:
+   spawn C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe ENOENT
+
+Therefore these were NOT run:
+- SELECT from poslovni_partners (NITEA)
+- SELECT from kontakt_osobas for NITEA partners
+- php-fpm path discovery / artisan tinker email-building simulation
+- array_unique JSON object_bug check
+- tip=ostalo / inactive / empty email analysis
+
+=== UNKNOWN (need re-run when shell + docker work) ===
+- partner rows: unknown
+- kontakti rows: unknown
+- array_unique object bug for NITEA: unknown
+- tip=ostalo exclusion: unknown
+- duplicates / empty emails / inactive flags: unknown
+
+=== HOW TO RE-RUN (from a working PowerShell/WSL terminal) ===
+
+Enable Docker Desktop → Settings → Resources → WSL Integration → Ubuntu, then:
+
+wsl -d Ubuntu -- bash -lc 'docker ps --format "{{.Names}}\t{{.Image}}"'
+
+wsl -d Ubuntu -- bash -lc 'docker exec mysql mysql -ucollision -pcollision inhouse -e "
+SELECT id, naziv, email, pib, tip, drzava FROM poslovni_partners WHERE LOWER(naziv) LIKE \"%nitea%\";
+"'
+
+wsl -d Ubuntu -- bash -lc 'docker exec mysql mysql -ucollision -pcollision inhouse -e "
+SELECT k.id, k.partner_id, k.ime, k.prezime, k.email, k.inactive, k.telefon, k.pozicija
+FROM kontakt_osobas k
+JOIN poslovni_partners p ON p.id = k.partner_id
+WHERE LOWER(p.naziv) LIKE \"%nitea%\";
+"'
+
+Then artisan tinker as specified in the original request once php-fpm app path is confirmed.
+
+=== END ===
