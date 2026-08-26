@@ -418,10 +418,25 @@
                                         <li><code>Sačuvaj odobrenu ponudu</code> — fiksira odobrenje za grupu i prebacuje
                                             stavku u plan ugovaranja kada se tender prevede u projekat.</li>
                                     </ul>
-                                    <div class="alert alert-info py-2 mb-0">
+                                    <div class="alert alert-info py-2 mb-3">
                                         Veza je <strong>1:1</strong> — jedna odobrena ponuda može da bude vezana samo za
                                         jedan ugovor podizvođača; aplikacija će sprečiti dvostruko vezivanje.
                                     </div>
+                                    @include('uputstvo.partials.slika-instrukcija', [
+                                        'filename' => 'proces-ponuda-referent-evidencija.png',
+                                        'alt' => 'Evidencija referenta: saglasnosti, revizija, odustajanje i anotacija na analizi ponuda',
+                                        'caption' => 'Ulaz sa liste projekata → Ažuriraj statuse ponuda. Brojevi na slici:',
+                                        'legend' => [
+                                            'Tip angažovanja (Rad / Materijal / Rad i materijal)',
+                                            'Vraćeno na reviziju',
+                                            'Odustali',
+                                            'Kategorije radova',
+                                            'Uračunato (ulazi u izlaznu ponudu)',
+                                            'Fajl ponude',
+                                            'Odobrena',
+                                            'Anotiraj dokument',
+                                        ],
+                                    ])
                                 </div>
                             </div>
                         </div>

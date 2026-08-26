@@ -122,11 +122,26 @@
                                         <li>Vrednost i tip angažovanja (Rad / Materijal / Rad i materijal) — olovka pored polja.</li>
                                         <li><code>Upload analiza</code> — prateći fajlovi analize za tu grupu radova.</li>
                                     </ul>
-                                    <div class="alert alert-light border mb-0 small">
+                                    <div class="alert alert-light border mb-3 small">
                                         Referent sme da čekira <em>Odobrena</em> na dokumentima koje je sam uneo / vezane liste,
                                         i da u popup-u navede <strong>ko je odobrio</strong>.
                                         Direktori i rukovodioci TP mogu da odobravaju sve dokumente.
                                     </div>
+                                    @include('uputstvo.partials.slika-instrukcija', [
+                                        'filename' => 'proces-ponuda-referent-evidencija.png',
+                                        'alt' => 'Evidencija referenta: saglasnosti, revizija, odustajanje i anotacija na analizi ponuda',
+                                        'caption' => 'Strana referenta (Saglasnosti na ponude po projektu). Brojevi na slici:',
+                                        'legend' => [
+                                            'Tip angažovanja (Rad / Materijal / Rad i materijal)',
+                                            'Vraćeno na reviziju',
+                                            'Odustali',
+                                            'Kategorije radova',
+                                            'Uračunato (ulazi u izlaznu ponudu)',
+                                            'Fajl ponude',
+                                            'Odobrena',
+                                            'Anotiraj dokument',
+                                        ],
+                                    ])
                                 </div>
                             </div>
                         </div>
@@ -191,12 +206,22 @@
                                         <li><span class="badge bg-danger">Odbijena</span> / <strong>Odustali</strong></li>
                                         <li><span class="badge bg-secondary">Čeka saglasnost</span></li>
                                     </ul>
-                                    <div class="alert alert-warning py-2 mb-0 small">
+                                    <div class="alert alert-warning py-2 mb-3 small">
                                         Ova strana je <strong>pregled i filter svih pristiglih ponuda</strong>.
                                         Postavljanje saglasnosti fajla i izbor <em>ko je odobrio</em> radi se na
                                         <strong>analizi po projektu</strong> (<code>/analiza-ponuda/…</code>),
                                         gde referent (ili direktor) čuva odobrenje po grupi radova.
                                     </div>
+                                    @include('uputstvo.partials.slika-instrukcija', [
+                                        'filename' => 'proces-ponuda-01.png',
+                                        'alt' => 'Saglasnosti na ponude: pretraga po projektu, tenderu i poslovnom partneru',
+                                        'caption' => 'Strana za direktore: filter Projekat / Tender / Poslovni partner, zatim Filtriraj.',
+                                    ])
+                                    @include('uputstvo.partials.slika-instrukcija', [
+                                        'filename' => 'proces-ponuda-02.png',
+                                        'alt' => 'Lista pristiglih ponuda sa statusom Čeka saglasnost i dugmetom Anotiraj dokument',
+                                        'caption' => 'Rezultat pretrage: dokument, projekat, partner, status i Anotiraj dokument.',
+                                    ])
                                 </div>
                             </div>
                         </div>

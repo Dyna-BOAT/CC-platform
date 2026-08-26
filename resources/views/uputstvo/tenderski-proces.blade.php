@@ -117,10 +117,21 @@
                                         <li><strong><code>Odobrena</code>:</strong> izbor odobrenog dokumenta ponude za grupu.</li>
                                         <li><strong><code>Sacuvaj odobrenu ponudu</code>:</strong> čuva status i vezu odobrenja za dalji proces ugovaranja.</li>
                                     </ul>
-                                    <div class="mt-3 p-3 border rounded bg-light">
-                                        <div class="fw-semibold mb-1">Slika 3: Ažuriranje ponuda</div>
-                                        <div class="small text-muted">Ovde ubaciti screenshot strane "Ažuriraj statuse ponuda".</div>
-                                    </div>
+                                    @include('uputstvo.partials.slika-instrukcija', [
+                                        'filename' => 'proces-ponuda-referent-evidencija.png',
+                                        'alt' => 'Ažuriraj statuse ponuda: saglasnosti, revizija, odustajanje i anotacija',
+                                        'caption' => 'Slika 3: Ažuriranje ponuda (analiza po projektu). Brojevi na slici:',
+                                        'legend' => [
+                                            'Tip angažovanja (Rad / Materijal / Rad i materijal)',
+                                            'Vraćeno na reviziju',
+                                            'Odustali',
+                                            'Kategorije radova',
+                                            'Uračunato (ulazi u izlaznu ponudu)',
+                                            'Fajl ponude',
+                                            'Odobrena',
+                                            'Anotiraj dokument',
+                                        ],
+                                    ])
                                 </div>
                             </div>
                         </div>
