@@ -21,7 +21,7 @@ class ZapisnikDocxExporter
 
         $rows = $this->contentRows($z);
         $templatePath = resource_path('templates/DI.OB.01-zapisnik-template.docx');
-        if (is_readable($templatePath)) {
+        if (is_readable($templatePath) && ! $this->hasAttachments($z)) {
             try {
                 return $this->exportFromTemplate($z, $templatePath, $rows);
             } catch (Throwable $e) {
@@ -131,6 +131,8 @@ class ZapisnikDocxExporter
             }
         }
 
+        $this->appendAttachmentsSection($section, $z);
+
         $path = $this->tempDocxPath();
         \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($path);
         $this->assertValidDocx($path);
@@ -186,6 +188,8 @@ class ZapisnikDocxExporter
                 $section->addText($line !== '' ? $line : ' ');
             }
         }
+
+        $this->appendAttachmentsSection($section, $z);
 
         $path = $this->tempDocxPath();
         \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($path);
@@ -459,6 +463,54 @@ class ZapisnikDocxExporter
         $parts = preg_split('/\R/u', $value) ?: [''];
         foreach ($parts as $part) {
             $cell->addText($part !== '' ? $part : ' ', ['size' => 9]);
+        }
+    }
+
+    private function hasAttachments(MeetingZapisnik $z): bool
+    {
+        $attachments = is_array($z->attachments) ? $z->attachments : [];
+
+        return $attachments !== [];
+    }
+
+    private function appendAttachmentsSection(\PhpOffice\PhpWord\Element\Section $section, MeetingZapisnik $z): void
+    {
+        $attachments = is_array($z->attachments) ? $z->attachments : [];
+        if ($attachments === []) {
+            return;
+        }
+
+        $section->addPageBreak();
+        $section->addText('Prilozi', ['bold' => true, 'size' => 12, 'underline' => 'single']);
+
+        foreach ($attachments as $index => $attachment) {
+            $section->addTextBreak(1);
+            $section->addText(
+                sprintf('%d. %s', $index + 1, trim((string) ($attachment['name'] ?? 'Prilog')) ?: 'Prilog'),
+                ['bold' => true, 'size' => 11]
+            );
+
+            $diskPath = trim((string) ($attachment['disk_path'] ?? ''));
+            if ($diskPath === '' || ! is_readable(storage_path('app/'.$diskPath))) {
+                $section->addText('Prilog je evidentiran, ali fajl trenutno nije dostupan u lokalnom skladištu.', ['italic' => true, 'size' => 10]);
+                continue;
+            }
+
+            $mime = strtolower((string) ($attachment['mime'] ?? ''));
+            if (! str_starts_with($mime, 'image/')) {
+                $section->addText('Prilog nije slika i nije moguće prikazati pregled u Word dokumentu.', ['italic' => true, 'size' => 10]);
+                continue;
+            }
+
+            try {
+                $section->addImage(storage_path('app/'.$diskPath), [
+                    'width' => 520,
+                    'alignment' => Jc::CENTER,
+                ]);
+            } catch (Throwable $e) {
+                report($e);
+                $section->addText('Prilog nije moguće umetnuti u Word dokument.', ['italic' => true, 'size' => 10]);
+            }
         }
     }
 
