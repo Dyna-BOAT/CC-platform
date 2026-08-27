@@ -43,7 +43,7 @@ class PonudaDokumentPregled extends Model
     public function statusBadgeClass(): string
     {
         return match ($this->status) {
-            self::STATUS_SAGLASAN => 'bg-success',
+            self::STATUS_SAGLASAN => 'bg-warning text-dark',
             self::STATUS_REVIZIJA => 'bg-warning text-dark',
             self::STATUS_ODBIJENA => 'bg-danger',
             default => 'bg-secondary',

@@ -143,6 +143,13 @@
     .node:nth-child(2) { animation-delay: 0.15s; border-top: 3px solid var(--forest); }
     .node:nth-child(3) { animation-delay: 0.25s; border-top: 3px solid #2a6b6b; }
     .node:nth-child(4) { animation-delay: 0.35s; border-top: 3px solid var(--copper); }
+    .st {
+      font-style: normal; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; padding: 0.18rem 0.42rem; border-radius: 2px; width: fit-content;
+    }
+    .st-done { background: var(--forest); color: var(--white); }
+    .st-wip { background: var(--amber); color: var(--ink); }
+    .st-next { background: var(--stone); color: var(--ink); }
     @keyframes rise {
       from { opacity: 0; transform: translateY(16px); }
       to { opacity: 1; transform: none; }
@@ -254,6 +261,7 @@
           <span class="pill">Gantt</span>
           <span class="pill" data-i18n="pill.finansije">Finansije</span>
           <span class="pill" data-i18n="pill.komunikacija">Komunikacija</span>
+          <span class="pill" data-i18n="pill.zapisnik">Zapisnik</span>
         </div>
       </div>
     </section>
@@ -466,6 +474,42 @@
     </section>
 
     <section class="slide slide-light">
+      <div class="spine-wrap">
+        <div>
+          <div class="eyebrow" data-i18n="zap.eyebrow">Modul · Zapisnik sastanka</div>
+          <h2 data-i18n="zap.h2">Od snimka do dokumenta spremnog za slanje</h2>
+          <p class="lead" style="margin-bottom: 0.9rem;" data-i18n="zap.lead">Četiri koraka u aplikaciji: snimanje, transkript, AI obrada, pa čitanje i označavanje da je zapisnik spreman — dokument na Drive-u projekta ili upload za slanje.</p>
+        </div>
+        <div class="flow">
+          <article class="node">
+            <span class="num" data-i18n="zap.n1">01 · Snimanje</span>
+            <span class="st st-done" data-i18n="zap.s1">Razvijeno</span>
+            <h3 data-i18n="zap.t1">Sastanak i online sastanak</h3>
+            <p data-i18n="zap.d1">Snimanje mikrofona ili taba (Teams / Meet / Zoom) i preuzimanje audio fajla. Audio se ne čuva na serveru.</p>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="zap.n2">02 · Transkript</span>
+            <span class="st st-done" data-i18n="zap.s2">Razvijeno</span>
+            <h3 data-i18n="zap.t2">Audio u tekst</h3>
+            <p data-i18n="zap.d2">Whisper pretvara snimak u tekst. Radi — ima mesta za unapređenje tačnosti i obrade dužih sastanaka.</p>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="zap.n3">03 · AI obrada</span>
+            <span class="st st-wip" data-i18n="zap.s3">Započet razvoj</span>
+            <h3 data-i18n="zap.t3">Formatiranje u dokument</h3>
+            <p data-i18n="zap.d3">Lakše kreiranje zapisnika iz transkripta. Tražimo bolji model za stabilnu obradu u Word obrazac.</p>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="zap.n4">04 · Pred slanje</span>
+            <span class="st st-next" data-i18n="zap.s4">Sledeći korak</span>
+            <h3 data-i18n="zap.t4">Pročitaj, izmeni, označi spreman</h3>
+            <p data-i18n="zap.d4">Korisnik unosi izmene i označava dokument spremnim. Čuva se na Drive-u projekta ili se otprema fajl za slanje.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
       <div class="pad" style="overflow-y:auto;">
         <div class="eyebrow" data-i18n="plat.eyebrow">Cela platforma</div>
         <h2 data-i18n="plat.h2">Moduli oko istog projekta</h2>
@@ -483,6 +527,7 @@
           <div class="mod"><strong data-i18n="m.t10">Izveštaji</strong><span data-i18n="m.d10">Nedeljni izveštaj, DOCX, mesečno.</span></div>
           <div class="mod"><strong data-i18n="m.t11">AI asistent</strong><span data-i18n="m.d11">Dokumenti i podrška odlukama.</span></div>
           <div class="mod"><strong data-i18n="m.t12">Partneri</strong><span data-i18n="m.d12">Baza dobavljača i podizvođača.</span></div>
+          <div class="mod"><strong data-i18n="m.t13">Zapisnik</strong><span data-i18n="m.d13">Snimanje, transkript, AI obrada i slanje učesnicima.</span></div>
         </div>
       </div>
     </section>
@@ -504,7 +549,7 @@
   <div class="dots" id="dots"></div>
   <div class="nav">
     <button type="button" id="prev" aria-label="Prev">‹</button>
-    <span class="count" id="count">1 / 13</span>
+    <span class="count" id="count">1 / 14</span>
     <button type="button" id="next" aria-label="Next">›</button>
   </div>
 
@@ -520,6 +565,7 @@
       "pill.rokovi": "Deadlines",
       "pill.finansije": "Finance",
       "pill.komunikacija": "Comms",
+      "pill.zapisnik": "Minutes",
       "why.eyebrow": "Why Collision",
       "why.h2": "Excel, Drive and email are not one system",
       "why.lead": "When every team keeps its own codebook, the BoQ does not match the schedule, and procurement cannot see work start dates.",
@@ -609,6 +655,25 @@
       "com.d1": "Recipients only from the project team · message trail · link to schedule items · fewer “I never got the email”.",
       "com.t2": "You pick the attachment folder",
       "com.d2": "Browse the project Drive structure, select folder and files — the attachment is stored where it belongs, not somewhere in the inbox.",
+      "zap.eyebrow": "Module · Meeting minutes",
+      "zap.h2": "From recording to a document ready to send",
+      "zap.lead": "Four steps in the app: record, transcribe, AI processing, then read and mark the minutes as ready — stored on the project Drive or uploaded for sending.",
+      "zap.n1": "01 · Recording",
+      "zap.s1": "Built",
+      "zap.t1": "On-site and online meetings",
+      "zap.d1": "Microphone or tab capture (Teams / Meet / Zoom) and download. Audio is not stored on the server.",
+      "zap.n2": "02 · Transcript",
+      "zap.s2": "Built",
+      "zap.t2": "Audio to text",
+      "zap.d2": "Whisper turns the recording into text. It works — accuracy and long meetings can still improve.",
+      "zap.n3": "03 · AI processing",
+      "zap.s3": "In progress",
+      "zap.t3": "Formatting into a document",
+      "zap.d3": "Easier minutes from the transcript. We need a better model for stable Word-template output.",
+      "zap.n4": "04 · Before sending",
+      "zap.s4": "Next step",
+      "zap.t4": "Read, edit, mark ready",
+      "zap.d4": "The user reviews, edits and marks the document ready. It is saved to the project Drive or uploaded for sending.",
       "plat.eyebrow": "Full platform",
       "plat.h2": "Modules around one project",
       "plat.lead": "Categories are the spine — documentation, communication, payment applications and finance run around them.",
@@ -624,6 +689,7 @@
       "m.t10": "Reports", "m.d10": "Weekly report, DOCX, monthly tracking.",
       "m.t11": "AI assistant", "m.d11": "Documents and decision support.",
       "m.t12": "Partners", "m.d12": "Supplier and subcontractor directory.",
+      "m.t13": "Minutes", "m.d13": "Recording, transcript, AI processing and sending to attendees.",
       "cta.eyebrow": "Next step",
       "cta.quote": "Coverage. Deadlines. One codebook.",
       "cta.lead": "See what is contracted, what is executed via OLGK on the Gantt — and get alerted before the deadline passes.",

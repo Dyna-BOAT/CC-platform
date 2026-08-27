@@ -201,6 +201,7 @@
                                     <p class="mb-2">Bedževi u koloni statusa:</p>
                                     <ul>
                                         <li><span class="badge bg-darkblue">Odobrena</span> — dokument je odobren</li>
+                                        <li><span class="badge bg-warning text-dark">Saglasan</span></li>
                                         <li><span class="badge bg-info text-dark">Saglasnost dodata</span></li>
                                         <li><span class="badge bg-warning text-dark">Za reviziju</span></li>
                                         <li><span class="badge bg-danger">Odbijena</span> / <strong>Odustali</strong></li>
