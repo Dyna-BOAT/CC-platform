@@ -201,9 +201,8 @@
         background-color: #f8f9fa;
     }
 
-    /* Odobrena ponuda — direktor / admin */
-    .badge-odobrena-direktor {
-        background-color: #012a4a !important;
+    .bg-darkblue {
+        background-color: #184ea3 !important;
         color: #fff !important;
     }
 
@@ -249,8 +248,13 @@
         background-color: #000000 !important;
     }
 
-    [data-bs-theme="dark"] *:not(.btn):not(.badge):not(.alert) {
+    [data-bs-theme="dark"] *:not(.btn):not(.badge):not(.alert):not(.bg-darkblue) {
         color: #ffffff !important;
+    }
+
+    [data-bs-theme="dark"] .bg-darkblue {
+        background-color: #184ea3 !important;
+        color: #fff !important;
     }
 
     [data-bs-theme="dark"] .btn {

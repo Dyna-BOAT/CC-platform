@@ -311,7 +311,7 @@
             @endphp
             @if($odobrenaPonuda || $odobrenaDoc || $odobrenaPlanFile)
                 <div class="mt-2 small">
-                    <span class="badge bg-success">Odobrena ponuda</span>
+                    <span class="badge bg-darkblue">Odobrena ponuda</span>
                     @php
                         $kooperantNaziv = $item->kooperant
                             ?? $odobrenaPonuda->poslovniPartner?->naziv

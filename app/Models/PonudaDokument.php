@@ -50,19 +50,11 @@ class PonudaDokument extends Model
     }
 
     /**
-     * Bedž „Odobrena”: tamno teget + bela slova ako je odobrio direktor ili admin, inače zeleno.
+     * Bedž „Odobrena”: bg-darkblue (#184ea3) i bela slova.
      */
     public function odobrenaBadgeClass(): string
     {
-        if (! $this->approved) {
-            return 'bg-secondary';
-        }
-
-        if (\App\Support\PonudaOdobravanjeAccess::isDirectorOrAdminApprover($this->odobrioUser)) {
-            return 'badge-odobrena-direktor';
-        }
-
-        return 'bg-success';
+        return $this->approved ? 'bg-darkblue' : 'bg-secondary';
     }
 
     public function pregledi()
