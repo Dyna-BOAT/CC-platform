@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\DinamikaStavkaChange;
 use App\Services\Dinamika\DinamikaStavkaChangeLogger;
+use App\Services\Dinamika\DinamikaZavisnostLinker;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
@@ -36,6 +37,47 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         return $hasColumn;
+    }
+
+    private function rebuildZavisnosti(int $projectId, int $verzija): void
+    {
+        if ($projectId <= 0 || $verzija <= 0) {
+            return;
+        }
+        if (! Schema::hasTable('dinamika_zavisnosti')) {
+            return;
+        }
+        try {
+            app(DinamikaZavisnostLinker::class)->rebuildForVersion($projectId, $verzija);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function assertUniqueMspId(int $projectId, int $verzija, mixed $mspId, ?int $exceptId = null): void
+    {
+        if (! Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
+            return;
+        }
+        if ($mspId === null || $mspId === '') {
+            return;
+        }
+        $mspId = (int) $mspId;
+        if ($mspId <= 0) {
+            return;
+        }
+        $q = DinamikaIzvodjenja::query()
+            ->where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->where('msp_id', $mspId);
+        if ($exceptId) {
+            $q->where('id', '!=', $exceptId);
+        }
+        if ($q->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'msp_id' => 'Ovaj MS Project ID (kolona id) već postoji u ovoj verziji dinamike.',
+            ]);
+        }
     }
 
     /**
@@ -281,9 +323,14 @@ class DinamikaIzvodjenjaController extends Controller
             ->values();
 
         if ($verzija > 0) {
+            $with = ['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner', 'odobrenaListaPonuda'];
+            if (Schema::hasTable('dinamika_zavisnosti')) {
+                $with[] = 'predecessorLinks.fromDinamika';
+                $with[] = 'successorLinks.toDinamika';
+            }
             $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner', 'odobrenaListaPonuda']);
+                ->with($with);
 
             if (!empty($filterGrupa)) {
                 $dinamikaQuery->where('grupa_radova_id', $filterGrupa);
@@ -407,6 +454,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pocetak_ir' => 'nullable|date',
             'kraj_ir' => 'nullable|date',
             'trajanje' => 'nullable|string|max:255',
+            'msp_id' => 'nullable|integer|min:1',
             'prethodnici' => 'nullable|string',
             'naslednici' => 'nullable|string',
             'realni_pocetak' => 'nullable|date',
@@ -418,6 +466,8 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
             'dopunska_ponuda' => 'nullable|boolean',
         ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []));
+
+        $this->assertUniqueMspId((int) $projectId, (int) $dinamika->verzija_br, $request->msp_id, (int) $dinamika->id);
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
         // Uparivanje se radi ručno kroz "Plan podugovaranja po fazama".
@@ -501,6 +551,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pocetak_ir' => $effectivePocetakIr,
             'kraj_ir' => $effectiveKrajIr,
             'trajanje' => $request->trajanje,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') ? ['msp_id' => $request->filled('msp_id') ? (int) $request->msp_id : null] : []),
             'prethodnici' => $request->prethodnici,
             'naslednici' => $request->naslednici,
             'realni_pocetak' => $request->realni_pocetak,
@@ -523,6 +574,8 @@ class DinamikaIzvodjenjaController extends Controller
         if (!$prevDopunska && $newDopunska) {
             $this->notifyReferentDopunskaPonuda($dinamika);
         }
+
+        $this->rebuildZavisnosti((int) $projectId, (int) $dinamika->verzija_br);
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
@@ -560,6 +613,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pocetak_ir' => 'nullable|date',
             'kraj_ir' => 'nullable|date',
             'trajanje' => 'nullable|string|max:255',
+            'msp_id' => 'nullable|integer|min:1',
             'prethodnici' => 'nullable|string',
             'naslednici' => 'nullable|string',
             'realni_pocetak' => 'nullable|date',
@@ -571,6 +625,8 @@ class DinamikaIzvodjenjaController extends Controller
             'dopunska_ponuda' => 'nullable|boolean',
             'verzija_br' => 'required|integer|min:1'
         ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []));
+
+        $this->assertUniqueMspId((int) $projectId, (int) $request->verzija_br, $request->msp_id);
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
         $planUgovaranjaId = null;
@@ -623,6 +679,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pocetak_ir' => $dopunskaShift['pocetak_ir'] ?? $request->pocetak_ir,
             'kraj_ir' => $dopunskaShift['kraj_ir'] ?? $request->kraj_ir,
             'trajanje' => $request->trajanje,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') ? ['msp_id' => $request->filled('msp_id') ? (int) $request->msp_id : null] : []),
             'prethodnici' => $request->prethodnici,
             'naslednici' => $request->naslednici,
             'realni_pocetak' => $request->realni_pocetak,
@@ -644,6 +701,8 @@ class DinamikaIzvodjenjaController extends Controller
         if ($din->dopunska_ponuda) {
             $this->notifyReferentDopunskaPonuda($din);
         }
+
+        $this->rebuildZavisnosti((int) $projectId, (int) $din->verzija_br);
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
             ->with('success', 'Stavka dinamike je dodata.');
@@ -669,6 +728,8 @@ class DinamikaIzvodjenjaController extends Controller
         $verzija = $dinamika->verzija_br;
         $this->changeLogger()->log($dinamika, 'deleted', [], auth()->id());
         $dinamika->delete();
+
+        $this->rebuildZavisnosti((int) $projectId, (int) $verzija);
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
@@ -729,6 +790,7 @@ class DinamikaIzvodjenjaController extends Controller
             'pocetak_ir' => 'Početak IR',
             'kraj_ir' => 'Kraj IR',
             'trajanje' => 'Trajanje',
+            'msp_id' => 'MS Project ID',
             'prethodnici' => 'Prethodnici',
             'naslednici' => 'Naslednici',
             'realni_pocetak' => 'Realni početak',
@@ -759,6 +821,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'pocetak_ir' => $fmtDate($x->pocetak_ir),
                 'kraj_ir' => $fmtDate($x->kraj_ir),
                 'trajanje' => $x->trajanje,
+                'msp_id' => $x->msp_id,
                 'prethodnici' => $x->prethodnici,
                 'naslednici' => $x->naslednici,
                 'realni_pocetak' => $fmtDate($x->realni_pocetak),
@@ -866,12 +929,15 @@ class DinamikaIzvodjenjaController extends Controller
                 Schema::hasColumn('dinamika_izvodjenjas', 'trajanje') ? ['trajanje' => $stavka->trajanje] : [],
                 Schema::hasColumn('dinamika_izvodjenjas', 'prethodnici') ? ['prethodnici' => $stavka->prethodnici] : [],
                 Schema::hasColumn('dinamika_izvodjenjas', 'naslednici') ? ['naslednici' => $stavka->naslednici] : [],
+                Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') ? ['msp_id' => $stavka->msp_id] : [],
             ));
         }
         // Bulk insert for speed (avoid 1 insert per row)
         foreach (array_chunk($rows, 500) as $chunk) {
             DinamikaIzvodjenja::insert($chunk);
         }
+
+        $this->rebuildZavisnosti((int) $projectId, (int) $newVersion);
 
         $logger = $this->changeLogger();
         DinamikaIzvodjenja::where('project_id', $projectId)

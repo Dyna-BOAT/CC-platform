@@ -2433,6 +2433,12 @@ class PlanUgovaranjaController extends Controller
             (float) $ganttNaplacenoTotalEur,
         );
 
+        try {
+            app(\App\Services\Dinamika\DinamikaZavisnostLinker::class)->decoratePlanItems($planItems);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         $ganttFinanceChart = $this->buildGanttFinanceChartData(
             naplRsd: (float) $ganttNaplacenoTotalRsd,
             naplEur: (float) $ganttNaplacenoTotalEur,

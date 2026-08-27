@@ -281,6 +281,7 @@ function parseTsvSchedule(string $raw): array
         }
 
         $rows[] = [
+            'id' => $rowNum,
             'sifra_ugovaranja' => $sifra,
             'wbs_kod' => $wbsKod,
             'sifra' => $sifra,
@@ -434,6 +435,7 @@ function parseLegacySlepljeni(string $raw): array
         }
 
         $rows[] = [
+            'id' => $id,
             'sifra_ugovaranja' => $wbs !== '' ? $wbs : (string) $id,
             'wbs_kod' => $wbs !== '' ? $wbs : (string) $id,
             'sifra' => $sifra,
@@ -480,7 +482,7 @@ if ($rows === []) {
 }
 
 $headers = [
-    'sifra_ugovaranja', 'wbs_kod', 'sifra', 'pozicija_predmera', 'opis_aktivnosti',
+    'id', 'sifra_ugovaranja', 'wbs_kod', 'sifra', 'pozicija_predmera', 'opis_aktivnosti',
     'kolicina', 'jedinica_mere', 'trajanje', 'planirani_pocetak', 'planirani_kraj',
     'prethodnici', 'naslednici', 'datum_ugovaranja', 'realni_pocetak', 'realni_kraj',
     'cena', 'napomene', 'lokacija_na_objektu_opis', 'lokacija_na_objektu_slika',
@@ -539,7 +541,7 @@ foreach ($rows as $i => $r) {
 }
 $report[] = '';
 $report[] = 'NAPOMENE:';
-$report[] = '- Kolona sifra je obavezna za import (DinamikaIzvodjenjaImport).';
+$report[] = '- Kolona id = MS Project Task ID (za prethodnike/naslednike). Ako je nema, import dodeljuje redni broj.';
 $report[] = '- Ako sifra ne postoji u šifarniku, stavka se i dalje kreira, ali bez grupa/vrsta/pozicija FK.';
 $report[] = '- Kreiraj kategorije u portalu sa istim predmer šiframa (1.1, 1.3, 3.1.1, …) pre ili posle importa.';
 $report[] = '- Pre importa izaberi project_id (FENIKSBUS / 114-25-1505) u UI plana ugovaranja.';

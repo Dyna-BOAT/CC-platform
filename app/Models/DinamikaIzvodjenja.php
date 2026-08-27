@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Services\Dinamika\DinamikaDependencyParser;
 use Illuminate\Database\Eloquent\Model;
 
 class DinamikaIzvodjenja extends Model
@@ -16,6 +17,7 @@ class DinamikaIzvodjenja extends Model
         'user_id',
         'updated_by',
         'sifra',
+        'msp_id',
         'sifra_ugovaranja',
         'wbs_kod',
         'pozicija_predmera',
@@ -79,6 +81,7 @@ class DinamikaIzvodjenja extends Model
         'odobrena_lista_ponuda_id' => 'integer',
         'dopunska_ponuda' => 'boolean',
         'copied_from_id' => 'integer',
+        'msp_id' => 'integer',
         'is_changed' => 'boolean',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
@@ -126,6 +129,68 @@ class DinamikaIzvodjenja extends Model
     public function planLinks()
     {
         return $this->hasMany(DinamikaPlanLink::class, 'dinamika_id');
+    }
+
+    public function predecessorLinks()
+    {
+        return $this->hasMany(DinamikaZavisnost::class, 'to_dinamika_id');
+    }
+
+    public function successorLinks()
+    {
+        return $this->hasMany(DinamikaZavisnost::class, 'from_dinamika_id');
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function predecessorDisplayLines(): array
+    {
+        if (! $this->relationLoaded('predecessorLinks')) {
+            return [];
+        }
+
+        return $this->zavisnostDisplayLines($this->predecessorLinks, 'fromDinamika');
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function successorDisplayLines(): array
+    {
+        if (! $this->relationLoaded('successorLinks')) {
+            return [];
+        }
+
+        return $this->zavisnostDisplayLines($this->successorLinks, 'toDinamika');
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DinamikaZavisnost>|iterable<DinamikaZavisnost>  $links
+     * @return list<string>
+     */
+    private function zavisnostDisplayLines(iterable $links, string $relation): array
+    {
+        $lines = [];
+        foreach ($links as $link) {
+            $peer = $link->{$relation} ?? null;
+            if (! $peer) {
+                continue;
+            }
+            $name = trim((string) ($peer->opis_radova ?? ''));
+            if ($name === '') {
+                $name = trim((string) ($peer->sifra ?? ''));
+            }
+            $msp = (int) ($peer->msp_id ?? 0);
+            $lines[] = DinamikaDependencyParser::displayLabel(
+                $msp > 0 ? $msp : (int) $peer->id,
+                (string) $link->type,
+                (int) $link->lag_days,
+                $name
+            );
+        }
+
+        return $lines;
     }
 
     public function planNabavke()

@@ -815,7 +815,18 @@
                                             placeholder="npr. 7 days">
                                     </div>
 
-                                    <div class="col-12 col-md-4">
+                                    <div class="col-12 col-md-2">
+                                        <label for="{{ $stavka_id }}msp_id" class="form-label small mb-1">MS Project ID</label>
+                                        <input type="number"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}msp_id"
+                                            name="msp_id"
+                                            min="1"
+                                            value="{{ $stavka->msp_id ?? '' }}"
+                                            placeholder="npr. 2">
+                                    </div>
+
+                                    <div class="col-12 col-md-3">
                                         <label for="{{ $stavka_id }}prethodnici" class="form-label small mb-1">Prethodnici</label>
                                         <input type="text"
                                             class="form-control form-control-sm"
@@ -823,9 +834,15 @@
                                             name="prethodnici"
                                             value="{{ $stavka->prethodnici ?? '' }}"
                                             placeholder="npr. 2SS+10 days">
+                                        @if(method_exists($stavka, 'predecessorDisplayLines'))
+                                            @php $predLines = $stavka->predecessorDisplayLines(); @endphp
+                                            @if(!empty($predLines))
+                                                <div class="form-text small">{{ implode(' · ', $predLines) }}</div>
+                                            @endif
+                                        @endif
                                     </div>
 
-                                    <div class="col-12 col-md-4">
+                                    <div class="col-12 col-md-3">
                                         <label for="{{ $stavka_id }}naslednici" class="form-label small mb-1">Naslednici</label>
                                         <input type="text"
                                             class="form-control form-control-sm"
@@ -833,6 +850,12 @@
                                             name="naslednici"
                                             value="{{ $stavka->naslednici ?? '' }}"
                                             placeholder="npr. 6SS+72 days,8SS">
+                                        @if(method_exists($stavka, 'successorDisplayLines'))
+                                            @php $succLines = $stavka->successorDisplayLines(); @endphp
+                                            @if(!empty($succLines))
+                                                <div class="form-text small">{{ implode(' · ', $succLines) }}</div>
+                                            @endif
+                                        @endif
                                     </div>
 
                                     <div class="col-12 col-md-6">
@@ -1998,6 +2021,7 @@
             setIfPresent('jedinica_mere', data?.jedinica_mere);
             setIfPresent('kolicina', data?.kolicina, formatKolicinaLikeOpis);
             setIfPresent('trajanje', data?.trajanje);
+            setIfPresent('msp_id', data?.msp_id);
             setIfPresent('prethodnici', data?.prethodnici);
             setIfPresent('naslednici', data?.naslednici);
             setIfPresent('planirana_vrednost_radova', data?.planirana_vrednost_radova, function (v) {

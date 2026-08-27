@@ -41,6 +41,7 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
     public function headings(): array
     {
         return [
+            'id',
             'sifra_ugovaranja',
             'wbs_kod',
             'sifra',
@@ -48,8 +49,11 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             'opis_aktivnosti',
             'kolicina',
             'jedinica_mere',
+            'trajanje',
             'planirani_pocetak',
             'planirani_kraj',
+            'prethodnici',
+            'naslednici',
             'datum_ugovaranja',
             'datum_pocetka_radova',
             'datum_kraja_radova',
@@ -65,6 +69,7 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
     public function map($dinamika): array
     {
         return [
+            $dinamika->msp_id ?? '',
             // sifra_ugovaranja
             $dinamika->sifra_ugovaranja,
             // wbs_kod
@@ -75,23 +80,18 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             $dinamika->pozicija_predmera ?? '',
             // opis_aktivnosti
             $dinamika->opis_radova,
-            // planirani_pocetak (YYYY-MM-DD)
             $dinamika->kolicina ?? '',
             $dinamika->jedinica_mere ?? '',
+            $dinamika->trajanje ?? '',
             $dinamika->pocetak_ir ? \Carbon\Carbon::parse($dinamika->pocetak_ir)->format('Y-m-d') : '',
-            // planirani_kraj
             $dinamika->kraj_ir ? \Carbon\Carbon::parse($dinamika->kraj_ir)->format('Y-m-d') : '',
-            // datum_ugovaranja -> potpisivanje_ugovora
+            $dinamika->prethodnici ?? '',
+            $dinamika->naslednici ?? '',
             $dinamika->potpisivanje_ugovora ? \Carbon\Carbon::parse($dinamika->potpisivanje_ugovora)->format('Y-m-d') : '',
-            // datum_pocetka_radova -> realni_pocetak (MS Project: Fri 11/6/26)
             $this->formatMsProjectDate($dinamika->realni_pocetak),
-            // datum_kraja_radova -> realni_kraj
             $this->formatMsProjectDate($dinamika->realni_kraj),
-            // cena (numeric, dot decimal)
             $dinamika->planirana_vrednost_radova !== null ? number_format($dinamika->planirana_vrednost_radova, 2, '.', '') : '',
-            // napomene
             $dinamika->napomene,
-            // lokacija fields
             $dinamika->lokacija_na_objektu_opis,
             $dinamika->lokacija_na_objektu_slika,
             $dinamika->lokacija_pin_x !== null ? number_format($dinamika->lokacija_pin_x, 4, '.', '') : '',

@@ -17,6 +17,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         // Primer podataka - korisnik može obrisati ove redove ili dodati svoje
         return [
             [
+                1,                             // id (MS Project task ID)
                 '1.1.0.',                      // sifra_ugovaranja
                 '1.1',                         // wbs_kod
                 '1.1.0.',                      // sifra
@@ -40,6 +41,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 57.7800                        // lokacija_pin_y
             ],
             [
+                2,
                 '',
                 '1.1',
                 '1.1.1.',
@@ -50,8 +52,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '3 days',                      // trajanje
                 '2.5.2026',
                 '4.5.2026',
-                '2SS+10 days',                 // prethodnici
-                '6SS+72 days,5SS+10 days,8SS', // naslednici
+                '1SS+10 days',                 // prethodnici
+                '3FS',                         // naslednici
                 '',
                 '2.5.2026',
                 '4.5.2026',
@@ -63,6 +65,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 ''
             ],
             [
+                3,
                 '',
                 '1.2',
                 '1.1.2.',
@@ -73,7 +76,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '4 days',                      // trajanje
                 '3.5.2026',
                 '6.5.2026',
-                '24,30SS+10 days',             // prethodnici
+                '2FS',                         // prethodnici
                 '',                            // naslednici
                 '',
                 '3.5.2026',
@@ -91,6 +94,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
     public function headings(): array
     {
         return [
+            'id',
             'sifra_ugovaranja',
             'wbs_kod',
             'sifra',
@@ -140,27 +144,28 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
     public function columnWidths(): array
     {
         return [
-            'A' => 20,  // sifra_ugovaranja
-            'B' => 14,  // wbs_kod
-            'C' => 15,  // sifra
-            'D' => 14,  // pozicija_predmera
-            'E' => 35,  // opis_aktivnosti
-            'F' => 15,  // kolicina
-            'G' => 10,  // jedinica_mere
-            'H' => 12,  // trajanje
-            'I' => 15,  // planirani_pocetak
-            'J' => 12,  // planirani_kraj
-            'K' => 28,  // prethodnici
-            'L' => 28,  // naslednici
-            'M' => 15,  // datum_ugovaranja
-            'N' => 15,  // realni_pocetak
-            'O' => 15,  // realni_kraj
-            'P' => 15,  // cena
-            'Q' => 35,  // napomene
-            'R' => 35,  // lokacija_na_objektu_opis
-            'S' => 40,  // lokacija_na_objektu_slika
-            'T' => 14,  // lokacija_pin_x
-            'U' => 14,  // lokacija_pin_y
+            'A' => 10,  // id (MS Project)
+            'B' => 20,  // sifra_ugovaranja
+            'C' => 14,  // wbs_kod
+            'D' => 15,  // sifra
+            'E' => 14,  // pozicija_predmera
+            'F' => 35,  // opis_aktivnosti
+            'G' => 15,  // kolicina
+            'H' => 10,  // jedinica_mere
+            'I' => 12,  // trajanje
+            'J' => 15,  // planirani_pocetak
+            'K' => 12,  // planirani_kraj
+            'L' => 28,  // prethodnici
+            'M' => 28,  // naslednici
+            'N' => 15,  // datum_ugovaranja
+            'O' => 15,  // realni_pocetak
+            'P' => 15,  // realni_kraj
+            'Q' => 15,  // cena
+            'R' => 35,  // napomene
+            'S' => 35,  // lokacija_na_objektu_opis
+            'T' => 40,  // lokacija_na_objektu_slika
+            'U' => 14,  // lokacija_pin_x
+            'V' => 14,  // lokacija_pin_y
         ];
     }
 }

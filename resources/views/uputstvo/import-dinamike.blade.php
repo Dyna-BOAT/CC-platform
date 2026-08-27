@@ -71,6 +71,13 @@
                                     <td><code>1.1.1.</code></td>
                                 </tr>
                                 <tr>
+                                    <td>2a</td>
+                                    <td><code>id</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>MS Project ID zadatka (redni broj / Task ID), nije Collision <code>sifra</code> ni interni ID. Aliasi: <code>msp_id</code>, <code>task_id</code>, <code>redni_broj</code>. Ako nedostaje, dodeljuje se redom; može i u napomenama kao <code>msp_id:12</code>.</td>
+                                    <td><code>2</code></td>
+                                </tr>
+                                <tr>
                                     <td>3</td>
                                     <td><code>opis_aktivnosti</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
@@ -115,7 +122,7 @@
                                     <td>9</td>
                                     <td><code>prethodnici</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
-                                    <td>Zavisnosti (prethodnici) u MS Project formatu. Aliasi: <code>prethodnik</code>, <code>predecessors</code>. Čuva se kao tekst (bez parsiranja grafa).</td>
+                                    <td>Zavisnosti (prethodnici) u MS Project formatu. Aliasi: <code>prethodnik</code>, <code>predecessors</code>. Brojevi su MS Project ID (kolona <code>id</code>), ne šifra. Posle importa portal povezuje stavke u graf.</td>
                                     <td><code>2SS+10 days</code><br><code>6SS+72 days,5SS+10 days,8SS</code><br><code>24,30SS+10 days</code></td>
                                 </tr>
                                 <tr>
@@ -215,6 +222,7 @@
                                 <table class="table table-sm table-bordered" style="font-size: 0.85em;">
                                     <thead class="table-secondary">
                                         <tr>
+                                            <th>id</th>
                                             <th>sifra_ugovaranja</th>
                                             <th>sifra</th>
                                             <th>opis_aktivnosti</th>
@@ -238,6 +246,7 @@
                                     </thead>
                                     <tbody>
                                         <tr>
+                                            <td>1</td>
                                             <td>1.0.0.</td>
                                             <td>1.0.0.</td>
                                             <td>Geodetski radovi</td>
@@ -259,6 +268,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
+                                            <td>2</td>
                                             <td></td>
                                             <td>1.1.1.</td>
                                             <td>Snimanje građevinskih osa</td>
@@ -267,8 +277,8 @@
                                             <td>3 days</td>
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
-                                            <td>2SS+10 days</td>
-                                            <td>6SS+72 days,5SS+10 days,8SS</td>
+                                            <td>1SS+10 days</td>
+                                            <td>3FS</td>
                                             <td></td>
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
@@ -280,6 +290,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
+                                            <td>3</td>
                                             <td></td>
                                             <td>1.1.2.</td>
                                             <td>Elaborat</td>
@@ -288,7 +299,7 @@
                                             <td>4 days</td>
                                             <td>3.5.2026</td>
                                             <td>6.5.2026</td>
-                                            <td>24,30SS+10 days</td>
+                                            <td>2FS</td>
                                             <td></td>
                                             <td></td>
                                             <td>3.5.2026</td>
@@ -301,6 +312,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
+                                            <td>4</td>
                                             <td>1.2.0.</td>
                                             <td>1.2.0.</td>
                                             <td>Formiranje gradilišta</td>
@@ -322,6 +334,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
+                                            <td>5</td>
                                             <td>4.0.0.</td>
                                             <td>4.0.0.</td>
                                             <td>Suvomontažni radovi</td>
@@ -343,6 +356,7 @@
                                             <td></td>
                                         </tr>
                                         <tr>
+                                            <td>6</td>
                                             <td>4.0.0.</td>
                                             <td>4.0.0.</td>
                                             <td>Suvomontažni radovi</td>
@@ -375,14 +389,15 @@
 
                     <h5 class="text-dark mt-4"><i class="bi bi-diagram-3"></i> 2.3 Trajanje, prethodnici i naslednici (MS Project)</h5>
                     <div class="alert alert-light border">
-                        <p>Kolone <code>trajanje</code>, <code>prethodnici</code> i <code>naslednici</code> čuvaju se kao tekst, u istom obliku kao u MS Project-u (bez automatskog računanja zavisnosti u portalu).</p>
+                        <p>Kolone <code>trajanje</code>, <code>prethodnici</code> i <code>naslednici</code> čuvaju se kao tekst u MS Project formatu. Brojevi u zavisnostima su <strong>MS Project ID</strong> (kolona <code>id</code> / Task ID), ne šifra i ne interni ID portala. Posle importa portal povezuje stavke iste verzije u graf i prikazuje veze na Gantt-u Plan ugovaranja (datumi se ne pomeraju automatski).</p>
                         <ul class="mb-2">
                             <li><strong>Tip veze:</strong> <code>FS</code> (Finish–Start, podrazumevano), <code>SS</code> (Start–Start), <code>FF</code> (Finish–Finish), <code>SF</code> (Start–Finish)</li>
                             <li><strong>Pomeraj:</strong> <code>+N days</code> ili <code>-N days</code> (npr. <code>2SS+10 days</code>)</li>
                             <li><strong>Više veza:</strong> razdvojene zarezom (npr. <code>6SS+72 days,5SS+10 days,8SS</code>)</li>
                             <li><strong>Samo ID:</strong> broj zadatka bez tipa = FS (npr. <code>24,30SS+10 days</code>)</li>
+                            <li><strong>Prazna suprotna kolona:</strong> ako je npr. samo prethodnik popunjen, portal dopisuje naslednika na drugoj stavci (i obrnuto), bez prepisivanja postojećeg teksta</li>
                         </ul>
-                        <p class="mb-0 small text-muted">Prihvaćeni engleski nazivi kolona: <code>Duration</code>, <code>Predecessors</code>, <code>Successors</code> (case-insensitive).</p>
+                        <p class="mb-0 small text-muted">Prihvaćeni engleski nazivi kolona: <code>ID</code>, <code>Duration</code>, <code>Predecessors</code>, <code>Successors</code> (case-insensitive). Za već uvezene verzije: <code>php artisan dinamika:link-zavisnosti</code>.</p>
                     </div>
                 </div>
             </div>

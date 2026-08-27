@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaPlanLink;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
@@ -23,6 +24,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
     private int $skipped = 0;
     private array $skipReasons = [];
     private ?array $firstRowKeys = null;
+    private int $mspSeq = 0;
+    private array $usedMspIds = [];
 
     public function __construct(array $extra = [])
     {
@@ -392,7 +395,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         $izlaznaPrice = is_string($rawIzlazna) ? LocalizedNumber::parse($rawIzlazna) : $rawIzlazna;
 
         // NOVO PRAVILO: import dinamike NE kreira niti uparuje PlanUgovaranja automatski.
-        // Plan se popunjava/upa​​ruje kasnije ručno (Plan podugovaranja po fazama).
+        // Veza sa već dodeljenim planom se prenosi sa prethodne verzije (copied_from),
+        // osim ako je u requestu eksplicitno dat plan_ugovaranja_id.
         $planUgovaranjaId = $this->extra['plan_ugovaranja_id'] ?? null;
 
         // Only create Dinamika if row has 'sifra' (user requirement)
@@ -457,26 +461,73 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'naslednici', 'naslednik', 'successors', 'successor',
         ]));
 
+        $mspId = null;
+        if (Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
+            $rawMsp = $getCell($row, ['id', 'msp_id', 'task_id', 'task id', 'ms_id', 'redni_broj', 'redni broj']);
+            if ($rawMsp !== null && is_numeric(trim((string) $rawMsp))) {
+                $candidate = (int) trim((string) $rawMsp);
+                if ($candidate > 0 && ! isset($this->usedMspIds[$candidate])) {
+                    $mspId = $candidate;
+                }
+            }
+            if ($mspId === null) {
+                $napomeneForMsp = trim((string) ($napomeneNormalized ?? ''));
+                if (preg_match('/msp_id\s*:\s*(\d+)/i', $napomeneForMsp, $mm)) {
+                    $candidate = (int) $mm[1];
+                    if ($candidate > 0 && ! isset($this->usedMspIds[$candidate])) {
+                        $mspId = $candidate;
+                    }
+                }
+            }
+            if ($mspId === null) {
+                $this->mspSeq++;
+                while (isset($this->usedMspIds[$this->mspSeq])) {
+                    $this->mspSeq++;
+                }
+                $mspId = $this->mspSeq;
+            }
+            $this->usedMspIds[$mspId] = true;
+            if ($mspId > $this->mspSeq) {
+                $this->mspSeq = $mspId;
+            }
+        }
+
         // Copy-tracking (link to previous version item if possible)
         $copiedFromId = null;
         $isChanged = true;
         $prev = null;
+        $odobrenaListaPonudaId = null;
         try {
             $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
             $curVer = (int) ($this->extra['verzija_br'] ?? 1);
             $projectId = (int) ($this->extra['project_id'] ?? 0);
             $sifraKey = trim((string) ($sifraNormalized ?? ($row['sifra'] ?? '')));
 
-            if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && $sifraKey !== '' && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
-                $prev = DinamikaIzvodjenja::where('project_id', $projectId)
-                    ->where('verzija_br', $prevVer)
-                    ->where('sifra', $sifraKey)
-                    ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
-                    ->orderByDesc('id')
-                    ->first();
+            if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
+                if (Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') && $mspId) {
+                    $prev = DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $prevVer)
+                        ->where('msp_id', $mspId)
+                        ->orderByDesc('id')
+                        ->first();
+                }
+                if (! $prev && $sifraKey !== '') {
+                    $prev = DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $prevVer)
+                        ->where('sifra', $sifraKey)
+                        ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
+                        ->orderByDesc('id')
+                        ->first();
+                }
 
                 if ($prev) {
                     $copiedFromId = $prev->id;
+                    if (empty($planUgovaranjaId) && ! empty($prev->plan_ugovaranja_id)) {
+                        $planUgovaranjaId = $prev->plan_ugovaranja_id;
+                    }
+                    if (Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')) {
+                        $odobrenaListaPonudaId = $prev->odobrena_lista_ponuda_id;
+                    }
 
                     // Compare key fields to decide "is_changed"
                     $same =
@@ -493,6 +544,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                         (string)($prev->trajanje ?? '') === (string)($trajanje ?? '') &&
                         (string)($prev->prethodnici ?? '') === (string)($prethodnici ?? '') &&
                         (string)($prev->naslednici ?? '') === (string)($naslednici ?? '') &&
+                        (string)($prev->msp_id ?? '') === (string)($mspId ?? '') &&
                         (string)($prev->realni_pocetak ?? '') === (string)($realni_pocetak ?? '') &&
                         (string)($prev->realni_kraj ?? '') === (string)($realni_kraj ?? '') &&
                         (string)($prev->status_aktivnosti ?? '') === (string)($row['status_aktivnosti'] ?? '') &&
@@ -536,7 +588,11 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'user_id' => $this->extra['user_id'] ?? null,
             'updated_by' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $planUgovaranjaId,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')
+                ? ['odobrena_lista_ponuda_id' => $odobrenaListaPonudaId]
+                : []),
             'sifra' => $sifraNormalized ?? ($row['sifra'] ?? null),
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') ? ['msp_id' => $mspId] : []),
             'sifra_ugovaranja' => $sifra_ugovaranja,
             ...(Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod') ? ['wbs_kod' => $wbsKod] : []),
             ...(Schema::hasColumn('dinamika_izvodjenjas', 'pozicija_predmera')
@@ -584,6 +640,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         $this->imported++;
 
         if ($m instanceof \App\Models\DinamikaIzvodjenja) {
+            $this->copyPlanLinksFromPrevious($prev, $m);
             app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->logCreated(
                 $m,
                 'imported',
@@ -592,22 +649,33 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         }
 
         return $m;
+    }
 
-        // return PlanUgovaranja::create([
-        //     'grupa_radova_id' => $row['grupa_radova_id'],
-        //     'vrsta_radova_id' => $row['vrsta_radova_id'],
-        //     'pozicija_radova_id' => $row['pozicija_radova_id'],
-        //     'project_id' => $this->extra['project_id'] ?? null,
-        //     'user_id' => $this->extra['user_id'] ?? null,
-        //     'tender_id' => $this->extra['tender_id'] ?? null,
-        //     'verzija_dinamike_br' =>  $this->extra['verzija_br'] ?? null,
-        //     'grupa_radova' => isset($row['activities'])
-        //         ? \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim($row['activities'])), 255, '')
-        //         : null,
-        //     'status' => 'nije_ugovoreno',
-        //     'pocetak_ir' => $planirani_pocetak,
-        //     'napomene' => 'Trajanje radova: ' . $row['duration'] . '.' ?? null,
-        //     'vrednost_radova' => $row['cost'] ?? null,
-        // ]);
+    private function copyPlanLinksFromPrevious(?DinamikaIzvodjenja $previous, DinamikaIzvodjenja $created): void
+    {
+        if (! $previous || ! Schema::hasTable('dinamika_plan_links')) {
+            return;
+        }
+
+        $links = DinamikaPlanLink::query()
+            ->where('dinamika_id', $previous->id)
+            ->get();
+        if ($links->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+        $rows = [];
+        foreach ($links as $link) {
+            $rows[] = [
+                'project_id' => $link->project_id,
+                'dinamika_id' => $created->id,
+                'plan_id' => $link->plan_id,
+                'tip_angazovanja' => $link->tip_angazovanja,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        DinamikaPlanLink::insert($rows);
     }
 }

@@ -8,6 +8,7 @@ use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Http\Adapter\TenderStorage;
+use App\Services\Dinamika\DinamikaZavisnostLinker;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -204,6 +205,17 @@ class DinamikaIzvodjenjaController extends Controller
         $success = 'Uspešno uvezeni podaci iz Excela! (bez automatskog uparivanja na Plan ugovaranja)';
         if (is_array($stats)) {
             $success .= ' (rows=' . (int)($stats['rows'] ?? 0) . ', imported=' . (int)($stats['imported'] ?? 0) . ', skipped=' . (int)($stats['skipped'] ?? 0) . ')';
+        }
+        try {
+            $linked = app(DinamikaZavisnostLinker::class)->rebuildForVersion(
+                (int) $request->project_id,
+                (int) $novaVerzija
+            );
+            $success .= ' Veze: '.(int) $linked['linked'].' povezanih'
+                .((int) $linked['unresolved'] > 0 ? ', '.(int) $linked['unresolved'].' nerešenih ID-jeva' : '').'.';
+        } catch (Throwable $e) {
+            report($e);
+            $success .= ' (povezivanje prethodnika/naslednika nije uspelo)';
         }
         return redirect()->back()->with('success', $success);
     }

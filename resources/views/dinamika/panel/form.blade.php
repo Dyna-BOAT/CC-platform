@@ -146,7 +146,19 @@
                value="{{ isset($stavka) ? ($stavka->trajanje ?? '') : '' }}">
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-2">
+        <label for="{{ $stavka_id }}msp_id" class="form-label">MS Project ID</label>
+        <input type="number"
+               class="form-control"
+               id="{{ $stavka_id }}msp_id"
+               name="msp_id"
+               min="1"
+               placeholder="npr. 2"
+               value="{{ isset($stavka) ? ($stavka->msp_id ?? '') : '' }}">
+        <div class="form-text">Broj zadatka iz MS Project-a (kolona ID), ne šifra.</div>
+    </div>
+
+    <div class="col-md-3">
         <label for="{{ $stavka_id }}prethodnici" class="form-label">Prethodnici</label>
         <input type="text"
                class="form-control"
@@ -154,9 +166,15 @@
                name="prethodnici"
                placeholder="npr. 2SS+10 days"
                value="{{ isset($stavka) ? ($stavka->prethodnici ?? '') : '' }}">
+        @if(isset($stavka) && method_exists($stavka, 'predecessorDisplayLines'))
+            @php $predLines = $stavka->predecessorDisplayLines(); @endphp
+            @if(!empty($predLines))
+                <div class="form-text">{{ implode(' · ', $predLines) }}</div>
+            @endif
+        @endif
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-3">
         <label for="{{ $stavka_id }}naslednici" class="form-label">Naslednici</label>
         <input type="text"
                class="form-control"
@@ -164,6 +182,12 @@
                name="naslednici"
                placeholder="npr. 6SS+72 days,8SS"
                value="{{ isset($stavka) ? ($stavka->naslednici ?? '') : '' }}">
+        @if(isset($stavka) && method_exists($stavka, 'successorDisplayLines'))
+            @php $succLines = $stavka->successorDisplayLines(); @endphp
+            @if(!empty($succLines))
+                <div class="form-text">{{ implode(' · ', $succLines) }}</div>
+            @endif
+        @endif
     </div>
 
     <div class="col-md-6">

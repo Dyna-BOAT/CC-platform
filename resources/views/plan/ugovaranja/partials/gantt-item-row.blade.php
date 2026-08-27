@@ -142,6 +142,16 @@
                                                     @endif
                                                 </div>
                                             @endif
+                                            @if(!empty($item->gantt_prethodnici) || !empty($item->gantt_naslednici))
+                                                <div class="small mt-1" style="color: #555; font-size: 11px;">
+                                                    @if(!empty($item->gantt_prethodnici))
+                                                        <div>Pred: {{ implode(' · ', $item->gantt_prethodnici) }}</div>
+                                                    @endif
+                                                    @if(!empty($item->gantt_naslednici))
+                                                        <div>Nasl: {{ implode(' · ', $item->gantt_naslednici) }}</div>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             @php
                                                 $ls = $item->group_label_source ?? null;
                                                 $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
@@ -723,7 +733,7 @@
                                                 <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
                                                 @if(!$hasRealno && !$hasPlanirano && !$hasPomeranjePlan)
                                                     <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ 16 + $qtyPad }}px;"
-                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
+                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)@if(!empty($item->gantt_prethodnici)) | Pred: {{ implode(', ', $item->gantt_prethodnici) }}@endif @if(!empty($item->gantt_naslednici)) | Nasl: {{ implode(', ', $item->gantt_naslednici) }}@endif"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
                                                             Plan
