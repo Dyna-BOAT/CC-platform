@@ -638,7 +638,7 @@
 
             <!-- Per-row edit modals (server-side prefill) -->
             @foreach($dinamikaStavke as $stavka)
-            <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
+            <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1" data-bs-focus="false">
                 <div class="modal-dialog modal-lg">
                     <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form" enctype="multipart/form-data">
                         @csrf
@@ -715,74 +715,16 @@
                                         </select>
                                     </div>
 
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
-                                        <select class="form-select form-select-sm din-cat-grupa"
-                                                id="{{ $stavka_id }}grupa_radova_id"
-                                                name="grupa_radova_id"
-                                                data-din-prefix="{{ $stavka_id }}"
-                                                required>
-                                            <option value="">Izaberi grupu...</option>
-                                            @foreach($grupe as $grupa)
-                                                <option value="{{ $grupa->id }}"
-                                                        data-sifra="{{ $grupa->sifra }}"
-                                                        @selected((int) $stavka->grupa_radova_id === (int) $grupa->id)>
-                                                    {{ $grupa->sifra }} - {{ $grupa->naziv }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova</label>
-                                        <select class="form-select form-select-sm din-cat-vrsta"
-                                                id="{{ $stavka_id }}vrsta_radova_id"
-                                                name="vrsta_radova_id"
-                                                data-din-prefix="{{ $stavka_id }}">
-                                            <option value="">Izaberi vrstu...</option>
-                                            @foreach($vrste as $vrsta)
-                                                @if((int) $vrsta->grupa_radova_id === (int) $stavka->grupa_radova_id)
-                                                    <option value="{{ $vrsta->id }}" @selected((int) $stavka->vrsta_radova_id === (int) $vrsta->id)>
-                                                        {{ $vrsta->sifra }} - {{ $vrsta->naziv }}
-                                                    </option>
-                                                @endif
-                                            @endforeach
-                                        </select>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label small mb-1">Pozicija radova</label>
-                                        <select class="form-select form-select-sm din-cat-pozicija"
-                                                id="{{ $stavka_id }}pozicija_radova_id"
-                                                name="pozicija_radova_id"
-                                                data-din-prefix="{{ $stavka_id }}">
-                                            <option value="">Izaberi poziciju...</option>
-                                            @foreach($pozicije as $pozicija)
-                                                @if((int) $pozicija->vrsta_radova_id === (int) $stavka->vrsta_radova_id)
-                                                    <option value="{{ $pozicija->id }}" @selected((int) $stavka->pozicija_radova_id === (int) $pozicija->id)>
-                                                        {{ $pozicija->sifra }} - {{ $pozicija->naziv }}
-                                                    </option>
-                                                @endif
-                                            @endforeach
-                                        </select>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label small mb-1">Podpozicija radova</label>
-                                        <select class="form-select form-select-sm din-cat-podpozicija"
-                                                id="{{ $stavka_id }}podpozicija_radova_id"
-                                                name="podpozicija_radova_id"
-                                                data-din-prefix="{{ $stavka_id }}">
-                                            <option value="">Izaberi podpoziciju...</option>
-                                            @foreach($podpozicije as $podpozicija)
-                                                @if((int) $podpozicija->pozicija_radova_id === (int) $stavka->pozicija_radova_id)
-                                                    <option value="{{ $podpozicija->id }}" @selected((int) $stavka->podpozicija_radova_id === (int) $podpozicija->id)>
-                                                        {{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}
-                                                    </option>
-                                                @endif
-                                            @endforeach
-                                        </select>
-                                    </div>
+                                    @include('dinamika.panel.partials.kategorije-fields', [
+                                        'stavka_id' => $stavka_id,
+                                        'stavka' => $stavka,
+                                        'grupe' => $grupe,
+                                        'vrste' => $vrste,
+                                        'pozicije' => $pozicije,
+                                        'podpozicije' => $podpozicije,
+                                        'compact' => true,
+                                        'canCreateKategorija' => $canEdit ?? false,
+                                    ])
 
                                     <div class="col-12">
                                         <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
@@ -1052,6 +994,7 @@
                         'stavka_id' => 'new_',
                         'hasWbsKodColumn' => $hasWbsKodColumn ?? false,
                         'canSeeWbs' => $canSeeWbs ?? false,
+                        'canCreateKategorija' => $canEdit ?? false,
                     ])
                 </div>
                 <div class="modal-footer">
@@ -1358,10 +1301,9 @@
     };
     window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
         if (prefix === 'new_' && window.__dinAddFormCascade) {
-            window.__dinAddFormCascade.applySelection(item);
-            return;
+            return window.__dinAddFormCascade.applySelection(item);
         }
-        window.__dinCascadeAjax.applySelection(prefix || 'new_', item);
+        return window.__dinCascadeAjax.applySelection(prefix || 'new_', item);
     };
 
     // Samo Izmeni: prefix nije new_
@@ -1725,8 +1667,7 @@
         function applyKategorijaSelection(prefix, item) {
             if (!item) return Promise.resolve();
             if (typeof window.dinamikaApplyKategorijaFromSearch === 'function') {
-                window.dinamikaApplyKategorijaFromSearch(prefix, item);
-                return Promise.resolve();
+                return Promise.resolve(window.dinamikaApplyKategorijaFromSearch(prefix, item));
             }
 
             const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
@@ -1749,6 +1690,165 @@
                 });
         }
 
+        const kategorijaStoreUrl = @json(route('ajax.kategorije.store'));
+        const kategorijaCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        function canCreateKategorijaForPrefix(prefix) {
+            return !!document.querySelector('.dinamika-nova-kategorija-toggle[data-prefix="' + prefix + '"]');
+        }
+
+        function updateNovaKategorijaHint(prefix) {
+            const nivo = document.getElementById(prefix + 'nova_kat_nivo')?.value || 'pozicija';
+            const hint = document.getElementById(prefix + 'nova_kat_hint');
+            if (!hint) return;
+            const texts = {
+                grupa: 'Šifra je obavezna. Nova grupa se dodaje u šifarnik.',
+                vrsta: 'Roditelj: izaberite grupu u padajućoj listi ispod.',
+                pozicija: 'Roditelj: izaberite grupu i vrstu u padajućim listama ispod.',
+                podpozicija: 'Roditelj: izaberite poziciju u padajućoj listi ispod.'
+            };
+            hint.textContent = texts[nivo] || texts.pozicija;
+        }
+
+        function suggestedNivo(prefix) {
+            if (document.getElementById(prefix + 'pozicija_radova_id')?.value) return 'podpozicija';
+            if (document.getElementById(prefix + 'vrsta_radova_id')?.value) return 'pozicija';
+            if (document.getElementById(prefix + 'grupa_radova_id')?.value) return 'vrsta';
+            return 'grupa';
+        }
+
+        function openNovaKategorijaPanel(prefix, prefillNaziv) {
+            const panel = document.getElementById(prefix + 'nova_kategorija_panel');
+            if (!panel) return;
+            panel.classList.remove('d-none');
+            const nivoEl = document.getElementById(prefix + 'nova_kat_nivo');
+            if (nivoEl && !nivoEl.dataset.userPicked) {
+                nivoEl.value = suggestedNivo(prefix);
+            }
+            updateNovaKategorijaHint(prefix);
+            const nazivEl = document.getElementById(prefix + 'nova_kat_naziv');
+            if (nazivEl && prefillNaziv && !String(nazivEl.value || '').trim()) {
+                nazivEl.value = prefillNaziv;
+            }
+            if (nazivEl) nazivEl.focus();
+        }
+
+        function toggleNovaKategorijaPanel(prefix) {
+            const panel = document.getElementById(prefix + 'nova_kategorija_panel');
+            if (!panel) return;
+            const willOpen = panel.classList.contains('d-none');
+            panel.classList.toggle('d-none');
+            if (willOpen) {
+                const searchInput = document.getElementById(prefix + 'kategorija_search');
+                openNovaKategorijaPanel(prefix, searchInput ? searchInput.value.trim() : '');
+            }
+        }
+
+        function showNovaKategorijaError(prefix, message) {
+            const el = document.getElementById(prefix + 'nova_kat_error');
+            if (!el) {
+                alert(message);
+                return;
+            }
+            el.textContent = message || '';
+            el.classList.toggle('d-none', !message);
+        }
+
+        function ensureGrupaSelectOption(item) {
+            if (!item || !item.grupa_radova_id || item.type !== 'grupa') return;
+            const id = String(item.grupa_radova_id);
+            const label = item.label || [item.sifra, item.naziv].filter(Boolean).join(' - ') || ('#' + id);
+            document.querySelectorAll('select.din-cat-grupa').forEach(function(sel) {
+                const exists = Array.prototype.some.call(sel.options, function(o) { return o.value === id; });
+                if (exists) return;
+                const opt = document.createElement('option');
+                opt.value = id;
+                opt.textContent = label;
+                if (item.sifra) opt.setAttribute('data-sifra', item.sifra);
+                sel.appendChild(opt);
+            });
+        }
+
+        function saveNovaKategorija(prefix) {
+            const nivo = (document.getElementById(prefix + 'nova_kat_nivo')?.value || '').trim();
+            const naziv = (document.getElementById(prefix + 'nova_kat_naziv')?.value || '').trim();
+            const sifra = (document.getElementById(prefix + 'nova_kat_sifra')?.value || '').trim();
+            const grupaId = document.getElementById(prefix + 'grupa_radova_id')?.value || '';
+            const vrstaId = document.getElementById(prefix + 'vrsta_radova_id')?.value || '';
+            const pozId = document.getElementById(prefix + 'pozicija_radova_id')?.value || '';
+            const jm = document.getElementById(prefix + 'jedinica_mere')?.value || '';
+            const btn = document.querySelector('.dinamika-nova-kategorija-save[data-prefix="' + prefix + '"]');
+
+            showNovaKategorijaError(prefix, '');
+            if (!naziv) {
+                showNovaKategorijaError(prefix, 'Unesite naziv nove kategorije.');
+                return;
+            }
+            if (nivo === 'grupa' && !sifra) {
+                showNovaKategorijaError(prefix, 'Za novu grupu unesite šifru.');
+                return;
+            }
+            if (nivo === 'vrsta' && !grupaId) {
+                showNovaKategorijaError(prefix, 'Izaberite grupu radova pre dodavanja vrste.');
+                return;
+            }
+            if (nivo === 'pozicija' && !grupaId) {
+                showNovaKategorijaError(prefix, 'Izaberite grupu (i po mogućstvu vrstu) pre dodavanja pozicije.');
+                return;
+            }
+            if (nivo === 'podpozicija' && !pozId) {
+                showNovaKategorijaError(prefix, 'Izaberite poziciju pre dodavanja podpozicije.');
+                return;
+            }
+
+            if (btn) btn.disabled = true;
+            fetch(kategorijaStoreUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': kategorijaCsrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    nivo: nivo,
+                    naziv: naziv,
+                    sifra: sifra || null,
+                    grupa_radova_id: grupaId || null,
+                    vrsta_radova_id: vrstaId || null,
+                    pozicija_radova_id: pozId || null,
+                    jedinica_mere: jm || null
+                })
+            })
+                .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+                .then(function(res) {
+                    const data = res.data || {};
+                    if (!res.ok || data.ok === false) {
+                        const firstError = data.errors ? Object.values(data.errors)[0] : null;
+                        const msg = data.message || data.error || (Array.isArray(firstError) ? firstError[0] : firstError) || 'Kreiranje kategorije nije uspelo.';
+                        throw new Error(msg);
+                    }
+                    const item = data.item || {};
+                    ensureGrupaSelectOption(item);
+                    return applyKategorijaSelection(prefix, item).then(function() {
+                        const searchInput = document.getElementById(prefix + 'kategorija_search');
+                        if (searchInput) searchInput.value = item.label || naziv;
+                        const panel = document.getElementById(prefix + 'nova_kategorija_panel');
+                        if (panel) panel.classList.add('d-none');
+                        const nazivEl = document.getElementById(prefix + 'nova_kat_naziv');
+                        const sifraEl = document.getElementById(prefix + 'nova_kat_sifra');
+                        if (nazivEl) nazivEl.value = '';
+                        if (sifraEl) sifraEl.value = '';
+                    });
+                })
+                .catch(function(err) {
+                    showNovaKategorijaError(prefix, err.message || String(err));
+                })
+                .finally(function() {
+                    if (btn) btn.disabled = false;
+                });
+        }
+
         function initDinamikaKategorijaSearch(input) {
             if (!input || input.dataset.kategorijaSearchBound === '1') return;
             input.dataset.kategorijaSearchBound = '1';
@@ -1763,6 +1863,15 @@
             if (resultsEl.dataset.kategorijaResultsBound !== '1') {
                 resultsEl.dataset.kategorijaResultsBound = '1';
                 resultsEl.addEventListener('mousedown', function(e) {
+                    const cta = e.target.closest('.dinamika-kategorija-create-cta');
+                    if (cta) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const q = decodeURIComponent(cta.dataset.query || '');
+                        openNovaKategorijaPanel(cta.dataset.prefix || prefix, q);
+                        resultsEl.innerHTML = '';
+                        return;
+                    }
                     const li = e.target.closest('li[data-kategorija-payload]');
                     if (!li) return;
                     e.preventDefault();
@@ -1794,7 +1903,19 @@
                         .then(function(data) {
                             resultsEl.innerHTML = '';
                             if (!data || !data.length) {
-                                resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                                const empty = document.createElement('li');
+                                empty.className = 'list-group-item text-muted small';
+                                empty.textContent = 'Nema rezultata';
+                                resultsEl.appendChild(empty);
+                                if (canCreateKategorijaForPrefix(prefix)) {
+                                    const cta = document.createElement('li');
+                                    cta.className = 'list-group-item list-group-item-action small dinamika-kategorija-create-cta';
+                                    cta.style.cursor = 'pointer';
+                                    cta.dataset.prefix = prefix;
+                                    cta.dataset.query = encodeURIComponent(q);
+                                    cta.textContent = '+ Kreiraj novu kategoriju „' + q + '”';
+                                    resultsEl.appendChild(cta);
+                                }
                                 return;
                             }
                             data.forEach(function(item) {
@@ -1812,6 +1933,28 @@
                             console.error('Kategorija search error', err);
                         });
                 }, 250);
+            });
+        }
+
+        if (!window.__dinamikaNovaKategorijaBound) {
+            window.__dinamikaNovaKategorijaBound = true;
+            document.addEventListener('click', function(e) {
+                const toggle = e.target.closest('.dinamika-nova-kategorija-toggle');
+                if (toggle) {
+                    e.preventDefault();
+                    toggleNovaKategorijaPanel(toggle.dataset.prefix || '');
+                    return;
+                }
+                const save = e.target.closest('.dinamika-nova-kategorija-save');
+                if (save) {
+                    e.preventDefault();
+                    saveNovaKategorija(save.dataset.prefix || '');
+                }
+            });
+            document.addEventListener('change', function(e) {
+                if (!e.target || !e.target.id || !e.target.id.endsWith('nova_kat_nivo')) return;
+                e.target.dataset.userPicked = '1';
+                updateNovaKategorijaHint(e.target.id.replace(/nova_kat_nivo$/, ''));
             });
         }
 

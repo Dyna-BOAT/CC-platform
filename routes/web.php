@@ -963,6 +963,9 @@ Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrupa']);
 Route::get('/ajax/search-kategorije', [KategorijeRadovaController::class, 'searchKategorije'])
     ->name('ajax.search-kategorije');
+Route::post('/ajax/kategorije', [KategorijeRadovaController::class, 'storeQuick'])
+    ->middleware('auth')
+    ->name('ajax.kategorije.store');
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, 'searchVrsteByGrupa']);
 Route::get('/ajax/pozicije-radova/{vrstaId}', [KategorijeRadovaController::class, 'searchPozicije']);
 Route::get('/ajax/podpozicije-radova/{pozicijaId}', [KategorijeRadovaController::class, 'searchPodpozicije']);

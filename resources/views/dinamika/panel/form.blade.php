@@ -43,66 +43,16 @@
         </select>
     </div>
 
-    <div class="col-12 position-relative">
-        <label for="{{ $stavka_id }}kategorija_search" class="form-label">Napredna pretraga kategorija</label>
-        <input type="text"
-               class="form-control dinamika-kategorija-search"
-               id="{{ $stavka_id }}kategorija_search"
-               data-prefix="{{ $stavka_id }}"
-               autocomplete="off"
-               placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija, podpozicija)...">
-        <ul id="{{ $stavka_id }}kategorija_results"
-            class="list-group position-absolute mt-1 w-100 dinamika-kategorija-results"
-            style="z-index: 1060; max-height: 280px; overflow-y: auto;"></ul>
-        <div class="form-text">Izaberite rezultat da se automatski popune kategorije ispod.</div>
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
-        <select class="form-select din-cat-grupa"
-                id="{{ $stavka_id }}grupa_radova_id"
-                name="grupa_radova_id"
-                data-din-prefix="{{ $stavka_id }}"
-                required>
-            <option value="">Izaberi grupu...</option>
-            @foreach($grupe as $grupa)
-                <option value="{{ $grupa->id }}" data-sifra="{{ $grupa->sifra }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
-            @endforeach
-        </select>
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova</label>
-        <select class="form-select din-cat-vrsta"
-                id="{{ $stavka_id }}vrsta_radova_id"
-                name="vrsta_radova_id"
-                data-din-prefix="{{ $stavka_id }}"
-                disabled>
-            <option value="">Izaberi vrstu...</option>
-        </select>
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
-        <select class="form-select din-cat-pozicija"
-                id="{{ $stavka_id }}pozicija_radova_id"
-                name="pozicija_radova_id"
-                data-din-prefix="{{ $stavka_id }}"
-                disabled>
-            <option value="">Izaberi poziciju...</option>
-        </select>
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select din-cat-podpozicija"
-                id="{{ $stavka_id }}podpozicija_radova_id"
-                name="podpozicija_radova_id"
-                data-din-prefix="{{ $stavka_id }}"
-                disabled>
-            <option value="">Izaberi podpoziciju...</option>
-        </select>
-    </div>
+    @include('dinamika.panel.partials.kategorije-fields', [
+        'stavka_id' => $stavka_id,
+        'stavka' => $stavka ?? null,
+        'grupe' => $grupe,
+        'vrste' => $vrste ?? collect(),
+        'pozicije' => $pozicije ?? collect(),
+        'podpozicije' => $podpozicije ?? collect(),
+        'compact' => false,
+        'canCreateKategorija' => $canCreateKategorija ?? false,
+    ])
 
     <div class="col-12">
         <label for="{{ $stavka_id }}opis_radova" class="form-label">Opis radova</label>

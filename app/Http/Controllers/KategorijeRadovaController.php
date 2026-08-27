@@ -6,6 +6,8 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Services\Kategorije\KategorijaQuickCreateService;
+use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 
 class KategorijeRadovaController extends Controller
@@ -199,5 +201,53 @@ class KategorijeRadovaController extends Controller
         }
 
         return response()->json(array_slice($results, 0, 30));
+    }
+
+    public function storeQuick(Request $request, KategorijaQuickCreateService $creator)
+    {
+        if (! $this->canQuickCreateKategorija()) {
+            abort(403, 'Nemate dozvolu za kreiranje kategorija radova.');
+        }
+
+        $data = $request->validate([
+            'nivo' => 'required|in:grupa,vrsta,pozicija,podpozicija',
+            'naziv' => 'required|string|max:255',
+            'sifra' => 'nullable|string|max:64',
+            'grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|integer|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|integer|exists:pozicija_radovas,id',
+            'jedinica_mere' => 'nullable|string|max:50',
+        ]);
+
+        try {
+            $item = $creator->create($data);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true, 'item' => $item]);
+    }
+
+    private function canQuickCreateKategorija(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+        if (UserRoleAccess::canPreparePredmer($user)) {
+            return true;
+        }
+
+        return $user->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Plan i analiza',
+            'Plan i anlaiza',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+        ]);
     }
 }
