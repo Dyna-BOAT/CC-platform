@@ -25,6 +25,9 @@ class ZapisnikSastankaNotification extends Notification
     public function toArray(object $notifiable): array
     {
         $title = $this->zapisnik->title ?: 'Zapisnik sastanka';
+        $url = $this->zapisnik->exists
+            ? route('meeting.zapisnik.document', $this->zapisnik)
+            : url('/');
         $date = $this->zapisnik->meeting_date?->format('d.m.Y');
         $project = $this->zapisnik->project?->name;
 
@@ -38,8 +41,8 @@ class ZapisnikSastankaNotification extends Notification
             'type' => 'zapisnik_sastanka',
             'title' => 'Zapisnik sastanka — '.$title,
             'message' => trim($message),
-            'url' => $this->viewUrl,
-            'action_label' => 'Otvori zapisnik',
+            'url' => $url,
+            'action_label' => 'Otvori dokument',
             'zapisnik_id' => $this->zapisnik->id,
             'project_id' => $this->zapisnik->project_id,
         ];

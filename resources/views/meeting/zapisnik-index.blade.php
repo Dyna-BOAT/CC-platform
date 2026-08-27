@@ -6,7 +6,7 @@
     <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
             <h2 class="fw-bold mb-1">Zapisnik Sastanka</h2>
-            <p class="text-muted mb-0">Audio → transkript (Whisper) → format zapisnika → prilozi → Word/PDF</p>
+            <p class="text-muted mb-0">Audio → transkript → format → označi spreman → obaveštenja učesnicima</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
@@ -218,18 +218,14 @@
                         <td>{{ $item->project?->name ?? '—' }}</td>
                         <td class="small">{{ $item->user?->name ?? '—' }}</td>
                         <td>
-                            @if($item->manual_docx_path)
-                                <span class="badge bg-success">Gotov Word</span>
-                            @else
-                                <span class="badge bg-secondary">{{ $item->status }}</span>
-                            @endif
+                            <span class="badge {{ $item->statusBadgeClass() }}">{{ $item->statusLabel() }}</span>
                         </td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td class="text-nowrap">
                             @if($canEditRow)
                                 <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
                             @else
-                                <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-secondary">Pregled</a>
+                                <a href="{{ route('meeting.zapisnik.document', $item) }}" class="btn btn-sm btn-outline-secondary">Dokument</a>
                             @endif
                             @if($canEditRow)
                                 @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $item])

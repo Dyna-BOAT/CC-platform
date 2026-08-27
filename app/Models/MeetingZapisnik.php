@@ -164,6 +164,13 @@ class MeetingZapisnik extends Model
         'export_format',
         'status',
         'email_sent_at',
+        'ready_for_send_at',
+        'ready_for_send_by',
+        'ready_docx_path',
+        'ready_docx_original_name',
+        'drive_file_id',
+        'drive_file_name',
+        'drive_web_view_link',
     ];
 
     protected $casts = [
@@ -171,6 +178,7 @@ class MeetingZapisnik extends Model
         'record_date' => 'date',
         'manual_docx_uploaded_at' => 'datetime',
         'email_sent_at' => 'datetime',
+        'ready_for_send_at' => 'datetime',
         'whisper_notified_at' => 'datetime',
         'attachments' => 'array',
     ];
@@ -178,6 +186,83 @@ class MeetingZapisnik extends Model
     public function emailWasSent(): bool
     {
         return $this->email_sent_at !== null;
+    }
+
+    public function isReadyForSend(): bool
+    {
+        return $this->ready_for_send_at !== null;
+    }
+
+    public function notificationSubject(): string
+    {
+        $title = $this->title ?: ('Zapisnik #'.$this->id);
+
+        return 'Zapisnik sastanka — '.$title;
+    }
+
+    /**
+     * Link koji ide u mejl: Drive ako postoji, inače stranica sa dokumentom.
+     */
+    public function sharedDocumentUrl(): string
+    {
+        if (filled($this->drive_web_view_link)) {
+            return (string) $this->drive_web_view_link;
+        }
+
+        return $this->exists
+            ? route('meeting.zapisnik.document', $this)
+            : url('/');
+    }
+
+    public function notificationBody(): string
+    {
+        $title = $this->title ?: ('Zapisnik #'.$this->id);
+        $date = $this->meeting_date?->format('d.m.Y') ?: $this->created_at?->format('d.m.Y');
+        $project = $this->project?->name;
+
+        $body = "Poštovani,\n\nDostupan je zapisnik sastanka: {$title}"
+            .($date ? "\nDatum: {$date}" : '')
+            .($project ? "\nProjekat: {$project}" : '')
+            ."\n\nDokument:\n".$this->sharedDocumentUrl()."\n";
+
+        return $body;
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->emailWasSent()) {
+            return 'Mail poslat';
+        }
+        if ($this->isReadyForSend()) {
+            return 'Spreman za slanje';
+        }
+        if ($this->manual_docx_path) {
+            return 'Gotov Word';
+        }
+
+        return match ((string) $this->status) {
+            'uploaded' => 'Gotov Word',
+            'transcribing', 'whisper' => 'Transkript',
+            'transcribed' => 'Transkript spreman',
+            'ai_processing', 'queued', 'processing' => 'AI obrada',
+            'ready' => 'Nacrt',
+            default => 'Nacrt',
+        };
+    }
+
+    public function statusBadgeClass(): string
+    {
+        if ($this->emailWasSent()) {
+            return 'bg-secondary';
+        }
+        if ($this->isReadyForSend()) {
+            return 'bg-darkblue';
+        }
+        if ($this->manual_docx_path) {
+            return 'bg-success';
+        }
+
+        return 'bg-secondary';
     }
 
     public function project(): BelongsTo
@@ -188,6 +273,11 @@ class MeetingZapisnik extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function readyForSendBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ready_for_send_by');
     }
 
     public function grupaRadova(): BelongsTo

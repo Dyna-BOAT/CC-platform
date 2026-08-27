@@ -195,6 +195,10 @@ Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(fu
         ->name('meeting.zapisnik.attachments');
     Route::post('/{zapisnik}/attachments/remove', [\App\Http\Controllers\MeetingZapisnikController::class, 'removeAttachment'])
         ->name('meeting.zapisnik.attachments.remove');
+    Route::post('/{zapisnik}/ready', [\App\Http\Controllers\MeetingZapisnikController::class, 'markReady'])
+        ->name('meeting.zapisnik.ready');
+    Route::get('/{zapisnik}/dokument', [\App\Http\Controllers\MeetingZapisnikController::class, 'document'])
+        ->name('meeting.zapisnik.document');
     Route::get('/{zapisnik}/export', [\App\Http\Controllers\MeetingZapisnikController::class, 'export'])
         ->name('meeting.zapisnik.export');
     Route::get('/{zapisnik}/manual-word', [\App\Http\Controllers\MeetingZapisnikController::class, 'downloadManualWord'])

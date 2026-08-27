@@ -16,8 +16,8 @@
                 <div class="card-body">
                     <p class="lead mb-3">
                         Zapisnik se radi <strong>u Collision-u</strong>: snimanje na stranici (mikrofon ili online sastanak),
-                        transkript preko <strong>Whisper</strong>, zatim AI obrada, <strong>Word</strong> i
-                        <strong>email obaveštenje</strong> učesnicima (link za pregled u aplikaciji).
+                        transkript preko <strong>Whisper</strong>, zatim AI obrada, pregled, <strong>označavanje da je spreman</strong>
+                        (Word na Drive projekta ili otpremanje fajla) i <strong>email obaveštenje</strong> učesnicima.
                     </p>
                     <div class="alert alert-warning py-2 mb-4">
                         <strong>Važno:</strong> audio se <strong>ne čuva na serveru</strong>. Posle snimanja obavezno
@@ -167,7 +167,8 @@
                                             (koordinacioni, kooperanti, interni, investitori). Za kooperante izaberite i grupu radova.</li>
                                         <li>Pokrenite AI obradu. Stranica sama proverava status; može potrajati nekoliko minuta.</li>
                                         <li>Pregledajte teme, zaključke i akcije. Ispravite imena i rokove ručno ako treba.</li>
-                                        <li>Kliknite <code>Sačuvaj format</code> — to je sadržaj koji ide u Word i u mejl.</li>
+                                        <li>Kliknite <code>Sačuvaj format</code> — to je sadržaj koji ide u Word.</li>
+                                        <li>To još nije slanje: u koraku 5 označite da je dokument spreman — tada idu obaveštenja učesnicima.</li>
                                     </ol>
                                     <p class="mb-0 small text-muted">
                                         AI ne šalje audio ponovo na Whisper. Radi samo nad sirovim transkriptom.
@@ -208,22 +209,56 @@
                         </div>
 
                         <div class="accordion-item">
+                            <h2 class="accordion-header" id="za-h-ready">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#za-c-ready" aria-expanded="false" aria-controls="za-c-ready">
+                                    7) Označi da je dokument spreman
+                                </button>
+                            </h2>
+                            <div id="za-c-ready" class="accordion-collapse collapse"
+                                 aria-labelledby="za-h-ready" data-bs-parent="#zapisnikAppAccordion">
+                                <div class="accordion-body">
+                                    <p>
+                                        Posle čitanja i izmena, u koraku <strong>5. Označi da je dokument spreman</strong>
+                                        potvrdite da je zapisnik tačan. <strong>Obaveštenja učesnicima šalju se odmah</strong>
+                                        (mejl i zvono u aplikaciji).
+                                    </p>
+                                    <ol>
+                                        <li>Pročitajte dnevni red, tok, zaključke i zadatke. Ispravite greške i sačuvajte format.</li>
+                                        <li>Po želji otpremite gotov <code>.docx</code> umesto Word-a iz aplikacije.</li>
+                                        <li>Štiklirajte potvrdu i kliknite <code>Označi spreman i pošalji obaveštenja</code>.</li>
+                                    </ol>
+                                    <ul class="small mb-0">
+                                        <li>Ako je zapisnik vezan za projekat, Word ide na Drive u folder
+                                            <code>2.0 Komunikacija / 2.03 Protokol sa sastanka ( MoM )</code>
+                                            (za sastanak sa investitorima: <code>2.03.1 Sastanak-Investitora</code>).</li>
+                                        <li>Bez projekta ili bez Drive foldera, dokument ostaje u aplikaciji.</li>
+                                        <li>Primaoci su email adrese iz polja učesnika. U mejlu i u zvonu vide samo link ka dokumentu, ne ceo zapisnik.</li>
+                                        <li>Mejl ide sa vašeg Gmail naloga. Ako nije povezan, u aplikaciji i dalje ide zvono, a mejl treba poslati kad povežete nalog.</li>
+                                        <li>Ako posle toga menjate format ili priloge, oznaka se skida — treba ponovo označiti (obaveštenja idu ponovo).</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
                             <h2 class="accordion-header" id="za-h-mail">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#za-c-mail" aria-expanded="false" aria-controls="za-c-mail">
-                                    7) Slanje email obaveštenja učesnicima
+                                    8) Ponovno slanje obaveštenja
                                 </button>
                             </h2>
                             <div id="za-c-mail" class="accordion-collapse collapse"
                                  aria-labelledby="za-h-mail" data-bs-parent="#zapisnikAppAccordion">
                                 <div class="accordion-body">
                                     <p class="mb-3">
-                                        Kad je zapisnik spreman, autor ili admin šalje obaveštenje učesnicima.
-                                        Primalac dobija mejl sa linkom za <strong>pregled u aplikaciji</strong>
-                                        (nije prilog Word-a).
+                                        Obaveštenja odlaze pri označavanju da je dokument spreman.
+                                        Dugme <code>Pošalji ponovo</code> služi ako treba dodati adrese ili ponovo poslati mejl.
+                                        Primalac dobija mejl sa <strong>linkom ka dokumentu</strong>
+                                        (Drive ili Word) — ne otvara se ceo zapisnik u aplikaciji.
                                     </p>
                                     <ol>
-                                        <li>Na listi zapisnika ili na stranici zapisnika kliknite <code>Pošalji mail</code>.</li>
+                                        <li>Na listi ili na stranici zapisnika, kad je dokument spreman, kliknite <code>Pošalji ponovo</code>.</li>
                                         <li>Otvori se forma: tip <strong>Zapisnik sastanka</strong>, primaoci, naslov i poruka.</li>
                                         <li>Primaoci se unapred popune iz polja učesnika (<code>Ime &lt;email&gt;</code>). Možete dodati ili skinuti adrese.</li>
                                         <li>Poruka već sadrži naslov, datum, projekat i link. Po potrebi je dopunite, pa <code>Pošalji email</code>.</li>
@@ -234,7 +269,7 @@
                                     </div>
                                     <ul class="small">
                                         <li>Prva adresa je <strong>To</strong>, ostale <strong>CC</strong>.</li>
-                                        <li>Ko ima nalog u aplikaciji, dobija i obaveštenje u zvono.</li>
+                                        <li>Ko ima nalog u aplikaciji, dobija i obaveštenje u zvono — otvara se samo dokument.</li>
                                         <li>Posle slanja dugme postaje sivo (<code>Mail poslat</code>), ali i dalje možete poslati ponovo.</li>
                                     </ul>
                                     @php
@@ -248,8 +283,7 @@
                                                  class="img-fluid rounded border shadow-sm"
                                                  style="max-width: 100%;">
                                             <figcaption class="text-muted small mt-2 mb-0">
-                                                Primer mejla koji primalac vidi: naslov zapisnika, datum, link za pregled u aplikaciji,
-                                                zatim <em>S poštovanjem</em> i potpis (logo).
+                                                Primer mejla koji primalac vidi: naslov, datum i link ka dokumentu.
                                             </figcaption>
                                         </figure>
                                     @else
@@ -266,7 +300,7 @@
                             <h2 class="accordion-header" id="za-h-word">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#za-c-word" aria-expanded="false" aria-controls="za-c-word">
-                                    8) Gotov Word bez snimanja
+                                    9) Gotov Word bez snimanja
                                 </button>
                             </h2>
                             <div id="za-c-word" class="accordion-collapse collapse"
@@ -276,6 +310,7 @@
                                         Na listi zapisnika postoji <code>Dodaj već gotov Word zapisnik</code>.
                                         Otpremite <code>.docx</code> (do 20 MB), izaberite projekat, tip i datum.
                                         Fajl je dostupan svim prijavljenim korisnicima za preuzimanje.
+                                        Pre slanja mejla i ovaj zapisnik treba označiti spremnim (korak 5).
                                     </p>
                                 </div>
                             </div>

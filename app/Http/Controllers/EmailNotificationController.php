@@ -3,15 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\MeetingZapisnik;
-use App\Models\User;
-use App\Notifications\ZapisnikSastankaNotification;
-use App\Services\MailService;
+use App\Services\Meeting\ZapisnikNotificationSender;
 use App\Support\EmailNotificationTypes;
 use Illuminate\Http\Request;
 
 class EmailNotificationController extends Controller
 {
-    public function send(Request $request, MailService $mail)
+    public function send(Request $request, ZapisnikNotificationSender $sender)
     {
         $types = implode(',', array_keys(EmailNotificationTypes::labels()));
         $data = $request->validate([
@@ -23,58 +21,30 @@ class EmailNotificationController extends Controller
             'body' => 'required|string|max:20000',
         ]);
 
-        $sender = $request->user();
-        if (! $sender || empty($sender->google_refresh_token)) {
-            return back()->with('error', 'Povežite Gmail nalog u profilu da biste slali email obaveštenja.');
+        $user = $request->user();
+        abort_unless((bool) $user, 403);
+
+        $zapisnik = MeetingZapisnik::query()->with('project:id,name')->findOrFail((int) $data['zapisnik_id']);
+        $canSend = (int) $zapisnik->user_id === (int) $user->id
+            || $user->hasAnyRole(['admin', 'superadmin']);
+        abort_unless($canSend, 403, 'Samo autor ili admin može da pošalje zapisnik učesnicima.');
+        if (! $zapisnik->isReadyForSend()) {
+            return back()->with('error', 'Prvo označite zapisnik kao spreman za slanje (pročitajte dokument, sačuvajte Word na Drive ili otpremite fajl).');
         }
 
-        $emails = collect($data['recipients'])
-            ->map(fn ($e) => strtolower(trim((string) $e)))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $result = $sender->send(
+            $zapisnik,
+            $user,
+            $data['recipients'],
+            $data['subject'],
+            $data['body'],
+            requireGmail: true,
+        );
 
-        if ($emails === []) {
-            return back()->with('error', 'Unesite bar jednu email adresu.');
+        if ($result['email'] < 1) {
+            return back()->with('error', $result['message']);
         }
 
-        $zapisnik = null;
-        $viewUrl = url('/');
-        if ($data['type'] === EmailNotificationTypes::ZAPISNIK_SASTANKA) {
-            $zapisnik = MeetingZapisnik::query()->with('project:id,name')->findOrFail((int) $data['zapisnik_id']);
-            $canSend = (int) $zapisnik->user_id === (int) $sender->id
-                || $sender->hasAnyRole(['admin', 'superadmin']);
-            abort_unless($canSend, 403, 'Samo autor ili admin može da pošalje zapisnik učesnicima.');
-            $viewUrl = route('meeting.zapisnik.show', $zapisnik);
-        }
-
-        $to = $emails[0];
-        $cc = array_values(array_slice($emails, 1));
-
-        try {
-            $mail->sendUpit($sender, $to, $data['subject'], $data['body'], [], $cc, false);
-        } catch (\Throwable $e) {
-            return back()->with('error', MailService::friendlySendError($e));
-        }
-
-        if ($zapisnik) {
-            $zapisnik->forceFill(['email_sent_at' => now()])->save();
-
-            User::query()
-                ->where(function ($q) use ($emails) {
-                    foreach ($emails as $email) {
-                        $q->orWhereRaw('LOWER(email) = ?', [$email]);
-                    }
-                })
-                ->get()
-                ->each(function (User $user) use ($zapisnik, $sender, $viewUrl) {
-                    $user->notify(new ZapisnikSastankaNotification($zapisnik, $sender->name, $viewUrl));
-                });
-        }
-
-        $n = count($emails);
-
-        return back()->with('success', 'Email obaveštenje je poslato na '.$n.' '.($n === 1 ? 'adresu' : 'adresa').'.');
+        return back()->with('success', $result['message']);
     }
 }

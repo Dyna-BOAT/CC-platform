@@ -7,6 +7,8 @@ use App\Models\Project;
 use App\Models\Kategorije\GrupaRadova;
 use App\Notifications\WhisperTranscriptionDoneNotification;
 use App\Services\Meeting\ZapisnikDocxExporter;
+use App\Services\Meeting\ZapisnikNotificationSender;
+use App\Services\Meeting\ZapisnikReadyForSendService;
 use App\Services\Whisper\WhisperApiClient;
 use App\Support\NotificationSubscriptions;
 use Illuminate\Http\Request;
@@ -21,6 +23,8 @@ class MeetingZapisnikController extends Controller
     public function __construct(
         private readonly WhisperApiClient $whisper,
         private readonly ZapisnikDocxExporter $exporter,
+        private readonly ZapisnikReadyForSendService $readyForSend,
+        private readonly ZapisnikNotificationSender $notificationSender,
     ) {}
 
     public function index(Request $request)
@@ -185,7 +189,7 @@ class MeetingZapisnikController extends Controller
     public function show(Request $request, MeetingZapisnik $zapisnik)
     {
         $this->authorizeView($zapisnik);
-        $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name']);
+        $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name', 'readyForSendBy:id,name']);
 
         $projects = Project::query()
             ->where('status', 'aktivan')
@@ -201,6 +205,11 @@ class MeetingZapisnikController extends Controller
         $recordMode = in_array($request->query('rec'), ['mic', 'tab'], true)
             ? $request->query('rec')
             : null;
+        $driveFolderPath = $this->readyForSend->driveFolderPath($zapisnik);
+
+        if (! $canEdit) {
+            return redirect()->route('meeting.zapisnik.document', $zapisnik);
+        }
 
         return view('meeting.zapisnik-wizard', compact(
             'zapisnik',
@@ -210,8 +219,20 @@ class MeetingZapisnikController extends Controller
             'grupeRadova',
             'canEdit',
             'recordMode',
-            'whisperJobError'
+            'whisperJobError',
+            'driveFolderPath'
         ));
+    }
+
+    public function document(MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeView($zapisnik);
+        $zapisnik->load(['project:id,name', 'user:id,name']);
+
+        return view('meeting.zapisnik-dokument', [
+            'zapisnik' => $zapisnik,
+            'canEdit' => $this->canEdit($zapisnik),
+        ]);
     }
 
     public function uploadAudio(Request $request, MeetingZapisnik $zapisnik)
@@ -381,14 +402,17 @@ class MeetingZapisnikController extends Controller
             $data['grupa_radova_id'] = null;
         }
         $zapisnik->fill($data);
-        if (filled($zapisnik->transcript) || filled($zapisnik->conclusions)) {
-            $zapisnik->status = 'ready';
-        }
+        $wasReady = $zapisnik->isReadyForSend();
         $zapisnik->save();
+        if ($wasReady) {
+            $this->readyForSend->clearReady($zapisnik->fresh());
+        }
 
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', 'Format zapisnika sačuvan. Nastavi na priloge ili preuzmi dokument.');
+            ->with('success', $wasReady
+                ? 'Format sačuvan. Spreman za slanje je poništen — ponovo pročitajte i označite dokument.'
+                : 'Format zapisnika sačuvan. Pregledajte tekst, pa označite da je spreman za slanje.');
     }
 
     public function aiFormat(Request $request, MeetingZapisnik $zapisnik)
@@ -450,6 +474,7 @@ class MeetingZapisnikController extends Controller
         $zapisnik->ai_error = null;
         $zapisnik->status = 'ai_processing';
         $zapisnik->save();
+        $this->readyForSend->clearReady($zapisnik->fresh());
 
         // Posle HTTP odgovora — bez 504 dok Ollama radi (može nekoliko minuta na CPU).
         \App\Jobs\FormatMeetingZapisnikJob::dispatchAfterResponse($zapisnik->id);
@@ -508,11 +533,16 @@ class MeetingZapisnikController extends Controller
             ];
         }
 
-        $zapisnik->update(['attachments' => $attachments, 'status' => 'ready']);
+        $wasReady = $zapisnik->isReadyForSend();
+        $zapisnik->update(['attachments' => $attachments]);
+        if ($wasReady) {
+            $this->readyForSend->clearReady($zapisnik->fresh());
+        }
 
         return redirect()
             ->route('meeting.zapisnik.show', $zapisnik)
-            ->with('success', 'Prilozi dodati ('.count($request->file('images')).').');
+            ->with('success', 'Prilozi dodati ('.count($request->file('images')).').'
+                .($wasReady ? ' Spreman za slanje je poništen — označite dokument ponovo.' : ''));
     }
 
     public function removeAttachment(Request $request, MeetingZapisnik $zapisnik)
@@ -530,14 +560,57 @@ class MeetingZapisnikController extends Controller
             Storage::disk('local')->delete($att['disk_path']);
         }
         array_splice($attachments, $index, 1);
+        $wasReady = $zapisnik->isReadyForSend();
         $zapisnik->update(['attachments' => array_values($attachments)]);
+        if ($wasReady) {
+            $this->readyForSend->clearReady($zapisnik->fresh());
+        }
 
-        return back()->with('success', 'Prilog obrisan.');
+        return back()->with('success', 'Prilog obrisan.'
+            .($wasReady ? ' Spreman za slanje je poništen — označite dokument ponovo.' : ''));
+    }
+
+    public function markReady(Request $request, MeetingZapisnik $zapisnik)
+    {
+        $this->authorizeEdit($zapisnik);
+
+        $request->validate([
+            'confirmed' => 'accepted',
+            'ready_docx' => 'nullable|file|mimes:docx|max:20480',
+        ], [
+            'confirmed.accepted' => 'Potvrdite da ste pročitali zapisnik i da je spreman za slanje.',
+        ]);
+
+        try {
+            $result = $this->readyForSend->markReady(
+                $zapisnik,
+                $request->user(),
+                $request->file('ready_docx')
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $zapisnik->refresh()->load(['project:id,name']);
+        $notify = $this->notificationSender->send($zapisnik, $request->user());
+
+        return redirect()
+            ->route('meeting.zapisnik.show', $zapisnik)
+            ->with('success', trim($result['message'].' '.$notify['message']));
     }
 
     public function export(MeetingZapisnik $zapisnik)
     {
         $this->authorizeView($zapisnik);
+
+        if ($zapisnik->isReadyForSend()
+            && $zapisnik->ready_docx_path
+            && Storage::disk('local')->exists($zapisnik->ready_docx_path)) {
+            return Storage::disk('local')->download(
+                $zapisnik->ready_docx_path,
+                $zapisnik->ready_docx_original_name ?: 'Zapisnik_sastanka.docx'
+            );
+        }
 
         if ($zapisnik->manual_docx_path) {
             return $this->downloadManualWord($zapisnik);
@@ -574,6 +647,9 @@ class MeetingZapisnikController extends Controller
 
         if ($zapisnik->audio_path && Storage::disk('local')->exists($zapisnik->audio_path)) {
             Storage::disk('local')->delete($zapisnik->audio_path);
+        }
+        if ($zapisnik->ready_docx_path && Storage::disk('local')->exists($zapisnik->ready_docx_path)) {
+            Storage::disk('local')->delete($zapisnik->ready_docx_path);
         }
         if ($zapisnik->manual_docx_path && Storage::disk('local')->exists($zapisnik->manual_docx_path)) {
             Storage::disk('local')->delete($zapisnik->manual_docx_path);

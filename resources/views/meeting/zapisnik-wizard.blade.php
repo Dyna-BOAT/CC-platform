@@ -15,7 +15,7 @@
                 @if($zapisnik->user)
                     · kreirao: {{ $zapisnik->user->name }}
                 @endif
-                · status <span class="badge bg-secondary">{{ $zapisnik->status }}</span>
+                · status <span class="badge {{ $zapisnik->statusBadgeClass() }}">{{ $zapisnik->statusLabel() }}</span>
             </p>
         </div>
         <div class="d-flex gap-2">
@@ -576,6 +576,84 @@
         </div>
     </div>
 
+    {{-- Korak 5 --}}
+    <div class="card mb-3 {{ $zapisnik->isReadyForSend() ? 'border-success' : '' }}">
+        <div class="card-header fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span>{{ $canEdit ? '5. Označi da je dokument spreman' : 'Spreman za slanje' }}</span>
+            @if($zapisnik->isReadyForSend())
+                <span class="badge bg-darkblue">Spreman za slanje</span>
+            @endif
+        </div>
+        <div class="card-body">
+            @php
+                $driveFolderPath = $driveFolderPath ?? \App\Services\Meeting\ZapisnikReadyForSendService::DRIVE_FOLDER_MOM;
+            @endphp
+            @if($zapisnik->isReadyForSend())
+                <div class="alert alert-success py-2">
+                    Označeno {{ $zapisnik->ready_for_send_at?->format('d.m.Y H:i') }}
+                    @if($zapisnik->readyForSendBy)
+                        · {{ $zapisnik->readyForSendBy->name }}
+                    @endif
+                    @if($zapisnik->emailWasSent())
+                        · obaveštenje poslato {{ $zapisnik->email_sent_at->format('d.m.Y H:i') }}
+                    @endif
+                </div>
+            @else
+                <p class="mb-3">
+                    Pročitajte i ispravite zapisnik. Kad je tačan, označite ga spremnim —
+                    učesnici odmah dobijaju obaveštenje (mejl i zvono u aplikaciji).
+                    @if($zapisnik->project_id)
+                        Word se čuva na Drive-u projekta u folderu
+                        <code>{{ $driveFolderPath }}</code>.
+                    @else
+                        Nema projekta: Word ostaje u aplikaciji, ili otpremite gotov <code>.docx</code>.
+                    @endif
+                </p>
+            @endif
+
+            @if($zapisnik->drive_web_view_link)
+                <p class="small mb-3">
+                    Drive:
+                    <a href="{{ $zapisnik->drive_web_view_link }}" target="_blank" rel="noopener">
+                        {{ $zapisnik->drive_file_name ?: 'Otvori dokument' }}
+                    </a>
+                    @unless($zapisnik->isReadyForSend())
+                        <span class="text-muted">(poslednja sačuvana verzija — posle izmene označite ponovo)</span>
+                    @endunless
+                </p>
+            @endif
+
+            @if($canEdit)
+            <form method="POST" action="{{ route('meeting.zapisnik.ready', $zapisnik) }}" enctype="multipart/form-data">
+                @csrf
+                <div class="mb-3">
+                    <label class="form-label">Gotov Word umesto generisanog (opciono)</label>
+                    <input type="file" name="ready_docx" class="form-control"
+                           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                    <div class="form-text">
+                        Ako ostane prazno, pravi se Word iz sačuvanog formata
+                        @if($zapisnik->manual_docx_path)
+                            ili se koristi već otpremljeni fajl
+                        @endif.
+                    </div>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="confirmed" value="1" id="ready-confirm" required>
+                    <label class="form-check-label" for="ready-confirm">
+                        Pročitao/la sam zapisnik, ispravke su unete, i dokument je spreman za slanje.
+                        Učesnici će dobiti obaveštenje.
+                    </label>
+                </div>
+                <button type="submit" class="btn {{ $zapisnik->isReadyForSend() ? 'btn-outline-dark' : 'btn-dark' }}">
+                    {{ $zapisnik->isReadyForSend() ? 'Sačuvaj ponovo i pošalji obaveštenja' : 'Označi spreman i pošalji obaveštenja' }}
+                </button>
+            </form>
+            @elseif(! $zapisnik->isReadyForSend())
+                <p class="text-muted small mb-0">Još nije označen spremnim za slanje.</p>
+            @endif
+        </div>
+    </div>
+
     <div class="d-flex flex-wrap gap-2 mb-5">
         <a href="{{ route('meeting.zapisnik.export', $zapisnik) }}" class="btn btn-success btn-lg">
             @if($zapisnik->export_format === 'pdf')
@@ -588,7 +666,6 @@
             @include('notifications.partials.zapisnik-send-email-button', [
                 'zapisnik' => $zapisnik,
                 'btnClass' => 'btn btn-outline-dark btn-lg',
-                'btnLabel' => 'Pošalji mail učesnicima',
             ])
         @endif
     </div>
