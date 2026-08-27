@@ -9,6 +9,7 @@ use App\Models\DinamikaIzvodjenja;
 use App\Models\DinamikaStavkaChange;
 use App\Services\Dinamika\DinamikaStavkaChangeLogger;
 use App\Services\Dinamika\DinamikaZavisnostLinker;
+use App\Services\Dinamika\DinamikaDelayImpactService;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
@@ -580,6 +581,28 @@ class DinamikaIzvodjenjaController extends Controller
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
             ->with('success', 'Stavka dinamike uspešno ažurirana!');
+    }
+
+    /**
+     * Preview which successors would be delayed if realization dates are late.
+     */
+    public function delayImpact(Request $request, $projectId, $dinamikaId)
+    {
+        if (! $this->canEdit()) {
+            abort(403, 'Nemate dozvolu za pregled uticaja kašnjenja.');
+        }
+
+        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->firstOrFail();
+
+        $impact = app(DinamikaDelayImpactService::class)->preview(
+            $dinamika,
+            $request->input('realni_pocetak'),
+            $request->input('realni_kraj')
+        );
+
+        return response()->json(['ok' => true] + $impact);
     }
 
     /**

@@ -17,6 +17,7 @@
                         <span class="badge bg-danger me-1">Kasni start +Nd</span>
                         <span class="badge bg-danger me-1">Kasni kraj +Nd</span>
                         — realni datum je kasniji od planiranog (N = broj dana kašnjenja).
+                        Pri čuvanju, ako ova stavka ima naslednike, pojavi se upozorenje koje pozicije će zbog toga kasniti.
                     </li>
                     <li class="mb-2">
                         <span class="badge bg-danger me-1">Kritična</span>

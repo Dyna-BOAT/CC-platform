@@ -131,6 +131,39 @@
     </div>
     @endif
 
+    <div class="modal fade" id="dinamikaDelayImpactModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title"><i class="bi bi-exclamation-triangle"></i> Kašnjenje realizacije — naslednici</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2" id="dinamikaDelayImpactLead"></p>
+                    <p class="small text-muted">Datumi naslednika se ne pomeraju automatski. Provera je prema vezi prethodnik → naslednik (FS/SS/FF/SF i pomeraj).</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Pozicija</th>
+                                    <th>Veza</th>
+                                    <th>Plan</th>
+                                    <th>Procena zbog kašnjenja</th>
+                                    <th class="text-end">Δ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dinamikaDelayImpactBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                    <button type="button" class="btn btn-warning" id="dinamikaDelayImpactConfirm">Sačuvaj ipak</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Version Management -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light">
@@ -2339,5 +2372,123 @@
     });
 
     // Lokacija/pin handlers (privremeno isključeno)
+</script>
+<script>
+(function () {
+    const urlTpl = @json(route('dinamika.delay-impact', ['project' => $project->id, 'dinamika' => 'DIN_ID']));
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    let pendingForm = null;
+
+    function daysLate(real, plan) {
+        if (!real || !plan) return 0;
+        const a = Date.parse(real + 'T00:00:00');
+        const b = Date.parse(plan + 'T00:00:00');
+        if (!Number.isFinite(a) || !Number.isFinite(b) || a <= b) return 0;
+        return Math.round((a - b) / 86400000);
+    }
+
+    function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, function (ch) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+        });
+    }
+
+    function stavkaIdFromForm(form) {
+        const m = String(form.action || '').match(/stavka\/(\d+)/);
+        return m ? m[1] : '';
+    }
+
+    function showModal(leadHtml, rows) {
+        const lead = document.getElementById('dinamikaDelayImpactLead');
+        const body = document.getElementById('dinamikaDelayImpactBody');
+        const modalEl = document.getElementById('dinamikaDelayImpactModal');
+        if (!lead || !body || !modalEl) return;
+        lead.innerHTML = leadHtml;
+        body.innerHTML = rows.map(function (row) {
+            const veza = escapeHtml(row.type || 'FS') + (row.lag_days ? ((row.lag_days > 0 ? '+' : '') + row.lag_days + 'd') : '');
+            const direktno = row.direct ? '' : '<div class="small text-muted">preko lanca</div>';
+            const kat = row.kategorija ? '<div class="small text-muted">' + escapeHtml(row.kategorija) + '</div>' : '';
+            return '<tr>'
+                + '<td>' + escapeHtml(row.label || '') + kat + direktno + '</td>'
+                + '<td>' + veza + '</td>'
+                + '<td>' + escapeHtml((row.plan_start || '—') + ' – ' + (row.plan_end || '—')) + '</td>'
+                + '<td>' + escapeHtml((row.estimated_start || '—') + ' – ' + (row.estimated_end || '—')) + '</td>'
+                + '<td class="text-end text-danger fw-semibold">+' + escapeHtml(String(row.delay_days || 0)) + 'd</td>'
+                + '</tr>';
+        }).join('');
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    document.getElementById('dinamikaDelayImpactConfirm')?.addEventListener('click', function () {
+        const form = pendingForm;
+        pendingForm = null;
+        const modalEl = document.getElementById('dinamikaDelayImpactModal');
+        if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        if (!form) return;
+        form.dataset.delayConfirmed = '1';
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    });
+
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.classList.contains('edit-stavka-form')) return;
+        if (form.dataset.delayConfirmed === '1') return;
+
+        const realStart = form.querySelector('[name="realni_pocetak"]')?.value || '';
+        const realEnd = form.querySelector('[name="realni_kraj"]')?.value || '';
+        const planStart = form.querySelector('[name="pocetak_ir"]')?.value || '';
+        const planEnd = form.querySelector('[name="kraj_ir"]')?.value || '';
+        if (daysLate(realStart, planStart) <= 0 && daysLate(realEnd, planEnd) <= 0) return;
+
+        const stavkaId = stavkaIdFromForm(form);
+        if (!stavkaId) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const url = String(urlTpl).replace('DIN_ID', String(stavkaId));
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({
+                realni_pocetak: realStart || null,
+                realni_kraj: realEnd || null,
+            }),
+        }).then(function (res) { return res.json().catch(function () { return {}; }); })
+          .then(function (data) {
+            const affected = Array.isArray(data?.affected) ? data.affected : [];
+            if (!data?.ok || !data.delayed || affected.length === 0) {
+                form.dataset.delayConfirmed = '1';
+                if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                else form.submit();
+                return;
+            }
+            pendingForm = form;
+            const parts = [];
+            if (data.start_delay_days > 0) parts.push('početak +' + data.start_delay_days + 'd');
+            if (data.end_delay_days > 0) parts.push('kraj +' + data.end_delay_days + 'd');
+            const src = data.source_label ? escapeHtml(data.source_label) : 'ova stavka';
+            showModal(
+                'Realizacija stavke <strong>' + src + '</strong> kasni (' + parts.join(', ') + '). '
+                + 'Sledeće pozicije imaju je kao prethodnika i takođe će kasniti:',
+                affected
+            );
+          })
+          .catch(function () {
+            form.dataset.delayConfirmed = '1';
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+          });
+    }, true);
+})();
 </script>
 @endpush

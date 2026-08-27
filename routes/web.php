@@ -743,6 +743,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/project/{project}', [DinamikaDinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
         Route::post('/project/{project}', [DinamikaDinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
         Route::put('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
+        Route::post('/project/{project}/stavka/{dinamika}/kasnjenje-naslednici', [DinamikaDinamikaIzvodjenjaController::class, 'delayImpact'])
+            ->name('dinamika.delay-impact');
         Route::delete('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
         Route::get('/project/{project}/stavka/{dinamika}/diff', [DinamikaDinamikaIzvodjenjaController::class, 'diff'])
             ->name('dinamika.diff');
