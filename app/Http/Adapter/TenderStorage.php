@@ -24,6 +24,11 @@ class TenderStorage
         return $client;
     }
 
+    public function getDriveService(): GoogleServiceDrive
+    {
+        return new GoogleServiceDrive($this->getGoogleClient());
+    }
+
     public function getDiskForTenders(): Filesystem
     {
         $client = $this->getGoogleClient();

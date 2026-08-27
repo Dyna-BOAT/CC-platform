@@ -71,6 +71,49 @@ class PonudaOdobravanjeAccess
         );
     }
 
+    /**
+     * Direktorske uloge (bez admina) — za vizuelni bedž odobrenja.
+     *
+     * @return list<string>
+     */
+    public static function directorRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            [
+                'Direktor',
+                'direktor',
+                'Zamenik direktora',
+                'Izvršni direktor',
+                'Izvrsni direktor',
+                'Finansijski direktor',
+                'Operativni direktor',
+                'Operativni',
+            ],
+            TechnicalDirectorRoles::NAMES,
+        )));
+    }
+
+    public static function isDirector(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $names = array_map(
+            static fn (string $name) => mb_strtolower(trim($name)),
+            self::directorRoles()
+        );
+
+        return $user->getRoleNames()->contains(
+            static fn ($name) => in_array(mb_strtolower(trim((string) $name)), $names, true)
+        );
+    }
+
+    public static function isDirectorOrAdminApprover(?User $user): bool
+    {
+        return self::isAdmin($user) || self::isDirector($user);
+    }
+
     public static function canApproveAny(?User $user): bool
     {
         if (! $user) {

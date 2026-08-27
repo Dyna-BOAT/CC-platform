@@ -224,7 +224,10 @@
                                         <div class="small text-muted mt-1">{{ $document->ponuda->razlog_odbijanja }}</div>
                                     @endif
                                 @elseif($document->approved)
-                                    <span class="badge bg-success">Odobrena</span>
+                                    <span class="badge {{ $document->odobrenaBadgeClass() }}"
+                                          @if($document->odobrioUser) title="Odobrio: {{ $document->odobrioUser->name }}@if($document->odobreno_at) · {{ $document->odobreno_at->format('d.m.Y H:i') }}@endif"@endif>
+                                        Odobrena
+                                    </span>
                                 @elseif($document->hasSaglasnost())
                                     <div class="mt-2">
                                         <a href="{{ $document->saglasnostPreviewUrl() }}"

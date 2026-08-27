@@ -34,7 +34,7 @@ class AnalizaPonudaController extends Controller
                 'tender.project',
                 'poslovniPartner',
                 'uploader',
-                'odobrioUser',
+                'odobrioUser.roles',
                 Schema::hasTable('ponuda_dokument_pregleds') ? 'pregledi.user' : null,
             ])))
             ->whereHas('ponuda');
@@ -239,9 +239,9 @@ class AnalizaPonudaController extends Controller
                 'odustaliUser',
                 'user',
                 'planUgovaranja',
-                'documents.odobrioUser',
+                'documents.odobrioUser.roles',
                 'documents.uploader',
-                'odobrioUser',
+                'odobrioUser.roles',
                 'analizaFiles',
                 'grupaRadova',
                 'grupeRadova',

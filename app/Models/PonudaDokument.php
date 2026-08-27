@@ -49,6 +49,22 @@ class PonudaDokument extends Model
         return $this->belongsTo(User::class, 'odobrio_user_id');
     }
 
+    /**
+     * Bedž „Odobrena”: tamno teget + bela slova ako je odobrio direktor ili admin, inače zeleno.
+     */
+    public function odobrenaBadgeClass(): string
+    {
+        if (! $this->approved) {
+            return 'bg-secondary';
+        }
+
+        if (\App\Support\PonudaOdobravanjeAccess::isDirectorOrAdminApprover($this->odobrioUser)) {
+            return 'badge-odobrena-direktor';
+        }
+
+        return 'bg-success';
+    }
+
     public function pregledi()
     {
         return $this->hasMany(PonudaDokumentPregled::class, 'ponuda_dokument_id')

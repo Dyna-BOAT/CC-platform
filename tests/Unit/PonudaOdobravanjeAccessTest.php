@@ -30,6 +30,16 @@ class PonudaOdobravanjeAccessTest extends TestCase
         }
     }
 
+    public function test_director_roles_exclude_admin(): void
+    {
+        $roles = PonudaOdobravanjeAccess::directorRoles();
+
+        $this->assertNotContains('admin', $roles);
+        $this->assertNotContains('superadmin', $roles);
+        $this->assertContains('Direktor', $roles);
+        $this->assertContains('Tehnički direktor', $roles);
+    }
+
     public function test_admin_is_included_in_document_faksimil_roles(): void
     {
         $this->assertContains('admin', UserRoleAccess::documentFaksimilRoles());

@@ -201,6 +201,12 @@
         background-color: #f8f9fa;
     }
 
+    /* Odobrena ponuda — direktor / admin */
+    .badge-odobrena-direktor {
+        background-color: #012a4a !important;
+        color: #fff !important;
+    }
+
     /* Spreči horizontalni „shift“ / desni prazan prostor na mobilnom */
     html, body {
         max-width: 100%;

@@ -386,42 +386,35 @@ class OfferComparisonRunner
     }
 
     /**
+     * Preuzmi fajl sa Drive-a. Tenderi (ponude) stoje na CONFIG nalogu i ne zahtevaju projekat.
+     *
      * @return array{path: string, name: string}
      */
     private function downloadOfferFile(?Project $project, string $fileId): array
     {
         $fileId = trim($fileId);
-        if (! $project) {
-            throw new \RuntimeException('Za preuzimanje sa Drive-a potreban je projekat (poveži tender ili izaberi projekat).');
+        $errors = [];
+
+        if ($project) {
+            try {
+                $service = $this->projectStorage->getDriveServiceForProject($project);
+
+                return $this->downloadViaService($service, $fileId);
+            } catch (\Throwable $e) {
+                $errors[] = $e;
+            }
         }
 
         try {
-            $service = $this->projectStorage->getDriveServiceForProject($project);
-
-            return $this->downloadViaService($service, $fileId);
+            return $this->downloadViaService($this->tenderStorage->getDriveService(), $fileId);
         } catch (\Throwable $e) {
-            // Fallback: CONFIG tender Google nalog
-            try {
-                $dl = $this->tenderStorage->downloadGoogleFileIdToTemp($fileId, 'bin');
-                $path = $dl['path'];
-                $name = (string) ($dl['name'] ?? 'dokument');
-                $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION) ?: pathinfo($path, PATHINFO_EXTENSION) ?: '');
-                if (in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
-                    // Normalizuj ekstenziju u temp imenu
-                    if ($ext && ! str_ends_with(strtolower($path), '.'.$ext)) {
-                        $newPath = $path.'.'.$ext;
-                        @rename($path, $newPath);
-                        $path = $newPath;
-                    }
-
-                    return ['path' => $path, 'name' => $name];
-                }
-                @unlink($path);
-            } catch (\Throwable) {
-            }
-
-            throw new \RuntimeException('Preuzimanje sa Drive nije uspelo: '.$e->getMessage(), 0, $e);
+            $errors[] = $e;
         }
+
+        $last = $errors[array_key_last($errors)] ?? null;
+        $msg = $last?->getMessage() ?: 'nepoznata greška';
+
+        throw new \RuntimeException('Preuzimanje sa Drive nije uspelo: '.$msg, 0, $last);
     }
 
     /**

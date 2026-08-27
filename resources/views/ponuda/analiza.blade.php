@@ -305,7 +305,7 @@
                                             <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
                                             @endif
                                             @if($doc->approved)
-                                            <span class="badge bg-success">Odobrena</span>
+                                            <span class="badge {{ $doc->odobrenaBadgeClass() }}">Odobrena</span>
                                             @if($doc->odobrioUser)
                                             <span class="text-muted small" title="{{ $doc->odobreno_at?->format('d.m.Y H:i') }}">
                                                 Odobrio: {{ $doc->odobrioUser->name }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif

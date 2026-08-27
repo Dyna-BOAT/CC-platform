@@ -200,7 +200,8 @@
                                     </ol>
                                     <p class="mb-2">Bedževi u koloni statusa:</p>
                                     <ul>
-                                        <li><span class="badge bg-success">Odobrena</span> — dokument je odobren</li>
+                                        <li><span class="badge bg-success">Odobrena</span> — dokument je odobren (referent / ostali)</li>
+                                        <li><span class="badge badge-odobrena-direktor">Odobrena</span> — odobrio <strong>direktor</strong> ili <strong>admin</strong> (tamno teget, bela slova)</li>
                                         <li><span class="badge bg-info text-dark">Saglasnost dodata</span></li>
                                         <li><span class="badge bg-warning text-dark">Za reviziju</span></li>
                                         <li><span class="badge bg-danger">Odbijena</span> / <strong>Odustali</strong></li>
