@@ -73,6 +73,14 @@
                                         Na listi: <code>Otvori</code> vidi samo <strong>autor</strong> (i admin) — to je radna stranica sa svim koracima.
                                         Ostali prijavljeni korisnici vide dugme <code>Dokument</code>: samo Word / Drive, bez izmene.
                                     </p>
+                                    <p class="mb-2">
+                                        Ako se sastanak odnosi na konkretan projekat, pri kreiranju <strong>izaberite taj projekat</strong>
+                                        (na listi filter <code>Projekat</code>, pa <code>Novi zapisnik</code>).
+                                        Projekat <strong>nije obavezan za sve tipove</strong> — npr. interni sastanak može i bez njega.
+                                        Kad je projekat izabran, Word kasnije ide na Drive tog projekta; bez projekta ostaje u aplikaciji.
+                                        Ako ste krenuli sa kontrolnog panela, projekat možete dodati u koraku 3
+                                        (<code>Pregled / izmena</code>) i sačuvati format.
+                                    </p>
                                     <p class="mb-0 small text-muted">
                                         Snimanje sa kontrolnog panela kreira zapisnik tipa <strong>koordinacioni sastanak</strong>.
                                         Tip možete promeniti na stranici zapisnika pre AI obrade.
@@ -126,12 +134,18 @@
                                         <li>U Chrome prozoru izaberite baš <strong>Chrome Tab</strong> u kome je sastanak
                                             (ne ceo ekran, ako možete da izbegnete).</li>
                                         <li>Obavezno uključite <strong>Share tab audio</strong>. Bez toga se čuje samo vaš mikrofon.</li>
-                                        <li>Dozvolite i mikrofon. Stavite <strong>slušalice</strong> da ne bude eho.</li>
+                                        <li><strong>Prvi put</strong> (i posle svakog novog izbora prozora): posle izbora taba
+                                            <strong>vratite se na tab Collision-a</strong>. Chrome tada pita za mikrofon —
+                                            kliknite <strong>Allow / Dozvoli</strong>. Ako ostanete na Teams/Meet tabu,
+                                            dozvola se ne vidi i snimanje ne krene.</li>
+                                        <li>Stavite <strong>slušalice</strong> da ne bude eho.</li>
                                         <li>Kad sastanak završi: <code>Zaustavi i preuzmi</code>, pa isti fajl pošaljite na Whisper.</li>
                                     </ol>
                                     <div class="alert alert-danger py-2 mb-0 small">
                                         Ako zaboravite <strong>Share tab audio</strong>, transkript će imati samo vas, bez ostalih učesnika.
                                         Zaustavite, ponovite izbor taba i uključite audio.
+                                        Ako posle izbora prozora ništa se ne dešava, Collision tab je u pozadini —
+                                        vratite se na njega i dozvolite mikrofon.
                                     </div>
                                 </div>
                             </div>
@@ -201,7 +215,8 @@
                                         pre Word-a i slanja. Obavezno <code>Sačuvaj format</code> posle izmena.
                                     </p>
                                     <ul>
-                                        <li>Projekat, naslov, tip sastanka, broj, datum, mesto, vreme (za koordinacioni).</li>
+                                        <li>Projekat (ako se sastanak odnosi na projekat; nije obavezan za sve tipove),
+                                            naslov, tip sastanka, broj, datum, mesto, vreme (za koordinacioni).</li>
                                         <li>Izlazni format: <strong>Word (.docx)</strong> ili PDF (štampa iz pregledača).</li>
                                         <li><strong>Ko je prisustvovao</strong> — od ovoga zavise obaveštenja (vidi ispod).</li>
                                         <li>Za koordinacioni sastanak: ko je odsustvovao.</li>
