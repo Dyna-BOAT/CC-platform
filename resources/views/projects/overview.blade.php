@@ -66,14 +66,14 @@
             <div class="card h-100 border-dark">
                 <div class="card-body">
                     <h5 class="card-title">Zapisnik Sastanka</h5>
-                    <p class="card-text text-muted">Audio → Whisper → AI zapisnik → Word</p>
+                    <p class="card-text text-muted">Audio → transkript → format → označi spreman → obaveštenja</p>
                     <a href="{{ route('meeting.zapisnik.index', ['project_id' => $project->id]) }}"
                        class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                     <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}"
                        class="btn btn-link btn-sm w-100 mt-1">
-                        Uputstvo (snimanje i transkript)
+                        Uputstvo
                     </a>
                     @if(filled(config('whisper.panel_url')))
                         <a href="{{ rtrim(config('whisper.panel_url'), '/') }}/panel"
