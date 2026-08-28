@@ -22,7 +22,8 @@
                 <div class="card-body">
                     <p class="lead mb-3">Na projektu, ova stranica služi za slanje e-mailova osobama koje su unete u <strong>matricu komunikacije</strong> i za vođenje evidencije poruka u listama (RFI, RFC, MS, MTS, TRM, obaveštenja, dopisi, TD, dopunske ponude).</p>
                     <ul class="mb-0">
-                        <li>Primaoci i CC biraju se isključivo iz matrice komunikacije za taj projekat.</li>
+                        <li><strong>Primaoci i CC biraju se isključivo iz matrice komunikacije za taj projekat.</strong>
+                            Pretraga je po <strong>imenu</strong> ili <strong>ulozi na projektu</strong>.</li>
                         <li>Slanje ide preko Gmail naloga korisnika koji je povezan u profilu (refresh token).</li>
                         <li>Možete dodati lokalne priloge i/ili linkove na dokumenta iz Google Drive foldera projekta.</li>
                         <li>Na samoj stranici komunikacije uvek je dostupno dugme <strong>Uputstvo</strong> koje vodi na ovu stranicu.</li>
@@ -76,9 +77,13 @@
                     <h4 class="mb-0">4. Primaoci: pretraga matrice i „Uključi u slanje”</h4>
                 </div>
                 <div class="card-body">
-                    <p>Lista primalaca dolazi isključivo iz <strong>matrice komunikacije</strong> projekta (dugme „Matrica” na stranici vodi na uređivanje te liste).</p>
+                    <p>
+                        <strong>Primaoci i CC biraju se isključivo iz matrice komunikacije za taj projekat.</strong>
+                        Nije moguće ručno uneti tuđu adresu — samo osobe iz matrice (dugme <strong>Matrica</strong> vodi na uređivanje te liste).
+                    </p>
                     <ul class="mb-2">
-                        <li>Polje <strong>Pretraga</strong> filtrira osobe po imenu, ulozi na projektu, ulozi saradnika, firmi i e-mail adresi (neosetljivo na velika/mala slova).</li>
+                        <li>Polje <strong>Pretraga</strong> je po <strong>imenu</strong> ili <strong>ulozi na projektu</strong>
+                            (neosetljivo na velika/mala slova). Kucajte npr. ime osobe ili ulogu (koordinator, investitor…).</li>
                         <li>Kada je pretraga <strong>upisana</strong>, kartice primalaca prelaze u naglašen prikaz (žuti okvir) radi lakšeg skeniranja rezultata.</li>
                         <li>Pojavljuje se opcija <strong>Uključi u slanje</strong>: ako je isključite za osobu, njena polja To/CC se onemogućavaju i ta osoba ne ulazi u poruku, iako je i dalje vidljiva u filtriranom prikazu.</li>
                         <li>Ako niko ne odgovara filteru, prikazuje se poruka da nema pogodaka.</li>
@@ -97,9 +102,52 @@
                         <li><strong>Evidencija (lista)</strong> — čekiranjem birate u koje interne liste (RFI, RFC, MS, MTS, TRM, Obaveštenja, Dopisi, TD, Dopunske ponude) se upisuje poslata poruka. Ako <strong>ništa</strong> ne označite, sistem podrazumevano upisuje u <strong>RFI</strong>.</li>
                         <li><strong>MS — grupa radova</strong> — kada čekirate listu <strong>MS</strong> (Podnesci materijala), pojaviće se padajuća lista za izbor grupe radova: <strong>AG / TS / EE / TT / VIK</strong>. Ovaj izbor je obavezan za MS i koristi se za automatsko generisanje sekcije <strong>STATUS NABAVKE MATERIJALA</strong> u pripremljenom nedeljnom/dvonedeljnom izveštaju (DI.OB.49).</li>
                         <li><strong>Status</strong> i <strong>Podsetnik (datum)</strong> — inicijalno stanje poruke i opcioni datum za kasniji podsetnik (ako je funkcionalnost aktivna u bazi).</li>
-                        <li><strong>Prilozi</strong> — lokalni fajlovi (ograničenje veličine po fajlu na stranici) i/ili izbor sa <strong>Google Drive</strong> foldera projekta: označite fajlove u modalu pa kliknite <strong>Dodaj u poruku</strong> da se linkovi ubace u tekst <em>pre potpisa</em>. Za lokalne priloge možete kliknuti <strong>Izaberi folder</strong> i odrediti tačan Drive folder u koji se fajlovi arhiviraju; ako ne izaberete, koristi se struktura komunikacije po listi evidencije.</li>
+                        <li><strong>Prilozi</strong> — lokalni fajlovi (maks. <strong>20 MB</strong> po fajlu, ukupno do 20 MB)
+                            i/ili izbor sa <strong>Google Drive</strong> foldera projekta:
+                            <code>Dodaj sa Drive</code> → označite fajlove → <code>Dodaj u poruku</code>
+                            (linkovi idu u tekst <em>pre potpisa</em>).</li>
+                        <li><strong>Čuvanje lokalnog priloga na Drive</strong> — pri dodavanju fajla sa računara
+                            možete ga <strong>odmah sačuvati na Drive dokumentaciju projekta</strong> za ponovnu upotrebu.
+                            Kliknite <code>Izaberi folder</code>: otvara se dijalog <strong>Folder za čuvanje priloga</strong>
+                            (nivoi foldera, putanja, po potrebi <code>Kreiraj folder</code>, pa <code>Koristi ovaj folder</code>).
+                            Pri slanju fajl ide u taj folder. Sledeći put ga dodajete preko <code>Dodaj sa Drive</code>,
+                            bez ponovnog upload-a sa računara.
+                            Ako folder ne izaberete, koristi se struktura komunikacije po listi evidencije
+                            (<code>2.0 Komunikacija / …</code>).</li>
                     </ul>
-                    <p class="mb-0">Slanje obavlja Gmail nalog korisnika koji je povezan u profilu (OAuth); bez povezanog naloga slanje nije moguće.</p>
+                    <p class="mb-3">Slanje obavlja Gmail nalog korisnika koji je povezan u profilu (OAuth); bez povezanog naloga slanje nije moguće.</p>
+                    @php
+                        $prilogShotCandidates = [
+                            'uputstvo/prilozi-maila/cuvanje-priloga-na-drive-projekta.png',
+                            'uputstvo/prilozi-maila/cuvanje priloga na drive projekta.png',
+                            'uputstvo/zapisnik-sastanka/cuvanje priloga na drive projekta.png',
+                        ];
+                        $prilogShotPath = null;
+                        foreach ($prilogShotCandidates as $candidate) {
+                            if (file_exists(public_path($candidate))) {
+                                $prilogShotPath = $candidate;
+                                break;
+                            }
+                        }
+                    @endphp
+                    @if($prilogShotPath)
+                        <figure class="mb-0">
+                            <img src="{{ asset($prilogShotPath) }}"
+                                 alt="Dijalog Folder za čuvanje priloga: izbor Drive foldera projekta za lokalne priloge"
+                                 class="img-fluid rounded border shadow-sm"
+                                 style="max-width: 100%;">
+                            <figcaption class="text-muted small mt-2 mb-0">
+                                Dijalog <strong>Folder za čuvanje priloga</strong>: lokalni prilog se arhivira na Drive
+                                izabranog projekta i kasnije se može ponovo dodati u poruku preko <code>Dodaj sa Drive</code>.
+                            </figcaption>
+                        </figure>
+                    @else
+                        <div class="alert alert-secondary border small mb-0">
+                            Snimak dijaloga stavite u
+                            <code>public/uputstvo/prilozi-maila/cuvanje-priloga-na-drive-projekta.png</code>
+                            (ili isto ime sa razmacima).
+                        </div>
+                    @endif
                 </div>
             </div>
 
