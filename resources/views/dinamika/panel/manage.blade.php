@@ -60,6 +60,13 @@
     </div>
     @endif
 
+    @if(session('warning'))
+    <div class="alert alert-warning alert-dismissible fade show">
+        {{ session('warning') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
+
     @if(empty($hasWbsKodColumn) && !empty($canSeeWbs))
     <div class="alert alert-warning">
         <i class="bi bi-exclamation-triangle"></i>
@@ -207,6 +214,18 @@
                         class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-file-earmark-plus"></i> Planovi objekta (PDF/JPG)
                     </a>
+                    @if($canEdit && $latestVersion > 1 && $verzija == $latestVersion)
+                    <form method="POST"
+                        action="{{ route('dinamika.relink-plan', $project->id) }}"
+                        class="d-inline"
+                        onsubmit="return confirm('Prepoznati stavke verzije {{ $verzija }} u verziji {{ $latestVersion - 1 }} i preneti veze sa planom? Poklapanje: šifra, WBS, ili (ako nema WBS) ista kategorija radova. Veza se prenosi i kad u kategoriji ima više stavki, ako su na prethodnoj verziji sve na istom planu.');">
+                        @csrf
+                        <input type="hidden" name="verzija" value="{{ $verzija }}">
+                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Prenosi dodelu na plan sa prethodne verzije na poslednju (npr. posle Excel importa).">
+                            <i class="bi bi-link-45deg"></i> Poveži sa planom iz v{{ $latestVersion - 1 }}
+                        </button>
+                    </form>
+                    @endif
                     @if($canEdit && $verzija > 0 && !$isDraft)
                     @if($dinamikaStavke->count() > 0)
                     <form method="POST"

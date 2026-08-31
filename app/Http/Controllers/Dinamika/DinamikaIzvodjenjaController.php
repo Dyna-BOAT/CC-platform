@@ -10,6 +10,7 @@ use App\Models\DinamikaStavkaChange;
 use App\Services\Dinamika\DinamikaStavkaChangeLogger;
 use App\Services\Dinamika\DinamikaZavisnostLinker;
 use App\Services\Dinamika\DinamikaDelayImpactService;
+use App\Services\Dinamika\DinamikaPlanLinkFromPreviousVersion;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
@@ -886,6 +887,31 @@ class DinamikaIzvodjenjaController extends Controller
             ],
             'diffs' => $diffs,
         ]);
+    }
+
+    /**
+     * Prepoznaj stavke poslednje verzije u prethodnoj i prenesi veze sa planom podugovaranja.
+     */
+    public function relinkPlanFromPrevious(Request $request, $projectId)
+    {
+        if (! $this->canEdit()) {
+            abort(403, 'Nemate dozvolu za povezivanje stavki dinamike sa planom.');
+        }
+
+        Project::findOrFail($projectId);
+        $to = (int) $request->input('verzija', 0) ?: null;
+        $from = (int) $request->input('from_verzija', 0) ?: null;
+        $result = app(DinamikaPlanLinkFromPreviousVersion::class)->relink((int) $projectId, $to, $from);
+
+        $msg = 'Povezivanje sa planom iz verzije '.$result['from']
+            .' na verziju '.$result['to'].': prepoznato '.$result['matched']
+            .', preneto '.$result['linked'].' veza'
+            .', već bilo povezano '.$result['skipped']
+            .', nije prepoznato '.$result['unmatched'].'.';
+
+        $flash = $result['unmatched'] > 0 && $result['linked'] === 0 ? 'warning' : 'success';
+
+        return redirect()->back()->with($flash, $msg);
     }
 
     /**

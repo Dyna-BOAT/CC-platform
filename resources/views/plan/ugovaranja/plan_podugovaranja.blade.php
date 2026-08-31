@@ -59,6 +59,25 @@
             <a href="{{ route('dinamika.manage', ['project' => $project->id]) }}" class="btn btn-outline-primary btn-sm">
                 Dinamika izvođenja
             </a>
+            @php
+                $canRelinkDinamikaPlan = auth()->user() && auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Koordinator projekta',
+                    'Plan i analiza', 'Plan i anlaiza',
+                    'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
+                ]);
+            @endphp
+            @if(($latestDinamikaVerzija ?? 0) > 1 && $canRelinkDinamikaPlan)
+            <form method="POST"
+                action="{{ route('dinamika.relink-plan', $project->id) }}"
+                class="d-inline"
+                onsubmit="return confirm('Prepoznati stavke poslednje verzije dinamike u prethodnoj i preneti veze sa planom? Ako nema WBS, dovoljna je ista kategorija radova (i kad ima više stavki, ako su na v1 sve na istom planu).');">
+                @csrf
+                <button type="submit" class="btn btn-outline-warning btn-sm" title="Posle importa nove verzije dinamike, veze sa plana ostaju na staroj verziji dok se ne prenesu.">
+                    Poveži dinamiku v{{ $latestDinamikaVerzija }} sa planom
+                </button>
+            </form>
+            @endif
             <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-sm">
                 📥 Lista ugovorenih kooperanata
             </a>

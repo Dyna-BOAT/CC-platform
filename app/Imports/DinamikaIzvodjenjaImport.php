@@ -480,12 +480,14 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         ]));
 
         $mspId = null;
+        $mspFromFile = false;
         if (Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
             $rawMsp = $getCell($row, ['id', 'msp_id', 'task_id', 'task id', 'ms_id', 'redni_broj', 'redni broj']);
             if ($rawMsp !== null && is_numeric(trim((string) $rawMsp))) {
                 $candidate = (int) trim((string) $rawMsp);
                 if ($candidate > 0 && ! isset($this->usedMspIds[$candidate])) {
                     $mspId = $candidate;
+                    $mspFromFile = true;
                 }
             }
             if ($mspId === null) {
@@ -494,6 +496,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                     $candidate = (int) $mm[1];
                     if ($candidate > 0 && ! isset($this->usedMspIds[$candidate])) {
                         $mspId = $candidate;
+                        $mspFromFile = true;
                     }
                 }
             }
@@ -522,7 +525,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             $sifraKey = trim((string) ($sifraNormalized ?? ($row['sifra'] ?? '')));
 
             if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
-                if (Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') && $mspId) {
+                if ($mspFromFile && Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') && $mspId) {
                     $prev = DinamikaIzvodjenja::where('project_id', $projectId)
                         ->where('verzija_br', $prevVer)
                         ->where('msp_id', $mspId)
@@ -536,6 +539,22 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                         ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
                         ->orderByDesc('id')
                         ->first();
+                }
+                if (! $prev && $sifraKey !== '') {
+                    $q = DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $prevVer)
+                        ->where('sifra', $sifraKey);
+                    if ((clone $q)->count() === 1) {
+                        $prev = $q->first();
+                    }
+                }
+                if (! $prev && ! empty($wbsKod) && Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod')) {
+                    $q = DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $prevVer)
+                        ->where('wbs_kod', $wbsKod);
+                    if ((clone $q)->count() === 1) {
+                        $prev = $q->first();
+                    }
                 }
 
                 if ($prev) {

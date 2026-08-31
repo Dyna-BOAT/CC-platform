@@ -947,6 +947,7 @@ class PlanPodugovaranjaController extends Controller
             'currency' => $currency,
             'dinamikaIdsByPlan' => (object) $dinamikaIdsByPlan,
             'focusPlanId' => $focusPlanId > 0 ? $focusPlanId : null,
+            'latestDinamikaVerzija' => (int) (DinamikaIzvodjenja::where('project_id', $projectId)->max('verzija_br') ?? 0),
         ]);
     }
 

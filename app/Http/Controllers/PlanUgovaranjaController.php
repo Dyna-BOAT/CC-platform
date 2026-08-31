@@ -2402,10 +2402,16 @@ class PlanUgovaranjaController extends Controller
             $dinamikaBaseQuery->where('verzija_br', $latestDinamikaVerzija);
         }
         $ganttDinamikaUkupnoStavki = (clone $dinamikaBaseQuery)->count();
+        $ganttUgovorenoPlan = function ($q) {
+            $q->whereRaw('LOWER(COALESCE(status, "")) = ?', ['ugovoreno'])
+                ->where('vrednost_radova', '>', 0);
+        };
         $ganttDinamikaUgovoreneStavke = (clone $dinamikaBaseQuery)
-            ->whereHas('planUgovaranja', function ($q) {
-                $q->whereRaw('LOWER(COALESCE(status, "")) = ?', ['ugovoreno'])
-                    ->where('vrednost_radova', '>', 0);
+            ->where(function ($q) use ($ganttUgovorenoPlan) {
+                $q->whereHas('planUgovaranja', $ganttUgovorenoPlan);
+                if (\Schema::hasTable('dinamika_plan_links')) {
+                    $q->orWhereHas('planLinks.plan', $ganttUgovorenoPlan);
+                }
             })
             ->count();
         $ganttDinamikaNeugovoreneStavke = max(0, $ganttDinamikaUkupnoStavki - $ganttDinamikaUgovoreneStavke);

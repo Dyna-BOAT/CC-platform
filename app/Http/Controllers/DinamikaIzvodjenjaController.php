@@ -9,6 +9,7 @@ use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Http\Adapter\TenderStorage;
 use App\Services\Dinamika\DinamikaZavisnostLinker;
+use App\Services\Dinamika\DinamikaPlanLinkFromPreviousVersion;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -216,7 +217,7 @@ class DinamikaIzvodjenjaController extends Controller
         // NOVO PRAVILO: import dinamike NE radi automatsko uparivanje sa Planom ugovaranja.
         // Import samo kreira novu verziju stavki dinamike; uparivanje se radi kasnije ručno
         // na strani "Plan podugovaranja po fazama".
-        $success = 'Uspešno uvezeni podaci iz Excela! (bez automatskog uparivanja na Plan ugovaranja)';
+        $success = 'Uspešno uvezeni podaci iz Excela! (postojeće veze sa planom se prenose sa prethodne verzije; nove stavke plana se ne kreiraju)';
         if (is_array($stats)) {
             $success .= ' (rows=' . (int)($stats['rows'] ?? 0) . ', imported=' . (int)($stats['imported'] ?? 0) . ', skipped=' . (int)($stats['skipped'] ?? 0) . ')';
         }
@@ -230,6 +231,21 @@ class DinamikaIzvodjenjaController extends Controller
         } catch (Throwable $e) {
             report($e);
             $success .= ' (povezivanje prethodnika/naslednika nije uspelo)';
+        }
+        if ($novaVerzija > 1) {
+            try {
+                $relink = app(DinamikaPlanLinkFromPreviousVersion::class)->relink(
+                    (int) $request->project_id,
+                    (int) $novaVerzija,
+                    (int) $staraVerzija
+                );
+                $success .= ' Plan: prepoznato '.$relink['matched']
+                    .', preneto '.$relink['linked'].' veza'
+                    .', nije prepoznato '.$relink['unmatched'].'.';
+            } catch (Throwable $e) {
+                report($e);
+                $success .= ' (prenos veza sa planom iz prethodne verzije nije uspeo)';
+            }
         }
         return redirect()->back()->with('success', $success);
     }
