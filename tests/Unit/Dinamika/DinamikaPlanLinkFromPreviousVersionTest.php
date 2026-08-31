@@ -29,4 +29,12 @@ class DinamikaPlanLinkFromPreviousVersionTest extends TestCase
         $this->assertSame('k:10|20|30|40', DinamikaPlanLinkFromPreviousVersion::categoryKeyFromIds(10, 20, 30, 40));
         $this->assertSame('k:10|0|0|0', DinamikaPlanLinkFromPreviousVersion::categoryKeyFromIds(10, null, null, null));
     }
+
+    public function test_code_prefixes_keep_category_level(): void
+    {
+        $this->assertSame(['1.1.0.15', '1.1.0'], DinamikaPlanLinkFromPreviousVersion::codePrefixes('1.1.0.15.'));
+        $this->assertSame(['1.1.0'], DinamikaPlanLinkFromPreviousVersion::codePrefixes('1.1.0.'));
+        $this->assertSame(['1.0.0'], DinamikaPlanLinkFromPreviousVersion::codePrefixes('1.0.0.'));
+        $this->assertSame([], DinamikaPlanLinkFromPreviousVersion::codePrefixes('  '));
+    }
 }

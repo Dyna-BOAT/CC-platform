@@ -29,10 +29,12 @@ class DinamikaPlanLinkFromPreviousVersion
 
         return DB::transaction(function () use ($projectId, $from, $to) {
             $prev = DinamikaIzvodjenja::query()
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
                 ->where('project_id', $projectId)
                 ->where('verzija_br', $from)
                 ->get();
             $curr = DinamikaIzvodjenja::query()
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
                 ->where('project_id', $projectId)
                 ->where('verzija_br', $to)
                 ->get();
@@ -61,20 +63,18 @@ class DinamikaPlanLinkFromPreviousVersion
                     continue;
                 }
 
-                // Bez WBS: ista kategorija radova (grupa/vrsta/pozicija) je dovoljna
-                // da se prenese ista veza sa planom, i kad ima više stavki u toj kategoriji.
-                if ($this->wbsKey($row) === '') {
-                    $byCat = $this->copyLinksBySharedCategory($row, $prevByCategory, $prevLinksByDinamika);
-                    if ($byCat === 'linked') {
-                        $matched++;
-                        $linked++;
-                        continue;
-                    }
-                    if ($byCat === 'skipped') {
-                        $matched++;
-                        $skipped++;
-                        continue;
-                    }
+                // Ista kategorija radova (vrsta/grupa, šifra 1.1.0., naziv) prenosi
+                // vezu sa planom i kad stavka ima WBS i kad u kategoriji ima više stavki.
+                $byCat = $this->copyLinksBySharedCategory($row, $prevByCategory, $prevLinksByDinamika);
+                if ($byCat === 'linked') {
+                    $matched++;
+                    $linked++;
+                    continue;
+                }
+                if ($byCat === 'skipped') {
+                    $matched++;
+                    $skipped++;
+                    continue;
                 }
 
                 $unmatched++;
@@ -149,9 +149,6 @@ class DinamikaPlanLinkFromPreviousVersion
         // msp_id last: Excel import without column "id" auto-assigns 1..N and that
         // must not override šifra / WBS / opis matches.
         foreach (['sifra', 'wbs', 'sifra_ug', 'kategorije', 'opis_grupa', 'opis', 'msp'] as $idx) {
-            if ($idx === 'kategorije' && $this->wbsKey($row) !== '') {
-                continue;
-            }
             $key = match ($idx) {
                 'sifra' => $this->sifraKey($row),
                 'wbs' => $this->wbsKey($row),
@@ -264,8 +261,8 @@ class DinamikaPlanLinkFromPreviousVersion
     }
 
     /**
-     * When WBS is missing, copy the plan assignment shared by previous items
-     * with the same kategorija radova (even if there are many such items).
+     * Copy the plan assignment shared by previous items in the same kategorija
+     * (vrsta/grupa, šifra 1.1.0., naziv), even when WBS exists and there are many rows.
      *
      * @param  array<string, list<DinamikaIzvodjenja>>  $prevByCategory
      * @param  array<int, list<DinamikaPlanLink>>  $prevLinksByDinamika
@@ -276,15 +273,6 @@ class DinamikaPlanLinkFromPreviousVersion
         array $prevByCategory,
         array $prevLinksByDinamika
     ): string {
-        $key = $this->categoryKey($current);
-        if ($key === '') {
-            return 'none';
-        }
-        $sameCat = $prevByCategory[$key] ?? [];
-        if ($sameCat === []) {
-            return 'none';
-        }
-
         $alreadyHasPivot = Schema::hasTable('dinamika_plan_links')
             && DinamikaPlanLink::query()->where('dinamika_id', $current->id)->exists();
         $alreadyHasFk = ! empty($current->plan_ugovaranja_id);
@@ -292,20 +280,10 @@ class DinamikaPlanLinkFromPreviousVersion
             return 'skipped';
         }
 
-        $planSets = [];
-        foreach ($sameCat as $prevRow) {
-            $ids = $this->planIdsOf($prevRow, $prevLinksByDinamika[(int) $prevRow->id] ?? []);
-            if ($ids === []) {
-                continue;
-            }
-            $planSets[implode(',', $ids)][] = $prevRow;
-        }
-        if (count($planSets) !== 1) {
+        $donors = $this->donorsForSharedCategory($current, $prevByCategory, $prevLinksByDinamika);
+        if ($donors === []) {
             return 'none';
         }
-
-        /** @var list<DinamikaIzvodjenja> $donors */
-        $donors = array_values($planSets)[0];
         $first = $donors[0];
         $changed = false;
 
@@ -346,6 +324,132 @@ class DinamikaPlanLinkFromPreviousVersion
     }
 
     /**
+     * Most specific category key that maps to previous items sharing one plan.
+     *
+     * @param  array<string, list<DinamikaIzvodjenja>>  $prevByCategory
+     * @param  array<int, list<DinamikaPlanLink>>  $prevLinksByDinamika
+     * @return list<DinamikaIzvodjenja>
+     */
+    private function donorsForSharedCategory(
+        DinamikaIzvodjenja $current,
+        array $prevByCategory,
+        array $prevLinksByDinamika
+    ): array {
+        foreach ($this->categoryKeysMostSpecificFirst($current) as $key) {
+            $sameCat = $prevByCategory[$key] ?? [];
+            if ($sameCat === []) {
+                continue;
+            }
+            $planSets = [];
+            foreach ($sameCat as $prevRow) {
+                $ids = $this->planIdsOf($prevRow, $prevLinksByDinamika[(int) $prevRow->id] ?? []);
+                if ($ids === []) {
+                    continue;
+                }
+                $planSets[implode(',', $ids)][] = $prevRow;
+            }
+            if ($planSets === []) {
+                continue;
+            }
+            if (count($planSets) !== 1) {
+                // Conflict at this level (e.g. two vrste under same grupa) — do not widen.
+                return [];
+            }
+
+            return array_values($planSets)[0];
+        }
+
+        return [];
+    }
+
+    /**
+     * Keys from pozicija/vrsta/grupa IDs, šifra (1.1.0) and naziv (Geodetski radovi).
+     *
+     * @return list<string>
+     */
+    public function categoryKeysMostSpecificFirst(DinamikaIzvodjenja $r): array
+    {
+        $keys = [];
+        $push = static function (string $key) use (&$keys): void {
+            if ($key === '' || str_ends_with($key, ':')) {
+                return;
+            }
+            if (! in_array($key, $keys, true)) {
+                $keys[] = $key;
+            }
+        };
+
+        $pp = (int) ($r->podpozicija_radova_id ?? 0);
+        $p = (int) ($r->pozicija_radova_id ?? 0);
+        $v = (int) ($r->vrsta_radova_id ?? 0);
+        $g = (int) ($r->grupa_radova_id ?? 0);
+        if ($pp > 0) {
+            $push('id:pp:'.$pp);
+        }
+        if ($p > 0) {
+            $push('id:p:'.$p);
+        }
+        if ($v > 0) {
+            $push('id:v:'.$v);
+        }
+
+        $poz = $r->pozicijaRadova;
+        if ($poz) {
+            $push('code:'.self::normCode($poz->sifra ?? null));
+            $push('name:'.self::normText($poz->naziv ?? null));
+        }
+        $vrsta = $r->vrstaRadova;
+        if ($vrsta) {
+            $push('code:'.self::normCode($vrsta->sifra ?? null));
+            $push('name:'.self::normText($vrsta->naziv ?? null));
+        }
+
+        foreach ([$r->sifra ?? null, $r->wbs_kod ?? null, $r->sifra_ugovaranja ?? null] as $rawCode) {
+            foreach (self::codePrefixes($rawCode) as $prefix) {
+                $push('code:'.$prefix);
+            }
+        }
+
+        if ($g > 0) {
+            $push('id:g:'.$g);
+        }
+        $grupa = $r->grupaRadova;
+        if ($grupa) {
+            $push('code:'.self::normCode($grupa->sifra ?? null));
+            $push('name:'.self::normText($grupa->naziv ?? null));
+        }
+
+        $opis = self::normText($r->opis_radova ?? null);
+        if ($opis !== '') {
+            $push('name:'.$opis);
+        }
+
+        return $keys;
+    }
+
+    /**
+     * "1.1.0.15" → ["1.1.0.15", "1.1.0"]; "1.1.0" → ["1.1.0"].
+     * Parents shorter than 3 segments (e.g. "1.1" / "1") are skipped — too broad.
+     *
+     * @return list<string>
+     */
+    public static function codePrefixes(?string $code): array
+    {
+        $code = self::normCode($code);
+        if ($code === '') {
+            return [];
+        }
+        $parts = preg_split('/\./', $code, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $out = [$code];
+        while (count($parts) > 3) {
+            array_pop($parts);
+            $out[] = implode('.', $parts);
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
      * @param  list<DinamikaPlanLink>  $links
      * @return list<int>
      */
@@ -376,11 +480,9 @@ class DinamikaPlanLinkFromPreviousVersion
     {
         $out = [];
         foreach ($prev as $row) {
-            $key = $this->categoryKey($row);
-            if ($key === '') {
-                continue;
+            foreach ($this->categoryKeysMostSpecificFirst($row) as $key) {
+                $out[$key][] = $row;
             }
-            $out[$key][] = $row;
         }
 
         return $out;
