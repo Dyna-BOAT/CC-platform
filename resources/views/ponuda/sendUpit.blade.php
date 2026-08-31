@@ -251,6 +251,35 @@ window.initSendUpitForm = function () {
         })
         .catch(error => console.error(error));
 
+    const upitFormForSubject = emailBody.closest('form');
+    if (upitFormForSubject && !upitFormForSubject.dataset.subjectValidationBound) {
+        upitFormForSubject.dataset.subjectValidationBound = '1';
+        const subjectInputEarly = upitFormForSubject.querySelector('[name="email_subject"]');
+        const validateEmailSubject = function () {
+            if (!subjectInputEarly) return true;
+            subjectInputEarly.value = (subjectInputEarly.value || '').trim();
+            const ok = subjectInputEarly.value !== '';
+            if (!ok) {
+                subjectInputEarly.setCustomValidity('Unesite predmet email poruke.');
+                subjectInputEarly.classList.add('is-invalid');
+                return false;
+            }
+            subjectInputEarly.setCustomValidity('');
+            subjectInputEarly.classList.remove('is-invalid');
+            return true;
+        };
+        subjectInputEarly?.addEventListener('input', validateEmailSubject);
+        upitFormForSubject.addEventListener('submit', function (e) {
+            if (!validateEmailSubject()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                subjectInputEarly.classList.add('is-invalid');
+                subjectInputEarly.reportValidity();
+                subjectInputEarly.focus();
+            }
+        }, true);
+    }
+
     // ===== Tenderska dokumentacija: dodavanje linka u CKEditor =====
     document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
         btn.addEventListener('click', function () {

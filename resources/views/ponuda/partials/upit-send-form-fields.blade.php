@@ -32,11 +32,17 @@
 
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
-            <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg"
+            <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg @error('email_subject') is-invalid @enderror"
                    value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : '') }}"
-                   placeholder="npr. Structura Concept — Upit za ponudu"
+                   placeholder="Structura Concept - Upit za ponudu"
                    autocomplete="off"
-                   required style="background-color: white;">
+                   maxlength="500"
+                   required
+                   style="background-color: white;">
+            <div class="invalid-feedback">Predmet email poruke je obavezan.</div>
+            @error('email_subject')
+                <div class="text-danger small mt-1">{{ $message }}</div>
+            @enderror
         </div>
         <div class="col-12 mt-3">
             <label for="email_body" class="form-label fw-bold">Tekst email poruke</label>

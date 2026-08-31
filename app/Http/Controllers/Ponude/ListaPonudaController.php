@@ -1206,6 +1206,15 @@ class ListaPonudaController extends Controller
     }
     public function sendUpite(Request $request, $tenderId, PartnerEmailUpitStatsService $emailUpitStats)
     {
+        $request->merge([
+            'email_subject' => trim((string) $request->input('email_subject', '')),
+        ]);
+        $request->validate([
+            'email_subject' => ['required', 'string', 'max:500'],
+        ], [
+            'email_subject.required' => 'Unesite predmet email poruke.',
+        ]);
+
         // Osiguraj da je partner_emails uvek array
         $partnerEmailsData = $request->input('partner_emails', []);
         if (!is_array($partnerEmailsData)) {
@@ -1287,11 +1296,6 @@ class ListaPonudaController extends Controller
         $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
 
         $emailSubject = trim((string) $request->input('email_subject', ''));
-        if ($emailSubject === '') {
-            return back()
-                ->with('error', 'Unesite predmet email poruke.')
-                ->withInput();
-        }
 
         $resendListaId = (int) $request->input('lista_ponuda_id', 0);
         $lista = null;
