@@ -1286,6 +1286,13 @@ class ListaPonudaController extends Controller
 
         $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
 
+        $emailSubject = trim((string) $request->input('email_subject', ''));
+        if ($emailSubject === '') {
+            return back()
+                ->with('error', 'Unesite predmet email poruke.')
+                ->withInput();
+        }
+
         $resendListaId = (int) $request->input('lista_ponuda_id', 0);
         $lista = null;
         $isResend = false;
@@ -1418,7 +1425,6 @@ class ListaPonudaController extends Controller
 
         // Email body dolazi kao HTML iz CKEditora (sadrzi <a>, <br>, ...).
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
-        $emailSubject = (string) $request->input('email_subject', 'Structutra Concept_Upit za ponudu');
         $emailBodyOriginal = (string) $request->email_body;
         $emailBody = $emailBodyOriginal;
 

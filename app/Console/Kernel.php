@@ -33,6 +33,11 @@ class Kernel extends ConsoleKernel
             ->dailyAt('08:00')
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/schedule-tender-submission-deadlines.log'));
+
+        $schedule->command('notify:dinamika-realizacija-kasnjenje')
+            ->dailyAt('08:00')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/schedule-dinamika-realizacija-kasnjenje.log'));
     }
 
     protected function commands(): void

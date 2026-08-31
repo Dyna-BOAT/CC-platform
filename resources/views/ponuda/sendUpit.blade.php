@@ -552,6 +552,17 @@ window.initSendUpitForm = function () {
         upitForm.addEventListener('submit', function (e) {
             updatePartnerHiddenInputs();
 
+            const subjectInput = upitForm.querySelector('[name="email_subject"]');
+            if (subjectInput) {
+                subjectInput.value = (subjectInput.value || '').trim();
+                if (!subjectInput.value) {
+                    e.preventDefault();
+                    alert('Unesite predmet email poruke.');
+                    subjectInput.focus();
+                    return;
+                }
+            }
+
             if (selectedPartners.length === 0) {
                 e.preventDefault();
                 alert('Izaberite bar jednog poslovnog partnera pre slanja.');

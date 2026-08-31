@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Services\Dinamika;
+
+use App\Models\CommunicationPlan;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\Project;
+use App\Models\UgovorInvestitor;
+use App\Models\User;
+use App\Notifications\DinamikaRealizacijaKasnjenjeNotification;
+use App\Support\DinamikaRealizacijaSlip;
+use App\Support\NotificationSubscriptions;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Spatie\Permission\Models\Role;
+
+class DinamikaRealizacijaKasnjenjeNotifier
+{
+    public function notifyStavka(DinamikaIzvodjenja $stavka): int
+    {
+        $project = $stavka->project ?: Project::find($stavka->project_id);
+        if (! $project) {
+            return 0;
+        }
+
+        return $this->notifyProject($project);
+    }
+
+    public function notifyAllProjects(): int
+    {
+        $sent = 0;
+        $projectIds = UgovorInvestitor::query()
+            ->whereNotNull('kraj')
+            ->whereNotNull('project_id')
+            ->pluck('project_id')
+            ->unique();
+
+        foreach ($projectIds as $projectId) {
+            $project = Project::find($projectId);
+            if (! $project) {
+                continue;
+            }
+            $sent += $this->notifyProject($project);
+        }
+
+        return $sent;
+    }
+
+    public function notifyProject(Project $project): int
+    {
+        $contractEnd = $this->ugovoreniRokZavrsetka($project);
+        if ($contractEnd === null) {
+            return 0;
+        }
+
+        $ver = (int) (DinamikaIzvodjenja::query()->where('project_id', $project->id)->max('verzija_br') ?? 0);
+        $realEnd = null;
+        $planEnd = null;
+        $anchorId = null;
+        if ($ver > 0) {
+            $q = DinamikaIzvodjenja::query()
+                ->where('project_id', $project->id)
+                ->where('verzija_br', $ver);
+            $realEnd = (clone $q)->whereNotNull('realni_kraj')->max('realni_kraj');
+            $planEnd = (clone $q)->whereNotNull('kraj_ir')->max('kraj_ir');
+            $anchor = (clone $q)
+                ->whereNotNull('realni_kraj')
+                ->orderByDesc('realni_kraj')
+                ->orderByDesc('id')
+                ->first(['id']);
+            if (! $anchor) {
+                $anchor = (clone $q)
+                    ->whereNotNull('kraj_ir')
+                    ->orderByDesc('kraj_ir')
+                    ->orderByDesc('id')
+                    ->first(['id']);
+            }
+            $anchorId = $anchor?->id;
+        }
+
+        $slip = DinamikaRealizacijaSlip::evaluateContractEnd($contractEnd, $realEnd, $planEnd);
+        if ($slip === null) {
+            return 0;
+        }
+
+        $fp = DinamikaRealizacijaSlip::fingerprint((int) $project->id, $slip);
+        if ($this->fingerprintAlreadySent((int) $project->id, $fp)) {
+            return 0;
+        }
+
+        $izmene = [[
+            'dinamika_id' => $anchorId,
+            'sifra' => null,
+            'opis' => $project->name,
+            'izmena' => $this->slipLine($slip),
+        ]];
+
+        $recipients = $this->recipients((int) $project->id);
+        if ($recipients->isEmpty()) {
+            Log::warning('Ugovoreni rok završetka: nema primalaca', ['project_id' => $project->id]);
+
+            return 0;
+        }
+
+        $sent = 0;
+        foreach ($recipients as $user) {
+            try {
+                $user->notify(new DinamikaRealizacijaKasnjenjeNotification(
+                    $project,
+                    $izmene,
+                    [$fp],
+                    $ver > 0 ? $ver : null
+                ));
+                $sent++;
+            } catch (\Throwable $e) {
+                Log::warning('Ugovoreni rok završetka: slanje nije uspelo', [
+                    'project_id' => $project->id,
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Koordinator projekta (matrica komunikacije) + sve uloge koje u nazivu imaju „Direktor”.
+     *
+     * @return Collection<int, User>
+     */
+    public function recipients(int $projectId): Collection
+    {
+        $users = collect();
+
+        $koordinatori = CommunicationPlan::query()
+            ->where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
+            })
+            ->where(function ($q) {
+                $q->where('position', 'like', '%Koordinator projekta%')
+                    ->orWhere('contributor_role', 'like', '%Koordinator projekta%');
+            })
+            ->whereHas('user')
+            ->with('user')
+            ->get()
+            ->pluck('user')
+            ->filter();
+        $users = $users->concat($koordinatori);
+
+        $directorRoleNames = Role::query()
+            ->whereRaw('LOWER(name) LIKE ?', ['%direktor%'])
+            ->pluck('name')
+            ->all();
+        if ($directorRoleNames !== []) {
+            $users = $users->concat(User::role($directorRoleNames)->get());
+        }
+
+        $users = $users->unique('id')->filter()->values();
+
+        return NotificationSubscriptions::filterUsers(
+            $users,
+            DinamikaRealizacijaKasnjenjeNotification::class
+        );
+    }
+
+    private function ugovoreniRokZavrsetka(Project $project): ?Carbon
+    {
+        $ugovor = $project->ugovorInvestitora()
+            ->with('anexi')
+            ->orderByDesc('id')
+            ->first();
+        if (! $ugovor || empty($ugovor->kraj)) {
+            return null;
+        }
+        $kraj = Carbon::parse($ugovor->kraj)->startOfDay();
+        foreach ($ugovor->anexi as $anex) {
+            if (empty($anex->kraj)) {
+                continue;
+            }
+            $anexKraj = Carbon::parse($anex->kraj)->startOfDay();
+            if ($anexKraj->gt($kraj)) {
+                $kraj = $anexKraj;
+            }
+        }
+
+        return $kraj;
+    }
+
+    private function fingerprintAlreadySent(int $projectId, string $fingerprint): bool
+    {
+        $needle = '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $fingerprint).'"';
+
+        return DB::table('notifications')
+            ->where('type', DinamikaRealizacijaKasnjenjeNotification::class)
+            ->where('data', 'like', '%"project_id":'.$projectId.'%')
+            ->where('data', 'like', '%'.$needle.'%')
+            ->exists();
+    }
+
+    /**
+     * @param  array{field:string,label:string,days:int,plan:string,real:?string,kind:string}  $slip
+     */
+    private function slipLine(array $slip): string
+    {
+        $ugovoreni = $this->fmtDate($slip['plan']);
+        if ($slip['kind'] === 'nije_uneto') {
+            return 'Ugovoreni rok završetka radova '.$ugovoreni.' — radovi nisu završeni ('.$slip['days'].' dana kašnjenja)';
+        }
+        $real = $this->fmtDate($slip['real']);
+
+        return 'Ugovoreni rok završetka radova '.$ugovoreni.', realizacija / planirani završetak '.$real.' (kasni '.$slip['days'].' dana)';
+    }
+
+    private function fmtDate(?string $ymd): string
+    {
+        if ($ymd === null || $ymd === '') {
+            return '—';
+        }
+        try {
+            return Carbon::parse($ymd)->format('d.m.Y');
+        } catch (\Throwable $e) {
+            return $ymd;
+        }
+    }
+}

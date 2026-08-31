@@ -11,6 +11,7 @@ use App\Services\Dinamika\DinamikaStavkaChangeLogger;
 use App\Services\Dinamika\DinamikaZavisnostLinker;
 use App\Services\Dinamika\DinamikaDelayImpactService;
 use App\Services\Dinamika\DinamikaPlanLinkFromPreviousVersion;
+use App\Services\Dinamika\DinamikaRealizacijaKasnjenjeNotifier;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
@@ -186,6 +187,17 @@ class DinamikaIzvodjenjaController extends Controller
             }
         } catch (\Throwable $e) {
             \Log::warning('Greška pri pripremi notifikacije o dopunskoj ponudi: ' . $e->getMessage(), [
+                'dinamika_id' => $stavka->id,
+            ]);
+        }
+    }
+
+    private function notifyRealizacijaKasnjenje(DinamikaIzvodjenja $stavka): void
+    {
+        try {
+            app(DinamikaRealizacijaKasnjenjeNotifier::class)->notifyStavka($stavka);
+        } catch (\Throwable $e) {
+            \Log::warning('Greška pri obaveštenju o kašnjenju realizacije dinamike: '.$e->getMessage(), [
                 'dinamika_id' => $stavka->id,
             ]);
         }
@@ -579,6 +591,8 @@ class DinamikaIzvodjenjaController extends Controller
 
         $this->rebuildZavisnosti((int) $projectId, (int) $dinamika->verzija_br);
 
+        $this->notifyRealizacijaKasnjenje($dinamika);
+
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
             ->with('success', 'Stavka dinamike uspešno ažurirana!');
@@ -727,6 +741,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         $this->rebuildZavisnosti((int) $projectId, (int) $din->verzija_br);
+        $this->notifyRealizacijaKasnjenje($din);
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
             ->with('success', 'Stavka dinamike je dodata.');

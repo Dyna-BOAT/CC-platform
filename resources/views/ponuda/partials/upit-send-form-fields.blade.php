@@ -33,7 +33,9 @@
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
             <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg"
-                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Structutra Concept_Upit za ponudu') }}"
+                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : '') }}"
+                   placeholder="npr. Structura Concept — Upit za ponudu"
+                   autocomplete="off"
                    required style="background-color: white;">
         </div>
         <div class="col-12 mt-3">

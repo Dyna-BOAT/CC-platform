@@ -186,7 +186,7 @@
 
                                     <h6 class="text-primary">4.3 Poruka</h6>
                                     <ul>
-                                        <li><strong>Predmet</strong> — podrazumevano „Upit za ponudu” (može se izmeniti).</li>
+                                        <li><strong>Predmet</strong> — unesite naslov poruke; u mail ide tačno to što upišete (placeholder se ne šalje).</li>
                                         <li><strong>Tekst</strong> — slobodan sadržaj u editoru; pozdrav, potpis i šablon firme dodaju se automatski.</li>
                                     </ul>
 
