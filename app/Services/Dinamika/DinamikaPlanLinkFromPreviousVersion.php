@@ -4,6 +4,7 @@ namespace App\Services\Dinamika;
 
 use App\Models\DinamikaIzvodjenja;
 use App\Models\DinamikaPlanLink;
+use App\Models\PlanUgovaranja;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -43,6 +44,12 @@ class DinamikaPlanLinkFromPreviousVersion
             $indexes = $this->buildUniqueIndexes($prev);
             $prevByCategory = $this->groupByCategory($prev);
             $prevLinksByDinamika = $this->linksByDinamikaId($prev);
+            $plansByCategory = $this->groupPlansByCategory(
+                PlanUgovaranja::query()
+                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+                    ->where('project_id', $projectId)
+                    ->get()
+            );
             $usedPrevIds = [];
 
             $matched = 0;
@@ -51,33 +58,33 @@ class DinamikaPlanLinkFromPreviousVersion
             $unmatched = 0;
 
             foreach ($curr as $row) {
+                $hadPlan = $this->hasPlanAssignment($row);
+
                 $prevRow = $this->findPrevious($row, $byId, $indexes, $usedPrevIds);
                 if ($prevRow) {
                     $usedPrevIds[(int) $prevRow->id] = true;
+                    $this->copyIdentityFromPrevious($row, $prevRow);
+                    $this->copyPlanFromPreviousRow($row, $prevRow, $prevLinksByDinamika);
+                }
+
+                if (! $this->hasPlanAssignment($row)) {
+                    $this->copyLinksBySharedCategory($row, $prevByCategory, $prevLinksByDinamika);
+                }
+                if (! $this->hasPlanAssignment($row)) {
+                    $this->copyPlanFromMatchingPlanStavka($row, $plansByCategory);
+                }
+                $this->ensureFkAndPivotBothWays($row);
+
+                if ($this->hasPlanAssignment($row)) {
                     $matched++;
-                    if ($this->copyLinks($row, $prevRow)) {
-                        $linked++;
-                    } else {
+                    if ($hadPlan) {
                         $skipped++;
+                    } else {
+                        $linked++;
                     }
-                    continue;
+                } else {
+                    $unmatched++;
                 }
-
-                // Ista kategorija radova (vrsta/grupa, šifra 1.1.0., naziv) prenosi
-                // vezu sa planom i kad stavka ima WBS i kad u kategoriji ima više stavki.
-                $byCat = $this->copyLinksBySharedCategory($row, $prevByCategory, $prevLinksByDinamika);
-                if ($byCat === 'linked') {
-                    $matched++;
-                    $linked++;
-                    continue;
-                }
-                if ($byCat === 'skipped') {
-                    $matched++;
-                    $skipped++;
-                    continue;
-                }
-
-                $unmatched++;
             }
 
             return compact('matched', 'linked', 'skipped', 'unmatched') + ['from' => $from, 'to' => $to];
@@ -170,35 +177,12 @@ class DinamikaPlanLinkFromPreviousVersion
         return null;
     }
 
-    private function copyLinks(DinamikaIzvodjenja $current, DinamikaIzvodjenja $previous): bool
+    private function copyIdentityFromPrevious(DinamikaIzvodjenja $current, DinamikaIzvodjenja $previous): void
     {
-        $alreadyHasPivot = Schema::hasTable('dinamika_plan_links')
-            && DinamikaPlanLink::query()->where('dinamika_id', $current->id)->exists();
-        $alreadyHasFk = ! empty($current->plan_ugovaranja_id);
-        if ($alreadyHasFk || $alreadyHasPivot) {
-            if (Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id') && empty($current->copied_from_id)) {
-                $current->copied_from_id = $previous->id;
-                $current->save();
-            }
-
-            return false;
-        }
-
         $changed = false;
-
         if (Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id') && empty($current->copied_from_id)) {
             $current->copied_from_id = $previous->id;
             $changed = true;
-        }
-        if (empty($current->plan_ugovaranja_id) && ! empty($previous->plan_ugovaranja_id)) {
-            $current->plan_ugovaranja_id = $previous->plan_ugovaranja_id;
-            $changed = true;
-        } elseif (empty($current->plan_ugovaranja_id) && Schema::hasTable('dinamika_plan_links')) {
-            $fromPivot = (int) (DinamikaPlanLink::query()->where('dinamika_id', $previous->id)->value('plan_id') ?: 0);
-            if ($fromPivot > 0) {
-                $current->plan_ugovaranja_id = $fromPivot;
-                $changed = true;
-            }
         }
         if (Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')
             && empty($current->odobrena_lista_ponuda_id)
@@ -210,10 +194,197 @@ class DinamikaPlanLinkFromPreviousVersion
         if ($changed) {
             $current->save();
         }
+    }
 
-        $copiedPivot = $this->copyPivotLinks($current, $previous);
+    /**
+     * Writes both plan_ugovaranja_id (Gantt / plan.dinamike) and dinamika_plan_links.
+     *
+     * @param  array<int, list<DinamikaPlanLink>>  $prevLinksByDinamika
+     */
+    private function copyPlanFromPreviousRow(
+        DinamikaIzvodjenja $current,
+        DinamikaIzvodjenja $previous,
+        array $prevLinksByDinamika
+    ): bool {
+        $links = $prevLinksByDinamika[(int) $previous->id] ?? [];
+        $planIds = $this->planIdsOf($previous, $links);
+        if ($planIds === []) {
+            return false;
+        }
+        $tipByPlan = [];
+        foreach ($links as $link) {
+            $pid = (int) ($link->plan_id ?? 0);
+            if ($pid > 0 && ! isset($tipByPlan[$pid])) {
+                $tipByPlan[$pid] = $link->tip_angazovanja;
+            }
+        }
+        $ok = false;
+        foreach ($planIds as $planId) {
+            $tip = $tipByPlan[$planId] ?? ($previous->tip_angazovanja ?: 'rad');
+            if ($this->attachToPlan($current, $planId, $tip, $previous->odobrena_lista_ponuda_id)) {
+                $ok = true;
+            }
+        }
+        if ($this->copyPivotLinks($current, $previous)) {
+            $ok = true;
+        }
 
-        return $changed || $copiedPivot;
+        return $ok;
+    }
+
+    private function attachToPlan(
+        DinamikaIzvodjenja $current,
+        int $planId,
+        ?string $tip = null,
+        mixed $odobrenaListaId = null
+    ): bool {
+        if ($planId <= 0) {
+            return false;
+        }
+        $changed = false;
+        if (empty($current->plan_ugovaranja_id)) {
+            $current->plan_ugovaranja_id = $planId;
+            $changed = true;
+        }
+        if (Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')
+            && empty($current->odobrena_lista_ponuda_id)
+            && ! empty($odobrenaListaId)
+        ) {
+            $current->odobrena_lista_ponuda_id = $odobrenaListaId;
+            $changed = true;
+        }
+        if ($changed) {
+            $current->save();
+        }
+
+        return $this->ensurePivot($current, $planId, $tip) || $changed;
+    }
+
+    private function ensurePivot(DinamikaIzvodjenja $current, int $planId, ?string $tip = null): bool
+    {
+        if ($planId <= 0 || ! Schema::hasTable('dinamika_plan_links')) {
+            return false;
+        }
+        $tip = $tip !== null && $tip !== '' ? $tip : 'rad';
+        $exists = DinamikaPlanLink::query()
+            ->where('dinamika_id', $current->id)
+            ->where('plan_id', $planId)
+            ->where(function ($q) use ($tip) {
+                $q->where('tip_angazovanja', $tip)->orWhereNull('tip_angazovanja');
+            })
+            ->exists();
+        if ($exists) {
+            return false;
+        }
+        DinamikaPlanLink::query()->insert([
+            'project_id' => $current->project_id,
+            'dinamika_id' => $current->id,
+            'plan_id' => $planId,
+            'tip_angazovanja' => $tip,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return true;
+    }
+
+    private function hasPlanAssignment(DinamikaIzvodjenja $row): bool
+    {
+        if (! empty($row->plan_ugovaranja_id)) {
+            return true;
+        }
+
+        return Schema::hasTable('dinamika_plan_links')
+            && DinamikaPlanLink::query()->where('dinamika_id', $row->id)->exists();
+    }
+
+    private function ensureFkAndPivotBothWays(DinamikaIzvodjenja $row): void
+    {
+        if (! empty($row->plan_ugovaranja_id)) {
+            $this->ensurePivot($row, (int) $row->plan_ugovaranja_id, $row->tip_angazovanja ?: 'rad');
+
+            return;
+        }
+        if (! Schema::hasTable('dinamika_plan_links')) {
+            return;
+        }
+        $planId = (int) (DinamikaPlanLink::query()->where('dinamika_id', $row->id)->value('plan_id') ?: 0);
+        if ($planId <= 0) {
+            return;
+        }
+        $row->plan_ugovaranja_id = $planId;
+        $row->save();
+    }
+
+    /**
+     * Ako v1 stavke iste kategorije nisu bile vezane, veži na jedinstvenu stavku plana
+     * sa istom vrstom/grupom.
+     *
+     * @param  array<string, list<PlanUgovaranja>>  $plansByCategory
+     */
+    private function copyPlanFromMatchingPlanStavka(DinamikaIzvodjenja $current, array $plansByCategory): bool
+    {
+        foreach ($this->categoryKeysMostSpecificFirst($current) as $key) {
+            $hits = $plansByCategory[$key] ?? [];
+            if ($hits === []) {
+                continue;
+            }
+            $unique = [];
+            foreach ($hits as $plan) {
+                $unique[(int) $plan->id] = $plan;
+            }
+            if (count($unique) !== 1) {
+                return false;
+            }
+            $plan = array_values($unique)[0];
+
+            return $this->attachToPlan(
+                $current,
+                (int) $plan->id,
+                $current->tip_angazovanja ?: 'rad',
+                $plan->odobrena_lista_ponuda_id ?? null
+            );
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  Collection<int, PlanUgovaranja>  $plans
+     * @return array<string, list<PlanUgovaranja>>
+     */
+    private function groupPlansByCategory(Collection $plans): array
+    {
+        $out = [];
+        foreach ($plans as $plan) {
+            foreach ($this->planCategoryKeys($plan) as $key) {
+                $out[$key][] = $plan;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function planCategoryKeys(PlanUgovaranja $plan): array
+    {
+        $proxy = new DinamikaIzvodjenja([
+            'grupa_radova_id' => $plan->grupa_radova_id,
+            'vrsta_radova_id' => $plan->vrsta_radova_id,
+            'pozicija_radova_id' => $plan->pozicija_radova_id,
+            'podpozicija_radova_id' => $plan->podpozicija_radova_id ?? null,
+            'sifra' => $plan->sifra,
+            'sifra_ugovaranja' => $plan->sifra_ugovaranja,
+            'opis_radova' => $plan->opis,
+        ]);
+        $proxy->setRelation('grupaRadova', $plan->grupaRadova);
+        $proxy->setRelation('vrstaRadova', $plan->vrstaRadova);
+        $proxy->setRelation('pozicijaRadova', $plan->pozicijaRadova);
+        $proxy->setRelation('podpozicijaRadova', $plan->podpozicijaRadova);
+
+        return $this->categoryKeysMostSpecificFirst($proxy);
     }
 
     private function copyPivotLinks(DinamikaIzvodjenja $current, DinamikaIzvodjenja $previous): bool
@@ -261,66 +432,33 @@ class DinamikaPlanLinkFromPreviousVersion
     }
 
     /**
-     * Copy the plan assignment shared by previous items in the same kategorija
-     * (vrsta/grupa, šifra 1.1.0., naziv), even when WBS exists and there are many rows.
+     * Copy the plan assignment shared by previous items in the same kategorija.
      *
      * @param  array<string, list<DinamikaIzvodjenja>>  $prevByCategory
      * @param  array<int, list<DinamikaPlanLink>>  $prevLinksByDinamika
-     * @return 'linked'|'skipped'|'none'
      */
     private function copyLinksBySharedCategory(
         DinamikaIzvodjenja $current,
         array $prevByCategory,
         array $prevLinksByDinamika
-    ): string {
-        $alreadyHasPivot = Schema::hasTable('dinamika_plan_links')
-            && DinamikaPlanLink::query()->where('dinamika_id', $current->id)->exists();
-        $alreadyHasFk = ! empty($current->plan_ugovaranja_id);
-        if ($alreadyHasFk || $alreadyHasPivot) {
-            return 'skipped';
+    ): bool {
+        if (! empty($current->plan_ugovaranja_id) && $this->hasPlanAssignment($current)) {
+            return false;
         }
 
         $donors = $this->donorsForSharedCategory($current, $prevByCategory, $prevLinksByDinamika);
         if ($donors === []) {
-            return 'none';
-        }
-        $first = $donors[0];
-        $changed = false;
-
-        if (empty($current->plan_ugovaranja_id)) {
-            $fk = (int) ($first->plan_ugovaranja_id ?? 0);
-            if ($fk <= 0) {
-                $ids = $this->planIdsOf($first, $prevLinksByDinamika[(int) $first->id] ?? []);
-                $fk = (int) ($ids[0] ?? 0);
-            }
-            if ($fk > 0) {
-                $current->plan_ugovaranja_id = $fk;
-                $changed = true;
-            }
-        }
-        if (Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')
-            && empty($current->odobrena_lista_ponuda_id)
-        ) {
-            foreach ($donors as $donor) {
-                if (! empty($donor->odobrena_lista_ponuda_id)) {
-                    $current->odobrena_lista_ponuda_id = $donor->odobrena_lista_ponuda_id;
-                    $changed = true;
-                    break;
-                }
-            }
-        }
-        if ($changed) {
-            $current->save();
+            return false;
         }
 
-        $copiedPivot = false;
+        $ok = false;
         foreach ($donors as $donor) {
-            if ($this->copyPivotLinks($current, $donor)) {
-                $copiedPivot = true;
+            if ($this->copyPlanFromPreviousRow($current, $donor, $prevLinksByDinamika)) {
+                $ok = true;
             }
         }
 
-        return ($changed || $copiedPivot) ? 'linked' : 'none';
+        return $ok;
     }
 
     /**
