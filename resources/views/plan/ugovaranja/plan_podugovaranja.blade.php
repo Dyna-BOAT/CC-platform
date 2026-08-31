@@ -71,7 +71,7 @@
             <form method="POST"
                 action="{{ route('dinamika.relink-plan', $project->id) }}"
                 class="d-inline"
-                onsubmit="return confirm('Prepoznati stavke poslednje verzije dinamike u prethodnoj i preneti veze sa planom? Ista kategorija radova (šifra 1.1.0. ili naziv npr. Geodetski radovi) je dovoljna, i kad stavka ima WBS i kad u kategoriji ima više stavki na istom planu.');">
+                onsubmit="return confirm('Prepoznati stavke poslednje verzije dinamike u prethodnoj i preneti veze sa planom? Veza ide samo na poslednji nivo kategorije (vrsta, npr. Geodetski radovi), ne na sve nadređene kategorije.');">
                 @csrf
                 <button type="submit" class="btn btn-outline-warning btn-sm" title="Posle importa nove verzije dinamike, veze sa plana ostaju na staroj verziji dok se ne prenesu.">
                     Poveži dinamiku v{{ $latestDinamikaVerzija }} sa planom

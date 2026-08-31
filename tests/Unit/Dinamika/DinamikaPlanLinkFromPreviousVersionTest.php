@@ -37,4 +37,11 @@ class DinamikaPlanLinkFromPreviousVersionTest extends TestCase
         $this->assertSame(['1.0.0'], DinamikaPlanLinkFromPreviousVersion::codePrefixes('1.0.0.'));
         $this->assertSame([], DinamikaPlanLinkFromPreviousVersion::codePrefixes('  '));
     }
+
+    public function test_leaf_kind_is_vrsta_when_present_else_grupa(): void
+    {
+        $this->assertSame('vrsta', DinamikaPlanLinkFromPreviousVersion::leafKind(10, 20));
+        $this->assertSame('grupa', DinamikaPlanLinkFromPreviousVersion::leafKind(10, null));
+        $this->assertSame('', DinamikaPlanLinkFromPreviousVersion::leafKind(null, null));
+    }
 }

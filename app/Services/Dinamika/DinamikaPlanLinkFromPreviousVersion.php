@@ -44,12 +44,12 @@ class DinamikaPlanLinkFromPreviousVersion
             $indexes = $this->buildUniqueIndexes($prev);
             $prevByCategory = $this->groupByCategory($prev);
             $prevLinksByDinamika = $this->linksByDinamikaId($prev);
-            $plansByCategory = $this->groupPlansByCategory(
-                PlanUgovaranja::query()
-                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
-                    ->where('project_id', $projectId)
-                    ->get()
-            );
+            $planStavke = PlanUgovaranja::query()
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+                ->where('project_id', $projectId)
+                ->get();
+            $planById = $planStavke->keyBy('id');
+            $plansByCategory = $this->groupPlansByCategory($planStavke);
             $usedPrevIds = [];
 
             $matched = 0;
@@ -58,6 +58,9 @@ class DinamikaPlanLinkFromPreviousVersion
             $unmatched = 0;
 
             foreach ($curr as $row) {
+                if ($this->hasPlanAssignment($row) && ! $this->assignmentMatchesLeaf($row, $planById)) {
+                    $this->clearPlanAssignment($row);
+                }
                 $hadPlan = $this->hasPlanAssignment($row);
 
                 $prevRow = $this->findPrevious($row, $byId, $indexes, $usedPrevIds);
@@ -65,6 +68,9 @@ class DinamikaPlanLinkFromPreviousVersion
                     $usedPrevIds[(int) $prevRow->id] = true;
                     $this->copyIdentityFromPrevious($row, $prevRow);
                     $this->copyPlanFromPreviousRow($row, $prevRow, $prevLinksByDinamika);
+                    if ($this->hasPlanAssignment($row) && ! $this->assignmentMatchesLeaf($row, $planById)) {
+                        $this->clearPlanAssignment($row);
+                    }
                 }
 
                 if (! $this->hasPlanAssignment($row)) {
@@ -102,10 +108,22 @@ class DinamikaPlanLinkFromPreviousVersion
             'sifra' => $this->uniqueBy($prev, fn ($r) => $this->sifraKey($r)),
             'wbs' => $this->uniqueBy($prev, fn ($r) => $this->wbsKey($r)),
             'sifra_ug' => $this->uniqueBy($prev, fn ($r) => $this->sifraUgovaranjaKey($r)),
-            'kategorije' => $this->uniqueBy($prev, fn ($r) => $this->categoryKey($r)),
+            'kategorije' => $this->uniqueBy($prev, fn ($r) => $this->leafIdKey($r)),
             'opis_grupa' => $this->uniqueBy($prev, fn ($r) => $this->opisGrupaKey($r)),
             'opis' => $this->uniqueBy($prev, fn ($r) => $this->opisKey($r)),
         ];
+    }
+
+    public static function leafKind(?int $grupaId, ?int $vrstaId): string
+    {
+        if ((int) ($vrstaId ?? 0) > 0) {
+            return 'vrsta';
+        }
+        if ((int) ($grupaId ?? 0) > 0) {
+            return 'grupa';
+        }
+
+        return '';
     }
 
     public static function normCode(?string $value): string
@@ -160,7 +178,7 @@ class DinamikaPlanLinkFromPreviousVersion
                 'sifra' => $this->sifraKey($row),
                 'wbs' => $this->wbsKey($row),
                 'sifra_ug' => $this->sifraUgovaranjaKey($row),
-                'kategorije' => $this->categoryKey($row),
+                'kategorije' => $this->leafIdKey($row),
                 'opis_grupa' => $this->opisGrupaKey($row),
                 'opis' => $this->opisKey($row),
                 default => $this->mspKey($row),
@@ -288,6 +306,39 @@ class DinamikaPlanLinkFromPreviousVersion
         return true;
     }
 
+    /**
+     * @param  Collection<int, PlanUgovaranja>  $planById
+     */
+    private function assignmentMatchesLeaf(DinamikaIzvodjenja $row, Collection $planById): bool
+    {
+        $itemLeaf = $this->leafIdKey($row);
+        if ($itemLeaf === '') {
+            return true;
+        }
+        $planId = (int) ($row->plan_ugovaranja_id ?? 0);
+        if ($planId <= 0 && Schema::hasTable('dinamika_plan_links')) {
+            $planId = (int) (DinamikaPlanLink::query()->where('dinamika_id', $row->id)->value('plan_id') ?: 0);
+        }
+        if ($planId <= 0) {
+            return false;
+        }
+        $plan = $planById->get($planId);
+        if (! $plan) {
+            return true;
+        }
+
+        return $itemLeaf === $this->leafIdKey($this->planAsDinamikaProxy($plan));
+    }
+
+    private function clearPlanAssignment(DinamikaIzvodjenja $row): void
+    {
+        $row->plan_ugovaranja_id = null;
+        $row->save();
+        if (Schema::hasTable('dinamika_plan_links')) {
+            DinamikaPlanLink::query()->where('dinamika_id', $row->id)->delete();
+        }
+    }
+
     private function hasPlanAssignment(DinamikaIzvodjenja $row): bool
     {
         if (! empty($row->plan_ugovaranja_id)) {
@@ -334,7 +385,7 @@ class DinamikaPlanLinkFromPreviousVersion
                 $unique[(int) $plan->id] = $plan;
             }
             if (count($unique) !== 1) {
-                return false;
+                continue;
             }
             $plan = array_values($unique)[0];
 
@@ -370,6 +421,11 @@ class DinamikaPlanLinkFromPreviousVersion
      */
     private function planCategoryKeys(PlanUgovaranja $plan): array
     {
+        return $this->categoryKeysMostSpecificFirst($this->planAsDinamikaProxy($plan));
+    }
+
+    private function planAsDinamikaProxy(PlanUgovaranja $plan): DinamikaIzvodjenja
+    {
         $proxy = new DinamikaIzvodjenja([
             'grupa_radova_id' => $plan->grupa_radova_id,
             'vrsta_radova_id' => $plan->vrsta_radova_id,
@@ -384,7 +440,7 @@ class DinamikaPlanLinkFromPreviousVersion
         $proxy->setRelation('pozicijaRadova', $plan->pozicijaRadova);
         $proxy->setRelation('podpozicijaRadova', $plan->podpozicijaRadova);
 
-        return $this->categoryKeysMostSpecificFirst($proxy);
+        return $proxy;
     }
 
     private function copyPivotLinks(DinamikaIzvodjenja $current, DinamikaIzvodjenja $previous): bool
@@ -501,73 +557,71 @@ class DinamikaPlanLinkFromPreviousVersion
     }
 
     /**
-     * Keys from pozicija/vrsta/grupa IDs, šifra (1.1.0) and naziv (Geodetski radovi).
+     * Samo poslednji nivo kategorije za plan: vrsta ako postoji, inače grupa.
+     * Ne ulazi u pozicije i ne penje se na nadređenu grupu.
      *
      * @return list<string>
      */
     public function categoryKeysMostSpecificFirst(DinamikaIzvodjenja $r): array
     {
-        $keys = [];
-        $push = static function (string $key) use (&$keys): void {
-            if ($key === '' || str_ends_with($key, ':')) {
-                return;
-            }
-            if (! in_array($key, $keys, true)) {
-                $keys[] = $key;
-            }
-        };
-
-        $pp = (int) ($r->podpozicija_radova_id ?? 0);
-        $p = (int) ($r->pozicija_radova_id ?? 0);
-        $v = (int) ($r->vrsta_radova_id ?? 0);
-        $g = (int) ($r->grupa_radova_id ?? 0);
-        if ($pp > 0) {
-            $push('id:pp:'.$pp);
+        $leaf = $this->leafCategory($r);
+        if ($leaf === null) {
+            return [];
         }
-        if ($p > 0) {
-            $push('id:p:'.$p);
+        $keys = ['leaf:'.$leaf['kind'].':'.$leaf['id']];
+        if ($leaf['code'] !== '') {
+            $keys[] = 'leafcode:'.$leaf['kind'].':'.$leaf['code'];
         }
-        if ($v > 0) {
-            $push('id:v:'.$v);
-        }
-
-        $poz = $r->pozicijaRadova;
-        if ($poz) {
-            $push('code:'.self::normCode($poz->sifra ?? null));
-            $push('name:'.self::normText($poz->naziv ?? null));
-        }
-        $vrsta = $r->vrstaRadova;
-        if ($vrsta) {
-            $push('code:'.self::normCode($vrsta->sifra ?? null));
-            $push('name:'.self::normText($vrsta->naziv ?? null));
-        }
-
-        foreach ([$r->sifra ?? null, $r->wbs_kod ?? null, $r->sifra_ugovaranja ?? null] as $rawCode) {
-            foreach (self::codePrefixes($rawCode) as $prefix) {
-                $push('code:'.$prefix);
-            }
-        }
-
-        if ($g > 0) {
-            $push('id:g:'.$g);
-        }
-        $grupa = $r->grupaRadova;
-        if ($grupa) {
-            $push('code:'.self::normCode($grupa->sifra ?? null));
-            $push('name:'.self::normText($grupa->naziv ?? null));
-        }
-
-        $opis = self::normText($r->opis_radova ?? null);
-        if ($opis !== '') {
-            $push('name:'.$opis);
+        if ($leaf['name'] !== '') {
+            $keys[] = 'leafname:'.$leaf['kind'].':'.$leaf['name'];
         }
 
         return $keys;
     }
 
+    private function leafIdKey(DinamikaIzvodjenja $r): string
+    {
+        $leaf = $this->leafCategory($r);
+
+        return $leaf ? 'leaf:'.$leaf['kind'].':'.$leaf['id'] : '';
+    }
+
+    /**
+     * Poslednji nivo šifarnika za ugovaranje: vrsta (npr. Geodetski radovi),
+     * ili grupa ako vrsta nije popunjena (npr. 1.0.0. Pripremni radovi).
+     *
+     * @return array{kind:string,id:int,code:string,name:string}|null
+     */
+    private function leafCategory(DinamikaIzvodjenja $r): ?array
+    {
+        $v = (int) ($r->vrsta_radova_id ?? 0);
+        if ($v > 0) {
+            $rel = $r->vrstaRadova;
+
+            return [
+                'kind' => 'vrsta',
+                'id' => $v,
+                'code' => self::normCode($rel?->sifra ?? null),
+                'name' => self::normText($rel?->naziv ?? null),
+            ];
+        }
+        $g = (int) ($r->grupa_radova_id ?? 0);
+        if ($g > 0) {
+            $rel = $r->grupaRadova;
+
+            return [
+                'kind' => 'grupa',
+                'id' => $g,
+                'code' => self::normCode($rel?->sifra ?? null),
+                'name' => self::normText($rel?->naziv ?? null),
+            ];
+        }
+
+        return null;
+    }
+
     /**
      * "1.1.0.15" → ["1.1.0.15", "1.1.0"]; "1.1.0" → ["1.1.0"].
-     * Parents shorter than 3 segments (e.g. "1.1" / "1") are skipped — too broad.
      *
      * @return list<string>
      */

@@ -218,7 +218,7 @@
                     <form method="POST"
                         action="{{ route('dinamika.relink-plan', $project->id) }}"
                         class="d-inline"
-                        onsubmit="return confirm('Prepoznati stavke verzije {{ $verzija }} u verziji {{ $latestVersion - 1 }} i preneti veze sa planom? Poklapanje: šifra, WBS, ili ista kategorija radova (npr. 1.1.0. Geodetski radovi). Veza se prenosi i kad u kategoriji ima više stavki, ako su na prethodnoj verziji sve na istom planu.');">
+                        onsubmit="return confirm('Prepoznati stavke verzije {{ $verzija }} u verziji {{ $latestVersion - 1 }} i preneti veze sa planom? Veza ide samo na poslednji nivo kategorije (vrsta, npr. Geodetski radovi) — ne na celu grupu i ne na svaku poziciju.');">
                         @csrf
                         <input type="hidden" name="verzija" value="{{ $verzija }}">
                         <button type="submit" class="btn btn-sm btn-outline-warning" title="Prenosi dodelu na plan sa prethodne verzije na poslednju (npr. posle Excel importa).">
