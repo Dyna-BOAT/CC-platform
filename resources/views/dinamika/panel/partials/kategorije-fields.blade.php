@@ -39,7 +39,7 @@
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small mb-1" for="{{ $stavka_id }}nova_kat_sifra">Šifra</label>
-                    <input type="text" class="form-control form-control-sm" id="{{ $stavka_id }}nova_kat_sifra" placeholder="npr. 3.1.2">
+                    <input type="text" class="form-control form-control-sm" id="{{ $stavka_id }}nova_kat_sifra" placeholder="prva slobodna šifra">
                 </div>
                 <div class="col-12 col-md-4">
                     <label class="form-label small mb-1" for="{{ $stavka_id }}nova_kat_naziv">Naziv</label>
@@ -53,6 +53,7 @@
             </div>
             <div class="small text-muted mt-1 dinamika-nova-kategorija-hint" id="{{ $stavka_id }}nova_kat_hint">
                 Roditelj se uzima iz trenutno izabranih padajućih lista (grupa → vrsta → pozicija).
+                Šifra se predlaže kao prva slobodna na tom nivou.
             </div>
             <div class="small text-danger mt-1 d-none dinamika-nova-kategorija-error" id="{{ $stavka_id }}nova_kat_error"></div>
         </div>

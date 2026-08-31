@@ -1691,6 +1691,7 @@
         }
 
         const kategorijaStoreUrl = @json(route('ajax.kategorije.store'));
+        const nextSifraUrl = @json(route('kategorije.next_sifra'));
         const kategorijaCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
         function canCreateKategorijaForPrefix(prefix) {
@@ -1702,10 +1703,10 @@
             const hint = document.getElementById(prefix + 'nova_kat_hint');
             if (!hint) return;
             const texts = {
-                grupa: 'Šifra je obavezna. Nova grupa se dodaje u šifarnik.',
-                vrsta: 'Roditelj: izaberite grupu u padajućoj listi ispod.',
-                pozicija: 'Roditelj: izaberite grupu i vrstu u padajućim listama ispod.',
-                podpozicija: 'Roditelj: izaberite poziciju u padajućoj listi ispod.'
+                grupa: 'Šifra se predlaže kao prva slobodna u šifarniku. Možete je izmeniti.',
+                vrsta: 'Roditelj: izaberite grupu. Šifra je prva slobodna u toj grupi.',
+                pozicija: 'Roditelj: izaberite grupu i vrstu. Šifra je prva slobodna u toj vrsti.',
+                podpozicija: 'Roditelj: izaberite poziciju. Šifra je prva slobodna u toj poziciji.'
             };
             hint.textContent = texts[nivo] || texts.pozicija;
         }
@@ -1715,6 +1716,59 @@
             if (document.getElementById(prefix + 'vrsta_radova_id')?.value) return 'pozicija';
             if (document.getElementById(prefix + 'grupa_radova_id')?.value) return 'vrsta';
             return 'grupa';
+        }
+
+        function prefillNovaKategorijaSifra(prefix) {
+            const sifraEl = document.getElementById(prefix + 'nova_kat_sifra');
+            if (!sifraEl) return;
+            if (sifraEl.dataset.userEdited === '1') return;
+
+            const nivo = document.getElementById(prefix + 'nova_kat_nivo')?.value || 'pozicija';
+            const grupaId = document.getElementById(prefix + 'grupa_radova_id')?.value || '';
+            const vrstaId = document.getElementById(prefix + 'vrsta_radova_id')?.value || '';
+            const pozId = document.getElementById(prefix + 'pozicija_radova_id')?.value || '';
+
+            const params = new URLSearchParams({ level: nivo });
+            if (nivo === 'vrsta') {
+                if (!grupaId) {
+                    sifraEl.value = '';
+                    sifraEl.placeholder = 'prvo izaberite grupu';
+                    return;
+                }
+                params.set('grupa_id', grupaId);
+            } else if (nivo === 'pozicija') {
+                if (!vrstaId) {
+                    sifraEl.value = '';
+                    sifraEl.placeholder = 'prvo izaberite vrstu';
+                    return;
+                }
+                params.set('vrsta_id', vrstaId);
+            } else if (nivo === 'podpozicija') {
+                if (!pozId) {
+                    sifraEl.value = '';
+                    sifraEl.placeholder = 'prvo izaberite poziciju';
+                    return;
+                }
+                params.set('pozicija_id', pozId);
+            }
+
+            sifraEl.placeholder = 'učitavam šifru…';
+            fetch(nextSifraUrl + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            })
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(data) {
+                    if (sifraEl.dataset.userEdited === '1') return;
+                    if (data && data.sifra) {
+                        sifraEl.value = data.sifra;
+                        sifraEl.placeholder = 'npr. 3.1.2';
+                    } else {
+                        sifraEl.placeholder = 'npr. 3.1.2';
+                    }
+                })
+                .catch(function() {
+                    sifraEl.placeholder = 'npr. 3.1.2';
+                });
         }
 
         function openNovaKategorijaPanel(prefix, prefillNaziv) {
@@ -1730,6 +1784,9 @@
             if (nazivEl && prefillNaziv && !String(nazivEl.value || '').trim()) {
                 nazivEl.value = prefillNaziv;
             }
+            const sifraEl = document.getElementById(prefix + 'nova_kat_sifra');
+            if (sifraEl) delete sifraEl.dataset.userEdited;
+            prefillNovaKategorijaSifra(prefix);
             if (nazivEl) nazivEl.focus();
         }
 
@@ -1782,10 +1839,6 @@
             showNovaKategorijaError(prefix, '');
             if (!naziv) {
                 showNovaKategorijaError(prefix, 'Unesite naziv nove kategorije.');
-                return;
-            }
-            if (nivo === 'grupa' && !sifra) {
-                showNovaKategorijaError(prefix, 'Za novu grupu unesite šifru.');
                 return;
             }
             if (nivo === 'vrsta' && !grupaId) {
@@ -1951,10 +2004,38 @@
                     saveNovaKategorija(save.dataset.prefix || '');
                 }
             });
+            document.addEventListener('input', function(e) {
+                if (e.target && e.target.id && e.target.id.endsWith('nova_kat_sifra')) {
+                    e.target.dataset.userEdited = '1';
+                }
+            });
             document.addEventListener('change', function(e) {
-                if (!e.target || !e.target.id || !e.target.id.endsWith('nova_kat_nivo')) return;
-                e.target.dataset.userPicked = '1';
-                updateNovaKategorijaHint(e.target.id.replace(/nova_kat_nivo$/, ''));
+                const t = e.target;
+                if (!t) return;
+                if (t.id && t.id.endsWith('nova_kat_nivo')) {
+                    t.dataset.userPicked = '1';
+                    const prefix = t.id.replace(/nova_kat_nivo$/, '');
+                    const sifraEl = document.getElementById(prefix + 'nova_kat_sifra');
+                    if (sifraEl) delete sifraEl.dataset.userEdited;
+                    updateNovaKategorijaHint(prefix);
+                    prefillNovaKategorijaSifra(prefix);
+                    return;
+                }
+                const prefix = t.getAttribute('data-din-prefix');
+                if (!prefix) return;
+                if (!t.classList.contains('din-cat-grupa') && !t.classList.contains('din-cat-vrsta') && !t.classList.contains('din-cat-pozicija')) {
+                    return;
+                }
+                const panel = document.getElementById(prefix + 'nova_kategorija_panel');
+                if (!panel || panel.classList.contains('d-none')) return;
+                const nivoEl = document.getElementById(prefix + 'nova_kat_nivo');
+                if (nivoEl && !nivoEl.dataset.userPicked) {
+                    nivoEl.value = suggestedNivo(prefix);
+                }
+                const sifraEl = document.getElementById(prefix + 'nova_kat_sifra');
+                if (sifraEl) delete sifraEl.dataset.userEdited;
+                updateNovaKategorijaHint(prefix);
+                prefillNovaKategorijaSifra(prefix);
             });
         }
 

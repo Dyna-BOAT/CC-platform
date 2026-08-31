@@ -30,10 +30,11 @@ class KategorijaQuickCreateService
         $vrstaId = isset($data['vrsta_radova_id']) ? (int) $data['vrsta_radova_id'] : 0;
         $pozId = isset($data['pozicija_radova_id']) ? (int) $data['pozicija_radova_id'] : 0;
         $podId = 0;
+        $nextSifra = app(KategorijaNextSifraService::class);
 
         if ($nivo === 'grupa') {
             if ($sifra === '') {
-                throw new \InvalidArgumentException('Za novu grupu je potrebna šifra.');
+                $sifra = $nextSifra->next('grupa');
             }
             if (GrupaRadova::where('sifra', $sifra)->exists()) {
                 throw new \InvalidArgumentException('Šifra grupe već postoji: '.$sifra);
@@ -45,7 +46,7 @@ class KategorijaQuickCreateService
                 throw new \InvalidArgumentException('Izaberite grupu radova pre dodavanja vrste.');
             }
             if ($sifra === '') {
-                $sifra = $this->nextChildSifra(VrstaRadova::class, 'grupa_radova_id', $grupaId);
+                $sifra = $nextSifra->next('vrsta', $grupaId);
             }
             $v = VrstaRadova::create([
                 'grupa_radova_id' => $grupaId,
@@ -61,14 +62,14 @@ class KategorijaQuickCreateService
                 $v = VrstaRadova::create([
                     'grupa_radova_id' => $grupaId,
                     'naziv' => mb_substr($naziv, 0, 80),
-                    'sifra' => $sifra !== '' ? $sifra : $this->nextChildSifra(VrstaRadova::class, 'grupa_radova_id', $grupaId),
+                    'sifra' => $sifra !== '' ? $sifra : $nextSifra->next('vrsta', $grupaId),
                 ]);
                 $vrstaId = (int) $v->id;
             }
             $p = PozicijaRadova::create([
                 'vrsta_radova_id' => $vrstaId,
                 'naziv' => $naziv,
-                'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 10) : $this->nextChildSifra(PozicijaRadova::class, 'vrsta_radova_id', $vrstaId, 10),
+                'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 32) : $nextSifra->next('pozicija', null, $vrstaId),
                 'jedinica_mere' => $data['jedinica_mere'] ?? null,
             ]);
             $sifra = (string) $p->sifra;
@@ -84,7 +85,7 @@ class KategorijaQuickCreateService
             $pp = PodpozicijaRadova::create([
                 'pozicija_radova_id' => $pozId,
                 'naziv' => $naziv,
-                'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 10) : $this->nextChildSifra(PodpozicijaRadova::class, 'pozicija_radova_id', $pozId, 10),
+                'sifra' => $sifra !== '' ? mb_substr($sifra, 0, 32) : $nextSifra->next('podpozicija', null, null, $pozId),
             ]);
             $sifra = (string) $pp->sifra;
             $podId = (int) $pp->id;
@@ -115,10 +116,4 @@ class KategorijaQuickCreateService
         return ($sifra !== '' ? $sifra.' - ' : '').$naziv;
     }
 
-    private function nextChildSifra(string $model, string $parentCol, int $parentId, int $maxLen = 64): string
-    {
-        $count = $model::query()->where($parentCol, $parentId)->count() + 1;
-
-        return mb_substr((string) $count, 0, $maxLen);
-    }
 }

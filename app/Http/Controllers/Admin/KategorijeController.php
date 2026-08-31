@@ -9,6 +9,7 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use Illuminate\Http\Request;
 use App\Exports\KategorijeRadovaExport;
+use App\Services\Kategorije\KategorijaNextSifraService;
 use Maatwebsite\Excel\Facades\Excel;
 
 class KategorijeController extends Controller
@@ -168,84 +169,28 @@ class KategorijeController extends Controller
      * Return next available `sifra` for a given category level.
      * Query params: level=grupa|vrsta|pozicija|podpozicija and parent id(s): grupa_id, vrsta_id, pozicija_id
      */
-    public function nextSifra(Request $request)
+    public function nextSifra(Request $request, KategorijaNextSifraService $nextSifra)
     {
-        $level = $request->query('level');
+        $level = (string) $request->query('level');
 
-        if (!in_array($level, ['grupa', 'vrsta', 'pozicija', 'podpozicija'])) {
+        if (! in_array($level, ['grupa', 'vrsta', 'pozicija', 'podpozicija'], true)) {
             return response()->json(['error' => 'Invalid level'], 400);
         }
 
-        if ($level === 'grupa') {
-            $sifre = GrupaRadova::pluck('sifra')->filter()->values()->all();
-            $max = 0;
-            foreach ($sifre as $s) {
-                if (preg_match('/^(\d+)/', $s, $m)) {
-                    $max = max($max, intval($m[1]));
-                }
-            }
-            // return group as three-segment code to match other categories, e.g. "5.0.0."
-            return response()->json(['sifra' => ($max + 1) . '.0.0.']);
+        try {
+            $sifra = $nextSifra->next(
+                $level,
+                $request->query('grupa_id') ? (int) $request->query('grupa_id') : null,
+                $request->query('vrsta_id') ? (int) $request->query('vrsta_id') : null,
+                $request->query('pozicija_id') ? (int) $request->query('pozicija_id') : null,
+            );
+        } catch (\InvalidArgumentException $e) {
+            $msg = $e->getMessage();
+            $status = str_contains($msg, 'required') ? 400 : 404;
+
+            return response()->json(['error' => $msg], $status);
         }
 
-        if ($level === 'vrsta') {
-            $grupaId = $request->query('grupa_id');
-            if (!$grupaId) return response()->json(['error' => 'grupa_id required'], 400);
-            $grupa = GrupaRadova::find($grupaId);
-            if (!$grupa) return response()->json(['error' => 'grupa not found'], 404);
-            $g = 0; if (preg_match('/^(\d+)/', $grupa->sifra, $m)) $g = intval($m[1]);
-
-            $sifre = VrstaRadova::where('grupa_radova_id', $grupaId)->pluck('sifra')->filter()->values()->all();
-            $max = 0;
-            foreach ($sifre as $s) {
-                if (preg_match('/^(?:\d+)\.(\d+)/', $s, $m)) {
-                    $max = max($max, intval($m[1]));
-                }
-            }
-            $next = $max + 1;
-            return response()->json(['sifra' => "{$g}.{$next}.0."]);
-        }
-
-        if ($level === 'pozicija') {
-            $vrstaId = $request->query('vrsta_id');
-            if (!$vrstaId) return response()->json(['error' => 'vrsta_id required'], 400);
-            $vrsta = VrstaRadova::find($vrstaId);
-            if (!$vrsta) return response()->json(['error' => 'vrsta not found'], 404);
-            $g = 0; $v = 0;
-            if (preg_match('/^(\d+)\.(\d+)/', $vrsta->sifra, $m)) { $g = intval($m[1]); $v = intval($m[2]); }
-
-            $sifre = PozicijaRadova::where('vrsta_radova_id', $vrstaId)->pluck('sifra')->filter()->values()->all();
-            $max = 0;
-            foreach ($sifre as $s) {
-                if (preg_match('/^(?:\d+)\.(?:\d+)\.(\d+)/', $s, $m)) {
-                    $max = max($max, intval($m[1]));
-                }
-            }
-            $next = $max + 1;
-            return response()->json(['sifra' => "{$g}.{$v}.{$next}."]);
-        }
-
-        // podpozicija
-        $pozicijaId = $request->query('pozicija_id');
-        if (!$pozicijaId) return response()->json(['error' => 'pozicija_id required'], 400);
-        $poz = PozicijaRadova::find($pozicijaId);
-        if (!$poz) return response()->json(['error' => 'pozicija not found'], 404);
-
-        // derive base segments
-        $parts = preg_split('/\./', trim($poz->sifra, '.'));
-        $g = isset($parts[0]) ? intval($parts[0]) : 0;
-        $v = isset($parts[1]) ? intval($parts[1]) : 0;
-        $p = isset($parts[2]) ? intval($parts[2]) : 0;
-
-        $sifre = PodpozicijaRadova::where('pozicija_radova_id', $pozicijaId)->pluck('sifra')->filter()->values()->all();
-        $max = 0;
-        foreach ($sifre as $s) {
-            $pParts = preg_split('/\./', trim($s, '.'));
-            if (isset($pParts[3]) && is_numeric($pParts[3])) {
-                $max = max($max, intval($pParts[3]));
-            }
-        }
-        $next = $max + 1;
-        return response()->json(['sifra' => "{$g}.{$v}.{$p}.{$next}"]);
+        return response()->json(['sifra' => $sifra]);
     }
 }
