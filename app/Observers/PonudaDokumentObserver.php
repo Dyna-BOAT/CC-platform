@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\PonudaDokument;
 use App\Notifications\NovaPonudaZaSaglasnostNotification;
+use App\Support\IncomingPonudaDokumentNotify;
 use App\Support\NotificationSubscriptions;
 use App\Support\PonudaOdobravanjeAccess;
 use Illuminate\Support\Facades\Log;
@@ -13,7 +14,7 @@ class PonudaDokumentObserver
 {
     public function created(PonudaDokument $document): void
     {
-        if (! $document->tender_id) {
+        if (! IncomingPonudaDokumentNotify::shouldNotify($document)) {
             return;
         }
 
