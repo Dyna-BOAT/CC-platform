@@ -33,7 +33,7 @@
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
             <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg @error('email_subject') is-invalid @enderror"
-                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : '') }}"
+                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Structura Concept - Upit za ponudu') }}"
                    placeholder="Structura Concept - Upit za ponudu"
                    autocomplete="off"
                    maxlength="500"
