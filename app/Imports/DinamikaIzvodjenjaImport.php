@@ -8,15 +8,17 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Support\DinamikaImportRow;
 use App\Support\LocalizedNumber;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
+use Maatwebsite\Excel\Concerns\WithCalculatedFormulas;
 use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
-class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsvSettings
+class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsvSettings, WithCalculatedFormulas
 {
     protected $extra;
     private int $rows = 0;
@@ -24,6 +26,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
     private int $skipped = 0;
     private array $skipReasons = [];
     private ?array $firstRowKeys = null;
+    private ?array $firstRowSample = null;
     private int $mspSeq = 0;
     private array $usedMspIds = [];
 
@@ -48,26 +51,26 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'skipped' => $this->skipped,
             'skip_reasons' => $this->skipReasons,
             'first_row_keys' => $this->firstRowKeys,
+            'first_row_sample' => $this->firstRowSample,
         ];
     }
 
     public function model(array $row)
     {
         $this->rows++;
+        $row = DinamikaImportRow::normalize($row);
         if ($this->firstRowKeys === null) {
             $this->firstRowKeys = array_slice(array_keys($row), 0, 30);
         }
         $getCell = function (array $row, array $keys) {
-            foreach ($keys as $k) {
-                if (isset($row[$k]) && trim((string)$row[$k]) !== '') return $row[$k];
-                // also try lowercase/trimmed keys if headers slightly differ
-                $lk = strtolower(trim($k));
-                foreach ($row as $rk => $rv) {
-                    if (strtolower(trim($rk)) === $lk && trim((string)$rv) !== '') return $rv;
-                }
-            }
-            return null;
+            return DinamikaImportRow::get($row, $keys);
         };
+
+        if (DinamikaImportRow::isBlank($row)) {
+            $this->skipped++;
+            $this->skipReasons['empty_row'] = ($this->skipReasons['empty_row'] ?? 0) + 1;
+            return null;
+        }
         $sifraVariants = function ($code) {
             if ($code === null) return [];
             $c = is_string($code) ? $code : (string) $code;
@@ -125,8 +128,36 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
 
         $rawSifraU = $getCell($row, ['sifra_ugovaranja', 'šifra_ugovaranja', 'sifra ugovaranja', 'šifra ugovaranja']);
         $rawSifra = $getCell($row, ['sifra', 'šifra', 'sifra ', 'šifra ']);
+        $wbsKod = $getCell($row, ['wbs_kod', 'wbs kod', 'wbs', 'wbs code']);
+        if (is_string($wbsKod)) {
+            $wbsKod = trim($wbsKod);
+            if ($wbsKod === '') {
+                $wbsKod = null;
+            }
+        } elseif ($wbsKod !== null) {
+            $wbsKod = trim((string) $wbsKod);
+            if ($wbsKod === '') {
+                $wbsKod = null;
+            }
+        }
+
+        // MS Project files often fill WBS but leave Collision "sifra" empty.
+        if (($rawSifra === null || trim((string) $rawSifra) === '') && $wbsKod !== null) {
+            $rawSifra = $wbsKod;
+        }
+
         $sifra_ugovaranja_present = $rawSifraU !== null && trim((string)$rawSifraU) !== '';
         $sifra_present = $rawSifra !== null && trim((string)$rawSifra) !== '';
+
+        if ($this->firstRowSample === null) {
+            $opisSample = $getCell($row, ['opis_aktivnosti', 'opis aktivnosti', 'task name', 'task_name', 'naziv']);
+            $this->firstRowSample = [
+                'sifra' => $rawSifra,
+                'sifra_ugovaranja' => $rawSifraU,
+                'wbs_kod' => $wbsKod,
+                'opis_aktivnosti' => is_string($opisSample) ? mb_substr($opisSample, 0, 80) : $opisSample,
+            ];
+        }
 
         // Normalize "sifra" consistently (Excel often contains trailing dots/spaces)
         $sifraNormalized = $rawSifra ?? null;
@@ -160,19 +191,6 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             // collapse multiple internal whitespace
             $sifra_ugovaranja = preg_replace('/\s+/', ' ', $sifra_ugovaranja);
             if ($sifra_ugovaranja === '') $sifra_ugovaranja = null;
-        }
-
-        $wbsKod = $getCell($row, ['wbs_kod', 'wbs kod', 'wbs', 'wbs code']);
-        if (is_string($wbsKod)) {
-            $wbsKod = trim($wbsKod);
-            if ($wbsKod === '') {
-                $wbsKod = null;
-            }
-        } elseif ($wbsKod !== null) {
-            $wbsKod = trim((string) $wbsKod);
-            if ($wbsKod === '') {
-                $wbsKod = null;
-            }
         }
 
         // We'll create/update PlanUgovaranja later after we compute categories/dates/price

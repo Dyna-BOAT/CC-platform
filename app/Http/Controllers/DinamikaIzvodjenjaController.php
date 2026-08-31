@@ -196,6 +196,20 @@ class DinamikaIzvodjenjaController extends Controller
             if (!empty($stats['first_row_keys']) && is_array($stats['first_row_keys'])) {
                 $msg .= ' headers: ' . implode(' | ', array_slice($stats['first_row_keys'], 0, 12)) . (count($stats['first_row_keys']) > 12 ? ' | ...' : '') . '.';
             }
+            if (!empty($stats['first_row_sample']) && is_array($stats['first_row_sample'])) {
+                $sampleBits = [];
+                foreach (['sifra', 'sifra_ugovaranja', 'wbs_kod', 'opis_aktivnosti'] as $sk) {
+                    if (!array_key_exists($sk, $stats['first_row_sample'])) {
+                        continue;
+                    }
+                    $sv = $stats['first_row_sample'][$sk];
+                    $sv = $sv === null || $sv === '' ? '(prazno)' : (is_scalar($sv) ? (string) $sv : json_encode($sv));
+                    $sampleBits[] = $sk.'='.$sv;
+                }
+                if ($sampleBits !== []) {
+                    $msg .= ' prvi red: ' . implode(', ', $sampleBits) . '.';
+                }
+            }
             return redirect()->back()->with('warning', $msg);
         }
 
