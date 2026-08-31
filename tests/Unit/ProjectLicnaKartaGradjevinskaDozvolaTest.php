@@ -8,12 +8,14 @@ use Tests\TestCase;
 
 class ProjectLicnaKartaGradjevinskaDozvolaTest extends TestCase
 {
-    public function test_folder_paths_include_opsta_dokumentacija_and_administracija(): void
+    public function test_folder_paths_use_administracija_dozvole(): void
     {
         $paths = ProjectLicnaKartaGradjevinskaDozvola::folderPaths();
 
-        $this->assertContains('800 Opšta dokumentacija/Građevinska dozvola', $paths);
-        $this->assertContains('000 Administracija/060 Dozvole/Građevinska dozvola', $paths);
+        $this->assertSame([
+            '1.0 Administracija/1.06 Dozvole/1.06.1 Građevinska dozvola',
+            '1.0 Administracija/1.06 Dozvole',
+        ], $paths);
     }
 
     public function test_resolve_is_empty_when_project_has_no_drive_token(): void

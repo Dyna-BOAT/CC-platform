@@ -20,8 +20,8 @@ class ProjectLicnaKartaGradjevinskaDozvola
     public static function folderPaths(): array
     {
         return [
-            '800 Opšta dokumentacija/Građevinska dozvola',
-            '000 Administracija/060 Dozvole/Građevinska dozvola',
+            '1.0 Administracija/1.06 Dozvole/1.06.1 Građevinska dozvola',
+            '1.0 Administracija/1.06 Dozvole',
         ];
     }
 
