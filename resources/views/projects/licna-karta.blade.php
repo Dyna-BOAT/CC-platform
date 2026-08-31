@@ -107,7 +107,50 @@
                     <tr>
                         <td class="fw-semibold text-muted">Građevinska dozvola</td>
                         <td>
-                            <textarea name="odobrenja_gradjevinska_dozvola" class="form-control form-control-sm" rows="2">{{ old('odobrenja_gradjevinska_dozvola', $licnaKarta->odobrenja_gradjevinska_dozvola ?? '') }}</textarea>
+                            @php
+                                $gdDrive = $gradjevinskaDozvolaDrive ?? ['folders' => [], 'files' => []];
+                                $gdFiles = $gdDrive['files'] ?? [];
+                                $gdFolders = $gdDrive['folders'] ?? [];
+                            @endphp
+                            @if(count($gdFiles) > 0)
+                                <div class="d-flex flex-column gap-1 mb-2">
+                                    @foreach($gdFiles as $gdFile)
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <a href="{{ $gdFile['view_url'] }}"
+                                               target="_blank"
+                                               rel="noopener"
+                                               class="fw-semibold text-decoration-none">
+                                                📄 {{ $gdFile['name'] }}
+                                            </a>
+                                            <a href="{{ $gdFile['drive_url'] }}"
+                                               target="_blank"
+                                               rel="noopener"
+                                               class="small">Pregled na Drive-u</a>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif(count($gdFolders) > 0)
+                                <div class="text-muted small mb-2">U folderu na Drive-u trenutno nema fajla.</div>
+                            @endif
+                            @if(count($gdFolders) > 0)
+                                <div class="mb-2 d-flex flex-wrap gap-2">
+                                    @foreach($gdFolders as $gdFolder)
+                                        <a href="{{ $gdFolder['app_url'] }}"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           title="{{ $gdFolder['path'] }}">
+                                            Folder u dokumentaciji
+                                        </a>
+                                        <a href="{{ $gdFolder['drive_url'] }}"
+                                           target="_blank"
+                                           rel="noopener"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           title="{{ $gdFolder['path'] }}">
+                                            Folder na Drive-u
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @endif
+                            <textarea name="odobrenja_gradjevinska_dozvola" class="form-control form-control-sm" rows="2" placeholder="Napomena / broj dozvole…">{{ old('odobrenja_gradjevinska_dozvola', $licnaKarta->odobrenja_gradjevinska_dozvola ?? '') }}</textarea>
                         </td>
                     </tr>
 

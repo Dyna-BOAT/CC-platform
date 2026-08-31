@@ -32,6 +32,7 @@ use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
 use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
+use App\Support\ProjectLicnaKartaGradjevinskaDozvola;
 use App\Support\ProjectLicnaKartaUgovornaDokumentacija;
 use App\Support\UserRoleAccess;
 use App\Models\PlanUgovaranja;
@@ -869,6 +870,7 @@ class ProjectController extends Controller
         $investitorDefault = $project->investitor ?: ($ugovor?->poslovniPartner?->naziv ?? '');
 
         $ugovornaDokumentacija = ProjectLicnaKartaUgovornaDokumentacija::resolve($project, $ugovor, $licnaKarta);
+        $gradjevinskaDozvolaDrive = ProjectLicnaKartaGradjevinskaDozvola::resolve($project);
 
         return view('projects.licna-karta', compact(
             'project',
@@ -879,6 +881,7 @@ class ProjectController extends Controller
             'lokacijaDefault',
             'investitorDefault',
             'ugovornaDokumentacija',
+            'gradjevinskaDozvolaDrive',
         ));
     }
 
