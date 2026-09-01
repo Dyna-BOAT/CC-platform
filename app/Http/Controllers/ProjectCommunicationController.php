@@ -334,7 +334,49 @@ class ProjectCommunicationController extends Controller
         return CommunicationPlan::query()
             ->where('project_id', $project->id)
             ->whereNull('deleted_at')
-            ->where('inactive', false);
+            ->where(function ($q) {
+                $q->where('inactive', false)->orWhereNull('inactive');
+            });
+    }
+
+    /**
+     * Normalizuje ID-jeve primaoca i, ako je označen samo CC, prebaci ih u To.
+     */
+    private function normalizeMailRecipientsInput(Request $request): void
+    {
+        $to = $this->normalizeRecipientIdList($request->input('to_recipients'));
+        $cc = $this->normalizeRecipientIdList($request->input('cc_recipients'));
+        if ($to === [] && $cc !== []) {
+            $to = $cc;
+            $cc = [];
+        }
+        $request->merge([
+            'to_recipients' => $to,
+            'cc_recipients' => $cc,
+        ]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function normalizeRecipientIdList(mixed $raw): array
+    {
+        if ($raw === null || $raw === '') {
+            return [];
+        }
+        if (is_string($raw)) {
+            $raw = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
+        }
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return collect($raw)
+            ->map(fn ($v) => (int) $v)
+            ->filter(fn ($v) => $v > 0)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**
@@ -1090,8 +1132,14 @@ class ProjectCommunicationController extends Controller
             abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
         }
 
+        $this->normalizeMailRecipientsInput($request);
+
         $activePlanRule = Rule::exists('communication_plans', 'id')->where(function ($q) use ($project) {
-            $q->where('project_id', $project->id)->where('inactive', false)->whereNull('deleted_at');
+            $q->where('project_id', $project->id)
+                ->whereNull('deleted_at')
+                ->where(function ($q2) {
+                    $q2->where('inactive', false)->orWhereNull('inactive');
+                });
         });
 
         $data = $request->validate([
@@ -1125,6 +1173,8 @@ class ProjectCommunicationController extends Controller
                 Rule::exists('dinamika_izvodjenjas', 'id')->where(fn ($q) => $q->where('project_id', $project->id)),
             ],
         ], [
+            'to_recipients.required' => 'Izaberite bar jednog primaoca (To) iz matrice komunikacije.',
+            'to_recipients.min' => 'Izaberite bar jednog primaoca (To) iz matrice komunikacije.',
             'attachments.*.max' => 'Prilog je prevelik (maks. 20 MB po fajlu). Za veće dokumente koristite „Dodaj sa Drive” (link u poruci).',
             'attachments.*.file' => 'Jedan od priloga nije validan fajl.',
         ]);

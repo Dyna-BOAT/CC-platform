@@ -704,10 +704,13 @@
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}wbs_kod" class="form-label small mb-1">WBS kod</label>
                                         <input type="text"
-                                            class="form-control form-control-sm"
+                                            class="form-control form-control-sm bg-light"
                                             id="{{ $stavka_id }}wbs_kod"
-                                            name="wbs_kod"
-                                            placeholder="npr. 1.2.3">
+                                            value="{{ $stavka->wbs_kod ?? '' }}"
+                                            placeholder="npr. 1.2.3"
+                                            readonly
+                                            tabindex="-1">
+                                        <div class="form-text small">WBS se ne menja ručno (dolazi iz importa).</div>
                                     </div>
                                     @endif
 

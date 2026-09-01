@@ -69,6 +69,7 @@
     @if(!empty($mailPrefillFromDinamika))
         <div class="alert alert-info py-2">
             Predmet i tekst poruke su pred popunjeni na osnovu {{ ($dinamikaVezaForMail ?? collect())->count() > 1 ? 'izabranih stavki' : 'stavke' }} dinamike izvođenja. Možete ih slobodno izmeniti pre slanja.
+            Veza sa stavkama dinamike u evidenciji je <strong>opciona</strong> — poruku možete poslati i bez nje.
         </div>
     @endif
 
@@ -161,75 +162,10 @@
                     </div>
                 @endif
 
-                @if(empty($dopunskaPonudaMode) && ($dinamikaVezaForMail ?? collect())->isNotEmpty())
-                    <div class="card border-primary mb-3">
-                        <div class="card-header bg-primary-subtle py-2">
-                            <strong>Veza sa stavkama dinamike izvođenja</strong>
-                            <span class="text-muted small">— označite koje stavke idu uz ovu poruku (evidencija u meta polju)</span>
-                        </div>
-                        <div class="card-body p-2">
-                            @php
-                                $vezaPre = ($dinamikaVezaForMail ?? collect())->pluck('id')->map(fn ($v) => (int) $v)->all();
-                                $oldVezaIds = collect((array) old('dinamika_ids', $vezaPre))->map(fn ($v) => (int) $v)->all();
-                            @endphp
-                            <div style="max-height: 260px; overflow:auto;">
-                                <table class="table table-sm table-bordered align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th style="width:36px;">
-                                                <input type="checkbox" id="js-dinamika-veza-all" class="form-check-input" title="Označi / skini sve">
-                                            </th>
-                                            <th style="width:80px;">#</th>
-                                            <th>Kategorije / Opis</th>
-                                            <th style="width:90px;">Verzija</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($dinamikaVezaForMail as $din)
-                                            @php
-                                                $isV = in_array((int) $din->id, $oldVezaIds, true);
-                                                $kat = trim(implode(' / ', array_filter([
-                                                    $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
-                                                    $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
-                                                    $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . \Illuminate\Support\Str::limit($din->pozicijaRadova->naziv, 60)) : null,
-                                                ])));
-                                            @endphp
-                                            <tr>
-                                                <td>
-                                                    <input type="checkbox" class="form-check-input js-dinamika-veza-row"
-                                                           name="dinamika_ids[]"
-                                                           value="{{ $din->id }}"
-                                                           {{ $isV ? 'checked' : '' }}>
-                                                </td>
-                                                <td class="small text-muted">#{{ $din->id }}</td>
-                                                <td class="small">
-                                                    <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
-                                                    @if($kat !== '')
-                                                        <div class="fw-semibold">{{ $kat }}</div>
-                                                    @endif
-                                                    @if(trim((string) $din->opis_radova) !== '')
-                                                        <div class="text-muted">{{ \Illuminate\Support\Str::limit($din->opis_radova, 180) }}</div>
-                                                    @endif
-                                                    @if($kat === '' && trim((string) $din->opis_radova) === '')
-                                                        <span class="text-muted">—</span>
-                                                    @endif
-                                                </td>
-                                                <td class="small">v{{ (int) $din->verzija_br }}</td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div class="small text-muted mt-2 mb-0">
-                                Ako skidate sve oznake, poruka se i dalje šalje, ali bez veze sa stavkama u evidenciji.
-                            </div>
-                        </div>
-                    </div>
-                @endif
-
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label fw-semibold">Primaoci (iz matrice komunikacije)</label>
+                        <div class="small text-muted mb-2">Označite <strong>To</strong> pored osobe u matrici — žuti tagovi iznad moraju imati bar jednog primaoca pod „To” (ne samo CC).</div>
                         <div class="mb-2">
                             <label class="form-label small text-muted mb-1" for="js-matrix-recipient-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
                             <input type="search"
@@ -253,6 +189,10 @@
                             </div>
                         </div>
                         <div class="border rounded p-2" style="max-height: 240px; overflow:auto;">
+                            @php
+                                $mailOldToIds = collect((array) old('to_recipients', []))->map(fn ($v) => (int) $v)->filter(fn ($v) => $v > 0)->all();
+                                $mailOldCcIds = collect((array) old('cc_recipients', []))->map(fn ($v) => (int) $v)->filter(fn ($v) => $v > 0)->all();
+                            @endphp
                             <div class="row g-2" id="js-matrix-recipient-list">
                                 @foreach(($matrixPeople ?? []) as $p)
                                     @php
@@ -276,11 +216,11 @@
                                             <div class="d-flex gap-2 align-items-start js-matrix-recipient-body">
                                                 <div class="d-flex flex-column gap-1">
                                                     <label class="form-check mb-0 small">
-                                                        <input class="form-check-input js-to" type="checkbox" name="to_recipients[]" value="{{ $p->id }}">
+                                                        <input class="form-check-input js-to" type="checkbox" name="to_recipients[]" value="{{ $p->id }}" @checked(in_array((int) $p->id, $mailOldToIds, true))>
                                                         <span class="form-check-label">To</span>
                                                     </label>
                                                     <label class="form-check mb-0 small">
-                                                        <input class="form-check-input js-cc" type="checkbox" name="cc_recipients[]" value="{{ $p->id }}">
+                                                        <input class="form-check-input js-cc" type="checkbox" name="cc_recipients[]" value="{{ $p->id }}" @checked(in_array((int) $p->id, $mailOldCcIds, true))>
                                                         <span class="form-check-label">CC</span>
                                                     </label>
                                                 </div>
@@ -413,6 +353,85 @@
                             </div>
                         </div>
                     </div>
+
+                    @if(empty($dopunskaPonudaMode) && ($dinamikaVezaForMail ?? collect())->isNotEmpty())
+                        @php
+                            $oldVezaIds = collect((array) old('dinamika_ids', []))
+                                ->map(fn ($v) => (int) $v)
+                                ->filter(fn ($v) => $v > 0)
+                                ->all();
+                            $vezaCollapseOpen = !empty($oldVezaIds);
+                        @endphp
+                        <div class="col-12">
+                            <div class="card border-secondary mb-0">
+                                <div class="card-header bg-light py-2 d-flex align-items-center justify-content-between gap-2">
+                                    <button class="btn btn-link btn-sm text-decoration-none p-0 text-start" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#js-dinamika-veza-collapse"
+                                            aria-expanded="{{ $vezaCollapseOpen ? 'true' : 'false' }}">
+                                        <strong>Veza sa stavkama dinamike izvođenja</strong>
+                                        <span class="text-muted fw-normal">(opciono)</span>
+                                    </button>
+                                    <span class="text-muted small">evidencija u meta polju</span>
+                                </div>
+                                <div class="collapse {{ $vezaCollapseOpen ? 'show' : '' }}" id="js-dinamika-veza-collapse">
+                                    <div class="card-body p-2 border-top">
+                                        <div class="small text-muted mb-2">
+                                            Nije obavezno. Ako ništa ne označite, poruka se šalje bez veze sa dinamikom.
+                                            Stavke dinamike <strong>nisu</strong> email primaoci — za slanje koristite <strong>To</strong> u matrici iznad.
+                                        </div>
+                                        <div style="max-height: 260px; overflow:auto;">
+                                            <table class="table table-sm table-bordered align-middle mb-0">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th style="width:36px;">
+                                                            <input type="checkbox" id="js-dinamika-veza-all" class="form-check-input" title="Označi / skini sve">
+                                                        </th>
+                                                        <th style="width:80px;">#</th>
+                                                        <th>Kategorije / Opis</th>
+                                                        <th style="width:90px;">Verzija</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($dinamikaVezaForMail as $din)
+                                                        @php
+                                                            $isV = in_array((int) $din->id, $oldVezaIds, true);
+                                                            $kat = trim(implode(' / ', array_filter([
+                                                                $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
+                                                                $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
+                                                                $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . \Illuminate\Support\Str::limit($din->pozicijaRadova->naziv, 60)) : null,
+                                                            ])));
+                                                        @endphp
+                                                        <tr>
+                                                            <td>
+                                                                <input type="checkbox" class="form-check-input js-dinamika-veza-row"
+                                                                       name="dinamika_ids[]"
+                                                                       value="{{ $din->id }}"
+                                                                       {{ $isV ? 'checked' : '' }}>
+                                                            </td>
+                                                            <td class="small text-muted">#{{ $din->id }}</td>
+                                                            <td class="small">
+                                                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
+                                                                @if($kat !== '')
+                                                                    <div class="fw-semibold">{{ $kat }}</div>
+                                                                @endif
+                                                                @if(trim((string) $din->opis_radova) !== '')
+                                                                    <div class="text-muted">{{ \Illuminate\Support\Str::limit($din->opis_radova, 180) }}</div>
+                                                                @endif
+                                                                @if($kat === '' && trim((string) $din->opis_radova) === '')
+                                                                    <span class="text-muted">—</span>
+                                                                @endif
+                                                            </td>
+                                                            <td class="small">v{{ (int) $din->verzija_br }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="col-12 text-end">
                         <button type="submit" class="btn btn-primary" id="js-comm-mail-send">Pošalji</button>
@@ -854,6 +873,38 @@ document.addEventListener('DOMContentLoaded', function(){
             });
     }
 
+    function syncRecipientFieldsForSubmit() {
+        if (!commMailForm) return { to: 0, cc: 0 };
+        commMailForm.querySelectorAll('input[data-recipient-sync]').forEach(function (el) {
+            el.remove();
+        });
+        let toCount = 0;
+        let ccCount = 0;
+        document.querySelectorAll('.js-to:checked').forEach(function (inp) {
+            const h = document.createElement('input');
+            h.type = 'hidden';
+            h.name = 'to_recipients[]';
+            h.value = inp.value;
+            h.dataset.recipientSync = 'to';
+            commMailForm.appendChild(h);
+            toCount++;
+        });
+        document.querySelectorAll('.js-cc:checked').forEach(function (inp) {
+            const h = document.createElement('input');
+            h.type = 'hidden';
+            h.name = 'cc_recipients[]';
+            h.value = inp.value;
+            h.dataset.recipientSync = 'cc';
+            commMailForm.appendChild(h);
+            ccCount++;
+        });
+        // Checkbox disabled se ne šalje — šaljemo samo hidden polja.
+        document.querySelectorAll('.js-to, .js-cc').forEach(function (inp) {
+            inp.removeAttribute('name');
+        });
+        return { to: toCount, cc: ccCount };
+    }
+
     commMailForm?.addEventListener('submit', function (e) {
         // CKEditor skriva textarea — sync pre validacije / slanja (bez HTML5 required na body).
         if (window.communicationMailEditor) {
@@ -875,8 +926,21 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         if (!document.querySelector('.js-to:checked')) {
+            const ccOnly = document.querySelector('.js-cc:checked');
+            if (ccOnly) {
+                const toMatch = document.querySelector('.js-to[value="' + ccOnly.value + '"]');
+                if (toMatch) {
+                    ccOnly.checked = false;
+                    toMatch.checked = true;
+                }
+            }
+        }
+
+        const recipientCounts = syncRecipientFieldsForSubmit();
+
+        if (recipientCounts.to === 0) {
             e.preventDefault();
-            alert('Izaberite bar jednog primaoca (To) iz matrice komunikacije.');
+            alert('Izaberite bar jednog primaoca (To) iz matrice komunikacije. CC sam po sebi nije dovoljan.');
         }
     });
 
@@ -969,6 +1033,10 @@ document.addEventListener('DOMContentLoaded', function(){
         const cc = wrap.querySelector('.js-cc');
         [to, cc].forEach(inp => {
             if (!inp) return;
+            if (inp.checked) {
+                inp.disabled = false;
+                return;
+            }
             inp.disabled = !enabled;
         });
     }
@@ -1030,6 +1098,15 @@ document.addEventListener('DOMContentLoaded', function(){
 
     document.querySelectorAll('.js-matrix-include').forEach(function (cb) {
         cb.addEventListener('change', function () {
+            if (this.checked) {
+                const wrap = this.closest('.js-matrix-recipient');
+                const to = wrap?.querySelector('.js-to');
+                const cc = wrap?.querySelector('.js-cc');
+                if (to && !(to.checked || (cc && cc.checked))) {
+                    to.checked = true;
+                    to.disabled = false;
+                }
+            }
             applyMatrixRecipientFilter();
             renderSelectedTags();
         });

@@ -640,7 +640,7 @@ class DinamikaIzvodjenjaController extends Controller
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ], $dateShiftAttrs, ($this->hasWbsKodColumn() && $this->canSeeWbs()) ? ['wbs_kod' => $request->wbs_kod] : []));
+        ], $dateShiftAttrs));
 
         $dinamika->refresh();
         $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
