@@ -39,6 +39,7 @@ class DinamikaDelayImpactServiceTest extends TestCase
         $this->assertSame('10.05.2026', $result['affected'][0]['plan_start']);
         $this->assertSame('17.05.2026', $result['affected'][0]['estimated_start']);
         $this->assertSame(7, $result['affected'][0]['delay_days']);
+        $this->assertSame('2026-05-20', $result['latest_end']);
     }
 
     public function test_ss_with_lag_and_transitive_successor(): void

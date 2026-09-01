@@ -155,6 +155,7 @@
                class="form-control" 
                id="{{ $stavka_id }}realni_kraj" 
                name="realni_kraj">
+        <div class="form-text">Nije obavezno: ako ostane prazno, računa se kao realni početak + trajanje.</div>
     </div>
 
     <div class="col-md-6">

@@ -363,7 +363,7 @@ class DinamikaStavkaChangeLogger
      *
      * Kada se na dopunskoj stavci postavi/promeni realni početak, planirani datumi
      * (pocetak_ir / kraj_ir) pomeraju se za isti Δ dana = realni_pocetak − stari planirani početak.
-     * Trajanje (razmak početak–kraj) ostaje isto. Naslednici se ne kaskadiraju (nema grafa zavisnosti).
+     * Trajanje (razmak početak–kraj) ostaje isto. Naslednici se kaskadiraju u kontroleru preko grafa zavisnosti.
      * Prethodne planirane vrednosti ide u pomereno_* preko applyDateShiftTracking.
      *
      * @param  array<string, mixed>  $beforeAttributes  captureAttributes() pre izmene
@@ -431,10 +431,19 @@ class DinamikaStavkaChangeLogger
             }
         }
 
-        // Ako realni kraj već postoji i korisnik ga nije menjao u ovom request-u — pomeri i njega
+        // Realni kraj: ako nije unet, ili postoji i korisnik ga nije menjao — pomeri za trajanje
         $oldRealEnd = Arr::get($beforeAttributes, 'realni_kraj');
         $reqRealEnd = $newValues['realni_kraj'] ?? null;
-        if ($oldRealEnd !== null && $oldRealEnd !== ''
+        $duration = $this->durationDays([
+            'pocetak_ir' => $planStart,
+            'kraj_ir' => $planEnd,
+            'trajanje' => $newValues['trajanje'] ?? Arr::get($beforeAttributes, 'trajanje'),
+        ]);
+        if ($reqRealEnd === null || $reqRealEnd === '') {
+            if ($duration !== null && $duration >= 0) {
+                $out['realni_kraj'] = $realStartDt->copy()->addDays($duration)->format('Y-m-d');
+            }
+        } elseif ($oldRealEnd !== null && $oldRealEnd !== ''
             && $this->valuesEqual('realni_kraj', $oldRealEnd, $reqRealEnd)) {
             try {
                 $out['realni_kraj'] = Carbon::parse($oldRealEnd)->startOfDay()
@@ -446,6 +455,58 @@ class DinamikaStavkaChangeLogger
         }
 
         return $out;
+    }
+
+    /**
+     * Ako je unet realni početak, a realni kraj nije, popuni kraj = početak + trajanje (dani).
+     * Trajanje: razmak planiranih datuma, inače broj iz polja „trajanje”.
+     */
+    public function inferRealEndFromDuration(
+        mixed $realStart,
+        mixed $realEnd,
+        array $planContext
+    ): ?string {
+        if ($this->dateKey($realEnd) !== null) {
+            return $this->dateKey($realEnd);
+        }
+        $start = $this->dateKey($realStart);
+        if ($start === null) {
+            return null;
+        }
+        $days = $this->durationDays($planContext);
+        if ($days === null || $days < 0) {
+            return null;
+        }
+
+        return Carbon::parse($start)->startOfDay()->addDays($days)->toDateString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $planContext  pocetak_ir, kraj_ir, trajanje
+     */
+    public function durationDays(array $planContext): ?int
+    {
+        $start = $this->dateKey($planContext['pocetak_ir'] ?? null);
+        $end = $this->dateKey($planContext['kraj_ir'] ?? null);
+        if ($start !== null && $end !== null) {
+            try {
+                return (int) Carbon::parse($start)->startOfDay()
+                    ->diffInDays(Carbon::parse($end)->startOfDay());
+            } catch (\Throwable) {
+            }
+        }
+
+        return self::parseTrajanjeDays($planContext['trajanje'] ?? null);
+    }
+
+    public static function parseTrajanjeDays(mixed $text): ?int
+    {
+        $text = trim((string) $text);
+        if ($text === '' || ! preg_match('/(\d+)/', $text, $m)) {
+            return null;
+        }
+
+        return (int) $m[1];
     }
 
     /**

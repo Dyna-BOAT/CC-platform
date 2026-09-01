@@ -147,7 +147,7 @@
                 </div>
                 <div class="modal-body">
                     <p class="mb-2" id="dinamikaDelayImpactLead"></p>
-                    <p class="small text-muted">Datumi naslednika se ne pomeraju automatski. Provera je prema vezi prethodnik → naslednik (FS/SS/FF/SF i pomeraj).</p>
+                    <p class="small text-muted">Pri čuvanju se planirani datumi naslednika pomeraju po lancu (FS/SS/FF/SF i pomeraj). Ako novi kraj izađe iz ugovorenog roka završetka radova (10+ dana), šalje se obaveštenje koordinatoru i direktorima.</p>
                     <div class="table-responsive">
                         <table class="table table-sm table-bordered align-middle mb-0">
                             <thead class="table-light">
@@ -869,6 +869,7 @@
                                             id="{{ $stavka_id }}realni_kraj"
                                             name="realni_kraj"
                                             value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
+                                        <div class="form-text small">Nije obavezno: ako ostane prazno, računa se kao realni početak + trajanje.</div>
                                     </div>
 
                                     {{-- Lokacija na objektu (privremeno isključeno) --}}
@@ -2676,9 +2677,69 @@
         }
     });
 
+    function addDaysYmd(ymd, days) {
+        const parts = String(ymd).split('-').map(Number);
+        if (parts.length < 3 || parts.some(function (n) { return !Number.isFinite(n); })) return '';
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        dt.setDate(dt.getDate() + days);
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return dt.getFullYear() + '-' + mm + '-' + dd;
+    }
+
+    function durationDaysFromForm(form) {
+        const planStart = form.querySelector('[name="pocetak_ir"]')?.value || '';
+        const planEnd = form.querySelector('[name="kraj_ir"]')?.value || '';
+        if (planStart && planEnd) {
+            const a = Date.parse(planStart + 'T00:00:00');
+            const b = Date.parse(planEnd + 'T00:00:00');
+            if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
+                return Math.round((b - a) / 86400000);
+            }
+        }
+        const m = String(form.querySelector('[name="trajanje"]')?.value || '').match(/(\d+)/);
+        return m ? parseInt(m[1], 10) : null;
+    }
+
+    function fillRealEndFromDuration(form) {
+        const startEl = form.querySelector('[name="realni_pocetak"]');
+        const endEl = form.querySelector('[name="realni_kraj"]');
+        if (!startEl || !endEl) return;
+        if (!startEl.value) return;
+        if (endEl.value && endEl.dataset.auto !== '1') return;
+        const days = durationDaysFromForm(form);
+        if (days == null || days < 0) return;
+        const ymd = addDaysYmd(startEl.value, days);
+        if (!ymd) return;
+        endEl.value = ymd;
+        endEl.dataset.auto = '1';
+    }
+
+    document.querySelectorAll('form.edit-stavka-form, #addStavkaModal form').forEach(function (form) {
+        const startEl = form.querySelector('[name="realni_pocetak"]');
+        const endEl = form.querySelector('[name="realni_kraj"]');
+        if (!startEl || !endEl) return;
+        function onEndManual() {
+            endEl.dataset.auto = endEl.value ? '' : '1';
+            if (!endEl.value) fillRealEndFromDuration(form);
+        }
+        endEl.addEventListener('input', onEndManual);
+        endEl.addEventListener('change', onEndManual);
+        ['input', 'change'].forEach(function (ev) {
+            startEl.addEventListener(ev, function () { fillRealEndFromDuration(form); });
+            form.querySelector('[name="pocetak_ir"]')?.addEventListener(ev, function () { fillRealEndFromDuration(form); });
+            form.querySelector('[name="kraj_ir"]')?.addEventListener(ev, function () { fillRealEndFromDuration(form); });
+            form.querySelector('[name="trajanje"]')?.addEventListener(ev, function () { fillRealEndFromDuration(form); });
+        });
+    });
+
     document.addEventListener('submit', function (e) {
         const form = e.target;
-        if (!(form instanceof HTMLFormElement) || !form.classList.contains('edit-stavka-form')) return;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (form.querySelector('[name="realni_pocetak"]') && form.querySelector('[name="realni_kraj"]')) {
+            fillRealEndFromDuration(form);
+        }
+        if (!form.classList.contains('edit-stavka-form')) return;
         if (form.dataset.delayConfirmed === '1') return;
 
         const realStart = form.querySelector('[name="realni_pocetak"]')?.value || '';

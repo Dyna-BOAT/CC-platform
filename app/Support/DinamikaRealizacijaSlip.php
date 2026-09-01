@@ -28,16 +28,24 @@ final class DinamikaRealizacijaSlip
         }
 
         $real = self::day($realniKraj);
-        if ($real !== null) {
-            return self::delayAfterContract($contract, $real, 'pomereno');
+        $plan = self::day($planiraniKraj);
+
+        $best = null;
+        foreach ([$real, $plan] as $candidate) {
+            if ($candidate === null) {
+                continue;
+            }
+            $slip = self::delayAfterContract($contract, $candidate, 'pomereno');
+            if ($slip !== null && ($best === null || $slip['days'] > $best['days'])) {
+                $best = $slip;
+            }
+        }
+        if ($best !== null) {
+            return $best;
         }
 
-        $plan = self::day($planiraniKraj);
-        if ($plan !== null && $plan->gt($contract)) {
-            $fromPlan = self::delayAfterContract($contract, $plan, 'pomereno');
-            if ($fromPlan !== null) {
-                return $fromPlan;
-            }
+        if ($real !== null) {
+            return null;
         }
 
         if ($contract->gte($today)) {

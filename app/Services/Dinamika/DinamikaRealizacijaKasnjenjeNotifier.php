@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\UgovorInvestitor;
 use App\Models\User;
 use App\Notifications\DinamikaRealizacijaKasnjenjeNotification;
+use App\Support\DinamikaCascadeShiftNotice;
 use App\Support\DinamikaRealizacijaSlip;
 use App\Support\NotificationSubscriptions;
 use Carbon\Carbon;
@@ -18,14 +19,22 @@ use Spatie\Permission\Models\Role;
 
 class DinamikaRealizacijaKasnjenjeNotifier
 {
-    public function notifyStavka(DinamikaIzvodjenja $stavka): int
+    /**
+     * @param  array<string, mixed>  $delayImpact
+     */
+    public function notifyStavka(DinamikaIzvodjenja $stavka, ?string $cascadePlanEnd = null, array $delayImpact = []): int
     {
         $project = $stavka->project ?: Project::find($stavka->project_id);
         if (! $project) {
             return 0;
         }
 
-        return $this->notifyProject($project);
+        $sent = $this->notifyProject($project, $cascadePlanEnd);
+        if ($sent > 0) {
+            return $sent;
+        }
+
+        return $this->notifyCascade($stavka, $project, $delayImpact);
     }
 
     public function notifyAllProjects(): int
@@ -48,7 +57,7 @@ class DinamikaRealizacijaKasnjenjeNotifier
         return $sent;
     }
 
-    public function notifyProject(Project $project): int
+    public function notifyProject(Project $project, ?string $cascadePlanEnd = null): int
     {
         $contractEnd = $this->ugovoreniRokZavrsetka($project);
         if ($contractEnd === null) {
@@ -79,6 +88,16 @@ class DinamikaRealizacijaKasnjenjeNotifier
             }
             $anchorId = $anchor?->id;
         }
+        if ($cascadePlanEnd) {
+            try {
+                $cascade = Carbon::parse($cascadePlanEnd)->startOfDay();
+                $plan = $planEnd ? Carbon::parse($planEnd)->startOfDay() : null;
+                if ($plan === null || $cascade->gt($plan)) {
+                    $planEnd = $cascade->toDateString();
+                }
+            } catch (\Throwable) {
+            }
+        }
 
         $slip = DinamikaRealizacijaSlip::evaluateContractEnd($contractEnd, $realEnd, $planEnd);
         if ($slip === null) {
@@ -97,9 +116,54 @@ class DinamikaRealizacijaKasnjenjeNotifier
             'izmena' => $this->slipLine($slip),
         ]];
 
+        return $this->deliver($project, $izmene, [$fp], $ver > 0 ? $ver : null, 'contract_slip');
+    }
+
+    /**
+     * Kad ugovoreni rok nije pomeren: obavesti šta je pomereno i koje zavisne stavke.
+     *
+     * @param  array<string, mixed>  $delayImpact
+     */
+    public function notifyCascade(DinamikaIzvodjenja $stavka, Project $project, array $delayImpact): int
+    {
+        if (! DinamikaCascadeShiftNotice::shouldNotify($delayImpact)) {
+            return 0;
+        }
+
+        $izmene = DinamikaCascadeShiftNotice::izmene([
+            'id' => $stavka->id,
+            'sifra' => $stavka->sifra,
+            'opis' => $stavka->opis_radova,
+            'realni_pocetak' => $stavka->realni_pocetak,
+            'realni_kraj' => $stavka->realni_kraj,
+        ], $delayImpact);
+        if ($izmene === []) {
+            return 0;
+        }
+
+        $fp = DinamikaCascadeShiftNotice::fingerprint((int) $project->id, (int) $stavka->id, $delayImpact);
+        if ($this->fingerprintAlreadySent((int) $project->id, $fp)) {
+            return 0;
+        }
+
+        $ver = (int) ($stavka->verzija_br ?? 0);
+
+        return $this->deliver($project, $izmene, [$fp], $ver > 0 ? $ver : null, 'cascade');
+    }
+
+    /**
+     * @param  list<array{opis?:string,sifra?:string,izmena:string,dinamika_id?:int|null}>  $izmene
+     * @param  list<string>  $fingerprints
+     * @param  'contract_slip'|'cascade'  $kind
+     */
+    private function deliver(Project $project, array $izmene, array $fingerprints, ?int $ver, string $kind): int
+    {
         $recipients = $this->recipients((int) $project->id);
         if ($recipients->isEmpty()) {
-            Log::warning('Ugovoreni rok završetka: nema primalaca', ['project_id' => $project->id]);
+            Log::warning('Dinamika pomeranje: nema primalaca', [
+                'project_id' => $project->id,
+                'kind' => $kind,
+            ]);
 
             return 0;
         }
@@ -110,14 +174,16 @@ class DinamikaRealizacijaKasnjenjeNotifier
                 $user->notify(new DinamikaRealizacijaKasnjenjeNotification(
                     $project,
                     $izmene,
-                    [$fp],
-                    $ver > 0 ? $ver : null
+                    $fingerprints,
+                    $ver,
+                    $kind
                 ));
                 $sent++;
             } catch (\Throwable $e) {
-                Log::warning('Ugovoreni rok završetka: slanje nije uspelo', [
+                Log::warning('Dinamika pomeranje: slanje nije uspelo', [
                     'project_id' => $project->id,
                     'user_id' => $user->id,
+                    'kind' => $kind,
                     'error' => $e->getMessage(),
                 ]);
             }

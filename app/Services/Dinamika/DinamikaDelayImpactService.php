@@ -72,6 +72,7 @@ class DinamikaDelayImpactService
             'start_delay_days' => 0,
             'end_delay_days' => 0,
             'affected' => [],
+            'latest_end' => null,
         ];
         $src = $nodes[$sourceId] ?? null;
         if (! $src) {
@@ -156,6 +157,8 @@ class DinamikaDelayImpactService
                     'plan_end' => self::formatDisplay(self::parseDate($to['kraj_ir'] ?? null)),
                     'estimated_start' => self::formatDisplay($impact['start']),
                     'estimated_end' => self::formatDisplay($impact['end']),
+                    'estimated_start_ymd' => $impact['start']?->toDateString(),
+                    'estimated_end_ymd' => $impact['end']?->toDateString(),
                     'delay_days' => $impact['delay_days'],
                 ];
 
@@ -179,12 +182,81 @@ class DinamikaDelayImpactService
             return ((int) ($a['msp_id'] ?? 0)) <=> ((int) ($b['msp_id'] ?? 0));
         });
 
+        $latestEnd = $effEnd;
+        foreach ($list as $row) {
+            $end = self::parseDate($row['estimated_end_ymd'] ?? null);
+            if ($end && ($latestEnd === null || $end->gt($latestEnd))) {
+                $latestEnd = $end;
+            }
+        }
+
         return [
             'delayed' => true,
             'start_delay_days' => $startDelay,
             'end_delay_days' => $endDelay,
             'affected' => $list,
+            'latest_end' => $latestEnd?->toDateString(),
         ];
+    }
+
+    /**
+     * Pomeri planirane datume naslednika prema proceni iz compute/preview.
+     *
+     * @param  list<array<string, mixed>>  $affected
+     */
+    public function applyAffectedPlanDates(array $affected, ?int $userId = null): int
+    {
+        if ($affected === []) {
+            return 0;
+        }
+
+        $logger = app(DinamikaStavkaChangeLogger::class);
+        $hasPomereno = Schema::hasColumn('dinamika_izvodjenjas', 'pomereno_pocetak_ir');
+        $updated = 0;
+
+        foreach ($affected as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $newStart = $row['estimated_start_ymd'] ?? null;
+            $newEnd = $row['estimated_end_ymd'] ?? null;
+            if ($id <= 0 || ! $newStart || ! $newEnd) {
+                continue;
+            }
+
+            $item = DinamikaIzvodjenja::query()->find($id);
+            if (! $item) {
+                continue;
+            }
+
+            $before = $logger->captureAttributes($item);
+            $shift = $logger->applyDateShiftTracking(
+                $item,
+                $before,
+                [
+                    'pocetak_ir' => $newStart,
+                    'kraj_ir' => $newEnd,
+                ],
+                $item->napomene
+            );
+            if (! $hasPomereno) {
+                unset(
+                    $shift['pomereno_pocetak_ir'],
+                    $shift['pomereno_kraj_ir'],
+                    $shift['pomereno_realni_pocetak'],
+                    $shift['pomereno_realni_kraj']
+                );
+            }
+
+            $item->update(array_merge([
+                'pocetak_ir' => $newStart,
+                'kraj_ir' => $newEnd,
+                'updated_by' => $userId,
+                'is_changed' => true,
+            ], $shift));
+            $logger->logUpdated($item, $before, $userId);
+            $updated++;
+        }
+
+        return $updated;
     }
 
     /**

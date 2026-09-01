@@ -192,15 +192,45 @@ class DinamikaIzvodjenjaController extends Controller
         }
     }
 
-    private function notifyRealizacijaKasnjenje(DinamikaIzvodjenja $stavka): void
+    /**
+     * @param  array<string, mixed>  $delayImpact
+     */
+    private function notifyRealizacijaKasnjenje(DinamikaIzvodjenja $stavka, array $delayImpact = []): void
     {
         try {
-            app(DinamikaRealizacijaKasnjenjeNotifier::class)->notifyStavka($stavka);
+            app(DinamikaRealizacijaKasnjenjeNotifier::class)->notifyStavka(
+                $stavka,
+                $delayImpact['latest_end'] ?? null,
+                $delayImpact
+            );
         } catch (\Throwable $e) {
             \Log::warning('Greška pri obaveštenju o kašnjenju realizacije dinamike: '.$e->getMessage(), [
                 'dinamika_id' => $stavka->id,
             ]);
         }
+    }
+
+    private function laterDate(mixed $a, mixed $b): ?string
+    {
+        $da = null;
+        $db = null;
+        try {
+            if ($a !== null && $a !== '') {
+                $da = \Carbon\Carbon::parse($a)->startOfDay();
+            }
+        } catch (\Throwable) {
+        }
+        try {
+            if ($b !== null && $b !== '') {
+                $db = \Carbon\Carbon::parse($b)->startOfDay();
+            }
+        } catch (\Throwable) {
+        }
+        if ($da && $db) {
+            return ($da->gte($db) ? $da : $db)->toDateString();
+        }
+
+        return $da?->toDateString() ?? $db?->toDateString();
     }
 
     /**
@@ -507,6 +537,21 @@ class DinamikaIzvodjenjaController extends Controller
 
         $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
 
+        if (! $request->filled('realni_kraj') && $request->filled('realni_pocetak')) {
+            $inferredKraj = $this->changeLogger()->inferRealEndFromDuration(
+                $request->realni_pocetak,
+                $request->realni_kraj,
+                [
+                    'pocetak_ir' => $request->pocetak_ir ?: ($beforeAttributes['pocetak_ir'] ?? null),
+                    'kraj_ir' => $request->kraj_ir ?: ($beforeAttributes['kraj_ir'] ?? null),
+                    'trajanje' => $request->trajanje ?: ($beforeAttributes['trajanje'] ?? null),
+                ]
+            );
+            if ($inferredKraj) {
+                $request->merge(['realni_kraj' => $inferredKraj]);
+            }
+        }
+
         // Dopunska: realni_pocetak sidro → pomeri planirane datume za Δ dana
         $dopunskaShift = $this->changeLogger()->applyDopunskaRealStartShift(
             $newDopunska,
@@ -521,6 +566,22 @@ class DinamikaIzvodjenjaController extends Controller
         $effectivePocetakIr = $dopunskaShift['pocetak_ir'] ?? $request->pocetak_ir;
         $effectiveKrajIr = $dopunskaShift['kraj_ir'] ?? $request->kraj_ir;
         $effectiveRealniKraj = $dopunskaShift['realni_kraj'] ?? $request->realni_kraj;
+
+        $impactStart = $this->laterDate($request->realni_pocetak, $effectivePocetakIr);
+        $impactEnd = $this->laterDate($effectiveRealniKraj, $effectiveKrajIr);
+        $delayImpact = ['affected' => [], 'latest_end' => null];
+        try {
+            $delayImpact = app(DinamikaDelayImpactService::class)->preview(
+                $dinamika,
+                $impactStart,
+                $impactEnd
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Dinamika: preview uticaja kašnjenja nije uspeo', [
+                'dinamika_id' => $dinamika->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         $dateShiftAttrs = $this->changeLogger()->applyDateShiftTracking(
             $dinamika,
@@ -591,7 +652,21 @@ class DinamikaIzvodjenjaController extends Controller
 
         $this->rebuildZavisnosti((int) $projectId, (int) $dinamika->verzija_br);
 
-        $this->notifyRealizacijaKasnjenje($dinamika);
+        if (! empty($delayImpact['affected'])) {
+            try {
+                app(DinamikaDelayImpactService::class)->applyAffectedPlanDates(
+                    $delayImpact['affected'],
+                    auth()->id()
+                );
+            } catch (\Throwable $e) {
+                \Log::warning('Dinamika: pomeranje naslednika nije uspelo', [
+                    'dinamika_id' => $dinamika->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->notifyRealizacijaKasnjenje($dinamika, $delayImpact);
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
@@ -611,10 +686,24 @@ class DinamikaIzvodjenjaController extends Controller
             ->where('id', $dinamikaId)
             ->firstOrFail();
 
+        $realStart = $request->input('realni_pocetak');
+        $realEnd = $request->input('realni_kraj');
+        if (! filled($realEnd) && filled($realStart)) {
+            $realEnd = $this->changeLogger()->inferRealEndFromDuration(
+                $realStart,
+                $realEnd,
+                [
+                    'pocetak_ir' => $dinamika->pocetak_ir,
+                    'kraj_ir' => $dinamika->kraj_ir,
+                    'trajanje' => $dinamika->trajanje,
+                ]
+            );
+        }
+
         $impact = app(DinamikaDelayImpactService::class)->preview(
             $dinamika,
-            $request->input('realni_pocetak'),
-            $request->input('realni_kraj')
+            $realStart,
+            $realEnd
         );
 
         return response()->json(['ok' => true] + $impact);
@@ -677,6 +766,22 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         $isDopunska = $request->boolean('dopunska_ponuda');
+
+        if (! $request->filled('realni_kraj') && $request->filled('realni_pocetak')) {
+            $inferredKraj = $this->changeLogger()->inferRealEndFromDuration(
+                $request->realni_pocetak,
+                $request->realni_kraj,
+                [
+                    'pocetak_ir' => $request->pocetak_ir,
+                    'kraj_ir' => $request->kraj_ir,
+                    'trajanje' => $request->trajanje,
+                ]
+            );
+            if ($inferredKraj) {
+                $request->merge(['realni_kraj' => $inferredKraj]);
+            }
+        }
+
         // Kreiranje dopunske sa realnim početkom: pomeri planirane datume odmah
         // (beforeAttributes: plan iz request-a, realni_pocetak null → Δ = real − plan)
         $dopunskaShift = [];

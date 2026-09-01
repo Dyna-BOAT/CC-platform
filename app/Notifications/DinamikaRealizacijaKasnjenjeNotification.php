@@ -14,12 +14,14 @@ class DinamikaRealizacijaKasnjenjeNotification extends Notification
     /**
      * @param  list<array{opis?:string,sifra?:string,izmena:string,dinamika_id?:int,fingerprints?:list<string>}>  $izmene
      * @param  list<string>  $fingerprints
+     * @param  'contract_slip'|'cascade'  $kind
      */
     public function __construct(
         protected Project $project,
         protected array $izmene,
         protected array $fingerprints,
-        protected ?int $verzija = null
+        protected ?int $verzija = null,
+        protected string $kind = 'contract_slip'
     ) {
     }
 
@@ -31,10 +33,20 @@ class DinamikaRealizacijaKasnjenjeNotification extends Notification
     public function toArray($notifiable): array
     {
         $n = count($this->izmene);
-        $title = 'Završetak radova odstupa od ugovorenog roka 10 ili više dana';
+        $isCascade = $this->kind === 'cascade';
+        $title = $isCascade
+            ? 'Pomerene stavke dinamike izvođenja'
+            : 'Završetak radova odstupa od ugovorenog roka 10 ili više dana';
 
         $first = $this->izmene[0]['izmena'] ?? '';
         $message = 'Projekat: '.$this->project->name;
+        if ($isCascade) {
+            $related = max(0, $n - 1);
+            $message .= ' · Krajnji rok projekta nije pomeren';
+            if ($related > 0) {
+                $message .= ' · još '.$related.' povezanih stavki';
+            }
+        }
         if ($first !== '') {
             $message .= ' · '.Str::limit($first, 160);
         }
@@ -46,7 +58,7 @@ class DinamikaRealizacijaKasnjenjeNotification extends Notification
         ]));
 
         return [
-            'type' => 'dinamika_realizacija_kasnjenje',
+            'type' => $isCascade ? 'dinamika_pomerene_stavke' : 'dinamika_realizacija_kasnjenje',
             'title' => $title,
             'message' => $message,
             'project_id' => $this->project->id,
@@ -56,6 +68,7 @@ class DinamikaRealizacijaKasnjenjeNotification extends Notification
             'izmene' => $this->izmene,
             'izmene_count' => $n,
             'fingerprints' => $this->fingerprints,
+            'level' => $isCascade ? 'info' : 'danger',
         ];
     }
 }

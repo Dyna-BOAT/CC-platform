@@ -87,4 +87,18 @@ class DinamikaRealizacijaSlipTest extends TestCase
         );
         $this->assertNull($slip);
     }
+
+    public function test_planned_end_after_cascade_notifies_even_if_some_real_end_exists(): void
+    {
+        $slip = DinamikaRealizacijaSlip::evaluateContractEnd(
+            '2026-06-01',
+            '2026-05-20',
+            '2026-06-20',
+            Carbon::parse('2026-06-05')
+        );
+        $this->assertNotNull($slip);
+        $this->assertSame('pomereno', $slip['kind']);
+        $this->assertSame(19, $slip['days']);
+        $this->assertSame('2026-06-20', $slip['real']);
+    }
 }

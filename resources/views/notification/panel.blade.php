@@ -21,24 +21,36 @@
     @if($notifications->count() > 0)
     <div class="list-group shadow-sm rounded-3">
         @foreach($notifications as $notification)
-        <div class="list-group-item {{ $notification->read_at ? 'bg-light' : 'bg-white' }}">
+        @php
+            $notifType = $notification->data['type'] ?? '';
+            $notifLevel = $notification->data['level']
+                ?? ($notifType === 'dinamika_realizacija_kasnjenje' ? 'danger' : ($notifType === 'dinamika_pomerene_stavke' ? 'info' : null));
+            $notifBg = $notifLevel === 'danger'
+                ? 'notif-item-danger'
+                : ($notifLevel === 'info'
+                    ? 'notif-item-info'
+                    : ($notification->read_at ? 'bg-light' : 'bg-white'));
+        @endphp
+        <div class="list-group-item {{ $notifBg }}">
             <div class="d-flex justify-content-between align-items-start">
                 <a href="{{ $notification->data['url'] ?? ($notification->data['href'] ?? route('notifications.show', $notification->id)) }}" class="text-decoration-none text-dark flex-grow-1">
                     <div class="d-flex align-items-center gap-2 mb-2">
-                        <h6 class="mb-0 text-dark fw-semibold">
+                        <h6 class="mb-0 fw-semibold {{ $notifLevel === 'danger' ? 'text-danger' : 'text-dark' }}">
                             {{ $notification->data['title'] ?? (!empty($notification->data['list']) ? 'Podsetnik ' . $notification->data['list'] : 'Nova notifikacija') }}
                         </h6>
-                        @if(!empty($notification->data['iz_importa']))
-                        <span class="badge bg-primary" title="Verzija kreirana iz Excel importa">
-                            <i class="bi bi-file-earmark-excel"></i> Import fajla
-                            @if($notification->data['import_file_name'] ?? false)
-                            <br><small>{{ $notification->data['import_file_name'] }}</small>
+                        @if(array_key_exists('iz_importa', $notification->data))
+                            @if(!empty($notification->data['iz_importa']))
+                            <span class="badge bg-primary" title="Verzija kreirana iz Excel importa">
+                                <i class="bi bi-file-earmark-excel"></i> Import fajla
+                                @if($notification->data['import_file_name'] ?? false)
+                                <br><small>{{ $notification->data['import_file_name'] }}</small>
+                                @endif
+                            </span>
+                            @else
+                            <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama">
+                                <i class="bi bi-pencil-square"></i> Ručne izmene
+                            </span>
                             @endif
-                        </span>
-                        @else
-                        <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama">
-                            <i class="bi bi-pencil-square"></i> Ručne izmene
-                        </span>
                         @endif
                     </div>
                     <p class="mb-2 text-muted">
@@ -51,12 +63,12 @@
                     @endif
                     
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
-                    <div class="mt-2 p-3 bg-light rounded">
-                        <small class="text-warning d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                    <div class="mt-2 p-3 rounded {{ $notifLevel === 'danger' ? 'bg-danger bg-opacity-10' : ($notifLevel === 'info' ? 'bg-white bg-opacity-50' : 'bg-light') }}">
+                        <small class="{{ $notifLevel === 'danger' ? 'text-danger' : 'text-primary' }} d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
                         @if(count($notification->data['izmene']) > 1)
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered table-hover small mb-0 bg-white">
-                                <thead class="table-primary">
+                                <thead class="{{ $notifLevel === 'danger' ? 'table-danger' : 'table-primary' }}">
                                     <tr>
                                         <th style="width: 5%;">Tip</th>
                                         <th style="width: 35%;">Stavka</th>
@@ -67,9 +79,9 @@
                                     @foreach(array_slice($notification->data['izmene'], 0, 10) as $izmena)
                                     <tr>
                                         <td class="text-center">
-                                            @if($izmena['tip'] == 'nova')
+                                            @if(($izmena['tip'] ?? '') == 'nova')
                                             <span class="badge bg-success" title="Nova stavka">N</span>
-                                            @else
+                                            @elseif(($izmena['tip'] ?? '') !== '')
                                             <span class="badge bg-warning text-dark" title="Izmenjena stavka">I</span>
                                             @endif
                                         </td>
@@ -85,9 +97,9 @@
                         @endif
                         @else
                         <div class="alert alert-white border small mb-0 p-2">
-                            @if($notification->data['izmene'][0]['tip'] == 'nova')
+                            @if(($notification->data['izmene'][0]['tip'] ?? '') == 'nova')
                             <span class="badge bg-success me-2">Nova</span>
-                            @else
+                            @elseif(($notification->data['izmene'][0]['tip'] ?? '') !== '')
                             <span class="badge bg-warning text-dark me-2">Izmenjena</span>
                             @endif
                             <strong>{{ $notification->data['izmene'][0]['opis'] ?? '' }}</strong><br>

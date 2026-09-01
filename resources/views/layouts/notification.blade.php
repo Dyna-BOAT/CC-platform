@@ -27,12 +27,22 @@
 
         <div style="max-height: 520px; overflow-y: auto;">
             @forelse($notifications as $notification)
-            <div class="list-group-item list-group-item-action {{ $notification->read_at ? 'bg-light' : 'bg-white' }} p-0">
+            @php
+                $notifType = $notification->data['type'] ?? '';
+                $notifLevel = $notification->data['level']
+                    ?? ($notifType === 'dinamika_realizacija_kasnjenje' ? 'danger' : ($notifType === 'dinamika_pomerene_stavke' ? 'info' : null));
+                $notifBg = $notifLevel === 'danger'
+                    ? 'notif-item-danger'
+                    : ($notifLevel === 'info'
+                        ? 'notif-item-info'
+                        : ($notification->read_at ? 'bg-light' : 'bg-white'));
+            @endphp
+            <div class="list-group-item list-group-item-action {{ $notifBg }} p-0">
                 <div class="d-flex justify-content-between align-items-start" style="border-bottom:1px solid darkgray;">
                     <a href="{{ $notification->data['url'] ?? ($notification->data['href'] ?? '#') }}" class="flex-grow-1 text-decoration-none text-dark p-3">
                         <div class="d-flex justify-content-between align-items-center">
                             <div class="flex-grow-1">
-                                <h6 class="mb-1 text-dark fw-semibold">
+                                <h6 class="mb-1 fw-semibold {{ $notifLevel === 'danger' ? 'text-danger' : 'text-dark' }}">
                                     {{ $notification->data['title'] ?? (!empty($notification->data['list']) ? 'Podsetnik ' . $notification->data['list'] : 'Nova notifikacija') }}
                                 </h6>
                                 <div class="d-flex align-items-center gap-2 mb-1">
@@ -54,9 +64,12 @@
                                 </div>
                                 @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                                 <div class="mt-2">
-                                    <small class="text-warning d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                                    <small class="{{ $notifLevel === 'danger' ? 'text-danger' : 'text-primary' }} d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                                    @php
+                                        $izmenaLimit = ($notification->data['type'] ?? '') === 'dinamika_pomerene_stavke' ? 12 : 3;
+                                    @endphp
                                     @if(count($notification->data['izmene']) > 1)
-                                    <div class="table-responsive" style="max-height: 150px; overflow-y: auto;">
+                                    <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
                                         <table class="table table-sm table-bordered small mb-0">
                                             <thead class="table-light">
                                                 <tr>
@@ -65,7 +78,7 @@
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach(array_slice($notification->data['izmene'], 0, 3) as $izmena)
+                                                @foreach(array_slice($notification->data['izmene'], 0, $izmenaLimit) as $izmena)
                                                 <tr>
                                                     <td class="fw-semibold">{{ $izmena['opis'] ?? '' }}</td>
                                                     <td class="text-muted">{{ $izmena['izmena'] ?? '' }}</td>
@@ -74,8 +87,8 @@
                                             </tbody>
                                         </table>
                                     </div>
-                                    @if(count($notification->data['izmene']) > 3)
-                                    <small class="text-muted fst-italic d-block mt-1 text-center">... i još {{ count($notification->data['izmene']) - 3 }} izmena</small>
+                                    @if(count($notification->data['izmene']) > $izmenaLimit)
+                                    <small class="text-muted fst-italic d-block mt-1 text-center">... i još {{ count($notification->data['izmene']) - $izmenaLimit }} izmena</small>
                                     @endif
                                     @else
                                     <div class="alert alert-light small mb-0 p-2">
@@ -168,6 +181,14 @@
         min-width: min(750px, calc(100vw - 1rem));
         width: min(750px, calc(100vw - 1rem));
         max-width: calc(100vw - 1rem);
+    }
+    .notif-item-danger {
+        background-color: #f8d7da !important;
+        border-left: 4px solid #dc3545;
+    }
+    .notif-item-info {
+        background-color: #d6ebff !important;
+        border-left: 4px solid #0d6efd;
     }
     @media (max-width: 991.98px) {
         #notificationsDropdownMenu.anot-notif-menu {
