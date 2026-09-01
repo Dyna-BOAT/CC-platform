@@ -646,6 +646,50 @@
                                 @endphp
 
                                 <div class="row g-2">
+                                    <div class="col-12">
+                                        <div class="fw-semibold small text-uppercase text-muted mb-1">Realni datum</div>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}realni_pocetak" class="form-label small mb-1">Realni početak</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}realni_pocetak"
+                                            name="realni_pocetak"
+                                            value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
+                                        <div class="form-text small">Dopunska: planirani datumi se pomeraju prema realnom početku.</div>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}realni_kraj" class="form-label small mb-1">Realni kraj</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}realni_kraj"
+                                            name="realni_kraj"
+                                            value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
+                                        <div class="form-text small">Nije obavezno: ako ostane prazno, računa se kao realni početak + trajanje.</div>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <input type="hidden" name="dopunska_ponuda" value="0">
+                                        <div class="form-check">
+                                            <input type="checkbox"
+                                                   class="form-check-input"
+                                                   id="{{ $stavka_id }}dopunska_ponuda"
+                                                   name="dopunska_ponuda"
+                                                   value="1"
+                                                   {{ !empty($stavka->dopunska_ponuda) ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="{{ $stavka_id }}dopunska_ponuda">
+                                                Dopunska ponuda
+                                            </label>
+                                            <div class="form-text small">
+                                                Pri unosu realnog početka planirani početak/kraj se pomeraju za isti broj dana.
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12"><hr class="my-1"></div>
+
                                     {{--
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}sifra_ugovaranja" class="form-label small mb-1">Šifra ugovaranja</label>
@@ -666,6 +710,22 @@
                                             placeholder="npr. 1.2.3">
                                     </div>
                                     @endif
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
+                                        <textarea class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}opis_radova"
+                                            name="opis_radova"
+                                            rows="3">{{ $stavka->opis_radova ?? '' }}</textarea>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene (faza)</label>
+                                        <textarea class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}napomene"
+                                            name="napomene"
+                                            rows="2">{{ $stavka->napomene ?? '' }}</textarea>
+                                    </div>
 
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label small mb-1">Status aktivnosti</label>
@@ -711,22 +771,6 @@
                                         'compact' => true,
                                         'canCreateKategorija' => $canEdit ?? false,
                                     ])
-
-                                    <div class="col-12">
-                                        <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
-                                        <textarea class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}opis_radova"
-                                            name="opis_radova"
-                                            rows="3">{{ $stavka->opis_radova ?? '' }}</textarea>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene (faza)</label>
-                                        <textarea class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}napomene"
-                                            name="napomene"
-                                            rows="2">{{ $stavka->napomene ?? '' }}</textarea>
-                                    </div>
 
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}jedinica_mere" class="form-label small mb-1">Jedinica mere</label>
@@ -819,26 +863,6 @@
                                         @endif
                                     </div>
 
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}realni_pocetak" class="form-label small mb-1">Realni početak</label>
-                                        <input type="date"
-                                            class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}realni_pocetak"
-                                            name="realni_pocetak"
-                                            value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
-                                        <div class="form-text small">Dopunska: planirani datumi se pomeraju prema realnom početku.</div>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}realni_kraj" class="form-label small mb-1">Realni kraj</label>
-                                        <input type="date"
-                                            class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}realni_kraj"
-                                            name="realni_kraj"
-                                            value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
-                                        <div class="form-text small">Nije obavezno: ako ostane prazno, računa se kao realni početak + trajanje.</div>
-                                    </div>
-
                                     {{-- Lokacija na objektu (privremeno isključeno) --}}
 
                                     <div class="col-12">
@@ -856,32 +880,6 @@
                                         @endif
                                     </div>
 
-                                    <!-- <div class="col-md-12">
-        <label for="{{ $stavka_id }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
-        <input type="text"
-               inputmode="decimal"
-               class="form-control localized-number"
-               id="{{ $stavka_id }}planirana_vrednost_radova"
-               name="planirana_vrednost_radova">
-    </div> -->
-
-                                    <div class="col-12">
-                                        <input type="hidden" name="dopunska_ponuda" value="0">
-                                        <div class="form-check">
-                                            <input type="checkbox"
-                                                   class="form-check-input"
-                                                   id="{{ $stavka_id }}dopunska_ponuda"
-                                                   name="dopunska_ponuda"
-                                                   value="1"
-                                                   {{ !empty($stavka->dopunska_ponuda) ? 'checked' : '' }}>
-                                            <label class="form-check-label" for="{{ $stavka_id }}dopunska_ponuda">
-                                                Dopunska ponuda
-                                            </label>
-                                            <div class="form-text small">
-                                                Pri unosu realnog početka planirani početak/kraj se pomeraju za isti broj dana.
-                                            </div>
-                                        </div>
-                                    </div>
                                 </div>
 
                             </div>
