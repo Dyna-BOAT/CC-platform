@@ -138,39 +138,6 @@
     </div>
     @endif
 
-    <div class="modal fade" id="dinamikaDelayImpactModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title"><i class="bi bi-exclamation-triangle"></i> Kašnjenje realizacije — naslednici</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-2" id="dinamikaDelayImpactLead"></p>
-                    <p class="small text-muted">Pri čuvanju se planirani datumi naslednika pomeraju po lancu (FS/SS/FF/SF i pomeraj). Ako novi kraj izađe iz ugovorenog roka završetka radova (10+ dana), šalje se obaveštenje koordinatoru i direktorima.</p>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Pozicija</th>
-                                    <th>Veza</th>
-                                    <th>Plan</th>
-                                    <th>Procena zbog kašnjenja</th>
-                                    <th class="text-end">Δ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="dinamikaDelayImpactBody"></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
-                    <button type="button" class="btn btn-warning" id="dinamikaDelayImpactConfirm">Sačuvaj ipak</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Version Management -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light">
@@ -671,7 +638,7 @@
                                 </h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
-                            <div class="modal-body">
+                            <div class="modal-body js-dinamika-edit-step-1">
                                 <!-- @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka]) -->
                                 @php
                                 // per-row unique prefix (e.g. 123_)
@@ -918,9 +885,32 @@
                                 </div>
 
                             </div>
-                            <div class="modal-footer">
+                            <div class="modal-body js-dinamika-edit-step-2 d-none">
+                                <p class="mb-2 js-dinamika-delay-lead"></p>
+                                <p class="small text-muted">Pri čuvanju se planirani datumi naslednika pomeraju po lancu (FS/SS/FF/SF i pomeraj). Ako novi kraj izađe iz ugovorenog roka završetka radova (10+ dana), šalje se obaveštenje koordinatoru i direktorima.</p>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Pozicija</th>
+                                                <th>Veza</th>
+                                                <th>Plan</th>
+                                                <th>Procena zbog kašnjenja</th>
+                                                <th class="text-end">Δ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="js-dinamika-delay-body"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer js-dinamika-edit-step-1-footer">
                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
                                 <button type="submit" class="btn btn-warning">Ažuriraj</button>
+                            </div>
+                            <div class="modal-footer js-dinamika-edit-step-2-footer d-none">
+                                <button type="button" class="btn btn-outline-secondary js-dinamika-delay-back">Nazad</button>
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                                <button type="button" class="btn btn-warning js-dinamika-delay-confirm">Sačuvaj ipak</button>
                             </div>
                         </div>
                     </form>
@@ -2621,7 +2611,6 @@
 (function () {
     const urlTpl = @json(route('dinamika.delay-impact', ['project' => $project->id, 'dinamika' => 'DIN_ID']));
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    let pendingForm = null;
 
     function daysLate(real, plan) {
         if (!real || !plan) return 0;
@@ -2642,11 +2631,41 @@
         return m ? m[1] : '';
     }
 
-    function showModal(leadHtml, rows) {
-        const lead = document.getElementById('dinamikaDelayImpactLead');
-        const body = document.getElementById('dinamikaDelayImpactBody');
-        const modalEl = document.getElementById('dinamikaDelayImpactModal');
-        if (!lead || !body || !modalEl) return;
+    function editModalFromForm(form) {
+        return form ? form.closest('.modal') : null;
+    }
+
+    function resetDelayStep(form) {
+        const modal = editModalFromForm(form);
+        if (!modal) return;
+        modal.querySelector('.js-dinamika-edit-step-1')?.classList.remove('d-none');
+        modal.querySelector('.js-dinamika-edit-step-2')?.classList.add('d-none');
+        modal.querySelector('.js-dinamika-edit-step-1-footer')?.classList.remove('d-none');
+        modal.querySelector('.js-dinamika-edit-step-2-footer')?.classList.add('d-none');
+        const titleSpan = modal.querySelector('.modal-title span');
+        if (titleSpan && modal.dataset.origTitle) {
+            titleSpan.textContent = modal.dataset.origTitle;
+        }
+        if (form) {
+            delete form.dataset.delayConfirmed;
+        }
+    }
+
+    function showDelayStep(form, leadHtml, rows) {
+        const modal = editModalFromForm(form);
+        if (!modal) return;
+        const lead = modal.querySelector('.js-dinamika-delay-lead');
+        const body = modal.querySelector('.js-dinamika-delay-body');
+        if (!lead || !body) return;
+
+        const titleSpan = modal.querySelector('.modal-title span');
+        if (titleSpan) {
+            if (!modal.dataset.origTitle) {
+                modal.dataset.origTitle = titleSpan.textContent.trim();
+            }
+            titleSpan.textContent = 'Kašnjenje realizacije — naslednici';
+        }
+
         lead.innerHTML = leadHtml;
         body.innerHTML = rows.map(function (row) {
             const veza = escapeHtml(row.type || 'FS') + (row.lag_days ? ((row.lag_days > 0 ? '+' : '') + row.lag_days + 'd') : '');
@@ -2660,14 +2679,23 @@
                 + '<td class="text-end text-danger fw-semibold">+' + escapeHtml(String(row.delay_days || 0)) + 'd</td>'
                 + '</tr>';
         }).join('');
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+        modal.querySelector('.js-dinamika-edit-step-1')?.classList.add('d-none');
+        modal.querySelector('.js-dinamika-edit-step-2')?.classList.remove('d-none');
+        modal.querySelector('.js-dinamika-edit-step-1-footer')?.classList.add('d-none');
+        modal.querySelector('.js-dinamika-edit-step-2-footer')?.classList.remove('d-none');
     }
 
-    document.getElementById('dinamikaDelayImpactConfirm')?.addEventListener('click', function () {
-        const form = pendingForm;
-        pendingForm = null;
-        const modalEl = document.getElementById('dinamikaDelayImpactModal');
-        if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    document.addEventListener('click', function (e) {
+        const backBtn = e.target.closest('.js-dinamika-delay-back');
+        if (backBtn) {
+            const form = backBtn.closest('form.edit-stavka-form');
+            if (form) resetDelayStep(form);
+            return;
+        }
+        const confirmBtn = e.target.closest('.js-dinamika-delay-confirm');
+        if (!confirmBtn) return;
+        const form = confirmBtn.closest('form.edit-stavka-form');
         if (!form) return;
         form.dataset.delayConfirmed = '1';
         if (typeof form.requestSubmit === 'function') {
@@ -2675,6 +2703,13 @@
         } else {
             form.submit();
         }
+    });
+
+    document.querySelectorAll('[id^="editStavkaModal-"]').forEach(function (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            const form = modalEl.querySelector('form.edit-stavka-form');
+            resetDelayStep(form);
+        });
     });
 
     function addDaysYmd(ymd, days) {
@@ -2776,12 +2811,12 @@
                 else form.submit();
                 return;
             }
-            pendingForm = form;
             const parts = [];
             if (data.start_delay_days > 0) parts.push('početak +' + data.start_delay_days + 'd');
             if (data.end_delay_days > 0) parts.push('kraj +' + data.end_delay_days + 'd');
             const src = data.source_label ? escapeHtml(data.source_label) : 'ova stavka';
-            showModal(
+            showDelayStep(
+                form,
                 'Realizacija stavke <strong>' + src + '</strong> kasni (' + parts.join(', ') + '). '
                 + 'Sledeće pozicije imaju je kao prethodnika i takođe će kasniti:',
                 affected
