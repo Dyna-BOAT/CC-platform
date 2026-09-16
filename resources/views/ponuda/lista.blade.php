@@ -1028,7 +1028,9 @@
                                     const openLink = document.createElement('a');
                                     const params = new URLSearchParams({
                                         message_id: reply.id,
-                                        attachment_id: attachment.id
+                                        attachment_id: attachment.id,
+                                        attachment_name: attachment.name || 'prilog',
+                                        attachment_mime: attachment.mime || 'application/octet-stream'
                                     });
                                     openLink.href = button.dataset.attachmentUrl + '?' + params.toString();
                                     openLink.target = '_blank';
@@ -1043,6 +1045,8 @@
                                     select.className = 'form-check-input js-gmail-attachment-select';
                                     select.dataset.messageId = reply.id;
                                     select.dataset.attachmentId = attachment.id;
+                                    select.dataset.attachmentName = attachment.name || 'prilog';
+                                    select.dataset.attachmentMime = attachment.mime || 'application/octet-stream';
                                     const selectText = document.createElement('span');
                                     selectText.className = 'form-check-label';
                                     selectText.textContent = 'Dodaj kao dokument ponude';
@@ -1088,7 +1092,9 @@
                                 ).map(function (checkbox) {
                                     return {
                                         message_id: checkbox.dataset.messageId,
-                                        attachment_id: checkbox.dataset.attachmentId
+                                        attachment_id: checkbox.dataset.attachmentId,
+                                        name: checkbox.dataset.attachmentName,
+                                        mime: checkbox.dataset.attachmentMime
                                     };
                                 });
 

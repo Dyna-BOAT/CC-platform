@@ -106,7 +106,14 @@ class GmailUpitReplyService
     /**
      * @return array{name:string,mime:string,size:int,data:string}
      */
-    public function attachment(User $user, ListaPonuda $upit, string $messageId, string $attachmentKey): array
+    public function attachment(
+        User $user,
+        ListaPonuda $upit,
+        string $messageId,
+        string $attachmentKey,
+        ?string $fallbackName = null,
+        ?string $fallbackMime = null
+    ): array
     {
         if (! preg_match('/^[A-Za-z0-9_-]+$/', $messageId)) {
             throw new \InvalidArgumentException('Neispravan Gmail ID poruke.');
@@ -124,13 +131,19 @@ class GmailUpitReplyService
                 throw new \RuntimeException('Izabrani prilog ne pripada odgovoru na ovaj upit.');
             }
 
+            $attachmentKey = rawurldecode(trim($attachmentKey));
             $part = $this->findAttachmentPart($message->getPayload(), $attachmentKey);
-            if (! $part) {
+            $directAttachmentId = str_starts_with($attachmentKey, 'a:')
+                ? substr($attachmentKey, 2)
+                : '';
+            if (! $part && $directAttachmentId === '') {
                 throw new \RuntimeException('Gmail prilog nije pronađen.');
             }
 
             $data = '';
-            $attachmentId = trim((string) ($part->getBody()?->getAttachmentId() ?? ''));
+            $attachmentId = $part
+                ? trim((string) ($part->getBody()?->getAttachmentId() ?? ''))
+                : $directAttachmentId;
             if ($attachmentId !== '') {
                 $resource = $gmail->users_messages_attachments->get('me', $messageId, $attachmentId);
                 $data = $this->decodeBody((string) $resource->getData());
@@ -142,8 +155,8 @@ class GmailUpitReplyService
             }
 
             return [
-                'name' => trim((string) $part->getFilename()) ?: 'prilog',
-                'mime' => (string) ($part->getMimeType() ?: 'application/octet-stream'),
+                'name' => trim((string) ($part?->getFilename() ?: $fallbackName)) ?: 'prilog',
+                'mime' => (string) ($part?->getMimeType() ?: $fallbackMime ?: 'application/octet-stream'),
                 'size' => strlen($data),
                 'data' => $data,
             ];

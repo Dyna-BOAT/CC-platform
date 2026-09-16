@@ -153,12 +153,16 @@ class ListaPonudaController extends Controller
         $data = $request->validate([
             'message_id' => ['required', 'string', 'max:128'],
             'attachment_id' => ['required', 'string', 'max:512'],
+            'attachment_name' => ['nullable', 'string', 'max:255'],
+            'attachment_mime' => ['nullable', 'string', 'max:255'],
         ]);
         $attachment = $replies->attachment(
             $user,
             $ponuda,
             $data['message_id'],
-            $data['attachment_id']
+            $data['attachment_id'],
+            $data['attachment_name'] ?? null,
+            $data['attachment_mime'] ?? null
         );
         $filename = str_replace(["\r", "\n", '"'], ['', '', "'"], basename($attachment['name']));
 
@@ -187,6 +191,8 @@ class ListaPonudaController extends Controller
             'attachments' => ['required', 'array', 'min:1', 'max:10'],
             'attachments.*.message_id' => ['required', 'string', 'max:128'],
             'attachments.*.attachment_id' => ['required', 'string', 'max:512'],
+            'attachments.*.name' => ['nullable', 'string', 'max:255'],
+            'attachments.*.mime' => ['nullable', 'string', 'max:255'],
         ]);
 
         $ponuda->loadMissing(['project', 'poslovniPartner']);
@@ -199,7 +205,9 @@ class ListaPonudaController extends Controller
                     $user,
                     $ponuda,
                     $selected['message_id'],
-                    $selected['attachment_id']
+                    $selected['attachment_id'],
+                    $selected['name'] ?? null,
+                    $selected['mime'] ?? null
                 );
                 if ($attachment['size'] > 50 * 1024 * 1024) {
                     throw new \RuntimeException('Prilog „'.$attachment['name'].'” je veći od 50 MB.');
