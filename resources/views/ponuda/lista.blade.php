@@ -201,6 +201,9 @@
                                 data-ponuda-id="{{ $ponuda->id }}"
                                 data-attachment-url="{{ route('ponude.gmail-reply-attachment', $ponuda) }}"
                                 data-import-url="{{ route('ponude.gmail-reply-attachments.import', $ponuda) }}"
+                                data-storage-destination="{{ $ponuda->project && (string) $ponuda->project->status !== 'neaktivan'
+                                    ? 'Drive projekta: 1.0 Administracija / 1.10 Ponude / 1.10.2 Ulazne ponude / Podizvođači'
+                                    : 'Drive tendera: Tenderi / '.($tender->name ?? 'Tender').' / Ulazne ponude' }}"
                                 data-partner="{{ e($ponuda->poslovniPartner->naziv ?? $ponuda->poslovni_partner_name ?? 'Partner') }}"
                                 data-bs-toggle="modal"
                                 data-bs-target="#gmailRepliesModal">
@@ -1038,18 +1041,12 @@
                                     const select = document.createElement('input');
                                     select.type = 'checkbox';
                                     select.className = 'form-check-input js-gmail-attachment-select';
-                                    select.disabled = true;
                                     select.dataset.messageId = reply.id;
                                     select.dataset.attachmentId = attachment.id;
                                     const selectText = document.createElement('span');
                                     selectText.className = 'form-check-label';
                                     selectText.textContent = 'Dodaj kao dokument ponude';
                                     selectWrap.append(select, selectText);
-
-                                    openLink.addEventListener('click', function () {
-                                        select.disabled = false;
-                                        selectWrap.classList.add('text-success', 'fw-semibold');
-                                    });
 
                                     row.append(name, openLink, selectWrap);
                                     files.appendChild(row);
@@ -1058,8 +1055,13 @@
 
                                 const reviewHint = document.createElement('div');
                                 reviewHint.className = 'small text-muted mt-1';
-                                reviewHint.textContent = 'Prvo preuzmite i otvorite dokument. Tek tada možete da ga označite za dodavanje.';
+                                reviewHint.textContent = 'Checkbox je uvek dostupan. Dokument možete prvo preuzeti i proveriti; na Drive se čuva tek nakon čekiranja i potvrde.';
                                 suggestion.appendChild(reviewHint);
+
+                                const destination = document.createElement('div');
+                                destination.className = 'small fw-semibold text-primary mt-1';
+                                destination.textContent = 'Posle potvrde: ' + (button.dataset.storageDestination || 'odgovarajući Drive folder');
+                                suggestion.appendChild(destination);
                             }
 
                             const actions = document.createElement('div');
@@ -1092,7 +1094,7 @@
 
                                 if (reply.attachments && reply.attachments.length) {
                                     if (!selected.length) {
-                                        alert('Prvo otvorite dokument, zatim označite prilog koji želite da dodate.');
+                                        alert('Označite prilog koji želite da dodate.');
                                         return;
                                     }
 

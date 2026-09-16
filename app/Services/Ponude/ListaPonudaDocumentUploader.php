@@ -3,16 +3,21 @@
 namespace App\Services\Ponude;
 
 use App\Http\Adapter\TenderStorage;
+use App\Http\Adapter\ProjectStorage;
 use App\Models\ListaPonuda;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\TenderDocument;
+use Google\Service\Drive\DriveFile;
 use Illuminate\Http\UploadedFile;
 
 class ListaPonudaDocumentUploader
 {
+    public const PROJECT_ULAZNE_PONUDE_PATH = '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude/Podizvođači';
+
     public function __construct(
         private readonly TenderStorage $tenderStorage,
+        private readonly ProjectStorage $projectStorage,
     ) {}
 
     /**
@@ -29,7 +34,9 @@ class ListaPonudaDocumentUploader
         $project = $this->resolveProject($lista, $project);
         $folderPath = $this->resolveFolderPath($lista, $project);
 
-        $uploaded = $this->tenderStorage->uploadFilesToPonuda($files, $folderPath);
+        $uploaded = $this->usesProjectDrive($project)
+            ? $this->uploadToProjectDrive($project, $files, $folderPath)
+            : $this->tenderStorage->uploadFilesToPonuda($files, $folderPath);
 
         if ($this->usesTenderDriveForProject($project, $lista)) {
             $tenderId = (int) ($project->tender_id ?? $lista->tender_id);
@@ -50,16 +57,21 @@ class ListaPonudaDocumentUploader
 
     public function usesTenderDriveForProject(?Project $project, ?ListaPonuda $lista = null): bool
     {
-        if ($project === null || (string) ($project->status ?? '') !== 'neaktivan') {
-            return false;
+        if ($project === null) {
+            return ! empty($lista?->tender_id);
         }
 
-        return ! empty($project->tender_id) || ! empty($lista?->tender_id);
+        return (string) ($project->status ?? '') === 'neaktivan'
+            && (! empty($project->tender_id) || ! empty($lista?->tender_id));
     }
 
     public function resolveFolderPath(ListaPonuda $lista, ?Project $project = null): string
     {
         $project = $this->resolveProject($lista, $project);
+
+        if ($this->usesProjectDrive($project)) {
+            return self::PROJECT_ULAZNE_PONUDE_PATH;
+        }
 
         if ($this->usesTenderDriveForProject($project, $lista)) {
             $tenderId = (int) ($project->tender_id ?? $lista->tender_id);
@@ -69,6 +81,92 @@ class ListaPonudaDocumentUploader
         }
 
         return 'Ponude';
+    }
+
+    private function usesProjectDrive(?Project $project): bool
+    {
+        return $project !== null && (string) ($project->status ?? '') !== 'neaktivan';
+    }
+
+    /**
+     * @param  list<UploadedFile>  $files
+     * @return list<array{file_id:string,name:string,folder_id:string,webViewLink:?string}>
+     */
+    private function uploadToProjectDrive(Project $project, array $files, string $folderPath): array
+    {
+        $rootId = trim((string) ($project->google_folder_id ?? ''));
+        if ($rootId === '') {
+            throw new \RuntimeException('Aktivan projekat nema povezan Google Drive folder.');
+        }
+
+        $service = $this->projectStorage->getDriveServiceForProject($project);
+        $folderId = $this->getOrCreateProjectFolder($service, $folderPath, $rootId);
+        $uploaded = [];
+
+        foreach ($files as $file) {
+            if (! $file->isValid()) {
+                continue;
+            }
+
+            $content = file_get_contents($file->getRealPath());
+            if ($content === false) {
+                throw new \RuntimeException('Nije moguće pročitati fajl „'.$file->getClientOriginalName().'”.');
+            }
+
+            $created = $service->files->create(new DriveFile([
+                'name' => $file->getClientOriginalName(),
+                'parents' => [$folderId],
+            ]), [
+                'data' => $content,
+                'mimeType' => $file->getMimeType() ?: 'application/octet-stream',
+                'uploadType' => 'multipart',
+                'supportsAllDrives' => true,
+                'fields' => 'id,name,webViewLink',
+            ]);
+
+            $uploaded[] = [
+                'file_id' => (string) $created->getId(),
+                'name' => (string) ($created->getName() ?: $file->getClientOriginalName()),
+                'folder_id' => $folderId,
+                'webViewLink' => $created->getWebViewLink(),
+            ];
+        }
+
+        return $uploaded;
+    }
+
+    private function getOrCreateProjectFolder($service, string $path, string $rootId): string
+    {
+        $parentId = $rootId;
+        foreach (array_filter(explode('/', trim($path, '/'))) as $folderName) {
+            $escapedName = str_replace(["\\", "'"], ["\\\\", "\\'"], trim($folderName));
+            $escapedParent = str_replace(["\\", "'"], ["\\\\", "\\'"], $parentId);
+            $found = $service->files->listFiles([
+                'q' => "mimeType='application/vnd.google-apps.folder' and name='{$escapedName}' and '{$escapedParent}' in parents and trashed=false",
+                'spaces' => 'drive',
+                'supportsAllDrives' => true,
+                'includeItemsFromAllDrives' => true,
+                'fields' => 'files(id,name)',
+                'pageSize' => 1,
+            ]);
+
+            if (! empty($found->getFiles())) {
+                $parentId = (string) $found->getFiles()[0]->getId();
+                continue;
+            }
+
+            $folder = $service->files->create(new DriveFile([
+                'name' => trim($folderName),
+                'mimeType' => 'application/vnd.google-apps.folder',
+                'parents' => [$parentId],
+            ]), [
+                'supportsAllDrives' => true,
+                'fields' => 'id',
+            ]);
+            $parentId = (string) $folder->getId();
+        }
+
+        return $parentId;
     }
 
     /**
