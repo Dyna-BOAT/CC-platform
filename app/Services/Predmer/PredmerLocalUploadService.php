@@ -19,7 +19,7 @@ class PredmerLocalUploadService
 
     public function absoluteDir(Project $project): string
     {
-        return storage_path('app/'.$this->relativeDir($project));
+        return Storage::disk('local')->path($this->relativeDir($project));
     }
 
     /**
@@ -66,7 +66,7 @@ class PredmerLocalUploadService
                 'name' => $display,
                 'extension' => $ext,
                 'source_label' => 'lokalni_upload',
-                'local_path' => storage_path('app/'.$path),
+                'local_path' => $disk->path($path),
             ];
         }
 
