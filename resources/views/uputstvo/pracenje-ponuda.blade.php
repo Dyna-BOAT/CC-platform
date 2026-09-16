@@ -160,11 +160,48 @@
                                         <code>Lista upita za ponudu</code> na projektu služi za slanje upita, status emaila
                                         i dodavanje fajla kad ponuda stigne. Nije zamena za analizu saglasnosti.
                                     </p>
-                                    <ul class="mb-0">
+                                    <ul class="mb-3">
                                         <li><code>Dodaj ponudu</code> — upload dokumenta i vrednosti.</li>
                                         <li><code>Izmeni</code> — odbijena / finalna / razlog (evidencija na listi).</li>
                                         <li>Filteri: kooperant, grupa radova, status, email status, period.</li>
+                                        <li><code>Prikaži odgovore</code> — učitava odgovore iz Gmail inboxa korisnika koji je poslao upit.
+                                            Dugme je dostupno za uspešno i delimično poslate email upite.</li>
                                     </ul>
+
+                                    <figure class="mb-4">
+                                        <img src="{{ asset('uputstvo/odogovr-na-upit/Odogovor na upit za ponudu 1.png') }}"
+                                             alt="Lista upita za ponudu sa dugmetom Prikaži odgovore"
+                                             class="img-fluid rounded border shadow-sm"
+                                             style="max-width:100%;">
+                                        <figcaption class="text-muted small mt-2">
+                                            U koloni <strong>Odgovori</strong> kliknite <code>Prikaži odgovore</code> za željeni upit.
+                                        </figcaption>
+                                    </figure>
+
+                                    <h5 class="h6 text-secondary">Pregled odgovora i dodavanje Gmail priloga</h5>
+                                    <ol class="mb-3">
+                                        <li><strong>Preuzmi / otvori</strong> — otvara prilog radi provere. Ova radnja ga ne čuva na Drive-u.</li>
+                                        <li><strong>Dodaj kao dokument ponude</strong> — čekirajte samo priloge koje želite da sačuvate.</li>
+                                        <li><strong>Otvori odgovor u Gmailu</strong> — otvara celu email prepisku u novom tabu.</li>
+                                        <li><strong>Dodaj označene dokumente</strong> — tek tada se čekirani prilozi čuvaju kao dokumenti ponude.</li>
+                                    </ol>
+                                    <div class="alert alert-info py-2 small">
+                                        Checkbox je uvek dostupan. Sistem u prozoru prikazuje i odredište:
+                                        za projekat koji je u toku koristi se projektni Drive
+                                        (<code>1.10.2 Ulazne ponude / Podizvođači</code>), a za ponudu vezanu samo za tender
+                                        ili neaktivan projekat koristi se folder tog tendera
+                                        (<code>Tenderi / naziv tendera / Ulazne ponude</code>).
+                                    </div>
+                                    <figure class="mb-0">
+                                        <img src="{{ asset('uputstvo/odogovr-na-upit/Odgovor na email upit za ponudu 2.png') }}"
+                                             alt="Gmail odgovor sa prilogom i označenim koracima za pregled i dodavanje dokumenta ponude"
+                                             class="img-fluid rounded border shadow-sm"
+                                             style="max-width:100%;">
+                                        <figcaption class="text-muted small mt-2 mb-0">
+                                            Gmail odgovor i prilog: brojevi 1–4 odgovaraju redosledu iznad.
+                                            Na Drive se ništa ne čuva dok ne označite prilog i ne potvrdite dodavanje.
+                                        </figcaption>
+                                    </figure>
                                 </div>
                             </div>
                         </div>
