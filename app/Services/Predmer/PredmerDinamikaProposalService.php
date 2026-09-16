@@ -43,6 +43,10 @@ class PredmerDinamikaProposalService
     public function propose(PredmerPrepareDraft $draft, array $selectedIdx, array $rowOverrides = []): array
     {
         $project = $draft->project;
+        $project->loadMissing('tender');
+        // projects.tender_id može sadržati stari ID nakon brisanja tendera.
+        // U dinamiku upisujemo vezu samo ako povezani tender zaista postoji.
+        $validTenderId = $project->tender?->id;
         $matched = $this->matchedRows($draft);
         $byIdx = [];
         foreach ($matched as $row) {
@@ -136,7 +140,7 @@ class PredmerDinamikaProposalService
 
             $base = [
                 'project_id' => $project->id,
-                'tender_id' => $project->tender_id,
+                'tender_id' => $validTenderId,
                 'user_id' => $userId,
                 'updated_by' => $userId,
                 'sifra' => mb_substr($sifra, 0, 100),
