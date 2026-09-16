@@ -139,7 +139,7 @@
         <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-sm btn-outline-secondary">Očisti filtere</a>
     </form>
 </div>
-<div class="container mt-4">
+<div class="container-fluid mt-4 px-3">
     <table class="table table-striped table-bordered align-middle">
         <thead class="table-dark">
             <tr>
