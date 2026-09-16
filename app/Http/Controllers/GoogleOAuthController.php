@@ -22,6 +22,7 @@ class GoogleOAuthController extends Controller
         $redirect = config('services.google.redirect') ?: env('GOOGLE_REDIRECT_URI');
         $client->setRedirectUri($redirect);
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
+        $client->addScope('https://www.googleapis.com/auth/gmail.readonly');
         // also request basic profile info in case we need email/subject verification later
         $client->addScope('openid');
         $client->addScope('email');
@@ -91,7 +92,7 @@ class GoogleOAuthController extends Controller
         }
         $user->save();
 
-        return redirect()->back()->with('success', 'Google nalog povezan. Sada možete slati mejlove.');
+        return redirect()->back()->with('success', 'Google nalog povezan. Možete slati mejlove i pregledati odgovore na upite.');
     }
     // public function callback(Request $request)
     // {

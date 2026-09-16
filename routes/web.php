@@ -848,6 +848,9 @@ Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
 Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.delete')
     ->middleware('auth');
+Route::get('/ponude/{ponuda}/gmail-odgovori', [ListaPonudaController::class, 'gmailReplies'])
+    ->name('ponude.gmail-replies')
+    ->middleware('auth');
 
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
 Route::post('/lista-upita-ponuda/{tender}/import-ulazne', [ListaPonudaController::class, 'importUlaznePonude'])

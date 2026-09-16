@@ -18,6 +18,7 @@ use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\User;
 use App\Services\MailService;
+use App\Services\Ponude\GmailUpitReplyService;
 use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
@@ -94,6 +95,49 @@ class ListaPonudaController extends Controller
             ->count();
 
         return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview', 'failedEmailCount'));
+    }
+
+    public function gmailReplies(ListaPonuda $ponuda, GmailUpitReplyService $replies)
+    {
+        $user = Auth::user();
+        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
+            return response()->json([
+                'message' => 'Odgovore iz Gmail inboxa može pregledati samo korisnik koji je poslao upit.',
+            ], 403);
+        }
+
+        if (
+            ! in_array($ponuda->email_status, [
+                ListaPonuda::EMAIL_STATUS_POSLATO,
+                ListaPonuda::EMAIL_STATUS_DELIMICNO,
+            ], true)
+            || ! filled($ponuda->email_subject)
+        ) {
+            return response()->json([
+                'message' => 'Za ovaj red nema uspešno poslatog email upita sa sačuvanim predmetom.',
+            ], 422);
+        }
+
+        try {
+            $items = $replies->replies($user, $ponuda);
+        } catch (\Throwable $e) {
+            \Log::warning('Gmail replies lookup failed', [
+                'lista_ponuda_id' => $ponuda->id,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => $e->getMessage(),
+                'reconnect_url' => route('google.user'),
+            ], 422);
+        }
+
+        return response()->json([
+            'replies' => $items,
+            'count' => count($items),
+            'subject' => $ponuda->email_subject,
+        ]);
     }
 
     /**

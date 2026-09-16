@@ -148,6 +148,7 @@
                 <th>Poslao upit</th>
                 <th>Status</th>
                 <th>Email</th>
+                <th>Odgovori</th>
                 <th>Tip angažovanja</th>
                 <th>Kategorija radova</th>
                 <th>Vidi ponudu</th>
@@ -184,6 +185,28 @@
                 </td>
                 <td>
                     @include('ponuda.partials.email-delivery-cell', ['ponuda' => $ponuda])
+                </td>
+                <td>
+                    @if(
+                        (int) auth()->id() === (int) ($ponuda->user_id ?? 0)
+                        && in_array($ponuda->email_status, [
+                            \App\Models\ListaPonuda::EMAIL_STATUS_POSLATO,
+                            \App\Models\ListaPonuda::EMAIL_STATUS_DELIMICNO,
+                        ], true)
+                        && filled($ponuda->email_subject)
+                    )
+                        <button type="button"
+                                class="btn btn-outline-primary btn-sm js-gmail-replies"
+                                data-url="{{ route('ponude.gmail-replies', $ponuda) }}"
+                                data-ponuda-id="{{ $ponuda->id }}"
+                                data-partner="{{ e($ponuda->poslovniPartner->naziv ?? $ponuda->poslovni_partner_name ?? 'Partner') }}"
+                                data-bs-toggle="modal"
+                                data-bs-target="#gmailRepliesModal">
+                            Prikaži odgovore
+                        </button>
+                    @else
+                        <span class="text-muted">—</span>
+                    @endif
                 </td>
                 <td>
                     @php
@@ -426,6 +449,29 @@
                 </div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gmailRepliesModal" tabindex="-1" aria-labelledby="gmailRepliesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="gmailRepliesModalLabel">Odgovori iz Gmail inboxa</h5>
+                    <div class="small text-muted" id="gmailRepliesContext"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body" id="gmailRepliesBody">
+                <div class="text-muted">Učitavanje…</div>
+            </div>
+            <div class="modal-footer">
+                <a href="{{ route('google.user') }}" class="btn btn-outline-primary btn-sm d-none" id="gmailRepliesReconnect">
+                    Ponovo poveži Gmail
+                </a>
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
             </div>
         </div>
@@ -892,6 +938,145 @@
             if (!e.target.closest('#grupaRadovaSearchLista')) grupaResults.innerHTML = '';
             if (!e.target.closest('#vrstaRadovaSearchLista')) vrstaResults.innerHTML = '';
             if (!e.target.closest('#pozicijaRadovaSearchLista')) pozResults.innerHTML = '';
+        });
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const body = document.getElementById('gmailRepliesBody');
+        const context = document.getElementById('gmailRepliesContext');
+        const reconnect = document.getElementById('gmailRepliesReconnect');
+
+        document.querySelectorAll('.js-gmail-replies').forEach(function (button) {
+            button.addEventListener('click', async function () {
+                if (!body) return;
+
+                body.innerHTML = '<div class="text-muted">Učitavanje odgovora iz inboxa…</div>';
+                if (context) context.textContent = this.dataset.partner || '';
+                if (reconnect) reconnect.classList.add('d-none');
+
+                try {
+                    const response = await fetch(this.dataset.url, {
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        credentials: 'same-origin'
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw Object.assign(new Error(data.message || 'Odgovori nisu dostupni.'), { data: data });
+                    }
+
+                    body.innerHTML = '';
+                    if (!data.replies || data.replies.length === 0) {
+                        body.innerHTML = '<div class="alert alert-info mb-0">Nema pronađenih odgovora u Gmail inboxu za predmet ovog upita.</div>';
+                        return;
+                    }
+
+                    data.replies.forEach(function (reply) {
+                        const card = document.createElement('article');
+                        card.className = 'card mb-3';
+
+                        const header = document.createElement('div');
+                        header.className = 'card-header bg-light';
+                        const from = document.createElement('div');
+                        from.className = 'fw-semibold';
+                        from.textContent = reply.from || 'Nepoznat pošiljalac';
+                        const meta = document.createElement('div');
+                        meta.className = 'small text-muted';
+                        meta.textContent = [reply.date, reply.subject].filter(Boolean).join(' · ');
+                        header.append(from, meta);
+                        card.appendChild(header);
+
+                        if (reply.suggest_offer_update) {
+                            const suggestion = document.createElement('div');
+                            suggestion.className = 'alert alert-warning rounded-0 border-start-0 border-end-0 mb-0 py-2';
+
+                            const title = document.createElement('div');
+                            title.className = 'fw-semibold';
+                            title.textContent = 'Predlog: ažurirajte dokument ponude na ovoj stavci.';
+                            suggestion.appendChild(title);
+
+                            const reason = document.createElement('div');
+                            reason.className = 'small';
+                            reason.textContent = reply.suggestion_reason || 'Odgovor izgleda kao pristigla ponuda.';
+                            suggestion.appendChild(reason);
+
+                            if (reply.attachments && reply.attachments.length) {
+                                const files = document.createElement('div');
+                                files.className = 'd-flex flex-wrap gap-1 mt-2';
+                                reply.attachments.forEach(function (attachment) {
+                                    const badge = document.createElement('span');
+                                    badge.className = 'badge bg-light text-dark border';
+                                    const size = Number(attachment.size || 0);
+                                    const sizeLabel = size > 0
+                                        ? ' · ' + (size >= 1048576
+                                            ? (size / 1048576).toFixed(1) + ' MB'
+                                            : Math.max(1, Math.round(size / 1024)) + ' KB')
+                                        : '';
+                                    badge.textContent = (attachment.name || 'Prilog') + sizeLabel;
+                                    files.appendChild(badge);
+                                });
+                                suggestion.appendChild(files);
+                            }
+
+                            const actions = document.createElement('div');
+                            actions.className = 'd-flex flex-wrap gap-2 mt-2';
+                            if (reply.gmail_url) {
+                                const gmailLink = document.createElement('a');
+                                gmailLink.className = 'btn btn-sm btn-outline-dark';
+                                gmailLink.href = reply.gmail_url;
+                                gmailLink.target = '_blank';
+                                gmailLink.rel = 'noopener';
+                                gmailLink.textContent = 'Otvori odgovor u Gmailu';
+                                actions.appendChild(gmailLink);
+                            }
+
+                            const updateButton = document.createElement('button');
+                            updateButton.type = 'button';
+                            updateButton.className = 'btn btn-sm btn-warning';
+                            updateButton.textContent = 'Dodaj / ažuriraj dokument ponude';
+                            updateButton.addEventListener('click', function () {
+                                const uploadButton = document.querySelector(
+                                    '.js-upload-ponuda-btn[data-id="' + String(button.dataset.ponudaId || '') + '"]'
+                                );
+                                const modalElement = document.getElementById('gmailRepliesModal');
+                                if (modalElement && typeof bootstrap !== 'undefined') {
+                                    const modal = bootstrap.Modal.getInstance(modalElement);
+                                    if (modal) modal.hide();
+                                }
+                                if (uploadButton) {
+                                    setTimeout(function () { uploadButton.click(); }, 250);
+                                }
+                            });
+                            actions.appendChild(updateButton);
+                            suggestion.appendChild(actions);
+                            card.appendChild(suggestion);
+                        }
+
+                        const cardBody = document.createElement('pre');
+                        cardBody.className = 'card-body mb-0';
+                        cardBody.style.whiteSpace = 'pre-wrap';
+                        cardBody.style.fontFamily = '"Segoe UI", Tahoma, Arial, sans-serif';
+                        cardBody.style.fontSize = '14px';
+                        cardBody.textContent = reply.body || '(poruka bez tekstualnog sadržaja)';
+
+                        card.appendChild(cardBody);
+                        body.appendChild(card);
+                    });
+                } catch (error) {
+                    body.innerHTML = '';
+                    const alert = document.createElement('div');
+                    alert.className = 'alert alert-warning mb-0';
+                    alert.textContent = error.message || 'Odgovori nisu dostupni.';
+                    body.appendChild(alert);
+                    if (reconnect && error.data && error.data.reconnect_url) {
+                        reconnect.href = error.data.reconnect_url;
+                        reconnect.classList.remove('d-none');
+                    }
+                }
+            });
         });
     });
 </script>
