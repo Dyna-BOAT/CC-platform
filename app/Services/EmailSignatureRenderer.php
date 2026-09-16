@@ -74,8 +74,13 @@ class EmailSignatureRenderer
         $linkText = $template ? trim((string) $template->learn_more_text) : '';
         $linkUrl = $template ? trim((string) $template->learn_more_url) : '';
 
-        $html = '<div lang="sr" style="margin-top:0;padding-top:4px;border-top:1px solid #e9ecef;'
-            . $this->blockStyle() . '">';
+        $html = '<table role="presentation" lang="sr" width="' . self::CONTENT_WIDTH_PX . '" '
+            . 'cellpadding="0" cellspacing="0" border="0" '
+            . 'style="width:100%;max-width:' . self::CONTENT_WIDTH_PX . 'px;margin-top:0;'
+            . 'border-collapse:collapse;table-layout:fixed;' . $this->baseTextStyle() . '">'
+            . '<tr><td width="' . self::CONTENT_WIDTH_PX . '" '
+            . 'style="width:' . self::CONTENT_WIDTH_PX . 'px;max-width:100%;padding:4px 0 0 0;'
+            . 'border-top:1px solid #e9ecef;vertical-align:top;overflow-wrap:break-word;word-wrap:break-word;">';
 
         // 1. Logo
         if ($headerUrl) {
@@ -131,7 +136,7 @@ class EmailSignatureRenderer
                 . '</div>';
         }
 
-        $html .= '</div>';
+        $html .= '</td></tr></table>';
 
         return $html;
     }
