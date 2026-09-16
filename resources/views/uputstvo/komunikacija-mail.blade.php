@@ -37,7 +37,12 @@
                 </div>
                 <div class="card-body">
                     <h5 class="h6 text-secondary">2.1 Dugme „Upit” (po redu)</h5>
-                    <p>Dugme <strong>Upit</strong> u koloni akcija otvara stranicu komunikacije sa pred popunjenim predmetom i tekstom. Ako u <strong>prvoj koloni</strong> tabele ima označenih stavki (checkbox), u mail se prosleđuju <strong>sve označene</strong> stavke — nije bitno na kom redu kliknete „Upit”. Ako <strong>ništa nije označeno</strong>, u poruku ide samo stavka onog reda na kome ste kliknuli „Upit”. U formi se prikazuje blok <strong>Veza sa stavkama dinamike</strong> za te stavke; pri slanju se ID-jevi upisuju u evidenciju (<code>meta.dinamika_ids</code>).</p>
+                    <p>Dugme <strong>Upit</strong> u koloni akcija otvara stranicu komunikacije sa pred popunjenim predmetom i tekstom. Ako u <strong>prvoj koloni</strong> tabele ima označenih stavki (checkbox), u mail se prosleđuju <strong>sve označene</strong> stavke — nije bitno na kom redu kliknete „Upit”. Ako <strong>ništa nije označeno</strong>, u poruku ide samo stavka onog reda na kome ste kliknuli „Upit”. U formi se prikazuje sklopivi blok <strong>Veza sa stavkama dinamike</strong>.</p>
+                    <div class="alert alert-info py-2">
+                        <strong>Veza sa dinamikom nije obavezna.</strong> Predmet i tekst možete koristiti i menjati nezavisno od stavki.
+                        Samo čekirane stavke upisuju se u evidenciju poruke (<code>meta.dinamika_ids</code>); ako nijedna nije
+                        čekirana, email se normalno šalje bez veze sa dinamikom.
+                    </div>
 
                     <h5 class="h6 text-secondary mt-4">2.2 Više stavki — dugme „Mail (izabrane)”</h5>
                     <ol>
@@ -86,6 +91,8 @@
                             (neosetljivo na velika/mala slova). Kucajte npr. ime osobe ili ulogu (koordinator, investitor…).</li>
                         <li>Kada je pretraga <strong>upisana</strong>, kartice primalaca prelaze u naglašen prikaz (žuti okvir) radi lakšeg skeniranja rezultata.</li>
                         <li>Pojavljuje se opcija <strong>Uključi u slanje</strong>: ako je isključite za osobu, njena polja To/CC se onemogućavaju i ta osoba ne ulazi u poruku, iako je i dalje vidljiva u filtriranom prikazu.</li>
+                        <li>Za slanje mora biti označen najmanje jedan primalac pod <strong>To</strong>. Samo označen <strong>CC</strong> nije dovoljan.</li>
+                        <li>Možete označiti više <strong>To</strong> i <strong>CC</strong> primalaca. Izbor ostaje sačuvan i kada pretražujete ili filtrirate matricu.</li>
                         <li>Ako niko ne odgovara filteru, prikazuje se poruka da nema pogodaka.</li>
                     </ul>
                     <p class="mb-0 small text-muted">Bez validne e-mail adrese u matrici, osoba ne može primiti poruku (Gmail šalje samo na izabrane To/CC sa adresom).</p>
@@ -115,6 +122,11 @@
                             Ako folder ne izaberete, koristi se struktura komunikacije po listi evidencije
                             (<code>2.0 Komunikacija / …</code>).</li>
                     </ul>
+                    <div class="alert alert-success py-2 mb-3">
+                        <strong>Više primalaca ne pravi više kopija priloga.</strong> Lokalni prilog se pri slanju prvo
+                        sačuva jednom na Drive, a zatim se ista datoteka šalje svim označenim <strong>To</strong> primaocima.
+                        Ako Drive čuvanje ne uspe, nakon slanja prikazuje se upozorenje sa nazivom fajla i razlogom greške.
+                    </div>
                     <p class="mb-3">Slanje obavlja Gmail nalog korisnika koji je povezan u profilu (OAuth); bez povezanog naloga slanje nije moguće.</p>
                     @php
                         $prilogShotCandidates = [
