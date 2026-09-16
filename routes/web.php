@@ -285,9 +285,11 @@ Route::get('/uputstvo/organizacija-dokumentacije', function () {
     return view('uputstvo.organizacija-dokumentacije', compact('rootFiles', 'groupedFiles'));
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
-Route::get('/uputstvo', function () {
+Route::get('/uputstva', function () {
     return view('uputstvo.index');
 })->middleware(['auth'])->name('uputstvo.index');
+
+Route::redirect('/uputstvo', '/uputstva');
 
 // Serve templates with forced download headers from storage/public/sabloniIzvodjenje
 Route::get('/uputstvo/template/download/{path}', function ($path) {
