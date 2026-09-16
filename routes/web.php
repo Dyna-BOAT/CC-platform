@@ -851,6 +851,12 @@ Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy']
 Route::get('/ponude/{ponuda}/gmail-odgovori', [ListaPonudaController::class, 'gmailReplies'])
     ->name('ponude.gmail-replies')
     ->middleware('auth');
+Route::get('/ponude/{ponuda}/gmail-prilog', [ListaPonudaController::class, 'gmailReplyAttachment'])
+    ->name('ponude.gmail-reply-attachment')
+    ->middleware('auth');
+Route::post('/ponude/{ponuda}/gmail-prilozi/dodaj', [ListaPonudaController::class, 'importGmailReplyAttachments'])
+    ->name('ponude.gmail-reply-attachments.import')
+    ->middleware('auth');
 
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
 Route::post('/lista-upita-ponuda/{tender}/import-ulazne', [ListaPonudaController::class, 'importUlaznePonude'])

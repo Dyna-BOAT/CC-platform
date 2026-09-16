@@ -199,6 +199,8 @@
                                 class="btn btn-outline-primary btn-sm js-gmail-replies"
                                 data-url="{{ route('ponude.gmail-replies', $ponuda) }}"
                                 data-ponuda-id="{{ $ponuda->id }}"
+                                data-attachment-url="{{ route('ponude.gmail-reply-attachment', $ponuda) }}"
+                                data-import-url="{{ route('ponude.gmail-reply-attachments.import', $ponuda) }}"
                                 data-partner="{{ e($ponuda->poslovniPartner->naziv ?? $ponuda->poslovni_partner_name ?? 'Partner') }}"
                                 data-bs-toggle="modal"
                                 data-bs-target="#gmailRepliesModal">
@@ -1005,20 +1007,59 @@
 
                             if (reply.attachments && reply.attachments.length) {
                                 const files = document.createElement('div');
-                                files.className = 'd-flex flex-wrap gap-1 mt-2';
+                                files.className = 'mt-2';
                                 reply.attachments.forEach(function (attachment) {
-                                    const badge = document.createElement('span');
-                                    badge.className = 'badge bg-light text-dark border';
+                                    const row = document.createElement('div');
+                                    row.className = 'd-flex flex-wrap align-items-center gap-2 border rounded bg-light p-2 mb-1';
                                     const size = Number(attachment.size || 0);
                                     const sizeLabel = size > 0
                                         ? ' · ' + (size >= 1048576
                                             ? (size / 1048576).toFixed(1) + ' MB'
                                             : Math.max(1, Math.round(size / 1024)) + ' KB')
                                         : '';
-                                    badge.textContent = (attachment.name || 'Prilog') + sizeLabel;
-                                    files.appendChild(badge);
+
+                                    const name = document.createElement('span');
+                                    name.className = 'small fw-semibold flex-grow-1';
+                                    name.textContent = (attachment.name || 'Prilog') + sizeLabel;
+
+                                    const openLink = document.createElement('a');
+                                    const params = new URLSearchParams({
+                                        message_id: reply.id,
+                                        attachment_id: attachment.id
+                                    });
+                                    openLink.href = button.dataset.attachmentUrl + '?' + params.toString();
+                                    openLink.target = '_blank';
+                                    openLink.rel = 'noopener';
+                                    openLink.className = 'btn btn-sm btn-outline-primary';
+                                    openLink.textContent = 'Preuzmi / otvori';
+
+                                    const selectWrap = document.createElement('label');
+                                    selectWrap.className = 'form-check mb-0 small';
+                                    const select = document.createElement('input');
+                                    select.type = 'checkbox';
+                                    select.className = 'form-check-input js-gmail-attachment-select';
+                                    select.disabled = true;
+                                    select.dataset.messageId = reply.id;
+                                    select.dataset.attachmentId = attachment.id;
+                                    const selectText = document.createElement('span');
+                                    selectText.className = 'form-check-label';
+                                    selectText.textContent = 'Dodaj kao dokument ponude';
+                                    selectWrap.append(select, selectText);
+
+                                    openLink.addEventListener('click', function () {
+                                        select.disabled = false;
+                                        selectWrap.classList.add('text-success', 'fw-semibold');
+                                    });
+
+                                    row.append(name, openLink, selectWrap);
+                                    files.appendChild(row);
                                 });
                                 suggestion.appendChild(files);
+
+                                const reviewHint = document.createElement('div');
+                                reviewHint.className = 'small text-muted mt-1';
+                                reviewHint.textContent = 'Prvo preuzmite i otvorite dokument. Tek tada možete da ga označite za dodavanje.';
+                                suggestion.appendChild(reviewHint);
                             }
 
                             const actions = document.createElement('div');
@@ -1036,8 +1077,54 @@
                             const updateButton = document.createElement('button');
                             updateButton.type = 'button';
                             updateButton.className = 'btn btn-sm btn-warning';
-                            updateButton.textContent = 'Dodaj / ažuriraj dokument ponude';
-                            updateButton.addEventListener('click', function () {
+                            updateButton.textContent = reply.attachments && reply.attachments.length
+                                ? 'Dodaj označene dokumente'
+                                : 'Dodaj / ažuriraj dokument ponude';
+                            updateButton.addEventListener('click', async function () {
+                                const selected = Array.from(
+                                    suggestion.querySelectorAll('.js-gmail-attachment-select:checked')
+                                ).map(function (checkbox) {
+                                    return {
+                                        message_id: checkbox.dataset.messageId,
+                                        attachment_id: checkbox.dataset.attachmentId
+                                    };
+                                });
+
+                                if (reply.attachments && reply.attachments.length) {
+                                    if (!selected.length) {
+                                        alert('Prvo otvorite dokument, zatim označite prilog koji želite da dodate.');
+                                        return;
+                                    }
+
+                                    updateButton.disabled = true;
+                                    updateButton.textContent = 'Čuvanje na Drive…';
+                                    try {
+                                        const importResponse = await fetch(button.dataset.importUrl, {
+                                            method: 'POST',
+                                            headers: {
+                                                'Accept': 'application/json',
+                                                'Content-Type': 'application/json',
+                                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                                                'X-Requested-With': 'XMLHttpRequest'
+                                            },
+                                            credentials: 'same-origin',
+                                            body: JSON.stringify({ attachments: selected })
+                                        });
+                                        const importData = await importResponse.json();
+                                        if (!importResponse.ok) {
+                                            throw new Error(importData.message || 'Dokument nije sačuvan.');
+                                        }
+                                        updateButton.className = 'btn btn-sm btn-success';
+                                        updateButton.textContent = importData.message || 'Dokument je sačuvan';
+                                        setTimeout(function () { window.location.reload(); }, 1000);
+                                    } catch (importError) {
+                                        updateButton.disabled = false;
+                                        updateButton.textContent = 'Dodaj označene dokumente';
+                                        alert(importError.message || 'Dokument nije sačuvan.');
+                                    }
+                                    return;
+                                }
+
                                 const uploadButton = document.querySelector(
                                     '.js-upload-ponuda-btn[data-id="' + String(button.dataset.ponudaId || '') + '"]'
                                 );

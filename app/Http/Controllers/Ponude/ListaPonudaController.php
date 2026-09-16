@@ -140,6 +140,148 @@ class ListaPonudaController extends Controller
         ]);
     }
 
+    public function gmailReplyAttachment(
+        Request $request,
+        ListaPonuda $ponuda,
+        GmailUpitReplyService $replies
+    ) {
+        $user = Auth::user();
+        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
+            abort(403, 'Prilog može otvoriti samo korisnik koji je poslao upit.');
+        }
+
+        $data = $request->validate([
+            'message_id' => ['required', 'string', 'max:128'],
+            'attachment_id' => ['required', 'string', 'max:512'],
+        ]);
+        $attachment = $replies->attachment(
+            $user,
+            $ponuda,
+            $data['message_id'],
+            $data['attachment_id']
+        );
+        $filename = str_replace(["\r", "\n", '"'], ['', '', "'"], basename($attachment['name']));
+
+        return response($attachment['data'], 200, [
+            'Content-Type' => $attachment['mime'],
+            'Content-Length' => (string) $attachment['size'],
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function importGmailReplyAttachments(
+        Request $request,
+        ListaPonuda $ponuda,
+        GmailUpitReplyService $replies,
+        ListaPonudaDocumentUploader $uploader
+    ) {
+        $user = Auth::user();
+        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
+            return response()->json([
+                'message' => 'Priloge može dodati samo korisnik koji je poslao upit.',
+            ], 403);
+        }
+
+        $data = $request->validate([
+            'attachments' => ['required', 'array', 'min:1', 'max:10'],
+            'attachments.*.message_id' => ['required', 'string', 'max:128'],
+            'attachments.*.attachment_id' => ['required', 'string', 'max:512'],
+        ]);
+
+        $ponuda->loadMissing(['project', 'poslovniPartner']);
+        $tempPaths = [];
+        $files = [];
+
+        try {
+            foreach ($data['attachments'] as $selected) {
+                $attachment = $replies->attachment(
+                    $user,
+                    $ponuda,
+                    $selected['message_id'],
+                    $selected['attachment_id']
+                );
+                if ($attachment['size'] > 50 * 1024 * 1024) {
+                    throw new \RuntimeException('Prilog „'.$attachment['name'].'” je veći od 50 MB.');
+                }
+
+                $extension = pathinfo($attachment['name'], PATHINFO_EXTENSION);
+                $tempPath = tempnam(sys_get_temp_dir(), 'gmail_offer_');
+                if ($tempPath === false) {
+                    throw new \RuntimeException('Nije moguće pripremiti Gmail prilog.');
+                }
+                if ($extension !== '') {
+                    $pathWithExtension = $tempPath.'.'.preg_replace('/[^A-Za-z0-9]/', '', $extension);
+                    rename($tempPath, $pathWithExtension);
+                    $tempPath = $pathWithExtension;
+                }
+                if (file_put_contents($tempPath, $attachment['data']) === false) {
+                    throw new \RuntimeException('Nije moguće sačuvati Gmail prilog za upload.');
+                }
+
+                $tempPaths[] = $tempPath;
+                $files[] = new \Illuminate\Http\UploadedFile(
+                    $tempPath,
+                    $attachment['name'],
+                    $attachment['mime'],
+                    null,
+                    true
+                );
+            }
+
+            $uploadedFiles = $uploader->upload($files, $ponuda, $ponuda->project);
+            $added = 0;
+            $updated = 0;
+            foreach ($uploadedFiles as $file) {
+                $existing = PonudaDokument::query()
+                    ->where('lista_ponuda_id', $ponuda->id)
+                    ->where('filename', $file['name'])
+                    ->latest('id')
+                    ->first();
+                $values = [
+                    'user_id' => $user->id,
+                    'filename' => $file['name'],
+                    'google_file_id' => $file['file_id'],
+                    'path' => $file['file_id'],
+                    'poslovni_partner_name' => $ponuda->poslovniPartner?->naziv
+                        ?? $ponuda->poslovni_partner_name,
+                    'poslovni_partner_id' => $ponuda->poslovni_partner_id,
+                    'tender_id' => $ponuda->tender_id,
+                ];
+
+                if ($existing) {
+                    $existing->update($values);
+                    $updated++;
+                } else {
+                    PonudaDokument::create(array_merge($values, [
+                        'lista_ponuda_id' => $ponuda->id,
+                    ]));
+                    $added++;
+                }
+            }
+
+            return response()->json([
+                'message' => "Dokumenti ponude su sačuvani (novi: {$added}, ažurirani: {$updated}).",
+                'added' => $added,
+                'updated' => $updated,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Gmail reply attachment import failed', [
+                'lista_ponuda_id' => $ponuda->id,
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        } finally {
+            foreach ($tempPaths as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+        }
+    }
+
     /**
      * Uvoz ponuda podizvođača sa Drive foldera 1.10.2 Ulazne ponude + iz plan_ugovaranja_files (type=ponuda).
      */

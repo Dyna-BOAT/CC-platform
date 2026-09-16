@@ -19,7 +19,7 @@ class GmailUpitReplyService
      *     subject:string,
      *     date:string,
      *     body:string,
-     *     attachments:list<array{name:string,mime:string,size:int}>,
+     *     attachments:list<array{id:string,name:string,mime:string,size:int}>,
      *     suggest_offer_update:bool,
      *     suggestion_reason:?string,
      *     gmail_url:string
@@ -36,24 +36,7 @@ class GmailUpitReplyService
             throw new \RuntimeException('Upit nema sačuvan predmet emaila, pa odgovor nije moguće pronaći.');
         }
 
-        $client = new GoogleClient();
-        $client->setClientId(config('services.google.client_id'));
-        $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(config('services.google.redirect'));
-        $client->setAccessType('offline');
-        $client->refreshToken($user->google_refresh_token);
-
-        $token = $client->getAccessToken();
-        if (is_array($token) && ! empty($token['access_token'])) {
-            $user->forceFill([
-                'google_access_token' => $token['access_token'],
-                'google_token_expires_at' => isset($token['expires_in'])
-                    ? now()->addSeconds((int) $token['expires_in'])
-                    : $user->google_token_expires_at,
-            ])->save();
-        }
-
-        $gmail = new Gmail($client);
+        $gmail = $this->gmail($user);
         $after = ($upit->email_sent_at ?? $upit->created_at ?? now())
             ->copy()
             ->subDay()
@@ -121,6 +104,57 @@ class GmailUpitReplyService
     }
 
     /**
+     * @return array{name:string,mime:string,size:int,data:string}
+     */
+    public function attachment(User $user, ListaPonuda $upit, string $messageId, string $attachmentKey): array
+    {
+        if (! preg_match('/^[A-Za-z0-9_-]+$/', $messageId)) {
+            throw new \InvalidArgumentException('Neispravan Gmail ID poruke.');
+        }
+
+        try {
+            $gmail = $this->gmail($user);
+            $message = $gmail->users_messages->get('me', $messageId, ['format' => 'full']);
+            if (! in_array('INBOX', (array) $message->getLabelIds(), true)) {
+                throw new \RuntimeException('Izabrana poruka nije u Gmail inboxu.');
+            }
+
+            $headers = $this->headers($message->getPayload());
+            if (! $this->sameSubject((string) ($headers['subject'] ?? ''), (string) $upit->email_subject)) {
+                throw new \RuntimeException('Izabrani prilog ne pripada odgovoru na ovaj upit.');
+            }
+
+            $part = $this->findAttachmentPart($message->getPayload(), $attachmentKey);
+            if (! $part) {
+                throw new \RuntimeException('Gmail prilog nije pronađen.');
+            }
+
+            $data = '';
+            $attachmentId = trim((string) ($part->getBody()?->getAttachmentId() ?? ''));
+            if ($attachmentId !== '') {
+                $resource = $gmail->users_messages_attachments->get('me', $messageId, $attachmentId);
+                $data = $this->decodeBody((string) $resource->getData());
+            } else {
+                $data = $this->decodeBody((string) ($part->getBody()?->getData() ?? ''));
+            }
+            if ($data === '') {
+                throw new \RuntimeException('Gmail prilog je prazan ili nije moguće pročitati ga.');
+            }
+
+            return [
+                'name' => trim((string) $part->getFilename()) ?: 'prilog',
+                'mime' => (string) ($part->getMimeType() ?: 'application/octet-stream'),
+                'size' => strlen($data),
+                'data' => $data,
+            ];
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw $this->readableException($e);
+        }
+    }
+
+    /**
      * @return array<string, string>
      */
     private function headers(?MessagePart $payload): array
@@ -137,7 +171,7 @@ class GmailUpitReplyService
     }
 
     /**
-     * @return list<array{name:string,mime:string,size:int}>
+     * @return list<array{id:string,name:string,mime:string,size:int}>
      */
     private function attachments(?MessagePart $part): array
     {
@@ -161,6 +195,9 @@ class GmailUpitReplyService
         }
         if ($filename !== '' && ! $isInline && ($attachmentId !== '' || $embeddedData !== '')) {
             $out[] = [
+                'id' => $attachmentId !== ''
+                    ? 'a:'.$attachmentId
+                    : 'p:'.trim((string) $part->getPartId()),
                 'name' => $filename,
                 'mime' => (string) ($part->getMimeType() ?: 'application/octet-stream'),
                 'size' => (int) ($part->getBody()?->getSize() ?? 0),
@@ -172,6 +209,45 @@ class GmailUpitReplyService
         }
 
         return $out;
+    }
+
+    private function findAttachmentPart(?MessagePart $part, string $key): ?MessagePart
+    {
+        if (! $part) {
+            return null;
+        }
+
+        $attachmentId = trim((string) ($part->getBody()?->getAttachmentId() ?? ''));
+        $partId = trim((string) $part->getPartId());
+        if (
+            ($attachmentId !== '' && hash_equals('a:'.$attachmentId, $key))
+            || ($partId !== '' && hash_equals('p:'.$partId, $key))
+        ) {
+            return $part;
+        }
+
+        foreach ($part->getParts() ?? [] as $child) {
+            $found = $this->findAttachmentPart($child, $key);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    private function sameSubject(string $replySubject, string $originalSubject): bool
+    {
+        $normalize = static function (string $value): string {
+            do {
+                $previous = $value;
+                $value = trim((string) preg_replace('/^(re|fw|fwd)\s*:\s*/i', '', $value));
+            } while ($value !== $previous);
+
+            return mb_strtolower(preg_replace('/\s+/u', ' ', $value) ?? $value);
+        };
+
+        return $normalize($replySubject) === $normalize($originalSubject);
     }
 
     private function looksLikeOffer(string $subject, string $body): bool
@@ -238,5 +314,31 @@ class GmailUpitReplyService
         }
 
         return new \RuntimeException('Gmail odgovori trenutno nisu dostupni: '.$e->getMessage(), 0, $e);
+    }
+
+    private function gmail(User $user): Gmail
+    {
+        if (! filled($user->google_refresh_token)) {
+            throw new \RuntimeException('Gmail nalog nije povezan.');
+        }
+
+        $client = new GoogleClient();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setRedirectUri(config('services.google.redirect'));
+        $client->setAccessType('offline');
+        $client->refreshToken($user->google_refresh_token);
+
+        $token = $client->getAccessToken();
+        if (is_array($token) && ! empty($token['access_token'])) {
+            $user->forceFill([
+                'google_access_token' => $token['access_token'],
+                'google_token_expires_at' => isset($token['expires_in'])
+                    ? now()->addSeconds((int) $token['expires_in'])
+                    : $user->google_token_expires_at,
+            ])->save();
+        }
+
+        return new Gmail($client);
     }
 }
