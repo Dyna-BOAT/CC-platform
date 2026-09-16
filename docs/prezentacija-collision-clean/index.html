@@ -253,6 +253,7 @@
         <div class="cta-row">
           <span class="pill" data-i18n="pill.predmer">Predmer</span>
           <span class="pill" data-i18n="pill.dinamika">Dinamika</span>
+          <span class="pill" data-i18n="pill.poredjenje">Poređenje ponuda</span>
           <span class="pill" data-i18n="pill.ugovaranje">Ugovaranje</span>
           <span class="pill" data-i18n="pill.nabavka">Nabavka</span>
           <span class="pill" data-i18n="pill.pokrivanje">Pokrivanje</span>
@@ -354,6 +355,40 @@
     </section>
 
     <section class="slide slide-light">
+      <div class="pad" style="overflow-y:auto;">
+        <div class="eyebrow" data-i18n="dyn.eyebrow">Modul · Dinamika izvođenja</div>
+        <h2 data-i18n="dyn.h2">Plan reaguje na stvarnu realizaciju</h2>
+        <p class="lead" data-i18n="dyn.lead">Dinamika nije samo Gantt: čuva verzije, prati odstupanja i pre čuvanja pokazuje kako kašnjenje utiče na naslednike i ugovoreni rok.</p>
+        <div class="modules">
+          <div class="mod">
+            <strong data-i18n="dyn.t1">Excel, WBS i kontrolisane verzije</strong>
+            <span data-i18n="dyn.d1">Import i izvoz, sortiranje po WBS-u, draft za izmene i potvrđena verzija koja ostaje zaključana.</span>
+          </div>
+          <div class="mod">
+            <strong data-i18n="dyn.t2">Poređenje i istorija promena</strong>
+            <span data-i18n="dyn.d2">Vidi se šta je preneto, šta je menjano i kako se ista stavka razlikuje između dve verzije.</span>
+          </div>
+          <div class="mod">
+            <strong data-i18n="dyn.t3">Planirani i realni datumi</strong>
+            <span data-i18n="dyn.d3">Realni kraj se računa iz početka i trajanja kada nije unet — manje ručnog rada i potpunija evidencija.</span>
+          </div>
+          <div class="mod">
+            <strong data-i18n="dyn.t4">Veze i lančano pomeranje</strong>
+            <span data-i18n="dyn.d4">FS, SS, FF i SF veze prenose pomeranje kroz naslednike; uticaj se pregleda pre konačnog čuvanja.</span>
+          </div>
+          <div class="mod">
+            <strong data-i18n="dyn.t5">Upozorenja na kašnjenje</strong>
+            <span data-i18n="dyn.d5">Odstupanje od plana i probijanje ugovorenog kraja aktiviraju jasna obaveštenja odgovornim ulogama.</span>
+          </div>
+          <div class="mod">
+            <strong data-i18n="dyn.t6">Ugovaranje i dopunski radovi</strong>
+            <span data-i18n="dyn.d6">Veze sa planom prenose se u novu verziju, a dopunska stavka može odmah pokrenuti ponudu investitoru.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
       <div class="pad two-col">
         <div class="visual"><img src="assets/ugovaranje-nabavka.png" alt="" /></div>
         <div>
@@ -364,6 +399,42 @@
             <div class="mod"><strong data-i18n="un.t1">Plan (pod)ugovaranja</strong><span data-i18n="un.d1">Status, veza na odobreni dokument, Gantt po grupi.</span></div>
             <div class="mod"><strong data-i18n="un.t2">Plan nabavke</strong><span data-i18n="un.d2">Nacrt iz dinamike (Početak IR + količina).</span></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide slide-light">
+      <div class="spine-wrap">
+        <div>
+          <div class="eyebrow" data-i18n="cmp.eyebrow">Modul · Poređenje ponuda</div>
+          <h2 data-i18n="cmp.h2">Ponude u istoj tabeli — odstupanja odmah vidljiva</h2>
+          <p class="lead" style="margin-bottom: 0.9rem;" data-i18n="cmp.lead">Excel, CSV i PDF dokumenti — uključujući skenirani PDF kroz OCR — mogu se porediti iz tendera, projekta, Drive-a ili ručnog uploada.</p>
+        </div>
+        <div class="flow">
+          <article class="node">
+            <span class="num" data-i18n="cmp.n1">01 · Izbor dokumenata</span>
+            <h3 data-i18n="cmp.t1">Ponude iz postojećeg toka</h3>
+            <p data-i18n="cmp.d1">Biranje već okačenih ponuda sa liste upita, filtrirano po kategoriji radova, ili ručno dodavanje fajla i Drive linka.</p>
+            <div class="tags"><i>Excel</i><i>PDF</i><i>Drive</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="cmp.n2">02 · Osnova</span>
+            <h3 data-i18n="cmp.t2">Predmer nije obavezan</h3>
+            <p data-i18n="cmp.d2">Ako osnovni predmer nije dodat, prva izabrana ponuda automatski postaje baza za poređenje.</p>
+            <div class="tags"><i data-i18n="cmp.tag1">Predmer</i><i data-i18n="cmp.tag2">Prva ponuda</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="cmp.n3">03 · Uparivanje</span>
+            <h3 data-i18n="cmp.t3">Pozicije se prepoznaju</h3>
+            <p data-i18n="cmp.d3">Stavke se povezuju po šifri, rednom broju i opisu, uz prepoznavanje sličnog opisa kada dokumenti nisu identični.</p>
+            <div class="tags"><i data-i18n="cmp.tag3">Količina</i><i data-i18n="cmp.tag4">Jedinična cena</i><i data-i18n="cmp.tag5">Ukupno</i></div>
+          </article>
+          <article class="node">
+            <span class="num" data-i18n="cmp.n4">04 · Rezultat</span>
+            <h3 data-i18n="cmp.t4">Odluka bez ručnog prepisivanja</h3>
+            <p data-i18n="cmp.d4">Bojama su označene iste, izmenjene, izostavljene i nove pozicije; poređenje ostaje u istoriji i može ponovo da se izračuna.</p>
+            <div class="tags"><i>OK</i><i>Δ</i><i data-i18n="cmp.tag6">Nedostaje / novo</i></div>
+          </article>
         </div>
       </div>
     </section>
@@ -516,7 +587,7 @@
         <p class="lead" data-i18n="plat.lead">Kategorije su kičma — oko njih rade dokumentacija, komunikacija, situacije i finansije.</p>
         <div class="modules">
           <div class="mod"><strong data-i18n="m.t1">Tenderi</strong><span data-i18n="m.d1">Evidencija, dokumentacija, tenderske ponude.</span></div>
-          <div class="mod"><strong data-i18n="m.t2">Upiti i ponude</strong><span data-i18n="m.d2">Slanje, analiza, odobrenje i ko je odobrio.</span></div>
+          <div class="mod"><strong data-i18n="m.t2">Upiti i ponude</strong><span data-i18n="m.d2">Slanje, Excel/PDF poređenje, analiza, odobrenje i trag odluke.</span></div>
           <div class="mod"><strong data-i18n="m.t3">Dokumentacija</strong><span data-i18n="m.d3">Google Drive, dozvole, šabloni.</span></div>
           <div class="mod"><strong data-i18n="m.t4">Situacije</strong><span data-i18n="m.d4">Ulazni računi i izlazne situacije.</span></div>
           <div class="mod"><strong data-i18n="m.t5">Analiza pokrivanja</strong><span data-i18n="m.d5">Ugovoreno / na planu / nije — iz dinamike.</span></div>
@@ -549,7 +620,7 @@
   <div class="dots" id="dots"></div>
   <div class="nav">
     <button type="button" id="prev" aria-label="Prev">‹</button>
-    <span class="count" id="count">1 / 14</span>
+    <span class="count" id="count">1 / 16</span>
     <button type="button" id="next" aria-label="Next">›</button>
   </div>
 
@@ -559,6 +630,7 @@
       "hero.p": "Construction project platform: tenders, offers, schedule, contracting, procurement and finance in one flow.",
       "pill.predmer": "BoQ",
       "pill.dinamika": "Schedule",
+      "pill.poredjenje": "Offer comparison",
       "pill.ugovaranje": "Contracting",
       "pill.nabavka": "Procurement",
       "pill.pokrivanje": "Coverage",
@@ -613,6 +685,21 @@
       "pd.d1": "From the BoQ come schedule items with categories, quantities and start dates.",
       "pd.t2": "Versions and Gantt",
       "pd.d2": "Multiple versions, planned and actual IR, Excel export — same codebook.",
+      "dyn.eyebrow": "Module · Execution schedule",
+      "dyn.h2": "The plan responds to actual progress",
+      "dyn.lead": "The schedule is more than a Gantt chart: it keeps versions, tracks deviations and previews how a delay affects successors and the contractual deadline before saving.",
+      "dyn.t1": "Excel, WBS and controlled versions",
+      "dyn.d1": "Import and export, WBS sorting, editable drafts and confirmed versions that remain locked.",
+      "dyn.t2": "Comparison and change history",
+      "dyn.d2": "See what was carried forward, what changed and how the same item differs between two versions.",
+      "dyn.t3": "Planned and actual dates",
+      "dyn.d3": "The actual end is calculated from start and duration when omitted — less manual work and a more complete record.",
+      "dyn.t4": "Dependencies and cascading shifts",
+      "dyn.d4": "FS, SS, FF and SF links propagate shifts through successors; the impact is reviewed before final save.",
+      "dyn.t5": "Delay alerts",
+      "dyn.d5": "Deviation from plan and a breached contractual finish trigger clear notifications to responsible roles.",
+      "dyn.t6": "Contracting and additional works",
+      "dyn.d6": "Plan links carry into the new version, while an additional-work item can immediately initiate an offer to the investor.",
       "un.eyebrow": "Module · Contracting → Procurement",
       "un.h2": "Approved offer feeds the plan",
       "un.lead": "Analysis by work group, multiple approvals, who approved. Procurement from the schedule.",
@@ -620,6 +707,27 @@
       "un.d1": "Status, link to approved document, Gantt by group.",
       "un.t2": "Procurement plan",
       "un.d2": "Draft from schedule (IR start + quantity).",
+      "cmp.eyebrow": "Module · Offer comparison",
+      "cmp.h2": "Offers in one table — deviations visible immediately",
+      "cmp.lead": "Excel, CSV and PDF documents — including scanned PDFs through OCR — can be compared from a tender, project, Drive or manual upload.",
+      "cmp.n1": "01 · Select documents",
+      "cmp.t1": "Offers from the existing workflow",
+      "cmp.d1": "Select attached RFQ offers filtered by work category, or manually add files and Drive links.",
+      "cmp.n2": "02 · Baseline",
+      "cmp.t2": "The BoQ is optional",
+      "cmp.d2": "If no baseline BoQ is supplied, the first selected offer automatically becomes the comparison baseline.",
+      "cmp.n3": "03 · Matching",
+      "cmp.t3": "Positions are recognized",
+      "cmp.d3": "Items are matched by code, ordinal number and description, with similar-description matching when documents differ.",
+      "cmp.n4": "04 · Result",
+      "cmp.t4": "Decisions without manual retyping",
+      "cmp.d4": "Colors identify equal, changed, missing and added positions; comparisons remain in history and can be recalculated.",
+      "cmp.tag1": "BoQ",
+      "cmp.tag2": "First offer",
+      "cmp.tag3": "Quantity",
+      "cmp.tag4": "Unit price",
+      "cmp.tag5": "Total",
+      "cmp.tag6": "Missing / new",
       "cov.eyebrow": "Module · Coverage analysis",
       "cov.h2": "What is contracted — and what is not",
       "cov.lead": "Schedule v1 vs contracting plan: see covered groups and positions, and where a contract is missing.",
@@ -678,7 +786,7 @@
       "plat.h2": "Modules around one project",
       "plat.lead": "Categories are the spine — documentation, communication, payment applications and finance run around them.",
       "m.t1": "Tenders", "m.d1": "Register, documentation, tender offers.",
-      "m.t2": "RFQs and offers", "m.d2": "Send, analyze, approve and who approved.",
+      "m.t2": "RFQs and offers", "m.d2": "Send, compare Excel/PDF, analyze, approve and keep the decision trail.",
       "m.t3": "Documentation", "m.d3": "Google Drive, permissions, templates.",
       "m.t4": "Payment apps", "m.d4": "Incoming invoices and outgoing applications.",
       "m.t5": "Coverage analysis", "m.d5": "Contracted / on plan / not — from schedule.",

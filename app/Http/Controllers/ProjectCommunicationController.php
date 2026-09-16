@@ -1046,6 +1046,46 @@ class ProjectCommunicationController extends Controller
 
     private function uploadToDrive(Project $project, string $folderPath, \Illuminate\Http\UploadedFile $file): array
     {
+        $content = file_get_contents($file->getRealPath());
+        if ($content === false) {
+            throw new \RuntimeException('Ne mogu da pročitam prilog: '.$file->getClientOriginalName());
+        }
+
+        return $this->uploadBytesToDrive(
+            $project,
+            $folderPath,
+            $file->getClientOriginalName(),
+            $file->getMimeType(),
+            $content
+        );
+    }
+
+    /**
+     * @param  array{path:string,original_name:string,mime:?string,size:int}  $snapshot
+     */
+    private function uploadAttachmentSnapshotToDrive(Project $project, string $folderPath, array $snapshot): array
+    {
+        $content = file_get_contents($snapshot['path']);
+        if ($content === false) {
+            throw new \RuntimeException('Ne mogu da pročitam prilog: '.($snapshot['original_name'] ?? 'fajl'));
+        }
+
+        return $this->uploadBytesToDrive(
+            $project,
+            $folderPath,
+            (string) ($snapshot['original_name'] ?? 'fajl'),
+            $snapshot['mime'] ?? null,
+            $content
+        );
+    }
+
+    private function uploadBytesToDrive(
+        Project $project,
+        string $folderPath,
+        string $fileName,
+        ?string $mimeType,
+        string $content
+    ): array {
         $service = $this->getDriveServiceForProject($project);
         $rootId = $this->resolveProjectDriveRootId($project);
         if (empty($rootId)) {
@@ -1056,9 +1096,7 @@ class ProjectCommunicationController extends Controller
             throw new \RuntimeException('Ne mogu da napravim/pročitam Drive folder: ' . $folderPath);
         }
 
-        $fileName = $file->getClientOriginalName();
-        $mimeType = $file->getMimeType();
-        $content = file_get_contents($file->getRealPath());
+        $mimeType = $mimeType ?: 'application/octet-stream';
 
         $fileMetadata = new DriveFile([
             'name' => $fileName,
@@ -1081,6 +1119,129 @@ class ProjectCommunicationController extends Controller
             'webViewLink' => $created->webViewLink,
             'folder_id' => $folderId,
         ];
+    }
+
+    /**
+     * Kopija uploadovanih priloga u temp fajlove — jedan upload na Drive i više To primaoca.
+     *
+     * @param  list<\Illuminate\Http\UploadedFile>  $attachments
+     * @return list<array{path:string,original_name:string,mime:?string,size:int}>
+     */
+    private function snapshotMailAttachments(array $attachments): array
+    {
+        $snapshots = [];
+        foreach (MailService::normalizeAttachments($attachments) as $file) {
+            $path = $file->getRealPath();
+            if (! $path || ! is_readable($path)) {
+                continue;
+            }
+            $content = file_get_contents($path);
+            if ($content === false) {
+                continue;
+            }
+            $tmp = tempnam(sys_get_temp_dir(), 'comm_mail_att_');
+            if ($tmp === false || file_put_contents($tmp, $content) === false) {
+                if ($tmp !== false) {
+                    @unlink($tmp);
+                }
+                continue;
+            }
+            $snapshots[] = [
+                'path' => $tmp,
+                'original_name' => $file->getClientOriginalName() ?: 'fajl',
+                'mime' => $file->getMimeType(),
+                'size' => (int) ($file->getSize() ?: 0),
+            ];
+        }
+
+        return $snapshots;
+    }
+
+    /**
+     * @param  array{path:string,original_name:string,mime:?string,size:int}  $snapshot
+     */
+    private function mailAttachmentFileFromSnapshot(array $snapshot): \Illuminate\Http\UploadedFile
+    {
+        return new \Illuminate\Http\UploadedFile(
+            $snapshot['path'],
+            $snapshot['original_name'],
+            $snapshot['mime'],
+            null,
+            true
+        );
+    }
+
+    /**
+     * @param  array<string, bool>  $logTargets
+     */
+    private function resolveAttachmentDriveFolderForSend(Project $project, array $logTargets, ?string $customPathRaw): string
+    {
+        $customPath = $this->normalizeAttachmentDrivePath($customPathRaw);
+        if ($customPath !== null) {
+            if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
+                throw new \InvalidArgumentException('Nemate pristup izabranom Drive folderu za priloge.');
+            }
+
+            return $customPath;
+        }
+
+        $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
+        $baseFolder = $this->listKeyToDriveBaseFolder((string) $listKey);
+        $seq = in_array($listKey, ['obavestenja', 'dopisi', 'td', 'dopunske_ponude'], true)
+            ? $this->computeSeqFor($project, $listKey)
+            : '';
+
+        return $seq ? trim($baseFolder.'/'.$seq, '/') : $baseFolder;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $driveUploadedAttachments
+     */
+    private function persistCommAttachmentRows(array $createdMsgs, array $driveUploadedAttachments): void
+    {
+        if (empty($createdMsgs) || empty($driveUploadedAttachments) || ! $this->tableExists('project_comm_attachments')) {
+            return;
+        }
+
+        foreach ($createdMsgs as $msg) {
+            $type = $msg->getTable();
+            foreach ($driveUploadedAttachments as $item) {
+                $row = [
+                    'message_table' => $type,
+                    'message_id' => $msg->id,
+                    'original_name' => $item['original_name'] ?? 'fajl',
+                    'mime' => $item['mime'] ?? null,
+                    'size' => $item['size'] ?? null,
+                    'path' => '',
+                    'url' => $item['webViewLink'] ?? null,
+                ];
+                if (! empty($item['failed'])) {
+                    if ($this->cols('project_comm_attachments', ['source'])) {
+                        $row['source'] = 'local';
+                    }
+                } else {
+                    if ($this->cols('project_comm_attachments', ['source'])) {
+                        $row['source'] = 'drive';
+                    }
+                    if ($this->cols('project_comm_attachments', ['drive_file_id'])) {
+                        $row['drive_file_id'] = $item['id'] ?? null;
+                    }
+                    if ($this->cols('project_comm_attachments', ['drive_folder_id'])) {
+                        $row['drive_folder_id'] = $item['folder_id'] ?? null;
+                    }
+                }
+                ProjectCommAttachment::create($row);
+            }
+        }
+    }
+
+    private function cleanupMailAttachmentSnapshots(array $snapshots): void
+    {
+        foreach ($snapshots as $snapshot) {
+            if (! empty($snapshot['path']) && is_file($snapshot['path'])) {
+                @unlink($snapshot['path']);
+            }
+        }
     }
 
     /**
@@ -1236,6 +1397,48 @@ class ProjectCommunicationController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
+        $attachmentSnapshots = $this->snapshotMailAttachments($attachments);
+        $attachmentsForMail = array_map(fn (array $snap) => $this->mailAttachmentFileFromSnapshot($snap), $attachmentSnapshots);
+        $driveUploadedAttachments = [];
+        $driveUploadWarnings = [];
+
+        if (! empty($attachmentSnapshots) && $this->tableExists('project_comm_attachments')) {
+            try {
+                $driveFolder = $this->resolveAttachmentDriveFolderForSend(
+                    $project,
+                    $logTargets,
+                    $data['attachment_drive_path'] ?? null
+                );
+                foreach ($attachmentSnapshots as $snapshot) {
+                    try {
+                        $up = $this->uploadAttachmentSnapshotToDrive($project, $driveFolder, $snapshot);
+                        $driveUploadedAttachments[] = array_merge($up, [
+                            'original_name' => $snapshot['original_name'],
+                            'mime' => $snapshot['mime'],
+                            'size' => $snapshot['size'],
+                        ]);
+                    } catch (\Throwable $e) {
+                        \Log::warning('Communication mail: Drive upload failed', [
+                            'project_id' => $project->id,
+                            'file' => $snapshot['original_name'] ?? null,
+                            'error' => $e->getMessage(),
+                        ]);
+                        $driveUploadWarnings[] = ($snapshot['original_name'] ?? 'fajl').': '.$e->getMessage();
+                        $driveUploadedAttachments[] = [
+                            'failed' => true,
+                            'original_name' => $snapshot['original_name'],
+                            'mime' => $snapshot['mime'],
+                            'size' => $snapshot['size'],
+                        ];
+                    }
+                }
+            } catch (\InvalidArgumentException $e) {
+                $this->cleanupMailAttachmentSnapshots($attachmentSnapshots);
+
+                return back()->withInput()->with('error', $e->getMessage());
+            }
+        }
+
         $mailService = new MailService();
         $sent = 0;
         $errors = [];
@@ -1286,7 +1489,7 @@ class ProjectCommunicationController extends Controller
             try {
                 // 1: Send email (1 per recipient)
                 $ccForThisTo = array_values(array_filter($ccEmailsAll, fn ($e) => $e !== $p->email));
-                $mailService->sendUpit($sender, $p->email, $data['subject'], $bodyFinal, $attachments, $ccForThisTo, true);
+                $mailService->sendUpit($sender, $p->email, $data['subject'], $bodyFinal, $attachmentsForMail, $ccForThisTo, true);
                 $sent++;
 
                 // 2: Persist to selected lists
@@ -1377,74 +1580,34 @@ class ProjectCommunicationController extends Controller
                     }
                 }
 
-                // 3b) Upload local attachments to Drive (izabrani folder ili podrazumevana putanja liste).
-                if (!empty($attachments) && $this->tableExists('project_comm_attachments')) {
-                    $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
-                    if ($customPath !== null) {
-                        if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
-                            return back()->withInput()->with('error', 'Nemate pristup izabranom Drive folderu za priloge.');
-                        }
-                        $driveFolder = $customPath;
-                    } else {
-                        $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
-                        $baseFolder = $this->listKeyToDriveBaseFolder((string) $listKey);
-                        $seq = in_array($listKey, ['obavestenja', 'dopisi', 'td', 'dopunske_ponude'], true)
-                            ? $this->computeSeqFor($project, $listKey)
-                            : '';
-                        $driveFolder = $seq ? trim($baseFolder.'/'.$seq, '/') : $baseFolder;
-                    }
-
-                    foreach ($createdMsgs as $msg) {
-                        $type = $msg->getTable();
-                        foreach ($attachments as $file) {
-                            if (!$file || !$file->isValid()) continue;
-                            try {
-                                $up = $this->uploadToDrive($project, $driveFolder, $file);
-                                $row = [
-                                    'message_table' => $type,
-                                    'message_id' => $msg->id,
-                                    'original_name' => $file->getClientOriginalName(),
-                                    'mime' => $file->getMimeType(),
-                                    'size' => $file->getSize(),
-                                    // Some DBs have legacy NOT NULL path column
-                                    'path' => '',
-                                    'url' => $up['webViewLink'] ?? null,
-                                ];
-                                if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
-                                if ($this->cols('project_comm_attachments', ['drive_file_id'])) $row['drive_file_id'] = $up['id'] ?? null;
-                                if ($this->cols('project_comm_attachments', ['drive_folder_id'])) $row['drive_folder_id'] = $up['folder_id'] ?? null;
-                                ProjectCommAttachment::create($row);
-                            } catch (\Throwable $e) {
-                                $row = [
-                                    'message_table' => $type,
-                                    'message_id' => $msg->id,
-                                    'original_name' => $file->getClientOriginalName(),
-                                    'mime' => $file->getMimeType(),
-                                    'size' => $file->getSize(),
-                                    // Some DBs have legacy NOT NULL path column
-                                    'path' => '',
-                                    'url' => null,
-                                ];
-                                if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'local';
-                                ProjectCommAttachment::create($row);
-                            }
-                        }
-                    }
+                // 3b) Lokalni prilozi su već na Drive-u (jednom pre slanja) — upiši iste linkove u evidenciju.
+                if (! empty($driveUploadedAttachments)) {
+                    $this->persistCommAttachmentRows($createdMsgs, $driveUploadedAttachments);
                 }
             } catch (\Throwable $e) {
                 $errors[] = "{$p->email}: " . MailService::friendlySendError($e);
             }
         }
 
+        $this->cleanupMailAttachmentSnapshots($attachmentSnapshots);
+
         // Dopunska ponuda mod: vezivanje stavki dinamike za poslate poruke u listi "Dopunske ponude"
         // se evidentira preko meta polja postojećih mail tabela (project_comm_mail_dopunske_ponude),
         // a podaci o stavkama su već uklopljeni u tekst poruke.
 
+        $driveWarningText = $driveUploadWarnings !== []
+            ? ' Prilozi nisu sačuvani na Drive: '.implode(' | ', $driveUploadWarnings)
+            : '';
+
         if ($sent > 0 && empty($errors)) {
+            if ($driveWarningText !== '') {
+                return back()->with('warning', "Uspešno poslato {$sent} email(ova).{$driveWarningText}");
+            }
+
             return back()->with('success', "Uspešno poslato {$sent} email(ova).");
         }
         if ($sent > 0) {
-            return back()->with('warning', "Poslato {$sent} email(ova). Greške: " . implode(' | ', $errors));
+            return back()->with('warning', "Poslato {$sent} email(ova). Greške: ".implode(' | ', $errors).$driveWarningText);
         }
         $detail = $errors !== [] ? implode(' | ', $errors) : 'Proverite primaoce, Gmail nalog i veličinu priloga (max 20 MB).';
         return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
