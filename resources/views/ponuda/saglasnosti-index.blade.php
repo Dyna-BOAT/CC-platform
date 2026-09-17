@@ -2,14 +2,52 @@
 @include('layouts.navigation')
 
 @section('content')
+@push('head')
+<style>
+    .offer-approvals-heading{background:linear-gradient(135deg,#fff,#edf3f7);border:1px solid #dbe4ec;border-radius:12px;padding:1.15rem}
+    .offer-approvals-filter,.offer-approvals-list{border-radius:12px!important;overflow:hidden}
+    .offer-approvals-filter .card-header,.offer-approvals-list .card-header{background:#dbe4ec;color:#263b4d;padding:.9rem 1.1rem}
+    .offer-approvals-table{min-width:1380px}
+    .offer-approvals-table thead th{background:#f0f4f7;color:#425a6e;font-size:.78rem;text-transform:uppercase;letter-spacing:.025em;white-space:nowrap;padding:.75rem}
+    .offer-document-row td{padding:.85rem .7rem;border-color:#e5ebf0;vertical-align:top}
+    .offer-document-file{min-width:235px;max-width:310px}
+    .offer-review-cell{min-width:260px;max-width:330px}
+    .offer-review-cell>div.border-bottom{background:#f6f8fa;border:1px solid #e3e9ee!important;border-radius:7px;padding:.5rem!important}
+    .offer-status-cell{min-width:210px}
+    .offer-status-controls{background:#f6f8fa;border:1px solid #dbe4ec;border-radius:9px;padding:.7rem}
+    .offer-status-controls .form-switch{padding-left:2.8rem}
+    .offer-actions-cell{min-width:180px}
+    .offer-actions-cell .btn{text-align:left}
+    @media(max-width:1599.98px){
+        .offer-approvals-list .table-responsive{overflow:visible}
+        .offer-approvals-table{min-width:0}
+        .offer-approvals-table thead{display:none}
+        .offer-approvals-table,.offer-approvals-table tbody{display:block}
+        .offer-document-row{display:grid;margin:1rem;border:1px solid #d8e1e8;border-radius:11px;background:#fff;box-shadow:0 3px 12px #18354f12;overflow:hidden}
+        .offer-document-row td{display:grid;grid-template-columns:150px minmax(0,1fr);gap:.75rem;min-width:0!important;max-width:none!important;border-bottom:1px solid #e8edf1}
+        .offer-document-row td::before{content:attr(data-label);font-size:.76rem;text-transform:uppercase;letter-spacing:.025em;font-weight:700;color:#61788b}
+        .offer-document-row td:last-child{border-bottom:0}
+        .offer-actions-cell{text-align:left!important}
+        .offer-actions-cell>div{display:flex!important;flex-wrap:wrap}
+    }
+    @media(max-width:575.98px){
+        .offer-approvals-heading{padding:.85rem}
+        .offer-document-row{margin:.65rem}
+        .offer-document-row td{grid-template-columns:1fr;gap:.35rem}
+        .offer-actions-cell>div{display:grid!important}
+    }
+</style>
+@endpush
 <div class="container-fluid py-4 px-lg-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="offer-approvals-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <h2 class="h4 fw-bold mb-1">Saglasnosti na ponude</h2>
+            <h2 class="h4 fw-bold mb-1"><i class="bi bi-file-earmark-check me-2"></i>Saglasnosti na ponude</h2>
             <div class="text-muted small">Sve pristigle ponude — pretraga i anotiranje dokumenata</div>
         </div>
-        <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
-        <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">Lista tendera</a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-outline-info" target="_blank" rel="noopener"><i class="bi bi-question-circle me-1"></i> Uputstvo</a>
+            <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary"><i class="bi bi-folder2-open me-1"></i> Lista tendera</a>
+        </div>
     </div>
 
     @if(session('success'))
@@ -28,8 +66,8 @@
         </div>
     @endif
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header fw-semibold">Pretraga ponuda</div>
+    <div class="card border-0 shadow-sm mb-4 offer-approvals-filter">
+        <div class="card-header border-0 fw-semibold"><i class="bi bi-funnel me-2"></i>Pretraga ponuda</div>
         <div class="card-body">
             <form method="GET" action="{{ route('saglasnosti.ponude.index') }}" class="row g-3 align-items-end">
                 <div class="col-lg-3 col-md-6">
@@ -66,20 +104,20 @@
                     </select>
                 </div>
                 <div class="col-lg-3 col-md-6 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1">Filtriraj</button>
-                    <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-secondary">Poništi</a>
+                    <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search me-1"></i> Filtriraj</button>
+                    <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1"></i> Poništi</a>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="card shadow-sm">
+    <div class="card border-0 shadow-sm offer-approvals-list">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">Dokumenti ponuda</span>
-            <span class="badge bg-secondary">{{ $documents->total() }}</span>
+            <span class="fw-semibold"><i class="bi bi-files me-2"></i>Dokumenti ponuda</span>
+            <span class="badge rounded-pill bg-secondary">{{ $documents->total() }}</span>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 offer-approvals-table">
                 <thead class="table-light">
                     <tr>
                         <th>Dokument</th>
@@ -117,18 +155,19 @@
                                 'at' => $p->updated_at?->format('d.m.Y H:i'),
                             ])->values();
                         @endphp
-                        <tr id="ponuda-dokument-{{ $document->id }}">
-                            <td>
-                                <a href="{{ $previewUrl }}" target="_blank" rel="noopener" class="fw-semibold text-break">
-                                    {{ $document->filename }}
+                        <tr id="ponuda-dokument-{{ $document->id }}" class="offer-document-row">
+                            <td data-label="Dokument" class="offer-document-file">
+                                <a href="{{ $previewUrl }}" target="_blank" rel="noopener" class="d-flex align-items-start gap-2 fw-semibold text-break text-decoration-none">
+                                    <i class="bi {{ $inlinePreview ? 'bi-file-earmark-image' : 'bi-file-earmark-text' }} fs-5"></i>
+                                    <span>{{ $document->filename }}</span>
                                 </a>
                                 <div class="small text-muted">
                                     #{{ $document->id }} · {{ optional($document->created_at)->format('d.m.Y H:i') }}
                                     @if($document->uploader) · uneo/la {{ $document->uploader->name }} @endif
                                 </div>
                             </td>
-                            <td>{{ $project?->name ?? '—' }}</td>
-                            <td>
+                            <td data-label="Projekat">{{ $project?->name ?? '—' }}</td>
+                            <td data-label="Tender">
                                 @if($tender)
                                     <a href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
                                         {{ $tender->name ?: 'Tender #'.$tender->id }}
@@ -137,8 +176,8 @@
                                     —
                                 @endif
                             </td>
-                            <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
-                            <td style="min-width:220px;">
+                            <td data-label="Poslovni partner">{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
+                            <td data-label="Obrada" class="offer-review-cell">
                                 @forelse($pregledi as $pregled)
                                     <div class="border-bottom pb-1 mb-1">
                                         <div class="d-flex flex-wrap gap-1 align-items-center">
@@ -163,8 +202,9 @@
                                     </button>
                                 @endif
                             </td>
-                            <td>
-                                <div class="form-check mb-2">
+                            <td data-label="Status" class="offer-status-cell">
+                                <div class="offer-status-controls">
+                                <div class="form-check form-switch mb-2">
                                     @php
                                         $canToggleThisRevidovanje = ($canToggleRevidovanje ?? false) || $canAnnotateDoc;
                                         $revidCbId = 'revidovanje-'.$document->id;
@@ -182,7 +222,7 @@
                                         <div class="small text-muted mt-1" style="white-space:pre-wrap;">{{ $document->ponuda->revidovanje_comment }}</div>
                                     @endif
                                 </div>
-                                <div class="form-check mb-2">
+                                <div class="form-check form-switch mb-2">
                                     <input type="checkbox"
                                            class="form-check-input odobrena-checkbox"
                                            data-doc-id="{{ $document->id }}"
@@ -193,7 +233,7 @@
                                            @disabled(! $canApproveDoc)>
                                     <label class="form-check-label small {{ $canApproveDoc ? '' : 'text-muted' }}">Odobrena</label>
                                 </div>
-                                <div class="form-check">
+                                <div class="form-check form-switch">
                                     <input type="checkbox"
                                            class="form-check-input btn-odustali"
                                            data-ponuda-id="{{ $document->lista_ponuda_id }}"
@@ -246,14 +286,15 @@
                                 @else
                                     <span class="badge bg-secondary">Čeka saglasnost</span>
                                 @endif
+                                </div>
                             </td>
-                            <td class="text-end">
-                                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                            <td data-label="Akcije" class="text-end offer-actions-cell">
+                                <div class="d-grid gap-2">
                                     @if($document->hasSaglasnost())
                                         <a href="{{ $document->saglasnostOpenUrl() }}"
                                            target="_blank" rel="noopener"
                                            class="btn btn-sm btn-outline-success">
-                                            Otvori saglasnost
+                                            <i class="bi bi-box-arrow-up-right me-1"></i> Otvori saglasnost
                                         </a>
                                     @endif
                                     @if($canAnnotateDoc)
@@ -265,7 +306,7 @@
                                             data-saglasnost-filename="{{ $document->saglasnost_filename }}"
                                             data-saglasnost-edit-url="{{ $document->saglasnostEditUrl() }}"
                                             title="{{ $document->hasSaglasnost() ? 'Nastavi anotaciju; potpis tek na kraju' : 'Anotiraj originalni dokument' }}">
-                                        {{ $document->hasSaglasnost() ? 'Anotiraj' : 'Anotiraj dokument' }}
+                                        <i class="bi bi-pencil-square me-1"></i> {{ $document->hasSaglasnost() ? 'Anotiraj' : 'Anotiraj dokument' }}
                                     </button>
                                     @endif
                                     @if($document->lista_ponuda_id)
@@ -273,7 +314,7 @@
                                             class="btn btn-sm btn-outline-secondary btn-ponuda-istorija"
                                             data-ponuda-id="{{ $document->lista_ponuda_id }}"
                                             title="Ko je šta evidentirao na ovoj ponudi">
-                                        Istorija
+                                        <i class="bi bi-clock-history me-1"></i> Istorija
                                     </button>
                                     @endif
                                 </div>
