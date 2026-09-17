@@ -23,7 +23,7 @@
 
             <!-- <div class="font-medium text-base text-gray-800 btn">{{ Auth::user()->name }}</div> -->
             <div class="font-medium text-sm text-gray-500 btn">{{ Auth::user()->email }}</div>
-            <button id="themeToggle" onclick="toggleTheme()" class="btn btn-sm btn-outline-secondary" title="Toggle Dark Mode">
+            <button id="themeToggle" onclick="toggleTheme()" class="btn btn-sm btn-outline-secondary" title="{{ __('nav.toggle_dark_mode') }}">
                 🌙
             </button>
             <div class="font-medium text-sm text-gray-500 btn mt-3">
@@ -48,7 +48,7 @@
         </div>
         @if(isset($project))
         <div class="container" style="margin-top: -20px;">
-            <h5 style="padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5>
+            <h5 style="padding-right:5px;">{{ __('ui.project') }}: <b>{{ $project->name }}</b> </h5>
         </div>
         @endif
         <div id="navigacija">
@@ -148,17 +148,17 @@
             $linkedProject = $tender?->project;
             $tenderLabel = $tender?->name
                 ?? $tender?->naziv
-                ?? ($tenderId ? 'Tender '.$tenderId : 'Tender nije pronađen');
+                ?? ($tenderId ? __('ui.tender').' '.$tenderId : __('nav.tender_not_found'));
         @endphp
         <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item active" aria-current="page">
                         <h5 class="mb-0">
-                            Saglasnosti na ponude — Tender: {{ $tenderLabel }}
+                            {{ __('nav.offer_approvals_for_tender', ['tender' => $tenderLabel]) }}
                             @if($linkedProject)
                                 <span class="text-muted">·</span>
-                                Projekat: <strong>{{ $linkedProject->name }}</strong>
+                                {{ __('ui.project') }}: <strong>{{ $linkedProject->name }}</strong>
                             @endif
                         </h5>
                     </li>

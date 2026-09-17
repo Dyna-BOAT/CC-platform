@@ -73,7 +73,7 @@
 
             @if(\App\Support\UserRoleAccess::canManageFolderPermissions(Auth::user()) && !Auth::user()->hasRole('superadmin'))
                 <a href="{{ route('panel.folders') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-shield-lock"></i> Dozvole pristupa folderama
+                    <i class="bi bi-shield-lock"></i> {{ __('dashboard.folder_permissions') }}
                 </a><br />
             @endif
 
@@ -251,7 +251,7 @@
                 'Dizajner'
             ]))
                 <a href="{{ route('admin.email-signatures.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-envelope-paper"></i> Šabloni potpisa za mejlove
+                    <i class="bi bi-envelope-paper"></i> {{ __('dashboard.email_signature_templates') }}
                 </a><br />
             @endif
 
@@ -263,16 +263,16 @@
 
             ]))
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Finansijski pregled
+                    {{ __('dashboard.financial_overview') }}
                 </a><br />
                 <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Bilans uspeha (mapiranje AOP)
+                    {{ __('dashboard.income_statement') }}
                 </a><br />
                 <a href="{{ route('finances.kontoStavke') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Finansije – po kontu
+                    {{ __('dashboard.finances_by_account') }}
                 </a><br />
                 <a href="{{ route('kontos.import') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Import konta
+                    {{ __('dashboard.import_accounts') }}
                 </a><br />
             @endif
 
