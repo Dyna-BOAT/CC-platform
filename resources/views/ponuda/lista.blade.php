@@ -468,7 +468,13 @@
                     <h5 class="modal-title" id="gmailRepliesModalLabel">Odgovori iz Gmail inboxa</h5>
                     <div class="small text-muted" id="gmailRepliesContext"></div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="gmailRepliesSort"
+                            title="Promeni redosled odgovora">
+                        <i class="bi bi-arrow-down"></i> Najstariji prvo
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
             </div>
             <div class="modal-body" id="gmailRepliesBody">
                 <div class="text-muted">Učitavanje…</div>
@@ -951,11 +957,33 @@
         const body = document.getElementById('gmailRepliesBody');
         const context = document.getElementById('gmailRepliesContext');
         const reconnect = document.getElementById('gmailRepliesReconnect');
+        const sortButton = document.getElementById('gmailRepliesSort');
+        let replyOrder = 'asc';
+        let activeRepliesButton = null;
+
+        function updateSortButton() {
+            if (!sortButton) return;
+            sortButton.innerHTML = replyOrder === 'asc'
+                ? '<i class="bi bi-arrow-down"></i> Najstariji prvo'
+                : '<i class="bi bi-arrow-up"></i> Najnoviji prvo';
+        }
+
+        if (sortButton) {
+            sortButton.addEventListener('click', function () {
+                replyOrder = replyOrder === 'asc' ? 'desc' : 'asc';
+                updateSortButton();
+                if (activeRepliesButton) {
+                    activeRepliesButton.click();
+                }
+            });
+        }
+        updateSortButton();
 
         document.querySelectorAll('.js-gmail-replies').forEach(function (button) {
             button.addEventListener('click', async function () {
                 if (!body) return;
 
+                activeRepliesButton = this;
                 body.innerHTML = '<div class="text-muted">Učitavanje odgovora iz inboxa…</div>';
                 if (context) context.textContent = this.dataset.partner || '';
                 if (reconnect) reconnect.classList.add('d-none');
@@ -979,12 +1007,15 @@
                         return;
                     }
 
+                    const renderedReplies = replyOrder === 'desc'
+                        ? data.replies.slice().reverse()
+                        : data.replies.slice();
                     const conversationCount = new Set(
-                        data.replies.map(function (reply) { return reply.conversation_number || 1; })
+                        renderedReplies.map(function (reply) { return reply.conversation_number || 1; })
                     ).size;
                     let currentConversation = null;
 
-                    data.replies.forEach(function (reply) {
+                    renderedReplies.forEach(function (reply) {
                         const conversationNumber = reply.conversation_number || 1;
                         if (conversationNumber !== currentConversation) {
                             currentConversation = conversationNumber;
