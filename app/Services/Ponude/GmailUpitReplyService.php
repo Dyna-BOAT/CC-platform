@@ -45,8 +45,12 @@ class GmailUpitReplyService
 
         try {
             $result = $gmail->users_messages->listUsersMessages('me', [
-                'q' => sprintf('in:inbox after:%s subject:"%s"', $after, $querySubject),
-                'maxResults' => 30,
+                'q' => sprintf(
+                    'after:%s subject:"%s" -in:sent -in:drafts -in:trash -in:spam',
+                    $after,
+                    $querySubject
+                ),
+                'maxResults' => 100,
             ]);
         } catch (\Throwable $e) {
             throw $this->readableException($e);
@@ -59,6 +63,10 @@ class GmailUpitReplyService
                     'format' => 'full',
                 ]);
             } catch (\Throwable $e) {
+                continue;
+            }
+
+            if ($this->hasExcludedLabel($message->getLabelIds())) {
                 continue;
             }
 
@@ -124,8 +132,8 @@ class GmailUpitReplyService
         try {
             $gmail = $this->gmail($user);
             $message = $gmail->users_messages->get('me', $messageId, ['format' => 'full']);
-            if (! in_array('INBOX', (array) $message->getLabelIds(), true)) {
-                throw new \RuntimeException('Izabrana poruka nije u Gmail inboxu.');
+            if ($this->hasExcludedLabel($message->getLabelIds())) {
+                throw new \RuntimeException('Izabrana poruka nije primljeni Gmail odgovor.');
             }
 
             $headers = $this->headers($message->getPayload());
@@ -276,6 +284,11 @@ class GmailUpitReplyService
             '/\b(šaljem|dostavljam|u\s+prilogu\s+(je|se\s+nalazi))\b.{0,80}\bponud[au]\b/iu',
             mb_substr($body, 0, 3000)
         ) === 1;
+    }
+
+    private function hasExcludedLabel(?array $labelIds): bool
+    {
+        return array_intersect(['SENT', 'DRAFT', 'TRASH', 'SPAM'], $labelIds ?? []) !== [];
     }
 
     /**
