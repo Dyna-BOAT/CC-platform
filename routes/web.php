@@ -269,7 +269,7 @@ Route::get('/prezentacija', function () {
 
     return response()->file($path, [
         'Content-Type' => 'text/html; charset=UTF-8',
-        'Cache-Control' => 'public, max-age=300',
+        'Cache-Control' => 'no-cache, must-revalidate',
     ]);
 })->name('prezentacija');
 
