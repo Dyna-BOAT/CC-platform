@@ -8,7 +8,7 @@
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="templateOneNavigation">
-        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ui-template1-navlinks">
             @foreach(($uiMenuSections ?? []) as $section)
                 <li class="nav-item dropdown">
                     <button class="nav-link dropdown-toggle btn btn-link" data-bs-toggle="dropdown" aria-expanded="false">
@@ -51,7 +51,9 @@
     </div>
 </nav>
 <style>
-    .ui-template1-account{flex-basis:100%;max-width:none}
+    #templateOneNavigation{flex-wrap:wrap!important}
+    .ui-template1-navlinks{flex:0 0 100%;width:100%}
+    .ui-template1-account{flex:0 0 100%;width:100%;max-width:none}
     .ui-template1-user-name{max-width:230px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:991.98px){
         .ui-template1-account{max-width:none;justify-content:flex-start!important}
