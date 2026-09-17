@@ -2,7 +2,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Dozvole pristupa folderama') }}
+            {{ __('dashboard.folder_permissions') }}
         </h2>
     </x-slot>
 

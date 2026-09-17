@@ -4,7 +4,7 @@
     <div class="container">
         <x-slot name="header">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                {{ __('Profile') }}
+                {{ __('auth.profile') }}
             </h2>
              <!-- Proveri da li je korisnik već povezao Google nalog i prikaži odgovarajuću poruku -->
             @if(auth()->check() && auth()->user()->google_refresh_token)

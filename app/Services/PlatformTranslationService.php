@@ -100,13 +100,16 @@ class PlatformTranslationService
         return Cache::remember(
             'platform_translations.lines.'.$language->id.'.'.$language->current_version,
             3600,
-            fn () => DB::table('platform_translation_values as value')
-                ->join('platform_translation_keys as translation_key', 'translation_key.id', '=', 'value.platform_translation_key_id')
-                ->where('value.platform_language_id', $language->id)
-                ->where('value.version', $language->current_version)
-                ->pluck('value.value', 'translation_key.key')
-                ->map(fn ($value) => (string) $value)
-                ->all()
+            function () use ($language) {
+                return DB::table('platform_translation_values as value')
+                    ->join('platform_translation_keys as translation_key', 'translation_key.id', '=', 'value.platform_translation_key_id')
+                    ->where('value.platform_language_id', $language->id)
+                    ->where('value.version', $language->current_version)
+                    ->pluck('value.value', 'translation_key.key')
+                    ->filter(fn ($value, $key) => is_string($key) && str_contains($key, '.'))
+                    ->map(fn ($value) => (string) $value)
+                    ->all();
+            }
         );
     }
 

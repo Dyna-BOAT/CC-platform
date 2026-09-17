@@ -4,6 +4,8 @@ namespace Tests\Unit;
 
 use App\Http\Controllers\Admin\PlatformLanguageController;
 use App\Services\PlatformTranslationService;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Lang;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
@@ -29,6 +31,7 @@ class PlatformTranslationCatalogTest extends TestCase
             $this->assertIsString($value);
             $this->assertNotSame('', trim($key));
             $this->assertNotSame('', trim($value));
+            $this->assertStringContainsString('.', $key);
         }
     }
 
@@ -66,5 +69,20 @@ class PlatformTranslationCatalogTest extends TestCase
         } finally {
             @unlink($path);
         }
+    }
+
+    public function test_semantic_english_lines_are_resolved_by_laravel_translator(): void
+    {
+        $english = json_decode(
+            (string) file_get_contents(base_path('lang/en.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        Lang::addLines($english, 'en');
+        App::setLocale('en');
+
+        $this->assertSame('Activate', __('language.activate'));
+        $this->assertSame('Dashboard', __('ui.dashboard'));
     }
 }
