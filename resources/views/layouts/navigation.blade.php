@@ -1,3 +1,8 @@
+@if(false)
+    @include('layouts.navigation-template1')
+@endif
+
+@if(false)
 <nav x-data="{ open: false }" class="border-b border-gray-100 px-4" style="background-color:whitesmoke">
 
     <!-- Responsive Navigation Menu -->
@@ -167,7 +172,9 @@
         </div>
     @endif
 </nav>
+@endif
 
+@if(false)
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var link = document.getElementById('dinamikaLink');
@@ -182,3 +189,4 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 </nav>
+@endif

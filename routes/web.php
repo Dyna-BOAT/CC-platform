@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\Admin\NotificationSubscriptionController;
 use App\Http\Controllers\Admin\PlatformLanguageController;
+use App\Http\Controllers\Admin\UiMenuTemplateController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\IfcModelController;
 use App\Http\Controllers\GoogleAuthController;
@@ -153,6 +154,14 @@ Route::middleware(['auth', 'verified', 'role:admin|superadmin'])
         Route::post('/publish', [PlatformLanguageController::class, 'publish'])->name('publish');
         Route::post('/{language}/activate', [PlatformLanguageController::class, 'activate'])->name('activate');
         Route::post('/{language}/rollback/{import}', [PlatformLanguageController::class, 'rollback'])->name('rollback');
+    });
+
+Route::middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->prefix('admin/menu-templates')
+    ->name('admin.menu-templates.')
+    ->group(function () {
+        Route::get('/', [UiMenuTemplateController::class, 'index'])->name('index');
+        Route::put('/{template}', [UiMenuTemplateController::class, 'update'])->name('update');
     });
 
 // ----- Sabloni potpisa za mejlove (Dizajner / admin / Direktor) -----
@@ -540,6 +549,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/plan-ugovaranja/document/{file}', [PlanUgovaranjaController::class, 'deleteDocument'])->name('plan-ugovaranja.delete-document');
 
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/menu-template', [ProfileController::class, 'updateMenuTemplate'])->name('profile.menu-template');
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 

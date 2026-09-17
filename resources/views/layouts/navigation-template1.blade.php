@@ -1,0 +1,51 @@
+@auth
+<nav class="navbar navbar-expand-lg border-bottom bg-light px-3 py-2" aria-label="{{ __('menu.main_navigation') }}">
+    <a class="navbar-brand d-flex align-items-center" href="{{ route('dashboard') }}">
+        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept" style="height:54px;">
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#templateOneNavigation"
+            aria-controls="templateOneNavigation" aria-expanded="false" aria-label="{{ __('menu.open_navigation') }}">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="templateOneNavigation">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            @foreach(($uiMenuSections ?? []) as $section)
+                <li class="nav-item dropdown">
+                    <button class="nav-link dropdown-toggle btn btn-link" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi {{ $section['icon'] }}"></i>
+                        {{ __($section['label']) }}
+                    </button>
+                    <ul class="dropdown-menu">
+                        @foreach($section['items'] as $item)
+                            @continue(isset($item['modal']))
+                            <li>
+                                @if(($item['method'] ?? 'get') === 'post')
+                                    <form method="POST" action="{{ $item['url'] }}">
+                                        @csrf
+                                        @foreach($item['fields'] as $name => $value)
+                                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                        @endforeach
+                                        <button class="dropdown-item"><i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}</button>
+                                    </form>
+                                @else
+                                    <a class="dropdown-item {{ !empty($item['active']) && request()->routeIs($item['active']) ? 'active' : '' }}" href="{{ $item['url'] }}">
+                                        <i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}
+                                    </a>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
+            @endforeach
+        </ul>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-secondary">{{ auth()->user()->name }}</a>
+            <button id="themeToggle" onclick="toggleTheme()" class="btn btn-sm btn-outline-secondary" aria-label="{{ __('nav.toggle_dark_mode') }}">🌙</button>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button class="btn btn-sm btn-outline-dark">{{ __('ui.logout') }}</button>
+            </form>
+        </div>
+    </div>
+</nav>
+@endauth

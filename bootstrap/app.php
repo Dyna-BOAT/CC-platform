@@ -39,6 +39,7 @@ return $app
 
         $middleware->web(append: [
             \App\Http\Middleware\SetPlatformLocale::class,
+            \App\Http\Middleware\ShareUiMenuContext::class,
             \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
 

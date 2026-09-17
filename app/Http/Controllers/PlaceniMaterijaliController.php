@@ -7,25 +7,12 @@ use App\Models\PlaceniMaterijalImport as PlaceniMaterijalImportModel;
 use App\Models\PlaceniMaterijalStavka;
 use App\Models\Project;
 use App\Services\Nabavke\PlaceniMaterijalAnalitikaService;
+use App\Support\PaidMaterialsAccess;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PlaceniMaterijaliController extends Controller
 {
-    private const ALLOWED_ROLES = [
-        'admin',
-        'superadmin',
-        'Direktor',
-        'direktor',
-        'Koordinator projekta',
-        'Rukovodilac službe nabavke',
-        'Rukovodilac sluzbe nabavke',
-        'Referent službe nabavke',
-        'Referent sluzbe nabavke',
-        'Menadžer gradilišne dokumentacije',
-        'Menadzer gradilisne dokumentacije',
-    ];
-
     public function index(Request $request)
     {
         $this->authorizeAccess();
@@ -164,20 +151,6 @@ class PlaceniMaterijaliController extends Controller
 
     private function authorizeAccess(): void
     {
-        $user = auth()->user();
-        if (! $user) {
-            abort(403);
-        }
-
-        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(self::ALLOWED_ROLES)) {
-            return;
-        }
-
-        $roles = $user->roles?->pluck('name')->toArray() ?? [];
-        if (array_intersect($roles, self::ALLOWED_ROLES) !== []) {
-            return;
-        }
-
-        abort(403, 'Nemate pristup listi plaćenih materijala.');
+        abort_unless(PaidMaterialsAccess::canAccess(auth()->user()), 403, 'Nemate pristup listi plaćenih materijala.');
     }
 }

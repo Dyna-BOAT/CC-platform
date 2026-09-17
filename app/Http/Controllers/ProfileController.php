@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
+use App\Models\UiMenuTemplate;
+use App\Services\UiMenuTemplateService;
 
 class ProfileController extends Controller
 {
@@ -20,6 +22,7 @@ class ProfileController extends Controller
     {
         return view('profile.edit', [
             'user' => $request->user(),
+            'menuTemplates' => app(UiMenuTemplateService::class)->enabled(),
         ]);
     }
 
@@ -97,6 +100,25 @@ class ProfileController extends Controller
         $request->user()->save();
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    public function updateMenuTemplate(Request $request, UiMenuTemplateService $templates): RedirectResponse
+    {
+        $data = $request->validate([
+            'menu_template_code' => ['required', 'string', 'max:40', 'exists:ui_menu_templates,code'],
+        ]);
+        $template = UiMenuTemplate::query()
+            ->where('code', $data['menu_template_code'])
+            ->where('is_enabled', true)
+            ->first();
+        if (! $template) {
+            return back()->with('error', 'Izabrani template nije dostupan.');
+        }
+
+        $request->user()->update(['menu_template_code' => $template->code]);
+        $templates->clearCache();
+
+        return back()->with('success', "Aktiviran je {$template->name}.");
     }
 
     /**

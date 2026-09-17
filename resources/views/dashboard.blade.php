@@ -1,5 +1,55 @@
 @include('layouts.navigation')
 
+<x-app-layout>
+    @if(($uiMenuTemplateCode ?? 'template_1') === 'template_1')
+        <x-slot name="header">
+            <div class="container py-2">
+                <div class="row g-3">
+                    @foreach(($uiMenuSections ?? []) as $section)
+                        @php($dashboardItems = collect($section['items'])->reject(fn($item) => in_array($item['key'], ['dashboard', 'notifications'], true)))
+                        @continue($dashboardItems->isEmpty())
+                        <div class="col-lg-6">
+                            <div class="card h-100 shadow-sm">
+                                <div class="card-header fw-semibold">
+                                    <i class="bi {{ $section['icon'] }} me-1"></i> {{ __($section['label']) }}
+                                </div>
+                                <div class="card-body d-grid gap-2">
+                                    @foreach($dashboardItems as $item)
+                                        @if(isset($item['modal']))
+                                            <button type="button" class="btn btn-outline-primary text-start" data-bs-toggle="modal" data-bs-target="{{ $item['modal'] }}">
+                                                <i class="bi {{ $item['icon'] }} me-2"></i>{{ __($item['label']) }}
+                                            </button>
+                                        @elseif(($item['method'] ?? 'get') === 'post')
+                                            <form method="POST" action="{{ $item['url'] }}">
+                                                @csrf
+                                                @foreach($item['fields'] as $name => $value)
+                                                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                                @endforeach
+                                                <button class="btn btn-outline-dark text-start w-100">
+                                                    <i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}
+                                                </button>
+                                            </form>
+                                        @else
+                                            <a href="{{ $item['url'] }}" class="btn btn-outline-dark text-start">
+                                                <i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}
+                                            </a>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </x-slot>
+    @endif
+
+    @if(collect($uiMenuSections ?? [])->pluck('items')->flatten(1)->contains(fn($item) => ($item['key'] ?? '') === 'import_materials'))
+        @include('nabavke.partials.placeni-materijali-import-modal', ['showProjectSelect' => true])
+    @endif
+</x-app-layout>
+
+@if(false)
 @php
     $roles_admins = ['superadmin','admin'];
     $roles_top = [
@@ -286,3 +336,4 @@
         @include('nabavke.partials.placeni-materijali-import-modal', ['showProjectSelect' => true])
     @endif
 </x-app-layout>
+@endif

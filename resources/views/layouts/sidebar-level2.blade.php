@@ -1,0 +1,102 @@
+@auth
+<button type="button" class="ui-sidebar-toggle btn btn-warning" id="uiSidebarToggle"
+        aria-controls="uiSidebar" aria-expanded="false" aria-label="{{ __('menu.open_navigation') }}">
+    <i class="bi bi-list"></i>
+</button>
+<div class="ui-sidebar-overlay" id="uiSidebarOverlay"></div>
+<aside class="ui-sidebar" id="uiSidebar" aria-label="{{ __('menu.main_navigation') }}">
+    <a href="{{ route('dashboard') }}" class="ui-sidebar-logo">
+        <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept">
+    </a>
+    @if($uiMenuProject)
+        <div class="ui-project-context">
+            <small>{{ __('menu.current_project') }}</small>
+            <strong>{{ $uiMenuProject->name }}</strong>
+        </div>
+    @endif
+
+    <nav class="ui-sidebar-nav">
+        @foreach(($uiMenuSections ?? []) as $section)
+            @php($sectionActive = collect($section['items'])->contains(fn($item) => !empty($item['active']) && request()->routeIs($item['active'])))
+            <details class="ui-menu-section" @if($sectionActive || $loop->first || $section['key'] === 'project_context') open @endif>
+                <summary><i class="bi {{ $section['icon'] }}"></i><span>{{ __($section['label']) }}</span></summary>
+                <div class="ui-menu-items">
+                    @foreach($section['items'] as $item)
+                        @if(isset($item['modal']))
+                            @continue
+                        @elseif(($item['method'] ?? 'get') === 'post')
+                            <form method="POST" action="{{ $item['url'] }}">
+                                @csrf
+                                @foreach($item['fields'] as $name => $value)
+                                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                                @endforeach
+                                <button><i class="bi {{ $item['icon'] }}"></i><span>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}</span></button>
+                            </form>
+                        @else
+                            <a href="{{ $item['url'] }}" class="{{ !empty($item['active']) && request()->routeIs($item['active']) ? 'active' : '' }}">
+                                <i class="bi {{ $item['icon'] }}"></i><span>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}</span>
+                            </a>
+                        @endif
+                    @endforeach
+                </div>
+            </details>
+        @endforeach
+    </nav>
+    <div class="ui-sidebar-account">
+        <a href="{{ route('profile.edit') }}"><i class="bi bi-person-circle"></i><span>{{ auth()->user()->name }}</span></a>
+        <button id="themeToggle" onclick="toggleTheme()" aria-label="{{ __('nav.toggle_dark_mode') }}"><i class="bi bi-moon-stars"></i><span>{{ __('nav.toggle_dark_mode') }}</span></button>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button><i class="bi bi-box-arrow-right"></i><span>{{ __('ui.logout') }}</span></button>
+        </form>
+    </div>
+</aside>
+
+<style>
+    .ui-sidebar{position:fixed;inset:0 auto 0 0;width:280px;background:#13243a;color:#fff;z-index:1040;display:flex;flex-direction:column;box-shadow:2px 0 12px #0002}
+    .ui-sidebar-logo{display:flex;justify-content:center;background:#ffd400;padding:10px}
+    .ui-sidebar-logo img{height:58px;max-width:100%;object-fit:contain}
+    .ui-project-context{padding:12px 16px;background:#1d3552;border-bottom:1px solid #ffffff1f}
+    .ui-project-context small,.ui-project-context strong{display:block}
+    .ui-sidebar-nav{padding:10px;overflow-y:auto;flex:1}
+    .ui-menu-section summary{display:flex;gap:10px;align-items:center;padding:10px;border-radius:6px;cursor:pointer;font-weight:600;list-style:none}
+    .ui-menu-section summary::-webkit-details-marker{display:none}
+    .ui-menu-section summary:hover{background:#ffffff12}
+    .ui-menu-items{padding:2px 0 8px 12px}
+    .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
+    .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
+    .ui-sidebar-account{border-top:1px solid #ffffff24;padding:10px}
+    .ui-sidebar-account form{margin:0}
+    .ui-sidebar-toggle{display:none;position:fixed;top:10px;left:10px;z-index:1060}
+    .ui-sidebar-overlay{display:none;position:fixed;inset:0;background:#0008;z-index:1035}
+    @media(min-width:992px){.ui-level2-shell{padding-left:280px}}
+    @media(max-width:991.98px){
+        .ui-sidebar{transform:translateX(-102%);transition:transform .2s ease}
+        .ui-sidebar.is-open{transform:translateX(0)}
+        .ui-sidebar-toggle{display:block}
+        .ui-sidebar-overlay.is-open{display:block}
+        .ui-level2-shell{padding-top:58px}
+    }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const sidebar = document.getElementById('uiSidebar');
+    const toggle = document.getElementById('uiSidebarToggle');
+    const overlay = document.getElementById('uiSidebarOverlay');
+    if (!sidebar || !toggle || !overlay) return;
+    const close = () => {
+        sidebar.classList.remove('is-open');
+        overlay.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
+    };
+    toggle.addEventListener('click', () => {
+        const open = !sidebar.classList.contains('is-open');
+        sidebar.classList.toggle('is-open', open);
+        overlay.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    overlay.addEventListener('click', close);
+    sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', close));
+});
+</script>
+@endauth

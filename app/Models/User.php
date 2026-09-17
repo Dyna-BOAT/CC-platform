@@ -48,6 +48,7 @@ class User extends Authenticatable
         'office_crna_gora',
         'office_sm_net',
         'is_active',
+        'menu_template_code',
     ];
 
     /**

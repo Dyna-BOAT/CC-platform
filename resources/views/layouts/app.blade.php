@@ -13,6 +13,7 @@
     <!-- Tailwind & Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.3.3/dist/tailwind.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Select2 -->
@@ -33,7 +34,12 @@
 </head>
 
 <body>
-    <div class="d-flex flex-column min-vh-100 bg-washlight">
+    @if(($uiMenuTemplateCode ?? 'template_1') === 'level_2')
+        @include('layouts.sidebar-level2')
+    @else
+        @include('layouts.navigation-template1')
+    @endif
+    <div class="d-flex flex-column min-vh-100 bg-washlight {{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'ui-level2-shell' : '' }}">
         @isset($header)
         <header class="bg-warning shadow-sm">
             <div class="container py-3">
