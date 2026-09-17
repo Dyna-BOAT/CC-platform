@@ -38,7 +38,7 @@
                 </li>
             @endforeach
         </ul>
-        <div class="d-flex align-items-center justify-content-lg-end flex-wrap gap-2 ui-template1-account">
+        <div class="d-flex align-items-center justify-content-lg-end flex-wrap gap-2 w-100 mt-2 pt-2 border-top ui-template1-account">
             <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-secondary text-wrap lh-sm ui-template1-user-name">
                 {{ auth()->user()->name }}
             </a>
@@ -51,7 +51,7 @@
     </div>
 </nav>
 <style>
-    .ui-template1-account{max-width:360px}
+    .ui-template1-account{flex-basis:100%;max-width:none}
     .ui-template1-user-name{max-width:230px;white-space:normal;overflow-wrap:anywhere}
     @media(max-width:991.98px){
         .ui-template1-account{max-width:none;justify-content:flex-start!important}
