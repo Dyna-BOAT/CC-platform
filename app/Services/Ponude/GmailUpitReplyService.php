@@ -68,6 +68,7 @@ class GmailUpitReplyService
             if ($body === '') {
                 $body = trim((string) $message->getSnippet());
             }
+            $body = $this->stripQuotedHistory($body);
             $attachments = $this->attachments($payload);
             $replySubject = $headers['subject'] ?? $subject;
             $looksLikeOffer = $this->looksLikeOffer($replySubject, $body);
@@ -92,6 +93,7 @@ class GmailUpitReplyService
                 'from' => $headers['from'] ?? 'Nepoznat pošiljalac',
                 'subject' => $replySubject,
                 'date' => $date,
+                'timestamp' => $internalDate,
                 'body' => mb_substr($body, 0, 20000),
                 'attachments' => $attachments,
                 'suggest_offer_update' => $suggestUpdate,
@@ -100,7 +102,7 @@ class GmailUpitReplyService
             ];
         }
 
-        return $replies;
+        return $this->organizeConversations($replies);
     }
 
     /**
@@ -274,6 +276,76 @@ class GmailUpitReplyService
             '/\b(šaljem|dostavljam|u\s+prilogu\s+(je|se\s+nalazi))\b.{0,80}\bponud[au]\b/iu',
             mb_substr($body, 0, 3000)
         ) === 1;
+    }
+
+    /**
+     * U odgovoru zadržava samo novi tekst, bez ponovljene istorije Gmail/Outlook prepiske.
+     */
+    private function stripQuotedHistory(string $body): string
+    {
+        $body = str_replace(["\r\n", "\r"], "\n", trim($body));
+        if ($body === '') {
+            return '';
+        }
+
+        $lines = explode("\n", $body);
+        $cutAt = count($lines);
+        foreach ($lines as $index => $line) {
+            $trimmed = trim($line);
+            if (
+                str_starts_with($trimmed, '>')
+                || preg_match('/^On\s.+\bwrote:\s*$/iu', $trimmed) === 1
+                || preg_match('/^Dana\s.+\bnapisao(?:la)?(?:\s+je)?:?\s*$/iu', $trimmed) === 1
+                || preg_match('/^-{2,}\s*(Original Message|Forwarded message|Prosleđena poruka|Proslijeđena poruka)\s*-{2,}$/iu', $trimmed) === 1
+                || preg_match('/^(From|Od):\s+.+/iu', $trimmed) === 1
+                    && isset($lines[$index + 1])
+                    && preg_match('/^(Sent|Date|Poslato|Datum):/iu', trim($lines[$index + 1])) === 1
+            ) {
+                $cutAt = $index;
+                break;
+            }
+        }
+
+        $newText = trim(implode("\n", array_slice($lines, 0, $cutAt)));
+
+        return $newText !== '' ? $newText : $body;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $replies
+     * @return list<array<string, mixed>>
+     */
+    private function organizeConversations(array $replies): array
+    {
+        $threads = [];
+        foreach ($replies as $reply) {
+            $key = (string) ($reply['thread_id'] ?: $reply['id']);
+            $threads[$key][] = $reply;
+        }
+
+        foreach ($threads as &$threadReplies) {
+            usort($threadReplies, fn (array $a, array $b) => ($a['timestamp'] ?? 0) <=> ($b['timestamp'] ?? 0));
+        }
+        unset($threadReplies);
+
+        uasort($threads, function (array $a, array $b): int {
+            return ($a[0]['timestamp'] ?? 0) <=> ($b[0]['timestamp'] ?? 0);
+        });
+
+        $organized = [];
+        $conversationNumber = 0;
+        foreach ($threads as $threadReplies) {
+            $conversationNumber++;
+            $replyCount = count($threadReplies);
+            foreach ($threadReplies as $index => $reply) {
+                $reply['conversation_number'] = $conversationNumber;
+                $reply['reply_number'] = $index + 1;
+                $reply['reply_count'] = $replyCount;
+                $organized[] = $reply;
+            }
+        }
+
+        return $organized;
     }
 
     private function plainBody(?MessagePart $part): string

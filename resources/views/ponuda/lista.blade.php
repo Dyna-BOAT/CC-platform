@@ -979,19 +979,46 @@
                         return;
                     }
 
+                    const conversationCount = new Set(
+                        data.replies.map(function (reply) { return reply.conversation_number || 1; })
+                    ).size;
+                    let currentConversation = null;
+
                     data.replies.forEach(function (reply) {
+                        const conversationNumber = reply.conversation_number || 1;
+                        if (conversationNumber !== currentConversation) {
+                            currentConversation = conversationNumber;
+                            const conversationHeading = document.createElement('div');
+                            conversationHeading.className = 'd-flex justify-content-between align-items-center mb-2 mt-1';
+                            const conversationTitle = document.createElement('h6');
+                            conversationTitle.className = 'mb-0 text-primary';
+                            conversationTitle.textContent = conversationCount > 1
+                                ? 'Prepiska ' + conversationNumber
+                                : 'Email prepiska';
+                            const conversationMeta = document.createElement('span');
+                            conversationMeta.className = 'badge bg-primary';
+                            conversationMeta.textContent = (reply.reply_count || 1) + ' odgovor(a)';
+                            conversationHeading.append(conversationTitle, conversationMeta);
+                            body.appendChild(conversationHeading);
+                        }
+
                         const card = document.createElement('article');
-                        card.className = 'card mb-3';
+                        card.className = 'card mb-3 border-start border-3 border-primary';
 
                         const header = document.createElement('div');
-                        header.className = 'card-header bg-light';
+                        header.className = 'card-header bg-light d-flex justify-content-between align-items-start gap-2';
+                        const senderInfo = document.createElement('div');
                         const from = document.createElement('div');
                         from.className = 'fw-semibold';
                         from.textContent = reply.from || 'Nepoznat pošiljalac';
                         const meta = document.createElement('div');
                         meta.className = 'small text-muted';
                         meta.textContent = [reply.date, reply.subject].filter(Boolean).join(' · ');
-                        header.append(from, meta);
+                        senderInfo.append(from, meta);
+                        const replyBadge = document.createElement('span');
+                        replyBadge.className = 'badge bg-secondary flex-shrink-0';
+                        replyBadge.textContent = 'Odgovor ' + (reply.reply_number || 1) + '/' + (reply.reply_count || 1);
+                        header.append(senderInfo, replyBadge);
                         card.appendChild(header);
 
                         if (reply.suggest_offer_update) {
