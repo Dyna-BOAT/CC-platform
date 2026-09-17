@@ -6,7 +6,10 @@
             <div class="container py-2">
                 <div class="row g-3">
                     @foreach(($uiMenuSections ?? []) as $section)
-                        @php($dashboardItems = collect($section['items'])->reject(fn($item) => in_array($item['key'], ['dashboard', 'notifications'], true)))
+                        @php
+                            $dashboardItems = collect($section['items'])
+                                ->reject(fn ($item) => in_array($item['key'], ['dashboard', 'notifications'], true));
+                        @endphp
                         @continue($dashboardItems->isEmpty())
                         <div class="col-lg-6">
                             <div class="card h-100 shadow-sm">
@@ -44,7 +47,13 @@
         </x-slot>
     @endif
 
-    @if(collect($uiMenuSections ?? [])->pluck('items')->flatten(1)->contains(fn($item) => ($item['key'] ?? '') === 'import_materials'))
+    @php
+        $canImportMaterials = collect($uiMenuSections ?? [])
+            ->pluck('items')
+            ->flatten(1)
+            ->contains(fn ($item) => ($item['key'] ?? '') === 'import_materials');
+    @endphp
+    @if($canImportMaterials)
         @include('nabavke.partials.placeni-materijali-import-modal', ['showProjectSelect' => true])
     @endif
 </x-app-layout>

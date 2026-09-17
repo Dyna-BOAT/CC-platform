@@ -17,7 +17,10 @@
 
     <nav class="ui-sidebar-nav">
         @foreach(($uiMenuSections ?? []) as $section)
-            @php($sectionActive = collect($section['items'])->contains(fn($item) => !empty($item['active']) && request()->routeIs($item['active'])))
+            @php
+                $sectionActive = collect($section['items'])
+                    ->contains(fn ($item) => ! empty($item['active']) && request()->routeIs($item['active']));
+            @endphp
             <details class="ui-menu-section" @if($sectionActive || $loop->first || $section['key'] === 'project_context') open @endif>
                 <summary><i class="bi {{ $section['icon'] }}"></i><span>{{ __($section['label']) }}</span></summary>
                 <div class="ui-menu-items">
