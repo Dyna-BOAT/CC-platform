@@ -3,50 +3,62 @@
 
 @section('content')
 <style>
-    .ugovor-actions {
-        min-height: 26px;
-    }
-    .ugovor-action-form {
-        display: inline-flex;
-        align-items: center;
-        margin: 0;
-    }
-    .ugovor-action-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 26px;
-        height: 26px;
-        line-height: 1.15;
-        padding: 0.1rem 0.45rem;
-        white-space: nowrap;
-        box-sizing: border-box;
-        vertical-align: middle;
-        font-size: 0.875rem;
-    }
-    .ugovor-action-btn i {
-        line-height: 1;
+    .contract-page-header{background:linear-gradient(135deg,#fff,#e7eef4);border:1px solid #d5e0e8;border-radius:14px;padding:1.15rem 1.25rem;box-shadow:0 4px 16px #18354f12}
+    .contract-page-header h4{color:#263b4d}
+    .contract-stat{display:inline-flex;align-items:center;gap:.35rem;background:#fff;border:1px solid #cfdae3;border-radius:999px;padding:.35rem .7rem;color:#425a6e;font-size:.82rem}
+    .contract-entry-card,.contract-list-card{border:0;border-radius:14px;box-shadow:0 4px 18px #18354f14;overflow:hidden}
+    .contract-entry-card>.card-body,.contract-list-card>.card-body{padding:1.15rem}
+    .contract-panel-title{margin:-1.15rem -1.15rem 1rem;padding:1rem 1.15rem;background:#dbe4ec;color:#263b4d;border-bottom:1px solid #c9d5df}
+    #uploadForm .form-label{font-weight:600;color:#3d5569;margin-bottom:.35rem}
+    #uploadForm hr{border-color:#cbd7e0;opacity:1}
+    #uploadForm h6{background:#eef3f6;color:#263b4d;border-left:4px solid #56758e;border-radius:5px;padding:.65rem .75rem;font-weight:700}
+    #bez_plana_odobrena_select{border-color:#9fb2c2;background:#fbfdff}
+    .plan-pick{border-color:#c6d2dc!important;border-radius:8px!important;background:#fff!important}
+    .plan-pick:hover,.plan-pick.active{background:#e5edf3!important;border-color:#56758e!important;color:#263b4d!important}
+    #uploadForm input[type="file"]{padding:.75rem;border:2px dashed #9fb2c2;background:#f6f9fb}
+    #uploadBtn{min-width:170px;padding:.6rem 1rem}
+    .contract-document-card{border:1px solid #d7e1e8!important;border-radius:11px!important;overflow:hidden}
+    .contract-document-card>.card-header{background:#edf3f7!important;padding:.9rem 1rem}
+    .contract-document-card>.card-body{padding:.85rem 1rem}
+    .ugovor-actions{min-height:34px}
+    .ugovor-action-form{display:inline-flex;align-items:center;margin:0}
+    .ugovor-action-btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-height:32px;line-height:1.15;padding:.3rem .55rem;white-space:nowrap;box-sizing:border-box;vertical-align:middle;font-size:.82rem}
+    .ugovor-action-btn i{line-height:1}
+    @media(min-width:1200px){.contract-entry-sticky{position:sticky;top:12px}}
+    @media(max-width:767.98px){
+        .contract-page-header{padding:.9rem}
+        .contract-page-actions{width:100%}
+        .contract-page-actions .btn{flex:1 1 100%;text-align:left}
+        .ugovor-actions{display:grid!important;grid-template-columns:1fr 1fr}
+        .ugovor-actions .ugovor-action-btn,.ugovor-actions .ugovor-action-form{width:100%}
     }
 </style>
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h4 class="mb-0">Ažuriranje ugovaranja — {{ $project->name }}</h4>
-        <div class="d-flex gap-2">
-            <a href="{{ route('plan.podugovaranja.azuriranje.export', $project->id) }}" class="btn btn-sm btn-success">
+<div class="{{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'container-fluid px-3 px-lg-4' : 'container' }} py-4">
+    <div class="contract-page-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+            <div class="small text-muted mb-1"><i class="bi bi-building me-1"></i>{{ $project->name }}</div>
+            <h4 class="mb-2"><i class="bi bi-file-earmark-text me-2"></i>Ažuriranje ugovaranja</h4>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="contract-stat"><i class="bi bi-files"></i> {{ $documents->count() }} ugovora</span>
+                <span class="contract-stat"><i class="bi bi-check2-circle"></i> Odobrena ponuda je obavezna</span>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 contract-page-actions">
+            <a href="{{ route('plan.podugovaranja.azuriranje.export', $project->id) }}" class="btn btn-success">
                 <i class="bi bi-file-earmark-excel"></i> Export u Excel
             </a>
-            <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-sm btn-outline-dark">Plan podugovaranja (faze)</a>
-            <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Odobrena ponuda i dinamika</a>
+            <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark"><i class="bi bi-diagram-3 me-1"></i> Plan po fazama</a>
+            <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-primary"><i class="bi bi-calendar-check me-1"></i> Ponuda i dinamika</a>
             {{-- <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a> --}}
         </div>
     </div>
 
     <div class="row g-3">
         <div class="col-lg-5">
-            <div class="card mb-3" style="position: sticky; top: 12px;">
+            <div class="card mb-3 contract-entry-card contract-entry-sticky">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                        <h5 class="card-title mb-0">Ažuriranje ugovaranja</h5>
+                    <div class="contract-panel-title d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <h5 class="card-title mb-0"><i class="bi bi-plus-circle me-2"></i>Novi ugovor</h5>
                         <span class="badge bg-secondary" id="modeBadge">Režim: Ugovor</span>
                     </div>
                     <div class="mt-2 d-flex flex-wrap gap-2 small">
@@ -532,9 +544,12 @@
         </div>
 
         <div class="col-lg-7">
-            <div class="card mb-3">
+            <div class="card mb-3 contract-list-card">
                 <div class="card-body">
-                    <h5 class="card-title">Postojeći ugovori i aneksi</h5>
+                    <div class="contract-panel-title d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0"><i class="bi bi-archive me-2"></i>Postojeći ugovori i aneksi</h5>
+                        <span class="badge rounded-pill bg-secondary">{{ $documents->count() }}</span>
+                    </div>
 
                     @if($documents->count())
                         <div class="row g-3">
@@ -570,11 +585,19 @@
                                     }
                                 @endphp
                                 <div class="col-12">
-                                    <div class="card shadow-sm">
+                                    <div class="card shadow-sm contract-document-card">
                                         <div class="card-header bg-light">
-                                            <div class="mb-2">
-                                                <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
-                                                <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
+                                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                                                <div>
+                                                    <div class="small text-uppercase fw-semibold text-muted mb-1">Ugovor podizvođača</div>
+                                                    <h6 class="mb-1">{{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}</h6>
+                                                    <small class="text-muted"><i class="bi bi-calendar3 me-1"></i>{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
+                                                </div>
+                                                @if($d->vrednost !== null && $d->vrednost !== '')
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle fs-6">
+                                                        {{ number_format((float) $d->vrednost, 2, ',', '.') }} {{ $d->valuta }}
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div class="ugovor-actions d-flex align-items-center flex-wrap gap-2">
                                                 <button type="button"
@@ -584,7 +607,7 @@
                                                         data-plan-id="{{ $d->plan_ugovaranja_id }}"
                                                         data-ugovor-id="{{ $d->id }}"
                                                         data-partner-name="{{ e(optional($d->partner)->naziv ?? '') }}">
-                                                    Dodaj aneks
+                                                    <i class="bi bi-file-earmark-plus"></i> Dodaj aneks
                                                 </button>
                                                 @if($ugovorUrl)
                                                     <a href="{{ $ugovorUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary ugovor-action-btn">
@@ -685,7 +708,11 @@
                             @endforeach
                         </div>
                     @else
-                        <div class="text-muted">Nema unetih ugovora za ovaj projekat.</div>
+                        <div class="text-center text-muted py-5">
+                            <i class="bi bi-file-earmark-x fs-2 d-block mb-2"></i>
+                            <div class="fw-semibold">Nema unetih ugovora</div>
+                            <div class="small">Izaberite odobrenu ponudu i unesite prvi ugovor u formi sa leve strane.</div>
+                        </div>
                     @endif
                 </div>
             </div>
