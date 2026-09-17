@@ -157,6 +157,8 @@
     "menu.breadcrumb.contracting_phases": "Subcontracting plan by phase",
     "menu.breadcrumb.approved_offer_schedule": "Approved offer and schedule",
     "menu.breadcrumb.model_3d": "3D model",
+    "menu.breadcrumb.investor_contract": "Investor contract",
+    "menu.breadcrumb.invoices": "Invoices",
     "menu.current_project": "Current project",
     "menu.dashboard_help": "Choose a work area or use the left menu to access all available features.",
     "menu.template.template_1.name": "Template 1",

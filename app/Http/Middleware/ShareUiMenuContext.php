@@ -16,7 +16,11 @@ class ShareUiMenuContext
     {
         $user = $request->user();
         if ($user) {
-            $project = $request->route('project');
+            $project = $request->route('project')
+                ?? $request->route('projectID')
+                ?? $request->route('project_id')
+                ?? $request->query('project_id');
+
             if (is_numeric($project)) {
                 $project = Project::find((int) $project);
             }
