@@ -8,6 +8,10 @@
     <a href="{{ route('dashboard') }}" class="ui-sidebar-logo">
         <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept">
     </a>
+    <button type="button" class="ui-sidebar-collapse" id="uiSidebarCollapse"
+            aria-label="{{ __('menu.collapse_sidebar') }}" aria-expanded="true">
+        <i class="bi bi-chevron-left"></i>
+    </button>
     @if($uiMenuProject)
         <div class="ui-project-context">
             <small>{{ __('menu.current_project') }}</small>
@@ -56,9 +60,10 @@
 </aside>
 
 <style>
-    .ui-sidebar{position:fixed;inset:0 auto 0 0;width:280px;background:#13243a;color:#fff;z-index:1040;display:flex;flex-direction:column;box-shadow:2px 0 12px #0002}
+    .ui-sidebar{position:fixed;inset:0 auto 0 0;width:280px;background:#13243a;color:#fff;z-index:1040;display:flex;flex-direction:column;box-shadow:2px 0 12px #0002;transition:width .2s ease,transform .2s ease}
     .ui-sidebar-logo{display:flex;justify-content:center;background:#ffd400;padding:10px}
     .ui-sidebar-logo img{height:58px;max-width:100%;object-fit:contain}
+    .ui-sidebar-collapse{position:absolute;top:70px;right:-14px;width:28px;height:28px;border:1px solid #9eafbf;border-radius:50%;background:#fff;color:#263b4d;display:grid;place-items:center;box-shadow:0 2px 7px #0003;z-index:2}
     .ui-project-context{padding:12px 16px;background:#1d3552;border-bottom:1px solid #ffffff1f}
     .ui-project-context small,.ui-project-context strong{display:block}
     .ui-sidebar-nav{padding:10px;overflow-y:auto;flex:1}
@@ -86,9 +91,26 @@
     .ui-level2-list-page .accordion-item{border-color:#d7e0e8}
     .ui-level2-list-page .accordion-button:not(.collapsed){background:#dbe4ec;color:#263b4d;box-shadow:none}
     .ui-level2-list-page .nav-tabs .nav-link.active{background:#263b4d;color:#fff;border-color:#263b4d}
-    @media(min-width:992px){.ui-level2-shell{padding-left:280px}}
+    @media(min-width:992px){
+        .ui-level2-shell{padding-left:280px;transition:padding-left .2s ease}
+        .ui-level2-shell.is-sidebar-collapsed{padding-left:76px}
+        .ui-sidebar.is-collapsed{width:76px}
+        .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:54px;height:54px;object-fit:contain}
+        .ui-sidebar.is-collapsed .ui-project-context,
+        .ui-sidebar.is-collapsed summary span,
+        .ui-sidebar.is-collapsed .ui-menu-items span,
+        .ui-sidebar.is-collapsed .ui-sidebar-account span{display:none}
+        .ui-sidebar.is-collapsed .ui-sidebar-nav{padding:10px 8px}
+        .ui-sidebar.is-collapsed .ui-menu-section summary{justify-content:center;padding:11px 5px}
+        .ui-sidebar.is-collapsed .ui-menu-items{padding-left:0}
+        .ui-sidebar.is-collapsed .ui-menu-items a,
+        .ui-sidebar.is-collapsed .ui-menu-items button,
+        .ui-sidebar.is-collapsed .ui-sidebar-account a,
+        .ui-sidebar.is-collapsed .ui-sidebar-account button{justify-content:center;padding:10px 5px}
+    }
     @media(max-width:991.98px){
         .ui-sidebar{transform:translateX(-102%);transition:transform .2s ease}
+        .ui-sidebar-collapse{display:none}
         .ui-sidebar.is-open{transform:translateX(0)}
         .ui-sidebar-toggle{display:block}
         .ui-sidebar-overlay.is-open{display:block}
@@ -100,7 +122,24 @@ document.addEventListener('DOMContentLoaded', function () {
     const sidebar = document.getElementById('uiSidebar');
     const toggle = document.getElementById('uiSidebarToggle');
     const overlay = document.getElementById('uiSidebarOverlay');
+    const collapse = document.getElementById('uiSidebarCollapse');
+    const shell = document.querySelector('.ui-level2-shell');
     if (!sidebar || !toggle || !overlay) return;
+    const setCollapsed = (collapsed) => {
+        sidebar.classList.toggle('is-collapsed', collapsed);
+        shell?.classList.toggle('is-sidebar-collapsed', collapsed);
+        if (collapse) {
+            collapse.innerHTML = collapsed ? '<i class="bi bi-chevron-right"></i>' : '<i class="bi bi-chevron-left"></i>';
+            collapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            collapse.setAttribute('aria-label', collapsed ? @json(__('menu.expand_sidebar')) : @json(__('menu.collapse_sidebar')));
+        }
+    };
+    setCollapsed(window.innerWidth >= 992 && localStorage.getItem('uiSidebarCollapsed') === '1');
+    collapse?.addEventListener('click', () => {
+        const collapsed = !sidebar.classList.contains('is-collapsed');
+        setCollapsed(collapsed);
+        localStorage.setItem('uiSidebarCollapsed', collapsed ? '1' : '0');
+    });
     const close = () => {
         sidebar.classList.remove('is-open');
         overlay.classList.remove('is-open');

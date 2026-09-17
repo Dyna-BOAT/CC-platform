@@ -2,6 +2,24 @@
 @include('layouts.navigation')
 
 @section('content')
+@push('head')
+<style>
+    #projectsStatusTabs{gap:.5rem;border:0;background:#e8eef3;padding:.35rem;border-radius:.75rem}
+    #projectsStatusTabs .nav-link{border:0;border-radius:.55rem;color:#334b60;font-weight:600;padding:.55rem 1rem}
+    #projectsStatusTabs .nav-link.active{background:#263b4d;color:#fff;box-shadow:0 2px 8px #263b4d33}
+    #projectsStatusTabs .nav-link.active .badge{background:#fff!important;color:#263b4d!important}
+    .project-action-bar{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+    .project-action-bar>.btn,.project-action-bar>.dropdown>.btn{min-height:34px}
+    .project-action-bar .dropdown-item{display:flex;align-items:center;gap:.55rem;padding:.55rem .85rem}
+    .project-action-bar .dropdown-item .bi{width:1.1rem;color:#526b80}
+    @media(min-width:992px){.project-action-bar{flex-wrap:nowrap}}
+    @media(max-width:767.98px){
+        #projectsStatusTabs{width:100%}
+        #projectsStatusTabs .nav-item{flex:1}
+        #projectsStatusTabs .nav-link{width:100%}
+    }
+</style>
+@endpush
 @php
     $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
     $rolesTopExec = array_merge(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'], $rolesTehDir);
@@ -21,7 +39,7 @@
                     aria-controls="tab-aktivni"
                     aria-selected="{{ ($activeTab ?? 'aktivni') === 'aktivni' ? 'true' : 'false' }}"
                 >
-                    Aktivan
+                    <i class="bi bi-play-circle me-1"></i> Aktivni
                     <span class="badge text-bg-secondary ms-1">{{ $activeProjects->count() }}</span>
                 </button>
             </li>
@@ -36,7 +54,7 @@
                     aria-controls="tab-zavrseni"
                     aria-selected="{{ ($activeTab ?? 'aktivni') === 'zavrseni' ? 'true' : 'false' }}"
                 >
-                    Zavrsen
+                    <i class="bi bi-check-circle me-1"></i> Završeni
                     <span class="badge text-bg-secondary ms-1">{{ $completedProjects->count() }}</span>
                 </button>
             </li>

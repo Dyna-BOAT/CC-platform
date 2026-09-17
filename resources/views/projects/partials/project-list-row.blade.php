@@ -1,21 +1,20 @@
             <tr>
                 <td>
-                    <a href="{{ route('projects.overview', $project) }}" class="text-decoration-none fw-bold">
+                    <a href="{{ route('projects.overview', $project) }}" class="d-block text-decoration-none fw-bold mb-1">
                         {{ $project->name }}
                     </a>
                     @if($project->google_refresh_token)
-                    <span class="text-success">Autorizovan ✅</span>
+                    <span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-cloud-check"></i> Drive povezan</span>
                     @else
-                    <span class="text-danger">Nije autorizovan ❌</span>
+                    <span class="badge bg-danger-subtle text-danger-emphasis"><i class="bi bi-cloud-slash"></i> Drive nije povezan</span>
                     @endif
-                    </p>
                     <!-- Dugme za autorizaciju - samo za admin -->
                     @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                    <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-outline-dark btn-sm">
+                    <a href="{{ route('google.project.authorize', $project) }}" class="d-block small mt-2 text-decoration-none">
                         @if($project->google_refresh_token)
-                        Ponovo autorizuj
+                        <i class="bi bi-arrow-repeat"></i> Ponovo autorizuj
                         @else
-                        Autorizuj Google Drive
+                        <i class="bi bi-google"></i> Autorizuj Google Drive
                         @endif
                     </a>
                     @endif
@@ -32,137 +31,113 @@
                         <span class="badge text-bg-success">Aktivan</span>
                     @endif
                 </td>
-                <td class="d-flex flex-wrap gap-2">
-                    @if(auth()->user()->canAccessUgovorInvestitor())
-                    <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ugovor (investitor)</small></a>
-                    @endif
-                    <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
-                    @if(\App\Support\UserRoleAccess::canOpenGantt(auth()->user()))
-                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}"
-                    class="btn btn-outline-dark btn-sm">
-                        <small>Plan (pod)ugovaranja</small></a>
-                    <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-outline-dark btn-sm">
-                        <small><i class="bi bi-bar-chart-steps"></i> Gantt diagram</small>
-                    </a>
-                    @endif
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije',
-                    'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke'])))
-                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Plan nabavke</small>
-                    </a>
-                    @endif
-
-                    <!-- Dinamika izvođenja -->
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
-                    'Rukovodilac pravne službe',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza',  'Referent tehnicke pripreme',
-                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije'
-                    ])))
-                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
-                        <small>📊 Dinamika izvođenja</small>
-                    </a>
-                    @endif
-                    <!-- Matrica komunikacije i Finansije -->
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
-                    <!-- Dokumentacija -->
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
-                    {{-- Import dinamike (Excel) direktno sa liste projekata --}}
-                    @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager', 'Menadžer gradilišne dokumentacije']))
-                        <button
-                            type="button"
-                            class="btn btn-outline-dark btn-sm js-open-dinamika-import"
-                            data-project-id="{{ $project->id }}"
-                            data-project-name="{{ e($project->name) }}"
-                            data-bs-toggle="modal"
-                            data-bs-target="#dinamikaImportModal"
-                        >
-                            <small>📥 Import dinamike</small>
-                        </button>
-                    @endif
-                    {{-- IFC modeli (upload + verzije) --}}
-                    @php
-                        $u = auth()->user();
-                        $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
-                        $isKoordinator = $u && $u->hasAnyRole(['Koordinator projekta']);
-                        $isGradilisteAG = $u && $u->hasAnyRole([
-                            'Rukovodilac radova na gradilištu AG',
-                            'Rukovodilac radova na gradilistu AG',
-                        ]);
-                        $onMatrix = $u && (bool) ($project->communicationPlan ?? collect())->first(function ($cp) use ($u) {
-                            return ((int) ($cp->user_id ?? 0) === (int) $u->id) || ((string) ($cp->email ?? '') === (string) $u->email);
-                        });
-                    @endphp
-                    @if($isAdmin || $isKoordinator || $isGradilisteAG || $onMatrix)
-                        <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                            <small>🏗️ 3D model</small>
+                @php
+                    $u = auth()->user();
+                    $isAdmin = $u->hasAnyRole(['admin', 'superadmin']);
+                    $canGantt = \App\Support\UserRoleAccess::canOpenGantt($u);
+                    $canProcurementPlan = $u->hasAnyRole(array_merge($rolesTopExec, [
+                        'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                        'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije',
+                        'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke',
+                    ]));
+                    $canSchedule = $u->hasAnyRole(array_merge($rolesTopExec, [
+                        'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                        'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',
+                        'Plan i analiza', 'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
+                    ]));
+                    $canImportSchedule = $u->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager', 'Menadžer gradilišne dokumentacije']);
+                    $onMatrix = (bool) ($project->communicationPlan ?? collect())->first(function ($cp) use ($u) {
+                        return ((int) ($cp->user_id ?? 0) === (int) $u->id) || ((string) ($cp->email ?? '') === (string) $u->email);
+                    });
+                    $canModel = $isAdmin || $u->hasAnyRole(['Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']) || $onMatrix;
+                    $canUpdateContract = $u->hasAnyRole(array_merge($rolesTopExec, [
+                        'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                        'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
+                        'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme',
+                    ]));
+                    $canUpdatePhases = $u->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']);
+                    $canFinance = $u->hasAnyRole(array_merge($rolesTopExec, ['Direktor razvoja', 'Istraživanje i razvoj']));
+                    $canInvoices = $u->hasAnyRole(array_merge($rolesTopExec, ['Koordinator projekta', 'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']));
+                @endphp
+                <td>
+                    <div class="project-action-bar">
+                        <a href="{{ route('projects.overview', $project) }}" class="btn btn-sm btn-primary">
+                            <i class="bi bi-box-arrow-up-right"></i> Otvori projekat
                         </a>
-                    @endif
-                    @if($project->tender_id)
-                    <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Slanje upita za ponudu</small>
-                    </a>
-                    <a href="{{ route('lista-upita-ponuda', $project->tender_id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>📋 Lista upita za ponudu</small>
-                    </a>
-                    @endif
-                    {{-- Lista poslatih ponuda investitoru — privremeno zakomentarisano --}}
-                    {{--
-                    @auth
-                    <a href="{{ route('ponude-investitoru.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
-                        <small>📤 Ponude investitoru (dopunski radovi)</small>
-                    </a>
-                    @endauth
-                    --}}
-                    @if($project->tender_id && \App\Support\UserRoleAccess::canOpenAnalizaPonuda(auth()->user()))
-                    <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Saglasnosti na ponude</small>
-                    </a>
-                    @endif
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
-                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
-                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriranje podugovaranja</small>
-                    </a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
-                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriraj plan podugovaranja (faze)</small>
-                    </a>
-                    @endif
-                    @endif
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['Direktor razvoja', 'Istraživanje i razvoj'])))
-                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
-                    @endif
-                    <!-- Ulazne i Izlazne Situacije — bez Rukovodioca radova AG (finansije) -->
-                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta',
-                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme'])))
-                    <a href="{{ route('lista-faktura-ulazna', $project) }}"
-                        class="btn btn-outline-dark btn-sm">
-                        <small>📄 Ulazni računi</small>
-                    </a>
-                    <a href="{{ route('lista-situacija-izlazna', $project) }}"
-                        class="btn btn-outline-dark btn-sm">
-                        <small>📤 Izlazni računi</small>
-                    </a>
-                    @endif
 
-                    <!-- Admin dugmići -->
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
-                    <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}">
-                        Izmeni
-                    </button>
-                    <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal{{ $project->id }}">
-                        Google Disk
-                    </button>
-                    <a href="{{ route('projects.access', $project) }}" class="btn btn-outline-dark btn-sm">
-                        🔐 Pristup
-                    </a>
-                    @endif
+                        @if($canGantt || $canProcurementPlan || $canSchedule || $canImportSchedule)
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport">
+                                    <i class="bi bi-calendar3"></i> Planovi
+                                </button>
+                                <ul class="dropdown-menu shadow">
+                                    @if($canGantt)
+                                        <li><a class="dropdown-item" href="{{ route('plan-ugovaranja-projekta', $project) }}"><i class="bi bi-diagram-3"></i> Plan (pod)ugovaranja</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('plan-ugovaranja.gantt-view', $project) }}"><i class="bi bi-bar-chart-steps"></i> Gantt diagram</a></li>
+                                    @endif
+                                    @if($canProcurementPlan)<li><a class="dropdown-item" href="{{ route('plan-nabavka.project.show', $project) }}"><i class="bi bi-cart-check"></i> Plan nabavke</a></li>@endif
+                                    @if($canSchedule)<li><a class="dropdown-item" href="{{ route('dinamika.manage', $project) }}"><i class="bi bi-calendar-check"></i> Dinamika izvođenja</a></li>@endif
+                                    @if($canImportSchedule)
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><button class="dropdown-item js-open-dinamika-import" data-project-id="{{ $project->id }}" data-project-name="{{ e($project->name) }}" data-bs-toggle="modal" data-bs-target="#dinamikaImportModal"><i class="bi bi-upload"></i> Import dinamike</button></li>
+                                    @endif
+                                </ul>
+                            </div>
+                        @endif
+
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport">
+                                <i class="bi bi-folder2-open"></i> Radni prostor
+                            </button>
+                            <ul class="dropdown-menu shadow">
+                                <li><a class="dropdown-item" href="{{ route('projects.communication-plan', $project->id) }}"><i class="bi bi-people"></i> Matrica komunikacije</a></li>
+                                <li><a class="dropdown-item" href="{{ route('projects.show', $project) }}"><i class="bi bi-folder"></i> Dokumentacija</a></li>
+                                @if($canModel)<li><a class="dropdown-item" href="{{ route('model.ifc-models.index', $project->id) }}"><i class="bi bi-building"></i> 3D model</a></li>@endif
+                                @if($project->tender_id)
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{{ route('projects.sendUpitPonuda', $project->id) }}"><i class="bi bi-envelope-plus"></i> Slanje upita za ponudu</a></li>
+                                    <li><a class="dropdown-item" href="{{ route('lista-upita-ponuda', $project->tender_id) }}"><i class="bi bi-list-check"></i> Lista upita za ponudu</a></li>
+                                    @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda($u))
+                                        <li><a class="dropdown-item" href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}"><i class="bi bi-file-earmark-check"></i> Saglasnosti na ponude</a></li>
+                                    @endif
+                                @endif
+                            </ul>
+                        </div>
+
+                        @if($u->canAccessUgovorInvestitor() || $canFinance || $canInvoices)
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-success dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport">
+                                    <i class="bi bi-cash-stack"></i> Finansije
+                                </button>
+                                <ul class="dropdown-menu shadow">
+                                    @if($u->canAccessUgovorInvestitor())<li><a class="dropdown-item" href="{{ route('ugovor-investitor.lista', $project->id) }}"><i class="bi bi-file-text"></i> Ugovor investitora</a></li>@endif
+                                    @if($canFinance)<li><a class="dropdown-item" href="{{ route('finances.finansijskiPresek', $project->id) }}"><i class="bi bi-graph-up"></i> Finansijski presek</a></li>@endif
+                                    @if($canInvoices)
+                                        <li><a class="dropdown-item" href="{{ route('lista-faktura-ulazna', $project) }}"><i class="bi bi-file-earmark-arrow-down"></i> Ulazni računi</a></li>
+                                        <li><a class="dropdown-item" href="{{ route('lista-situacija-izlazna', $project) }}"><i class="bi bi-file-earmark-arrow-up"></i> Izlazni računi</a></li>
+                                    @endif
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if($canUpdateContract || $isAdmin)
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-dark dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport">
+                                    <i class="bi bi-gear"></i> Upravljanje
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    @if($canUpdateContract)<li><a class="dropdown-item" href="{{ route('plan.podugovaranja.index', $project->id) }}"><i class="bi bi-pencil-square"></i> Ažuriranje podugovaranja</a></li>@endif
+                                    @if($canUpdatePhases)<li><a class="dropdown-item" href="{{ route('plan.podugovaranja.plan', $project->id) }}"><i class="bi bi-list-ol"></i> Faze podugovaranja</a></li>@endif
+                                    @if($isAdmin)
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}"><i class="bi bi-pencil"></i> Izmeni projekat</button></li>
+                                        <li><button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#googleSettingsModal{{ $project->id }}"><i class="bi bi-google"></i> Google Disk</button></li>
+                                        <li><a class="dropdown-item" href="{{ route('projects.access', $project) }}"><i class="bi bi-shield-lock"></i> Pristup</a></li>
+                                    @endif
+                                </ul>
+                            </div>
+                        @endif
+                    </div>
                 </td>
             </tr>
 
