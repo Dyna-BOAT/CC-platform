@@ -135,18 +135,18 @@
 
 <style>
     .project-breadcrumb-wrap{
-        margin:1rem 1.5rem .25rem;
-        padding:.7rem .85rem;
+        margin:.45rem 1.5rem 0;
+        padding:.28rem .45rem;
         background:linear-gradient(135deg,#1f364d,#2c4a66);
         border:1px solid #163049;
-        border-radius:12px;
-        box-shadow:0 4px 14px #0f243840;
+        border-radius:8px;
+        box-shadow:0 2px 8px #0f243830;
     }
     .project-breadcrumb{
         display:flex;
         align-items:center;
         flex-wrap:wrap;
-        gap:.35rem;
+        gap:.2rem;
         list-style:none;
         padding:0;
         margin:0;
@@ -154,21 +154,21 @@
     .project-breadcrumb-item{max-width:100%}
     .project-breadcrumb-sep{
         color:#9eb4c8;
-        font-size:.75rem;
+        font-size:.62rem;
         line-height:1;
-        padding:0 .1rem;
+        padding:0;
     }
     .project-breadcrumb-link,
     .project-breadcrumb-current{
         display:inline-flex;
         align-items:center;
-        gap:.4rem;
+        gap:.28rem;
         max-width:100%;
-        padding:.4rem .75rem;
+        padding:.18rem .5rem;
         border-radius:999px;
-        font-size:.88rem;
+        font-size:.72rem;
         font-weight:600;
-        line-height:1.2;
+        line-height:1.15;
         text-decoration:none;
         white-space:nowrap;
         overflow:hidden;
@@ -178,16 +178,14 @@
         background:#ffd400;
         color:#1a2b3c;
         border:1px solid #e6c000;
-        box-shadow:0 1px 0 #ffffff55 inset;
-        transition:background .15s ease, transform .15s ease, box-shadow .15s ease;
+        transition:background .15s ease, box-shadow .15s ease;
     }
     .project-breadcrumb-link:hover,
     .project-breadcrumb-link:focus{
         background:#ffe566;
         color:#102030;
         text-decoration:none;
-        transform:translateY(-1px);
-        box-shadow:0 3px 8px #00000033;
+        box-shadow:0 2px 5px #0000002e;
     }
     .project-breadcrumb-current{
         background:#ffffff;
@@ -195,10 +193,10 @@
         border:1px solid #d7e2ec;
     }
     .project-breadcrumb-link .bi,
-    .project-breadcrumb-current .bi{font-size:.95rem}
+    .project-breadcrumb-current .bi{font-size:.72rem}
     @media(max-width:767.98px){
-        .project-breadcrumb-wrap{margin:.75rem .75rem .15rem;padding:.55rem .65rem}
+        .project-breadcrumb-wrap{margin:.35rem .75rem 0;padding:.22rem .35rem}
         .project-breadcrumb-link,
-        .project-breadcrumb-current{font-size:.8rem;padding:.35rem .6rem}
+        .project-breadcrumb-current{font-size:.68rem;padding:.15rem .42rem}
     }
 </style>
