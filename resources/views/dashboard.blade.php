@@ -42,26 +42,29 @@
             {{-- SUPERADMIN dugmad --}}
             @if(Auth::user()->hasRole('superadmin'))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Upravljaj korisnicima
+                    {{ __('dashboard.manage_users') }}
                 </a><br />
             @elseif(Auth::user()->hasAnyRole(\App\Support\UserRoleAccess::DIRECTOR_ROLES))
                 <a href="{{ route('admin.users.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Pregled korisnika i rola
+                    {{ __('dashboard.review_users_roles') }}
                 </a><br />
             @endif
 
             @if(Auth::user()->hasRole('superadmin'))
+                <a href="{{ route('admin.languages.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-translate"></i> {{ __('language.admin_title') }}
+                </a><br />
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Upravljaj obaveštenjima
+                    {{ __('dashboard.manage_notifications') }}
                 </a><br />
                 <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Uvezi poslovne partnere
+                    {{ __('dashboard.import_partners') }}
                 </a><br />
                 <a href="{{ route('structure') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Sistemska obavestenja
+                    {{ __('dashboard.system_notifications') }}
                 </a><br />
                 <a href="{{ route('panel.folders') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-shield-lock"></i> Dozvole pristupa folderama
+                    <i class="bi bi-shield-lock"></i> {{ __('dashboard.folder_permissions') }}
                 </a><br />
                 <a href="{{ route('ai.dashboard') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-robot"></i> AI
@@ -76,11 +79,14 @@
 
             {{-- ADMIN/SUPERADMIN: Upravljanje obaveštenjima --}}
             @if(Auth::user()->hasRole(['admin']) && !Auth::user()->hasRole('superadmin'))
+                <a href="{{ route('admin.languages.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-translate"></i> {{ __('language.admin_title') }}
+                </a><br />
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Upravljaj obaveštenjima
+                    {{ __('dashboard.manage_notifications') }}
                 </a><br />
                 <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Uvezi poslovne partnere
+                    {{ __('dashboard.import_partners') }}
                 </a><br />
                 <a href="{{ route('ai.dashboard') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-robot"></i> AI
@@ -98,7 +104,7 @@
                     <input type="hidden" name="meeting_type" value="koordinacioni">
                     <input type="hidden" name="record_mode" value="mic">
                     <button type="submit" class="btn btn-outline-dark mb-2 col-md-6">
-                        <i class="bi bi-mic"></i> Snimi sastanak
+                        <i class="bi bi-mic"></i> {{ __('dashboard.record_meeting') }}
                     </button>
                 </form><br />
                 <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="d-inline">
@@ -106,7 +112,7 @@
                     <input type="hidden" name="meeting_type" value="koordinacioni">
                     <input type="hidden" name="record_mode" value="tab">
                     <button type="submit" class="btn btn-outline-dark mb-2 col-md-6">
-                        <i class="bi bi-camera-video"></i> Snimi online sastanak
+                        <i class="bi bi-camera-video"></i> {{ __('dashboard.record_online_meeting') }}
                     </button>
                 </form><br />
             @endif
@@ -118,10 +124,10 @@
                 $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-file-earmark-check"></i> Saglasnosti na ponude
+                    <i class="bi bi-file-earmark-check"></i> {{ __('dashboard.offer_approvals') }}
                 </a><br />
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Lista tendera
+                    {{ __('dashboard.tender_list') }}
                 </a><br />
             @endif
 
@@ -132,23 +138,23 @@
                 $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Lista projekata
+                    {{ __('dashboard.project_list') }}
                 </a><br />
                 <a href="{{ route('meeting.zapisnik.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-mic"></i> Zapisnik Sastanka
+                    <i class="bi bi-mic"></i> {{ __('dashboard.meeting_minutes') }}
                 </a><br />
             @endif
 
             @if(\App\Support\UpitPonudaAccess::canSendGlobal(Auth::user()))
                 <a href="{{ route('upit-ponuda.global') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-envelope-plus"></i> Slanje upita za ponudu
+                    <i class="bi bi-envelope-plus"></i> {{ __('dashboard.send_rfq') }}
                 </a><br />
             @endif
 
             @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda(Auth::user())
                 || Auth::user()->hasAnyRole(array_merge($roles_nabavka, $roles_pa)))
                 <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-table"></i> Analiza / poređenje ponuda
+                    <i class="bi bi-table"></i> {{ __('dashboard.offer_comparison') }}
                 </a><br />
             @endif
 
@@ -159,7 +165,7 @@
                 $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-folder-gear"></i> Kategorije radova
+                    <i class="bi bi-folder-gear"></i> {{ __('dashboard.work_categories') }}
                 </a><br />
             @endif
 
@@ -198,19 +204,19 @@
                 $roles_proj_biro, $roles_koord, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Nabavke
+                    {{ __('dashboard.procurement') }}
                 </a><br />
                 <a href="{{ route('nabavke.placeni-materijali') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-table"></i> Lista plaćenih materijala
+                    <i class="bi bi-table"></i> {{ __('dashboard.paid_materials') }}
                 </a><br />
                 <a href="{{ route('nabavke.placeni-materijali') }}#placeni-materijali-filter-form" class="btn btn-outline-dark mb-2 col-md-6">
-                    <i class="bi bi-search"></i> Pretraga i analitika materijala
+                    <i class="bi bi-search"></i> {{ __('dashboard.material_analytics') }}
                 </a><br />
                 <button type="button"
                         class="btn btn-outline-primary mb-2 col-md-6"
                         data-bs-toggle="modal"
                         data-bs-target="#placeniMaterijaliImportModal">
-                    <i class="bi bi-upload"></i> Uvezi u bazu materijala
+                    <i class="bi bi-upload"></i> {{ __('dashboard.import_materials') }}
                 </button><br />
             @endif
 
@@ -221,10 +227,10 @@
                 $roles_gradiliste
             )))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Dodavanje Poslovnog Partnera
+                    {{ __('dashboard.add_partner') }}
                 </a><br />
                 <a href="{{ route('partners.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Pretraga Poslovnog Partnera
+                    {{ __('dashboard.search_partner') }}
                 </a><br />
             @endif
 
@@ -234,7 +240,7 @@
                 $roles_koord, $roles_iir
             )))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-                    Meta opcije partnera
+                    {{ __('dashboard.partner_meta') }}
                 </a><br />
             @endif
 

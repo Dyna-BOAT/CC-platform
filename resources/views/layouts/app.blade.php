@@ -61,7 +61,7 @@
                         @endif
                         @if (isset($errors) && $errors->any())
                             <div class="alert alert-danger mb-0">
-                                <div class="fw-semibold mb-1">Greške:</div>
+                                <div class="fw-semibold mb-1">{{ __('ui.errors') }}:</div>
                                 <ul class="mb-0">
                                     @foreach ($errors->all() as $e)
                                         <li>{{ $e }}</li>
@@ -84,11 +84,21 @@
                 <div class="small text-muted">&copy; {{ date('Y') }} Structura Portal</div>
                 <div>
                     <nav class="d-flex gap-3 small">
-                        <a href="{{ route('uputstvo.index') }}" class="text-decoration-none">Uputstva</a>
-                        <a href="{{ route('kategorije.spisak') }}" class="text-decoration-none">Spisak kategorija radova</a>
-                        <a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a>
-                        <a href="{{ url('/privatnost') }}" class="text-decoration-none">Privatnost</a>
-                        <a href="{{ url('/uslovi') }}" class="text-decoration-none">Uslovi korišćenja</a>
+                        @auth
+                            @if(auth()->user()->hasAnyRole(['admin', 'superadmin']))
+                                <a href="{{ route('admin.languages.index') }}" class="text-decoration-none">
+                                    {{ __('language.admin_title') }}
+                                </a>
+                            @endif
+                        @endauth
+                        <span class="text-muted" title="{{ __('language.active_language') }}">
+                            {{ strtoupper($activePlatformLanguage->code ?? app()->getLocale()) }}
+                        </span>
+                        <a href="{{ route('uputstvo.index') }}" class="text-decoration-none">{{ __('ui.instructions') }}</a>
+                        <a href="{{ route('kategorije.spisak') }}" class="text-decoration-none">{{ __('ui.work_categories') }}</a>
+                        <a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">{{ __('ui.usage_policy') }}</a>
+                        <a href="{{ url('/privatnost') }}" class="text-decoration-none">{{ __('ui.privacy') }}</a>
+                        <a href="{{ url('/uslovi') }}" class="text-decoration-none">{{ __('ui.terms') }}</a>
                     </nav>
                 </div>
             </div>

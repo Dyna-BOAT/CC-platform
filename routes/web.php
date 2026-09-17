@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\Admin\NotificationSubscriptionController;
+use App\Http\Controllers\Admin\PlatformLanguageController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\IfcModelController;
 use App\Http\Controllers\GoogleAuthController;
@@ -140,6 +141,19 @@ Route::get('/admin/notifications/subscriptions', [NotificationSubscriptionContro
 Route::post('/admin/notifications/subscriptions', [NotificationSubscriptionController::class, 'update'])
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('admin.notifications.subscriptions.update');
+
+Route::middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->prefix('admin/languages')
+    ->name('admin.languages.')
+    ->group(function () {
+        Route::get('/', [PlatformLanguageController::class, 'index'])->name('index');
+        Route::get('/template', [PlatformLanguageController::class, 'downloadTemplate'])->name('template');
+        Route::get('/english', [PlatformLanguageController::class, 'downloadEnglish'])->name('english');
+        Route::post('/preview', [PlatformLanguageController::class, 'preview'])->name('preview');
+        Route::post('/publish', [PlatformLanguageController::class, 'publish'])->name('publish');
+        Route::post('/{language}/activate', [PlatformLanguageController::class, 'activate'])->name('activate');
+        Route::post('/{language}/rollback/{import}', [PlatformLanguageController::class, 'rollback'])->name('rollback');
+    });
 
 // ----- Sabloni potpisa za mejlove (Dizajner / admin / Direktor) -----
 Route::middleware(['auth'])->prefix('admin/email-signature-templates')->group(function () {
