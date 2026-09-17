@@ -254,6 +254,25 @@ Route::post('/ai/web-sources/refresh-all', [\App\Http\Controllers\Ai\AiWebSource
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.web-sources.refresh-all');
 
+Route::get('/prezentacija/assets/{filename}', function (string $filename) {
+    $path = base_path('docs/prezentacija-collision-clean/assets/'.$filename);
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('filename', '[A-Za-z0-9._-]+')->name('prezentacija.asset');
+
+Route::get('/prezentacija', function () {
+    $path = base_path('docs/prezentacija-collision-clean/index.html');
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'text/html; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=300',
+    ]);
+})->name('prezentacija');
+
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
     $disk = Storage::disk('public');
     $base = 'sabloniIzvodjenje';
