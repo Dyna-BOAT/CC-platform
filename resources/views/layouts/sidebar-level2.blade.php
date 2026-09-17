@@ -69,9 +69,11 @@
     .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
     .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
     .ui-sidebar-account{border-top:1px solid #ffffff24;padding:10px}
+    .ui-sidebar-account a span,.ui-sidebar-account button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
     .ui-sidebar-account form{margin:0}
     .ui-sidebar-toggle{display:none;position:fixed;top:10px;left:10px;z-index:1060}
     .ui-sidebar-overlay{display:none;position:fixed;inset:0;background:#0008;z-index:1035}
+    .ui-level2-shell .alert-warning{background:#dbe4ec;border-color:#9eafbf;color:#263b4d}
     @media(min-width:992px){.ui-level2-shell{padding-left:280px}}
     @media(max-width:991.98px){
         .ui-sidebar{transform:translateX(-102%);transition:transform .2s ease}

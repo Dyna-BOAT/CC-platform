@@ -38,8 +38,10 @@
                 </li>
             @endforeach
         </ul>
-        <div class="d-flex align-items-center gap-2">
-            <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-secondary">{{ auth()->user()->name }}</a>
+        <div class="d-flex align-items-center justify-content-lg-end flex-wrap gap-2 ui-template1-account">
+            <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-secondary text-wrap lh-sm ui-template1-user-name">
+                {{ auth()->user()->name }}
+            </a>
             <button id="themeToggle" onclick="toggleTheme()" class="btn btn-sm btn-outline-secondary" aria-label="{{ __('nav.toggle_dark_mode') }}">🌙</button>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
@@ -48,4 +50,12 @@
         </div>
     </div>
 </nav>
+<style>
+    .ui-template1-account{max-width:360px}
+    .ui-template1-user-name{max-width:230px;white-space:normal;overflow-wrap:anywhere}
+    @media(max-width:991.98px){
+        .ui-template1-account{max-width:none;justify-content:flex-start!important}
+        .ui-template1-user-name{max-width:100%;text-align:left}
+    }
+</style>
 @endauth
