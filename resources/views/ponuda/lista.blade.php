@@ -973,7 +973,7 @@
                 replyOrder = replyOrder === 'asc' ? 'desc' : 'asc';
                 updateSortButton();
                 if (activeRepliesButton) {
-                    activeRepliesButton.click();
+                    activeRepliesButton.dispatchEvent(new Event('click'));
                 }
             });
         }
