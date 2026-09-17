@@ -1,3 +1,4 @@
+<div class="table-responsive">
 <table class="table table-bordered table-striped align-middle">
     <thead class="table-light">
         <tr>
@@ -19,3 +20,4 @@
         @endforelse
     </tbody>
 </table>
+</div>

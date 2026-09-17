@@ -74,6 +74,18 @@
     .ui-sidebar-toggle{display:none;position:fixed;top:10px;left:10px;z-index:1060}
     .ui-sidebar-overlay{display:none;position:fixed;inset:0;background:#0008;z-index:1035}
     .ui-level2-shell .alert-warning{background:#dbe4ec;border-color:#9eafbf;color:#263b4d}
+    .ui-level2-dashboard-card{overflow:hidden}
+    .ui-level2-dashboard-card .card-header{background:#dbe4ec;color:#263b4d;font-weight:700;padding:14px 16px}
+    .ui-level2-dashboard-card .list-group-item{padding:11px 16px;border-color:#e7edf2}
+    .ui-level2-dashboard-card .list-group-item:hover{background:#edf2f6;color:#17324a}
+    .ui-level2-list-page{max-width:none!important;padding-left:1.5rem!important;padding-right:1.5rem!important}
+    .ui-level2-list-page>h4,.ui-level2-list-page .ui-page-title{color:#263b4d;font-weight:700}
+    .ui-level2-list-page .table-responsive,.ui-level2-list-page .accordion{background:#fff;border-radius:10px;box-shadow:0 3px 14px #18354f12;overflow:hidden}
+    .ui-level2-list-page .table{margin-bottom:0}
+    .ui-level2-list-page .table thead th{background:#dbe4ec;color:#263b4d;border-color:#c4d0db;white-space:nowrap}
+    .ui-level2-list-page .accordion-item{border-color:#d7e0e8}
+    .ui-level2-list-page .accordion-button:not(.collapsed){background:#dbe4ec;color:#263b4d;box-shadow:none}
+    .ui-level2-list-page .nav-tabs .nav-link.active{background:#263b4d;color:#fff;border-color:#263b4d}
     @media(min-width:992px){.ui-level2-shell{padding-left:280px}}
     @media(max-width:991.98px){
         .ui-sidebar{transform:translateX(-102%);transition:transform .2s ease}

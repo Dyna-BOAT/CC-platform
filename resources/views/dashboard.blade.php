@@ -45,6 +45,50 @@
                 </div>
             </div>
         </x-slot>
+    @else
+        <div class="container-fluid px-3 px-lg-4 py-4 ui-level2-dashboard">
+            <div class="mb-4">
+                <h2 class="mb-1">{{ __('auth.welcome') }}, {{ auth()->user()->name }}</h2>
+                <p class="text-muted mb-0">{{ __('menu.dashboard_help') }}</p>
+            </div>
+            <div class="row g-3">
+                @foreach(($uiMenuSections ?? []) as $section)
+                    @php
+                        $dashboardItems = collect($section['items'])
+                            ->reject(fn ($item) => in_array($item['key'], ['dashboard', 'notifications'], true));
+                    @endphp
+                    @continue($dashboardItems->isEmpty())
+                    <div class="col-md-6 col-xl-4">
+                        <section class="card h-100 border-0 shadow-sm ui-level2-dashboard-card">
+                            <div class="card-header border-0">
+                                <i class="bi {{ $section['icon'] }} me-2"></i>{{ __($section['label']) }}
+                            </div>
+                            <div class="list-group list-group-flush">
+                                @foreach($dashboardItems as $item)
+                                    @if(isset($item['modal']))
+                                        <button class="list-group-item list-group-item-action" data-bs-toggle="modal" data-bs-target="{{ $item['modal'] }}">
+                                            <i class="bi {{ $item['icon'] }} me-2"></i>{{ __($item['label']) }}
+                                        </button>
+                                    @elseif(($item['method'] ?? 'get') === 'post')
+                                        <form method="POST" action="{{ $item['url'] }}">
+                                            @csrf
+                                            @foreach($item['fields'] as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
+                                            <button class="list-group-item list-group-item-action w-100">
+                                                <i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}
+                                            </button>
+                                        </form>
+                                    @else
+                                        <a href="{{ $item['url'] }}" class="list-group-item list-group-item-action">
+                                            <i class="bi {{ $item['icon'] }} me-2"></i>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}
+                                        </a>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </section>
+                    </div>
+                @endforeach
+            </div>
+        </div>
     @endif
 
     @php
