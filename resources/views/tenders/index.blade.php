@@ -163,9 +163,12 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     @endif
-    <div class="row align-items-center mb-3">
-        <div class="col d-flex align-items-center gap-2">
-            <h5 class="mb-0">Lista tendera</h5>
+    <div class="tender-list-toolbar mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div>
+                <h3 class="mb-1"><i class="bi bi-folder2-open me-2"></i>Lista tendera</h3>
+                <div class="text-muted small">Pregled, dokumentacija, ponude i upravljanje tenderima</div>
+            </div>
             @if(auth()->user()->hasAnyRole([
                 'admin','superadmin',
                 'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
@@ -175,22 +178,24 @@
                 'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
                 'Istraživanje i razvoj'
             ]) || \App\Support\TenderProcessAccess::canManageProcess(auth()->user()))
-                <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
-                    <small>+ Upiši tender</small>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                    <i class="bi bi-plus-lg me-1"></i> Upiši tender
                 </button>
             @endif
         </div>
-        <div class="col-auto ms-auto">
-            <form method="GET" action="{{ route('tenders.index') }}" class="d-flex flex-wrap align-items-center justify-content-end gap-2 mb-0">
-                <label for="statusFilter" class="form-label mb-0">Status:</label>
-                <select name="statusFilter" id="statusFilter" class="form-select form-select-sm" style="width: 150px;">
+        <form method="GET" action="{{ route('tenders.index') }}" class="row g-2 align-items-end mb-0">
+            <div class="col-sm-6 col-lg-3">
+                <label for="statusFilter" class="form-label small fw-semibold">Status</label>
+                <select name="statusFilter" id="statusFilter" class="form-select">
                     <option value="">-- Svi tenderi --</option>
                     @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
                     <option value="{{ $status }}" {{ ($statusFilter ?? '') == $status ? 'selected' : '' }}>{{ $status }}</option>
                     @endforeach
                 </select>
-                <label for="sortBy" class="form-label mb-0">Sortiraj:</label>
-                <select name="sortBy" id="sortBy" class="form-select form-select-sm" style="width: 150px;">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="sortBy" class="form-label small fw-semibold">Sortiraj prema</label>
+                <select name="sortBy" id="sortBy" class="form-select">
                     @php
                         $sortBy = $sortBy ?? 'rok_za_predaju';
                         $sortDir = $sortDir ?? 'desc';
@@ -200,22 +205,34 @@
                     <option value="status" {{ $sortBy === 'status' ? 'selected' : '' }}>Status</option>
                     <option value="name" {{ $sortBy === 'name' ? 'selected' : '' }}>Naziv</option>
                 </select>
-                <select name="sortDir" id="sortDir" class="form-select form-select-sm" style="width: 130px;">
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="sortDir" class="form-label small fw-semibold">Redosled</label>
+                <select name="sortDir" id="sortDir" class="form-select">
                     <option value="desc" {{ $sortDir === 'desc' ? 'selected' : '' }}>Opadajuće</option>
                     <option value="asc" {{ $sortDir === 'asc' ? 'selected' : '' }}>Rastuće</option>
                 </select>
-                <button type="submit" class="btn btn-warning btn-outline-dark btn-sm"><small>Primeni</small></button>
-            </form>
-        </div>
+            </div>
+            <div class="col-sm-6 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i> Primeni</button>
+                @if(request()->hasAny(['statusFilter', 'sortBy', 'sortDir']))
+                    <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+                @endif
+            </div>
+        </form>
     </div>
 
     <div class="accordion" id="accordionTender">
-        @foreach($tenders as $tender)
-        <div class="accordion-item mb-3">
+        @forelse($tenders as $tender)
+        <div class="accordion-item tender-card mb-3">
             <h2 class="accordion-header" id="heading{{ $tender->id }}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $tender->id }}" aria-expanded="false">
                     <span class="d-flex flex-column align-items-start gap-1 w-100 me-2">
-                        <span class="fw-semibold">{{ $tender->name }}</span>
+                        <span class="fw-bold fs-6">{{ $tender->name }}</span>
+                        <span class="small text-muted">
+                            @if($tender->investitor)<i class="bi bi-building me-1"></i>{{ $tender->investitor }}@endif
+                            @if($tender->grad)<span class="mx-1">·</span><i class="bi bi-geo-alt me-1"></i>{{ $tender->grad }}@endif
+                        </span>
                         @php
                             $prioritet = trim((string) ($tender->prioritet_tendera ?? ''));
                             $prioritetLower = mb_strtolower($prioritet);
@@ -260,8 +277,9 @@
             <div id="collapse{{ $tender->id }}" class="accordion-collapse collapse" aria-labelledby="heading{{ $tender->id }}" data-bs-parent="#accordionTender">
                 <div class="accordion-body">
                     <div class="row g-3">
-                        <div class="col-md-6">
-                            <table class="table table-bordered table-sm mb-0">
+                        <div class="col-lg-7">
+                            <div class="tender-detail-panel">
+                            <table class="table table-sm mb-0 tender-detail-table">
                                 <tr>
                                     <td><strong>Način obračuna:</strong></td>
                                     <td>
@@ -353,51 +371,70 @@
                                     <td>{{ ucfirst($tender->status) }}</td>
                                 </tr>
                             </table>
+                            </div>
                         </div>
 
-                        <div class="col-md-3">
-                            <label>Članovi tima:</label>
-                            @foreach($tender->teamMembers as $member)
-                            <div class="small mb-1">{{ $member->name }} | {{ $member->email }}</div>
-                            @endforeach
-                        </div>
+                        <div class="col-lg-5">
+                            <div class="tender-team-panel mb-3">
+                                <div class="fw-semibold mb-2"><i class="bi bi-people me-1"></i> Članovi tima</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @forelse($tender->teamMembers as $member)
+                                        <span class="tender-team-member" title="{{ $member->email }}">
+                                            <i class="bi bi-person-circle"></i> {{ $member->name }}
+                                        </span>
+                                    @empty
+                                        <span class="small text-muted">Tim još nije dodat.</span>
+                                    @endforelse
+                                </div>
+                            </div>
 
-                        <div class="col-md-3 d-flex flex-column gap-1">
-                            @if(\App\Support\TenderTeamAccess::canManageTenderUi(auth()->user(), $tender))
-                            <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
-                            <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
-                            @if($tender->zavodni_broj == null)
-                            <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnProjectListModal{{ $tender->id }}">Dodaj na listu aktivnih projekata</button>
-                            @else
-                            <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Pogledaj na listi aktivnih projekata</a>
-                            @endif
-                            @endif
-                            @if(\App\Support\TenderTeamAccess::canDeleteTenderUi(auth()->user(), $tender))
-                            <form method="POST" action="{{ route('tenders.destroy', $tender) }}" class="w-100" onsubmit="return confirm('Da li ste sigurni da želite da obrišete tender „{{ $tender->name }}”? Ova radnja se ne može poništiti.');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">Obriši tender</button>
-                            </form>
-                            @endif
-                            @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
-                            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>
-                            <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}"
-                               class="btn btn-light btn-outline-primary btn-sm"
-                               title="AI / ček-lista: sporno iz dokumentacije, predmer i predračun">
-                                Analiza dokumentacije
-                            </a>
-                            <a href="{{ route('tender-ponuda', $tender) }}"
-                            class="btn btn-light btn-outline-dark btn-sm"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="top"
-                            title="Evidencija izlaznih ponuda">
-                                Izlazne ponude
-                            </a>
-                            @endif
-                            @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender))
-                            <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Pošalji upite</a>
-                            <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Lista upita i ponuda</a>
-                            @endif
+                            <div class="tender-actions">
+                                @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
+                                    <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-folder2-open"></i><span>Tenderska dokumentacija</span>
+                                    </a>
+                                    <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-stars"></i><span>Analiza dokumentacije</span>
+                                    </a>
+                                    <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-send-check"></i><span>Izlazne ponude</span>
+                                    </a>
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender))
+                                    <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-outline-success">
+                                        <i class="bi bi-envelope-plus"></i><span>Pošalji upite</span>
+                                    </a>
+                                    <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-outline-success">
+                                        <i class="bi bi-list-check"></i><span>Lista upita i ponuda</span>
+                                    </a>
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canManageTenderUi(auth()->user(), $tender))
+                                    <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">
+                                        <i class="bi bi-people-fill"></i><span>Tim za dokumentaciju</span>
+                                    </button>
+                                    <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">
+                                        <i class="bi bi-pencil-square"></i><span>Izmeni tender</span>
+                                    </button>
+                                    @if($tender->zavodni_broj == null)
+                                        <button class="btn btn-primary tender-project-action" data-bs-toggle="modal" data-bs-target="#addOnProjectListModal{{ $tender->id }}">
+                                            <i class="bi bi-building-add"></i><span>Dodaj u aktivne projekte</span>
+                                        </button>
+                                    @else
+                                        <a href="{{ route('projects.index') }}" class="btn btn-secondary tender-project-action">
+                                            <i class="bi bi-buildings"></i><span>Pogledaj aktivni projekat</span>
+                                        </a>
+                                    @endif
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canDeleteTenderUi(auth()->user(), $tender))
+                                    <form method="POST" action="{{ route('tenders.destroy', $tender) }}" class="tender-delete-action" onsubmit="return confirm('Da li ste sigurni da želite da obrišete tender „{{ $tender->name }}”? Ova radnja se ne može poništiti.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-outline-danger w-100">
+                                            <i class="bi bi-trash"></i><span>Obriši tender</span>
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
                         </div>
                     </div>
                     @include('tenders.partials.tep0-form', ['tender' => $tender])
@@ -442,7 +479,12 @@
                 </div>
             </div>
         </div>
-        @endforeach
+        @empty
+            <div class="text-center bg-white border rounded-3 py-5 text-muted">
+                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                Nema tendera za izabrane kriterijume.
+            </div>
+        @endforelse
     </div>
 </div>
 
@@ -554,13 +596,25 @@
     });
 </script>
 <style>
-    th,
-    td {
-        padding: 2px !important;
-        width: 150px;
-    }
-    .col-6 {
-        float:left;
+    .tender-list-toolbar{background:#fff;border:1px solid #dbe4ec;border-radius:12px;padding:1.15rem;box-shadow:0 3px 14px #18354f12}
+    .tender-card{border:1px solid #d7e0e8!important;border-radius:12px!important;overflow:hidden}
+    .tender-card .accordion-button{padding:1rem 1.15rem;background:#fff}
+    .tender-card .accordion-button:not(.collapsed){background:#e5edf3;color:#263b4d}
+    .tender-card .accordion-body{background:#f8fafc;padding:1.15rem}
+    .tender-detail-panel,.tender-team-panel{background:#fff;border:1px solid #dbe4ec;border-radius:10px;padding:.85rem}
+    .tender-detail-table td{padding:.45rem .55rem!important;width:auto!important;border-bottom:1px solid #edf1f4}
+    .tender-detail-table tr:last-child td{border-bottom:0}
+    .tender-detail-table td:first-child{width:42%;color:#536a7d}
+    .tender-team-member{display:inline-flex;align-items:center;gap:.35rem;background:#e5edf3;color:#263b4d;border-radius:999px;padding:.35rem .65rem;font-size:.82rem}
+    .tender-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    .tender-actions .btn{display:flex;align-items:center;justify-content:flex-start;gap:.5rem;text-align:left;font-size:.85rem;padding:.55rem .65rem}
+    .tender-actions .btn .bi{flex:0 0 1rem}
+    .tender-project-action,.tender-delete-action{grid-column:1/-1}
+    @media(max-width:767.98px){
+        .tender-list-toolbar{padding:.85rem}
+        .tender-card .accordion-body{padding:.75rem}
+        .tender-actions{grid-template-columns:1fr}
+        .tender-project-action,.tender-delete-action{grid-column:auto}
     }
 </style>
 @endpush
