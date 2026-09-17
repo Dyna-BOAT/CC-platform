@@ -49,6 +49,9 @@
         @endisset
 
         <main class="flex-fill">
+            @if(isset($uiMenuProject) && $uiMenuProject)
+                @include('layouts.project-breadcrumbs')
+            @endif
             <!-- <div class="container py-4"> -->
             <div>
                 @if (session('success') || session('info') || session('error') || session('warning') || (isset($errors) && $errors->any()))
