@@ -1335,7 +1335,9 @@
                                 </div>
                             </div>
                         </div>
-                        @include('plan.ugovaranja.partials.izvodjenje-nabavka-coverage', ['izvodjenjeNabavkaCoverage' => $izvodjenjeNabavkaCoverage ?? []])
+                        @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
+                            @include('plan.ugovaranja.partials.izvodjenje-nabavka-coverage', ['izvodjenjeNabavkaCoverage' => $izvodjenjeNabavkaCoverage ?? []])
+                        @endif
                     </div>
 
                     @if($canSeeMoney && $hasDateRange)

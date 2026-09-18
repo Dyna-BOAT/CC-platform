@@ -2461,7 +2461,10 @@ class PlanUgovaranjaController extends Controller
             investitorNaplata: $ganttInvestitorNaplata,
         );
 
-        $izvodjenjeNabavkaCoverage = app(GanttIzvodjenjeNabavkaCoverageService::class)->forProject($project);
+        $izvodjenjeNabavkaCoverage = [];
+        if (auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin'])) {
+            $izvodjenjeNabavkaCoverage = app(GanttIzvodjenjeNabavkaCoverageService::class)->forProject($project);
+        }
 
         return view('plan.ugovaranja.gantt-view', compact(
             'project',

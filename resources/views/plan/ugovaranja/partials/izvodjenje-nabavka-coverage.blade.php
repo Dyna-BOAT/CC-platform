@@ -19,10 +19,14 @@
 @endphp
 @if($hasCov)
 <div class="p-3 rounded border border-dark border-opacity-10 mb-3 js-izvodjenje-nabavka" data-cov-id="{{ $covId }}">
-    <div class="fw-semibold mb-1">Pozicije predmera — ugovaranje izvođenja i nabavke</div>
+    <div class="fw-semibold mb-1">
+        Stavke dinamike — ugovaranje izvođenja i nabavke
+        <span class="badge bg-secondary">Admin</span>
+    </div>
     <div class="small text-muted mb-3">
         Dinamika v{{ (int) ($cov['verzija_br'] ?? 0) }}
         · {{ (int) ($cov['counts']['dinamika'] ?? 0) }} stavki.
+        Prikaz je po stavkama dinamike; veza sa predmerom (ako postoji) stoji u opisu.
         Prvo: šta <strong>nije ugovoreno za izvođenje</strong> (nema ugovor za rad / rad+materijal).
         Zatim: isti redovi po tipu ugovorene ponude i veza na plan nabavke.
     </div>

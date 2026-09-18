@@ -305,6 +305,37 @@ class GanttIzvodjenjeNabavkaCoverageService
     }
 
     /**
+     * Tekst veze dinamika → predmer (POZ / šifra / list), ili null ako nema veze.
+     */
+    public function predmerVezaLabel(DinamikaIzvodjenja $din): ?string
+    {
+        $poz = trim((string) ($din->pozicija_predmera ?? ''));
+        $sheet = trim((string) ($din->predmer_source_sheet ?? ''));
+        $draftId = (int) ($din->predmer_prepare_draft_id ?? 0);
+        if ($poz === '' && $sheet === '' && $draftId <= 0) {
+            return null;
+        }
+
+        $parts = [];
+        if ($poz !== '') {
+            $parts[] = 'POZ '.$poz;
+        }
+        $sifra = trim((string) ($din->sifra ?: $din->sifra_ugovaranja ?: ''));
+        if ($sifra !== '' && $sifra !== $poz) {
+            $parts[] = 'šifra '.$sifra;
+        }
+        if ($sheet !== '') {
+            $parts[] = 'list '.$sheet;
+        }
+
+        if ($parts === []) {
+            return 'Predmer (draft #'.$draftId.')';
+        }
+
+        return 'Predmer: '.implode(' · ', $parts);
+    }
+
+    /**
      * @param  array<string, mixed>  $context
      * @param  list<string>  $tips
      */
@@ -468,6 +499,7 @@ class GanttIzvodjenjeNabavkaCoverageService
             'sifra' => trim((string) ($din->sifra ?: $din->sifra_ugovaranja ?: '')),
             'poz' => trim((string) ($din->pozicija_predmera ?? '')),
             'opis' => trim((string) ($din->opis_radova ?? '')),
+            'predmer_veza' => $this->predmerVezaLabel($din),
             'jm' => trim((string) ($din->jedinica_mere ?? '')),
             'kolicina' => $qty,
             'grupa' => $grupa,

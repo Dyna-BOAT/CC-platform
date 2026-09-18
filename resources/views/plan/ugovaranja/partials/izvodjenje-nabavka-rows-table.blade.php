@@ -20,7 +20,12 @@
                 <tr>
                     <td>{{ ($row['poz'] ?? '') !== '' ? $row['poz'] : '—' }}</td>
                     <td>{{ ($row['sifra'] ?? '') !== '' ? $row['sifra'] : '—' }}</td>
-                    <td>{{ \Illuminate\Support\Str::limit($row['opis'] ?: '—', 70) }}</td>
+                    <td>
+                        {{ \Illuminate\Support\Str::limit($row['opis'] ?: '—', 70) }}
+                        @if(! empty($row['predmer_veza']))
+                            <div class="small text-muted">{{ $row['predmer_veza'] }}</div>
+                        @endif
+                    </td>
                     <td class="text-end">{{ number_format((float) ($row['kolicina'] ?? 0), 2, ',', '.') }}</td>
                     <td>{{ $row['grupa'] ?? '—' }}</td>
                     <td>

@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\DinamikaIzvodjenja;
 use App\Models\ListaPonuda;
 use App\Models\PlanNabavka;
 use App\Services\Predmer\GanttIzvodjenjeNabavkaCoverageService;
@@ -66,5 +67,27 @@ class GanttIzvodjenjeNabavkaCoverageServiceTest extends TestCase
         $this->assertTrue($svc->nabavkaIsUgovoreno($orderedFlag));
         $this->assertFalse($svc->nabavkaIsUgovoreno($planirano));
         $this->assertFalse($svc->nabavkaIsUgovoreno($nijeJos));
+    }
+
+    public function test_predmer_veza_only_when_dinamika_linked_to_predmer(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $without = new DinamikaIzvodjenja([
+            'sifra' => 'A-1',
+            'opis_radova' => 'Beton',
+        ]);
+        $withPoz = new DinamikaIzvodjenja([
+            'sifra' => '7.1',
+            'pozicija_predmera' => '12',
+            'predmer_source_sheet' => 'Keramika',
+        ]);
+        $draftOnly = new DinamikaIzvodjenja([
+            'predmer_prepare_draft_id' => 9,
+        ]);
+
+        $this->assertNull($svc->predmerVezaLabel($without));
+        $this->assertSame('Predmer: POZ 12 · šifra 7.1 · list Keramika', $svc->predmerVezaLabel($withPoz));
+        $this->assertSame('Predmer (draft #9)', $svc->predmerVezaLabel($draftOnly));
     }
 }
