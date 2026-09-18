@@ -56,6 +56,12 @@
         </div>
     </div>
 
+    <div class="row mb-3">
+        <div class="col-12">
+            @include('plan.ugovaranja.partials.predmer-offer-gap-chart', ['predmerOfferGap' => $predmerOfferGap ?? []])
+        </div>
+    </div>
+
     <!-- Glavni prikaz: Dinamika izvođenja (verzija 1) -->
     <div class="row mb-4">
         <div class="col-12">

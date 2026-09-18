@@ -107,6 +107,12 @@
                                         ili nema kolona opis / JM / količina. Link
                                         <em>Otvori stranicu odobrene ponude</em> vodi na vezivanje fajla.
                                     </div>
+                                    <p class="small mt-3 mb-0">
+                                        Na Ganttu i na <em>Analizi pokrivanja</em> stoji kartica
+                                        <strong>Predmer u dinamici — nije ugovoreno</strong>:
+                                        količine iz dinamike koje nemaju par u Excelu odobrene ponude
+                                        (šifra / POZ / opis), grupisane po grupi radova ili po listu predmera.
+                                    </p>
                                     @include('uputstvo.partials.slika-instrukcija', [
                                         'folder' => 'pracenje-kolicina',
                                         'filename' => 'kolicine-kooperanta-01.png',

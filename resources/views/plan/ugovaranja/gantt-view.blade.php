@@ -1335,6 +1335,7 @@
                                 </div>
                             </div>
                         </div>
+                        @include('plan.ugovaranja.partials.izvodjenje-nabavka-coverage', ['izvodjenjeNabavkaCoverage' => $izvodjenjeNabavkaCoverage ?? []])
                     </div>
 
                     @if($canSeeMoney && $hasDateRange)

@@ -24,8 +24,10 @@ use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\OdobrenaPonudaExtractException;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
+use App\Services\Predmer\GanttIzvodjenjeNabavkaCoverageService;
 use App\Services\Predmer\OdobrenaPonudaPredmerKatService;
 use App\Services\Predmer\PredmerKategorijaMatcher;
+use App\Services\Predmer\PredmerOdobrenaPonudaGapService;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
 use App\Support\SrAmountFormat;
@@ -2459,6 +2461,8 @@ class PlanUgovaranjaController extends Controller
             investitorNaplata: $ganttInvestitorNaplata,
         );
 
+        $izvodjenjeNabavkaCoverage = app(GanttIzvodjenjeNabavkaCoverageService::class)->forProject($project);
+
         return view('plan.ugovaranja.gantt-view', compact(
             'project',
             'ugovor',
@@ -2507,7 +2511,8 @@ class PlanUgovaranjaController extends Controller
             'ganttGkMeseci',
             'ganttOdobrenaPonudaByUgovorId',
             'ganttFinanceChart',
-            'ganttInvestitorNaplata'
+            'ganttInvestitorNaplata',
+            'izvodjenjeNabavkaCoverage'
         ));
     }
 
@@ -3692,6 +3697,8 @@ class PlanUgovaranjaController extends Controller
             $promenePoVerziji[$v] = $rows;
         }
 
+        $predmerOfferGap = app(PredmerOdobrenaPonudaGapService::class)->forProject($project);
+
         return view('plan.ugovaranja.analiza-pokrivanja', compact(
             'project',
             'ugovor',
@@ -3701,7 +3708,8 @@ class PlanUgovaranjaController extends Controller
             'dinamikaContractStatus',
             'dinamikaContractCounts',
             'maxVerzija',
-            'promenePoVerziji'
+            'promenePoVerziji',
+            'predmerOfferGap'
         ));
     }
 

@@ -238,7 +238,7 @@
                                         $pozicijaPrikaz = $plan->pozicija ?: '';
                                         $materijalOpis = $plan->opis_materijala ?? $plan->naziv_materijala;
                                     @endphp
-                                    <tr>
+                                    <tr id="nabavka-{{ $plan->id }}" style="scroll-margin-top: 72px;">
                                         <td>
                                             <input type="text"
                                                    name="plans[{{ $plan->id }}][pozicija_predmera]"
@@ -629,6 +629,9 @@
     }
     .table td, .table th {
         vertical-align: middle;
+    }
+    tr[id^="nabavka-"]:target {
+        background-color: #fff3cd;
     }
     .table .form-control-sm,
     .table .form-select-sm {

@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\ListaPonuda;
+use App\Models\PlanNabavka;
+use App\Services\Predmer\GanttIzvodjenjeNabavkaCoverageService;
+use PHPUnit\Framework\TestCase;
+
+class GanttIzvodjenjeNabavkaCoverageServiceTest extends TestCase
+{
+    public function test_izvodjenje_ugovoreno_only_when_rad_or_radimaterijal(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $this->assertTrue($svc->izvodjenjeUgovoreno(['rad']));
+        $this->assertTrue($svc->izvodjenjeUgovoreno(['radimaterijal']));
+        $this->assertTrue($svc->izvodjenjeUgovoreno(['materijal', 'rad']));
+        $this->assertFalse($svc->izvodjenjeUgovoreno(['materijal']));
+        $this->assertFalse($svc->izvodjenjeUgovoreno([]));
+    }
+
+    public function test_normalize_tip(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $this->assertSame('rad', $svc->normalizeTip('RAD'));
+        $this->assertSame('materijal', $svc->normalizeTip(' materijal '));
+        $this->assertSame('radimaterijal', $svc->normalizeTip('radimaterijal'));
+        $this->assertNull($svc->normalizeTip('ostalo'));
+        $this->assertNull($svc->normalizeTip(null));
+    }
+
+    public function test_lista_tip_from_offer_flags(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $rim = new ListaPonuda(['radimaterijal' => true, 'rad' => false, 'materijal' => false]);
+        $both = new ListaPonuda(['radimaterijal' => false, 'rad' => true, 'materijal' => true]);
+        $rad = new ListaPonuda(['radimaterijal' => false, 'rad' => true, 'materijal' => false]);
+        $mat = new ListaPonuda(['radimaterijal' => false, 'rad' => false, 'materijal' => true]);
+        $none = new ListaPonuda(['radimaterijal' => false, 'rad' => false, 'materijal' => false]);
+
+        $this->assertSame('radimaterijal', $svc->listaTip($rim));
+        $this->assertSame('radimaterijal', $svc->listaTip($both));
+        $this->assertSame('rad', $svc->listaTip($rad));
+        $this->assertSame('materijal', $svc->listaTip($mat));
+        $this->assertNull($svc->listaTip($none));
+        $this->assertNull($svc->listaTip(null));
+    }
+
+    public function test_nabavka_ugovoreno_partner_or_status_not_planirano(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $withPartner = new PlanNabavka(['poslovni_partner_id' => 12, 'status' => 'Planirano']);
+        $poruceno = new PlanNabavka(['poslovni_partner_id' => null, 'status' => 'Poruceno']);
+        $podizvodjac = new PlanNabavka(['poslovni_partner_id' => null, 'status' => 'Podizvodjac ugovoreno']);
+        $planirano = new PlanNabavka(['poslovni_partner_id' => null, 'status' => 'Planirano']);
+        $nijeJos = new PlanNabavka(['poslovni_partner_id' => null, 'status' => 'Nije još ubacena na plan ugovaranja']);
+        $orderedFlag = new PlanNabavka(['poslovni_partner_id' => null, 'status' => 'Planirano', 'poruceno' => 1]);
+
+        $this->assertTrue($svc->nabavkaIsUgovoreno($withPartner));
+        $this->assertTrue($svc->nabavkaIsUgovoreno($poruceno));
+        $this->assertTrue($svc->nabavkaIsUgovoreno($podizvodjac));
+        $this->assertTrue($svc->nabavkaIsUgovoreno($orderedFlag));
+        $this->assertFalse($svc->nabavkaIsUgovoreno($planirano));
+        $this->assertFalse($svc->nabavkaIsUgovoreno($nijeJos));
+    }
+}
