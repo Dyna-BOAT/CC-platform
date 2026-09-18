@@ -879,6 +879,12 @@ Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('p
 Route::put('/ponude/dokumenti/{ponudaDokument}', [ListaPonudaController::class, 'updateDokument'])
     ->name('ponude.dokumenti.update')
     ->middleware('auth');
+Route::delete('/ponude/dokumenti/{ponudaDokument}', [ListaPonudaController::class, 'destroyDokument'])
+    ->name('ponude.dokumenti.destroy')
+    ->middleware('auth');
+Route::post('/ponude/dokumenti/{ponudaDokument}/delete', [ListaPonudaController::class, 'destroyDokument'])
+    ->name('ponude.dokumenti.delete')
+    ->middleware('auth');
 Route::post('/ponude/{ponuda}/vrednost', [ListaPonudaController::class, 'updateVrednostRadova'])
     ->name('ponude.update-vrednost')
     ->middleware('auth');

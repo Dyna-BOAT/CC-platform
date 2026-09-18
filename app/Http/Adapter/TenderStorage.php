@@ -265,6 +265,17 @@ class TenderStorage
         ];
     }
 
+    public function deleteFileById(string $fileId): void
+    {
+        $fileId = trim($fileId);
+        if ($fileId === '') {
+            return;
+        }
+
+        $service = new GoogleServiceDrive($this->getGoogleClient());
+        $service->files->delete($fileId, ['supportsAllDrives' => true]);
+    }
+
     /**
      * Upload lokalnog fajla i konvertuj u Google Sheets / Docs.
      *

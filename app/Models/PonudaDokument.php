@@ -89,9 +89,37 @@ class PonudaDokument extends Model
         return $this->belongsTo(PonudaDokument::class, 'odobrena_ponuda_id');
     }
 
+    public function siblings()
+    {
+        return $this->hasMany(self::class, 'lista_ponuda_id', 'lista_ponuda_id');
+    }
+
     public function hasSaglasnost(): bool
     {
         return filled($this->saglasnost_google_file_id);
+    }
+
+    public function hasRevizija(): bool
+    {
+        return filled($this->revizija_google_file_id);
+    }
+
+    public function hasOdbijena(): bool
+    {
+        return filled($this->odbijena_google_file_id);
+    }
+
+    public function userCanDelete(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($this->ponuda?->userCanManageDocuments($user)) {
+            return true;
+        }
+
+        return (int) ($this->user_id ?? 0) === (int) $user->id;
     }
 
     public function saglasnostOpenUrl(): ?string

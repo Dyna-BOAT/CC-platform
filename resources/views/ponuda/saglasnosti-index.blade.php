@@ -165,6 +165,11 @@
                                     #{{ $document->id }} · {{ optional($document->created_at)->format('d.m.Y H:i') }}
                                     @if($document->uploader) · uneo/la {{ $document->uploader->name }} @endif
                                 </div>
+                                @if(($document->siblings_count ?? 1) > 1)
+                                    <div class="small text-info mt-1">
+                                        {{ $document->siblings_count }} dokumenta iste ponude — saglasnost, napomena i odobrenje važe za ovaj fajl.
+                                    </div>
+                                @endif
                             </td>
                             <td data-label="Projekat">{{ $project?->name ?? '—' }}</td>
                             <td data-label="Tender">
@@ -216,7 +221,7 @@
                                            @checked((bool) $document->ponuda?->revidovanje)
                                            @disabled(! $canToggleThisRevidovanje)>
                                     <label class="form-check-label small {{ $canToggleThisRevidovanje ? '' : 'text-muted' }}" for="{{ $revidCbId }}">
-                                        Revidovanje
+                                        Revidovanje{{ ($document->siblings_count ?? 1) > 1 ? ' (cela ponuda)' : '' }}
                                     </label>
                                     @if($document->ponuda?->revidovanje && filled($document->ponuda?->revidovanje_comment))
                                         <div class="small text-muted mt-1" style="white-space:pre-wrap;">{{ $document->ponuda->revidovanje_comment }}</div>
@@ -258,7 +263,12 @@
                                             @endif
                                         </div>
                                     @endif
-                                @elseif($document->ponuda?->ponuda_odbijena === 'da')
+                                @elseif($document->hasOdbijena())
+                                    <span class="badge bg-danger mt-2">Odbijena</span>
+                                    @if($document->ponuda?->razlog_odbijanja && ($document->siblings_count ?? 1) <= 1)
+                                        <div class="small text-muted mt-1">{{ $document->ponuda->razlog_odbijanja }}</div>
+                                    @endif
+                                @elseif(($document->siblings_count ?? 1) <= 1 && $document->ponuda?->ponuda_odbijena === 'da')
                                     <span class="badge bg-danger mt-2">Odbijena</span>
                                     @if($document->ponuda?->razlog_odbijanja)
                                         <div class="small text-muted mt-1">{{ $document->ponuda->razlog_odbijanja }}</div>
@@ -308,6 +318,15 @@
                                             title="{{ $document->hasSaglasnost() ? 'Nastavi anotaciju; potpis tek na kraju' : 'Anotiraj originalni dokument' }}">
                                         <i class="bi bi-pencil-square me-1"></i> {{ $document->hasSaglasnost() ? 'Anotiraj' : 'Anotiraj dokument' }}
                                     </button>
+                                    @endif
+                                    @if(($document->siblings_count ?? 1) > 1 && $document->userCanDelete(auth()->user()))
+                                    <form method="POST" action="{{ route('ponude.dokumenti.delete', $document) }}"
+                                          onsubmit="return confirm(@json('Obrisati dokument „'.$document->filename.'”? Ostali dokumenti ove ponude ostaju.'));">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash me-1"></i> Obriši dokument
+                                        </button>
+                                    </form>
                                     @endif
                                     @if($document->lista_ponuda_id)
                                     <button type="button"

@@ -15,6 +15,7 @@ class PonudaObradaActivityLogger
     public const ACTION_LABELS = [
         'evidentirana' => 'Ponuda evidentirana',
         'dokument' => 'Dokument dodat',
+        'dokument_obrisan' => 'Dokument obrisan',
         'revidovanje' => 'Vraćeno na reviziju',
         'revidovanje_uklonjeno' => 'Uklonjena oznaka revizije',
         'odustali' => 'Označeno kao odustali',
@@ -123,7 +124,7 @@ class PonudaObradaActivityLogger
             'odobrena', 'saglasnost' => 'bg-success',
             'revidovanje', 'revizija_dokument', 'pregled' => 'bg-warning text-dark',
             'odustali', 'odbijena', 'odobrena_uklonjena' => 'bg-danger',
-            'revidovanje_uklonjeno', 'odustali_uklonjeno' => 'bg-secondary',
+            'revidovanje_uklonjeno', 'odustali_uklonjeno', 'dokument_obrisan' => 'bg-secondary',
             default => 'bg-primary',
         };
     }

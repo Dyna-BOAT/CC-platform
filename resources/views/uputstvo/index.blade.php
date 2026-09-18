@@ -14,7 +14,7 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item"><a href="{{ route('uputstvo.tenderski-proces') }}" class="text-primary">Tenderski proces</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.slanje-upita-ponudu') }}" class="text-primary">Slanje upita za ponudu (globalna forma i po projektu)</a></li>
-                        <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-ponuda') }}" class="text-primary">Praćenje ponuda i saglasnosti (referenti po projektu, direktori — filter pristiglih)</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-ponuda') }}" class="text-primary">Praćenje ponuda i saglasnosti (obrada dokumenata po fajlu — referenti i direktori)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.tender-evidencija') }}" class="text-primary">Evidencija i upravljanje listom tendera</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-kolicina-gantt') }}" class="text-primary">Praćenje količina po odobrenoj ponudi (Gantt)</a></li>

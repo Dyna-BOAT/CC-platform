@@ -292,6 +292,67 @@ class ListaPonuda extends Model
         return $this->hasMany(PonudaDokument::class, 'lista_ponuda_id');
     }
 
+    public function userCanManageDocuments(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+
+        return (int) ($this->user_id ?? 0) === (int) $user->id;
+    }
+
+    /**
+     * Odbijanje jednog fajla ne odbija celu ponudu dok postoje drugi dokumenti bez odbijanja.
+     */
+    public function allDocumentsRejected(?int $treatingIdAsRejected = null): bool
+    {
+        $docs = $this->relationLoaded('documents')
+            ? $this->documents
+            : $this->documents()->get();
+
+        if ($docs->isEmpty()) {
+            return false;
+        }
+
+        return $docs->every(function (PonudaDokument $document) use ($treatingIdAsRejected) {
+            return $document->hasOdbijena()
+                || (int) $document->id === (int) $treatingIdAsRejected;
+        });
+    }
+
+    public function applyOdbijenaFromDocument(PonudaDokument $document, string $razlog): void
+    {
+        $this->loadMissing('documents');
+
+        if ($this->documents->count() <= 1 || $this->allDocumentsRejected((int) $document->id)) {
+            $this->ponuda_odbijena = 'da';
+            $this->razlog_odbijanja = $razlog;
+            $this->save();
+        }
+    }
+
+    public function refreshOdbijenaAfterDocumentChange(): void
+    {
+        $this->unsetRelation('documents');
+        $docs = $this->documents()->get();
+        if ($docs->isEmpty()) {
+            return;
+        }
+
+        if ($docs->every(fn (PonudaDokument $document) => $document->hasOdbijena())) {
+            $this->ponuda_odbijena = 'da';
+        } else {
+            $this->ponuda_odbijena = 'ne';
+            $this->razlog_odbijanja = null;
+        }
+
+        $this->save();
+    }
+
     public function grupaRadova()
     {
         return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');   

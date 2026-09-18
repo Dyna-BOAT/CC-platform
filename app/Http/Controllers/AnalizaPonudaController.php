@@ -27,6 +27,7 @@ class AnalizaPonudaController extends Controller
     public function globalSaglasnosti(Request $request)
     {
         $query = PonudaDokument::query()
+            ->withCount('siblings')
             ->with(array_values(array_filter([
                 'ponuda.project',
                 'ponuda.poslovniPartner',
@@ -1037,10 +1038,7 @@ class AnalizaPonudaController extends Controller
                 'odobrio_user_id' => null,
                 'odobreno_at' => null,
             ]);
-            $lista->update([
-                'ponuda_odbijena' => 'da',
-                'razlog_odbijanja' => trim((string) $data['comment']),
-            ]);
+            $lista->applyOdbijenaFromDocument($document, trim((string) $data['comment']));
         }
 
         $this->logAnotacijaActivity($lista, $document, $tip, $data['comment'] ?? null, $copied['name'] ?? null);
@@ -1201,10 +1199,7 @@ class AnalizaPonudaController extends Controller
                 'odobrio_user_id' => null,
                 'odobreno_at' => null,
             ]);
-            $lista->update([
-                'ponuda_odbijena' => 'da',
-                'razlog_odbijanja' => trim((string) $data['comment']),
-            ]);
+            $lista->applyOdbijenaFromDocument($document, trim((string) $data['comment']));
         }
 
         $this->logAnotacijaActivity($lista, $document, $tip, $data['comment'] ?? null, $uploaded['name'] ?? null);

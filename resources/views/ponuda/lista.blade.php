@@ -273,12 +273,17 @@
 
                 </td>
                 <td>
+                    @php
+                        $canManagePonuda = auth()->check() && $ponuda->userCanManageDocuments(auth()->user());
+                    @endphp
                     @if($ponuda->documents && $ponuda->documents->count())
                     <button class="btn btn-outline-dark btn-sm"
                         data-bs-toggle="modal"
                         data-bs-target="#finalnaPonudaModal"
                         data-ponuda-id="{{ $ponuda->id }}"
                         data-partner-name="{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->poslovni_partner_name }}"
+                        data-can-manage="{{ $canManagePonuda ? '1' : '0' }}"
+                        data-current-user-id="{{ auth()->id() }}"
                         data-documents='@json($ponuda->documents)'>
                         Vidi dokumente
                     </button>
@@ -295,10 +300,6 @@
                        data-vrednost="{{ $ponuda->vrednost_radova }}">Dodaj ponudu</a>
                     <a href="#" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Izmeni</a>
                     @php
-                        $canManagePonuda = auth()->check() && (
-                            auth()->user()->hasAnyRole(['admin', 'superadmin'])
-                            || (int) (auth()->id()) === (int) ($ponuda->user_id ?? 0)
-                        );
                         $canResendPonuda = $canManagePonuda && in_array($ponuda->email_status, ['nije_poslato', 'delimicno'], true);
                     @endphp
                     @if($canResendPonuda)
@@ -593,6 +594,7 @@
         const editDokumentFile = document.getElementById('editDokumentFile');
         const editDokumentSyncLista = document.getElementById('editDokumentSyncLista');
         const updateDokumentUrlBase = @json(url('/ponude/dokumenti'));
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
         if (!modal || !modalBody) return;
 
@@ -610,6 +612,8 @@
 
             const ponudaId = button.getAttribute('data-ponuda-id');
             const partnerName = button.getAttribute('data-partner-name') || '—';
+            const canManage = button.getAttribute('data-can-manage') === '1';
+            const currentUserId = button.getAttribute('data-current-user-id') || '';
             let documents = [];
 
             try {
@@ -639,12 +643,16 @@
                 <tbody>
             `;
 
+            const hasMultipleDocs = documents.length > 1;
+
             documents.forEach(function (doc) {
                 const fileId = doc.google_file_id || doc.path;
                 const partnerLabel = (doc.poslovni_partner && doc.poslovni_partner.naziv)
                     ? doc.poslovni_partner.naziv
                     : (doc.poslovni_partner_name || '—');
                 const partnerId = doc.poslovni_partner_id || '';
+                const safeName = String(doc.filename || 'dokument').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const canDeleteThis = hasMultipleDocs && (canManage || String(doc.user_id || '') === String(currentUserId));
 
                 html += `
                 <tr>
@@ -652,13 +660,21 @@
                     <td>${escHtml(partnerLabel)}</td>
                     <td><a href="https://drive.google.com/file/d/${escHtml(fileId)}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
                     <td>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-primary js-edit-dokument-btn"
-                                data-doc-id="${escHtml(doc.id)}"
-                                data-doc-filename="${escHtml(doc.filename)}"
-                                data-partner-id="${escHtml(partnerId)}">
-                            Izmeni
-                        </button>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary js-edit-dokument-btn"
+                                    data-doc-id="${escHtml(doc.id)}"
+                                    data-doc-filename="${escHtml(doc.filename)}"
+                                    data-partner-id="${escHtml(partnerId)}">
+                                Izmeni
+                            </button>
+                            ${canDeleteThis ? `
+                            <form method="POST" action="${updateDokumentUrlBase}/${escHtml(doc.id)}/delete" class="d-inline"
+                                  onsubmit="return confirm('Obrisati dokument \\'${safeName}\\'? Ostali dokumenti ove ponude ostaju, svaki sa svojom saglasnošću.');">
+                                <input type="hidden" name="_token" value="${escHtml(csrfToken)}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Obriši</button>
+                            </form>` : ''}
+                        </div>
                     </td>
                 </tr>
                 `;

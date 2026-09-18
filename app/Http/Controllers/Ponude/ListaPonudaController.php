@@ -732,6 +732,104 @@ class ListaPonudaController extends Controller
     }
 
     /**
+     * Brisanje jednog dokumenta ponude — samo kada na istoj stavci ima više fajlova.
+     */
+    public function destroyDokument(Request $request, PonudaDokument $ponudaDokument)
+    {
+        $user = auth()->user();
+        if (! $user) {
+            abort(403);
+        }
+
+        $ponudaDokument->loadMissing(['ponuda.project', 'ponuda.documents']);
+        $ponuda = $ponudaDokument->ponuda;
+        if (! $ponuda) {
+            return back()->with('error', 'Povezana ponuda nije pronađena.');
+        }
+
+        abort_unless($ponudaDokument->userCanDelete($user), 403, 'Nemate pravo da obrišete ovaj dokument.');
+
+        $remaining = $ponuda->documents->where('id', '!=', $ponudaDokument->id)->count();
+        if ($remaining < 1) {
+            return back()->with('error', 'Poslednji dokument se ne briše ovde — obrišite celu stavku ponude sa liste.');
+        }
+
+        $filename = (string) ($ponudaDokument->filename ?: 'dokument');
+        $driveIds = array_values(array_filter([
+            $ponudaDokument->google_file_id,
+            $ponudaDokument->saglasnost_google_file_id,
+            $ponudaDokument->revizija_google_file_id,
+            $ponudaDokument->odbijena_google_file_id,
+        ]));
+
+        app(PonudaObradaActivityLogger::class)->log(
+            $ponuda,
+            'dokument_obrisan',
+            null,
+            null,
+            ['filename' => $filename]
+        );
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('predmer_prepare_drafts')
+            && \Illuminate\Support\Facades\Schema::hasColumn('predmer_prepare_drafts', 'ponuda_dokument_id')) {
+            \App\Models\PredmerPrepareDraft::query()
+                ->where('ponuda_dokument_id', $ponudaDokument->id)
+                ->update(['ponuda_dokument_id' => null]);
+        }
+
+        $ponudaDokument->delete();
+        $ponuda->refreshOdbijenaAfterDocumentChange();
+        $this->tryDeleteDokumentDriveFiles($ponuda, $driveIds);
+
+        return back()->with('success', 'Dokument „'.$filename.'” je obrisan. Ostali dokumenti ponude i njihove saglasnosti ostaju.');
+    }
+
+    /**
+     * @param  list<string>  $fileIds
+     */
+    private function tryDeleteDokumentDriveFiles(ListaPonuda $ponuda, array $fileIds): void
+    {
+        $fileIds = array_values(array_unique(array_filter($fileIds)));
+        if ($fileIds === []) {
+            return;
+        }
+
+        $project = $ponuda->project;
+        $projectService = null;
+        if ($project && filled($project->google_refresh_token)) {
+            try {
+                $projectService = app(\App\Http\Adapter\ProjectStorage::class)->getDriveServiceForProject($project);
+            } catch (\Throwable $e) {
+                \Log::warning('Project Drive client for document delete failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        $tenderStorage = app(TenderStorage::class);
+
+        foreach ($fileIds as $fileId) {
+            $deleted = false;
+            if ($projectService) {
+                try {
+                    $projectService->files->delete($fileId, ['supportsAllDrives' => true]);
+                    $deleted = true;
+                } catch (\Throwable $e) {
+                    // Fajl možda nije na Drive-u projekta.
+                }
+            }
+            if (! $deleted) {
+                try {
+                    $tenderStorage->deleteFileById((string) $fileId);
+                } catch (\Throwable $e) {
+                    \Log::warning('Drive delete for offer document failed', [
+                        'file_id' => $fileId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
      * Brisanje zapisa sa liste upita/ponuda.
      * Može: autor unosa (user_id) ili admin/superadmin.
      */

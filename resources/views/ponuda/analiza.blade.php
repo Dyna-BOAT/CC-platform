@@ -273,10 +273,22 @@
                             </td>
                             <td>
                                 @if($ponuda->documents->count())
+                                @php
+                                    $docCount = $ponuda->documents->count();
+                                @endphp
+                                @if($docCount > 1)
+                                <div class="small text-muted mb-2">
+                                    {{ $docCount }} dokumenta — saglasnost, odobrenje i anotacija važe za svaki fajl posebno.
+                                </div>
+                                @endif
                                 <ul class="list-unstyled m-0 p-0">
                                     @foreach($ponuda->documents as $doc)
                                     @php
                                         $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $doc);
+                                        $canDeleteDoc = $docCount > 1 && (
+                                            $ponuda->userCanManageDocuments(auth()->user())
+                                            || (int) ($doc->user_id ?? 0) === (int) auth()->id()
+                                        );
                                     @endphp
                                     <li class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 mb-2 analiza-file-row">
                                         <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
@@ -301,7 +313,9 @@
                                                title="{{ $docIsInlinePreview ? 'Pregled u pregledaču' : 'Otvori na Drive-u' }}">
                                                 {{ $doc->filename }}
                                             </a>
-                                            @if($ponuda->ponuda_odbijena === 'da')
+                                            @if($doc->hasOdbijena())
+                                            <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
+                                            @elseif($docCount === 1 && $ponuda->ponuda_odbijena === 'da')
                                             <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
                                             @endif
                                             @if($doc->approved)
@@ -367,6 +381,15 @@
                                                     data-saglasnost-edit-url="{{ $doc->saglasnostEditUrl() }}"
                                                     title="{{ $doc->hasSaglasnost() ? 'Nastavi saglasnost (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)' }}">
                                                 {{ $doc->hasSaglasnost() ? 'Nastavi saglasnost' : 'Anotiraj dokument' }}
+                                            </button>
+                                            @endif
+                                            @if($canDeleteDoc)
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger btn-delete-dokument"
+                                                    data-url="{{ route('ponude.dokumenti.delete', $doc) }}"
+                                                    data-doc-name="{{ $doc->filename }}"
+                                                    title="Obriši ovaj dokument; ostali fajlovi ponude ostaju">
+                                                Obriši
                                             </button>
                                             @endif
                                         </div>
@@ -802,6 +825,7 @@ document.addEventListener('DOMContentLoaded', function() {
     var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
     var tipBaseUrl = '{{ url("ponude") }}';
     var revidBaseUrl = '{{ url("analiza-ponuda/revidovanje") }}';
+    var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     document.querySelectorAll('.btn-save-tip-angazovanja').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -1029,6 +1053,30 @@ document.addEventListener('DOMContentLoaded', function() {
         revidActive.checkbox = null;
         revidActive.ponudaId = null;
         revidActive.mode = 'new';
+    });
+
+    document.querySelectorAll('.btn-delete-dokument').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var url = this.getAttribute('data-url');
+            var name = this.getAttribute('data-doc-name') || 'dokument';
+            if (!url) return;
+            if (!confirm('Obrisati dokument „' + name + '”? Ostali dokumenti ove ponude ostaju, svaki sa svojom saglasnošću.')) {
+                return;
+            }
+            var fd = new FormData();
+            fd.append('_token', csrfToken);
+            fetch(url, {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json, text/html' }
+            }).then(function(r) {
+                if (!r.ok) throw new Error('Greška pri brisanju');
+                window.location.reload();
+            }).catch(function() {
+                alert('Brisanje dokumenta nije uspelo.');
+            });
+        });
     });
 
     document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
