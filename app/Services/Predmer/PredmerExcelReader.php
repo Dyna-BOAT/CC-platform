@@ -140,7 +140,12 @@ class PredmerExcelReader
             $slug = Str::slug($raw, '_');
             $lower = mb_strtolower($raw);
 
-            if (in_array($slug, ['poz', 'poz_', 'r_br', 'rb', 'br', 'redni_broj'], true) || preg_match('/^poz\.?$/u', $lower)) {
+            if (
+                in_array($slug, ['poz', 'poz_', 'r_br', 'rb', 'br', 'redni_broj', 'sifra'], true)
+                || preg_match('/^poz\.?$/u', $lower)
+                || str_contains($slug, 'sifra')
+                || str_contains($lower, 'šifra')
+            ) {
                 $hasPoz = true;
             }
             if (str_contains($slug, 'opis') || str_contains($lower, 'opis radova') || $lower === 'naziv') {
@@ -168,12 +173,14 @@ class PredmerExcelReader
 
     /**
      * @param  list<mixed>  $headerRow
-     * @return array{poz: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}
+     * @return array{redni_broj: ?int, poz: ?int, sifra: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}
      */
     private function buildColumnMap(array $headerRow): array
     {
         $map = [
+            'redni_broj' => null,
             'poz' => null,
+            'sifra' => null,
             'opis' => null,
             'jm' => null,
             'kolicina' => null,
@@ -189,8 +196,12 @@ class PredmerExcelReader
             $slug = Str::slug($raw, '_');
             $lower = mb_strtolower($raw);
 
-            if (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'r_br', 'rb', 'br', 'redni_broj', 'redni_br'], true)) {
-                $map['poz'] = (int) $i;
+            if (in_array($slug, ['r_br', 'rb', 'br', 'redni_broj', 'redni_br', 'r_b'], true) || preg_match('/^r\.?\s*br\.?$/u', $lower)) {
+                $map['redni_broj'] ??= (int) $i;
+            } elseif (str_contains($slug, 'sifra') || str_contains($lower, 'šifra')) {
+                $map['sifra'] ??= (int) $i;
+            } elseif (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'pozicija', 'pozicija_predmera'], true)) {
+                $map['poz'] ??= (int) $i;
             } elseif (str_contains($slug, 'opis') || $slug === 'naziv' || str_contains($lower, 'opis radova')) {
                 $map['opis'] = (int) $i;
             } elseif (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/u', $slug) || str_contains($lower, 'jedinica') || $lower === 'mere') {
@@ -202,6 +213,16 @@ class PredmerExcelReader
             } elseif (in_array($slug, ['ukupno', 'vrednost', 'iznos'], true) || str_contains($lower, 'ukupno')) {
                 $map['ukupno'] = (int) $i;
             }
+        }
+
+        if (
+            $map['redni_broj'] !== null
+            && $map['opis'] !== null
+            && $map['opis'] === $map['redni_broj'] + 2
+            && $map['poz'] === null
+            && $map['sifra'] === null
+        ) {
+            $map['poz'] = $map['redni_broj'] + 1;
         }
 
         if ($map['opis'] !== null) {
@@ -218,8 +239,8 @@ class PredmerExcelReader
             if ($map['ukupno'] === null) {
                 $map['ukupno'] = $base + 4;
             }
-        } elseif ($map['poz'] !== null) {
-            $base = $map['poz'];
+        } elseif ($map['poz'] !== null || $map['sifra'] !== null || $map['redni_broj'] !== null) {
+            $base = $map['poz'] ?? $map['sifra'] ?? $map['redni_broj'];
             if ($map['opis'] === null) {
                 $map['opis'] = $base + 1;
             }
@@ -258,7 +279,7 @@ class PredmerExcelReader
     /**
      * @param  array<string, mixed>  $assoc
      * @param  list<mixed>  $row
-     * @param  array{poz: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}  $columnMap
+     * @param  array{redni_broj: ?int, poz: ?int, sifra: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}  $columnMap
      * @return array<string, mixed>
      */
     private function applyColumnMap(array $assoc, array $row, array $columnMap): array
@@ -275,10 +296,22 @@ class PredmerExcelReader
             return $v;
         };
 
-        if (! isset($assoc['poz']) && ! isset($assoc['redni_broj'])) {
-            $v = $pick($columnMap['poz']);
+        if (! isset($assoc['redni_broj']) && ! isset($assoc['rb']) && ! isset($assoc['r_br'])) {
+            $v = $pick($columnMap['redni_broj'] ?? null);
+            if ($v !== null) {
+                $assoc['redni_broj'] = $v;
+            }
+        }
+        if (! isset($assoc['poz']) && ! isset($assoc['pozicija_predmera'])) {
+            $v = $pick($columnMap['poz'] ?? null);
             if ($v !== null) {
                 $assoc['poz'] = $v;
+            }
+        }
+        if (! isset($assoc['sifra'])) {
+            $v = $pick($columnMap['sifra'] ?? null);
+            if ($v !== null) {
+                $assoc['sifra'] = $v;
             }
         }
         if (! isset($assoc['opis']) && ! isset($assoc['opis_aktivnosti'])) {
@@ -320,7 +353,13 @@ class PredmerExcelReader
     private function canonicalKey(string $slug, string $rawHeader): ?string
     {
         $lower = mb_strtolower($rawHeader);
-        if (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'r_br', 'rb', 'br', 'redni_broj'], true)) {
+        if (in_array($slug, ['r_br', 'rb', 'br', 'redni_broj', 'redni_br', 'r_b'], true) || preg_match('/^r\.?\s*br\.?$/u', $lower)) {
+            return 'redni_broj';
+        }
+        if (str_contains($slug, 'sifra') || str_contains($lower, 'šifra')) {
+            return 'sifra';
+        }
+        if (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'pozicija', 'pozicija_predmera'], true)) {
             return 'poz';
         }
         if (str_contains($slug, 'opis') || $slug === 'naziv') {

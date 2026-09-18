@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
@@ -39,7 +40,7 @@ class OdobrenaPonudaPredmerKatController extends Controller
         OdobrenaPonudaPredmerKatService $service
     ) {
         $this->assertListaOnProject($project, $listaPonuda);
-        $doc = $service->resolveDokument($listaPonuda);
+        $doc = $service->resolveDokument($listaPonuda, $this->preferredDokument($request));
         abort_unless((bool) $doc, 422, 'Nema dokumenta odobrene ponude.');
 
         try {
@@ -64,7 +65,8 @@ class OdobrenaPonudaPredmerKatController extends Controller
         OdobrenaPonudaPredmerKatService $service
     ) {
         $this->assertListaOnProject($project, $listaPonuda);
-        $draft = $service->latestDraft($listaPonuda);
+        $doc = $service->resolveDokument($listaPonuda, $this->preferredDokument($request));
+        $draft = $service->latestDraft($listaPonuda, $doc);
         abort_unless((bool) $draft, 404);
         $draft->load('draftRows');
 
@@ -104,13 +106,8 @@ class OdobrenaPonudaPredmerKatController extends Controller
         $this->assertListaOnProject($project, $listaPonuda);
 
         $listaPonuda->load(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'poslovniPartner']);
-        $preferred = null;
-        $dokumentId = (int) $request->input('dokument', 0);
-        if ($dokumentId > 0) {
-            $preferred = PonudaDokument::query()->find($dokumentId);
-        }
-        $doc = $service->resolveDokument($listaPonuda, $preferred);
-        $draft = $service->latestDraft($listaPonuda);
+        $doc = $service->resolveDokument($listaPonuda, $this->preferredDokument($request));
+        $draft = $service->latestDraft($listaPonuda, $doc);
         $extractError = null;
 
         if ($draft) {
@@ -141,9 +138,14 @@ class OdobrenaPonudaPredmerKatController extends Controller
             }
         }
 
-        $grupaId = (int) ($listaPonuda->grupa_radova_id ?? 0);
-        $vrste = $grupaId > 0
-            ? VrstaRadova::query()->where('grupa_radova_id', $grupaId)->orderBy('sifra')->orderBy('naziv')->get()
+        $rows = $draft?->draftRows ?? collect();
+        $grupaIds = collect([$listaPonuda->grupa_radova_id])
+            ->merge($rows->pluck('grupa_radova_id'))
+            ->filter()
+            ->unique()
+            ->values();
+        $vrste = $grupaIds->isNotEmpty()
+            ? VrstaRadova::query()->whereIn('grupa_radova_id', $grupaIds)->orderBy('sifra')->orderBy('naziv')->get()
             : collect();
         $pozicije = $vrste->isNotEmpty()
             ? PozicijaRadova::query()->whereIn('vrsta_radova_id', $vrste->pluck('id'))->orderBy('sifra')->orderBy('naziv')->get()
@@ -157,12 +159,23 @@ class OdobrenaPonudaPredmerKatController extends Controller
             'lista' => $listaPonuda,
             'doc' => $doc,
             'draft' => $draft,
-            'rows' => $draft?->draftRows ?? collect(),
+            'rows' => $rows,
+            'grupeRadova' => GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(),
             'vrste' => $vrste,
             'pozicije' => $pozicije,
             'podpozicije' => $podpozicije,
             'extractError' => $extractError,
         ];
+    }
+
+    private function preferredDokument(Request $request): ?PonudaDokument
+    {
+        $dokumentId = (int) $request->input('dokument', 0);
+        if ($dokumentId <= 0) {
+            return null;
+        }
+
+        return PonudaDokument::query()->find($dokumentId);
     }
 
     private function redirectAfter(
@@ -177,9 +190,14 @@ class OdobrenaPonudaPredmerKatController extends Controller
             return redirect()->to($return)->with($flashKey, $message);
         }
 
-        return redirect()
-            ->route('plan.odobrena-ponuda.predmer-kategorije', [$project, $listaPonuda])
-            ->with($flashKey, $message);
+        $params = [$project, $listaPonuda];
+        $dokumentId = (int) $request->input('dokument', 0);
+        $url = route('plan.odobrena-ponuda.predmer-kategorije', $params);
+        if ($dokumentId > 0) {
+            $url .= (str_contains($url, '?') ? '&' : '?').'dokument='.$dokumentId;
+        }
+
+        return redirect()->to($url)->with($flashKey, $message);
     }
 
     private function safeReturnUrl(Request $request): ?string

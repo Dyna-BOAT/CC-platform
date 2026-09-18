@@ -12,6 +12,7 @@ use App\Services\AI\Drive\Extractors\PdfTextExtractor;
 use App\Services\AI\Ocr\PaddleOcrClient;
 use App\Services\AI\Ocr\PaddleOcrException;
 use App\Services\Predmer\PredmerExcelReader;
+use App\Support\PredmerSifra;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -605,16 +606,25 @@ class OdobrenaPonudaKolicinaExtractor
 
     /**
      * @param  array<string, mixed>  $cells
-     * @return array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
+     * @return array{sifra: ?string, pozicija_predmera: ?string, redni_broj: ?string, opis: ?string, jedinica: ?string, kolicina: float}|null
      */
     private function mapCellsToRow(array $cells): ?array
     {
-        $sifra = $this->strOrNull($cells['poz'] ?? $cells['redni_broj'] ?? $cells['sifra'] ?? $cells['rb'] ?? null);
+        $rb = $this->strOrNull($cells['redni_broj'] ?? $cells['rb'] ?? $cells['r_br'] ?? $cells['r_b'] ?? null);
+        $poz = $this->strOrNull($cells['poz'] ?? $cells['pozicija_predmera'] ?? $cells['pozicija'] ?? null);
+        $sifra = $this->strOrNull($cells['sifra'] ?? $cells['šifra'] ?? $cells['sifra_pozicije'] ?? null);
+        if ($sifra === null && PredmerSifra::isHierarchical($poz)) {
+            $sifra = PredmerSifra::normalize($poz);
+        }
+        if ($sifra === null && PredmerSifra::isHierarchical($rb)) {
+            $sifra = PredmerSifra::normalize($rb);
+        }
+        $pozicijaPredmera = $poz ?? $rb;
         $opis = $this->strOrNull($cells['opis'] ?? $cells['opis_aktivnosti'] ?? $cells['naziv'] ?? null);
         $jedinica = $this->strOrNull($cells['jm'] ?? $cells['jedinica'] ?? $cells['jedinica_mere'] ?? $cells['j_m'] ?? null);
         $kolicina = $this->parseQuantity($cells['kolicina'] ?? $cells['kol'] ?? null);
 
-        if ($opis === null && $sifra === null) {
+        if ($opis === null && $sifra === null && $pozicijaPredmera === null) {
             return null;
         }
         if ($kolicina === null || $kolicina <= 0) {
@@ -625,18 +635,20 @@ class OdobrenaPonudaKolicinaExtractor
         }
 
         // Excel / AI — filter samo kontakt i cene; dimenzije su OK.
-        if ($opis !== null && $this->lineIsNoise($opis.' '.($sifra ?? ''))) {
+        if ($opis !== null && $this->lineIsNoise($opis.' '.($sifra ?? '').' '.($pozicijaPredmera ?? ''))) {
             return null;
         }
         if ($jedinica !== null) {
             $jmNorm = mb_strtolower(str_replace([' ', 'm²', 'm³'], ['', 'm2', 'm3'], $jedinica));
-            if (! $this->isPlausibleOfferQtyRow($sifra, $opis ?? '', $jmNorm, $kolicina)) {
+            if (! $this->isPlausibleOfferQtyRow($sifra ?? $pozicijaPredmera, $opis ?? '', $jmNorm, $kolicina)) {
                 return null;
             }
         }
 
         return [
             'sifra' => $sifra !== null ? mb_substr($sifra, 0, 100) : null,
+            'pozicija_predmera' => $pozicijaPredmera !== null ? mb_substr($pozicijaPredmera, 0, 100) : null,
+            'redni_broj' => $rb !== null ? mb_substr($rb, 0, 100) : null,
             'opis' => $opis !== null ? mb_substr($opis, 0, 1000) : null,
             'jedinica' => $jedinica !== null ? mb_substr($jedinica, 0, 50) : null,
             'kolicina' => $kolicina,
@@ -1615,7 +1627,9 @@ PROMPT;
                 continue;
             }
             $mapped = $this->mapCellsToRow([
-                'poz' => $row['sifra'] ?? $row['poz'] ?? null,
+                'sifra' => $row['sifra'] ?? null,
+                'poz' => $row['poz'] ?? $row['pozicija_predmera'] ?? null,
+                'redni_broj' => $row['redni_broj'] ?? $row['rb'] ?? null,
                 'opis' => $row['opis'] ?? $row['naziv'] ?? null,
                 'jm' => $row['jedinica'] ?? $row['jm'] ?? null,
                 'kolicina' => $row['kolicina'] ?? $row['qty'] ?? null,
@@ -1704,6 +1718,8 @@ PROMPT;
         foreach ($rows as $row) {
             $item = [
                 'sifra' => $this->strOrNull($row['sifra'] ?? null),
+                'pozicija_predmera' => $this->strOrNull($row['pozicija_predmera'] ?? null),
+                'redni_broj' => $this->strOrNull($row['redni_broj'] ?? null),
                 'opis' => $this->strOrNull($row['opis'] ?? null),
                 'jedinica' => $this->strOrNull($row['jedinica'] ?? null),
                 'kolicina' => (float) ($row['kolicina'] ?? 0),
@@ -1793,8 +1809,8 @@ PROMPT;
         $seen = [];
         $out = [];
         foreach ($rows as $row) {
-            $key = mb_strtolower(trim(($row['sifra'] ?? '').'|'.($row['opis'] ?? '').'|'.($row['jedinica'] ?? '')));
-            if ($key === '|' || isset($seen[$key])) {
+            $key = mb_strtolower(trim(($row['sifra'] ?? '').'|'.($row['pozicija_predmera'] ?? '').'|'.($row['opis'] ?? '').'|'.($row['jedinica'] ?? '')));
+            if (trim($key, '|') === '' || isset($seen[$key])) {
                 continue;
             }
             $seen[$key] = true;

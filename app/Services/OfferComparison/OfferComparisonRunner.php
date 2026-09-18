@@ -246,9 +246,20 @@ class OfferComparisonRunner
      */
     private function resolveItemMatchKey(array $item, array $linesByKey): string
     {
-        $key = $item['match_key'];
-        if (isset($linesByKey[$key])) {
-            return $key;
+        $candidates = array_filter([
+            $item['match_key'] ?? null,
+            PredmerPositionKey::sifraKey($item['sifra'] ?? null),
+            PredmerPositionKey::rbKey($item['redni_broj'] ?? null),
+            PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
+                ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
+                : null,
+            PredmerPositionKey::rbKey($item['sifra'] ?? null),
+            PredmerPositionKey::opisKey($item['opis'] ?? null),
+        ], fn ($k) => is_string($k) && $k !== '');
+        foreach ($candidates as $candidate) {
+            if (isset($linesByKey[$candidate])) {
+                return $candidate;
+            }
         }
 
         $opisKey = PredmerPositionKey::opisKey($item['opis'] ?? null);
@@ -274,7 +285,7 @@ class OfferComparisonRunner
             return $bestKey;
         }
 
-        return $key;
+        return $item['match_key'];
     }
 
     /**
@@ -316,9 +327,11 @@ class OfferComparisonRunner
             }
 
             $sifra = $norm['sifra'] ?? null;
-            $rb = $norm['redni_broj_pozicije'] ?? $norm['pozicija_predmera'] ?? null;
+            $rb = $norm['redni_broj_pozicije'] ?? null;
+            $poz = $norm['pozicija_predmera'] ?? null;
             $opis = $norm['opis_aktivnosti'] ?? null;
             $key = PredmerPositionKey::sifraKey($sifra)
+                ?? (PredmerSifra::isHierarchical($poz) ? PredmerPositionKey::sifraKey($poz) : PredmerPositionKey::rbKey($poz))
                 ?? PredmerPositionKey::rbKey($rb)
                 ?? PredmerPositionKey::opisKey($opis);
             if ($key === null) {
@@ -339,7 +352,7 @@ class OfferComparisonRunner
             $out[] = [
                 'match_key' => $key,
                 'sifra' => $sifra,
-                'redni_broj' => $rb !== null ? (string) $rb : null,
+                'redni_broj' => $rb !== null ? (string) $rb : ($poz !== null ? (string) $poz : null),
                 'opis' => $opis,
                 'jm' => $norm['jedinica_mere'] ?? null,
                 'kolicina' => $kolicina,

@@ -75,7 +75,7 @@ class PredmerKategorijaMatcher
     public function rank(array $row, array $catalog): array
     {
         $opis = $this->norm((string) ($row['opis_aktivnosti'] ?? ''));
-        $sifra = $this->norm((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
+        $sifra = $this->norm((string) ($row['sifra'] ?? $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? ''));
         $tokens = $this->tokens($opis.' '.$sifra);
         $preferGrupa = (int) ($row['grupa_radova_id'] ?? 0);
 
@@ -117,7 +117,7 @@ class PredmerKategorijaMatcher
         $opis = trim((string) ($row['opis_aktivnosti'] ?? ''));
         $opis = preg_replace('/\s+/u', ' ', $opis) ?? $opis;
         $naziv = Str::limit($opis !== '' ? $opis : 'Nova stavka predmera', 80, '');
-        $sifra = trim((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
+        $sifra = trim((string) ($row['sifra'] ?? $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? ''));
         $sifra = $sifra !== '' ? mb_substr($sifra, 0, 10) : null;
         $grupa = trim((string) ($row['grupa_radova_naziv'] ?? $row['grupa_radova'] ?? $row['source_sheet'] ?? ''));
         $ai = trim((string) ($row['ai_predlog_nova_kategorija'] ?? ''));

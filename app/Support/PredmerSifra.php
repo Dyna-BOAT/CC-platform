@@ -20,6 +20,17 @@ final class PredmerSifra
     }
 
     /** @return int[] */
+    /** Hijerarhijska šifra predmera, npr. 7.1 ili 7.1.2 — nije običan RB. */
+    public static function isHierarchical(?string $code): bool
+    {
+        $c = self::normalize($code);
+        if ($c === null) {
+            return false;
+        }
+
+        return (bool) preg_match('/^\d+\.\d+(\.\d+){0,4}$/u', $c);
+    }
+
     public static function parts(?string $code): array
     {
         $c = self::normalize($code);

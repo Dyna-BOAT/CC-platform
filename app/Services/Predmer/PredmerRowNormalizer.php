@@ -15,13 +15,22 @@ class PredmerRowNormalizer
 
         $redniBrojPozicije = $this->normalizeRedniBroj($this->cell($raw, [
             'redni_broj', 'redni_broj_pozicije', 'redni_br', 'red_br', 'r_br', 'rb', 'r_b',
-            'br_predmera', 'broj_predmera', 'br_pozicije', 'br_poz', 'pozicija_predmera', 'poz',
+            'br_predmera', 'broj_predmera', 'br_pozicije', 'br_poz',
+        ]));
+        $pozicijaPredmera = $this->normalizeRedniBroj($this->cell($raw, [
+            'poz', 'pozicija_predmera', 'pozicija',
         ]));
         $sifra = PredmerSifra::normalize($this->cell($raw, [
-            'sifra', 'sifra_pozicije', 'oznaka', 'sifra_ugovaranja', 'pozicija', 'šifra', 'poz',
+            'sifra', 'sifra_pozicije', 'oznaka', 'sifra_ugovaranja', 'šifra',
         ]));
-        if ($sifra === null && $redniBrojPozicije !== null) {
+        if ($sifra === null && PredmerSifra::isHierarchical($pozicijaPredmera)) {
+            $sifra = PredmerSifra::normalize($pozicijaPredmera);
+        }
+        if ($sifra === null && PredmerSifra::isHierarchical($redniBrojPozicije)) {
             $sifra = PredmerSifra::normalize($redniBrojPozicije);
+        }
+        if ($pozicijaPredmera === null) {
+            $pozicijaPredmera = $redniBrojPozicije ?? (PredmerSifra::isHierarchical($sifra) ? $sifra : null);
         }
         $opis = trim((string) ($this->cell($raw, ['opis_aktivnosti', 'opis', 'opis_radova', 'naziv', 'naziv_materijala']) ?? ''));
 
@@ -29,7 +38,7 @@ class PredmerRowNormalizer
             return null;
         }
 
-        if ($redniBrojPozicije === null && $sifra === null && $opis === '') {
+        if ($redniBrojPozicije === null && $sifra === null && $pozicijaPredmera === null && $opis === '') {
             return null;
         }
 
@@ -39,7 +48,7 @@ class PredmerRowNormalizer
             $jm = '';
         }
 
-        $pozLabel = $redniBrojPozicije ?? $sifra;
+        $pozLabel = $pozicijaPredmera ?? $redniBrojPozicije ?? $sifra;
         if ($pozLabel !== null && preg_match('/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/u', trim((string) $pozLabel))) {
             return null;
         }
@@ -58,7 +67,7 @@ class PredmerRowNormalizer
 
         return array_merge($meta, [
             'redni_broj_pozicije' => $redniBrojPozicije,
-            'pozicija_predmera' => $redniBrojPozicije,
+            'pozicija_predmera' => $pozicijaPredmera,
             'sifra' => $sifra,
             'opis_aktivnosti' => $opis,
             'grupa_radova' => $meta['grupa_radova'] ?? $meta['source_sheet'] ?? null,
@@ -155,13 +164,19 @@ class PredmerRowNormalizer
         $vals = array_values($raw);
         $out = $raw;
 
-        if (! isset($out['poz']) && isset($vals[0])) {
-            $out['poz'] = $vals[0];
+        if (! isset($out['poz']) && ! isset($out['redni_broj']) && isset($vals[0])) {
+            $out['redni_broj'] = $vals[0];
         }
-        if (! isset($out['opis']) && isset($vals[1])) {
+        if (count($vals) >= 5 && ! isset($out['poz']) && ! isset($out['sifra']) && isset($vals[1])) {
+            $out['poz'] = $vals[1];
+            if (! isset($out['opis']) && isset($vals[2])) {
+                $out['opis'] = $vals[2];
+            }
+        } elseif (! isset($out['opis']) && isset($vals[1])) {
             $out['opis'] = $vals[1];
         }
-        for ($i = 2; $i < count($vals); $i++) {
+        $start = isset($out['opis']) && isset($out['poz']) ? 3 : 2;
+        for ($i = $start; $i < count($vals); $i++) {
             $v = $vals[$i];
             if (trim((string) $v) === '') {
                 continue;

@@ -143,8 +143,10 @@
                                             Ako saglasnost već postoji: <code>Nastavi saglasnost</code> (sledeći potpis na istom fajlu).</li>
                                         <li><strong>Odobrenje</strong> — kućica <em>Odobrena</em> na tom dokumentu,
                                             izbor ko odobrava, pa na analizi <code>Sačuvaj odobrenu ponudu</code>.</li>
-                                        <li><strong>Nastavi obradu</strong> (referent, posle odobrenja) — Excel pozicije
-                                            tog dokumenta vežu se na kategorije radova.</li>
+                                        <li><strong>Nastavi obradu</strong> (referent, posle odobrenja) — Excel stavke
+                                            <strong>tog dokumenta</strong> vežu se na šifarnik (grupa, vrsta, pozicija, podpozicija).
+                                            Pretraga po šifri/nazivu, predlog kategorije kao na importu predmera.
+                                            POZ i šifra se čuvaju odvojeno radi uparivanja sa predmerom.</li>
                                     </ol>
                                     <div class="alert alert-light border mb-0 small">
                                         Ako ista ponuda ima tri fajla, ovaj tok se ponovi <strong>tri puta</strong> —
@@ -187,7 +189,11 @@
                                         <li><code>Anotiraj dokument</code> / <code>Nastavi saglasnost</code> — beleške i potpis na PDF/slici;
                                             Excel/tekst se kopira na Drive za izmenu.</li>
                                         <li><code>Obriši</code> — samo ako ima više dokumenata (višak). Vidi vlasnik unosa, ko je postavio fajl, ili admin.</li>
-                                        <li><code>Nastavi obradu</code> — posle odobrenja, veza Excel pozicija tog fajla sa kategorijama.</li>
+                                        <li><code>Nastavi obradu</code> / <code>Obrada</code> — posle odobrenja, veza
+                                            <strong>svakog Excel fajla</strong> po stavci sa šifarnikom
+                                            (grupa → vrsta → pozicija → podpozicija). POZ i šifra ostaju odvojena polja
+                                            da se predmer lakše upari sa odobrenom ponudom. Stavke ostaju u MySQL tabelama
+                                            predmera, ne u posebnoj bazi.</li>
                                     </ol>
                                     <p class="mb-2">Jednom za celog partnera (levo u redu):</p>
                                     <ul class="mb-3">

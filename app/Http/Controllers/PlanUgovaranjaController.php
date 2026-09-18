@@ -2844,7 +2844,9 @@ class PlanUgovaranjaController extends Controller
         $fromLista = 0;
         foreach ($rows as $i => $row) {
             $key = $this->gkPredmerRowKey($row['sifra'] ?? null, $row['opis'] ?? null);
-            $draftKat = $fromDraft[$key] ?? null;
+            $pozKey = mb_strtolower(trim((string) ($row['pozicija_predmera'] ?? $row['redni_broj'] ?? '')));
+            $draftKat = $fromDraft[$key]
+                ?? ($pozKey !== '' ? ($fromDraft['p:'.$pozKey] ?? $fromDraft['s:'.$pozKey] ?? null) : null);
             if ($draftKat && ($draftKat['pozicija_radova_id'] || $draftKat['vrsta_radova_id'] || $draftKat['grupa_radova_id'])) {
                 $rows[$i] = array_merge($row, $draftKat, [
                     'kat_label' => $this->katLabelFromIds(
