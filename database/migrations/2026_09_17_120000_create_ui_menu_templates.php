@@ -35,7 +35,7 @@ return new class extends Migration
             ],
             [
                 'code' => 'level_2',
-                'name' => 'Level 2',
+                'name' => 'Template 2',
                 'description' => 'Levi bočni meni grupisan prema ulozi korisnika.',
                 'is_enabled' => false,
                 'sort_order' => 20,

@@ -163,7 +163,7 @@
     "menu.dashboard_help": "Choose a work area or use the left menu to access all available features.",
     "menu.template.template_1.name": "Template 1",
     "menu.template.template_1.description": "The existing dashboard and top project menu.",
-    "menu.template.level_2.name": "Level 2",
+    "menu.template.level_2.name": "Template 2",
     "menu.template.level_2.description": "A responsive left menu grouped by user role.",
     "menu.group.home": "Home",
     "menu.group.current_project": "Open project",

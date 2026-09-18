@@ -163,7 +163,7 @@
     "menu.dashboard_help": "Izaberite oblast rada ili koristite levi meni za pristup svim dostupnim funkcijama.",
     "menu.template.template_1.name": "Template 1",
     "menu.template.template_1.description": "Postojeći kontrolni panel i gornji projektni meni.",
-    "menu.template.level_2.name": "Level 2",
+    "menu.template.level_2.name": "Template 2",
     "menu.template.level_2.description": "Responzivni levi meni grupisan prema ulozi korisnika.",
     "menu.group.home": "Početna",
     "menu.group.current_project": "Otvoreni projekat",

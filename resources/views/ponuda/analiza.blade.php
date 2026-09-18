@@ -75,28 +75,25 @@
                 <table class="table table-bordered m-0 analiza-ponuda-table">
                     <thead class="table-secondary">
                         <tr>
-                            <th class="col-ponudjac">Ponudjac</th>
+                            <th class="col-ponudjac">Ponudjač</th>
                             <th class="col-datum">Datum</th>
                             <th class="vrednost-col">Vrednost</th>
-                            <th class="col-tip">Tip angažovanja</th>
-                            <th class="col-revidovanje">Revidovanje / Odustajanje</th>
-                            <th class="kategorije-radova-col">Kategorije radova</th>
-                            <th class="col-fajlovi">
-                                <span class="d-none d-md-inline">Fajlovi — levo: uračunato; desno: odobrena</span>
-                                <span class="d-md-none">Fajlovi</span>
-                            </th>
+                            <th class="col-tip">Tip</th>
+                            <th class="col-revidovanje">Status ponude</th>
+                            <th class="kategorije-radova-col">Kategorije</th>
+                            <th class="col-fajlovi">Dokumenti ponude</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($grupaPonude as $ponuda)
                         <tr>
-                            <td>
-                                <div>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</div>
+                            <td class="col-ponudjac">
+                                <div class="fw-semibold">{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</div>
                                 <button type="button"
-                                        class="btn btn-sm btn-outline-secondary mt-1 btn-ponuda-istorija"
+                                        class="btn btn-sm btn-outline-secondary mt-2 btn-ponuda-istorija"
                                         data-ponuda-id="{{ $ponuda->id }}"
                                         title="Ko je šta evidentirao na ovoj ponudi">
-                                    Istorija
+                                    <i class="bi bi-clock-history me-1"></i>Istorija
                                 </button>
                             </td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
@@ -132,65 +129,55 @@
                                     </button>
                                 </div>
                             </td>
-                            <td class="text-center">
-                                <input type="checkbox"
-                                       class="form-check-input revidovanje-checkbox"
-                                       form=""
-                                       data-ponuda-id="{{ $ponuda->id }}"
-                                       data-revidovanje-comment="{{ $ponuda->revidovanje_comment }}"
-                                       @checked((bool)($ponuda->revidovanje ?? false))>
-                                <div class="small text-muted mt-1">Vraćeno na reviziju</div>
-                                @if((bool)($ponuda->revidovanje ?? false) && (
-                                    (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id()
-                                    || \App\Support\PonudaOdobravanjeAccess::isAdmin(auth()->user())
-                                ))
-                                    <button type="button"
-                                            class="btn btn-sm btn-outline-secondary mt-1 btn-edit-revidovanje-comment icon-btn"
-                                            data-ponuda-id="{{ $ponuda->id }}"
-                                            data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
-                                            title="Izmeni komentar">
-                                        ✎
-                                    </button>
-                                @endif
-                                @if(!empty($ponuda->revidovanje_comment))
-                                    <div class="small text-muted mt-1 text-start">
-                                        <div class="fw-semibold">Komentar:</div>
-                                        <div style="white-space:pre-wrap;">{{ $ponuda->revidovanje_comment }}</div>
-                                        @if(!empty($ponuda->revidovanje_comment_at))
-                                            <div class="mt-1">
-                                                <span class="text-muted">Uneto:</span>
-                                                {{ $ponuda->revidovanje_comment_at?->format('d.m.Y H:i') }}
-                                            </div>
-                                        @endif
+                            <td class="col-revidovanje">
+                                <div class="analiza-status-stack">
+                                    <div class="form-check form-switch mb-1">
+                                        <input type="checkbox"
+                                               class="form-check-input revidovanje-checkbox"
+                                               id="revidovanje-{{ $grupaId }}-{{ $ponuda->id }}"
+                                               form=""
+                                               data-ponuda-id="{{ $ponuda->id }}"
+                                               data-revidovanje-comment="{{ $ponuda->revidovanje_comment }}"
+                                               @checked((bool)($ponuda->revidovanje ?? false))>
+                                        <label class="form-check-label small" for="revidovanje-{{ $grupaId }}-{{ $ponuda->id }}">Revizija</label>
                                     </div>
-                                @endif
+                                    @if((bool)($ponuda->revidovanje ?? false) && (
+                                        (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id()
+                                        || \App\Support\PonudaOdobravanjeAccess::isAdmin(auth()->user())
+                                    ))
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary mb-1 btn-edit-revidovanje-comment icon-btn"
+                                                data-ponuda-id="{{ $ponuda->id }}"
+                                                data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
+                                                title="Izmeni komentar">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                    @endif
+                                    @if(!empty($ponuda->revidovanje_comment))
+                                        <div class="small text-muted mb-2 analiza-status-comment">{{ $ponuda->revidovanje_comment }}</div>
+                                    @endif
 
-                                <hr class="my-2">
-                                <input type="checkbox"
-                                       class="form-check-input btn-odustali"
-                                       data-ponuda-id="{{ $ponuda->id }}"
-                                       data-partner="{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: 'Ponuda' }}"
-                                       data-odustali="{{ $ponuda->odustali ? '1' : '0' }}"
-                                       data-komentar="{{ $ponuda->odustali_komentar }}"
-                                       @checked((bool) $ponuda->odustali)
-                                       @disabled(! $canMarkOdustali)>
-                                <div class="small mt-1 {{ $ponuda->odustali ? 'fw-semibold text-danger' : 'text-muted' }}">
-                                    Odustali
-                                </div>
-                                @if($ponuda->odustali && $ponuda->odustali_komentar)
-                                    <div class="small text-muted mt-1 text-start">
-                                        <div class="fw-semibold">Komentar:</div>
-                                        <div>{{ $ponuda->odustali_komentar }}</div>
-                                        @if($ponuda->odustaliUser)
-                                            <div class="mt-1">
-                                                Uneo/la {{ $ponuda->odustaliUser->name }}
-                                                @if($ponuda->odustali_at)
-                                                    · {{ $ponuda->odustali_at->format('d.m.Y H:i') }}
-                                                @endif
-                                            </div>
-                                        @endif
+                                    <div class="form-check form-switch">
+                                        <input type="checkbox"
+                                               class="form-check-input btn-odustali"
+                                               id="odustali-{{ $grupaId }}-{{ $ponuda->id }}"
+                                               data-ponuda-id="{{ $ponuda->id }}"
+                                               data-partner="{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: 'Ponuda' }}"
+                                               data-odustali="{{ $ponuda->odustali ? '1' : '0' }}"
+                                               data-komentar="{{ $ponuda->odustali_komentar }}"
+                                               @checked((bool) $ponuda->odustali)
+                                               @disabled(! $canMarkOdustali)>
+                                        <label class="form-check-label small {{ $ponuda->odustali ? 'fw-semibold text-danger' : '' }}" for="odustali-{{ $grupaId }}-{{ $ponuda->id }}">Odustali</label>
                                     </div>
-                                @endif
+                                    @if($ponuda->odustali && $ponuda->odustali_komentar)
+                                        <div class="small text-muted mt-1 analiza-status-comment">
+                                            {{ $ponuda->odustali_komentar }}
+                                            @if($ponuda->odustaliUser)
+                                                <div class="mt-1">{{ $ponuda->odustaliUser->name }}@if($ponuda->odustali_at) · {{ $ponuda->odustali_at->format('d.m.Y H:i') }}@endif</div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @php
@@ -271,17 +258,15 @@
                                     ✎
                                 </button>
                             </td>
-                            <td>
+                            <td class="col-fajlovi">
                                 @if($ponuda->documents->count())
                                 @php
                                     $docCount = $ponuda->documents->count();
                                 @endphp
                                 @if($docCount > 1)
-                                <div class="small text-muted mb-2">
-                                    {{ $docCount }} dokumenta — saglasnost, odobrenje i anotacija važe za svaki fajl posebno.
-                                </div>
+                                <div class="small text-muted mb-2">{{ $docCount }} dokumenta — saglasnost po fajlu</div>
                                 @endif
-                                <ul class="list-unstyled m-0 p-0">
+                                <ul class="list-unstyled m-0 p-0 analiza-doc-list">
                                     @foreach($ponuda->documents as $doc)
                                     @php
                                         $canApproveDoc = \App\Support\PonudaOdobravanjeAccess::canApproveDokument(auth()->user(), $doc);
@@ -289,98 +274,111 @@
                                             $ponuda->userCanManageDocuments(auth()->user())
                                             || (int) ($doc->user_id ?? 0) === (int) auth()->id()
                                         );
+                                        $docNameLower = strtolower((string) ($doc->filename ?? ''));
+                                        $docIsInlinePreview = (bool) preg_match('/\.(pdf|png|jpe?g|webp|gif)$/i', $docNameLower);
+                                        $docPreviewUrl = $doc->google_file_id
+                                            ? ($docIsInlinePreview
+                                                ? url('/analiza-ponuda/anotacija/'.$doc->id.'/preview')
+                                                : 'https://drive.google.com/file/d/'.$doc->google_file_id.'/view?usp=sharing')
+                                            : '#';
+                                        $obradaProject = $ponuda->project ?? ($predmerProject ?? null);
+                                        $obradaUrl = $obradaProject
+                                            ? route('plan.odobrena-ponuda.predmer-kategorije', [$obradaProject, $ponuda], false)
+                                                .'?fragment=1&dokument='.$doc->id
+                                                .'&return_url='.urlencode(request()->getRequestUri())
+                                            : '';
                                     @endphp
-                                    <li class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 mb-2 analiza-file-row">
-                                        <div class="d-flex align-items-center gap-2 flex-wrap min-w-0">
-                                            <input type="checkbox" class="form-check-input uracunato-checkbox"
-                                                name="uracunato_documents[]" value="{{ $doc->id }}"
-                                                {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
-                                                id="uracunato_{{ $doc->id }}">
-                                            <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uracunato</label>
-
-                                            @php
-                                                $docNameLower = strtolower((string) ($doc->filename ?? ''));
-                                                $docIsInlinePreview = (bool) preg_match('/\.(pdf|png|jpe?g|webp|gif)$/i', $docNameLower);
-                                                $docPreviewUrl = $doc->google_file_id
-                                                    ? ($docIsInlinePreview
-                                                        ? url('/analiza-ponuda/anotacija/'.$doc->id.'/preview')
-                                                        : 'https://drive.google.com/file/d/'.$doc->google_file_id.'/view?usp=sharing')
-                                                    : '#';
-                                            @endphp
+                                    <li class="analiza-doc-card analiza-file-row">
+                                        <div class="analiza-doc-head">
                                             <a href="{{ $docPreviewUrl }}"
-                                               @if($docIsInlinePreview) target="_blank" rel="noopener" @else target="_blank" rel="noopener noreferrer" @endif
-                                               class="text-break"
+                                               target="_blank" rel="noopener"
+                                               class="analiza-doc-name"
                                                title="{{ $docIsInlinePreview ? 'Pregled u pregledaču' : 'Otvori na Drive-u' }}">
-                                                {{ $doc->filename }}
+                                                <i class="bi {{ $docIsInlinePreview ? 'bi-file-earmark-pdf' : 'bi-file-earmark-text' }}"></i>
+                                                <span>{{ $doc->filename }}</span>
                                             </a>
-                                            @if($doc->hasOdbijena())
-                                            <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
-                                            @elseif($docCount === 1 && $ponuda->ponuda_odbijena === 'da')
-                                            <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
-                                            @endif
-                                            @if($doc->approved)
-                                            <span class="badge {{ $doc->odobrenaBadgeClass() }}">Odobrena</span>
-                                            @if($doc->odobrioUser)
-                                            <span class="text-muted small" title="{{ $doc->odobreno_at?->format('d.m.Y H:i') }}">
-                                                Odobrio: {{ $doc->odobrioUser->name }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif
-                                            </span>
-                                            @endif
-                                            @endif
+                                            <div class="analiza-doc-badges">
+                                                @if($doc->hasOdbijena())
+                                                <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
+                                                @elseif($docCount === 1 && $ponuda->ponuda_odbijena === 'da')
+                                                <span class="badge bg-danger" title="{{ $ponuda->razlog_odbijanja }}">Odbijena</span>
+                                                @endif
+                                                @if($doc->approved)
+                                                <span class="badge {{ $doc->odobrenaBadgeClass() }}">Odobrena</span>
+                                                @endif
+                                            </div>
                                         </div>
+                                        @if($doc->approved && $doc->odobrioUser)
+                                        <div class="small text-muted analiza-doc-meta">
+                                            Odobrio {{ $doc->odobrioUser->name }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif
+                                        </div>
+                                        @endif
 
-                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <div class="analiza-doc-flags">
+                                            <div class="form-check mb-0">
+                                                <input type="checkbox" class="form-check-input uracunato-checkbox"
+                                                    name="uracunato_documents[]" value="{{ $doc->id }}"
+                                                    {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
+                                                    id="uracunato_{{ $doc->id }}">
+                                                <label class="form-check-label" for="uracunato_{{ $doc->id }}">Uračunato</label>
+                                            </div>
                                             <input type="hidden"
                                                 name="odobrio_by[{{ $doc->id }}]"
                                                 id="odobrio_by_{{ $doc->id }}"
                                                 class="odobrio-by-input"
                                                 value="{{ $doc->approved ? ($doc->odobrio_user_id ?: '') : '' }}">
-                                            <input type="checkbox" class="form-check-input odobrena-checkbox"
-                                                name="odobrena_documents[]" value="{{ $doc->id }}"
-                                                {{ $doc->approved ? 'checked' : '' }}
-                                                @disabled(! $canApproveDoc)
-                                                data-doc-id="{{ $doc->id }}"
-                                                data-doc-name="{{ $doc->filename }}"
-                                                data-was-approved="{{ $doc->approved ? '1' : '0' }}"
-                                                data-odobrio-id="{{ $doc->odobrio_user_id ?: '' }}"
-                                                title="{{ $canApproveDoc ? 'Odobri — izaberi ko odobrava (popup)' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
-                                                id="odobrena_{{ $doc->id }}">
-                                            <label class="form-check-label small mb-0 {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>
+                                            <div class="form-check mb-0">
+                                                <input type="checkbox" class="form-check-input odobrena-checkbox"
+                                                    name="odobrena_documents[]" value="{{ $doc->id }}"
+                                                    {{ $doc->approved ? 'checked' : '' }}
+                                                    @disabled(! $canApproveDoc)
+                                                    data-doc-id="{{ $doc->id }}"
+                                                    data-doc-name="{{ $doc->filename }}"
+                                                    data-was-approved="{{ $doc->approved ? '1' : '0' }}"
+                                                    data-odobrio-id="{{ $doc->odobrio_user_id ?: '' }}"
+                                                    title="{{ $canApproveDoc ? 'Odobri — izaberi ko odobrava' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
+                                                    id="odobrena_{{ $doc->id }}">
+                                                <label class="form-check-label {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>
+                                            </div>
+                                        </div>
+
+                                        <div class="analiza-doc-actions">
                                             @if($doc->saglasnost_google_file_id)
-                                            <a href="https://drive.google.com/open?id={{ $doc->saglasnost_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-success" title="Otvori saglasnost">Saglasnost</a>
+                                            <a href="https://drive.google.com/open?id={{ $doc->saglasnost_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-success" title="Otvori saglasnost">
+                                                <i class="bi bi-check2-circle"></i> Saglasnost
+                                            </a>
                                             @else
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-upload-saglasnost" data-doc-id="{{ $doc->id }}" data-doc-filename="{{ $doc->filename }}">Upload saglasnosti</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-upload-saglasnost" data-doc-id="{{ $doc->id }}" data-doc-filename="{{ $doc->filename }}" title="Otpremi fajl saglasnosti za ovaj dokument">
+                                                <i class="bi bi-upload"></i> Saglasnost
+                                            </button>
                                             @endif
                                             @if(!empty($doc->revizija_google_file_id))
-                                            <a href="https://drive.google.com/open?id={{ $doc->revizija_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">Revizija</a>
+                                            <a href="https://drive.google.com/open?id={{ $doc->revizija_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Otvori reviziju">
+                                                <i class="bi bi-arrow-repeat"></i> Revizija
+                                            </a>
                                             @endif
                                             @if(!empty($doc->odbijena_google_file_id))
-                                            <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">Odbijena</a>
+                                            <a href="https://drive.google.com/open?id={{ $doc->odbijena_google_file_id }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Otvori anotiranu odbijenu ponudu">
+                                                <i class="bi bi-x-circle"></i> Odbijena
+                                            </a>
                                             @endif
-                                            @php
-                                                $obradaProject = $ponuda->project ?? ($predmerProject ?? null);
-                                                $obradaUrl = $obradaProject
-                                                    ? route('plan.odobrena-ponuda.predmer-kategorije', [$obradaProject, $ponuda], false)
-                                                        .'?fragment=1&dokument='.$doc->id
-                                                        .'&return_url='.urlencode(request()->getRequestUri())
-                                                    : '';
-                                            @endphp
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-primary btn-nastavi-obradu"
                                                     data-url="{{ $obradaUrl }}"
                                                     data-doc-name="{{ $doc->filename }}"
                                                     title="Poveži Excel pozicije ponude sa kategorijama radova">
-                                                Nastavi obradu
+                                                <i class="bi bi-diagram-3"></i> Obrada
                                             </button>
                                             @if(\App\Support\PonudaOdobravanjeAccess::canAnnotateDokument(auth()->user(), $doc))
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-dark btn-anotiraj-dokument"
+                                                    class="btn btn-sm {{ $doc->hasSaglasnost() ? 'btn-outline-primary' : 'btn-outline-dark' }} btn-anotiraj-dokument"
                                                     data-doc-id="{{ $doc->id }}"
                                                     data-doc-filename="{{ $doc->filename }}"
                                                     data-has-saglasnost="{{ $doc->hasSaglasnost() ? '1' : '0' }}"
                                                     data-saglasnost-filename="{{ $doc->saglasnost_filename }}"
                                                     data-saglasnost-edit-url="{{ $doc->saglasnostEditUrl() }}"
-                                                    title="{{ $doc->hasSaglasnost() ? 'Nastavi saglasnost (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive (Sheets)' }}">
-                                                {{ $doc->hasSaglasnost() ? 'Nastavi saglasnost' : 'Anotiraj dokument' }}
+                                                    title="{{ $doc->hasSaglasnost() ? 'Nastavi saglasnost (dualni potpis)' : 'PDF/slika: anotacija · Excel/tekst: kopija na Drive' }}">
+                                                <i class="bi bi-pencil-square"></i> {{ $doc->hasSaglasnost() ? 'Nastavi' : 'Anotiraj' }}
                                             </button>
                                             @endif
                                             @if($canDeleteDoc)
@@ -389,7 +387,7 @@
                                                     data-url="{{ route('ponude.dokumenti.delete', $doc) }}"
                                                     data-doc-name="{{ $doc->filename }}"
                                                     title="Obriši ovaj dokument; ostali fajlovi ponude ostaju">
-                                                Obriši
+                                                <i class="bi bi-trash"></i>
                                             </button>
                                             @endif
                                         </div>
@@ -406,41 +404,27 @@
                 </table>
                 </div>{{-- /.analiza-table-scroll --}}
 
-                <div class="table-responsive px-2">
-                <table class="table table-borderless mt-3 mb-2">
-                    <tr>
-                        <td>
-                            @if($grupaId)
-                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
-                                Upload analiza
-                            </button>
-                            @else
-                            <span class="text-muted">Upload analiza nedostupan (nema kategorije)</span>
-                            @endif
-                        </td>
-                        @if($grupaAnaliza->isNotEmpty())
-                        <td class="text-center">
-                            <strong>Analiza:</strong><br />
-                            <ul class="list-unstyled d-inline-block text-start">
-                                @foreach($grupaAnaliza as $analiza)
-                                <li>
-                                    <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
-                                        {{ $analiza->filename }}
-                                    </a>
-                                </li>
-                                @endforeach
-                            </ul>
-                        </td>
+                <div class="analiza-table-footer px-3 py-3 d-flex flex-wrap align-items-center gap-3 justify-content-between">
+                    <div>
+                        @if($grupaId)
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
+                            <i class="bi bi-upload me-1"></i>Upload analiza
+                        </button>
                         @else
-                        <td></td>
+                        <span class="text-muted small">Upload analiza nedostupan (nema kategorije)</span>
                         @endif
-                        <td class="text-end">
-                            <button type="submit" class="btn btn-sm btn-success w-100 w-sm-auto">
-                                Sacuvaj odobrenu ponudu
-                            </button>
-                        </td>
-                    </tr>
-                </table>
+                    </div>
+                    @if($grupaAnaliza->isNotEmpty())
+                    <div class="small">
+                        <span class="text-muted me-1">Analiza:</span>
+                        @foreach($grupaAnaliza as $analiza)
+                            <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank" class="me-2">{{ $analiza->filename }}</a>
+                        @endforeach
+                    </div>
+                    @endif
+                    <button type="submit" class="btn btn-sm btn-success ms-auto">
+                        Sačuvaj odobrenu ponudu
+                    </button>
                 </div>
             </form>
 
@@ -747,13 +731,12 @@
 
 <style>
     .lg-container { overflow-x: clip; max-width: 100%; }
-    td, th { vertical-align: middle; }
-    .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
+    .uracunato-checkbox, .odobrena-checkbox { accent-color: #0dcaf0; border: 1px solid grey; }
     .odobrena-checkbox:checked { accent-color: #198754; }
-    .revidovanje-checkbox { transform: scale(1.05); accent-color: #fd7e14; border: 1px solid grey; }
+    .revidovanje-checkbox { accent-color: #fd7e14; border: 1px solid grey; }
     .accordion-button:not(.collapsed) { background-color: #e9ecef; color: #000; }
     .accordion-button { font-size: 0.85rem; }
-    .analiza-ponuda-table .vrednost-col { width: 130px; white-space: nowrap; font-size: 12px; }
+    .analiza-ponuda-table .vrednost-col { width: 120px; white-space: nowrap; }
     .analiza-ponuda-table .icon-btn { padding: 2px 6px; line-height: 1.1; font-size: 12px; }
 
     .analiza-table-scroll {
@@ -763,7 +746,6 @@
         overflow-y: visible;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-x: contain;
-        border-bottom: 1px solid #dee2e6;
     }
     .analiza-table-scroll::-webkit-scrollbar { height: 8px; }
     .analiza-table-scroll::-webkit-scrollbar-thumb {
@@ -771,43 +753,112 @@
         border-radius: 4px;
     }
     .analiza-ponuda-table {
-        min-width: 980px;
+        min-width: 1080px;
         width: 100%;
         margin-bottom: 0;
+        table-layout: auto;
     }
-    .analiza-ponuda-table th,
+    .analiza-ponuda-table thead th {
+        font-size: .72rem;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color: #4a5d6e;
+        white-space: nowrap;
+        background: #eef2f5;
+        padding: .65rem .6rem;
+        vertical-align: middle;
+        border-bottom-width: 1px;
+    }
     .analiza-ponuda-table td {
-        font-size: 0.85rem;
+        font-size: 0.82rem;
+        vertical-align: top;
+        padding: .7rem .6rem;
+        border-color: #e4eaef;
     }
     .analiza-ponuda-table .col-ponudjac {
-        min-width: 140px;
-        max-width: 200px;
-        white-space: normal;
+        min-width: 130px;
+        max-width: 180px;
         word-break: break-word;
     }
-    .analiza-ponuda-table .col-datum { min-width: 90px; white-space: nowrap; }
-    .analiza-ponuda-table .col-tip { min-width: 150px; }
-    .analiza-ponuda-table .col-revidovanje { min-width: 120px; }
+    .analiza-ponuda-table .col-datum { min-width: 88px; white-space: nowrap; }
+    .analiza-ponuda-table .col-tip { min-width: 148px; }
+    .analiza-ponuda-table .col-revidovanje { min-width: 132px; width: 132px; }
     .analiza-ponuda-table .kategorije-radova-col {
-        min-width: 200px;
-        max-width: 280px;
-        white-space: normal;
+        min-width: 160px;
+        max-width: 220px;
         overflow-wrap: anywhere;
     }
     .analiza-ponuda-table .col-fajlovi {
-        min-width: 280px;
-        max-width: 420px;
+        min-width: 420px;
+        width: 42%;
     }
-    .analiza-file-row .btn { white-space: nowrap; }
     .tip-angazovanja-select { min-width: 110px; max-width: 160px; }
+
+    .analiza-status-stack .form-switch { padding-left: 2.4rem; min-height: 1.4rem; }
+    .analiza-status-comment {
+        white-space: pre-wrap;
+        font-size: .75rem;
+        line-height: 1.35;
+    }
+
+    .analiza-doc-card {
+        border: 1px solid #dce5ec;
+        border-radius: 8px;
+        background: #f7fafc;
+        padding: .55rem .65rem .6rem;
+        margin-bottom: .5rem;
+    }
+    .analiza-doc-card:last-child { margin-bottom: 0; }
+    .analiza-doc-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .5rem;
+        margin-bottom: .2rem;
+    }
+    .analiza-doc-name {
+        display: flex;
+        align-items: flex-start;
+        gap: .35rem;
+        min-width: 0;
+        font-weight: 600;
+        color: #1d3550;
+        text-decoration: none;
+        line-height: 1.3;
+    }
+    .analiza-doc-name:hover { text-decoration: underline; }
+    .analiza-doc-name i { margin-top: .15rem; flex-shrink: 0; }
+    .analiza-doc-name span { overflow-wrap: anywhere; }
+    .analiza-doc-badges { display: flex; flex-wrap: wrap; gap: .25rem; flex-shrink: 0; }
+    .analiza-doc-meta { margin-bottom: .35rem; }
+    .analiza-doc-flags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .15rem 1rem;
+        margin: .35rem 0 .45rem;
+    }
+    .analiza-doc-flags .form-check-label { font-size: .75rem; }
+    .analiza-doc-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .3rem;
+    }
+    .analiza-doc-actions .btn {
+        font-size: .72rem;
+        padding: .18rem .48rem;
+        line-height: 1.3;
+        white-space: nowrap;
+    }
+    .analiza-table-footer {
+        border-top: 1px solid #e4eaef;
+        background: #fbfcfd;
+    }
 
     @media (max-width: 767.98px) {
         .card-header { font-size: 0.9rem; }
-        .analiza-ponuda-table { min-width: 860px; }
-        .analiza-ponuda-table th,
-        .analiza-ponuda-table td { font-size: 0.78rem; padding: 0.4rem; }
+        .analiza-ponuda-table { min-width: 920px; }
+        .analiza-ponuda-table td { font-size: 0.78rem; padding: 0.45rem; }
         .analiza-table-scroll {
-            /* hint da postoji scroll */
             background:
                 linear-gradient(90deg, #fff 30%, rgba(255,255,255,0)),
                 linear-gradient(90deg, rgba(255,255,255,0), #fff 70%) 100% 0,
