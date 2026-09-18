@@ -216,6 +216,64 @@
         color: black !important;
     }
 
+    /* Primary: tamnija plava (kao stari hover), hover = teget */
+    :root {
+        --bs-primary: #0b5ed7;
+        --bs-primary-rgb: 11, 94, 215;
+        --bs-primary-hover: #062a52;
+        --bs-link-color: #0b5ed7;
+        --bs-link-hover-color: #062a52;
+    }
+
+    .btn-primary {
+        --bs-btn-color: #fff;
+        --bs-btn-bg: #0b5ed7;
+        --bs-btn-border-color: #0b5ed7;
+        --bs-btn-hover-color: #fff;
+        --bs-btn-hover-bg: #062a52;
+        --bs-btn-hover-border-color: #051f3d;
+        --bs-btn-focus-shadow-rgb: 11, 94, 215;
+        --bs-btn-active-color: #fff;
+        --bs-btn-active-bg: #051f3d;
+        --bs-btn-active-border-color: #041833;
+        --bs-btn-disabled-bg: #0b5ed7;
+        --bs-btn-disabled-border-color: #0b5ed7;
+    }
+
+    .btn-outline-primary {
+        --bs-btn-color: #0b5ed7;
+        --bs-btn-border-color: #0b5ed7;
+        --bs-btn-hover-color: #fff;
+        --bs-btn-hover-bg: #062a52;
+        --bs-btn-hover-border-color: #051f3d;
+        --bs-btn-active-color: #fff;
+        --bs-btn-active-bg: #051f3d;
+        --bs-btn-active-border-color: #041833;
+        --bs-btn-disabled-color: #0b5ed7;
+        --bs-btn-disabled-border-color: #0b5ed7;
+    }
+
+    .bg-primary {
+        background-color: #0b5ed7 !important;
+    }
+
+    .text-primary {
+        color: #0b5ed7 !important;
+    }
+
+    .border-primary {
+        border-color: #0b5ed7 !important;
+    }
+
+    .link-primary {
+        color: #0b5ed7 !important;
+    }
+
+    .link-primary:hover,
+    .link-primary:focus {
+        color: #062a52 !important;
+    }
+
     .bg-washlight {
         background-color: #f8f9fa;
     }
