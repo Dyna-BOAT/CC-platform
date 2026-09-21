@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Support\CommunicationMatrixAccess;
 use App\Support\PaidMaterialsAccess;
+use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\ProjectAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UserRoleAccess;
@@ -201,6 +202,8 @@ class RoleAwareMenuService
         }
         if (CommunicationMatrixAccess::canManage($user) || CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {
             $items[] = $this->link('communication_matrix', 'nav.communication_matrix', 'bi-people', route('projects.communication-plan', $project), 'projects.communication-plan');
+        }
+        if (PodizvodjacKontaktDirectoryAccess::canView($user, $project)) {
             $items[] = $this->link(
                 'subcontractor_contacts',
                 'nav.subcontractor_contacts',
@@ -287,5 +290,5 @@ class RoleAwareMenuService
     private function mepRoles(): array { return ['Rukovodilac sektora za MEP', 'Rukovodilac sektora MEP']; }
     private function technicalPreparationRoles(): array { return ['Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme', 'Rukovodilac službe tehničke pripreme', 'Rukovodilac sluzbe tehničke pripreme', 'Referent tehnicke pripreme', 'Referent tehničke pripreme']; }
     private function procurementRoles(): array { return ['Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Menadžer službe nabavke', 'Menadzer sluzbe nabavke', 'Menadžer sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke', 'Rukovodilac nabavke']; }
-    private function siteRoles(): array { return ['Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Koordinator radova na gradilištu opremanje', 'Koordinator radova na gradilistu opremanje', 'Rukovodilac sektora opremanja', 'Koordinator radova za HVAC', 'Koordinator radova za ViK', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']; }
+    private function siteRoles(): array { return ['Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac gradilišta za AG radove', 'Rukovodilac gradilista za AG radove', 'Koordinator radova na gradilištu opremanje', 'Koordinator radova na gradilistu opremanje', 'Rukovodilac sektora opremanja', 'Koordinator radova za HVAC', 'Koordinator radova za ViK', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']; }
 }

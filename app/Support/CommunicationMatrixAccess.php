@@ -14,6 +14,8 @@ class CommunicationMatrixAccess
         'Koordinator projekta',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
+        'Rukovodilac gradilišta za AG radove',
+        'Rukovodilac gradilista za AG radove',
         'Menadžer gradilišne dokumentacije',
         'Menadzer gradilisne dokumentacije',
         'Rukovodilac službe nabavke',
@@ -36,6 +38,10 @@ class CommunicationMatrixAccess
         }
 
         if (TechnicalDirectorRoles::matches($user)) {
+            return true;
+        }
+
+        if (PodizvodjacKontaktDirectoryAccess::isAgSiteLead($user)) {
             return true;
         }
 

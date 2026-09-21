@@ -18,6 +18,8 @@ class ProjectListAccess
         'Projektant saradnik',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
+        'Rukovodilac gradilišta za AG radove',
+        'Rukovodilac gradilista za AG radove',
         'Koordinator radova na gradilištu opremanje',
         'Koordinator radova na gradilistu opremanje',
         'Koordinator radova za HVAC',

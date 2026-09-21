@@ -28,6 +28,7 @@ use App\Services\Project\PodizvodjacKontaktDirectoryService;
 use App\Support\FolderConfigAccessResolver;
 use App\Support\ProjectFolderCache;
 use App\Support\CommunicationMatrixAccess;
+use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\ProjectListAccess;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
@@ -229,7 +230,12 @@ class ProjectController extends Controller
     }
     public function communicationPlan(Project $project)
     {
-        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup matrici komunikacije za ovaj projekat.');
+        abort_unless(
+            $this->canAccessProject($project, auth()->user())
+                || PodizvodjacKontaktDirectoryAccess::isAgSiteLead(auth()->user()),
+            403,
+            'Nemate pristup matrici komunikacije za ovaj projekat.'
+        );
 
         $positions = DB::table('position_on_projects')->get();
         $roles = Role::all();
@@ -244,12 +250,18 @@ class ProjectController extends Controller
 
     public function podizvodjacKontakti(Project $project, PodizvodjacKontaktDirectoryService $directory)
     {
-        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.');
+        abort_unless(
+            $this->canAccessProject($project, auth()->user())
+                || PodizvodjacKontaktDirectoryAccess::canView(auth()->user(), $project),
+            403,
+            'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.'
+        );
 
         return view('projects.communication.podizvodjac-kontakti', [
             'project' => $project,
             'partners' => $directory->forProject($project),
-            'canManageContacts' => CommunicationMatrixAccess::canManage(auth()->user()),
+            'canManageContacts' => PodizvodjacKontaktDirectoryAccess::isAgSiteLead(auth()->user())
+                || PodizvodjacKontaktDirectoryAccess::canManage(auth()->user()),
         ]);
     }
 
@@ -295,8 +307,13 @@ class ProjectController extends Controller
         PoslovniPartner $partner,
         PodizvodjacKontaktDirectoryService $directory
     ): void {
-        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.');
-        abort_unless(CommunicationMatrixAccess::canManage(auth()->user()), 403, 'Nemate pravo da unosite kontakte podizvođača.');
+        abort_unless(
+            $this->canAccessProject($project, auth()->user())
+                || PodizvodjacKontaktDirectoryAccess::canView(auth()->user(), $project),
+            403,
+            'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.'
+        );
+        abort_unless(PodizvodjacKontaktDirectoryAccess::canManage(auth()->user()), 403, 'Nemate pravo da unosite kontakte podizvođača.');
         abort_unless($directory->partnerBelongsToProject($project, (int) $partner->id), 404);
     }
 
