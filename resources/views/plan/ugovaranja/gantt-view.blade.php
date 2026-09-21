@@ -568,14 +568,13 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="mb-3" id="ganttGkRealMeta"></div>
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" id="ganttGkRealCloseBar"></div>
                                     <p class="small text-muted mb-2">Količine sa odobrene ponude, po mesecu. Nije vezano za situacije ni PSIT isplate.</p>
                                     <div class="table-responsive">
                                         <table class="table table-sm table-bordered align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
                                                     <th>Mesec</th>
-                                                    <th class="text-end" style="width: 16rem;">Realizovana količina</th>
+                                                    <th class="text-end" style="width: 9rem;">Realizovana količina</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="ganttGkRealBody">
@@ -583,6 +582,7 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    <div class="d-flex justify-content-end mt-2" id="ganttGkRealZatvoriWrap"></div>
                                     @if($canEnterGk)
                                     <div class="d-flex flex-wrap align-items-end gap-2 mt-3">
                                         <div>
@@ -2637,7 +2637,7 @@
                 return html;
             }
 
-            function gkZatvoriBtn(r, compact) {
+            function gkZatvoriBtn(r) {
                 if (!canEnterGk) return '';
                 const closed = !!r.zatvorena;
                 const label = closed ? 'Otvori poziciju' : 'Zatvori poziciju';
@@ -2645,7 +2645,7 @@
                 return '<button type="button" class="btn btn-sm ' + cls + ' js-gk-zatvori"'
                     + ' data-gk-id="' + esc(r.id) + '" data-zatvorena="' + (closed ? '0' : '1') + '"'
                     + ' title="' + (closed ? 'Ponovo otvori poziciju predmera' : 'Označi poziciju predmera kao zatvorenu') + '">'
-                    + (compact ? (closed ? 'Otvori' : 'Zatvori') : label)
+                    + label
                     + '</button>';
             }
 
@@ -2730,12 +2730,12 @@
             function renderGkRealMeta(row) {
                 const meta = document.getElementById('ganttGkRealMeta');
                 const title = document.getElementById('ganttGkRealTitle');
-                const closeBar = document.getElementById('ganttGkRealCloseBar');
+                const zatvoriWrap = document.getElementById('ganttGkRealZatvoriWrap');
                 if (title) {
                     title.textContent = (row.sifra ? (row.sifra + ' — ') : '') + (row.opis || 'Pozicija');
                 }
-                if (closeBar) {
-                    closeBar.innerHTML = gkStatusBadges(row) + (canEnterGk ? ('<span class="ms-auto">' + gkZatvoriBtn(row, false) + '</span>') : '');
+                if (zatvoriWrap) {
+                    zatvoriWrap.innerHTML = gkZatvoriBtn(row);
                 }
                 if (!meta) return;
                 meta.innerHTML = '<div class="d-flex flex-wrap gap-3 small">'
@@ -2764,23 +2764,14 @@
                     tbody.innerHTML = '<tr><td colspan="2" class="text-muted">Nema meseci za unos — dodaj mesec ispod.</td></tr>';
                     return;
                 }
-                tbody.innerHTML = cols.map(function (c, i) {
+                tbody.innerHTML = cols.map(function (c) {
                     const q = realQty(row, c.value);
                     const disabled = row.zatvorena ? ' disabled' : '';
-                    const qtyInput = canEnterGk
+                    const qtyCell = canEnterGk
                         ? ('<input type="text" inputmode="decimal" class="form-control form-control-sm text-end js-gk-sit-qty"'
                             + ' data-gk-id="' + esc(row.id) + '" data-mesec="' + esc(c.value) + '"'
                             + ' value="' + esc(q === '' ? '' : q) + '" placeholder="—"' + disabled + '>')
                         : esc(q === '' ? '—' : fmtQty(q));
-                    const closeNextToInput = (i === 0 && canEnterGk)
-                        ? gkZatvoriBtn(row, true)
-                        : '';
-                    const qtyCell = canEnterGk
-                        ? ('<div class="d-flex align-items-center justify-content-end gap-1">'
-                            + '<div style="min-width:7rem;">' + qtyInput + '</div>'
-                            + closeNextToInput
-                            + '</div>')
-                        : qtyInput;
                     return '<tr>'
                         + '<td>' + esc(c.label || monthLabel(c.value)) + '</td>'
                         + '<td class="text-end p-1">' + qtyCell + '</td>'
@@ -2947,13 +2938,6 @@
 
             document.getElementById('ganttGkModalBody')?.addEventListener('click', function (e) {
                 if (e.target.closest('form') || e.target.closest('a')) return;
-                const zatvori = e.target.closest('.js-gk-zatvori');
-                if (zatvori) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    toggleGkZatvorena(zatvori);
-                    return;
-                }
                 const tr = e.target.closest('tr[data-gk-row]');
                 if (!tr) return;
                 e.preventDefault();
