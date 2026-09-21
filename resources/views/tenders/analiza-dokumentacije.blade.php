@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container py-4" style="max-width: 1100px;">
+<div class="container py-4" style="max-width: 1240px;">
     <div class="d-flex justify-content-between align-items-start mb-3 gap-2 flex-wrap">
         <div>
             <h3 class="fw-bold mb-1">Analiza dokumentacije</h3>
@@ -120,9 +120,28 @@
         </div>
     </div>
 
+    @php
+        $cmp = ($latest && is_array($latest->position_comparison ?? null)) ? $latest->position_comparison : [];
+        $cmpCounts = is_array($cmp['counts'] ?? null) ? $cmp['counts'] : [];
+        $cmpDiffN = (int) ($cmpCounts['unique_b'] ?? 0)
+            + (int) ($cmpCounts['unique_a'] ?? 0)
+            + (int) ($cmpCounts['opis_changed'] ?? 0)
+            + (int) ($cmpCounts['cena_diff'] ?? 0)
+            + (int) ($cmpCounts['isporuka_diff'] ?? 0);
+    @endphp
     <ul class="nav nav-tabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="tab-sporno" data-bs-toggle="tab" data-bs-target="#pane-sporno" type="button" role="tab">
+            <button class="nav-link active" id="tab-poredjenje" data-bs-toggle="tab" data-bs-target="#pane-poredjenje" type="button" role="tab">
+                Poređenje
+                @if($cmpDiffN > 0)
+                    <span class="badge bg-danger">{{ $cmpDiffN }}</span>
+                @elseif(!empty($cmp['ok']))
+                    <span class="badge bg-success">ok</span>
+                @endif
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-sporno" data-bs-toggle="tab" data-bs-target="#pane-sporno" type="button" role="tab">
                 Sporno
                 @if($latest && $latest->findings)
                     <span class="badge bg-danger">{{ $latest->findings->count() }}</span>
@@ -155,8 +174,17 @@
     </ul>
 
     <div class="tab-content border border-top-0 rounded-bottom p-3 bg-white mb-4">
-        <div class="tab-pane fade show active" id="pane-sporno" role="tabpanel">
-            @if(!$latest || $latest->findings->isEmpty())
+        <div class="tab-pane fade show active" id="pane-poredjenje" role="tabpanel">
+            @include('tenders.partials.analiza-poredjenje', ['cmp' => $cmp ?? [], 'latest' => $latest])
+        </div>
+        <div class="tab-pane fade" id="pane-sporno" role="tabpanel">
+            @if(!$latest)
+                <p class="text-muted mb-0">Pokreni analizu nad izabranim dokumentima.</p>
+            @elseif($latest->findings->isEmpty() && in_array($latest->status, ['queued', 'processing'], true))
+                <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
+            @elseif($latest->findings->isEmpty() && $latest->status === 'done')
+                <p class="text-muted mb-0">AI nije upisao sporne stavke. Pogledaj tab <strong>Poređenje</strong> za razlike u pozicijama i cenama.</p>
+            @elseif($latest->findings->isEmpty())
                 <p class="text-muted mb-0">Još nema spornih stavki. Pokreni analizu nad izabranim dokumentima.</p>
             @elseif(in_array($latest->status, ['queued', 'processing'], true))
                 <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
@@ -436,6 +464,34 @@
             e.preventDefault();
             alert('Izaberi bar jedan dokument.');
         }
+    });
+})();
+</script>
+<script>
+(function () {
+    const table = document.getElementById('cmp-table');
+    const filters = document.getElementById('cmp-filters');
+    if (!table || !filters) return;
+    filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const f = btn.getAttribute('data-cmp-filter');
+            filters.querySelectorAll('button').forEach((b) => {
+                b.classList.remove('btn-dark');
+                if (!b.classList.contains('btn-outline-success')
+                    && !b.classList.contains('btn-outline-secondary')
+                    && !b.classList.contains('btn-outline-danger')
+                    && !b.classList.contains('btn-outline-warning')
+                    && !b.classList.contains('btn-outline-info')) {
+                    b.classList.add('btn-outline-dark');
+                }
+            });
+            btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
+            btn.classList.add('btn-dark');
+            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
+                tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
+            });
+        });
     });
 })();
 </script>

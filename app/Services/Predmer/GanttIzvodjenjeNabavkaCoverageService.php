@@ -6,6 +6,7 @@ use App\Models\DinamikaIzvodjenja;
 use App\Models\ListaPonuda;
 use App\Models\PlanNabavka;
 use App\Models\PlanUgovaranja;
+use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
 use App\Support\PredmerPositionKey;
 use App\Support\PredmerSifra;
@@ -31,13 +32,16 @@ class GanttIzvodjenjeNabavkaCoverageService
     public function forProject(Project $project): array
     {
         $empty = $this->emptyResult();
+        $predmerLoaded = $this->predmerDraftLoaded((int) $project->id);
+        $nabavkaIndex = $this->buildNabavkaIndex((int) $project->id);
+
         if (! Schema::hasTable('dinamika_izvodjenjas')) {
-            return $empty;
+            return $this->withPublicGap($empty, $predmerLoaded, (int) $nabavkaIndex['verzija']);
         }
 
         $verzija = (int) (DinamikaIzvodjenja::query()->where('project_id', $project->id)->max('verzija_br') ?? 0);
         if ($verzija <= 0) {
-            return $empty;
+            return $this->withPublicGap($empty, $predmerLoaded, (int) $nabavkaIndex['verzija']);
         }
 
         $dinamika = DinamikaIzvodjenja::query()
@@ -49,7 +53,6 @@ class GanttIzvodjenjeNabavkaCoverageService
             ->get();
 
         $context = $this->buildUgovaranjeContext((int) $project->id, $dinamika);
-        $nabavkaIndex = $this->buildNabavkaIndex((int) $project->id);
         $nabavkaUrlBase = '/plan-nabavka/project/'.$project->id;
         try {
             $nabavkaUrlBase = route('plan-nabavka.project.show', array_filter([
@@ -80,7 +83,11 @@ class GanttIzvodjenjeNabavkaCoverageService
             'izvodjenje_ne' => 0,
             'izvodjenje_qty_da' => 0.0,
             'izvodjenje_qty_ne' => 0.0,
+            'bez_predmera' => 0,
+            'bez_nabavke' => 0,
         ];
+        $bezPredmera = [];
+        $bezNabavke = [];
 
         foreach ($dinamika as $din) {
             if (! $this->isStavka($din)) {
@@ -93,6 +100,19 @@ class GanttIzvodjenjeNabavkaCoverageService
             $izvodjenje = $this->izvodjenjeUgovoreno($tips);
             $nabavka = $this->matchNabavka($din, $nabavkaIndex);
             $row = $this->rowPayload($din, $qty, $tipPonude, $izvodjenje, $tips, $nabavka, $nabavkaUrlBase, $context);
+
+            if (empty($row['predmer_veza'])) {
+                $counts['bez_predmera']++;
+                if (count($bezPredmera) < 80) {
+                    $bezPredmera[] = $row;
+                }
+            }
+            if (empty($row['na_planu_nabavke'])) {
+                $counts['bez_nabavke']++;
+                if (count($bezNabavke) < 80) {
+                    $bezNabavke[] = $row;
+                }
+            }
 
             if ($izvodjenje) {
                 $counts['izvodjenje_da']++;
@@ -148,7 +168,21 @@ class GanttIzvodjenjeNabavkaCoverageService
             ],
             'counts_po_tipu' => $tipCounts,
             'nema_tipa' => $byTip['nema'],
+            'bez_predmera' => $bezPredmera,
+            'bez_nabavke' => $bezNabavke,
+            'predmer_ucitan' => $predmerLoaded,
+            'public_visible' => $this->isPublicGap(
+                $predmerLoaded,
+                (int) $counts['bez_predmera'],
+                (int) $nabavkaIndex['verzija'],
+                (int) $counts['bez_nabavke']
+            ),
         ];
+    }
+
+    public function isPublicGap(bool $predmerLoaded, int $bezPredmera, int $nabavkaVerzija, int $bezNabavke): bool
+    {
+        return ! $predmerLoaded || $bezPredmera > 0 || $nabavkaVerzija <= 0 || $bezNabavke > 0;
     }
 
     /**
@@ -546,6 +580,8 @@ class GanttIzvodjenjeNabavkaCoverageService
                 'izvodjenje_ne' => 0,
                 'izvodjenje_qty_da' => 0.0,
                 'izvodjenje_qty_ne' => 0.0,
+                'bez_predmera' => 0,
+                'bez_nabavke' => 0,
             ],
             'izvodjenje_pct_ne' => 0.0,
             'izvodjenje_pct_ne_qty' => 0.0,
@@ -564,6 +600,38 @@ class GanttIzvodjenjeNabavkaCoverageService
                 'nema' => 0,
             ],
             'nema_tipa' => [],
+            'bez_predmera' => [],
+            'bez_nabavke' => [],
+            'predmer_ucitan' => false,
+            'public_visible' => true,
         ];
+    }
+
+    private function predmerDraftLoaded(int $projectId): bool
+    {
+        if (! Schema::hasTable('predmer_prepare_drafts')) {
+            return false;
+        }
+        $q = PredmerPrepareDraft::query()->where('project_id', $projectId);
+        if (Schema::hasColumn('predmer_prepare_drafts', 'document_type')) {
+            $q->whereIn('document_type', ['predmer', 'predracun']);
+        }
+
+        return $q->exists();
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function withPublicGap(array $result, bool $predmerLoaded, int $nabavkaVerzija, int $bezPredmera = 0, int $bezNabavke = 0): array
+    {
+        $result['predmer_ucitan'] = $predmerLoaded;
+        $result['nabavka_verzija'] = $nabavkaVerzija;
+        $result['counts']['bez_predmera'] = $bezPredmera;
+        $result['counts']['bez_nabavke'] = $bezNabavke;
+        $result['public_visible'] = $this->isPublicGap($predmerLoaded, $bezPredmera, $nabavkaVerzija, $bezNabavke);
+
+        return $result;
     }
 }

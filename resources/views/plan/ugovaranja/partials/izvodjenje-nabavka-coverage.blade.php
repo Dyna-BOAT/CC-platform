@@ -1,6 +1,8 @@
 @php
     $cov = $izvodjenjeNabavkaCoverage ?? [];
     $hasCov = (bool) ($cov['has_data'] ?? false);
+    $isAdminCov = (bool) ($coverageIsAdmin ?? false);
+    $showPublicGap = (bool) ($cov['public_visible'] ?? false);
     $covId = $coverageChartId ?? 'gantt-izvodjenje-nabavka';
     $tipLabels = [
         'radimaterijal' => 'Rad i materijal',
@@ -17,7 +19,63 @@
         $tipLabels['nema'] = 'Bez tipa ponude';
     }
 @endphp
-@if($hasCov)
+@if($showPublicGap)
+<div class="p-3 rounded border border-warning border-opacity-50 bg-warning bg-opacity-10 mb-3">
+    <div class="fw-semibold mb-1">Nedostaje veza predmer → dinamika / plan nabavke</div>
+    <div class="small text-muted mb-2">
+        Ovo vidi ceo tim jer lanac još nije povezan. Detaljna analiza ugovaranja ostaje adminu.
+    </div>
+    <div class="row g-2">
+        <div class="col-md-4">
+            <div class="p-2 rounded border bg-white h-100">
+                <div class="small text-muted">Predmer</div>
+                @if(! empty($cov['predmer_ucitan']))
+                    <div class="fw-semibold">Učitan</div>
+                @else
+                    <div class="fw-semibold text-danger">Nije učitan</div>
+                @endif
+                <div class="small text-muted">{{ (int) ($cov['counts']['bez_predmera'] ?? 0) }} stavki dinamike bez veze sa predmerom</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-2 rounded border bg-white h-100">
+                <div class="small text-muted">Dinamika izvođenja</div>
+                <div class="fw-semibold">v{{ (int) ($cov['verzija_br'] ?? 0) ?: '—' }} · {{ (int) ($cov['counts']['dinamika'] ?? 0) }} stavki</div>
+                @if(isset($project))
+                    <a class="small" href="{{ route('dinamika.manage', ['project' => $project]) }}">Otvori dinamiku</a>
+                @endif
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-2 rounded border bg-white h-100">
+                <div class="small text-muted">Plan nabavke</div>
+                @if((int) ($cov['nabavka_verzija'] ?? 0) > 0)
+                    <div class="fw-semibold">v{{ (int) $cov['nabavka_verzija'] }}</div>
+                @else
+                    <div class="fw-semibold text-danger">Nije kreiran</div>
+                @endif
+                <div class="small text-muted">{{ (int) ($cov['counts']['bez_nabavke'] ?? 0) }} stavki dinamike nije na planu nabavke</div>
+                @if(! empty($cov['nabavka_url']))
+                    <a class="small" href="{{ $cov['nabavka_url'] }}">Otvori plan nabavke</a>
+                @endif
+            </div>
+        </div>
+    </div>
+    @if(! empty($cov['bez_predmera']))
+        <details class="mt-2">
+            <summary class="small fw-semibold" style="cursor:pointer;">Stavke dinamike bez veze sa predmerom ({{ (int) ($cov['counts']['bez_predmera'] ?? 0) }})</summary>
+            @include('plan.ugovaranja.partials.izvodjenje-nabavka-rows-table', ['rows' => $cov['bez_predmera'], 'showNabavka' => true])
+        </details>
+    @endif
+    @if(! empty($cov['bez_nabavke']))
+        <details class="mt-2">
+            <summary class="small fw-semibold" style="cursor:pointer;">Stavke dinamike koje nisu na planu nabavke ({{ (int) ($cov['counts']['bez_nabavke'] ?? 0) }})</summary>
+            @include('plan.ugovaranja.partials.izvodjenje-nabavka-rows-table', ['rows' => $cov['bez_nabavke'], 'showNabavka' => true])
+        </details>
+    @endif
+</div>
+@endif
+@if($isAdminCov && $hasCov)
 <div class="p-3 rounded border border-dark border-opacity-10 mb-3 js-izvodjenje-nabavka" data-cov-id="{{ $covId }}">
     <div class="fw-semibold mb-1">
         Stavke dinamike — ugovaranje izvođenja i nabavke

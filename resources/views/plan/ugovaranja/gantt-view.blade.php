@@ -1335,9 +1335,10 @@
                                 </div>
                             </div>
                         </div>
-                        @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
-                            @include('plan.ugovaranja.partials.izvodjenje-nabavka-coverage', ['izvodjenjeNabavkaCoverage' => $izvodjenjeNabavkaCoverage ?? []])
-                        @endif
+                        @include('plan.ugovaranja.partials.izvodjenje-nabavka-coverage', [
+                            'izvodjenjeNabavkaCoverage' => $izvodjenjeNabavkaCoverage ?? [],
+                            'coverageIsAdmin' => auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']),
+                        ])
                     </div>
 
                     @if($canSeeMoney && $hasDateRange)

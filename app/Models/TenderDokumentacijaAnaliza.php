@@ -25,6 +25,7 @@ class TenderDokumentacijaAnaliza extends Model
         'created_by',
         'status',
         'selected_sources',
+        'position_comparison',
         'error_message',
         'started_at',
         'finished_at',
@@ -32,6 +33,7 @@ class TenderDokumentacijaAnaliza extends Model
 
     protected $casts = [
         'selected_sources' => 'array',
+        'position_comparison' => 'array',
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
     ];

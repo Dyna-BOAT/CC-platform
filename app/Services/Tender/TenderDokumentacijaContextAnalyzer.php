@@ -14,6 +14,7 @@ use App\Services\AI\Drive\Extractors\PdfTextExtractor;
 use App\Services\AI\Drive\Extractors\PlainTextExtractor;
 use App\Services\AI\Drive\Extractors\SpreadsheetTextExtractor;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class TenderDokumentacijaContextAnalyzer
@@ -34,6 +35,7 @@ class TenderDokumentacijaContextAnalyzer
         private readonly TenderDokumentacijaQdrantIndexer $qdrantIndexer,
         private readonly TenderRagRetriever $tenderRag,
         private readonly TenderWorkGroupMapper $workGroups,
+        private readonly TenderDokumentacijaPositionComparer $positionComparer,
     ) {}
 
     /**
@@ -46,6 +48,8 @@ class TenderDokumentacijaContextAnalyzer
         $updatedSources = [];
         /** @var array<string, array{code: string, label: string, blocks: list<string>, sources: list<string>}> $byGroup */
         $byGroup = [];
+        /** @var array<string, string> $localByPath */
+        $localByPath = [];
 
         foreach ($sources as $index => $source) {
             $path = (string) ($source['path'] ?? '');
@@ -64,6 +68,7 @@ class TenderDokumentacijaContextAnalyzer
                     throw new \RuntimeException('Prazna putanja.');
                 }
                 $local = $this->storage->downloadToTempFile($path);
+                $localByPath[$path] = $local;
                 $text = $this->extractLocal($local, $ext, $sheets);
                 $text = trim(preg_replace("/[ \t]+/u", ' ', $text) ?? $text);
                 $text = trim(preg_replace("/\n{3,}/u", "\n\n", $text) ?? $text);
@@ -121,10 +126,6 @@ class TenderDokumentacijaContextAnalyzer
                 $entry['char_count'] = 0;
                 $entry['excerpt'] = null;
                 $entry['extract_error'] = $e->getMessage();
-            } finally {
-                if (is_string($local) && is_file($local)) {
-                    @unlink($local);
-                }
             }
 
             $updatedSources[$index] = $entry;
@@ -136,6 +137,35 @@ class TenderDokumentacijaContextAnalyzer
         }
 
         $analiza->update(['selected_sources' => array_values($updatedSources)]);
+
+        try {
+            $comparison = $this->positionComparer->compare(array_values($updatedSources), $localByPath);
+            $analiza->position_comparison = $comparison;
+            if (Schema::hasColumn('tender_dokumentacija_analizas', 'position_comparison')) {
+                $analiza->save();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Tender analiza: position comparison failed', [
+                'analiza_id' => $analiza->id,
+                'error' => $e->getMessage(),
+            ]);
+            if (Schema::hasColumn('tender_dokumentacija_analizas', 'position_comparison')) {
+                $analiza->update([
+                    'position_comparison' => [
+                        'ok' => false,
+                        'message' => 'Poređenje pozicija nije uspelo: '.$e->getMessage(),
+                        'rows' => [],
+                        'counts' => [],
+                    ],
+                ]);
+            }
+        } finally {
+            foreach ($localByPath as $tmp) {
+                if (is_string($tmp) && is_file($tmp)) {
+                    @unlink($tmp);
+                }
+            }
+        }
 
         TenderDokumentacijaAnalizaFinding::query()->where('analiza_id', $analiza->id)->delete();
 
@@ -166,6 +196,24 @@ class TenderDokumentacijaContextAnalyzer
                     ->implode('; '),
                 'suggestion' => 'Proveri problematične fajlove; nastavlja se sa uspešnim.',
             ], 2);
+        }
+
+        $cmp = $analiza->position_comparison ?? [];
+        if (is_array($cmp) && ($cmp['message'] ?? '') !== '') {
+            $counts = is_array($cmp['counts'] ?? null) ? $cmp['counts'] : [];
+            $hasDiff = ((int) ($counts['unique_b'] ?? 0))
+                + ((int) ($counts['unique_a'] ?? 0))
+                + ((int) ($counts['opis_changed'] ?? 0))
+                + ((int) ($counts['cena_diff'] ?? 0))
+                + ((int) ($counts['isporuka_diff'] ?? 0)) > 0;
+            $this->storeFinding($analiza, [
+                'severity' => $hasDiff ? 'medium' : 'low',
+                'category' => 'poredjenje',
+                'work_group' => 'projekat',
+                'title' => ! empty($cmp['ok']) ? 'Poređenje pozicija' : 'Poređenje pozicija nije urađeno',
+                'reason' => (string) $cmp['message'],
+                'suggestion' => 'Otvori tab Poređenje: nove pozicije, izmenjen opis (crveno), Δ cena i Δ isporuka.',
+            ], 3);
         }
 
         $sort = 10;

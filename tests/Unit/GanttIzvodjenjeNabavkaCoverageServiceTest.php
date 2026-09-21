@@ -90,4 +90,15 @@ class GanttIzvodjenjeNabavkaCoverageServiceTest extends TestCase
         $this->assertSame('Predmer: POZ 12 · šifra 7.1 · list Keramika', $svc->predmerVezaLabel($withPoz));
         $this->assertSame('Predmer (draft #9)', $svc->predmerVezaLabel($draftOnly));
     }
+
+    public function test_public_gap_when_predmer_missing_or_unlinked(): void
+    {
+        $svc = new GanttIzvodjenjeNabavkaCoverageService;
+
+        $this->assertTrue($svc->isPublicGap(false, 0, 1, 0));
+        $this->assertTrue($svc->isPublicGap(true, 3, 1, 0));
+        $this->assertTrue($svc->isPublicGap(true, 0, 0, 0));
+        $this->assertTrue($svc->isPublicGap(true, 0, 2, 4));
+        $this->assertFalse($svc->isPublicGap(true, 0, 1, 0));
+    }
 }
