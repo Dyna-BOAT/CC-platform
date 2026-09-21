@@ -11,7 +11,12 @@
             <h5 class="mb-1">Plan komunikacije</h5>
             <p class="text-muted small mb-0">{{ $project->name ?? '' }}</p>
         </div>
-        <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-primary btn-sm">✉️ Komunikacija (mail)</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('projects.podizvodjac-kontakti', $project) }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-person-lines-fill me-1"></i> Imenik kontakata podizvođača
+            </a>
+            <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-primary btn-sm">✉️ Komunikacija (mail)</a>
+        </div>
     </div>
     <div class="card mb-4">
         <div class="card-header bg-light">

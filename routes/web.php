@@ -629,6 +629,7 @@ Route::middleware('auth')->group(function () {
         ->name('nabavke.placeni-materijali.import');
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
+    Route::get('/projects/{project}/imenik-podizvodjaca', [ProjectController::class, 'podizvodjacKontakti'])->name('projects.podizvodjac-kontakti');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
     Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])->name('projects.communication.mail.drive-list');

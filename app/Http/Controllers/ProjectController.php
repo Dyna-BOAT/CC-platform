@@ -24,6 +24,7 @@ use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectMesecnoPracenje;
 use App\Models\Tender;
 use App\Services\Project\MesecnoPracenjeTeamSummaryBuilder;
+use App\Services\Project\PodizvodjacKontaktDirectoryService;
 use App\Support\FolderConfigAccessResolver;
 use App\Support\ProjectFolderCache;
 use App\Support\CommunicationMatrixAccess;
@@ -236,6 +237,16 @@ class ProjectController extends Controller
             ->get();
 
         return view('projects.communication.plan', compact('project', 'positions', 'roles', 'communicationPlan'));
+    }
+
+    public function podizvodjacKontakti(Project $project, PodizvodjacKontaktDirectoryService $directory)
+    {
+        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.');
+
+        return view('projects.communication.podizvodjac-kontakti', [
+            'project' => $project,
+            'partners' => $directory->forProject($project),
+        ]);
     }
 
     public function finansije()

@@ -201,6 +201,13 @@ class RoleAwareMenuService
         }
         if (CommunicationMatrixAccess::canManage($user) || CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {
             $items[] = $this->link('communication_matrix', 'nav.communication_matrix', 'bi-people', route('projects.communication-plan', $project), 'projects.communication-plan');
+            $items[] = $this->link(
+                'subcontractor_contacts',
+                'nav.subcontractor_contacts',
+                'bi-person-lines-fill',
+                route('projects.podizvodjac-kontakti', $project),
+                'projects.podizvodjac-kontakti'
+            );
         }
         if ($this->canSeeProjectProcurementPlan($user)) {
             $items[] = $this->link('procurement_plan', 'nav.procurement_plan', 'bi-cart-check', route('plan-nabavka.project.show', $project), 'plan-nabavka.project.*');
