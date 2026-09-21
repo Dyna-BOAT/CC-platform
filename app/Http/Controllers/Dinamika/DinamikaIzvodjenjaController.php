@@ -505,6 +505,7 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => 'nullable|date',
             'status_aktivnosti' => 'nullable|string|max:255',
             'label' => 'nullable|string|in:kriticna,stop|max:20',
+            'akcizacioni_trosak' => 'nullable|boolean',
             'planirana_vrednost_radova' => 'nullable|numeric',
             'jedinica_mere' => 'nullable|string|max:50',
             'kolicina' => 'nullable|numeric',
@@ -633,6 +634,9 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => $effectiveRealniKraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'label' => $request->label,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')
+                ? ['akcizacioni_trosak' => $request->boolean('akcizacioni_trosak')]
+                : []),
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
@@ -1099,6 +1103,7 @@ class DinamikaIzvodjenjaController extends Controller
                 Schema::hasColumn('dinamika_izvodjenjas', 'prethodnici') ? ['prethodnici' => $stavka->prethodnici] : [],
                 Schema::hasColumn('dinamika_izvodjenjas', 'naslednici') ? ['naslednici' => $stavka->naslednici] : [],
                 Schema::hasColumn('dinamika_izvodjenjas', 'msp_id') ? ['msp_id' => $stavka->msp_id] : [],
+                Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak') ? ['akcizacioni_trosak' => (bool) $stavka->akcizacioni_trosak] : [],
             ));
         }
         // Bulk insert for speed (avoid 1 insert per row)

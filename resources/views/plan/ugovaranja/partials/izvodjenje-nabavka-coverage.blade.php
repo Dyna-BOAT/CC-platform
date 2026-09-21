@@ -86,6 +86,7 @@
         · {{ (int) ($cov['counts']['dinamika'] ?? 0) }} stavki.
         Prikaz je po stavkama dinamike; veza sa predmerom (ako postoji) stoji u opisu.
         Prvo: šta <strong>nije ugovoreno za izvođenje</strong> (nema ugovor za rad / rad+materijal).
+        Pozicije koje su akcizacioni trošak firme možeš označiti na listi — ne ulaze u neugovoreno.
         Zatim: isti redovi po tipu ugovorene ponude i veza na plan nabavke.
     </div>
 
@@ -102,6 +103,13 @@
                 <div class="small text-muted">Ugovoreno za izvođenje</div>
                 <div class="fw-bold text-success">{{ (int) ($cov['counts']['izvodjenje_da'] ?? 0) }} stavki</div>
                 <div class="small text-muted">{{ number_format((float) ($cov['counts']['izvodjenje_qty_da'] ?? 0), 2, ',', '.') }} količine</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 rounded border h-100">
+                <div class="small text-muted">Akcizacioni troškovi firme</div>
+                <div class="fw-bold">{{ (int) ($cov['counts']['akcizacioni'] ?? 0) }} stavki</div>
+                <div class="small text-muted">{{ number_format((float) ($cov['counts']['akcizacioni_qty'] ?? 0), 2, ',', '.') }} količine</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
@@ -126,10 +134,37 @@
         <canvas id="{{ $covId }}-chart"></canvas>
     </div>
 
+    @if(request()->has('coverage_lista') && session('success'))
+        <div class="alert alert-success py-2 small">{{ session('success') }}</div>
+    @endif
+    @if(request()->has('coverage_lista') && session('error'))
+        <div class="alert alert-danger py-2 small">{{ session('error') }}</div>
+    @endif
+
     @if(! empty($cov['nije_izvodjenje']))
-        <details class="mt-2">
+        <details class="mt-2" id="coverage-nije-izvodjenje" {{ request('coverage_lista') === 'nije' ? 'open' : '' }}>
             <summary class="small fw-semibold" style="cursor:pointer;">Lista pozicija bez ugovora za izvođenje ({{ (int) ($cov['counts']['izvodjenje_ne'] ?? 0) }})</summary>
-            @include('plan.ugovaranja.partials.izvodjenje-nabavka-rows-table', ['rows' => $cov['nije_izvodjenje'], 'showNabavka' => true])
+            <p class="small text-muted mb-1 mt-2">Označi pozicije koje su akcizacioni trošak firme — ne trebaju ugovor sa podizvođačem za izvođenje.</p>
+            @include('plan.ugovaranja.partials.izvodjenje-nabavka-rows-table', [
+                'rows' => $cov['nije_izvodjenje'],
+                'showNabavka' => true,
+                'showAkcizaAction' => true,
+                'akcizaOn' => false,
+                'akcizaProject' => $project ?? null,
+            ])
+        </details>
+    @endif
+
+    @if(! empty($cov['akcizacioni']))
+        <details class="mt-2" id="coverage-akciza" {{ request('coverage_lista') === 'akciza' ? 'open' : '' }}>
+            <summary class="small fw-semibold" style="cursor:pointer;">Akcizacioni troškovi firme ({{ (int) ($cov['counts']['akcizacioni'] ?? 0) }})</summary>
+            @include('plan.ugovaranja.partials.izvodjenje-nabavka-rows-table', [
+                'rows' => $cov['akcizacioni'],
+                'showNabavka' => true,
+                'showAkcizaAction' => true,
+                'akcizaOn' => true,
+                'akcizaProject' => $project ?? null,
+            ])
         </details>
     @endif
 

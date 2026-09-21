@@ -763,6 +763,20 @@
                                             <option value="stop" @selected($currentLabel === 'stop')>STOP</option>
                                         </select>
                                     </div>
+                                    @if(\Illuminate\Support\Facades\Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak'))
+                                    <div class="col-12 col-md-6">
+                                        <input type="hidden" name="akcizacioni_trosak" value="0">
+                                        <div class="form-check mt-md-4">
+                                            <input class="form-check-input" type="checkbox" value="1"
+                                                   id="{{ $stavka_id }}akcizacioni_trosak" name="akcizacioni_trosak"
+                                                   @checked((bool) ($stavka->akcizacioni_trosak ?? false))>
+                                            <label class="form-check-label" for="{{ $stavka_id }}akcizacioni_trosak">
+                                                Akcizacioni trošak firme
+                                            </label>
+                                        </div>
+                                        <div class="form-text">Ne ulazi u listu pozicija bez ugovora za izvođenje na Ganttu.</div>
+                                    </div>
+                                    @endif
 
                                     @include('dinamika.panel.partials.kategorije-fields', [
                                         'stavka_id' => $stavka_id,

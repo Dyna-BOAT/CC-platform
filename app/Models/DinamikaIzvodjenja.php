@@ -53,6 +53,7 @@ class DinamikaIzvodjenja extends Model
         'status_aktivnosti',
         'tip_angazovanja',
         'label',
+        'akcizacioni_trosak',
         'planirana_vrednost_radova', //cena izlazne ponude
         'planirana_vrednost_rucno',
         'vrednost_radova_izlazna_ponuda',
@@ -80,6 +81,7 @@ class DinamikaIzvodjenja extends Model
         'updated_by' => 'integer',
         'odobrena_lista_ponuda_id' => 'integer',
         'dopunska_ponuda' => 'boolean',
+        'akcizacioni_trosak' => 'boolean',
         'copied_from_id' => 'integer',
         'msp_id' => 'integer',
         'is_changed' => 'boolean',

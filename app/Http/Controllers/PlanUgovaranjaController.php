@@ -2517,6 +2517,36 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Označi / skini labelu „akcizacioni trošak firme” na stavci dinamike (Gantt lista bez ugovora).
+     */
+    public function toggleAkcizacioniTrosak(Request $request, Project $project, DinamikaIzvodjenja $dinamika)
+    {
+        abort_unless(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless((int) $dinamika->project_id === (int) $project->id, 404);
+
+        if (! Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')) {
+            return redirect()
+                ->route('plan-ugovaranja.gantt-view', $project)
+                ->with('error', 'Migracija za akcizacione troškove nije pokrenuta.');
+        }
+
+        $on = $request->boolean('akcizacioni_trosak');
+        $before = app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->captureAttributes($dinamika);
+        $dinamika->akcizacioni_trosak = $on;
+        $dinamika->save();
+        app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->logUpdated($dinamika, $before, auth()->id());
+
+        return redirect()
+            ->route('plan-ugovaranja.gantt-view', [
+                'project' => $project,
+                'coverage_lista' => $on ? 'akciza' : 'nije',
+            ])
+            ->with('success', $on
+                ? 'Pozicija je označena kao akcizacioni trošak firme.'
+                : 'Labela akcizacioni trošak firme je uklonjena.');
+    }
+
+    /**
      * Store a manual građevinska knjiga quantity row linked to a subcontractor contract.
      */
     public function storeGkKolicina(Request $request, Project $project)

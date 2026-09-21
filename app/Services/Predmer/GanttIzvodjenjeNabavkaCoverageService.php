@@ -64,6 +64,7 @@ class GanttIzvodjenjeNabavkaCoverageService
         }
 
         $nijeIzvodjenje = [];
+        $akcizacioni = [];
         $byGrupa = [];
         $byTip = [
             self::TIP_RIM => [],
@@ -83,6 +84,8 @@ class GanttIzvodjenjeNabavkaCoverageService
             'izvodjenje_ne' => 0,
             'izvodjenje_qty_da' => 0.0,
             'izvodjenje_qty_ne' => 0.0,
+            'akcizacioni' => 0,
+            'akcizacioni_qty' => 0.0,
             'bez_predmera' => 0,
             'bez_nabavke' => 0,
         ];
@@ -98,8 +101,9 @@ class GanttIzvodjenjeNabavkaCoverageService
             $tips = $this->contractedTips($din, $context);
             $tipPonude = $this->primaryTip($tips, $din, $context);
             $izvodjenje = $this->izvodjenjeUgovoreno($tips);
+            $akciza = $this->isAkcizacioniTrosak($din);
             $nabavka = $this->matchNabavka($din, $nabavkaIndex);
-            $row = $this->rowPayload($din, $qty, $tipPonude, $izvodjenje, $tips, $nabavka, $nabavkaUrlBase, $context);
+            $row = $this->rowPayload($din, $qty, $tipPonude, $izvodjenje, $tips, $nabavka, $nabavkaUrlBase, $context, $akciza);
 
             if (empty($row['predmer_veza'])) {
                 $counts['bez_predmera']++;
@@ -114,7 +118,13 @@ class GanttIzvodjenjeNabavkaCoverageService
                 }
             }
 
-            if ($izvodjenje) {
+            if ($akciza) {
+                $counts['akcizacioni']++;
+                $counts['akcizacioni_qty'] += $qty;
+                if (count($akcizacioni) < 120) {
+                    $akcizacioni[] = $row;
+                }
+            } elseif ($izvodjenje) {
                 $counts['izvodjenje_da']++;
                 $counts['izvodjenje_qty_da'] += $qty;
             } else {
@@ -160,6 +170,7 @@ class GanttIzvodjenjeNabavkaCoverageService
                 'count' => array_map(static fn ($b) => (int) $b['count'], array_values($byGrupa)),
             ],
             'nije_izvodjenje' => $nijeIzvodjenje,
+            'akcizacioni' => $akcizacioni,
             'po_tipu' => [
                 self::TIP_RIM => $byTip[self::TIP_RIM],
                 self::TIP_RAD => $byTip[self::TIP_RAD],
@@ -286,6 +297,19 @@ class GanttIzvodjenjeNabavkaCoverageService
     public function izvodjenjeUgovoreno(array $tips): bool
     {
         return in_array(self::TIP_RIM, $tips, true) || in_array(self::TIP_RAD, $tips, true);
+    }
+
+    public function isAkcizacioniTrosak(DinamikaIzvodjenja $din): bool
+    {
+        return (bool) ($din->akcizacioni_trosak ?? false);
+    }
+
+    /**
+     * Pozicija ulazi u listu „bez ugovora za izvođenje” samo ako nije ugovorena i nije akcizacioni trošak firme.
+     */
+    public function countsAsMissingIzvodjenjeContract(bool $izvodjenjeUgovoreno, bool $akcizacioniTrosak): bool
+    {
+        return ! $izvodjenjeUgovoreno && ! $akcizacioniTrosak;
     }
 
     public function normalizeTip(?string $tip): ?string
@@ -497,7 +521,8 @@ class GanttIzvodjenjeNabavkaCoverageService
         array $tips,
         ?PlanNabavka $nabavka,
         string $nabavkaUrlBase,
-        array $context
+        array $context,
+        bool $akciza = false
     ): array {
         $g = $din->grupaRadova;
         $grupa = $g
@@ -547,6 +572,7 @@ class GanttIzvodjenjeNabavkaCoverageService
             'nabavka_partner' => $nabavka?->partner?->naziv,
             'nabavka_ugovoreno' => $nabavkaUgovoreno,
             'na_planu_nabavke' => (bool) $nabavka,
+            'akcizacioni_trosak' => $akciza,
         ];
     }
 
@@ -580,6 +606,8 @@ class GanttIzvodjenjeNabavkaCoverageService
                 'izvodjenje_ne' => 0,
                 'izvodjenje_qty_da' => 0.0,
                 'izvodjenje_qty_ne' => 0.0,
+                'akcizacioni' => 0,
+                'akcizacioni_qty' => 0.0,
                 'bez_predmera' => 0,
                 'bez_nabavke' => 0,
             ],
@@ -587,6 +615,7 @@ class GanttIzvodjenjeNabavkaCoverageService
             'izvodjenje_pct_ne_qty' => 0.0,
             'izvodjenje_chart' => ['labels' => [], 'qty' => [], 'count' => []],
             'nije_izvodjenje' => [],
+            'akcizacioni' => [],
             'po_tipu' => [
                 self::TIP_RIM => [],
                 self::TIP_RAD => [],

@@ -34,6 +34,7 @@ class DinamikaStavkaChangeLogger
         'realni_kraj',
         'status_aktivnosti',
         'label',
+        'akcizacioni_trosak',
         'planirana_vrednost_radova',
         'kolicina',
         'jedinica_mere',
@@ -67,6 +68,7 @@ class DinamikaStavkaChangeLogger
         'realni_kraj' => 'Realni kraj',
         'status_aktivnosti' => 'Status aktivnosti',
         'label' => 'Label (kritična / STOP)',
+        'akcizacioni_trosak' => 'Akcizacioni trošak firme',
         'planirana_vrednost_radova' => 'Planirana vrednost',
         'kolicina' => 'Količina',
         'jedinica_mere' => 'Jedinica mere',
@@ -605,7 +607,7 @@ class DinamikaStavkaChangeLogger
             }
         }
 
-        if ($attr === 'dopunska_ponuda') {
+        if ($attr === 'dopunska_ponuda' || $attr === 'akcizacioni_trosak') {
             return (bool) $value;
         }
 
