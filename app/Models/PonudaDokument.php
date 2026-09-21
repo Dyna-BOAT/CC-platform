@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -37,6 +38,45 @@ class PonudaDokument extends Model
         'uracunato_u_izlaznu_ponudu' => 'boolean',
         'odobreno_at' => 'datetime',
     ];
+
+    public const STATUS_NEODOBRENE = 'neodobrene';
+    public const STATUS_ODOBRENE = 'odobrene';
+    public const STATUS_REVIDOVANJE = 'revidovanje';
+    public const STATUS_ODUSTALI = 'odustali';
+
+    /**
+     * @return array<string, string>
+     */
+    public static function saglasnostStatusOptions(): array
+    {
+        return [
+            self::STATUS_NEODOBRENE => 'Neodobrene',
+            self::STATUS_ODOBRENE => 'Odobrene',
+            self::STATUS_REVIDOVANJE => 'Revidovanje',
+            self::STATUS_ODUSTALI => 'Odustali',
+        ];
+    }
+
+    /**
+     * @param  Builder<PonudaDokument>  $query
+     * @return Builder<PonudaDokument>
+     */
+    public function scopeWhereSaglasnostStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            self::STATUS_ODOBRENE => $query->where('approved', true),
+            self::STATUS_NEODOBRENE => $query->where(function (Builder $q) {
+                $q->where('approved', false)->orWhereNull('approved');
+            }),
+            self::STATUS_REVIDOVANJE => $query->whereHas('ponuda', function (Builder $q) {
+                $q->where('revidovanje', true);
+            }),
+            self::STATUS_ODUSTALI => $query->whereHas('ponuda', function (Builder $q) {
+                $q->where('odustali', true);
+            }),
+            default => $query,
+        };
+    }
 
     // Veza ka ponudi podugovaranja
     public function ponuda()

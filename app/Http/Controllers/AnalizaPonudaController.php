@@ -65,6 +65,11 @@ class AnalizaPonudaController extends Controller
             $query->whereHas('ponuda', fn ($ponuda) => $ponuda->whereTipAngazovanja($filterType));
         }
 
+        $filterStatus = (string) $request->input('filter_status', '');
+        if (array_key_exists($filterStatus, PonudaDokument::saglasnostStatusOptions())) {
+            $query->whereSaglasnostStatus($filterStatus);
+        }
+
         if ($request->integer('anotiraj_dokument') > 0) {
             $query->orderByRaw('id = ? DESC', [$request->integer('anotiraj_dokument')]);
         }

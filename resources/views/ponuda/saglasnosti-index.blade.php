@@ -112,6 +112,15 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-lg-3 col-md-6">
+                    <label for="saglasnost_filter_status" class="form-label">Status</label>
+                    <select id="saglasnost_filter_status" name="filter_status" class="form-select">
+                        <option value="">Svi statusi</option>
+                        @foreach(\App\Models\PonudaDokument::saglasnostStatusOptions() as $value => $label)
+                            <option value="{{ $value }}" @selected(request('filter_status') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="col-lg-3 col-md-6 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search me-1"></i> Filtriraj</button>
                     <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1"></i> Poništi</a>

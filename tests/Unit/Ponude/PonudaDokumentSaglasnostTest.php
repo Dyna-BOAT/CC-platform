@@ -28,4 +28,14 @@ class PonudaDokumentSaglasnostTest extends TestCase
         $this->assertFalse($doc->hasSaglasnost());
         $this->assertNull($doc->saglasnostOpenUrl());
     }
+
+    public function test_saglasnost_status_filter_options(): void
+    {
+        $this->assertSame([
+            'neodobrene' => 'Neodobrene',
+            'odobrene' => 'Odobrene',
+            'revidovanje' => 'Revidovanje',
+            'odustali' => 'Odustali',
+        ], PonudaDokument::saglasnostStatusOptions());
+    }
 }
