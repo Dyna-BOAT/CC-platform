@@ -182,6 +182,22 @@ class RoleAwareMenuService
             $items[] = $this->link('contracting_plan', 'nav.contracting_plan', 'bi-calendar2-week', route('plan-ugovaranja-projekta', $project), 'plan-ugovaranja-projekta');
             $items[] = $this->link('execution_schedule', 'nav.execution_schedule', 'bi-calendar-check', route('dinamika.manage', $project), 'dinamika.*');
             $items[] = $this->link('offer_reports', 'nav.offer_reports', 'bi-file-bar-graph', route('projects.ponude-izvestaj', $project), 'projects.ponude-izvestaj');
+            if ($project->tender_id) {
+                $items[] = $this->link(
+                    'rfq_offer_list',
+                    'nav.rfq_offer_list',
+                    'bi-list-check',
+                    route('lista-upita-ponuda', $project->tender_id),
+                    'lista-upita-ponuda'
+                );
+            }
+            $items[] = $this->link(
+                'offer_approvals_project',
+                'dashboard.offer_approvals',
+                'bi-file-earmark-check',
+                route('saglasnosti.ponude.index', ['project_id' => $project->id]),
+                'saglasnosti.ponude.*'
+            );
         }
         if (CommunicationMatrixAccess::canManage($user) || CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {
             $items[] = $this->link('communication_matrix', 'nav.communication_matrix', 'bi-people', route('projects.communication-plan', $project), 'projects.communication-plan');
