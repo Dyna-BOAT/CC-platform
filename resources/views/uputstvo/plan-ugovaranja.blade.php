@@ -411,7 +411,8 @@
 
                     <div class="alert alert-info mt-3 mb-0">
                         <i class="bi bi-lightbulb"></i> <strong>Preporuka:</strong> Redovno ažurirajte realne datume kako bi Gantt dijagram bio što precizniji.
-                        Praćenje količina iz odobrene ponude kooperanta (uvoz Excela, unos po mesecu):
+                        Praćenje količina iz odobrene ponude kooperanta (uvoz Excela, unos po mesecu,
+                        zatvaranje pozicija, višak na Ganttu):
                         <a href="{{ route('uputstvo.pracenje-kolicina-gantt') }}">Uputstvo — Gantt količine</a>.
                     </div>
                 </div>

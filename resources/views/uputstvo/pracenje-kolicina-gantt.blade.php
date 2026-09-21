@@ -16,7 +16,9 @@
                 <div class="card-body">
                     <p class="lead mb-3">
                         Sa <strong>Gantt prikaza</strong> se prate količine iz <strong>Excel odobrene ponude kooperanta</strong>:
-                        ugovoreno (predmer), realizovano po mesecu i preostalo.
+                        ugovoreno (predmer), realizovano po mesecu, preostalo, zatvaranje pozicije i višak.
+                        Zelena linija na Ganttu pokazuje <strong>broj zatvorenih pozicija predmera kroz ukupan broj</strong>
+                        (npr. <code>3 / 12 poz.</code>), ne zbir količina.
                         To je <strong>građevinska knjiga količina</strong> — nije situacija i nije PSIT isplata.
                     </p>
 
@@ -61,7 +63,7 @@
                                             <tbody>
                                                 <tr>
                                                     <td>Koordinator*, rukovodilac radova AG, menadžer gradilišne dokumentacije, finansijske uloge (admin, direktor…)</td>
-                                                    <td>Uvoz predmera, unos realizacije po mesecu, brisanje stavke</td>
+                                                    <td>Uvoz predmera, unos realizacije po mesecu, zatvaranje pozicije, brisanje stavke</td>
                                                 </tr>
                                                 <tr>
                                                     <td>Ostali koji vide Gantt, ali nemaju pravo unosa</td>
@@ -117,7 +119,7 @@
                                         'folder' => 'pracenje-kolicina',
                                         'filename' => 'kolicine-kooperanta-01.png',
                                         'alt' => 'Predmer iz odobrene ponude: uvezen Excel, ugovorene količine, Realizovano još 0',
-                                        'caption' => 'Posle uvoza: šifra, opis, JM, Ugovoreno. Realizovano je 0 dok ne unesete mesece. Dugme Unesi otvara unos po mesecu.',
+                                        'caption' => 'Posle uvoza: šifra, opis, JM, Ugovoreno. Realizovano je 0 dok ne unesete mesece. Dugme Unesi otvara unos po mesecu. Zatvaranje pozicije je na tom unosu, ne na listi.',
                                     ])
                                 </div>
                             </div>
@@ -127,7 +129,7 @@
                             <h2 class="accordion-header" id="gk-h-unos">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#gk-c-unos" aria-expanded="false" aria-controls="gk-c-unos">
-                                    3) Unos realizovanih količina po mesecu
+                                    3) Unos realizovanih količina i zatvaranje pozicije
                                 </button>
                             </h2>
                             <div id="gk-c-unos" class="accordion-collapse collapse"
@@ -140,18 +142,28 @@
                                         <li>Čuva se čim izađete iz polja ili pritisnete Enter
                                             (polje nakratko postane zeleno).</li>
                                         <li>Ako meseca nema na listi: <code>Dodaj mesec</code> (polje tipa mesec), pa unos.</li>
+                                        <li>Kad je posao na toj stavci predmera završen, ispod tabele meseci
+                                            kliknite <strong>jedno</strong> dugme <code>Zatvori poziciju</code>
+                                            (zatvara se cela pozicija, ne mesec).</li>
                                     </ol>
-                                    <div class="alert alert-info py-2 small mb-0">
+                                    <div class="alert alert-info py-2 small mb-2">
                                         Zbir meseci = <strong>Realizovano</strong>.
                                         <strong>Preostalo</strong> = ugovoreno − realizovano.
                                         Prazno polje briše unos za taj mesec.
                                         Ovo <strong>nije</strong> vezano za situacije ni PSIT.
                                     </div>
+                                    <div class="alert alert-light border py-2 small mb-0">
+                                        <strong>Zatvori poziciju</strong> postoji samo na ovom unosu, jednom ispod meseci —
+                                        nije pored svakog polja i nije na listi predmera.
+                                        Ako je pozicija već zatvorena, isto dugme postaje <code>Otvori poziciju</code>
+                                        (polja meseci su tada zaključana dok je ne otvorite ponovo).
+                                        Zelena linija na Ganttu broji zatvorene pozicije, ne zbir količina.
+                                    </div>
                                     @include('uputstvo.partials.slika-instrukcija', [
                                         'folder' => 'pracenje-kolicina',
                                         'filename' => 'unos-kolicina.png',
                                         'alt' => 'Unos realizovanih količina po mesecu za poziciju predmera',
-                                        'caption' => 'Primer: jun 300 + jul 350 + avgust 250 = 900 (ugovoreno). Septembar prazan. Čuva se odmah.',
+                                        'caption' => 'Unos po mesecu. Ispod tabele je jedno dugme Zatvori poziciju. Primer: jun 300 + jul 350 + avgust 250 = 900 (ugovoreno). Čuva se odmah.',
                                     ])
                                 </div>
                             </div>
@@ -161,7 +173,7 @@
                             <h2 class="accordion-header" id="gk-h-preostalo">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#gk-c-preostalo" aria-expanded="false" aria-controls="gk-c-preostalo">
-                                    4) Pregled ugovoreno / realizovano / preostalo
+                                    4) Pregled ugovoreno / realizovano / preostalo i višak
                                 </button>
                             </h2>
                             <div id="gk-c-preostalo" class="accordion-collapse collapse"
@@ -171,16 +183,64 @@
                                         Posle unosa, tabela predmera odmah pokazuje zbir.
                                         Kad je realizovano jednako ugovorenom, <strong>Preostalo</strong> je 0.
                                     </p>
+                                    <ul>
+                                        <li>Ako realizovano <strong>prelazi</strong> odobrenu količinu, pozicija se označava
+                                            bedžom <span class="badge bg-warning text-dark">Višak</span>
+                                            (red je narandžast).</li>
+                                        <li>Ako je višak <strong>veći od 20%</strong> odobrene količine, bedž je
+                                            <span class="badge bg-danger">Višak &gt;20%</span>
+                                            (red je crven).</li>
+                                        <li>Zatvorena pozicija ima bedž <span class="badge bg-secondary">Zatvorena</span>.</li>
+                                    </ul>
                                     <p class="mb-0">
-                                        Na Gantt traci (zelena linija iznad roka) puna širina je količina iz
-                                        odobrene/ugovorene ponude, a tamnije zeleno je realizacija uneta ovde.
+                                        Zelena linija na Ganttu (iznad roka stavke) posle uvoza iz odobrene ponude
+                                        piše <strong>zatvorene / ukupno pozicija</strong>
+                                        (npr. <code>3 / 12 poz.</code>). Popunjenost trake je isti odnos.
+                                        To <strong>nije</strong> zbir ugovorenih i realizovanih količina.
+                                        Dok uvoz iz ponude još nije urađen, linija može privremeno da pokaže količine
+                                        iz dinamike ili plana.
                                     </p>
                                     @include('uputstvo.partials.slika-instrukcija', [
                                         'folder' => 'pracenje-kolicina',
                                         'filename' => 'prikaz-preostalh-kolicina.png',
                                         'alt' => 'Tabela predmera: ugovoreno, realizovano i preostalo posle unosa',
-                                        'caption' => 'Pozicija 1.3.1: ugovoreno 900, realizovano 900, preostalo 0. Ostale stavke još čekaju unos.',
+                                        'caption' => 'U tabeli: ugovoreno, realizovano, preostalo. Višak se vidi na poziciji. Na Gantt liniji broj zatvorenih pozicija kroz ukupno, npr. 3 / 12 poz.',
                                     ])
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="gk-h-visak">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#gk-c-visak" aria-expanded="false" aria-controls="gk-c-visak">
+                                    5) Višak veći od 20% — napomene za izmene na Ganttu
+                                </button>
+                            </h2>
+                            <div id="gk-c-visak" class="accordion-collapse collapse"
+                                 aria-labelledby="gk-h-visak" data-bs-parent="#gkKolicineAccordion">
+                                <div class="accordion-body">
+                                    <p>
+                                        Višak se računa u odnosu na <strong>prethodno odobrenu količinu</strong> te pozicije
+                                        (ugovoreno iz odobrene ponude), ne u odnosu na zbir svih stavki.
+                                    </p>
+                                    <ul>
+                                        <li>Realizovano malo iznad odobrenog → samo oznaka <strong>Višak</strong> na poziciji
+                                            (narandžasta linija / bedž).</li>
+                                        <li>Višak <strong>&gt; 20%</strong> odobrene količine:
+                                            <ul>
+                                                <li>jednom se upisuje u napomenu te pozicije predmera;</li>
+                                                <li>na Gantt redu se pojavljuje bedž <span class="badge bg-danger">Višak &gt;20%</span>;</li>
+                                                <li>isti tekst stoji u prozoru odstupanja, u bloku
+                                                    <strong>Napomene za izmene — višak količine</strong>
+                                                    (klik na bedž ili na postojeće odstupanje na početku).</li>
+                                            </ul>
+                                        </li>
+                                    </ul>
+                                    <p class="small text-muted mb-0">
+                                        Primer: odobreno 10, realizovano 13 → višak 30% → ide u napomene za izmene.
+                                        Odobreno 10, realizovano 11 → višak 10% → samo oznaka Višak, bez te napomene.
+                                    </p>
                                 </div>
                             </div>
                         </div>
@@ -189,7 +249,7 @@
                             <h2 class="accordion-header" id="gk-h-greske">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
                                         data-bs-target="#gk-c-greske" aria-expanded="false" aria-controls="gk-c-greske">
-                                    5) Najčešće poruke
+                                    6) Najčešće poruke
                                 </button>
                             </h2>
                             <div id="gk-c-greske" class="accordion-collapse collapse"
@@ -223,6 +283,10 @@
                                                 <tr>
                                                     <td>Za unos količina potreban je ugovor podizvođača</td>
                                                     <td>Na stavci plana mora postojati ugovor — modal se otvara preko ugovora, ne samo preko imena na planu.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Pokreni migracije za zatvaranje pozicije</td>
+                                                    <td>Administrator treba da pokrene <code>php artisan migrate</code> (kolona zatvorena na predmeru).</td>
                                                 </tr>
                                             </tbody>
                                         </table>
