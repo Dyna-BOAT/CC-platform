@@ -29,7 +29,8 @@
             @if($flatItem && ! isset($flatItem['modal']) && ($flatItem['method'] ?? 'get') !== 'post')
                 <a href="{{ $flatItem['url'] }}"
                    class="ui-menu-top-link {{ $sectionActive ? 'active' : '' }}">
-                    <i class="bi {{ $section['icon'] }}"></i><span>{{ __($section['label']) }}</span>
+                    <span class="ui-menu-top-icon"><i class="bi {{ $section['icon'] }}"></i></span>
+                    <span>{{ __($section['label']) }}</span>
                 </a>
             @else
             <details class="ui-menu-section" @if($sectionActive || $loop->first || $section['key'] === 'project_context') open @endif>
@@ -80,6 +81,8 @@
     .ui-menu-section summary:hover{background:#ffffff12}
     .ui-menu-top-link{display:flex;gap:10px;align-items:center;padding:10px;border-radius:6px;color:#fff;text-decoration:none;font-weight:600}
     .ui-menu-top-link:hover,.ui-menu-top-link.active{background:#ffd400;color:#17202a}
+    .ui-menu-top-icon{width:28px;height:28px;display:grid;place-items:center;flex-shrink:0;border-radius:6px;background:#ffd400;color:#13243a;font-size:1.05rem}
+    .ui-menu-top-link:hover .ui-menu-top-icon,.ui-menu-top-link.active .ui-menu-top-icon{background:#13243a;color:#ffd400}
     .ui-menu-items{padding:2px 0 8px 12px}
     .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
     .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
@@ -108,7 +111,7 @@
         .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:54px;height:54px;object-fit:contain}
         .ui-sidebar.is-collapsed .ui-project-context,
         .ui-sidebar.is-collapsed summary span,
-        .ui-sidebar.is-collapsed .ui-menu-top-link span,
+        .ui-sidebar.is-collapsed .ui-menu-top-link > span:not(.ui-menu-top-icon),
         .ui-sidebar.is-collapsed .ui-menu-items span,
         .ui-sidebar.is-collapsed .ui-sidebar-account span{display:none}
         .ui-sidebar.is-collapsed .ui-sidebar-nav{padding:10px 8px}

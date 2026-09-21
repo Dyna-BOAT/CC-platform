@@ -24,7 +24,7 @@ class RoleAwareMenuService
             ]),
             $this->section('projects', 'menu.group.projects', 'bi-buildings', $this->projectAndTenderItems($user)),
             $this->section('offers', 'menu.group.offers', 'bi-file-earmark-text', $this->offerItems($user)),
-            $this->section('work_categories', 'menu.group.work_categories', 'bi-folder-gear', $this->workCategoryItems($user), true),
+            $this->section('work_categories', 'menu.group.work_categories', 'bi-diagram-3', $this->workCategoryItems($user), true),
             $this->section('procurement', 'menu.group.procurement', 'bi-cart3', $this->procurementItems($user)),
             $this->section('meetings', 'menu.group.meetings', 'bi-mic', $this->meetingItems($user)),
             $this->section('partners', 'menu.group.partners', 'bi-people', $this->partnerItems($user)),
@@ -96,7 +96,7 @@ class RoleAwareMenuService
         }
 
         return [
-            $this->link('work_categories', 'dashboard.work_categories', 'bi-folder-gear', route('kategorije.index'), 'kategorije.*'),
+            $this->link('work_categories', 'dashboard.work_categories', 'bi-diagram-3', route('kategorije.index'), 'kategorije.*'),
         ];
     }
 
