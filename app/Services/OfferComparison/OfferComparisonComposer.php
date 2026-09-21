@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Services\OfferComparison;
+
+use App\Models\OfferComparison;
+use App\Models\OfferComparisonLine;
+use App\Models\OfferComparisonLineValue;
+use Illuminate\Support\Collection;
+
+/**
+ * Sastavlja našu cenu po poziciji: količine iz predmera investitora, jc iz izabranog bid-a.
+ */
+class OfferComparisonComposer
+{
+    /**
+     * @return array{
+     *   lines: list<array<string, mixed>>,
+     *   total: float,
+     *   selected_count: int,
+     *   line_count: int,
+     *   included_count: int
+     * }
+     */
+    public function compose(OfferComparison $comparison): array
+    {
+        $bids = $comparison->bids;
+        $lines = [];
+        $total = 0.0;
+        $selectedCount = 0;
+        $includedCount = 0;
+
+        foreach ($comparison->lines as $line) {
+            $composed = $this->composeLine($line, $bids);
+            if ($line->selected_bid_id) {
+                $selectedCount++;
+            }
+            if ($composed['included']) {
+                $includedCount++;
+                if ($composed['ukupno'] !== null) {
+                    $total += (float) $composed['ukupno'];
+                }
+            }
+            $lines[] = $composed;
+        }
+
+        return [
+            'lines' => $lines,
+            'total' => round($total, 4),
+            'selected_count' => $selectedCount,
+            'line_count' => $comparison->lines->count(),
+            'included_count' => $includedCount,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
+     * @return array<string, mixed>
+     */
+    public function composeLine(OfferComparisonLine $line, Collection $bids): array
+    {
+        $selectedBidId = $line->selected_bid_id ? (int) $line->selected_bid_id : null;
+        $source = 'Predmer investitora';
+        $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
+        $kolicina = $line->in_predmer && $line->predmer_kolicina !== null
+            ? (float) $line->predmer_kolicina
+            : null;
+        $ukupno = $line->predmer_ukupno !== null ? (float) $line->predmer_ukupno : null;
+        $isporuka = $this->trimOrNull($line->predmer_isporuka ?? null);
+        $opis = $line->opis;
+        $jm = $line->jm;
+
+        if ($selectedBidId) {
+            $v = $line->valueForBid($selectedBidId);
+            if ($v && ! $this->isMissing($v)) {
+                $bid = $bids->firstWhere('id', $selectedBidId);
+                $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
+                $cena = $v->cena !== null ? (float) $v->cena : null;
+                if (! $line->in_predmer) {
+                    $kolicina = $v->kolicina !== null ? (float) $v->kolicina : $kolicina;
+                    if (filled($v->opis)) {
+                        $opis = $v->opis;
+                    }
+                }
+                $bidIsporuka = $this->trimOrNull($v->isporuka ?? null);
+                if ($bidIsporuka !== null) {
+                    $isporuka = $bidIsporuka;
+                }
+                $ukupno = $this->multiplyOrFallback(
+                    $kolicina,
+                    $cena,
+                    $v->ukupno !== null ? (float) $v->ukupno : null
+                );
+            } else {
+                $selectedBidId = null;
+                $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
+            }
+        } else {
+            $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
+        }
+
+        $included = (bool) $line->in_predmer || $selectedBidId !== null;
+
+        return [
+            'line_id' => (int) $line->id,
+            'sifra' => $line->sifra,
+            'redni_broj' => $line->redni_broj,
+            'opis' => $opis,
+            'jm' => $jm,
+            'kolicina' => $kolicina,
+            'cena' => $cena,
+            'ukupno' => $ukupno,
+            'isporuka' => $isporuka,
+            'source' => $source,
+            'source_bid_id' => $selectedBidId,
+            'in_predmer' => (bool) $line->in_predmer,
+            'included' => $included,
+        ];
+    }
+
+    private function isMissing(OfferComparisonLineValue $v): bool
+    {
+        return $v->status === OfferComparisonLineValue::STATUS_MISSING;
+    }
+
+    private function multiplyOrFallback(?float $qty, ?float $cena, ?float $fallback): ?float
+    {
+        if ($qty !== null && $cena !== null) {
+            return round($qty * $cena, 4);
+        }
+
+        return $fallback;
+    }
+
+    private function trimOrNull(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $trim = trim($value);
+
+        return $trim !== '' ? $trim : null;
+    }
+}

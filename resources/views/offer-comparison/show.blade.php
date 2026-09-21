@@ -7,6 +7,8 @@
     $rows = $diff['rows'] ?? [];
     $counts = $diff['counts'] ?? [];
     $fmt = fn ($n) => $n === null || $n === '' ? '—' : number_format((float) $n, 2, ',', '.');
+    $composed = $composed ?? ['total' => 0, 'selected_count' => 0, 'line_count' => count($rows), 'included_count' => 0];
+    $selectUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/izbor');
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
@@ -17,6 +19,19 @@
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
     .oc-table del { text-decoration: line-through; }
+    .js-oc-pick { cursor: pointer; }
+    .js-oc-pick:hover { filter: brightness(0.96); }
+    tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
+    .oc-picked {
+        outline: 2px solid #0d6efd;
+        outline-offset: -2px;
+        background: #dbeafe !important;
+    }
+    .oc-picked-predmer {
+        outline: 2px dashed #6c757d;
+        outline-offset: -2px;
+        background: #f1f3f5 !important;
+    }
 </style>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
@@ -31,13 +46,13 @@
             </p>
             @if($comparison->predmer_name || $comparison->predmer_url)
                 <div class="small mt-1">
-                    Predmer:
+                    Predmer investitora:
                     @if($comparison->predmer_url)
                         <a href="{{ $comparison->predmer_url }}" target="_blank" rel="noopener">{{ $comparison->predmer_name ?: 'Drive' }}</a>
                     @else
                         {{ $comparison->predmer_name }}
                     @endif
-                    · uparivanje po opisu
+                    · klikni na cenu da je izabereš za izlaznu / osnovni predmer
                 </div>
             @endif
         </div>
@@ -50,7 +65,7 @@
             <form method="POST" action="{{ route('offer-comparison.rerun', $comparison) }}">
                 @csrf
                 <button type="submit" class="btn btn-outline-primary btn-sm"
-                        onclick="return confirm('Ponovo izračunati poređenje (isti fajlovi sa Drive)?');">
+                        onclick="return confirm('Ponovo izračunati poređenje (isti fajlovi sa Drive)? Izbor cena se resetuje.');">
                     Ponovo izračunaj
                 </button>
             </form>
@@ -68,6 +83,37 @@
     @endif
 
     @if($comparison->status === 'ready' || $comparison->lines->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
+                <div>
+                    <div class="text-muted small">Naša vrednost (količine investitora × izabrane jc)</div>
+                    <div class="fs-4 fw-bold" id="oc-total">{{ $fmt($composed['total'] ?? 0) }}</div>
+                    <div class="small text-muted">
+                        Izabrano <span id="oc-selected-count">{{ (int) ($composed['selected_count'] ?? 0) }}</span>
+                        od <span id="oc-line-count">{{ (int) ($composed['line_count'] ?? count($rows)) }}</span> pozicija.
+                        Bez klika ostaje cena iz predmera investitora.
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @if($comparison->tender_id)
+                        <form method="POST" action="{{ route('offer-comparison.form-izlazna', $comparison) }}">
+                            @csrf
+                            <button type="submit" class="btn btn-primary"
+                                    onclick="return confirm('Formirati novu izlaznu ponudu od izabranih cena?');">
+                                Formiraj izlaznu ponudu
+                            </button>
+                        </form>
+                    @endif
+                    <form method="POST" action="{{ route('offer-comparison.form-osnovni-predmer', $comparison) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-primary">
+                            Formiraj osnovni predmer
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
@@ -77,7 +123,8 @@
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
         </div>
         <div class="table-responsive border rounded">
-            <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table">
+            <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table"
+                   data-select-url="{{ $selectUrlTpl }}">
                 <thead class="table-light">
                     <tr>
                         <th>Oznaka</th>
@@ -123,8 +170,14 @@
                                 'qty_diff' => 'bg-warning text-dark',
                                 default => 'bg-light text-dark',
                             };
+                            $lineId = (int) ($row['line_id'] ?? 0);
+                            $selectedBid = $row['selected_bid_id'] ?? null;
+                            $predmerPicked = $selectedBid === null;
                         @endphp
-                        <tr class="js-cmp-row" data-cmp-kinds="{{ implode(' ', $row['filters'] ?? [$kind]) }}">
+                        <tr class="js-cmp-row"
+                            data-cmp-kinds="{{ implode(' ', $row['filters'] ?? [$kind]) }}"
+                            data-line-id="{{ $lineId }}"
+                            data-selected-bid="{{ $selectedBid ?? '' }}">
                             <td>
                                 <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
                                 @if(! empty($row['unique_b']) && $kind !== 'unique_b')
@@ -149,15 +202,31 @@
                             <td style="min-width:180px;max-width:320px;">{!! $row['opis_html'] !!}</td>
                             <td>{{ $row['jm'] ?: '—' }}</td>
                             <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}</td>
-                            <td>{{ $fmt($row['predmer_cena'] ?? null) }}</td>
-                            <td>{{ $fmt($row['predmer_ukupno'] ?? null) }}</td>
+                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-bid-id=""
+                                title="Zadrži cenu iz predmera investitora">
+                                {{ $fmt($row['predmer_cena'] ?? null) }}
+                            </td>
+                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-bid-id=""
+                                title="Zadrži cenu iz predmera investitora">
+                                {{ $fmt($row['predmer_ukupno'] ?? null) }}
+                            </td>
                             <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</td>
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
                                     <td class="oc-cell-missing" colspan="5">—</td>
                                 @else
-                                    <td class="{{ $v['css'] }}" style="min-width:160px;max-width:280px;">
+                                    @php
+                                        $canPick = empty($v['missing']);
+                                        $picked = $canPick && (int) $selectedBid === (int) $bid->id;
+                                        $pickClass = $canPick ? 'js-oc-pick' : '';
+                                        $pickedClass = $picked ? 'oc-picked' : '';
+                                    @endphp
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif
+                                        style="min-width:160px;max-width:280px;">
                                         @if($v['missing'])
                                             <span class="small">nema</span>
                                         @elseif($v['added'])
@@ -168,20 +237,24 @@
                                             <span class="text-muted">isto</span>
                                         @endif
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }}">
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }}"
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
                                         {{ $fmt($v['kolicina'] ?? null) }}
                                     </td>
-                                    <td class="{{ $v['css'] }}">
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['cena'] ?? null) }}
                                         </span>
                                     </td>
-                                    <td class="{{ $v['css'] }}">
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['ukupno'] ?? null) }}
                                         </span>
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }}">
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }}"
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
                                         @if($v['missing'])
                                             —
                                         @elseif(! empty($v['isporuka_diff']))
@@ -200,7 +273,8 @@
         </div>
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
-            Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno. Nove pozicije su samo u ponudi. Δ cena i Δ isporuka su odvojene od opisa.
+            Klik na jc/uk. ponude bira tu cenu za poziciju; klik na predmer jc/uk. vraća cenu investitora.
+            Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
     @elseif($comparison->status === 'processing')
         <div class="alert alert-warning">Obrada u toku — osveži stranicu za trenutak.</div>
@@ -236,6 +310,71 @@
                 tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
             });
         });
+    });
+
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const urlTpl = table.getAttribute('data-select-url') || '';
+    const totalEl = document.getElementById('oc-total');
+    const selectedEl = document.getElementById('oc-selected-count');
+
+    function fmt(n) {
+        if (n === null || n === undefined || n === '') return '—';
+        return Number(n).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function paintRow(tr, selectedBidId) {
+        const selected = selectedBidId === null || selectedBidId === '' || selectedBidId === undefined
+            ? ''
+            : String(selectedBidId);
+        tr.setAttribute('data-selected-bid', selected);
+        tr.querySelectorAll('.js-oc-pick').forEach((td) => {
+            td.classList.remove('oc-picked', 'oc-picked-predmer');
+            const bid = td.getAttribute('data-bid-id') ?? '';
+            if (selected === '' && bid === '') {
+                td.classList.add('oc-picked-predmer');
+            } else if (selected !== '' && bid === selected) {
+                td.classList.add('oc-picked');
+            }
+        });
+    }
+
+    table.addEventListener('click', function (e) {
+        const cell = e.target.closest('.js-oc-pick');
+        if (!cell || !table.contains(cell)) return;
+        const tr = cell.closest('.js-cmp-row');
+        if (!tr) return;
+        const lineId = tr.getAttribute('data-line-id');
+        if (!lineId) return;
+        const rawBid = cell.getAttribute('data-bid-id');
+        const bidId = rawBid === null || rawBid === '' ? null : parseInt(rawBid, 10);
+        const url = urlTpl.replace('__LINE__', lineId);
+        tr.classList.add('is-picking');
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ bid_id: bidId })
+        }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                if (!ok) {
+                    alert(data.message || 'Izbor nije sačuvan.');
+                    return;
+                }
+                paintRow(tr, data.selected_bid_id);
+                if (totalEl && data.totals) {
+                    totalEl.textContent = fmt(data.totals.ukupno);
+                }
+                if (selectedEl && data.totals) {
+                    selectedEl.textContent = String(data.totals.selected_count ?? 0);
+                }
+            })
+            .catch(() => alert('Greška pri čuvanju izbora.'))
+            .finally(() => tr.classList.remove('is-picking'));
     });
 })();
 </script>

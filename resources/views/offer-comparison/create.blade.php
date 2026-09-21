@@ -5,7 +5,7 @@
 <div class="container" style="max-width: 980px;">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h2 class="fw-bold mb-1">Novo poređenje ponuda</h2>
+            <h2 class="fw-bold mb-1">{{ ($tender ?? null) ? 'Analiza ponuda' : 'Novo poređenje ponuda' }}</h2>
             <p class="text-muted small mb-0">
                 @if($tender) Tender: <strong>{{ $tender->name }}</strong> @endif
                 @if($project) · Projekat: <strong>{{ $project->name }}</strong> @endif
@@ -47,7 +47,7 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer (Excel/PDF) <span class="text-muted fw-normal small">— opciono</span></h6>
+                <h6 class="fw-semibold">Predmer investitora (Excel/PDF) @if(!($tender ?? null))<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
                 <div class="row g-2 mb-2">
                     <div class="col-md-8">
                         <label class="form-label small">Drive link ili file ID</label>
@@ -60,14 +60,20 @@
                         <input type="file" name="predmer_file" id="oc-predmer-file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
                     </div>
                 </div>
-                <div class="small text-muted">Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).</div>
+                <div class="small text-muted">
+                    @if($tender ?? null)
+                        Upload ili Drive link predmera od investitora — količine ostaju iz ovog fajla, cene biraš na rezultatu iz pristiglih ponuda.
+                    @else
+                        Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
+                    @endif
+                </div>
             </div>
         </div>
 
         @if($hasContext ?? false)
         <div class="card mb-3">
             <div class="card-body">
-                <h6 class="fw-semibold mb-3">Okačene ponude sa liste <span class="text-muted fw-normal small">(opciono)</span></h6>
+                <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">(pristigle ponude)</span></h6>
 
                 <div class="mb-3">
                     <label class="form-label">Pretraga po kategoriji radova</label>
@@ -96,7 +102,7 @@
                             <option value="{{ $doc['dokument_id'] }}"
                                     data-grupa-ids="{{ implode(',', $doc['grupa_ids'] ?? []) }}"
                                     data-excel="{{ !empty($doc['is_excel']) ? '1' : '0' }}"
-                                    @selected(collect(old('selected_dokument_ids', []))->contains($doc['dokument_id']))>
+                                    @selected(in_array((int) $doc['dokument_id'], array_map('intval', old('selected_dokument_ids', $preselectedDokumentIds ?? [])), true))>
                                 {{ $doc['option_label'] }}
                             </option>
                         @endforeach
@@ -105,6 +111,7 @@
                         @php
                             $excelCount = $listaDocs->where('is_excel', true)->count();
                             $allCount = $listaDocs->count();
+                            $preCount = count($preselectedDokumentIds ?? []);
                         @endphp
                         @if($allCount === 0)
                             Nema okačenih dokumenata na listi upita — dodaj ponude ručno ispod.
@@ -112,6 +119,9 @@
                             Sa liste upita: {{ $allCount }} dokument(a)
                             @if($excelCount < $allCount)
                                 (Excel: {{ $excelCount }} · PDF i ostalo takođe mogu u poređenje).
+                            @endif
+                            @if($preCount > 0)
+                                · unapred izabrano {{ $preCount }} (maks. 15).
                             @else
                                 · izaberi jednu ili više ponuda.
                             @endif
@@ -219,6 +229,7 @@
 (function () {
     const hasContext = @json((bool) ($hasContext ?? false));
     const allDocs = @json(($listaDocs ?? collect())->values());
+    const preselectedIds = @json(array_map('strval', $preselectedDokumentIds ?? []));
     const $kat = $('#oc-kategorija');
     const $ponude = $('#oc-ponude');
     const $grupaHidden = $('#oc-grupa-hidden');
@@ -245,6 +256,10 @@
                 searching: function () { return 'Pretraga…'; }
             }
         });
+
+        if (preselectedIds && preselectedIds.length && (!$ponude.val() || !$ponude.val().length)) {
+            $ponude.val(preselectedIds).trigger('change');
+        }
 
         function rebuildPonude(grupaId) {
             const selected = ($ponude.val() || []).map(String);

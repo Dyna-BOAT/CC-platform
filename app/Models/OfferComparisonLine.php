@@ -20,6 +20,7 @@ class OfferComparisonLine extends Model
         'predmer_ukupno',
         'predmer_isporuka',
         'in_predmer',
+        'selected_bid_id',
         'sort_order',
     ];
 
@@ -28,11 +29,17 @@ class OfferComparisonLine extends Model
         'predmer_cena' => 'float',
         'predmer_ukupno' => 'float',
         'in_predmer' => 'boolean',
+        'selected_bid_id' => 'integer',
     ];
 
     public function comparison(): BelongsTo
     {
         return $this->belongsTo(OfferComparison::class, 'offer_comparison_id');
+    }
+
+    public function selectedBid(): BelongsTo
+    {
+        return $this->belongsTo(OfferComparisonBid::class, 'selected_bid_id');
     }
 
     public function values(): HasMany

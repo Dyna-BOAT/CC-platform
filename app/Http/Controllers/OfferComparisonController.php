@@ -11,9 +11,16 @@ use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Http\Adapter\TenderStorage;
+use App\Models\OfferComparisonLine;
+use App\Models\TenderDocument;
+use App\Models\TenderPonuda;
+use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
+use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
@@ -98,6 +105,19 @@ class OfferComparisonController extends Controller
             ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
             ->values();
 
+        $fromOld = old('selected_dokument_ids');
+        if (is_array($fromOld)) {
+            $preselectedDokumentIds = array_values(array_unique(array_map('intval', $fromOld)));
+        } elseif ($hasContext && $listaDocs->isNotEmpty()) {
+            $excelIds = $listaDocs->where('is_excel', true)->pluck('dokument_id')->map(fn ($id) => (int) $id)->values();
+            $pool = $excelIds->isNotEmpty()
+                ? $excelIds
+                : $listaDocs->pluck('dokument_id')->map(fn ($id) => (int) $id)->values();
+            $preselectedDokumentIds = $pool->take(15)->all();
+        } else {
+            $preselectedDokumentIds = [];
+        }
+
         return view('offer-comparison.create', compact(
             'tender',
             'project',
@@ -108,7 +128,8 @@ class OfferComparisonController extends Controller
             'grupeZaFilter',
             'grupaId',
             'listaDocs',
-            'hasContext'
+            'hasContext',
+            'preselectedDokumentIds'
         ));
     }
 
@@ -297,7 +318,11 @@ class OfferComparisonController extends Controller
             'project_id' => $projectId,
             'tender_id' => $tenderId,
             'user_id' => Auth::id(),
-            'title' => $data['title'] ?: ('Poređenje '.($grupaLabel ? $grupaLabel.' · ' : '').now()->format('d.m.Y H:i')),
+            'title' => $data['title'] ?: (
+                ($tenderId ? 'Analiza ponuda ' : 'Poređenje ')
+                .($grupaLabel ? $grupaLabel.' · ' : '')
+                .now()->format('d.m.Y H:i')
+            ),
             'predmer_drive_file_id' => $predmerFileId,
             'predmer_url' => $data['predmer_drive_url'] ?? $predmerUrlFromOffer,
             'predmer_name' => $hasPredmerUpload
@@ -377,8 +402,11 @@ class OfferComparisonController extends Controller
         }
     }
 
-    public function show(OfferComparison $comparison, OfferComparisonDiffPresenter $diffPresenter)
-    {
+    public function show(
+        OfferComparison $comparison,
+        OfferComparisonDiffPresenter $diffPresenter,
+        OfferComparisonComposer $composer
+    ) {
         $this->ensureTables();
 
         $comparison->load([
@@ -390,8 +418,9 @@ class OfferComparisonController extends Controller
         ]);
 
         $diff = $diffPresenter->present($comparison);
+        $composed = $composer->compose($comparison);
 
-        return view('offer-comparison.show', compact('comparison', 'diff'));
+        return view('offer-comparison.show', compact('comparison', 'diff', 'composed'));
     }
 
     public function rerun(OfferComparison $comparison, OfferComparisonRunner $runner)
@@ -405,6 +434,164 @@ class OfferComparisonController extends Controller
         } catch (\Throwable $e) {
             return back()->with('error', 'Greška: '.$e->getMessage());
         }
+    }
+
+    public function selectLine(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        OfferComparisonComposer $composer
+    ) {
+        $this->ensureTables();
+        $this->ensureSelectedBidColumn();
+        $this->assertLineBelongs($comparison, $line);
+
+        $data = $request->validate([
+            'bid_id' => 'nullable|integer',
+        ]);
+
+        $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
+
+        if ($bidId !== null) {
+            $bid = $comparison->bids()->whereKey($bidId)->first();
+            if (! $bid) {
+                return response()->json(['message' => 'Ponuda nije deo ovog poređenja.'], 422);
+            }
+            $line->loadMissing('values');
+            $value = $line->valueForBid($bidId);
+            if (! $value || $value->status === 'missing') {
+                return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
+            }
+        }
+
+        $line->update(['selected_bid_id' => $bidId]);
+        $line->refresh();
+
+        $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+        $composed = $composer->compose($comparison);
+        $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+
+        return response()->json([
+            'success' => true,
+            'line_id' => (int) $line->id,
+            'selected_bid_id' => $bidId,
+            'composed' => $composedLine,
+            'totals' => [
+                'ukupno' => $composed['total'],
+                'selected_count' => $composed['selected_count'],
+                'line_count' => $composed['line_count'],
+                'included_count' => $composed['included_count'],
+            ],
+        ]);
+    }
+
+    public function formIzlazna(
+        OfferComparison $comparison,
+        OfferComparisonComposer $composer,
+        OfferComparisonExcelWriter $writer
+    ) {
+        $this->ensureTables();
+
+        if (! $comparison->tender_id) {
+            return back()->with('error', 'Izlazna ponuda se formira samo kada je analiza vezana za tender.');
+        }
+
+        $comparison->load(['tender', 'bids.partner:id,naziv', 'lines.values']);
+        $tender = $comparison->tender;
+        if (! $tender) {
+            return back()->with('error', 'Tender nije pronađen.');
+        }
+
+        $composed = $composer->compose($comparison);
+        $path = $writer->write($comparison, $composed, 'Predmer');
+        $filename = $this->exportFilename($comparison, 'izlazna-ponuda');
+
+        $lastVersion = TenderPonuda::where('tender_id', $tender->id)->max('verzija_br') ?? 0;
+        $nextVersion = (int) $lastVersion + 1;
+        $folderPath = 'Tenderi/'.$tender->name.'/Tenderske Ponude/Ponuda_'.$nextVersion;
+
+        try {
+            $uploaded = (new TenderStorage)->uploadFile(
+                $folderPath,
+                $this->excelAsUploadedFile($path, $filename)
+            );
+
+            $ponuda = TenderPonuda::create([
+                'tender_id' => $tender->id,
+                'user_id' => Auth::id(),
+                'prihvacena' => 'ne',
+                'vrednost' => $composed['total'] ?: null,
+                'valuta' => 'RSD',
+                'verzija_br' => $nextVersion,
+                'napomene' => 'Formirano iz analize ponuda #'.$comparison->id,
+            ]);
+
+            TenderDocument::create([
+                'tender_id' => $tender->id,
+                'tender_ponuda_id' => $ponuda->id,
+                'folder_id' => $uploaded['folder_id'],
+                'file_id' => $uploaded['file_id'],
+                'name' => $uploaded['name'],
+                'path' => $folderPath,
+                'link' => 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view',
+            ]);
+
+            $meta = $comparison->meta ?? [];
+            $meta['izlazna_ponuda_id'] = $ponuda->id;
+            $meta['izlazna_ponuda_file_id'] = $uploaded['file_id'];
+            $comparison->update(['meta' => $meta]);
+        } catch (\Throwable $e) {
+            if (is_file($path)) {
+                @unlink($path);
+            }
+
+            return back()->with('error', 'Nije uspelo formiranje izlazne ponude: '.$e->getMessage());
+        }
+
+        if (is_file($path)) {
+            @unlink($path);
+        }
+
+        return redirect()
+            ->route('tender-ponuda', $tender->id)
+            ->with('success', 'Izlazna ponuda v'.$nextVersion.' je formirana iz analize.');
+    }
+
+    public function formOsnovniPredmer(
+        OfferComparison $comparison,
+        OfferComparisonComposer $composer,
+        OfferComparisonExcelWriter $writer
+    ) {
+        $this->ensureTables();
+
+        $comparison->load(['tender', 'bids.partner:id,naziv', 'lines.values']);
+        $composed = $composer->compose($comparison);
+        $path = $writer->write($comparison, $composed, 'Predmer');
+        $filename = $this->exportFilename($comparison, 'osnovni-predmer');
+
+        $tender = $comparison->tender;
+        if ($tender) {
+            try {
+                $uploaded = (new TenderStorage)->uploadFile(
+                    'Tenderi/'.$tender->name.'/Analiza ponuda',
+                    $this->excelAsUploadedFile($path, $filename)
+                );
+                $meta = $comparison->meta ?? [];
+                $meta['osnovni_predmer_file_id'] = $uploaded['file_id'] ?? null;
+                $meta['osnovni_predmer_url'] = $uploaded['webViewLink']
+                    ?? (isset($uploaded['file_id'])
+                        ? 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view'
+                        : null);
+                $comparison->update(['meta' => $meta]);
+            } catch (\Throwable $e) {
+                \Log::warning('Osnovni predmer Drive upload failed', [
+                    'comparison_id' => $comparison->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return response()->download($path, $filename)->deleteFileAfterSend(true);
     }
 
     /**
@@ -561,5 +748,40 @@ class OfferComparisonController extends Controller
         if (! Schema::hasTable('offer_comparisons')) {
             abort(503, 'Tabela offer_comparisons nije kreirana — pokreni migracije (php artisan migrate).');
         }
+    }
+
+    private function ensureSelectedBidColumn(): void
+    {
+        if (! Schema::hasColumn('offer_comparison_lines', 'selected_bid_id')) {
+            abort(503, 'Kolona selected_bid_id nije kreirana — pokreni migracije (php artisan migrate).');
+        }
+    }
+
+    private function assertLineBelongs(OfferComparison $comparison, OfferComparisonLine $line): void
+    {
+        if ((int) $line->offer_comparison_id !== (int) $comparison->id) {
+            abort(404);
+        }
+    }
+
+    private function excelAsUploadedFile(string $path, string $filename): UploadedFile
+    {
+        return new UploadedFile(
+            $path,
+            $filename,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+    }
+
+    private function exportFilename(OfferComparison $comparison, string $kind): string
+    {
+        $base = $comparison->tender?->name
+            ?: ($comparison->title ?: ('analiza-'.$comparison->id));
+        $safe = preg_replace('/[^\pL\pN\-_.]+/u', '-', (string) $base) ?: 'analiza';
+        $safe = trim($safe, '-');
+
+        return $kind.'-'.$safe.'-'.$comparison->id.'.xlsx';
     }
 }

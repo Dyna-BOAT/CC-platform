@@ -995,6 +995,12 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.show');
     Route::post('/poredjenje-ponuda/{comparison}/rerun', [\App\Http\Controllers\OfferComparisonController::class, 'rerun'])
         ->name('offer-comparison.rerun');
+    Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
+        ->name('offer-comparison.lines.select');
+    Route::post('/poredjenje-ponuda/{comparison}/izlazna-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'formIzlazna'])
+        ->name('offer-comparison.form-izlazna');
+    Route::post('/poredjenje-ponuda/{comparison}/osnovni-predmer', [\App\Http\Controllers\OfferComparisonController::class, 'formOsnovniPredmer'])
+        ->name('offer-comparison.form-osnovni-predmer');
 });
 
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])

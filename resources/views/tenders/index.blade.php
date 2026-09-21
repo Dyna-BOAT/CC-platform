@@ -396,6 +396,9 @@
                                     <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-stars"></i><span>Analiza dokumentacije</span>
                                     </a>
+                                    <a href="{{ route('offer-comparison.create', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-clipboard2-data"></i><span>Analiza ponuda</span>
+                                    </a>
                                     <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-send-check"></i><span>Izlazne ponude</span>
                                     </a>

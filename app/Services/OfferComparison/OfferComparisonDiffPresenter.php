@@ -133,6 +133,8 @@ class OfferComparisonDiffPresenter
             'cena_diff' => $cenaDiff,
             'isporuka_diff' => $isporukaDiff,
             'qty_diff' => $qtyDiff,
+            'line_id' => (int) $line->id,
+            'selected_bid_id' => $line->selected_bid_id ? (int) $line->selected_bid_id : null,
             'sifra' => $line->sifra,
             'redni_broj' => $line->redni_broj,
             'jm' => $line->jm,
