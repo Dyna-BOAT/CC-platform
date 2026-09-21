@@ -24,7 +24,14 @@
             @php
                 $sectionActive = collect($section['items'])
                     ->contains(fn ($item) => ! empty($item['active']) && request()->routeIs($item['active']));
+                $flatItem = (! empty($section['flat']) && count($section['items']) === 1) ? $section['items'][0] : null;
             @endphp
+            @if($flatItem && ! isset($flatItem['modal']) && ($flatItem['method'] ?? 'get') !== 'post')
+                <a href="{{ $flatItem['url'] }}"
+                   class="ui-menu-top-link {{ $sectionActive ? 'active' : '' }}">
+                    <i class="bi {{ $section['icon'] }}"></i><span>{{ __($section['label']) }}</span>
+                </a>
+            @else
             <details class="ui-menu-section" @if($sectionActive || $loop->first || $section['key'] === 'project_context') open @endif>
                 <summary><i class="bi {{ $section['icon'] }}"></i><span>{{ __($section['label']) }}</span></summary>
                 <div class="ui-menu-items">
@@ -47,6 +54,7 @@
                     @endforeach
                 </div>
             </details>
+            @endif
         @endforeach
     </nav>
     <div class="ui-sidebar-account">
@@ -70,6 +78,8 @@
     .ui-menu-section summary{display:flex;gap:10px;align-items:center;padding:10px;border-radius:6px;cursor:pointer;font-weight:600;list-style:none}
     .ui-menu-section summary::-webkit-details-marker{display:none}
     .ui-menu-section summary:hover{background:#ffffff12}
+    .ui-menu-top-link{display:flex;gap:10px;align-items:center;padding:10px;border-radius:6px;color:#fff;text-decoration:none;font-weight:600}
+    .ui-menu-top-link:hover,.ui-menu-top-link.active{background:#ffd400;color:#17202a}
     .ui-menu-items{padding:2px 0 8px 12px}
     .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
     .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
@@ -98,10 +108,12 @@
         .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:54px;height:54px;object-fit:contain}
         .ui-sidebar.is-collapsed .ui-project-context,
         .ui-sidebar.is-collapsed summary span,
+        .ui-sidebar.is-collapsed .ui-menu-top-link span,
         .ui-sidebar.is-collapsed .ui-menu-items span,
         .ui-sidebar.is-collapsed .ui-sidebar-account span{display:none}
         .ui-sidebar.is-collapsed .ui-sidebar-nav{padding:10px 8px}
-        .ui-sidebar.is-collapsed .ui-menu-section summary{justify-content:center;padding:11px 5px}
+        .ui-sidebar.is-collapsed .ui-menu-section summary,
+        .ui-sidebar.is-collapsed .ui-menu-top-link{justify-content:center;padding:11px 5px}
         .ui-sidebar.is-collapsed .ui-menu-items{padding-left:0}
         .ui-sidebar.is-collapsed .ui-menu-items a,
         .ui-sidebar.is-collapsed .ui-menu-items button,

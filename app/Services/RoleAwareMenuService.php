@@ -24,6 +24,7 @@ class RoleAwareMenuService
             ]),
             $this->section('projects', 'menu.group.projects', 'bi-buildings', $this->projectAndTenderItems($user)),
             $this->section('offers', 'menu.group.offers', 'bi-file-earmark-text', $this->offerItems($user)),
+            $this->section('work_categories', 'menu.group.work_categories', 'bi-folder-gear', $this->workCategoryItems($user), true),
             $this->section('procurement', 'menu.group.procurement', 'bi-cart3', $this->procurementItems($user)),
             $this->section('meetings', 'menu.group.meetings', 'bi-mic', $this->meetingItems($user)),
             $this->section('partners', 'menu.group.partners', 'bi-people', $this->partnerItems($user)),
@@ -73,7 +74,6 @@ class RoleAwareMenuService
         $items = [];
         if ($this->canSeeProcurement($user)) {
             $items[] = $this->link('procurement', 'dashboard.procurement', 'bi-cart3', route('nabavke.index'), 'nabavke.index');
-            $items[] = $this->link('work_categories', 'dashboard.work_categories', 'bi-folder-gear', route('kategorije.index'), 'kategorije.*');
         }
         if (PaidMaterialsAccess::canAccess($user)) {
             $items[] = $this->link('paid_materials', 'dashboard.paid_materials', 'bi-receipt', route('nabavke.placeni-materijali'), 'nabavke.placeni-materijali');
@@ -87,6 +87,17 @@ class RoleAwareMenuService
         }
 
         return $items;
+    }
+
+    private function workCategoryItems(User $user): array
+    {
+        if (! $this->canSeeProcurement($user)) {
+            return [];
+        }
+
+        return [
+            $this->link('work_categories', 'dashboard.work_categories', 'bi-folder-gear', route('kategorije.index'), 'kategorije.*'),
+        ];
     }
 
     private function meetingItems(User $user): array
@@ -185,9 +196,9 @@ class RoleAwareMenuService
         return $items;
     }
 
-    private function section(string $key, string $label, string $icon, array $items): array
+    private function section(string $key, string $label, string $icon, array $items, bool $flat = false): array
     {
-        return compact('key', 'label', 'icon', 'items');
+        return compact('key', 'label', 'icon', 'items', 'flat');
     }
 
     private function link(string $key, string $label, string $icon, string $url, ?string $active = null, bool $literal = false): array
