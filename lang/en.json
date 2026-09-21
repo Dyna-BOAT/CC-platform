@@ -57,6 +57,7 @@
     "nav.execution_schedule": "Execution schedule",
     "nav.offer_reports": "Offer reports",
     "nav.communication_matrix": "Communication matrix",
+    "nav.procurement_plan": "Procurement plan",
     "nav.finances": "Finances",
     "nav.tender_documentation": "Tender documentation",
     "nav.no_execution_schedule": "The execution schedule has not been entered.",

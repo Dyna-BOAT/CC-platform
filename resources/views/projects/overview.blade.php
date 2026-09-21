@@ -48,6 +48,7 @@
             </div>
         </div>
 
+        {{-- Asistent projekta — sakriveno sa kartica
         @if(auth()->user() && \App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
@@ -61,6 +62,7 @@
             </div>
         </div>
         @endif
+        --}}
 
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-dark">
@@ -208,7 +210,7 @@
         </div>
         @endif
 
-        <!-- Ulazni Računi -->
+        {{-- Ulazni / Izlazni računi — sakriveno sa kartica
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
@@ -222,7 +224,6 @@
             </div>
         </div>
 
-        <!-- Izlazni Računi -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -235,6 +236,7 @@
             </div>
         </div>
         @endif
+        --}}
 
         <!-- Plan nabavke -->
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',

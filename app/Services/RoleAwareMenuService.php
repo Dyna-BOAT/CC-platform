@@ -175,11 +175,11 @@ class RoleAwareMenuService
         if (CommunicationMatrixAccess::canManage($user) || CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {
             $items[] = $this->link('communication_matrix', 'nav.communication_matrix', 'bi-people', route('projects.communication-plan', $project), 'projects.communication-plan');
         }
+        if ($this->canSeeProjectProcurementPlan($user)) {
+            $items[] = $this->link('procurement_plan', 'nav.procurement_plan', 'bi-cart-check', route('plan-nabavka.project.show', $project), 'plan-nabavka.project.*');
+        }
         if (ProjectAccess::canAccess($user, $project)) {
             $items[] = $this->link('documents', 'ui.documents', 'bi-folder2-open', route('projects.folder', ['project' => $project, 'path' => '']), 'projects.folder');
-        }
-        if ($this->hasAny($user, config('finance_sensitive_roles.roles', []))) {
-            $items[] = $this->link('project_finance', 'nav.finances', 'bi-cash-stack', route('finances.finansijskiPresek', $project), 'finances.finansijskiPresek');
         }
 
         return $items;
@@ -236,6 +236,11 @@ class RoleAwareMenuService
     private function canSeeProjectPlanning(User $user): bool
     {
         return $this->isBroad($user);
+    }
+
+    private function canSeeProjectProcurementPlan(User $user): bool
+    {
+        return $this->canSeeProcurement($user);
     }
 
     private function adminRoles(): array { return ['admin', 'superadmin']; }
