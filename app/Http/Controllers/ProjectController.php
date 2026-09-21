@@ -36,8 +36,11 @@ use App\Support\TenderTep0Access;
 use App\Support\ProjectLicnaKartaGradjevinskaDozvola;
 use App\Support\ProjectLicnaKartaUgovornaDokumentacija;
 use App\Support\UserRoleAccess;
+use App\Models\KontaktOsoba;
+use App\Models\PoslovniPartner;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
+use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorPodizvodjac;
@@ -246,7 +249,78 @@ class ProjectController extends Controller
         return view('projects.communication.podizvodjac-kontakti', [
             'project' => $project,
             'partners' => $directory->forProject($project),
+            'canManageContacts' => CommunicationMatrixAccess::canManage(auth()->user()),
         ]);
+    }
+
+    public function storePodizvodjacKontakt(
+        Request $request,
+        Project $project,
+        PoslovniPartner $partner,
+        PodizvodjacKontaktDirectoryService $directory
+    ) {
+        $this->authorizePodizvodjacKontaktManage($project, $partner, $directory);
+
+        $kontakt = $partner->kontakti()->create($this->validatedPodizvodjacKontakt($request));
+        app(PoslovniPartnerActivityLogger::class)->logKontaktCreated($partner, $kontakt);
+
+        return redirect()
+            ->route('projects.podizvodjac-kontakti', $project)
+            ->with('success', 'Kontakt osoba je dodata.');
+    }
+
+    public function updatePodizvodjacKontakt(
+        Request $request,
+        Project $project,
+        PoslovniPartner $partner,
+        KontaktOsoba $kontakt,
+        PodizvodjacKontaktDirectoryService $directory
+    ) {
+        $this->authorizePodizvodjacKontaktManage($project, $partner, $directory);
+        abort_unless((int) $kontakt->partner_id === (int) $partner->id, 404);
+
+        $logger = app(PoslovniPartnerActivityLogger::class);
+        $before = $logger->kontaktSnapshot($kontakt);
+        $kontakt->update($this->validatedPodizvodjacKontakt($request));
+        $kontakt->refresh();
+        $logger->logKontaktUpdated($partner, $kontakt, $before, $logger->kontaktSnapshot($kontakt));
+
+        return redirect()
+            ->route('projects.podizvodjac-kontakti', $project)
+            ->with('success', 'Kontakt osoba je ažurirana.');
+    }
+
+    private function authorizePodizvodjacKontaktManage(
+        Project $project,
+        PoslovniPartner $partner,
+        PodizvodjacKontaktDirectoryService $directory
+    ): void {
+        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.');
+        abort_unless(CommunicationMatrixAccess::canManage(auth()->user()), 403, 'Nemate pravo da unosite kontakte podizvođača.');
+        abort_unless($directory->partnerBelongsToProject($project, (int) $partner->id), 404);
+    }
+
+    /**
+     * @return array{ime: string, prezime: null, email: ?string, telefon: ?string, pozicija: ?string, inactive: bool}
+     */
+    private function validatedPodizvodjacKontakt(Request $request): array
+    {
+        $data = $request->validate([
+            'ime' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'telefon' => 'nullable|string|max:50',
+            'pozicija' => 'nullable|string|max:255',
+            'inactive' => 'nullable|boolean',
+        ]);
+
+        return [
+            'ime' => trim((string) ($data['ime'] ?? '')),
+            'prezime' => null,
+            'email' => $data['email'] ?? null,
+            'telefon' => $data['telefon'] ?? null,
+            'pozicija' => $data['pozicija'] ?? null,
+            'inactive' => $request->boolean('inactive'),
+        ];
     }
 
     public function finansije()

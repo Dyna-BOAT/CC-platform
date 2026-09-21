@@ -630,6 +630,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/imenik-podizvodjaca', [ProjectController::class, 'podizvodjacKontakti'])->name('projects.podizvodjac-kontakti');
+    Route::post('/projects/{project}/imenik-podizvodjaca/{partner}/kontakt', [ProjectController::class, 'storePodizvodjacKontakt'])
+        ->name('projects.podizvodjac-kontakti.store');
+    Route::put('/projects/{project}/imenik-podizvodjaca/{partner}/kontakt/{kontakt}', [ProjectController::class, 'updatePodizvodjacKontakt'])
+        ->name('projects.podizvodjac-kontakti.update');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
     Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])->name('projects.communication.mail.drive-list');

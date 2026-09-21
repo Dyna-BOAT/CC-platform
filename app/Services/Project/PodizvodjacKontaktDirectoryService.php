@@ -17,25 +17,7 @@ class PodizvodjacKontaktDirectoryService
      */
     public function forProject(Project $project): Collection
     {
-        $idsFromContracts = UgovorPodizvodjac::query()
-            ->whereHas('planUgovaranja', function ($q) use ($project) {
-                $q->where('project_id', $project->id);
-            })
-            ->whereNotNull('poslovni_partner_id')
-            ->pluck('poslovni_partner_id');
-
-        $idsFromPlan = PlanUgovaranja::query()
-            ->where('project_id', $project->id)
-            ->whereNotNull('poslovni_partner_id')
-            ->pluck('poslovni_partner_id');
-
-        $ids = $idsFromContracts
-            ->merge($idsFromPlan)
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => $id > 0)
-            ->unique()
-            ->values();
-
+        $ids = $this->partnerIdsForProject($project);
         if ($ids->isEmpty()) {
             return collect();
         }
@@ -49,5 +31,35 @@ class PodizvodjacKontaktDirectoryService
             }])
             ->orderBy('naziv')
             ->get();
+    }
+
+    public function partnerBelongsToProject(Project $project, int $partnerId): bool
+    {
+        return $partnerId > 0 && $this->partnerIdsForProject($project)->contains($partnerId);
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    public function partnerIdsForProject(Project $project): Collection
+    {
+        $idsFromContracts = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->whereNotNull('poslovni_partner_id')
+            ->pluck('poslovni_partner_id');
+
+        $idsFromPlan = PlanUgovaranja::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('poslovni_partner_id')
+            ->pluck('poslovni_partner_id');
+
+        return $idsFromContracts
+            ->merge($idsFromPlan)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values();
     }
 }
