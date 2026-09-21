@@ -20,6 +20,7 @@ class OfferComparisonLineValue extends Model
         'cena',
         'ukupno',
         'opis',
+        'isporuka',
     ];
 
     protected $casts = [

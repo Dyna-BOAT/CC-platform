@@ -11,6 +11,7 @@ use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -376,7 +377,7 @@ class OfferComparisonController extends Controller
         }
     }
 
-    public function show(OfferComparison $comparison)
+    public function show(OfferComparison $comparison, OfferComparisonDiffPresenter $diffPresenter)
     {
         $this->ensureTables();
 
@@ -388,7 +389,9 @@ class OfferComparisonController extends Controller
             'lines.values',
         ]);
 
-        return view('offer-comparison.show', compact('comparison'));
+        $diff = $diffPresenter->present($comparison);
+
+        return view('offer-comparison.show', compact('comparison', 'diff'));
     }
 
     public function rerun(OfferComparison $comparison, OfferComparisonRunner $runner)

@@ -11,12 +11,14 @@ use App\Models\OfferComparisonLineValue;
 use App\Models\Project;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
+use App\Services\Tender\TenderDokumentacijaPositionComparer;
 use App\Support\PredmerPositionKey;
 use App\Support\PredmerSifra;
 use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class OfferComparisonRunner
@@ -31,6 +33,7 @@ class OfferComparisonRunner
         private readonly ProjectStorage $projectStorage,
         private readonly TenderStorage $tenderStorage,
         private readonly OfferPdfItemsParser $pdfParser,
+        private readonly TenderDokumentacijaPositionComparer $positionComparer,
     ) {}
 
     public static function extractDriveFileId(?string $urlOrId): ?string
@@ -126,42 +129,18 @@ class OfferComparisonRunner
                     if (isset($linesByKey[$key])) {
                         continue;
                     }
-                    $line = OfferComparisonLine::create([
-                        'offer_comparison_id' => $comparison->id,
-                        'match_key' => $key,
-                        'sifra' => $item['sifra'],
-                        'redni_broj' => $item['redni_broj'],
-                        'opis' => $item['opis'],
-                        'jm' => $item['jm'],
-                        'predmer_kolicina' => $item['kolicina'],
-                        'predmer_cena' => $item['cena'],
-                        'predmer_ukupno' => $item['ukupno'],
-                        'in_predmer' => true,
-                        'sort_order' => $sort++,
-                    ]);
+                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $item, true, $sort++, $key));
                     $linesByKey[$key] = $line;
                 }
 
                 foreach ($bids as $bid) {
                     $usedKeys = [];
                     foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $key = $this->resolveItemMatchKey($item, $linesByKey);
+                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys);
                         $usedKeys[$key] = true;
 
                         if (! isset($linesByKey[$key])) {
-                            $line = OfferComparisonLine::create([
-                                'offer_comparison_id' => $comparison->id,
-                                'match_key' => $key,
-                                'sifra' => $item['sifra'],
-                                'redni_broj' => $item['redni_broj'],
-                                'opis' => $item['opis'],
-                                'jm' => $item['jm'],
-                                'predmer_kolicina' => null,
-                                'predmer_cena' => null,
-                                'predmer_ukupno' => null,
-                                'in_predmer' => false,
-                                'sort_order' => $sort++,
-                            ]);
+                            $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $item, false, $sort++, $key));
                             $linesByKey[$key] = $line;
                         }
 
@@ -175,13 +154,7 @@ class OfferComparisonRunner
                                 'offer_comparison_line_id' => $line->id,
                                 'offer_comparison_bid_id' => $bid->id,
                             ],
-                            [
-                                'status' => $status,
-                                'kolicina' => $item['kolicina'],
-                                'cena' => $item['cena'],
-                                'ukupno' => $item['ukupno'],
-                                'opis' => $item['opis'],
-                            ]
+                            $this->valueAttributes($status, $item)
                         );
                     }
 
@@ -215,7 +188,7 @@ class OfferComparisonRunner
                 'meta' => array_merge($comparison->meta ?? [], [
                     'predmer_rows' => count($predmerItems),
                     'bid_rows' => collect($bidItems)->map(fn ($rows) => count($rows))->all(),
-                    'match_mode' => 'sifra_rb_opis',
+                    'match_mode' => 'opis_sifra_rb',
                     'finished_at' => now()->toIso8601String(),
                 ]),
             ]);
@@ -239,39 +212,18 @@ class OfferComparisonRunner
     }
 
     /**
-     * Upari stavku ponude sa postojećom linijom: šifra/rb, pa tačan opis, pa sličan opis (≥0.78).
+     * Upari stavku ponude sa predmerom: prvo po opisu (≥0.78), pa šifra/rb.
      *
-     * @param  array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $item
+     * @param  array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka?: ?string}  $item
      * @param  array<string, OfferComparisonLine>  $linesByKey
+     * @param  array<string, true>  $usedKeys
      */
-    private function resolveItemMatchKey(array $item, array $linesByKey): string
+    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = []): string
     {
-        $candidates = array_filter([
-            $item['match_key'] ?? null,
-            PredmerPositionKey::sifraKey($item['sifra'] ?? null),
-            PredmerPositionKey::rbKey($item['redni_broj'] ?? null),
-            PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
-                ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
-                : null,
-            PredmerPositionKey::rbKey($item['sifra'] ?? null),
-            PredmerPositionKey::opisKey($item['opis'] ?? null),
-        ], fn ($k) => is_string($k) && $k !== '');
-        foreach ($candidates as $candidate) {
-            if (isset($linesByKey[$candidate])) {
-                return $candidate;
-            }
-        }
-
-        $opisKey = PredmerPositionKey::opisKey($item['opis'] ?? null);
-        if ($opisKey !== null && isset($linesByKey[$opisKey])) {
-            return $opisKey;
-        }
-
-        // Fuzzy po opisu prema predmer linijama
         $bestKey = null;
         $bestScore = 0.0;
         foreach ($linesByKey as $lineKey => $line) {
-            if (! $line->in_predmer) {
+            if (isset($usedKeys[$lineKey]) || ! $line->in_predmer) {
                 continue;
             }
             $score = PredmerPositionKey::opisSimilarity($item['opis'] ?? null, $line->opis);
@@ -280,12 +232,32 @@ class OfferComparisonRunner
                 $bestKey = $lineKey;
             }
         }
-
-        if ($bestKey !== null && $bestScore >= 0.78) {
+        if ($bestKey !== null && $bestScore >= TenderDokumentacijaPositionComparer::MATCH_THRESHOLD) {
             return $bestKey;
         }
 
-        return $item['match_key'];
+        $candidates = array_filter([
+            PredmerPositionKey::opisKey($item['opis'] ?? null),
+            $item['match_key'] ?? null,
+            PredmerPositionKey::sifraKey($item['sifra'] ?? null),
+            PredmerPositionKey::rbKey($item['redni_broj'] ?? null),
+            PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
+                ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
+                : null,
+            PredmerPositionKey::rbKey($item['sifra'] ?? null),
+        ], fn ($k) => is_string($k) && $k !== '');
+        foreach ($candidates as $candidate) {
+            if (isset($linesByKey[$candidate]) && ! isset($usedKeys[$candidate])) {
+                return $candidate;
+            }
+        }
+
+        $key = (string) ($item['match_key'] ?? '');
+        if ($key === '' || isset($linesByKey[$key]) || isset($usedKeys[$key])) {
+            return 'added:'.md5(($item['opis'] ?? '').'|'.($item['sifra'] ?? '').'|'.($item['redni_broj'] ?? '').'|'.uniqid('', true));
+        }
+
+        return $key;
     }
 
     /**
@@ -297,7 +269,13 @@ class OfferComparisonRunner
     {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
         if ($ext === 'pdf') {
-            return $this->pdfParser->parse($path);
+            $items = $this->pdfParser->parse($path);
+            foreach ($items as $i => $item) {
+                $items[$i]['isporuka'] = $item['isporuka']
+                    ?? $this->positionComparer->pickIsporuka([], (string) ($item['opis'] ?? ''));
+            }
+
+            return $items;
         }
 
         return $this->parseExcelItems($path);
@@ -330,10 +308,11 @@ class OfferComparisonRunner
             $rb = $norm['redni_broj_pozicije'] ?? null;
             $poz = $norm['pozicija_predmera'] ?? null;
             $opis = $norm['opis_aktivnosti'] ?? null;
-            $key = PredmerPositionKey::sifraKey($sifra)
+            $cells = is_array($raw['cells'] ?? null) ? $raw['cells'] : [];
+            $key = PredmerPositionKey::opisKey($opis)
+                ?? PredmerPositionKey::sifraKey($sifra)
                 ?? (PredmerSifra::isHierarchical($poz) ? PredmerPositionKey::sifraKey($poz) : PredmerPositionKey::rbKey($poz))
-                ?? PredmerPositionKey::rbKey($rb)
-                ?? PredmerPositionKey::opisKey($opis);
+                ?? PredmerPositionKey::rbKey($rb);
             if ($key === null) {
                 continue;
             }
@@ -358,6 +337,7 @@ class OfferComparisonRunner
                 'kolicina' => $kolicina,
                 'cena' => $cena,
                 'ukupno' => $ukupno,
+                'isporuka' => $this->positionComparer->pickIsporuka($cells, (string) $opis),
             ];
         }
 
@@ -373,12 +353,63 @@ class OfferComparisonRunner
         $qtyDiff = $this->differs($line->predmer_kolicina, $item['kolicina'], self::QTY_TOL, self::QTY_TOL);
         $cenaDiff = $this->differs($line->predmer_cena, $item['cena'], self::PRICE_TOL_ABS, self::PRICE_TOL_REL);
         $ukupnoDiff = $this->differs($line->predmer_ukupno, $item['ukupno'], self::PRICE_TOL_ABS, self::PRICE_TOL_REL);
+        $opisChanged = PredmerPositionKey::normalizeOpis($line->opis)
+            !== PredmerPositionKey::normalizeOpis($item['opis'] ?? null);
+        $ispA = PredmerPositionKey::normalizeOpis($line->predmer_isporuka ?? null) ?? '';
+        $ispB = PredmerPositionKey::normalizeOpis($item['isporuka'] ?? null) ?? '';
+        $isporukaDiff = $ispA !== $ispB && ($ispA !== '' || $ispB !== '');
 
-        if ($qtyDiff || $cenaDiff || $ukupnoDiff) {
+        if ($qtyDiff || $cenaDiff || $ukupnoDiff || $opisChanged || $isporukaDiff) {
             return OfferComparisonLineValue::STATUS_CHANGED;
         }
 
         return OfferComparisonLineValue::STATUS_OK;
+    }
+
+    /**
+     * @param  array{match_key?: string, sifra?: ?string, redni_broj?: ?string, opis?: ?string, jm?: ?string, kolicina?: ?float, cena?: ?float, ukupno?: ?float, isporuka?: ?string}  $item
+     * @return array<string, mixed>
+     */
+    private function lineAttributes(int $comparisonId, array $item, bool $inPredmer, int $sort, string $matchKey): array
+    {
+        $payload = [
+            'offer_comparison_id' => $comparisonId,
+            'match_key' => $matchKey,
+            'sifra' => $item['sifra'] ?? null,
+            'redni_broj' => $item['redni_broj'] ?? null,
+            'opis' => $item['opis'] ?? null,
+            'jm' => $item['jm'] ?? null,
+            'predmer_kolicina' => $inPredmer ? ($item['kolicina'] ?? null) : null,
+            'predmer_cena' => $inPredmer ? ($item['cena'] ?? null) : null,
+            'predmer_ukupno' => $inPredmer ? ($item['ukupno'] ?? null) : null,
+            'in_predmer' => $inPredmer,
+            'sort_order' => $sort,
+        ];
+        if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
+            $payload['predmer_isporuka'] = $inPredmer ? ($item['isporuka'] ?? null) : null;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param  array{kolicina?: ?float, cena?: ?float, ukupno?: ?float, opis?: ?string, isporuka?: ?string}  $item
+     * @return array<string, mixed>
+     */
+    private function valueAttributes(string $status, array $item): array
+    {
+        $payload = [
+            'status' => $status,
+            'kolicina' => $item['kolicina'] ?? null,
+            'cena' => $item['cena'] ?? null,
+            'ukupno' => $item['ukupno'] ?? null,
+            'opis' => $item['opis'] ?? null,
+        ];
+        if (Schema::hasColumn('offer_comparison_line_values', 'isporuka')) {
+            $payload['isporuka'] = $item['isporuka'] ?? null;
+        }
+
+        return $payload;
     }
 
     private function differs(?float $a, ?float $b, float $absTol, float $relTol): bool

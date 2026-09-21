@@ -18,6 +18,7 @@ class OfferComparisonLine extends Model
         'predmer_kolicina',
         'predmer_cena',
         'predmer_ukupno',
+        'predmer_isporuka',
         'in_predmer',
         'sort_order',
     ];

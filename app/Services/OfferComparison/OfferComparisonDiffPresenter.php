@@ -1,0 +1,387 @@
+<?php
+
+namespace App\Services\OfferComparison;
+
+use App\Models\OfferComparison;
+use App\Models\OfferComparisonLine;
+use App\Models\OfferComparisonLineValue;
+use App\Services\Tender\TenderDokumentacijaPositionComparer;
+use App\Support\PredmerPositionKey;
+use Illuminate\Support\Collection;
+
+/**
+ * Prikaz poređenja ponuda: uparivanje po opisu, crveni diff, nove pozicije, Δ cena / isporuka.
+ * Računa se pri prikazu da i starija poređenja dobiju oznake bez ponovnog run-a.
+ */
+class OfferComparisonDiffPresenter
+{
+    private const QTY_TOL = 0.0001;
+
+    private const PRICE_TOL_ABS = 0.01;
+
+    private const PRICE_TOL_REL = 0.005;
+
+    public function __construct(
+        private readonly TenderDokumentacijaPositionComparer $comparer,
+    ) {}
+
+    /**
+     * @return array{counts: array<string, int>, rows: list<array<string, mixed>>}
+     */
+    public function present(OfferComparison $comparison): array
+    {
+        $bids = $comparison->bids;
+        $rows = [];
+        foreach ($comparison->lines as $line) {
+            $rows[] = $this->presentLine($line, $bids);
+        }
+
+        usort($rows, function ($x, $y) {
+            $order = [
+                'unique_b' => 0,
+                'unique_a' => 1,
+                'opis_changed' => 2,
+                'cena_diff' => 3,
+                'isporuka_diff' => 4,
+                'qty_diff' => 5,
+                'ok' => 6,
+            ];
+            $sx = $order[$x['kind'] ?? 'ok'] ?? 9;
+            $sy = $order[$y['kind'] ?? 'ok'] ?? 9;
+            if ($sx !== $sy) {
+                return $sx <=> $sy;
+            }
+
+            return strcmp((string) ($x['sifra'] ?? ''), (string) ($y['sifra'] ?? ''));
+        });
+
+        return [
+            'counts' => $this->countRows($rows),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
+     * @return array<string, mixed>
+     */
+    public function presentLine(OfferComparisonLine $line, Collection $bids): array
+    {
+        $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
+        $bidCells = [];
+        $opisChanged = false;
+        $cenaDiff = false;
+        $isporukaDiff = false;
+        $qtyDiff = false;
+        $anyMissing = false;
+        $anyAdded = ! $line->in_predmer;
+
+        foreach ($bids as $bid) {
+            $v = $line->valueForBid((int) $bid->id);
+            $cell = $this->presentBidCell($line, $v, $predmerIsporuka);
+            $bidCells[(int) $bid->id] = $cell;
+            $opisChanged = $opisChanged || $cell['opis_changed'];
+            $cenaDiff = $cenaDiff || $cell['cena_diff'];
+            $isporukaDiff = $isporukaDiff || $cell['isporuka_diff'];
+            $qtyDiff = $qtyDiff || $cell['qty_diff'];
+            $anyMissing = $anyMissing || $cell['missing'];
+            $anyAdded = $anyAdded || $cell['added'];
+        }
+
+        $uniqueA = $line->in_predmer && $anyMissing;
+        $uniqueB = $anyAdded || ! $line->in_predmer;
+        $kind = $this->lineKind($uniqueB, $uniqueA, $opisChanged, $cenaDiff, $isporukaDiff, $qtyDiff);
+        $filters = [$kind];
+        if ($uniqueB) {
+            $filters[] = 'unique_b';
+        }
+        if ($uniqueA) {
+            $filters[] = 'unique_a';
+        }
+        if ($opisChanged) {
+            $filters[] = 'opis';
+        }
+        if ($cenaDiff) {
+            $filters[] = 'cena';
+        }
+        if ($isporukaDiff) {
+            $filters[] = 'isporuka';
+        }
+        if ($qtyDiff) {
+            $filters[] = 'qty';
+        }
+
+        $opisHtml = $uniqueB && ! $line->in_predmer
+            ? '<span class="text-success fw-semibold">'.e((string) ($line->opis ?: '—')).'</span>'
+            : e((string) ($line->opis ?: '—'));
+
+        return [
+            'kind' => $kind,
+            'label' => match ($kind) {
+                'unique_b' => 'Nova pozicija',
+                'unique_a' => 'Samo u predmeru',
+                'opis_changed' => 'Izmenjen opis',
+                'cena_diff' => 'Razlika u ceni',
+                'isporuka_diff' => 'Razlika u isporuci',
+                'qty_diff' => 'Razlika u količini',
+                default => 'Poklapa se',
+            },
+            'filters' => array_values(array_unique($filters)),
+            'unique_a' => $uniqueA,
+            'unique_b' => $uniqueB,
+            'opis_changed' => $opisChanged,
+            'cena_diff' => $cenaDiff,
+            'isporuka_diff' => $isporukaDiff,
+            'qty_diff' => $qtyDiff,
+            'sifra' => $line->sifra,
+            'redni_broj' => $line->redni_broj,
+            'jm' => $line->jm,
+            'in_predmer' => $line->in_predmer,
+            'opis_html' => $opisHtml,
+            'predmer_kolicina' => $line->predmer_kolicina,
+            'predmer_cena' => $line->predmer_cena,
+            'predmer_ukupno' => $line->predmer_ukupno,
+            'predmer_isporuka' => $predmerIsporuka,
+            'bids' => $bidCells,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function classifyPair(
+        ?string $opisA,
+        ?string $opisB,
+        ?float $cenaA,
+        ?float $cenaB,
+        ?float $ukupnoA,
+        ?float $ukupnoB,
+        ?float $qtyA,
+        ?float $qtyB,
+        ?string $isporukaA,
+        ?string $isporukaB,
+        string $status = OfferComparisonLineValue::STATUS_OK,
+        bool $inPredmer = true,
+    ): array {
+        if ($status === OfferComparisonLineValue::STATUS_MISSING) {
+            return [
+                'missing' => true,
+                'added' => false,
+                'opis_changed' => false,
+                'cena_diff' => false,
+                'qty_diff' => false,
+                'isporuka_diff' => false,
+                'opis_html' => '—',
+            ];
+        }
+        if (! $inPredmer || $status === OfferComparisonLineValue::STATUS_ADDED) {
+            return [
+                'missing' => false,
+                'added' => true,
+                'opis_changed' => false,
+                'cena_diff' => false,
+                'qty_diff' => false,
+                'isporuka_diff' => false,
+                'opis_html' => '<span class="text-success fw-semibold">'.e((string) ($opisB ?: '—')).'</span>',
+            ];
+        }
+
+        $opisSame = PredmerPositionKey::normalizeOpis($opisA) === PredmerPositionKey::normalizeOpis($opisB);
+        $cenaDiff = $this->numberDiffers($cenaA, $cenaB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL)
+            || $this->numberDiffers($ukupnoA, $ukupnoB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL);
+        $qtyDiff = $this->numberDiffers($qtyA, $qtyB, self::QTY_TOL, self::QTY_TOL);
+        $ispA = PredmerPositionKey::normalizeOpis($isporukaA) ?? '';
+        $ispB = PredmerPositionKey::normalizeOpis($isporukaB) ?? '';
+        $isporukaDiff = $ispA !== $ispB && ($ispA !== '' || $ispB !== '');
+
+        return [
+            'missing' => false,
+            'added' => false,
+            'opis_changed' => ! $opisSame,
+            'cena_diff' => $cenaDiff,
+            'qty_diff' => $qtyDiff,
+            'isporuka_diff' => $isporukaDiff,
+            'opis_html' => $opisSame
+                ? e((string) ($opisB ?? $opisA ?? ''))
+                : $this->comparer->opisDiffHtml($opisA, $opisB),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentBidCell(OfferComparisonLine $line, ?OfferComparisonLineValue $v, ?string $predmerIsporuka): array
+    {
+        if (! $v) {
+            $flags = $this->classifyPair(
+                $line->opis,
+                null,
+                $line->predmer_cena,
+                null,
+                $line->predmer_ukupno,
+                null,
+                $line->predmer_kolicina,
+                null,
+                $predmerIsporuka,
+                null,
+                OfferComparisonLineValue::STATUS_MISSING,
+                $line->in_predmer,
+            );
+
+            return $this->cellFromFlags($flags, null, $predmerIsporuka, OfferComparisonLineValue::STATUS_MISSING);
+        }
+
+        $bidIsporuka = $this->resolveIsporuka($v->isporuka ?? null, $v->opis);
+        $status = (string) $v->status;
+        $flags = $this->classifyPair(
+            $line->opis,
+            $v->opis,
+            $line->predmer_cena,
+            $v->cena,
+            $line->predmer_ukupno,
+            $v->ukupno,
+            $line->predmer_kolicina,
+            $v->kolicina,
+            $predmerIsporuka,
+            $bidIsporuka,
+            $status,
+            $line->in_predmer,
+        );
+
+        return $this->cellFromFlags($flags, $v, $bidIsporuka, $status);
+    }
+
+    /**
+     * @param  array<string, mixed>  $flags
+     * @return array<string, mixed>
+     */
+    private function cellFromFlags(array $flags, ?OfferComparisonLineValue $v, ?string $isporuka, string $status): array
+    {
+        $css = match (true) {
+            $flags['added'] => 'oc-cell-added',
+            $flags['missing'] => 'oc-cell-missing',
+            $flags['opis_changed'] => 'oc-cell-opis',
+            $flags['cena_diff'] || $flags['isporuka_diff'] || $flags['qty_diff'] => 'oc-cell-changed',
+            default => 'oc-cell-ok',
+        };
+
+        return [
+            'status' => $status,
+            'css' => $css,
+            'kolicina' => $v?->kolicina,
+            'cena' => $v?->cena,
+            'ukupno' => $v?->ukupno,
+            'isporuka' => $isporuka,
+            'opis_html' => $flags['opis_html'],
+            'opis_changed' => $flags['opis_changed'],
+            'cena_diff' => $flags['cena_diff'],
+            'qty_diff' => $flags['qty_diff'],
+            'isporuka_diff' => $flags['isporuka_diff'],
+            'missing' => $flags['missing'],
+            'added' => $flags['added'],
+        ];
+    }
+
+    private function resolveIsporuka(mixed $stored, ?string $opis): ?string
+    {
+        $stored = is_string($stored) ? trim($stored) : '';
+        if ($stored !== '') {
+            return $stored;
+        }
+
+        return $this->comparer->pickIsporuka([], (string) $opis);
+    }
+
+    private function lineKind(
+        bool $uniqueB,
+        bool $uniqueA,
+        bool $opisChanged,
+        bool $cenaDiff,
+        bool $isporukaDiff,
+        bool $qtyDiff,
+    ): string {
+        if ($uniqueB) {
+            return 'unique_b';
+        }
+        if ($uniqueA && ! $opisChanged && ! $cenaDiff && ! $isporukaDiff) {
+            return 'unique_a';
+        }
+        if ($opisChanged) {
+            return 'opis_changed';
+        }
+        if ($cenaDiff) {
+            return 'cena_diff';
+        }
+        if ($isporukaDiff) {
+            return 'isporuka_diff';
+        }
+        if ($qtyDiff) {
+            return 'qty_diff';
+        }
+        if ($uniqueA) {
+            return 'unique_a';
+        }
+
+        return 'ok';
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, int>
+     */
+    private function countRows(array $rows): array
+    {
+        $c = [
+            'total' => count($rows),
+            'ok' => 0,
+            'unique_a' => 0,
+            'unique_b' => 0,
+            'opis_changed' => 0,
+            'cena_diff' => 0,
+            'isporuka_diff' => 0,
+            'qty_diff' => 0,
+        ];
+        foreach ($rows as $row) {
+            if (($row['kind'] ?? '') === 'ok') {
+                $c['ok']++;
+            }
+            if (! empty($row['unique_a'])) {
+                $c['unique_a']++;
+            }
+            if (! empty($row['unique_b'])) {
+                $c['unique_b']++;
+            }
+            if (! empty($row['opis_changed'])) {
+                $c['opis_changed']++;
+            }
+            if (! empty($row['cena_diff'])) {
+                $c['cena_diff']++;
+            }
+            if (! empty($row['isporuka_diff'])) {
+                $c['isporuka_diff']++;
+            }
+            if (! empty($row['qty_diff'])) {
+                $c['qty_diff']++;
+            }
+        }
+
+        return $c;
+    }
+
+    private function numberDiffers(?float $a, ?float $b, float $absTol, float $relTol): bool
+    {
+        if ($a === null && $b === null) {
+            return false;
+        }
+        if ($a === null || $b === null) {
+            return true;
+        }
+        $d = abs($a - $b);
+        if ($d <= $absTol) {
+            return false;
+        }
+        $base = max(abs($a), abs($b), 1e-9);
+
+        return ($d / $base) > $relTol;
+    }
+}

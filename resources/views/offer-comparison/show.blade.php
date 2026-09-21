@@ -2,16 +2,24 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $bids = $comparison->bids;
+    $rows = $diff['rows'] ?? [];
+    $counts = $diff['counts'] ?? [];
+    $fmt = fn ($n) => $n === null || $n === '' ? '—' : number_format((float) $n, 2, ',', '.');
+@endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
+    .oc-cell-opis { background: #ffebee; }
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
+    .oc-table del { text-decoration: line-through; }
 </style>
 
-<div class="container-fluid px-3" style="max-width: 1400px;">
+<div class="container-fluid px-3" style="max-width: 1600px;">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
             <h2 class="fw-bold mb-1">{{ $comparison->title ?: ('Poređenje #'.$comparison->id) }}</h2>
@@ -29,6 +37,7 @@
                     @else
                         {{ $comparison->predmer_name }}
                     @endif
+                    · uparivanje po opisu
                 </div>
             @endif
         </div>
@@ -58,76 +67,128 @@
         <div class="alert alert-danger">{{ $comparison->error_message }}</div>
     @endif
 
-    <div class="small mb-2">
-        <span class="badge oc-cell-ok border text-dark">OK</span>
-        <span class="badge oc-cell-changed text-dark">Izmenjeno</span>
-        <span class="badge oc-cell-missing text-dark">Obrisano / nema</span>
-        <span class="badge oc-cell-added text-dark">Dodata pozicija</span>
-    </div>
-
     @if($comparison->status === 'ready' || $comparison->lines->isNotEmpty())
-        @php $bids = $comparison->bids; @endphp
+        <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
+            <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
+        </div>
         <div class="table-responsive border rounded">
-            <table class="table table-bordered table-sm oc-table mb-0">
+            <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table">
                 <thead class="table-light">
                     <tr>
+                        <th>Oznaka</th>
                         <th class="oc-sticky">Šifra / rb</th>
-                        <th>Opis</th>
+                        <th>Opis predmer</th>
                         <th>JM</th>
                         <th>Predmer kol.</th>
                         <th>Predmer jc</th>
                         <th>Predmer uk.</th>
+                        <th>Isporuka predmer</th>
                         @foreach($bids as $bid)
-                            <th colspan="3" class="text-center">{{ $bid->displayLabel() }}</th>
+                            <th colspan="5" class="text-center">{{ $bid->displayLabel() }}</th>
                         @endforeach
                     </tr>
                     <tr>
+                        <th></th>
                         <th class="oc-sticky"></th>
                         <th></th>
                         <th></th>
                         <th></th>
                         <th></th>
                         <th></th>
+                        <th></th>
                         @foreach($bids as $bid)
+                            <th>opis</th>
                             <th>kol.</th>
                             <th>jc</th>
                             <th>uk.</th>
+                            <th>isporuka</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($comparison->lines as $line)
-                        <tr>
-                            <td class="oc-sticky">
-                                <div class="fw-semibold">{{ $line->sifra ?: '—' }}</div>
-                                @if($line->redni_broj)
-                                    <div class="text-muted">rb {{ $line->redni_broj }}</div>
+                    @foreach($rows as $row)
+                        @php
+                            $kind = $row['kind'] ?? 'ok';
+                            $badge = match ($kind) {
+                                'unique_b' => 'bg-success',
+                                'unique_a' => 'bg-secondary',
+                                'opis_changed' => 'bg-danger',
+                                'cena_diff' => 'bg-warning text-dark',
+                                'isporuka_diff' => 'bg-info text-dark',
+                                'qty_diff' => 'bg-warning text-dark',
+                                default => 'bg-light text-dark',
+                            };
+                        @endphp
+                        <tr class="js-cmp-row" data-cmp-kinds="{{ implode(' ', $row['filters'] ?? [$kind]) }}">
+                            <td>
+                                <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
+                                @if(! empty($row['unique_b']) && $kind !== 'unique_b')
+                                    <div><span class="badge bg-success">novo</span></div>
+                                @endif
+                                @if(! empty($row['opis_changed']) && $kind !== 'opis_changed')
+                                    <div><span class="badge bg-danger">opis</span></div>
+                                @endif
+                                @if(! empty($row['cena_diff']) && $kind !== 'cena_diff')
+                                    <div><span class="badge bg-warning text-dark">cena</span></div>
+                                @endif
+                                @if(! empty($row['isporuka_diff']) && $kind !== 'isporuka_diff')
+                                    <div><span class="badge bg-info text-dark">isporuka</span></div>
                                 @endif
                             </td>
-                            <td style="min-width:180px;max-width:280px;">{{ \Illuminate\Support\Str::limit($line->opis, 120) }}</td>
-                            <td>{{ $line->jm ?: '—' }}</td>
-                            <td>{{ $line->predmer_kolicina !== null ? number_format($line->predmer_kolicina, 2, ',', '.') : '—' }}</td>
-                            <td>{{ $line->predmer_cena !== null ? number_format($line->predmer_cena, 2, ',', '.') : '—' }}</td>
-                            <td>{{ $line->predmer_ukupno !== null ? number_format($line->predmer_ukupno, 2, ',', '.') : '—' }}</td>
+                            <td class="oc-sticky">
+                                <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
+                                @if(! empty($row['redni_broj']))
+                                    <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
+                                @endif
+                            </td>
+                            <td style="min-width:180px;max-width:320px;">{!! $row['opis_html'] !!}</td>
+                            <td>{{ $row['jm'] ?: '—' }}</td>
+                            <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}</td>
+                            <td>{{ $fmt($row['predmer_cena'] ?? null) }}</td>
+                            <td>{{ $fmt($row['predmer_ukupno'] ?? null) }}</td>
+                            <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</td>
                             @foreach($bids as $bid)
-                                @php $v = $line->valueForBid($bid->id); @endphp
-                                @if(!$v)
-                                    <td class="oc-cell-missing" colspan="3">—</td>
+                                @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
+                                @if(! $v)
+                                    <td class="oc-cell-missing" colspan="5">—</td>
                                 @else
-                                    <td class="{{ $v->cssClass() }}">
-                                        {{ $v->kolicina !== null ? number_format($v->kolicina, 2, ',', '.') : '—' }}
+                                    <td class="{{ $v['css'] }}" style="min-width:160px;max-width:280px;">
+                                        @if($v['missing'])
+                                            <span class="small">nema</span>
+                                        @elseif($v['added'])
+                                            {!! $v['opis_html'] !!}
+                                        @elseif($v['opis_changed'])
+                                            {!! $v['opis_html'] !!}
+                                        @else
+                                            <span class="text-muted">isto</span>
+                                        @endif
                                     </td>
-                                    <td class="{{ $v->cssClass() }}">
-                                        {{ $v->cena !== null ? number_format($v->cena, 2, ',', '.') : '—' }}
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }}">
+                                        {{ $fmt($v['kolicina'] ?? null) }}
                                     </td>
-                                    <td class="{{ $v->cssClass() }}">
-                                        {{ $v->ukupno !== null ? number_format($v->ukupno, 2, ',', '.') : '—' }}
-                                        @if($v->status === 'missing')
-                                            <div class="small">nema</div>
-                                        @elseif($v->status === 'added')
-                                            <div class="small">novo</div>
-                                        @elseif($v->status === 'changed')
-                                            <div class="small">Δ</div>
+                                    <td class="{{ $v['css'] }}">
+                                        <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
+                                            {{ $fmt($v['cena'] ?? null) }}
+                                        </span>
+                                    </td>
+                                    <td class="{{ $v['css'] }}">
+                                        <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
+                                            {{ $fmt($v['ukupno'] ?? null) }}
+                                        </span>
+                                    </td>
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }}">
+                                        @if($v['missing'])
+                                            —
+                                        @elseif(! empty($v['isporuka_diff']))
+                                            <div class="small"><del>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</del></div>
+                                            <div>{{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}</div>
+                                        @else
+                                            {{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}
                                         @endif
                                     </td>
                                 @endif
@@ -137,7 +198,10 @@
                 </tbody>
             </table>
         </div>
-        <div class="small text-muted mt-2">{{ $comparison->lines->count() }} stavki · {{ $bids->count() }} ponuda</div>
+        <div class="small text-muted mt-2">
+            {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
+            Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno. Nove pozicije su samo u ponudi. Δ cena i Δ isporuka su odvojene od opisa.
+        </div>
     @elseif($comparison->status === 'processing')
         <div class="alert alert-warning">Obrada u toku — osveži stranicu za trenutak.</div>
     @else
@@ -145,3 +209,34 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const table = document.getElementById('cmp-table');
+    const filters = document.getElementById('cmp-filters');
+    if (!table || !filters) return;
+    filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const f = btn.getAttribute('data-cmp-filter');
+            filters.querySelectorAll('button').forEach((b) => {
+                b.classList.remove('btn-dark');
+                if (!b.classList.contains('btn-outline-success')
+                    && !b.classList.contains('btn-outline-secondary')
+                    && !b.classList.contains('btn-outline-danger')
+                    && !b.classList.contains('btn-outline-warning')
+                    && !b.classList.contains('btn-outline-info')) {
+                    b.classList.add('btn-outline-dark');
+                }
+            });
+            btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
+            btn.classList.add('btn-dark');
+            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
+                tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
+            });
+        });
+    });
+})();
+</script>
+@endpush
