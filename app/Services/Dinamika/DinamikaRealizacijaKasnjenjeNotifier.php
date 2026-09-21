@@ -130,13 +130,14 @@ class DinamikaRealizacijaKasnjenjeNotifier
             return 0;
         }
 
-        $izmene = DinamikaCascadeShiftNotice::izmene([
+        $izmene = DinamikaCascadeShiftNotice::withGanttUrls(DinamikaCascadeShiftNotice::izmene([
             'id' => $stavka->id,
             'sifra' => $stavka->sifra,
             'opis' => $stavka->opis_radova,
+            'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
             'realni_pocetak' => $stavka->realni_pocetak,
             'realni_kraj' => $stavka->realni_kraj,
-        ], $delayImpact);
+        ], $delayImpact), (int) $project->id);
         if ($izmene === []) {
             return 0;
         }

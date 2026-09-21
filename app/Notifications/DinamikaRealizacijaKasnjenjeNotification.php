@@ -56,6 +56,10 @@ class DinamikaRealizacijaKasnjenjeNotification extends Notification
             'verzija' => $this->verzija,
             'dinamika_id' => $this->izmene[0]['dinamika_id'] ?? null,
         ]));
+        if ($isCascade) {
+            $url = $this->izmene[0]['gantt_url']
+                ?? route('plan-ugovaranja.gantt-view', $this->project->id);
+        }
 
         return [
             'type' => $isCascade ? 'dinamika_pomerene_stavke' : 'dinamika_realizacija_kasnjenje',

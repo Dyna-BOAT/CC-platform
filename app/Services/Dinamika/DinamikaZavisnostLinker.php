@@ -169,7 +169,11 @@ class DinamikaZavisnostLinker
                 }
                 $label = $this->peerLabel($from, (string) $link->type, (int) $link->lag_days);
                 if ($label !== '') {
-                    $predsByPlan[$planId][$label] = $label;
+                    $predsByPlan[$planId][$label] = [
+                        'label' => $label,
+                        'plan_id' => (int) ($from->plan_ugovaranja_id ?? 0) ?: null,
+                        'dinamika_id' => (int) $from->id,
+                    ];
                 }
             }
             foreach ($din->successorLinks as $link) {
@@ -182,7 +186,11 @@ class DinamikaZavisnostLinker
                 }
                 $label = $this->peerLabel($to, (string) $link->type, (int) $link->lag_days);
                 if ($label !== '') {
-                    $succsByPlan[$planId][$label] = $label;
+                    $succsByPlan[$planId][$label] = [
+                        'label' => $label,
+                        'plan_id' => (int) ($to->plan_ugovaranja_id ?? 0) ?: null,
+                        'dinamika_id' => (int) $to->id,
+                    ];
                 }
             }
         }

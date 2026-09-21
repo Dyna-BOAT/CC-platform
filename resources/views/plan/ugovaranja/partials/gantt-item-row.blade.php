@@ -95,6 +95,24 @@
 
     $showPomeranjeLane = $hasPomeranjePlan || $hasPomeranjeRealno;
 
+    $normalizeGanttPeer = function ($p) {
+        if (is_array($p)) {
+            return [
+                'label' => trim((string) ($p['label'] ?? '')),
+                'plan_id' => ! empty($p['plan_id']) ? (int) $p['plan_id'] : null,
+            ];
+        }
+
+        return ['label' => trim((string) $p), 'plan_id' => null];
+    };
+    $ganttPred = collect($item->gantt_prethodnici ?? [])->map($normalizeGanttPeer)->filter(fn ($p) => $p['label'] !== '')->values()->all();
+    $ganttSucc = collect($item->gantt_naslednici ?? [])->map($normalizeGanttPeer)->filter(fn ($p) => $p['label'] !== '')->values()->all();
+    $ganttPredLabels = array_column($ganttPred, 'label');
+    $ganttSuccLabels = array_column($ganttSucc, 'label');
+    $ganttVisakNotes = is_array($item->gantt_kolicina_kontrola ?? null)
+        ? array_values(array_filter($item->gantt_kolicina_kontrola['visak_napomene'] ?? []))
+        : [];
+
     // Popup source (napomena/STOP) iz dinamike
     $src = $item->odstupanje_source ?? null;
     $srcLabel = is_array($src) ? ($src['label'] ?? null) : null;
@@ -105,7 +123,11 @@
         $srcVer = $srcVer ?? ($pomeranjePlan['verzija_br'] ?? null);
     }
 @endphp
-<tr @if($accordionChild) class="gantt-grupa-child" data-gantt-grupa="{{ $accordionGroupId }}" @endif>
+<tr id="gantt-plan-{{ $item->id }}"
+    data-prethodne="{{ e(json_encode($ganttPred, JSON_UNESCAPED_UNICODE)) }}"
+    data-nasledne="{{ e(json_encode($ganttSucc, JSON_UNESCAPED_UNICODE)) }}"
+    data-kolicina-napomene="{{ e(json_encode($ganttVisakNotes, JSON_UNESCAPED_UNICODE)) }}"
+    @if($accordionChild) class="gantt-grupa-child" data-gantt-grupa="{{ $accordionGroupId }}" @endif>
                                         <td style="position: sticky; left: 0; background: {{ $accordionChild ? '#fafbfc' : 'white' }}; z-index: 5; color: #333;{{ $accordionChild ? ' padding-left: 1.25rem;' : '' }}">
                                             @if($accordionChild)
                                                 <span class="text-muted me-1">↳</span>
@@ -142,13 +164,31 @@
                                                     @endif
                                                 </div>
                                             @endif
-                                            @if(!empty($item->gantt_prethodnici) || !empty($item->gantt_naslednici))
+                                            @if(!empty($ganttPred) || !empty($ganttSucc))
                                                 <div class="small mt-1" style="color: #555; font-size: 11px;">
-                                                    @if(!empty($item->gantt_prethodnici))
-                                                        <div>Pred: {{ implode(' · ', $item->gantt_prethodnici) }}</div>
+                                                    @if(!empty($ganttPred))
+                                                        <div>Prethodne aktivnosti:
+                                                            @foreach($ganttPred as $peer)
+                                                                @if(!empty($peer['plan_id']))
+                                                                    <a href="#gantt-plan-{{ $peer['plan_id'] }}" class="js-gantt-plan-link">{{ $peer['label'] }}</a>
+                                                                @else
+                                                                    {{ $peer['label'] }}
+                                                                @endif
+                                                                @if(! $loop->last) · @endif
+                                                            @endforeach
+                                                        </div>
                                                     @endif
-                                                    @if(!empty($item->gantt_naslednici))
-                                                        <div>Nasl: {{ implode(' · ', $item->gantt_naslednici) }}</div>
+                                                    @if(!empty($ganttSucc))
+                                                        <div>Nasledne aktivnosti:
+                                                            @foreach($ganttSucc as $peer)
+                                                                @if(!empty($peer['plan_id']))
+                                                                    <a href="#gantt-plan-{{ $peer['plan_id'] }}" class="js-gantt-plan-link">{{ $peer['label'] }}</a>
+                                                                @else
+                                                                    {{ $peer['label'] }}
+                                                                @endif
+                                                                @if(! $loop->last) · @endif
+                                                            @endforeach
+                                                        </div>
                                                     @endif
                                                 </div>
                                             @endif
@@ -192,6 +232,22 @@
                                                     data-src-plan-id="{{ $lsSrcPlanId }}"
                                                     data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >STOP</span>
+                                            @endif
+                                            @if($ganttVisakNotes !== [])
+                                                <span
+                                                    class="badge bg-danger ms-1 js-odstupanje-open"
+                                                    style="font-size: 10px; cursor:pointer;"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->grupaRadova->naziv ?? ($item->pozicijaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                    data-src-ver="{{ $srcVer }}"
+                                                    data-src-label="visak"
+                                                    data-src-napomena="{{ e(implode("\n", $ganttVisakNotes)) }}"
+                                                    title="{{ e(implode("\n", $ganttVisakNotes)) }}"
+                                                >Višak &gt;20%</span>
                                             @endif
                                             @php $ganttDopunskeDin = collect($item->dinamike ?? [])->filter(fn ($d) => !empty($d->dopunska_ponuda))->values(); @endphp
                                             @foreach($ganttDopunskeDin as $dDin)
@@ -603,19 +659,26 @@
                                         <td>
                                             @php
                                                 $qtyK = $item->gantt_kolicina_kontrola ?? null;
-                                                $hasQtyK = is_array($qtyK) && (float) ($qtyK['plan_qty'] ?? 0) > 0;
+                                                $hasPozicije = is_array($qtyK) && (int) ($qtyK['pozicija_ukupno'] ?? 0) > 0;
+                                                $hasQtyK = is_array($qtyK) && ($hasPozicije || (float) ($qtyK['plan_qty'] ?? 0) > 0);
                                                 $qtyPad = $hasQtyK ? 14 : 0;
                                                 $qtyFillPct = $hasQtyK
                                                     ? min(100, max(0, (float) ($qtyK['pct'] ?? 0)))
                                                     : 0;
                                                 $qtyJed = $hasQtyK ? trim((string) ($qtyK['jedinica'] ?? '')) : '';
-                                                $qtyLabel = $hasQtyK
-                                                    ? (
+                                                $qtyLabel = '';
+                                                if ($hasPozicije) {
+                                                    $qtyLabel = ($qtyK['pozicija_label'] ?? (($qtyK['pozicija_zatvoreno'] ?? 0).' / '.$qtyK['pozicija_ukupno'])).' poz.';
+                                                    if ((int) ($qtyK['visak_count'] ?? 0) > 0) {
+                                                        $qtyLabel .= ' višak';
+                                                    }
+                                                } elseif ($hasQtyK) {
+                                                    $qtyLabel = (
                                                         ((float) ($qtyK['gk_qty'] ?? 0) > 0)
                                                             ? ($qtyK['gk_qty_fmt'] . ' / ' . $qtyK['plan_qty_fmt'])
                                                             : $qtyK['plan_qty_fmt']
-                                                    ) . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
-                                                    : '';
+                                                    ) . ($qtyJed !== '' ? (' ' . $qtyJed) : '');
+                                                }
                                                 $odobrenaParts = $hasQtyK ? array_values(array_filter([
                                                     $qtyK['odobrena_partner'] ?? null,
                                                     (($canSeeMoney ?? false) && ! empty($qtyK['odobrena_vrednost_fmt']))
@@ -623,9 +686,13 @@
                                                         : null,
                                                     $qtyK['odobrena_fajl'] ?? null,
                                                 ])) : [];
+                                                $visakNapomene = $hasQtyK ? array_values(array_filter($qtyK['visak_napomene'] ?? [])) : [];
                                                 $qtyTitle = $hasQtyK
                                                     ? (
-                                                        'Količine: ugovorena ponuda vs realizacija'
+                                                        ($hasPozicije
+                                                            ? ('Pozicije predmera: zatvoreno '.$qtyK['pozicija_zatvoreno'].' / ukupno '.$qtyK['pozicija_ukupno'])
+                                                            : ('Količine: ugovorena ponuda vs realizacija')
+                                                        )
                                                         . (match ($qtyK['izvor'] ?? '') {
                                                             'odobrena_ponuda' => ' (uvoz iz odobrene ponude)',
                                                             'predmer' => ' (kontrola iz predmera, uvoz ponude još nije urađen)',
@@ -633,23 +700,28 @@
                                                             'plan' => ' (kontrola iz plana, uvoz ponude još nije urađen)',
                                                             default => '',
                                                         })
-                                                        . ': ugovoreno ' . $qtyK['plan_qty_fmt']
-                                                        . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
-                                                        . ((float) ($qtyK['gk_qty'] ?? 0) > 0
-                                                            ? ('; realizacija (ručni unos) ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
-                                                            : '; realizacija još nije uneta')
+                                                        . (! $hasPozicije
+                                                            ? (': ugovoreno ' . $qtyK['plan_qty_fmt']
+                                                                . ($qtyJed !== '' ? (' ' . $qtyJed) : '')
+                                                                . ((float) ($qtyK['gk_qty'] ?? 0) > 0
+                                                                    ? ('; realizacija (ručni unos) ' . $qtyK['gk_qty_fmt'] . ' (' . number_format((float) $qtyK['pct'], 1, ',', '.') . '%)')
+                                                                    : '; realizacija još nije uneta'))
+                                                            : '')
                                                         . (!empty($qtyK['opis']) ? (' — ' . $qtyK['opis']) : '')
                                                         . ($odobrenaParts !== [] ? (' — Odobrena ponuda: ' . implode(' · ', $odobrenaParts)) : '')
+                                                        . ($visakNapomene !== [] ? (' — ' . implode(' ', $visakNapomene)) : '')
                                                     )
                                                     : '';
+                                                $qtyBarColor = !empty($visakNapomene) ? '#dc3545' : (!empty($qtyK['visak_count']) ? '#fd7e14' : '#198754');
+                                                $qtyTextColor = !empty($visakNapomene) ? '#fff' : (!empty($qtyK['visak_count']) ? '#7a3b00' : '#0f5132');
                                             @endphp
                                             <div style="position: relative; height: {{ (($hasPlanirano || $hasRealno || $showPomeranjeLane) ? 78 : 48) + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; background: #f8f9fa; border-radius: 3px;">
                                                 @if($hasQtyK)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: #e8f5e9; border: 1px solid {{ $qtyBarColor }}; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
                                                          title="{{ e($qtyTitle) }}"
                                                          data-bs-toggle="tooltip">
-                                                        <div style="width: {{ $qtyFillPct }}%; height: 100%; background: linear-gradient(90deg, #157347, #198754); border-radius: 2px;"></div>
-                                                        <small style="position: absolute; left: 4px; top: 0; color: #0f5132; font-weight: 700; font-size: 8px; line-height: 11px; white-space: nowrap;">
+                                                        <div style="width: {{ $qtyFillPct }}%; height: 100%; background: linear-gradient(90deg, {{ $qtyBarColor }}, {{ $qtyBarColor }}); border-radius: 2px;"></div>
+                                                        <small style="position: absolute; left: 4px; top: 0; color: {{ $qtyTextColor }}; font-weight: 700; font-size: 8px; line-height: 11px; white-space: nowrap;">
                                                             {{ $qtyLabel }}
                                                         </small>
                                                     </div>
@@ -733,7 +805,7 @@
                                                 <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
                                                 @if(!$hasRealno && !$hasPlanirano && !$hasPomeranjePlan)
                                                     <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ 16 + $qtyPad }}px;"
-                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)@if(!empty($item->gantt_prethodnici)) | Pred: {{ implode(', ', $item->gantt_prethodnici) }}@endif @if(!empty($item->gantt_naslednici)) | Nasl: {{ implode(', ', $item->gantt_naslednici) }}@endif"
+                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)@if(!empty($ganttPredLabels)) | Prethodne aktivnosti: {{ implode(', ', $ganttPredLabels) }}@endif @if(!empty($ganttSuccLabels)) | Nasledne aktivnosti: {{ implode(', ', $ganttSuccLabels) }}@endif"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
                                                             Plan

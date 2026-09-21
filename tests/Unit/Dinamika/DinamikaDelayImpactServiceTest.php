@@ -87,6 +87,19 @@ class DinamikaDelayImpactServiceTest extends TestCase
         $this->assertSame([], $result['affected']);
     }
 
+    public function test_existing_real_dates_shift_by_delay_days(): void
+    {
+        $shifted = DinamikaDelayImpactService::shiftExistingRealDates(
+            '2026-05-10',
+            '2026-05-13',
+            7
+        );
+
+        $this->assertSame('2026-05-17', $shifted['realni_pocetak']);
+        $this->assertSame('2026-05-20', $shifted['realni_kraj']);
+        $this->assertSame([], DinamikaDelayImpactService::shiftExistingRealDates(null, null, 7));
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */

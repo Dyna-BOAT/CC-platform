@@ -61,8 +61,8 @@ class DinamikaStavkaChangeLogger
         'pocetak_ir' => 'Planirani početak',
         'kraj_ir' => 'Planirani kraj',
         'trajanje' => 'Trajanje',
-        'prethodnici' => 'Prethodnici',
-        'naslednici' => 'Naslednici',
+        'prethodnici' => 'Prethodne aktivnosti',
+        'naslednici' => 'Nasledne aktivnosti',
         'potpisivanje_ugovora' => 'Datum ugovaranja',
         'realni_pocetak' => 'Realni početak',
         'realni_kraj' => 'Realni kraj',
@@ -365,7 +365,7 @@ class DinamikaStavkaChangeLogger
      *
      * Kada se na dopunskoj stavci postavi/promeni realni početak, planirani datumi
      * (pocetak_ir / kraj_ir) pomeraju se za isti Δ dana = realni_pocetak − stari planirani početak.
-     * Trajanje (razmak početak–kraj) ostaje isto. Naslednici se kaskadiraju u kontroleru preko grafa zavisnosti.
+     * Trajanje (razmak početak–kraj) ostaje isto. Nasledne aktivnosti se kaskadiraju u kontroleru preko grafa zavisnosti.
      * Prethodne planirane vrednosti ide u pomereno_* preko applyDateShiftTracking.
      *
      * @param  array<string, mixed>  $beforeAttributes  captureAttributes() pre izmene

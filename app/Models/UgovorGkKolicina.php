@@ -27,10 +27,14 @@ class UgovorGkKolicina extends Model
         'podpozicija_radova_id',
         'kat_label',
         'kat_score',
+        'zatvorena',
+        'zatvorena_at',
     ];
 
     protected $casts = [
         'kolicina' => 'decimal:4',
+        'zatvorena' => 'boolean',
+        'zatvorena_at' => 'datetime',
     ];
 
     public function project(): BelongsTo

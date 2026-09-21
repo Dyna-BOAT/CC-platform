@@ -21,6 +21,7 @@ use App\Models\UgovorGkKolicina;
 use App\Models\UgovorGkKolicinaRealizacija;
 use App\Services\Finance\GanttCashflowPsitService;
 use App\Services\Finance\GanttPlanAvansService;
+use App\Services\Finance\GkPredmerPozicijaProgress;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\OdobrenaPonudaExtractException;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
@@ -2664,6 +2665,35 @@ class PlanUgovaranjaController extends Controller
             );
         }
 
+        $this->stampGkVisakNapomena($kolicina->fresh());
+
+        $serialized = $this->serializeGkKolicinaRows(collect([$kolicina->fresh()]))[0] ?? null;
+
+        return response()->json([
+            'ok' => true,
+            'row' => $serialized,
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
+     * Zatvori / ponovo otvori poziciju predmera iz odobrene ponude.
+     */
+    public function toggleGkKolicinaZatvorena(Request $request, Project $project, UgovorGkKolicina $kolicina)
+    {
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
+        abort_unless((int) $kolicina->project_id === (int) $project->id, 404);
+        abort_unless(Schema::hasColumn('ugovor_gk_kolicinas', 'zatvorena'), 422, 'Pokreni migracije za zatvaranje pozicije.');
+
+        $request->validate([
+            'zatvorena' => 'required|boolean',
+        ]);
+        $closed = $request->boolean('zatvorena');
+        $kolicina->zatvorena = $closed;
+        $kolicina->zatvorena_at = $closed ? now() : null;
+        $kolicina->save();
+
+        $this->stampGkVisakNapomena($kolicina->fresh());
+
         $serialized = $this->serializeGkKolicinaRows(collect([$kolicina->fresh()]))[0] ?? null;
 
         return response()->json([
@@ -3390,66 +3420,105 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Zelena linija na Gantt-u: ugovorena ponuda (kontrola) vs ručna realizacija (GK).
+     * Zelena linija na Gantt-u: zatvorene pozicije predmera / ukupno (odobrena ponuda).
      */
     private function attachGanttKolicinaKontrola($planItems, Project $project): void
     {
-        $ponudaByPlan = [];
-        $realByPlan = [];
+        $positionsByPlan = [];
         $jedinicaByPlan = [];
         $opisByPlan = [];
+        $realByGk = [];
 
         if (Schema::hasTable('ugovor_gk_kolicinas')) {
-            $cols = ['plan_ugovaranja_id', 'kolicina', 'izvor', 'jedinica', 'opis', 'napomena'];
+            $hasZatvorena = Schema::hasColumn('ugovor_gk_kolicinas', 'zatvorena');
+            $cols = ['id', 'plan_ugovaranja_id', 'kolicina', 'izvor', 'jedinica', 'opis', 'napomena', 'sifra'];
+            if ($hasZatvorena) {
+                $cols[] = 'zatvorena';
+            }
             $gkRows = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
                 ->get($cols);
+            $gkIds = $gkRows->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+            if ($gkIds !== [] && Schema::hasTable('ugovor_gk_kolicina_realizacijas')) {
+                $sums = UgovorGkKolicinaRealizacija::query()
+                    ->whereIn('ugovor_gk_kolicina_id', $gkIds)
+                    ->groupBy('ugovor_gk_kolicina_id')
+                    ->selectRaw('ugovor_gk_kolicina_id as gid, SUM(kolicina) as qty')
+                    ->get();
+                foreach ($sums as $sumRow) {
+                    $realByGk[(int) $sumRow->gid] = (float) $sumRow->qty;
+                }
+            }
             foreach ($gkRows as $row) {
                 $pid = (int) ($row->plan_ugovaranja_id ?? 0);
                 if ($pid <= 0) {
                     continue;
                 }
-                $qty = (float) $row->kolicina;
                 $izvor = strtolower(trim((string) ($row->izvor ?? 'rucno')));
-                if ($izvor === 'odobrena_ponuda') {
-                    $ponudaByPlan[$pid] = ($ponudaByPlan[$pid] ?? 0) + $qty;
-                    if (empty($jedinicaByPlan[$pid]) && filled($row->jedinica)) {
-                        $jedinicaByPlan[$pid] = trim((string) $row->jedinica);
-                    }
-                    $bit = trim((string) ($row->opis ?: $row->napomena ?: ''));
-                    if ($bit !== '') {
-                        $opisByPlan[$pid][] = $bit;
-                    }
-                } else {
-                    $realByPlan[$pid] = ($realByPlan[$pid] ?? 0) + $qty;
+                if ($izvor !== 'odobrena_ponuda') {
+                    continue;
                 }
-            }
-        }
-
-        if (Schema::hasTable('ugovor_gk_kolicina_realizacijas') && Schema::hasTable('ugovor_gk_kolicinas')) {
-            $sitSums = UgovorGkKolicinaRealizacija::query()
-                ->join('ugovor_gk_kolicinas', 'ugovor_gk_kolicinas.id', '=', 'ugovor_gk_kolicina_realizacijas.ugovor_gk_kolicina_id')
-                ->where('ugovor_gk_kolicinas.project_id', $project->id)
-                ->whereNotNull('ugovor_gk_kolicinas.plan_ugovaranja_id')
-                ->groupBy('ugovor_gk_kolicinas.plan_ugovaranja_id')
-                ->selectRaw('ugovor_gk_kolicinas.plan_ugovaranja_id as plan_id, SUM(ugovor_gk_kolicina_realizacijas.kolicina) as qty')
-                ->get();
-            foreach ($sitSums as $sumRow) {
-                $pid = (int) $sumRow->plan_id;
-                if ($pid > 0) {
-                    $realByPlan[$pid] = ($realByPlan[$pid] ?? 0) + (float) $sumRow->qty;
+                $positionsByPlan[$pid][] = [
+                    'odobreno' => (float) $row->kolicina,
+                    'realizovano' => (float) ($realByGk[(int) $row->id] ?? 0),
+                    'zatvorena' => $hasZatvorena && (bool) $row->zatvorena,
+                    'sifra' => $row->sifra,
+                    'opis' => $row->opis,
+                    'napomena' => $row->napomena,
+                ];
+                if (empty($jedinicaByPlan[$pid]) && filled($row->jedinica)) {
+                    $jedinicaByPlan[$pid] = trim((string) $row->jedinica);
+                }
+                $bit = trim((string) ($row->opis ?: $row->napomena ?: ''));
+                if ($bit !== '') {
+                    $opisByPlan[$pid][] = $bit;
                 }
             }
         }
 
         foreach ($planItems as $item) {
             $pid = (int) $item->id;
-            $planQty = (float) ($ponudaByPlan[$pid] ?? 0);
+            $positions = $positionsByPlan[$pid] ?? [];
             $jedinica = $jedinicaByPlan[$pid] ?? null;
-            $izvor = $planQty > 0 ? 'odobrena_ponuda' : null;
             $opisParts = array_values(array_unique($opisByPlan[$pid] ?? []));
+            $izvor = $positions !== [] ? 'odobrena_ponuda' : null;
+            $planQty = 0.0;
+            $realQty = 0.0;
+            $pozicijaUkupno = 0;
+            $pozicijaZatvoreno = 0;
+            $pozicijaLabel = null;
+            $pct = null;
+            $visakCount = 0;
+            $visakNapomene = [];
 
-            if ($planQty <= 0) {
+            if ($positions !== []) {
+                $summ = GkPredmerPozicijaProgress::summarize($positions);
+                $pozicijaUkupno = $summ['total'];
+                $pozicijaZatvoreno = $summ['closed'];
+                $pozicijaLabel = $summ['label'];
+                $pct = $summ['pct'];
+                $visakCount = $summ['visak_count'];
+                $visakNapomene = array_values(array_filter(array_map(
+                    fn ($row) => $row['napomena'] ?? null,
+                    $summ['visak_over_20']
+                )));
+                foreach ($positions as $p) {
+                    $stored = trim((string) ($p['napomena'] ?? ''));
+                    if ($stored === '' || ! str_contains($stored, 'Višak količine')) {
+                        continue;
+                    }
+                    foreach (preg_split('/\R/u', $stored) ?: [] as $line) {
+                        $line = trim((string) $line);
+                        if ($line !== '' && str_contains($line, 'Višak količine') && ! in_array($line, $visakNapomene, true)) {
+                            $visakNapomene[] = $line;
+                        }
+                    }
+                }
+                $planQty = (float) array_sum(array_column($positions, 'odobreno'));
+                $realQty = (float) array_sum(array_column($positions, 'realizovano'));
+            }
+
+            if ($pozicijaUkupno <= 0 && $planQty <= 0) {
                 $dins = collect($item->dinamike ?? []);
                 $withQty = $dins->filter(fn ($d) => $d->kolicina !== null && (float) $d->kolicina > 0);
                 if ($withQty->isNotEmpty()) {
@@ -3469,7 +3538,7 @@ class PlanUgovaranjaController extends Controller
                 }
             }
 
-            if ($planQty <= 0 && $item->kolicina !== null && (float) $item->kolicina > 0) {
+            if ($pozicijaUkupno <= 0 && $planQty <= 0 && $item->kolicina !== null && (float) $item->kolicina > 0) {
                 $planQty = (float) $item->kolicina;
                 $jedinica = $jedinica ?: $item->jedinica_mere;
                 $izvor = 'plan';
@@ -3481,13 +3550,14 @@ class PlanUgovaranjaController extends Controller
                 }
             }
 
-            if ($planQty <= 0) {
+            if ($pozicijaUkupno <= 0 && $planQty <= 0) {
                 $item->gantt_kolicina_kontrola = null;
                 continue;
             }
 
-            $realQty = (float) ($realByPlan[$pid] ?? 0);
-            $pct = $planQty > 0 ? round($realQty / $planQty * 100, 1) : null;
+            if ($pct === null) {
+                $pct = $planQty > 0 ? round($realQty / $planQty * 100, 1) : null;
+            }
 
             $dinLista = collect($item->dinamike ?? [])
                 ->first(fn ($d) => $d->odobrenaListaPonuda);
@@ -3513,6 +3583,11 @@ class PlanUgovaranjaController extends Controller
                 'pct' => $pct,
                 'izvor' => $izvor,
                 'opis' => implode(' · ', array_unique(array_slice($opisParts, 0, 3))),
+                'pozicija_ukupno' => $pozicijaUkupno,
+                'pozicija_zatvoreno' => $pozicijaZatvoreno,
+                'pozicija_label' => $pozicijaLabel,
+                'visak_count' => $visakCount,
+                'visak_napomene' => $visakNapomene,
                 'odobrena_partner' => $odobrenaPartner !== '' ? $odobrenaPartner : null,
                 'odobrena_fajl' => $odobrenaFajl !== '' ? $odobrenaFajl : null,
                 'odobrena_vrednost' => $odobrenaVrednost,
@@ -3829,6 +3904,10 @@ class PlanUgovaranjaController extends Controller
             $realMap = $realByGk[(int) $row->id] ?? [];
             $realSum = array_sum($realMap);
             $ugovoreno = (float) $row->kolicina;
+            $surplus = GkPredmerPozicijaProgress::surplusFlags($ugovoreno, $realSum);
+            $zatvorena = Schema::hasColumn('ugovor_gk_kolicinas', 'zatvorena')
+                ? (bool) $row->zatvorena
+                : false;
             $item = [
                 'id' => $row->id,
                 'ugovor_podizvodjac_id' => (int) $row->ugovor_podizvodjac_id,
@@ -3841,6 +3920,10 @@ class PlanUgovaranjaController extends Controller
                 'kolicina_fmt' => SrAmountFormat::format($ugovoreno, 3),
                 'izvor' => $row->izvor,
                 'napomena' => $row->napomena,
+                'zatvorena' => $zatvorena,
+                'visak' => $surplus['visak'],
+                'visak_over_20' => $surplus['over_20'],
+                'visak_pct' => $surplus['pct'],
                 'realizacije' => $realMap,
                 'realizovano' => $realSum,
                 'realizovano_fmt' => SrAmountFormat::format($realSum, 3),
@@ -3859,5 +3942,24 @@ class PlanUgovaranjaController extends Controller
         }
 
         return $out;
+    }
+
+    private function stampGkVisakNapomena(?UgovorGkKolicina $kolicina): void
+    {
+        if (! $kolicina) {
+            return;
+        }
+        $realSum = (float) $kolicina->realizacije()->sum('kolicina');
+        $stamped = GkPredmerPozicijaProgress::stampNapomenaIfOver20(
+            $kolicina->napomena,
+            (float) $kolicina->kolicina,
+            $realSum,
+            $kolicina->sifra,
+            $kolicina->opis
+        );
+        if ($stamped !== $kolicina->napomena) {
+            $kolicina->napomena = $stamped;
+            $kolicina->save();
+        }
     }
 }

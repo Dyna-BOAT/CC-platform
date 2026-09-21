@@ -13,11 +13,12 @@ final class DinamikaCascadeShiftNotice
      *     id?:int,
      *     sifra?:string|null,
      *     opis?:string|null,
+     *     plan_ugovaranja_id?:int|null,
      *     realni_pocetak?:mixed,
      *     realni_kraj?:mixed
      * }  $source
      * @param  array<string, mixed>  $delayImpact
-     * @return list<array{dinamika_id:?int,sifra:?string,opis:string,izmena:string}>
+     * @return list<array{dinamika_id:?int,sifra:?string,opis:string,izmena:string,plan_ugovaranja_id:?int,gantt_url?:string}>
      */
     public static function izmene(array $source, array $delayImpact): array
     {
@@ -49,6 +50,7 @@ final class DinamikaCascadeShiftNotice
                 'dinamika_id' => isset($source['id']) ? (int) $source['id'] : null,
                 'sifra' => $source['sifra'] ?? null,
                 'opis' => $sourceLabel,
+                'plan_ugovaranja_id' => isset($source['plan_ugovaranja_id']) ? (int) $source['plan_ugovaranja_id'] : null,
                 'izmena' => 'Pomerena stavka: '.implode(', ', $srcParts),
             ];
         }
@@ -66,8 +68,9 @@ final class DinamikaCascadeShiftNotice
                 'dinamika_id' => isset($row['id']) ? (int) $row['id'] : null,
                 'sifra' => $row['sifra'] ?? null,
                 'opis' => $opis,
+                'plan_ugovaranja_id' => isset($row['plan_ugovaranja_id']) ? (int) $row['plan_ugovaranja_id'] : null,
                 'izmena' => sprintf(
-                    'Planirani datumi %s–%s → %s–%s (+%d d, %s)',
+                    'Planirani i realni datumi %s–%s → %s–%s (+%d d, %s)',
                     $row['plan_start'] ?? '—',
                     $row['plan_end'] ?? '—',
                     $row['estimated_start'] ?? '—',
@@ -77,6 +80,22 @@ final class DinamikaCascadeShiftNotice
                 ),
             ];
         }
+
+        return $rows;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function withGanttUrls(array $rows, int $projectId): array
+    {
+        foreach ($rows as &$row) {
+            $planId = (int) ($row['plan_ugovaranja_id'] ?? 0);
+            $row['gantt_url'] = route('plan-ugovaranja.gantt-view', $projectId)
+                .($planId > 0 ? '#gantt-plan-'.$planId : '');
+        }
+        unset($row);
 
         return $rows;
     }

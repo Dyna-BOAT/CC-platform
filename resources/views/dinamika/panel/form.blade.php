@@ -109,7 +109,7 @@
     </div>
 
     <div class="col-md-3">
-        <label for="{{ $stavka_id }}prethodnici" class="form-label">Prethodnici</label>
+        <label for="{{ $stavka_id }}prethodnici" class="form-label">Prethodne aktivnosti</label>
         <input type="text"
                class="form-control"
                id="{{ $stavka_id }}prethodnici"
@@ -125,7 +125,7 @@
     </div>
 
     <div class="col-md-3">
-        <label for="{{ $stavka_id }}naslednici" class="form-label">Naslednici</label>
+        <label for="{{ $stavka_id }}naslednici" class="form-label">Nasledne aktivnosti</label>
         <input type="text"
                class="form-control"
                id="{{ $stavka_id }}naslednici"

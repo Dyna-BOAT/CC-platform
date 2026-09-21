@@ -537,6 +537,8 @@ Route::middleware('auth')->group(function () {
         ->name('plan-ugovaranja.gantt-gk-kolicina.import-odobrena');
     Route::put('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}/realizacija', [PlanUgovaranjaController::class, 'storeGkKolicinaRealizacija'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.realizacija');
+    Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}/zatvori', [PlanUgovaranjaController::class, 'toggleGkKolicinaZatvorena'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.zatvori');
     Route::delete('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}', [PlanUgovaranjaController::class, 'destroyGkKolicina'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.destroy');
 

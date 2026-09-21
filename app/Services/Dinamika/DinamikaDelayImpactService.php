@@ -40,6 +40,9 @@ class DinamikaDelayImpactService
                 ]))),
                 'pocetak_ir' => $this->dateString($item->pocetak_ir),
                 'kraj_ir' => $this->dateString($item->kraj_ir),
+                'realni_pocetak' => $this->dateString($item->realni_pocetak),
+                'realni_kraj' => $this->dateString($item->realni_kraj),
+                'plan_ugovaranja_id' => (int) ($item->plan_ugovaranja_id ?? 0) ?: null,
             ];
         }
 
@@ -153,6 +156,7 @@ class DinamikaDelayImpactService
                     'type' => strtoupper((string) ($edge['type'] ?? 'FS')),
                     'lag_days' => (int) ($edge['lag_days'] ?? 0),
                     'direct' => $fromId === $sourceId,
+                    'plan_ugovaranja_id' => (int) ($to['plan_ugovaranja_id'] ?? 0) ?: null,
                     'plan_start' => self::formatDisplay(self::parseDate($to['pocetak_ir'] ?? null)),
                     'plan_end' => self::formatDisplay(self::parseDate($to['kraj_ir'] ?? null)),
                     'estimated_start' => self::formatDisplay($impact['start']),
@@ -200,7 +204,30 @@ class DinamikaDelayImpactService
     }
 
     /**
-     * Pomeri planirane datume naslednika prema proceni iz compute/preview.
+     * Pomeri postojeće realne datume za isti broj dana kao planirani pomeraj.
+     *
+     * @return array{realni_pocetak?: string, realni_kraj?: string}
+     */
+    public static function shiftExistingRealDates(?string $realStart, ?string $realEnd, int $delayDays): array
+    {
+        if ($delayDays === 0) {
+            return [];
+        }
+        $out = [];
+        $start = self::parseDate($realStart);
+        if ($start) {
+            $out['realni_pocetak'] = $start->copy()->addDays($delayDays)->toDateString();
+        }
+        $end = self::parseDate($realEnd);
+        if ($end) {
+            $out['realni_kraj'] = $end->copy()->addDays($delayDays)->toDateString();
+        }
+
+        return $out;
+    }
+
+    /**
+     * Pomeri planirane i postojeće realne datume naslednih aktivnosti prema proceni iz compute/preview.
      *
      * @param  list<array<string, mixed>>  $affected
      */
@@ -227,14 +254,22 @@ class DinamikaDelayImpactService
                 continue;
             }
 
+            $newDates = [
+                'pocetak_ir' => $newStart,
+                'kraj_ir' => $newEnd,
+            ];
+            $realShift = self::shiftExistingRealDates(
+                $this->dateString($item->realni_pocetak),
+                $this->dateString($item->realni_kraj),
+                (int) ($row['delay_days'] ?? 0)
+            );
+            $newDates = array_merge($newDates, $realShift);
+
             $before = $logger->captureAttributes($item);
             $shift = $logger->applyDateShiftTracking(
                 $item,
                 $before,
-                [
-                    'pocetak_ir' => $newStart,
-                    'kraj_ir' => $newEnd,
-                ],
+                $newDates,
                 $item->napomene
             );
             if (! $hasPomereno) {
@@ -251,7 +286,7 @@ class DinamikaDelayImpactService
                 'kraj_ir' => $newEnd,
                 'updated_by' => $userId,
                 'is_changed' => true,
-            ], $shift));
+            ], $realShift, $shift));
             $logger->logUpdated($item, $before, $userId);
             $updated++;
         }

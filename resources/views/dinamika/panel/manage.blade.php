@@ -52,6 +52,28 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     @endif
+    @if(session('dinamika_cascade'))
+        @php $cascadeRows = session('dinamika_cascade'); @endphp
+        @if(is_array($cascadeRows) && count($cascadeRows) > 0)
+        <div class="alert alert-info alert-dismissible fade show">
+            <div class="fw-semibold mb-1">Izmene na povezanim stavkama (odstupanje na početku)</div>
+            <ul class="mb-2 small">
+                @foreach($cascadeRows as $row)
+                    <li>
+                        @if(!empty($row['gantt_url']))
+                            <a href="{{ $row['gantt_url'] }}" target="_blank" rel="noopener">{{ $row['opis'] ?? 'Stavka' }}</a>
+                        @else
+                            {{ $row['opis'] ?? 'Stavka' }}
+                        @endif
+                        — {{ $row['izmena'] ?? '' }}
+                    </li>
+                @endforeach
+            </ul>
+            <a href="{{ route('plan-ugovaranja.gantt-view', $project->id) }}" class="btn btn-sm btn-outline-primary">Otvori Gantt</a>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        @endif
+    @endif
 
     @if(session('error'))
     <div class="alert alert-danger alert-dismissible fade show">
@@ -849,7 +871,7 @@
                                     </div>
 
                                     <div class="col-12 col-md-3">
-                                        <label for="{{ $stavka_id }}prethodnici" class="form-label small mb-1">Prethodnici</label>
+                                        <label for="{{ $stavka_id }}prethodnici" class="form-label small mb-1">Prethodne aktivnosti</label>
                                         <input type="text"
                                             class="form-control form-control-sm"
                                             id="{{ $stavka_id }}prethodnici"
@@ -865,7 +887,7 @@
                                     </div>
 
                                     <div class="col-12 col-md-3">
-                                        <label for="{{ $stavka_id }}naslednici" class="form-label small mb-1">Naslednici</label>
+                                        <label for="{{ $stavka_id }}naslednici" class="form-label small mb-1">Nasledne aktivnosti</label>
                                         <input type="text"
                                             class="form-control form-control-sm"
                                             id="{{ $stavka_id }}naslednici"
@@ -902,7 +924,7 @@
                             </div>
                             <div class="modal-body js-dinamika-edit-step-2 d-none">
                                 <p class="mb-2 js-dinamika-delay-lead"></p>
-                                <p class="small text-muted">Pri čuvanju se planirani datumi naslednika pomeraju po lancu (FS/SS/FF/SF i pomeraj). Ako novi kraj izađe iz ugovorenog roka završetka radova (10+ dana), šalje se obaveštenje koordinatoru i direktorima.</p>
+                                <p class="small text-muted">Pri čuvanju se planirani i postojeći realni datumi naslednih aktivnosti pomeraju po lancu (FS/SS/FF/SF i pomeraj). Ako novi kraj izađe iz ugovorenog roka završetka radova (10+ dana), šalje se obaveštenje koordinatoru i direktorima.</p>
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered align-middle mb-0">
                                         <thead class="table-light">
@@ -2678,7 +2700,7 @@
             if (!modal.dataset.origTitle) {
                 modal.dataset.origTitle = titleSpan.textContent.trim();
             }
-            titleSpan.textContent = 'Kašnjenje realizacije — naslednici';
+            titleSpan.textContent = 'Kašnjenje realizacije — nasledne aktivnosti';
         }
 
         lead.innerHTML = leadHtml;
@@ -2833,7 +2855,7 @@
             showDelayStep(
                 form,
                 'Realizacija stavke <strong>' + src + '</strong> kasni (' + parts.join(', ') + '). '
-                + 'Sledeće pozicije imaju je kao prethodnika i takođe će kasniti:',
+                + 'Sledeće nasledne aktivnosti imaju je kao prethodnu aktivnost — pomeriće se planirani i postojeći realni datumi:',
                 affected
             );
           })

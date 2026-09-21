@@ -56,5 +56,6 @@ class DinamikaCascadeShiftNoticeTest extends TestCase
         $this->assertSame('1.1.1. Ose', $rows[1]['opis']);
         $this->assertStringContainsString('10.05.2026–13.05.2026 → 19.05.2026–22.05.2026', $rows[1]['izmena']);
         $this->assertStringContainsString('direktna zavisnost', $rows[1]['izmena']);
+        $this->assertStringContainsString('Planirani i realni datumi', $rows[1]['izmena']);
     }
 }

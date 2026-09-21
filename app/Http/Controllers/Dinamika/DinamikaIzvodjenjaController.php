@@ -19,6 +19,7 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Support\DinamikaCascadeShiftNotice;
 use App\Support\LocalizedNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -663,7 +664,7 @@ class DinamikaIzvodjenjaController extends Controller
                     auth()->id()
                 );
             } catch (\Throwable $e) {
-                \Log::warning('Dinamika: pomeranje naslednika nije uspelo', [
+                \Log::warning('Dinamika: pomeranje naslednih aktivnosti nije uspelo', [
                     'dinamika_id' => $dinamika->id,
                     'error' => $e->getMessage(),
                 ]);
@@ -672,9 +673,25 @@ class DinamikaIzvodjenjaController extends Controller
 
         $this->notifyRealizacijaKasnjenje($dinamika, $delayImpact);
 
+        $cascadeIzmene = [];
+        if ((int) ($delayImpact['start_delay_days'] ?? 0) > 0) {
+            $cascadeIzmene = DinamikaCascadeShiftNotice::withGanttUrls(
+                DinamikaCascadeShiftNotice::izmene([
+                    'id' => $dinamika->id,
+                    'sifra' => $dinamika->sifra,
+                    'opis' => $dinamika->opis_radova,
+                    'plan_ugovaranja_id' => $dinamika->plan_ugovaranja_id,
+                    'realni_pocetak' => $dinamika->realni_pocetak,
+                    'realni_kraj' => $dinamika->realni_kraj,
+                ], $delayImpact),
+                (int) $projectId
+            );
+        }
+
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
-            ->with('success', 'Stavka dinamike uspešno ažurirana!');
+            ->with('success', 'Stavka dinamike uspešno ažurirana!')
+            ->with('dinamika_cascade', $cascadeIzmene);
     }
 
     /**
@@ -939,8 +956,8 @@ class DinamikaIzvodjenjaController extends Controller
             'kraj_ir' => 'Kraj IR',
             'trajanje' => 'Trajanje',
             'msp_id' => 'MS Project ID',
-            'prethodnici' => 'Prethodnici',
-            'naslednici' => 'Naslednici',
+            'prethodnici' => 'Prethodne aktivnosti',
+            'naslednici' => 'Nasledne aktivnosti',
             'realni_pocetak' => 'Realni početak',
             'realni_kraj' => 'Realni kraj',
             'status_aktivnosti' => 'Status aktivnosti',

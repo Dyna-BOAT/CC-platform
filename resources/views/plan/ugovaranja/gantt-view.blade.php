@@ -1,6 +1,13 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
+<style>
+    tr.gantt-plan-highlight > td {
+        outline: 2px solid #0d6efd;
+        outline-offset: -2px;
+        background: #e7f1ff !important;
+    }
+</style>
 <div style="margin-left: 0; margin-right: 0; width: 100%;" class="row gx-0">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
@@ -346,6 +353,14 @@
                                         <div class="text-muted small">Napomena (iz verzije gde je pomeren datum / STOP)</div>
                                         <div class="border rounded p-2 bg-light" style="white-space: pre-wrap;" id="odst_napomena">—</div>
                                     </div>
+                                    <div class="mt-3" id="odst_opis_wrap" style="display:none;">
+                                        <div class="text-muted small">Izmene — odstupanje na početku</div>
+                                        <div class="border rounded p-2 bg-light" id="odst_opis"></div>
+                                    </div>
+                                    <div class="mt-3" id="odst_visak_wrap" style="display:none;">
+                                        <div class="text-muted small">Napomene za izmene — višak količine (&gt;20% odobrene)</div>
+                                        <div class="border rounded p-2 bg-light text-danger" style="white-space: pre-wrap;" id="odst_visak"></div>
+                                    </div>
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -553,13 +568,14 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="mb-3" id="ganttGkRealMeta"></div>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" id="ganttGkRealCloseBar"></div>
                                     <p class="small text-muted mb-2">Količine sa odobrene ponude, po mesecu. Nije vezano za situacije ni PSIT isplate.</p>
                                     <div class="table-responsive">
                                         <table class="table table-sm table-bordered align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
                                                     <th>Mesec</th>
-                                                    <th class="text-end" style="width: 9rem;">Realizovana količina</th>
+                                                    <th class="text-end" style="width: 16rem;">Realizovana količina</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="ganttGkRealBody">
@@ -2237,6 +2253,40 @@
             el.textContent = (v === null || v === undefined || String(v).trim() === '') ? '—' : String(v);
         }
 
+        function escapeOdstHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, function (ch) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+            });
+        }
+
+        function ganttPeerLinks(list) {
+            if (!Array.isArray(list) || !list.length) return '';
+            return list.map(function (p) {
+                const label = escapeOdstHtml(p.label || '');
+                if (p.plan_id) {
+                    return '<a href="#gantt-plan-' + p.plan_id + '" class="js-gantt-plan-link">' + label + '</a>';
+                }
+                return label;
+            }).join(' · ');
+        }
+
+        function focusGanttPlan(planId) {
+            const row = document.getElementById('gantt-plan-' + planId);
+            if (!row) return;
+            if (row.classList.contains('gantt-grupa-child')) {
+                const gid = row.getAttribute('data-gantt-grupa');
+                const toggle = document.querySelector('.js-gantt-grupa-toggle[data-gantt-grupa="' + gid + '"]');
+                if (toggle && toggle.getAttribute('aria-expanded') === 'false') {
+                    toggle.click();
+                }
+            }
+            document.querySelectorAll('tr.gantt-plan-highlight').forEach(function (el) {
+                el.classList.remove('gantt-plan-highlight');
+            });
+            row.classList.add('gantt-plan-highlight');
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
         document.querySelectorAll('.js-odstupanje-open').forEach(function (el) {
             el.addEventListener('click', function () {
                 setText('odst_plan_naziv', this.getAttribute('data-plan-naziv'));
@@ -2246,7 +2296,7 @@
                 setText('odst_kraj', (ok !== null && ok !== '' ? ((Number(ok) > 0 ? '+' : '') + ok + 'd') : '—'));
                 setText('odst_ver', this.getAttribute('data-src-ver'));
                 const rawLabel = (this.getAttribute('data-src-label') || '').trim().toLowerCase();
-                const labelMap = { stop: 'STOP', kriticna: 'Kritična', pomereno: 'Pomereno' };
+                const labelMap = { stop: 'STOP', kriticna: 'Kritična', pomereno: 'Pomereno', visak: 'Višak količine' };
                 setText('odst_label', labelMap[rawLabel] || this.getAttribute('data-src-label'));
                 setText('odst_napomena', this.getAttribute('data-src-napomena'));
 
@@ -2258,8 +2308,64 @@
                 } else {
                     setText('odst_src_plan', '—');
                 }
+
+                const wrap = document.getElementById('odst_opis_wrap');
+                const box = document.getElementById('odst_opis');
+                const startDev = (op !== null && op !== '') ? Number(op) : 0;
+                const tr = this.closest('tr');
+                if (wrap && box && startDev !== 0) {
+                    let preds = [];
+                    let succs = [];
+                    try { preds = JSON.parse(tr?.getAttribute('data-prethodne') || '[]'); } catch (e) { preds = []; }
+                    try { succs = JSON.parse(tr?.getAttribute('data-nasledne') || '[]'); } catch (e) { succs = []; }
+                    const parts = ['Odstupanje na početku: ' + ((startDev > 0 ? '+' : '') + startDev + 'd') + '.'];
+                    const predHtml = ganttPeerLinks(preds);
+                    const succHtml = ganttPeerLinks(succs);
+                    if (predHtml) parts.push('Prethodne aktivnosti: ' + predHtml + '.');
+                    if (succHtml) parts.push('Nasledne aktivnosti: ' + succHtml + '.');
+                    box.innerHTML = parts.join(' ');
+                    wrap.style.display = '';
+                } else if (wrap) {
+                    wrap.style.display = 'none';
+                }
+
+                const visakWrap = document.getElementById('odst_visak_wrap');
+                const visakBox = document.getElementById('odst_visak');
+                let visakNotes = [];
+                try { visakNotes = JSON.parse(tr?.getAttribute('data-kolicina-napomene') || '[]'); } catch (e) { visakNotes = []; }
+                if (!Array.isArray(visakNotes)) visakNotes = [];
+                visakNotes = visakNotes.map(function (n) { return String(n || '').trim(); }).filter(Boolean);
+                if (visakWrap && visakBox && visakNotes.length) {
+                    visakBox.textContent = visakNotes.join('\n');
+                    visakWrap.style.display = '';
+                } else if (visakWrap) {
+                    visakWrap.style.display = 'none';
+                }
             });
         });
+
+        document.addEventListener('click', function (e) {
+            const a = e.target.closest('a.js-gantt-plan-link');
+            if (!a) return;
+            const href = a.getAttribute('href') || '';
+            const m = href.match(/gantt-plan-(\d+)/);
+            if (!m) return;
+            e.preventDefault();
+            const modalEl = document.getElementById('odstupanjeModal');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                const inst = bootstrap.Modal.getInstance(modalEl);
+                if (inst) inst.hide();
+            }
+            focusGanttPlan(m[1]);
+            if (history.replaceState) {
+                history.replaceState(null, '', '#gantt-plan-' + m[1]);
+            }
+        });
+
+        const hashMatch = String(location.hash || '').match(/^#gantt-plan-(\d+)$/);
+        if (hashMatch) {
+            setTimeout(function () { focusGanttPlan(hashMatch[1]); }, 200);
+        }
 
         // Ulazne situacije + PSIT isplate + GK količine modal
         (function initGanttUgovorSituacijeModal() {
@@ -2518,6 +2624,31 @@
                 return '<span class="text-muted small">sa liste kad se učitaju Excel pozicije</span>';
             }
 
+            function gkStatusBadges(r) {
+                let html = '';
+                if (r.zatvorena) {
+                    html += '<span class="badge bg-secondary ms-1">Zatvorena</span>';
+                }
+                if (r.visak_over_20) {
+                    html += '<span class="badge bg-danger ms-1" title="Realizovano više od 20% iznad odobrene količine">Višak &gt;20%</span>';
+                } else if (r.visak) {
+                    html += '<span class="badge bg-warning text-dark ms-1" title="Realizovano više od odobrene količine">Višak</span>';
+                }
+                return html;
+            }
+
+            function gkZatvoriBtn(r, compact) {
+                if (!canEnterGk) return '';
+                const closed = !!r.zatvorena;
+                const label = closed ? 'Otvori poziciju' : 'Zatvori poziciju';
+                const cls = closed ? 'btn-outline-secondary' : 'btn-outline-success';
+                return '<button type="button" class="btn btn-sm ' + cls + ' js-gk-zatvori"'
+                    + ' data-gk-id="' + esc(r.id) + '" data-zatvorena="' + (closed ? '0' : '1') + '"'
+                    + ' title="' + (closed ? 'Ponovo otvori poziciju predmera' : 'Označi poziciju predmera kao zatvorenu') + '">'
+                    + (compact ? (closed ? 'Otvori' : 'Zatvori') : label)
+                    + '</button>';
+            }
+
             function gkRowsFor(ugovorId) {
                 if (!ugovorId) return [];
                 return gkMap[ugovorId] || gkMap[String(ugovorId)] || [];
@@ -2574,9 +2705,11 @@
                             + '<input type="hidden" name="_method" value="DELETE">'
                             + '<button type="submit" class="btn btn-link btn-sm text-danger p-0">Obriši</button></form>')
                         : '';
-                    return '<tr class="js-gk-open-real" data-gk-row="' + esc(r.id) + '" style="cursor:pointer;" title="Klikni za unos realizovanih količina">'
+                    const rowTone = r.visak_over_20 ? ' table-danger' : (r.visak ? ' table-warning' : (r.zatvorena ? ' table-secondary' : ''));
+                    return '<tr class="js-gk-open-real' + rowTone + '" data-gk-row="' + esc(r.id) + '" style="cursor:pointer;" title="Klikni za unos realizovanih količina">'
                         + '<td>' + esc(r.sifra || '—') + '</td>'
                         + '<td style="max-width:280px;">' + esc(r.opis || '—')
+                        + gkStatusBadges(r)
                         + (r.napomena ? ('<div class="small text-muted">' + esc(r.napomena) + '</div>') : '')
                         + ' <span class="badge bg-light text-dark">' + esc(r.izvor || 'rucno') + '</span></td>'
                         + '<td style="max-width:220px;">' + katCell(r) + '</td>'
@@ -2597,8 +2730,12 @@
             function renderGkRealMeta(row) {
                 const meta = document.getElementById('ganttGkRealMeta');
                 const title = document.getElementById('ganttGkRealTitle');
+                const closeBar = document.getElementById('ganttGkRealCloseBar');
                 if (title) {
                     title.textContent = (row.sifra ? (row.sifra + ' — ') : '') + (row.opis || 'Pozicija');
+                }
+                if (closeBar) {
+                    closeBar.innerHTML = gkStatusBadges(row) + (canEnterGk ? ('<span class="ms-auto">' + gkZatvoriBtn(row, false) + '</span>') : '');
                 }
                 if (!meta) return;
                 meta.innerHTML = '<div class="d-flex flex-wrap gap-3 small">'
@@ -2608,7 +2745,7 @@
                     + '<div><div class="text-muted">Preostalo</div><div class="fw-semibold js-gk-real-popup-remain">' + esc(row.preostalo_fmt != null ? row.preostalo_fmt : fmtQty(row.preostalo || 0)) + '</div></div>'
                     + '</div>'
                     + (row.napomena ? ('<div class="small text-muted mt-2">' + esc(row.napomena) + '</div>') : '')
-                    + '<div class="mt-2">' + katCell(row) + '</div>';
+                    + '<div class="mt-2">' + katCell(row) + gkStatusBadges(row) + '</div>';
             }
 
             function renderGkRealizacija(row) {
@@ -2627,13 +2764,23 @@
                     tbody.innerHTML = '<tr><td colspan="2" class="text-muted">Nema meseci za unos — dodaj mesec ispod.</td></tr>';
                     return;
                 }
-                tbody.innerHTML = cols.map(function (c) {
+                tbody.innerHTML = cols.map(function (c, i) {
                     const q = realQty(row, c.value);
-                    const qtyCell = canEnterGk
+                    const disabled = row.zatvorena ? ' disabled' : '';
+                    const qtyInput = canEnterGk
                         ? ('<input type="text" inputmode="decimal" class="form-control form-control-sm text-end js-gk-sit-qty"'
                             + ' data-gk-id="' + esc(row.id) + '" data-mesec="' + esc(c.value) + '"'
-                            + ' value="' + esc(q === '' ? '' : q) + '" placeholder="—">')
+                            + ' value="' + esc(q === '' ? '' : q) + '" placeholder="—"' + disabled + '>')
                         : esc(q === '' ? '—' : fmtQty(q));
+                    const closeNextToInput = (i === 0 && canEnterGk)
+                        ? gkZatvoriBtn(row, true)
+                        : '';
+                    const qtyCell = canEnterGk
+                        ? ('<div class="d-flex align-items-center justify-content-end gap-1">'
+                            + '<div style="min-width:7rem;">' + qtyInput + '</div>'
+                            + closeNextToInput
+                            + '</div>')
+                        : qtyInput;
                     return '<tr>'
                         + '<td>' + esc(c.label || monthLabel(c.value)) + '</td>'
                         + '<td class="text-end p-1">' + qtyCell + '</td>'
@@ -2678,17 +2825,14 @@
                     const row = data.row;
                     if (row) {
                         applyGkRowToMap(row);
-                        const tr = document.querySelector('#ganttGkModalBody tr[data-gk-row="' + String(row.id).replace(/"/g, '') + '"]');
-                        if (tr) {
-                            const sumEl = tr.querySelector('.js-gk-real-sum');
-                            const remEl = tr.querySelector('.js-gk-remain');
-                            if (sumEl) sumEl.textContent = row.realizovano_fmt != null ? row.realizovano_fmt : fmtQty(row.realizovano || 0);
-                            if (remEl) remEl.textContent = row.preostalo_fmt != null ? row.preostalo_fmt : fmtQty(row.preostalo || 0);
+                        renderGk(currentGkUgovorId);
+                        if (String(row.id) === String(currentGkRowId)) {
+                            renderGkRealMeta(row);
+                            const popupSum = document.querySelector('#ganttGkRealMeta .js-gk-real-popup-sum');
+                            const popupRem = document.querySelector('#ganttGkRealMeta .js-gk-real-popup-remain');
+                            if (popupSum) popupSum.textContent = row.realizovano_fmt != null ? row.realizovano_fmt : fmtQty(row.realizovano || 0);
+                            if (popupRem) popupRem.textContent = row.preostalo_fmt != null ? row.preostalo_fmt : fmtQty(row.preostalo || 0);
                         }
-                        const popupSum = document.querySelector('#ganttGkRealMeta .js-gk-real-popup-sum');
-                        const popupRem = document.querySelector('#ganttGkRealMeta .js-gk-real-popup-remain');
-                        if (popupSum) popupSum.textContent = row.realizovano_fmt != null ? row.realizovano_fmt : fmtQty(row.realizovano || 0);
-                        if (popupRem) popupRem.textContent = row.preostalo_fmt != null ? row.preostalo_fmt : fmtQty(row.preostalo || 0);
                     }
                     setTimeout(function () { input.classList.remove('is-valid'); }, 1200);
                 } catch (e) {
@@ -2698,6 +2842,46 @@
                         statusEl.textContent = (e && e.message) ? e.message : 'Nije sačuvano.';
                         statusEl.className = 'small mb-2 text-danger';
                     }
+                }
+            }
+
+            async function toggleGkZatvorena(btn) {
+                const gkId = btn.getAttribute('data-gk-id');
+                if (!destroyBase || !gkId) return;
+                const fd = new FormData();
+                fd.append('zatvorena', btn.getAttribute('data-zatvorena') === '1' ? '1' : '0');
+                btn.disabled = true;
+                try {
+                    const res = await fetch(destroyBase + '/' + gkId + '/zatvori', {
+                        method: 'POST',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrf,
+                            'Accept': 'application/json',
+                        },
+                        body: fd,
+                        credentials: 'same-origin',
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.ok) {
+                        throw new Error(data.message || ('HTTP ' + res.status));
+                    }
+                    const row = data.row;
+                    if (row) {
+                        applyGkRowToMap(row);
+                        renderGk(currentGkUgovorId);
+                        if (String(row.id) === String(currentGkRowId)) {
+                            renderGkRealizacija(row);
+                        }
+                    }
+                } catch (e) {
+                    const statusEl = document.getElementById('ganttGkImportStatus');
+                    if (statusEl) {
+                        statusEl.textContent = (e && e.message) ? e.message : 'Nije sačuvano zatvaranje.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                } finally {
+                    btn.disabled = false;
                 }
             }
 
@@ -2763,6 +2947,13 @@
 
             document.getElementById('ganttGkModalBody')?.addEventListener('click', function (e) {
                 if (e.target.closest('form') || e.target.closest('a')) return;
+                const zatvori = e.target.closest('.js-gk-zatvori');
+                if (zatvori) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleGkZatvorena(zatvori);
+                    return;
+                }
                 const tr = e.target.closest('tr[data-gk-row]');
                 if (!tr) return;
                 e.preventDefault();
@@ -2784,6 +2975,13 @@
             });
 
             const realModalEl = document.getElementById('ganttGkRealizacijaModal');
+            realModalEl?.addEventListener('click', function (e) {
+                const zatvori = e.target.closest('.js-gk-zatvori');
+                if (!zatvori) return;
+                e.preventDefault();
+                e.stopPropagation();
+                toggleGkZatvorena(zatvori);
+            });
             realModalEl?.addEventListener('shown.bs.modal', function () {
                 const backs = document.querySelectorAll('.modal-backdrop');
                 if (backs.length) {
