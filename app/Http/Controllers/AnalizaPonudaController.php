@@ -60,6 +60,11 @@ class AnalizaPonudaController extends Controller
             });
         }
 
+        $filterType = (string) $request->input('filter_type', '');
+        if (array_key_exists($filterType, ListaPonuda::tipAngazovanjaOptions())) {
+            $query->whereHas('ponuda', fn ($ponuda) => $ponuda->whereTipAngazovanja($filterType));
+        }
+
         if ($request->integer('anotiraj_dokument') > 0) {
             $query->orderByRaw('id = ? DESC', [$request->integer('anotiraj_dokument')]);
         }

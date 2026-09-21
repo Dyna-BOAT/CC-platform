@@ -7,7 +7,7 @@
     .offer-approvals-heading{background:linear-gradient(135deg,#fff,#edf3f7);border:1px solid #dbe4ec;border-radius:12px;padding:1.15rem}
     .offer-approvals-filter,.offer-approvals-list{border-radius:12px!important;overflow:hidden}
     .offer-approvals-filter .card-header,.offer-approvals-list .card-header{background:#dbe4ec;color:#263b4d;padding:.9rem 1.1rem}
-    .offer-approvals-table{min-width:1380px}
+    .offer-approvals-table{min-width:1480px}
     .offer-approvals-table thead th{background:#f0f4f7;color:#425a6e;font-size:.78rem;text-transform:uppercase;letter-spacing:.025em;white-space:nowrap;padding:.75rem}
     .offer-document-row td{padding:.85rem .7rem;border-color:#e5ebf0;vertical-align:top}
     .offer-document-file{min-width:235px;max-width:310px}
@@ -103,6 +103,15 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-lg-3 col-md-6">
+                    <label for="saglasnost_filter_type" class="form-label">Vrsta ponude</label>
+                    <select id="saglasnost_filter_type" name="filter_type" class="form-select">
+                        <option value="">Sve vrste</option>
+                        @foreach(\App\Models\ListaPonuda::tipAngazovanjaOptions() as $value => $label)
+                            <option value="{{ $value }}" @selected(request('filter_type') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="col-lg-3 col-md-6 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search me-1"></i> Filtriraj</button>
                     <a href="{{ route('saglasnosti.ponude.index') }}" class="btn btn-outline-secondary"><i class="bi bi-x-lg me-1"></i> Poništi</a>
@@ -124,6 +133,7 @@
                         <th>Projekat</th>
                         <th>Tender</th>
                         <th>Poslovni partner</th>
+                        <th>Vrsta ponude</th>
                         <th>Obrada (napomene)</th>
                         <th>Revidovanje / Odustajanje</th>
                         <th class="text-end">Akcija</th>
@@ -182,6 +192,13 @@
                                 @endif
                             </td>
                             <td data-label="Poslovni partner">{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
+                            <td data-label="Vrsta ponude">
+                                @if($document->ponuda)
+                                    <span class="badge bg-light text-dark border">{{ $document->ponuda->tipAngazovanjaLabel() }}</span>
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td data-label="Obrada" class="offer-review-cell">
                                 @forelse($pregledi as $pregled)
                                     <div class="border-bottom pb-1 mb-1">
@@ -341,7 +358,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5">
+                            <td colspan="8" class="text-center text-muted py-5">
                                 Nema dokumenata za izabrane filtere.
                             </td>
                         </tr>

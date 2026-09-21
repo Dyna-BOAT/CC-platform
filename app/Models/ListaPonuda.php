@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -73,6 +74,63 @@ class ListaPonuda extends Model
     public const EMAIL_STATUS_NIJE_POSLATO = 'nije_poslato';
     public const EMAIL_STATUS_DELIMICNO = 'delimicno';
     public const EMAIL_STATUS_BEZ_MAILA = 'bez_maila';
+
+    public const TIP_MATERIJAL = 'materijal';
+    public const TIP_RAD_I_MATERIJAL = 'radimaterijal';
+    public const TIP_RAD = 'rad';
+
+    /**
+     * @return array<string, string>
+     */
+    public static function tipAngazovanjaOptions(): array
+    {
+        return [
+            self::TIP_MATERIJAL => 'Materijal',
+            self::TIP_RAD_I_MATERIJAL => 'Rad i materijal',
+            self::TIP_RAD => 'Rad',
+        ];
+    }
+
+    public function tipAngazovanja(): string
+    {
+        if ($this->radimaterijal) {
+            return self::TIP_RAD_I_MATERIJAL;
+        }
+        if ($this->materijal) {
+            return self::TIP_MATERIJAL;
+        }
+
+        return self::TIP_RAD;
+    }
+
+    public function tipAngazovanjaLabel(): string
+    {
+        return self::tipAngazovanjaOptions()[$this->tipAngazovanja()] ?? 'Rad';
+    }
+
+    /**
+     * @param  Builder<ListaPonuda>  $query
+     * @return Builder<ListaPonuda>
+     */
+    public function scopeWhereTipAngazovanja(Builder $query, string $type): Builder
+    {
+        return match ($type) {
+            self::TIP_MATERIJAL => $query
+                ->where('materijal', true)
+                ->where(function (Builder $q) {
+                    $q->where('radimaterijal', false)->orWhereNull('radimaterijal');
+                }),
+            self::TIP_RAD_I_MATERIJAL => $query->where('radimaterijal', true),
+            self::TIP_RAD => $query
+                ->where(function (Builder $q) {
+                    $q->where('materijal', false)->orWhereNull('materijal');
+                })
+                ->where(function (Builder $q) {
+                    $q->where('radimaterijal', false)->orWhereNull('radimaterijal');
+                }),
+            default => $query,
+        };
+    }
 
     public function odustaliUser()
     {
