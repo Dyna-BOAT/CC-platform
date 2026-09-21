@@ -21,7 +21,7 @@ class GanttIzvodjenjeNabavkaCoverageServiceTest extends TestCase
         $this->assertFalse($svc->izvodjenjeUgovoreno([]));
     }
 
-    public function test_akcizacioni_trosak_excluded_from_missing_izvodjenje_list(): void
+    public function test_akvizacioni_trosak_excluded_from_missing_izvodjenje_list(): void
     {
         $svc = new GanttIzvodjenjeNabavkaCoverageService;
 
@@ -30,10 +30,10 @@ class GanttIzvodjenjeNabavkaCoverageServiceTest extends TestCase
         $this->assertFalse($svc->countsAsMissingIzvodjenjeContract(false, true));
         $this->assertFalse($svc->countsAsMissingIzvodjenjeContract(true, true));
 
-        $flagged = new DinamikaIzvodjenja(['akcizacioni_trosak' => true]);
-        $plain = new DinamikaIzvodjenja(['akcizacioni_trosak' => false]);
-        $this->assertTrue($svc->isAkcizacioniTrosak($flagged));
-        $this->assertFalse($svc->isAkcizacioniTrosak($plain));
+        $flagged = new DinamikaIzvodjenja(['akvizacioni_trosak' => true]);
+        $plain = new DinamikaIzvodjenja(['akvizacioni_trosak' => false]);
+        $this->assertTrue($svc->isAkvizacioniTrosak($flagged));
+        $this->assertFalse($svc->isAkvizacioniTrosak($plain));
     }
 
     public function test_normalize_tip(): void

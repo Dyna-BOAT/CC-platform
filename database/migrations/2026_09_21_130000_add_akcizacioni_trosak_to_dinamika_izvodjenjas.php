@@ -11,12 +11,13 @@ return new class extends Migration
         if (! Schema::hasTable('dinamika_izvodjenjas')) {
             return;
         }
-        if (Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')) {
+        if (Schema::hasColumn('dinamika_izvodjenjas', 'akvizacioni_trosak')
+            || Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')) {
             return;
         }
 
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->boolean('akcizacioni_trosak')->default(false)->after('label')->index();
+            $table->boolean('akvizacioni_trosak')->default(false)->after('label')->index();
         });
     }
 
@@ -25,13 +26,13 @@ return new class extends Migration
         if (! Schema::hasTable('dinamika_izvodjenjas')) {
             return;
         }
-        if (! Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')) {
+        if (! Schema::hasColumn('dinamika_izvodjenjas', 'akvizacioni_trosak')) {
             return;
         }
 
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
-            $table->dropIndex(['akcizacioni_trosak']);
-            $table->dropColumn('akcizacioni_trosak');
+            $table->dropIndex(['akvizacioni_trosak']);
+            $table->dropColumn('akvizacioni_trosak');
         });
     }
 };

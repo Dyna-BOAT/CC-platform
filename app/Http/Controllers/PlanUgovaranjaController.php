@@ -2517,33 +2517,33 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Označi / skini labelu „akcizacioni trošak firme” na stavci dinamike (Gantt lista bez ugovora).
+     * Označi / skini labelu „direktni troškovi” na stavci dinamike (Gantt lista bez ugovora).
      */
-    public function toggleAkcizacioniTrosak(Request $request, Project $project, DinamikaIzvodjenja $dinamika)
+    public function toggleAkvizacioniTrosak(Request $request, Project $project, DinamikaIzvodjenja $dinamika)
     {
         abort_unless(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']), 403);
         abort_unless((int) $dinamika->project_id === (int) $project->id, 404);
 
-        if (! Schema::hasColumn('dinamika_izvodjenjas', 'akcizacioni_trosak')) {
+        if (! Schema::hasColumn('dinamika_izvodjenjas', 'akvizacioni_trosak')) {
             return redirect()
                 ->route('plan-ugovaranja.gantt-view', $project)
-                ->with('error', 'Migracija za akcizacione troškove nije pokrenuta.');
+                ->with('error', 'Migracija za direktne troškove nije pokrenuta.');
         }
 
-        $on = $request->boolean('akcizacioni_trosak');
+        $on = $request->boolean('akvizacioni_trosak');
         $before = app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->captureAttributes($dinamika);
-        $dinamika->akcizacioni_trosak = $on;
+        $dinamika->akvizacioni_trosak = $on;
         $dinamika->save();
         app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->logUpdated($dinamika, $before, auth()->id());
 
         return redirect()
             ->route('plan-ugovaranja.gantt-view', [
                 'project' => $project,
-                'coverage_lista' => $on ? 'akciza' : 'nije',
+                'coverage_lista' => $on ? 'akvizacioni' : 'nije',
             ])
             ->with('success', $on
-                ? 'Pozicija je označena kao akcizacioni trošak firme.'
-                : 'Labela akcizacioni trošak firme je uklonjena.');
+                ? 'Pozicija je označena kao direktni troškovi.'
+                : 'Labela direktni troškovi je uklonjena.');
     }
 
     /**

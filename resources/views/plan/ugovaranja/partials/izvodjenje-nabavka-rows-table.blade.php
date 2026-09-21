@@ -1,9 +1,9 @@
 @php
     $rows = $rows ?? [];
     $showNabavka = $showNabavka ?? true;
-    $showAkcizaAction = $showAkcizaAction ?? false;
-    $akcizaOn = $akcizaOn ?? false;
-    $akcizaProject = $akcizaProject ?? ($project ?? null);
+    $showAkvizacioniAction = $showAkvizacioniAction ?? false;
+    $akvizacioniOn = $akvizacioniOn ?? false;
+    $akvizacioniProject = $akvizacioniProject ?? ($project ?? null);
 @endphp
 <div class="table-responsive mt-1">
     <table class="table table-sm table-bordered align-middle mb-0" style="font-size:0.82rem;">
@@ -19,7 +19,7 @@
                 @if($showNabavka)
                     <th>Plan nabavke</th>
                 @endif
-                @if($showAkcizaAction)
+                @if($showAkvizacioniAction)
                     <th>Labela</th>
                 @endif
             </tr>
@@ -34,15 +34,15 @@
                         @if(! empty($row['predmer_veza']))
                             <div class="small text-muted">{{ $row['predmer_veza'] }}</div>
                         @endif
-                        @if(! empty($row['akcizacioni_trosak']))
-                            <div><span class="badge bg-dark">Akcizacioni trošak firme</span></div>
+                        @if(! empty($row['akvizacioni_trosak']))
+                            <div><span class="badge bg-dark">Direktni troškovi</span></div>
                         @endif
                     </td>
                     <td class="text-end">{{ number_format((float) ($row['kolicina'] ?? 0), 2, ',', '.') }}</td>
                     <td>{{ $row['grupa'] ?? '—' }}</td>
                     <td>
-                        @if(! empty($row['akcizacioni_trosak']))
-                            <span class="badge bg-dark">Akciza firme</span>
+                        @if(! empty($row['akvizacioni_trosak']))
+                            <span class="badge bg-dark">Direktni troškovi</span>
                         @elseif(! empty($row['izvodjenje']))
                             <span class="badge bg-success">Ugovoreno</span>
                         @else
@@ -73,18 +73,18 @@
                             @endif
                         </td>
                     @endif
-                    @if($showAkcizaAction)
+                    @if($showAkvizacioniAction)
                         <td class="text-nowrap">
-                            @if($akcizaProject && ! empty($row['dinamika_id']))
+                            @if($akvizacioniProject && ! empty($row['dinamika_id']))
                                 <form method="POST"
-                                      action="{{ route('plan-ugovaranja.gantt-akcizacioni.toggle', [$akcizaProject, $row['dinamika_id']]) }}"
+                                      action="{{ route('plan-ugovaranja.gantt-akvizacioni.toggle', [$akvizacioniProject, $row['dinamika_id']]) }}"
                                       class="d-inline">
                                     @csrf
-                                    <input type="hidden" name="akcizacioni_trosak" value="{{ $akcizaOn ? 0 : 1 }}">
+                                    <input type="hidden" name="akvizacioni_trosak" value="{{ $akvizacioniOn ? 0 : 1 }}">
                                     <button type="submit"
-                                            class="btn btn-sm {{ $akcizaOn ? 'btn-outline-secondary' : 'btn-outline-dark' }}"
-                                            onclick="return confirm('{{ $akcizaOn ? 'Ukloniti labelu akcizacioni trošak firme sa ove pozicije?' : 'Označiti poziciju kao akcizacioni trošak firme (ne ide u ugovor za izvođenje)?' }}');">
-                                        {{ $akcizaOn ? 'Ukloni labelu' : 'Akcizacioni trošak' }}
+                                            class="btn btn-sm {{ $akvizacioniOn ? 'btn-outline-secondary' : 'btn-outline-dark' }}"
+                                            onclick="return confirm('{{ $akvizacioniOn ? 'Ukloniti labelu direktni troškovi sa ove pozicije?' : 'Označiti poziciju kao direktne troškove (ne ide u ugovor za izvođenje)?' }}');">
+                                        {{ $akvizacioniOn ? 'Ukloni labelu' : 'Direktni troškovi' }}
                                     </button>
                                 </form>
                             @endif

@@ -529,8 +529,8 @@ Route::middleware('auth')->group(function () {
 
     // Plan Ugovaranja Gantt View
     Route::get('/plan-ugovaranja-gantt/{project}', [PlanUgovaranjaController::class, 'ganttView'])->name('plan-ugovaranja.gantt-view');
-    Route::post('/plan-ugovaranja-gantt/{project}/dinamika/{dinamika}/akcizacioni-trosak', [PlanUgovaranjaController::class, 'toggleAkcizacioniTrosak'])
-        ->name('plan-ugovaranja.gantt-akcizacioni.toggle');
+    Route::post('/plan-ugovaranja-gantt/{project}/dinamika/{dinamika}/akvizacioni-trosak', [PlanUgovaranjaController::class, 'toggleAkvizacioniTrosak'])
+        ->name('plan-ugovaranja.gantt-akvizacioni.toggle');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina', [PlanUgovaranjaController::class, 'storeGkKolicina'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.store');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/import-odobrena-ponuda', [PlanUgovaranjaController::class, 'importGkKolicinaFromOdobrenaPonuda'])
