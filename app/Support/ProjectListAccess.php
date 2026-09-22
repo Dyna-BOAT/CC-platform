@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Project;
 use App\Models\User;
+use App\Support\TenderSektori;
 
 /**
  * Ko vidi sve projekte na listi, a ko samo dodele iz matrice komunikacije.
@@ -98,5 +100,50 @@ class ProjectListAccess
 
         // Svi koji ne vide sve projekte vide samo one gde su u matrici komunikacije.
         return ! self::seesAllProjectsOnList($user);
+    }
+
+    /**
+     * Suži query projekata na one koje korisnik sme da vidi na listama
+     * (svi projekti ili samo matrica komunikacije + sektor).
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Project>  $query
+     * @return \Illuminate\Database\Eloquent\Builder<\App\Models\Project>
+     */
+    public static function scopeVisibleProjects($query, ?User $user)
+    {
+        if (! $user || ! self::mustFilterByCommunicationMatrix($user)) {
+            return $query;
+        }
+
+        $managedSector = CommunicationMatrixAccess::managedSector($user);
+
+        return $query->where(function ($q) use ($user, $managedSector) {
+            $q->whereHas('communicationPlan', function ($cp) use ($user) {
+                $cp->where('user_id', $user->id)
+                    ->orWhere('email', $user->email);
+            });
+            if ($managedSector !== null) {
+                $q->orWhereHas('tender', function ($tq) use ($managedSector) {
+                    TenderSektori::scopeTenderMatchesUserSektor($tq, $managedSector);
+                });
+            }
+        });
+    }
+
+    /**
+     * ID-jevi projekata koje korisnik vidi (null = bez ograničenja / svi).
+     *
+     * @return list<int>|null
+     */
+    public static function visibleProjectIds(?User $user): ?array
+    {
+        if (! $user || ! self::mustFilterByCommunicationMatrix($user)) {
+            return null;
+        }
+
+        return self::scopeVisibleProjects(Project::query(), $user)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 }

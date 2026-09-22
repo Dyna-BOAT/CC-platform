@@ -42,7 +42,13 @@
     <div class="offer-approvals-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="h4 fw-bold mb-1"><i class="bi bi-file-earmark-check me-2"></i>Saglasnosti na ponude</h2>
-            <div class="text-muted small">Sve pristigle ponude — pretraga i anotiranje dokumenata</div>
+            <div class="text-muted small">
+                @if(!empty($matrixScoped))
+                    Projekti iz matrice komunikacije — pretraga i anotiranje dokumenata
+                @else
+                    Sve pristigle ponude — pretraga i anotiranje dokumenata
+                @endif
+            </div>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-outline-info" target="_blank" rel="noopener"><i class="bi bi-question-circle me-1"></i> Uputstvo</a>
@@ -73,13 +79,16 @@
                 <div class="col-lg-3 col-md-6">
                     <label for="saglasnost_project_id" class="form-label">Projekat</label>
                     <select id="saglasnost_project_id" name="project_id" class="form-select">
-                        <option value="">Svi projekti</option>
+                        <option value="">{{ !empty($matrixScoped) ? 'Svi moji projekti' : 'Svi projekti' }}</option>
                         @foreach($projects as $project)
                             <option value="{{ $project->id }}" @selected((string) request('project_id') === (string) $project->id)>
                                 {{ $project->name }}
                             </option>
                         @endforeach
                     </select>
+                    @if(!empty($matrixScoped))
+                        <div class="form-text">Samo projekti gde ste u matrici komunikacije.</div>
+                    @endif
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <label for="saglasnost_tender_id" class="form-label">Tender</label>
@@ -120,6 +129,33 @@
                             <option value="{{ $value }}" @selected(request('filter_status') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label">Kategorija / grupa radova</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostGrupaSearch" class="form-control" placeholder="Pretraži grupu radova…" autocomplete="off" value="{{ request('grupa') }}">
+                        <ul id="saglasnostGrupaResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="grupa_radova_id" id="saglasnostGrupaId" value="{{ request('grupa_radova_id') }}">
+                        <input type="hidden" name="grupa" id="saglasnostGrupaText" value="{{ request('grupa') }}">
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label">Vrsta radova</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostVrstaSearch" class="form-control" placeholder="Vrsta radova…" autocomplete="off" value="{{ request('vrsta') }}" @disabled(!request('grupa_radova_id'))>
+                        <ul id="saglasnostVrstaResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="vrsta_radova_id" id="saglasnostVrstaId" value="{{ request('vrsta_radova_id') }}">
+                        <input type="hidden" name="vrsta" id="saglasnostVrstaText" value="{{ request('vrsta') }}">
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label">Pozicija radova</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostPozicijaSearch" class="form-control" placeholder="Pozicija radova…" autocomplete="off" value="{{ request('pozicija') }}" @disabled(!request('vrsta_radova_id'))>
+                        <ul id="saglasnostPozicijaResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="pozicija_radova_id" id="saglasnostPozicijaId" value="{{ request('pozicija_radova_id') }}">
+                        <input type="hidden" name="pozicija" id="saglasnostPozicijaText" value="{{ request('pozicija') }}">
+                    </div>
                 </div>
                 <div class="col-lg-3 col-md-6 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-search me-1"></i> Filtriraj</button>
@@ -388,4 +424,151 @@
 @include('ponuda.partials.anotacija-modal')
 @include('ponuda.partials.saglasnosti-status-modals')
 @include('ponuda.partials.istorija-aktivnosti-modal')
+
+@push('scripts')
+<script>
+(function () {
+    const grupaInput = document.getElementById('saglasnostGrupaSearch');
+    const grupaResults = document.getElementById('saglasnostGrupaResults');
+    const grupaHidden = document.getElementById('saglasnostGrupaId');
+    const grupaText = document.getElementById('saglasnostGrupaText');
+    const vrstaInput = document.getElementById('saglasnostVrstaSearch');
+    const vrstaResults = document.getElementById('saglasnostVrstaResults');
+    const vrstaHidden = document.getElementById('saglasnostVrstaId');
+    const vrstaText = document.getElementById('saglasnostVrstaText');
+    const pozInput = document.getElementById('saglasnostPozicijaSearch');
+    const pozResults = document.getElementById('saglasnostPozicijaResults');
+    const pozHidden = document.getElementById('saglasnostPozicijaId');
+    const pozText = document.getElementById('saglasnostPozicijaText');
+    if (!grupaInput) return;
+
+    let grupaTimeout, vrstaTimeout, pozTimeout;
+
+    function clearVrstaPoz() {
+        if (vrstaInput) { vrstaInput.value = ''; vrstaInput.disabled = true; }
+        if (vrstaHidden) vrstaHidden.value = '';
+        if (vrstaText) vrstaText.value = '';
+        if (vrstaResults) vrstaResults.innerHTML = '';
+        if (pozInput) { pozInput.value = ''; pozInput.disabled = true; }
+        if (pozHidden) pozHidden.value = '';
+        if (pozText) pozText.value = '';
+        if (pozResults) pozResults.innerHTML = '';
+    }
+
+    function clearPoz() {
+        if (pozInput) { pozInput.value = ''; pozInput.disabled = true; }
+        if (pozHidden) pozHidden.value = '';
+        if (pozText) pozText.value = '';
+        if (pozResults) pozResults.innerHTML = '';
+    }
+
+    grupaInput.addEventListener('input', function () {
+        const q = this.value.trim();
+        if (grupaHidden) grupaHidden.value = '';
+        if (grupaText) grupaText.value = q;
+        clearVrstaPoz();
+        clearTimeout(grupaTimeout);
+        grupaResults.innerHTML = '';
+        if (q.length < 1) return;
+        grupaTimeout = setTimeout(function () {
+            fetch('/ajax/search-grupa?q=' + encodeURIComponent(q))
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    grupaResults.innerHTML = '';
+                    (data || []).forEach(function (g) {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action';
+                        const label = (g.sifra ? g.sifra + ' - ' : '') + g.naziv;
+                        li.textContent = label;
+                        li.addEventListener('click', function () {
+                            grupaInput.value = label;
+                            if (grupaHidden) grupaHidden.value = String(g.id);
+                            if (grupaText) grupaText.value = label;
+                            grupaResults.innerHTML = '';
+                            if (vrstaInput) vrstaInput.disabled = false;
+                        });
+                        grupaResults.appendChild(li);
+                    });
+                });
+        }, 250);
+    });
+
+    if (vrstaInput) {
+        vrstaInput.addEventListener('input', function () {
+            const q = this.value.trim();
+            if (vrstaHidden) vrstaHidden.value = '';
+            if (vrstaText) vrstaText.value = q;
+            clearPoz();
+            clearTimeout(vrstaTimeout);
+            vrstaResults.innerHTML = '';
+            if (!grupaHidden || !grupaHidden.value || q.length < 1) return;
+            vrstaTimeout = setTimeout(function () {
+                fetch('/ajax/vrste-radova/' + encodeURIComponent(grupaHidden.value) + '?q=' + encodeURIComponent(q))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        vrstaResults.innerHTML = '';
+                        (data || []).forEach(function (v) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            const label = (v.sifra ? v.sifra + ' - ' : '') + v.naziv;
+                            li.textContent = label;
+                            li.addEventListener('click', function () {
+                                vrstaInput.value = label;
+                                if (vrstaHidden) vrstaHidden.value = String(v.id);
+                                if (vrstaText) vrstaText.value = label;
+                                vrstaResults.innerHTML = '';
+                                if (pozInput) pozInput.disabled = false;
+                            });
+                            vrstaResults.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+    }
+
+    if (pozInput) {
+        pozInput.addEventListener('input', function () {
+            const q = this.value.trim();
+            if (pozHidden) pozHidden.value = '';
+            if (pozText) pozText.value = q;
+            clearTimeout(pozTimeout);
+            pozResults.innerHTML = '';
+            if (!vrstaHidden || !vrstaHidden.value || q.length < 1) return;
+            pozTimeout = setTimeout(function () {
+                fetch('/ajax/pozicije-radova/' + encodeURIComponent(vrstaHidden.value) + '?q=' + encodeURIComponent(q))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        pozResults.innerHTML = '';
+                        (data || []).forEach(function (p) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            const label = (p.sifra ? p.sifra + ' - ' : '') + p.naziv;
+                            li.textContent = label;
+                            li.addEventListener('click', function () {
+                                pozInput.value = label;
+                                if (pozHidden) pozHidden.value = String(p.id);
+                                if (pozText) pozText.value = label;
+                                pozResults.innerHTML = '';
+                            });
+                            pozResults.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#saglasnostGrupaSearch') && !e.target.closest('#saglasnostGrupaResults')) {
+            if (grupaResults) grupaResults.innerHTML = '';
+        }
+        if (!e.target.closest('#saglasnostVrstaSearch') && !e.target.closest('#saglasnostVrstaResults')) {
+            if (vrstaResults) vrstaResults.innerHTML = '';
+        }
+        if (!e.target.closest('#saglasnostPozicijaSearch') && !e.target.closest('#saglasnostPozicijaResults')) {
+            if (pozResults) pozResults.innerHTML = '';
+        }
+    });
+})();
+</script>
+@endpush
 @endsection

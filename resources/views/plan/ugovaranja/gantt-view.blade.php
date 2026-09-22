@@ -60,10 +60,10 @@
             window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
             window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
             window.__ganttGkKolicinaByUgovorId = @json($canOpenPartnerModal ? ($ganttGkKolicinaByUgovorId ?? []) : []);
-            window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project));
+            window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project, false));
             window.__ganttOdobrenaPonudaByUgovorId = @json($canOpenPartnerModal ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
-            window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project));
-            window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
+            window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project, false));
+            window.__ganttGkDestroyBase = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project, false));
             window.__ganttGkMeseci = @json($canOpenPartnerModal ? ($ganttGkMeseci ?? []) : []);
         </script>
 
@@ -530,6 +530,7 @@
                                     <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi Excel odobrene ponude. Klik na red otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).</p>
                                     <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
+                                    <form id="ganttGkCsrfForm" class="d-none" aria-hidden="true">@csrf</form>
                                     <input type="hidden" id="ganttGkUgovorId" value="">
                                     <input type="hidden" id="ganttGkPlanId" value="">
                                     <div class="table-responsive mb-2">
@@ -2379,7 +2380,50 @@
             let currentFilter = 'all';
             let currentGkUgovorId = '';
             let currentGkRowId = '';
-            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            function csrfToken() {
+                const fromForm = document.querySelector('#ganttGkCsrfForm input[name="_token"]')?.value || '';
+                const fromMeta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                return String(fromForm || fromMeta || '').trim();
+            }
+
+            function csrfHeaders() {
+                const token = csrfToken();
+                const headers = {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                };
+                if (token) {
+                    headers['X-CSRF-TOKEN'] = token;
+                }
+                const cookie = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+                if (cookie && cookie[1]) {
+                    try {
+                        headers['X-XSRF-TOKEN'] = decodeURIComponent(cookie[1]);
+                    } catch (e) {
+                        headers['X-XSRF-TOKEN'] = cookie[1];
+                    }
+                }
+                return headers;
+            }
+
+            function withCsrf(fd) {
+                const token = csrfToken();
+                if (token) {
+                    fd.append('_token', token);
+                }
+                return fd;
+            }
+
+            function httpErrorMessage(res, data) {
+                if (res && res.status === 419) {
+                    return 'Sesija je istekla. Osveži stranicu (F5) pa pokušaj ponovo.';
+                }
+                const msg = data && data.message ? String(data.message) : '';
+                if (/csrf token mismatch/i.test(msg) || /page expired/i.test(msg)) {
+                    return 'Sesija je istekla. Osveži stranicu (F5) pa pokušaj ponovo.';
+                }
+                return msg || ('Greška HTTP ' + (res ? res.status : ''));
+            }
 
             function esc(s) {
                 return String(s ?? '')
@@ -2701,7 +2745,7 @@
                 tbody.innerHTML = rows.map(function (r) {
                     const delForm = destroyBase && canEnterGk
                         ? ('<form method="POST" action="' + esc(destroyBase + '/' + r.id) + '" class="d-inline" onsubmit="return confirm(\'Obrisati stavku predmera?\');">'
-                            + '<input type="hidden" name="_token" value="' + esc(csrf) + '">'
+                            + '<input type="hidden" name="_token" value="' + esc(csrfToken()) + '">'
                             + '<input type="hidden" name="_method" value="DELETE">'
                             + '<button type="submit" class="btn btn-link btn-sm text-danger p-0">Obriši</button></form>')
                         : '';
@@ -2792,7 +2836,7 @@
                 const gkId = input.getAttribute('data-gk-id');
                 const mesec = input.getAttribute('data-mesec');
                 if (!destroyBase || !gkId || !mesec) return;
-                const fd = new FormData();
+                const fd = withCsrf(new FormData());
                 fd.append('_method', 'PUT');
                 fd.append('mesec', mesec);
                 fd.append('kolicina', String(input.value || '').trim());
@@ -2800,17 +2844,13 @@
                 try {
                     const res = await fetch(destroyBase + '/' + gkId + '/realizacija', {
                         method: 'POST',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrf,
-                            'Accept': 'application/json',
-                        },
+                        headers: csrfHeaders(),
                         body: fd,
                         credentials: 'same-origin',
                     });
-                    const data = await res.json();
+                    const data = await res.json().catch(function () { return {}; });
                     if (!res.ok || !data.ok) {
-                        throw new Error(data.message || ('HTTP ' + res.status));
+                        throw new Error(httpErrorMessage(res, data));
                     }
                     input.classList.add('is-valid');
                     const row = data.row;
@@ -2839,23 +2879,19 @@
             async function toggleGkZatvorena(btn) {
                 const gkId = btn.getAttribute('data-gk-id');
                 if (!destroyBase || !gkId) return;
-                const fd = new FormData();
+                const fd = withCsrf(new FormData());
                 fd.append('zatvorena', btn.getAttribute('data-zatvorena') === '1' ? '1' : '0');
                 btn.disabled = true;
                 try {
                     const res = await fetch(destroyBase + '/' + gkId + '/zatvori', {
                         method: 'POST',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrf,
-                            'Accept': 'application/json',
-                        },
+                        headers: csrfHeaders(),
                         body: fd,
                         credentials: 'same-origin',
                     });
-                    const data = await res.json();
+                    const data = await res.json().catch(function () { return {}; });
                     if (!res.ok || !data.ok) {
-                        throw new Error(data.message || ('HTTP ' + res.status));
+                        throw new Error(httpErrorMessage(res, data));
                     }
                     const row = data.row;
                     if (row) {
@@ -3011,25 +3047,24 @@
                     statusEl.className = 'small mb-2 text-muted';
                 }
 
-                const fd = new FormData();
+                const fd = withCsrf(new FormData());
                 fd.append('ugovor_podizvodjac_id', ugovorId);
                 if (planId) fd.append('plan_ugovaranja_id', planId);
 
                 try {
                     const res = await fetch(url, {
                         method: 'POST',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrf,
-                            'Accept': 'application/json',
-                        },
+                        headers: csrfHeaders(),
                         body: fd,
                         credentials: 'same-origin',
                     });
                     const data = await res.json().catch(function () { return {}; });
+                    if (res.status === 419) {
+                        throw new Error(httpErrorMessage(res, data));
+                    }
                     if (!res.ok || !data.ok) {
                         applyPonudaMeta(ugovorId, data.ponuda, data.reason);
-                        throw new Error(data.message || ('Greška HTTP ' + res.status));
+                        throw new Error(httpErrorMessage(res, data));
                     }
                     applyPonudaMeta(ugovorId, data.ponuda || { kind: 'excel', has_file: true }, null);
                     const rows = Array.isArray(data.rows) ? data.rows : [];

@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
+use App\Support\ProjectListAccess;
 use App\Support\UpitPonudaAccess;
 use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
 use App\Services\Ponude\PonudaObradaActivityLogger;
@@ -26,11 +27,18 @@ class AnalizaPonudaController extends Controller
 {
     public function globalSaglasnosti(Request $request)
     {
+        $user = Auth::user();
+        abort_unless($user, 403);
+
+        $visibleProjectIds = ProjectListAccess::visibleProjectIds($user);
+
         $query = PonudaDokument::query()
             ->withCount('siblings')
             ->with(array_values(array_filter([
                 'ponuda.project',
                 'ponuda.poslovniPartner',
+                'ponuda.grupaRadova',
+                'ponuda.grupeRadova',
                 'ponuda.odustaliUser',
                 'tender.project',
                 'poslovniPartner',
@@ -40,8 +48,23 @@ class AnalizaPonudaController extends Controller
             ])))
             ->whereHas('ponuda');
 
+        // AG / matrix-only: samo projekti iz matrice komunikacije
+        if ($visibleProjectIds !== null) {
+            if ($visibleProjectIds === []) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where(function ($q) use ($visibleProjectIds) {
+                    $q->whereHas('ponuda', fn ($ponuda) => $ponuda->whereIn('project_id', $visibleProjectIds))
+                        ->orWhereHas('tender.project', fn ($project) => $project->whereIn('id', $visibleProjectIds));
+                });
+            }
+        }
+
         if ($request->filled('project_id')) {
             $projectId = (int) $request->input('project_id');
+            if ($visibleProjectIds !== null && ! in_array($projectId, $visibleProjectIds, true)) {
+                abort(403, 'Nemate pristup ovom projektu.');
+            }
             $query->where(function ($q) use ($projectId) {
                 $q->whereHas('ponuda', fn ($ponuda) => $ponuda->where('project_id', $projectId))
                     ->orWhereHas('tender.project', fn ($project) => $project->whereKey($projectId));
@@ -70,20 +93,77 @@ class AnalizaPonudaController extends Controller
             $query->whereSaglasnostStatus($filterStatus);
         }
 
+        // Napredna pretraga: kategorija / grupa / vrsta / pozicija radova
+        if ($request->filled('grupa_radova_id')
+            || $request->filled('grupa')
+            || $request->filled('vrsta_radova_id')
+            || $request->filled('pozicija_radova_id')
+        ) {
+            $query->whereHas('ponuda', function ($ponudaQuery) use ($request) {
+                if ($request->filled('grupa_radova_id')) {
+                    $gid = $request->input('grupa_radova_id');
+                    $ponudaQuery->where(function ($qq) use ($gid) {
+                        $qq->where('grupa_radova_id', $gid)
+                            ->orWhereHas('grupeRadova', function ($q) use ($gid) {
+                                $q->where('grupa_radovas.id', $gid);
+                            });
+                    });
+                } elseif ($request->filled('grupa')) {
+                    $term = $request->input('grupa');
+                    $ponudaQuery->whereHas('grupaRadova', function ($q) use ($term) {
+                        $q->where('naziv', 'like', '%'.$term.'%')
+                            ->orWhere('sifra', 'like', '%'.$term.'%');
+                    });
+                }
+
+                if ($request->filled('vrsta_radova_id')) {
+                    $vid = $request->input('vrsta_radova_id');
+                    $ponudaQuery->whereHas('vrstaRadova', function ($q) use ($vid) {
+                        $q->where('vrsta_radovas.id', $vid);
+                    });
+                }
+
+                if ($request->filled('pozicija_radova_id')) {
+                    $pid = $request->input('pozicija_radova_id');
+                    $ponudaQuery->whereHas('pozicijaRadova', function ($q) use ($pid) {
+                        $q->where('pozicija_radovas.id', $pid);
+                    });
+                }
+            });
+        }
+
         if ($request->integer('anotiraj_dokument') > 0) {
             $query->orderByRaw('id = ? DESC', [$request->integer('anotiraj_dokument')]);
         }
         $query->orderByDesc('created_at');
 
+        $projectsQuery = Project::query()->orderBy('name');
+        ProjectListAccess::scopeVisibleProjects($projectsQuery, $user);
+        $projects = $projectsQuery->get(['id', 'name']);
+
+        $tendersQuery = Tender::query()->orderByDesc('created_at');
+        if ($visibleProjectIds !== null) {
+            if ($visibleProjectIds === []) {
+                $tendersQuery->whereRaw('1 = 0');
+            } else {
+                $tendersQuery->where(function ($q) use ($visibleProjectIds) {
+                    $q->whereHas('project', fn ($p) => $p->whereIn('id', $visibleProjectIds))
+                        ->orWhereIn('id', Project::query()->whereIn('id', $visibleProjectIds)->whereNotNull('tender_id')->pluck('tender_id'));
+                });
+            }
+        }
+        $tenders = $tendersQuery->get(['id', 'name']);
+
         return view('ponuda.saglasnosti-index', [
             'documents' => $query->paginate(30)->withQueryString(),
-            'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
-            'tenders' => Tender::query()->orderByDesc('created_at')->get(['id', 'name']),
+            'projects' => $projects,
+            'tenders' => $tenders,
             'partners' => PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->get(['id', 'naziv']),
-            'canMarkOdustali' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user())
-                || (Auth::user()?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
-            'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user()),
-            'canToggleRevidovanje' => \App\Support\PonudaOdobravanjeAccess::canToggleRevidovanje(Auth::user()),
+            'matrixScoped' => $visibleProjectIds !== null,
+            'canMarkOdustali' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus($user)
+                || ($user->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
+            'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus($user),
+            'canToggleRevidovanje' => \App\Support\PonudaOdobravanjeAccess::canToggleRevidovanje($user),
             'approverUsers' => \App\Support\PonudaOdobravanjeAccess::selectableApprovers(),
         ]);
     }
