@@ -918,6 +918,9 @@ Route::post('/ponude/{ponuda}/gmail-prilozi/dodaj', [ListaPonudaController::clas
     ->name('ponude.gmail-reply-attachments.import')
     ->middleware('auth');
 
+Route::get('/lista-upita-za-ponudu', [ListaPonudaController::class, 'globalLista'])
+    ->middleware('auth')
+    ->name('lista-upita-ponuda.global');
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
 Route::post('/lista-upita-ponuda/{tender}/import-ulazne', [ListaPonudaController::class, 'importUlaznePonude'])
     ->middleware('auth')

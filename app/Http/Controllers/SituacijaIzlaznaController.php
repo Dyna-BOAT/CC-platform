@@ -53,6 +53,8 @@ class SituacijaIzlaznaController extends Controller
             'fakturisano' => 0.0,
             'fakturisano_other' => [],
             'ostalo' => 0.0,
+            'avans_procenat' => 0.0,
+            'avans_iznos' => 0.0,
         ];
 
         $ugovoreno = (float) $kpi['ugovoreno'];
@@ -184,6 +186,7 @@ class SituacijaIzlaznaController extends Controller
             'fakturisanoOther',
             'ostaloZaNaplatu',
             'ugovor',
+            'kpi',
             'obracunSaldo',
             'ugovoriKpi',
             'ugovorValutaIzvor',
@@ -257,12 +260,13 @@ class SituacijaIzlaznaController extends Controller
     }
 
     /**
-     * @return array{ugovoreno: float, valuta: string, fakturisano: float, fakturisano_other: array<string, float>, ostalo: float}
+     * @return array{ugovoreno: float, valuta: string, fakturisano: float, fakturisano_other: array<string, float>, ostalo: float, avans_procenat: float, avans_iznos: float}
      */
     private function kpiZaUgovorInvestitor(UgovorInvestitor $ugovor, Project $project, IzlaznaSituacijaObracunService $obracun): array
     {
         $valuta = $ugovor->valutaKod();
         $ugovoreno = $obracun->ugovorenaVrednost($ugovor);
+        $avansProcenat = $obracun->avansProcenat($ugovor);
         $fakturisano = 0.0;
         $fakturisanoOther = [];
 
@@ -294,6 +298,8 @@ class SituacijaIzlaznaController extends Controller
             'fakturisano' => round($fakturisano, 2),
             'fakturisano_other' => $fakturisanoOther,
             'ostalo' => round(max(0.0, $ugovoreno - $fakturisano), 2),
+            'avans_procenat' => round($avansProcenat, 2),
+            'avans_iznos' => round($ugovoreno * $avansProcenat / 100, 2),
         ];
     }
 

@@ -73,6 +73,20 @@ class UiMenuTemplateTest extends TestCase
         $this->assertNotContains('financial_overview', $procurementKeys);
         $this->assertContains('paid_materials', $procurementKeys);
         $this->assertContains('import_accounts', $directorKeys);
+        $this->assertContains('rfq_list', $directorKeys);
+        $this->assertContains('rfq_list', $procurementKeys);
+    }
+
+    public function test_director_can_open_global_rfq_list_from_offers_menu(): void
+    {
+        Role::create(['name' => 'Direktor']);
+        $director = User::factory()->create();
+        $director->assignRole('Direktor');
+
+        $this->actingAs($director)
+            ->get(route('lista-upita-ponuda.global'))
+            ->assertOk()
+            ->assertSee('Lista upita za ponudu', false);
     }
 
     public function test_level_two_renders_sidebar_active_route_and_mobile_toggle(): void

@@ -58,7 +58,7 @@
             'url' => route('projects.sendUpitPonuda', $project),
         ],
         $routeName === 'lista-upita-ponuda' && $project->tender_id => [
-            'label' => __('dashboard.send_rfq'),
+            'label' => __('dashboard.rfq_list'),
             'url' => route('lista-upita-ponuda', $project->tender_id),
         ],
         str_starts_with($routeName, 'ugovor-investitor.') => [

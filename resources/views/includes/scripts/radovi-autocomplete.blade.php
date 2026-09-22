@@ -244,6 +244,104 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         selectedPozicije = selectedPozicije.filter(p=>p.id!=input);
     });
 
+    function escHtml(s) {
+        return String(s ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;');
+    }
+
+    function setGrupaFromSearch(id, naziv) {
+        selectedGrupa = { id: String(id), naziv: naziv };
+        selectedGrupeContainer.html(`
+            <div class="btn btn-sm btn-secondary d-flex justify-content-between align-items-center">
+                ${escHtml(naziv)} <button type="button" class="btn-close btn-close-white btn-sm ms-1"></button>
+                <input type="hidden" name="grupa_radova_id" value="${escHtml(id)}">
+            </div>
+        `);
+        vrstaInput.prop('disabled', false);
+    }
+
+    function addVrstaFromSearch(id, naziv) {
+        id = String(id);
+        if (selectedVrste.find(v => String(v.id) === id)) return;
+        selectedVrste.push({ id, naziv });
+        selectedVrsteContainer.append(`
+            <div class="btn btn-sm btn-secondary d-flex justify-content-between align-items-center mb-1">
+                ${escHtml(naziv)} <button type="button" class="btn-close btn-close-white btn-sm ms-1"></button>
+                <input type="hidden" name="vrste_radova_id[]" value="${escHtml(id)}">
+            </div>
+        `);
+        pozicijaInput.prop('disabled', false);
+    }
+
+    function addPozicijaFromSearch(id, naziv) {
+        id = String(id);
+        if (selectedPozicije.find(p => String(p.id) === id)) return;
+        selectedPozicije.push({ id, naziv });
+        selectedPozicijeContainer.append(`
+            <div class="btn btn-sm btn-secondary d-flex justify-content-between align-items-center mb-1">
+                ${escHtml(naziv)} <button type="button" class="btn-close btn-close-white btn-sm ms-1"></button>
+                <input type="hidden" name="pozicije_radova_id[]" value="${escHtml(id)}">
+            </div>
+        `);
+    }
+
+    function partsFromLabel(label) {
+        return String(label || '').split(' › ').map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+
+    const katInput = $('#upitKategorijaSearch');
+    const katResults = $('#upitKategorijaResults');
+    let katTimer = null;
+    katInput.on('input', function () {
+        const q = $(this).val().trim();
+        clearTimeout(katTimer);
+        katResults.empty();
+        if (q.length < 1) return;
+        katTimer = setTimeout(function () {
+            $.getJSON(@json(route('ajax.search-kategorije')) + '?q=' + encodeURIComponent(q), function (data) {
+                katResults.empty();
+                if (!data || !data.length) {
+                    katResults.html('<li class="list-group-item text-muted small">Nema rezultata</li>');
+                    return;
+                }
+                data.forEach(function (item) {
+                    const typeLabel = item.type
+                        ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                        : '';
+                    const li = $('<li class="list-group-item list-group-item-action py-1" style="cursor:pointer;"></li>');
+                    li.append($('<div class="fw-semibold"></div>').text(item.label || ''));
+                    if (typeLabel) {
+                        li.append($('<div class="small text-muted"></div>').text(typeLabel));
+                    }
+                    li.on('mousedown', function (e) {
+                        e.preventDefault();
+                        const parts = partsFromLabel(item.label);
+                        if (item.grupa_radova_id) {
+                            setGrupaFromSearch(item.grupa_radova_id, parts[0] || 'Grupa');
+                        }
+                        if (item.vrsta_radova_id) {
+                            addVrstaFromSearch(item.vrsta_radova_id, parts[1] || parts[0] || 'Vrsta');
+                        }
+                        if (item.pozicija_radova_id) {
+                            addPozicijaFromSearch(item.pozicija_radova_id, parts[2] || parts[parts.length - 1] || 'Pozicija');
+                        }
+                        katInput.val(item.label || '');
+                        katResults.empty();
+                    });
+                    katResults.append(li);
+                });
+            });
+        }, 250);
+    });
+    $(document).on('mousedown', function (e) {
+        if (!$(e.target).closest('#upitKategorijaSearch, #upitKategorijaResults').length) {
+            katResults.empty();
+        }
+    });
+
 };
 
 $(document).ready(function () {

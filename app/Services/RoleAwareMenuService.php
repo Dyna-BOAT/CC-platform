@@ -60,6 +60,15 @@ class RoleAwareMenuService
         if ($this->isBroad($user)) {
             $items[] = $this->link('offer_approvals', 'dashboard.offer_approvals', 'bi-file-earmark-check', route('saglasnosti.ponude.index'), 'saglasnosti.ponude.*');
         }
+        if ($this->isBroad($user) || UpitPonudaAccess::canSendGlobal($user)) {
+            $items[] = $this->link(
+                'rfq_list',
+                'dashboard.rfq_list',
+                'bi-list-check',
+                route('lista-upita-ponuda.global'),
+                'lista-upita-ponuda*'
+            );
+        }
         if (UpitPonudaAccess::canSendGlobal($user)) {
             $items[] = $this->link('send_rfq', 'dashboard.send_rfq', 'bi-envelope-plus', route('upit-ponuda.global'), 'upit-ponuda.*');
         }

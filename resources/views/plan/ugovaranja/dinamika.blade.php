@@ -328,6 +328,10 @@
                 if (cur && String(item.id) === cur) opt.selected = true;
                 select.appendChild(opt);
             });
+            select.disabled = items.length === 0;
+            if (cur && items.some(function (item) { return String(item.id) === cur; })) {
+                select.disabled = false;
+            }
         }
 
         function bindCascade(root) {
@@ -358,7 +362,103 @@
                     fillSelect(podEl, filtered, null, '— Izaberi podpoziciju —');
                 });
             }
+
+            bindKategorijaSearch(root, prefix, grupaEl, vrstaEl, pozEl, podEl);
         }
+
+        function bindKategorijaSearch(root, prefix, grupaEl, vrstaEl, pozEl, podEl) {
+            const input = root.querySelector('.js-cat-kategorija-search')
+                || document.getElementById(prefix + 'kategorija_search');
+            const resultsEl = document.getElementById(prefix + 'kategorija_results')
+                || root.querySelector('.js-cat-kategorija-results');
+            if (!input || !resultsEl || input.dataset.kategorijaSearchBound === '1') return;
+            input.dataset.kategorijaSearchBound = '1';
+            const searchUrl = @json(route('ajax.search-kategorije'));
+            let timer = null;
+
+            function applyItem(item) {
+                if (!item || !grupaEl) return;
+                if (item.grupa_radova_id) {
+                    grupaEl.value = String(item.grupa_radova_id);
+                }
+                const gid = grupaEl.value ? Number(grupaEl.value) : 0;
+                fillSelect(
+                    vrstaEl,
+                    vrste.filter(function (v) { return Number(v.grupa_radova_id) === gid; }),
+                    item.vrsta_radova_id || null,
+                    '— Izaberi vrstu —'
+                );
+                const vid = vrstaEl && vrstaEl.value ? Number(vrstaEl.value) : 0;
+                fillSelect(
+                    pozEl,
+                    pozicije.filter(function (p) { return Number(p.vrsta_radova_id) === vid; }),
+                    item.pozicija_radova_id || null,
+                    '— Izaberi poziciju —'
+                );
+                const pid = pozEl && pozEl.value ? Number(pozEl.value) : 0;
+                fillSelect(
+                    podEl,
+                    podpozicije.filter(function (p) { return Number(p.pozicija_radova_id) === pid; }),
+                    item.podpozicija_radova_id || null,
+                    '— Izaberi podpoziciju —'
+                );
+                input.value = item.label || '';
+                resultsEl.innerHTML = '';
+            }
+
+            resultsEl.addEventListener('mousedown', function (e) {
+                const li = e.target.closest('li[data-kategorija-payload]');
+                if (!li) return;
+                e.preventDefault();
+                try {
+                    applyItem(JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload)));
+                } catch (err) {
+                    console.error(err);
+                }
+            });
+
+            input.addEventListener('input', function () {
+                const q = this.value.trim();
+                clearTimeout(timer);
+                resultsEl.innerHTML = '';
+                if (q.length < 1) return;
+                timer = setTimeout(function () {
+                    fetch(searchUrl + '?q=' + encodeURIComponent(q), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    })
+                        .then(function (r) { return r.json(); })
+                        .then(function (data) {
+                            resultsEl.innerHTML = '';
+                            if (!data || !data.length) {
+                                resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                                return;
+                            }
+                            data.forEach(function (item) {
+                                const li = document.createElement('li');
+                                li.className = 'list-group-item list-group-item-action py-1';
+                                li.style.cursor = 'pointer';
+                                li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
+                                const typeLabel = item.type
+                                    ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                                    : '';
+                                li.innerHTML = '<div class="fw-semibold">' + (item.label || '') + '</div>'
+                                    + (typeLabel ? '<div class="small text-muted">' + typeLabel + '</div>' : '');
+                                resultsEl.appendChild(li);
+                            });
+                        })
+                        .catch(function (err) { console.error(err); });
+                }, 250);
+            });
+        }
+
+        document.addEventListener('mousedown', function (e) {
+            if (e.target.closest('.js-cat-kategorija-search') || e.target.closest('.js-cat-kategorija-results')) {
+                return;
+            }
+            document.querySelectorAll('.js-cat-kategorija-results').forEach(function (el) {
+                el.innerHTML = '';
+            });
+        });
 
         document.querySelectorAll('.js-cat-form').forEach(bindCascade);
     });

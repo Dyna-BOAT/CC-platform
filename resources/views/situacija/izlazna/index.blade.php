@@ -85,6 +85,12 @@
                     <div class="col-12 col-md-4">
                         <div class="small text-muted">Ugovoreno</div>
                         <div class="fw-semibold" id="kpiUgovoreno">{{ $fmtKpi((float) ($ugovoreno ?? 0)) }}</div>
+                        <div class="small text-muted" id="kpiAvans">
+                            @if(!empty($kpi['avans_procenat']))
+                                Avans {{ rtrim(rtrim(number_format((float) $kpi['avans_procenat'], 2, ',', '.'), '0'), ',') }}%
+                                = {{ $fmtKpi((float) ($kpi['avans_iznos'] ?? 0)) }}
+                            @endif
+                        </div>
                         @if($ugovor ?? null)
                             <div class="small text-muted">Osnovni ugovor + aneksi · valuta sa ugovora investitora</div>
                         @endif
@@ -195,7 +201,7 @@
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>% izvedenih radova</small></label>
+                    <label class="form-label mb-1" id="izlaznaProcenatLabel"><small>% izvedenih radova</small></label>
                     <input type="number" step="0.01" name="procenat_izvedenih_radova" id="izlaznaProcenat" class="form-control" placeholder="0.00" min="0" max="100">
                     <div class="form-text text-muted" id="izlaznaProcenatHint">Kumulativni % za privremenu situaciju.</div>
                 </div>
@@ -1117,7 +1123,69 @@ document.addEventListener('DOMContentLoaded', function () {
     let obracunPreviewTimer = null;
     let vrednostRucnoEdit = false;
     let vrednostProgramski = false;
+    let procenatRucnoEdit = false;
     let lastObracunPreview = null;
+
+    function currentUgovorKpi() {
+        const id = String(izlaznaUgovorEl?.value || defaultUgovorId || '');
+        return ugovoriKpi[id] || null;
+    }
+
+    function roundMoney(n) {
+        const x = Number(n);
+        if (!Number.isFinite(x)) return 0;
+        return Math.round(x * 100) / 100;
+    }
+
+    function applyAvansAmountFromProcenat() {
+        const kpi = currentUgovorKpi();
+        const ugovoreno = Number(kpi?.ugovoreno || 0);
+        const proc = parseFloat(String(izlaznaProcenatEl?.value || '').replace(',', '.'));
+        const usedProc = Number.isFinite(proc) ? proc : Number(kpi?.avans_procenat || 0);
+        const iznos = ugovoreno > 0 && usedProc > 0 ? roundMoney(ugovoreno * usedProc / 100) : 0;
+        if (izlaznaVrednostEl && !vrednostRucnoEdit) {
+            if (iznos > 0) {
+                setVrednost(iznos);
+            } else {
+                vrednostProgramski = true;
+                izlaznaVrednostEl.value = '';
+                vrednostProgramski = false;
+            }
+        }
+        return { ugovoreno, usedProc, iznos, valuta: kpi?.valuta || 'RSD' };
+    }
+
+    function applyAvansFromUgovor() {
+        const tip = (izlaznaTipEl?.value || '').trim();
+        const procLabel = document.getElementById('izlaznaProcenatLabel');
+        const procHint = document.getElementById('izlaznaProcenatHint');
+        const kpi = currentUgovorKpi();
+
+        if (tip !== 'avans') {
+            if (procLabel) procLabel.innerHTML = '<small>% izvedenih radova</small>';
+            if (procHint) procHint.textContent = 'Kumulativni % za privremenu situaciju.';
+            return;
+        }
+
+        if (procLabel) procLabel.innerHTML = '<small>Avans (%)</small>';
+        const avansProc = Number(kpi?.avans_procenat || 0);
+        if (izlaznaProcenatEl && !procenatRucnoEdit) {
+            izlaznaProcenatEl.value = avansProc > 0 ? String(avansProc) : '';
+        }
+
+        const calc = applyAvansAmountFromProcenat();
+        if (procHint) {
+            if (calc.usedProc > 0 && calc.ugovoreno > 0) {
+                procHint.textContent = 'Sa ugovora investitora: ' + calc.usedProc + '% × '
+                    + formatSrAmount(calc.ugovoreno) + ' ' + calc.valuta
+                    + ' = ' + formatSrAmount(calc.iznos) + ' ' + calc.valuta;
+            } else if (!(calc.ugovoreno > 0)) {
+                procHint.textContent = 'Ugovorena vrednost na ugovoru investitora nije uneta.';
+            } else {
+                procHint.textContent = 'Na ugovoru investitora nije unet Avans (%). Unesite procenat ručno.';
+            }
+        }
+    }
 
     function danaOdPrometaZaUgovor(ugovorId) {
         const id = String(ugovorId || defaultUgovorId || '');
@@ -1291,7 +1359,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (isRekapTip) {
                 hintEl.textContent = 'Opciono — vrednost se računa pri generisanju Word/Excel dokumenta (iz stavki rekapitulacije ili ručno ovde).';
             } else if (isAvans) {
-                hintEl.textContent = 'Iznos avansa koji naplaćujete. Procenat se predlaže sa ugovora.';
+                hintEl.textContent = 'Obračunato odmah: Avans (%) × ugovorena vrednost sa ugovora investitora. Možete korigovati ručno.';
             } else {
                 hintEl.textContent = 'Unesite vrednost situacije. Procenat je opciono — služi kao predlog ili informativni kumulativ.';
             }
@@ -1362,10 +1430,18 @@ document.addEventListener('DOMContentLoaded', function () {
         const elU = document.getElementById('kpiUgovoreno');
         const elF = document.getElementById('kpiFakturisano');
         const elO = document.getElementById('kpiOstalo');
+        const elA = document.getElementById('kpiAvans');
         const elOther = document.getElementById('kpiFakturisanoOther');
         if (elU) elU.textContent = fmtKpiAmount(kpi.ugovoreno, kpi.valuta);
         if (elF) elF.textContent = fmtKpiAmount(kpi.fakturisano, kpi.valuta);
         if (elO) elO.textContent = fmtKpiAmount(kpi.ostalo, kpi.valuta);
+        if (elA) {
+            const avansProc = Number(kpi.avans_procenat || 0);
+            const avansIznos = Number(kpi.avans_iznos || 0);
+            elA.textContent = avansProc > 0
+                ? ('Avans ' + formatSrAmount(avansProc) + '% = ' + fmtKpiAmount(avansIznos, kpi.valuta))
+                : '';
+        }
 
         if (elOther) {
             const other = kpi.fakturisano_other || {};
@@ -1490,10 +1566,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const qs = new URLSearchParams({ tip: tip });
         const ugovorId = izlaznaUgovorEl?.value || defaultUgovorId;
         if (ugovorId) qs.set('ugovor_investitor_id', String(ugovorId));
-        const proc = (izlaznaProcenatEl?.value || '').trim();
         if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
-        const vred = parseVrednostNumber(izlaznaVrednostEl?.value || '');
-        if (vred !== '') {
+        if (vred !== '' && (vrednostRucnoEdit || tip !== 'avans')) {
             qs.set('vrednost', formatSrAmount(parseFloat(vred)));
         }
 
@@ -1515,18 +1589,33 @@ document.addEventListener('DOMContentLoaded', function () {
 
     izlaznaUgovorEl?.addEventListener('change', function () {
         updateKpiFromUgovor();
+        if ((izlaznaTipEl?.value || '').trim() === 'avans') {
+            procenatRucnoEdit = false;
+            vrednostRucnoEdit = false;
+            applyAvansFromUgovor();
+        }
         syncCreateDatumPrometa();
         scheduleObracunPreview();
     });
     izlaznaTipEl?.addEventListener('change', function () {
         vrednostRucnoEdit = false;
+        procenatRucnoEdit = false;
+        applyAvansFromUgovor();
         syncKursBoxVisibility();
         syncRekapitulacijaPanel('');
         scheduleObracunPreview();
     });
     izlaznaValutaEl?.addEventListener('change', syncKursBoxVisibility);
     izlaznaKursEl?.addEventListener('input', updateKursRsdPreview);
-    izlaznaProcenatEl?.addEventListener('input', scheduleObracunPreview);
+    izlaznaProcenatEl?.addEventListener('input', function () {
+        if ((izlaznaTipEl?.value || '').trim() === 'avans') {
+            procenatRucnoEdit = true;
+            if (!vrednostRucnoEdit) {
+                applyAvansFromUgovor();
+            }
+        }
+        scheduleObracunPreview();
+    });
     izlaznaVrednostEl?.addEventListener('input', function () {
         if (!vrednostProgramski) {
             vrednostRucnoEdit = (izlaznaVrednostEl.value || '').trim() !== '';
@@ -1541,6 +1630,7 @@ document.addEventListener('DOMContentLoaded', function () {
         formatVrednostFieldOnBlur(this);
     });
     updateKpiFromUgovor();
+    applyAvansFromUgovor();
     syncKursBoxVisibility();
     syncRekapitulacijaPanel('');
     document.getElementById('edit_izlazna_tip')?.addEventListener('change', function () {

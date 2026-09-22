@@ -1151,6 +1151,34 @@ class ListaPonudaController extends Controller
     }
 
     /**
+     * Globalna lista upita za ponudu — svi tenderi / projekti.
+     */
+    public function globalLista(Request $request)
+    {
+        abort_unless($request->user(), 403);
+
+        $projects = $this->projectsForGlobalUpit();
+        $tenders = $this->tendersForGlobalUpit($request->user());
+
+        if (! $request->filled('pretraga')) {
+            $request->merge(['pretraga' => '1']);
+        }
+
+        $ponudePretraga = $this->globalPonudePretraga($request, $projects, $tenders);
+        $posiljaociPretraga = User::query()
+            ->whereIn('id', ListaPonuda::query()->whereNotNull('user_id')->distinct()->select('user_id'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
+        return view('ponuda.lista-upita-global', [
+            'projects' => $projects,
+            'tenders' => $tenders,
+            'ponudePretraga' => $ponudePretraga,
+            'posiljaociPretraga' => $posiljaociPretraga,
+        ]);
+    }
+
+    /**
      * Globalna forma za slanje upita — izbor aktivnog projekta iz padajuće liste.
      * Dostupno direktorima i adminima (kontrolni panel → Slanje upita za ponudu).
      */

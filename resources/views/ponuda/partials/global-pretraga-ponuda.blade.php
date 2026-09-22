@@ -1,5 +1,8 @@
 @php
     $prefix = $idPrefix ?? 'Global';
+    $formRouteName = $formRouteName ?? 'upit-ponuda.global';
+    $clearParams = $formClearParams ?? array_filter(!empty($tender) ? ['tender' => $tender->id] : (!empty($project) ? ['project' => $project->id] : []));
+    $showAllParams = $formShowAllParams ?? array_filter(array_merge($clearParams, ['pretraga' => 1]));
 @endphp
 
 <div class="card mb-4 border-secondary shadow-sm">
@@ -8,7 +11,7 @@
         <div class="small fw-normal opacity-75">Objedinjena lista po svim tenderima / projektima</div>
     </div>
     <div class="card-body">
-        <form method="GET" action="{{ route('upit-ponuda.global') }}" class="d-flex gap-2 align-items-center mb-3 flex-wrap">
+        <form method="GET" action="{{ route($formRouteName) }}" class="d-flex gap-2 align-items-center mb-3 flex-wrap">
             <input type="hidden" name="pretraga" value="1">
             @if(!empty($project))
                 <input type="hidden" name="project" value="{{ $project->id }}">
@@ -81,11 +84,8 @@
             <input type="date" name="date_from" class="form-control form-control-sm" value="{{ request('date_from') }}">
             <input type="date" name="date_to" class="form-control form-control-sm" value="{{ request('date_to') }}">
             <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
-            <a href="{{ route('upit-ponuda.global', array_filter(array_merge(
-                !empty($tender) ? ['tender' => $tender->id] : (!empty($project) ? ['project' => $project->id] : []),
-                ['pretraga' => 1]
-            ))) }}" class="btn btn-sm btn-outline-primary">Prikaži sve</a>
-            <a href="{{ route('upit-ponuda.global', array_filter(!empty($tender) ? ['tender' => $tender->id] : (!empty($project) ? ['project' => $project->id] : []))) }}" class="btn btn-sm btn-outline-secondary">Očisti</a>
+            <a href="{{ route($formRouteName, $showAllParams) }}" class="btn btn-sm btn-outline-primary">Prikaži sve</a>
+            <a href="{{ route($formRouteName, $clearParams) }}" class="btn btn-sm btn-outline-secondary">Očisti</a>
         </form>
 
         @if($ponudePretraga === null)

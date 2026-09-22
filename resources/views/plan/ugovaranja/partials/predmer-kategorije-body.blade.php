@@ -179,7 +179,7 @@
                                     <input type="text"
                                            class="form-control form-control-sm predmer-kategorija-search"
                                            autocomplete="off"
-                                           placeholder="Šifra ili naziv…">
+                                           placeholder="Šifra ili naziv (napredna pretraga kategorija)…">
                                     <ul class="list-group predmer-kategorija-results position-absolute mt-1 start-0 shadow-sm"
                                         style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 280px; display: none;"></ul>
                                 </td>

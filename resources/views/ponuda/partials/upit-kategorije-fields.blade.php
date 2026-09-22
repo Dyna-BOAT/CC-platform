@@ -5,6 +5,14 @@
 
 <div id="upitRadoviBlock" class="upit-kategorije-block col-12 d-none">
     <div class="col-md-12 position-relative mb-3">
+        <label for="upitKategorijaSearch">Napredna pretraga kategorija</label>
+        <input type="text" id="upitKategorijaSearch" class="form-control" autocomplete="off"
+               placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija, podpozicija)...">
+        <ul id="upitKategorijaResults" class="list-group position-absolute mt-1 w-100 shadow-sm"
+            style="z-index: 1080; max-height: 280px; overflow-y: auto;"></ul>
+        <div class="form-text">Izaberite rezultat da se automatski popune grupa, vrsta i pozicija ispod.</div>
+    </div>
+    <div class="col-md-12 position-relative mb-3">
         <label>Grupa radova</label>
         <input type="text" id="grupaRadovaSearch" class="form-control" autocomplete="off">
         <ul id="grupaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
