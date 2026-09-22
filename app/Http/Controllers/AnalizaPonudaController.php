@@ -69,10 +69,55 @@ class AnalizaPonudaController extends Controller
                 $q->whereHas('ponuda', fn ($ponuda) => $ponuda->where('project_id', $projectId))
                     ->orWhereHas('tender.project', fn ($project) => $project->whereKey($projectId));
             });
+        } elseif ($request->filled('project')) {
+            $term = trim((string) $request->input('project'));
+            $query->where(function ($q) use ($term, $visibleProjectIds) {
+                $matchProject = function ($pq) use ($term, $visibleProjectIds) {
+                    $pq->where('name', 'like', '%'.$term.'%');
+                    if ($visibleProjectIds !== null) {
+                        $pq->whereIn('id', $visibleProjectIds === [] ? [0] : $visibleProjectIds);
+                    }
+                };
+                $q->whereHas('ponuda.project', $matchProject)
+                    ->orWhereHas('tender.project', $matchProject);
+            });
         }
 
         if ($request->filled('tender_id')) {
-            $query->where('tender_id', (int) $request->input('tender_id'));
+            $tenderId = (int) $request->input('tender_id');
+            if ($visibleProjectIds !== null) {
+                $allowed = $visibleProjectIds === []
+                    ? false
+                    : Tender::query()
+                        ->whereKey($tenderId)
+                        ->where(function ($q) use ($visibleProjectIds) {
+                            $q->whereHas('project', fn ($p) => $p->whereIn('id', $visibleProjectIds))
+                                ->orWhereIn('id', Project::query()->whereIn('id', $visibleProjectIds)->whereNotNull('tender_id')->pluck('tender_id'));
+                        })
+                        ->exists();
+                if (! $allowed) {
+                    abort(403, 'Nemate pristup ovom tenderu.');
+                }
+            }
+            $query->where('tender_id', $tenderId);
+        } elseif ($request->filled('tender')) {
+            $term = trim((string) $request->input('tender'));
+            $query->whereHas('tender', function ($tq) use ($term, $visibleProjectIds) {
+                $tq->where(function ($q) use ($term) {
+                    $q->where('name', 'like', '%'.$term.'%')
+                        ->orWhere('id', 'like', '%'.$term.'%');
+                });
+                if ($visibleProjectIds !== null) {
+                    if ($visibleProjectIds === []) {
+                        $tq->whereRaw('1 = 0');
+                    } else {
+                        $tq->where(function ($q) use ($visibleProjectIds) {
+                            $q->whereHas('project', fn ($p) => $p->whereIn('id', $visibleProjectIds))
+                                ->orWhereIn('id', Project::query()->whereIn('id', $visibleProjectIds)->whereNotNull('tender_id')->pluck('tender_id'));
+                        });
+                    }
+                }
+            });
         }
 
         if ($request->filled('poslovni_partner_id')) {
@@ -80,6 +125,12 @@ class AnalizaPonudaController extends Controller
             $query->where(function ($q) use ($partnerId) {
                 $q->where('poslovni_partner_id', $partnerId)
                     ->orWhereHas('ponuda', fn ($ponuda) => $ponuda->where('poslovni_partner_id', $partnerId));
+            });
+        } elseif ($request->filled('partner')) {
+            $term = trim((string) $request->input('partner'));
+            $query->where(function ($q) use ($term) {
+                $q->whereHas('poslovniPartner', fn ($p) => $p->where('naziv', 'like', '%'.$term.'%'))
+                    ->orWhereHas('ponuda.poslovniPartner', fn ($p) => $p->where('naziv', 'like', '%'.$term.'%'));
             });
         }
 
@@ -154,12 +205,46 @@ class AnalizaPonudaController extends Controller
         }
         $tenders = $tendersQuery->get(['id', 'name']);
 
+        $selectedProjectLabel = '';
+        if ($request->filled('project_id')) {
+            $pid = (int) $request->input('project_id');
+            $selectedProjectLabel = (string) (
+                optional($projects->firstWhere('id', $pid))->name
+                ?: Project::query()->whereKey($pid)->value('name')
+                ?: ''
+            );
+        } elseif ($request->filled('project')) {
+            $selectedProjectLabel = (string) $request->input('project');
+        }
+
+        $selectedTenderLabel = '';
+        if ($request->filled('tender_id')) {
+            $tid = (int) $request->input('tender_id');
+            $selectedTenderLabel = (string) (
+                optional($tenders->firstWhere('id', $tid))->name
+                ?: (Tender::query()->whereKey($tid)->value('name') ?: ('Tender #'.$tid))
+            );
+        } elseif ($request->filled('tender')) {
+            $selectedTenderLabel = (string) $request->input('tender');
+        }
+
+        $selectedPartnerLabel = '';
+        if ($request->filled('poslovni_partner_id')) {
+            $selectedPartnerLabel = (string) (
+                PoslovniPartner::query()->whereKey((int) $request->input('poslovni_partner_id'))->value('naziv') ?? ''
+            );
+        } elseif ($request->filled('partner')) {
+            $selectedPartnerLabel = (string) $request->input('partner');
+        }
+
         return view('ponuda.saglasnosti-index', [
             'documents' => $query->paginate(30)->withQueryString(),
             'projects' => $projects,
             'tenders' => $tenders,
-            'partners' => PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->get(['id', 'naziv']),
             'matrixScoped' => $visibleProjectIds !== null,
+            'selectedProjectLabel' => $selectedProjectLabel,
+            'selectedTenderLabel' => $selectedTenderLabel,
+            'selectedPartnerLabel' => $selectedPartnerLabel,
             'canMarkOdustali' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus($user)
                 || ($user->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
             'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus($user),

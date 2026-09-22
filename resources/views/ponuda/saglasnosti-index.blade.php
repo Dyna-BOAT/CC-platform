@@ -77,40 +77,38 @@
         <div class="card-body">
             <form method="GET" action="{{ route('saglasnosti.ponude.index') }}" class="row g-3 align-items-end">
                 <div class="col-lg-3 col-md-6">
-                    <label for="saglasnost_project_id" class="form-label">Projekat</label>
-                    <select id="saglasnost_project_id" name="project_id" class="form-select">
-                        <option value="">{{ !empty($matrixScoped) ? 'Svi moji projekti' : 'Svi projekti' }}</option>
-                        @foreach($projects as $project)
-                            <option value="{{ $project->id }}" @selected((string) request('project_id') === (string) $project->id)>
-                                {{ $project->name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label for="saglasnostProjectSearch" class="form-label">Projekat</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostProjectSearch" class="form-control"
+                               placeholder="{{ !empty($matrixScoped) ? 'Pretraži moje projekte…' : 'Pretraži projekat…' }}"
+                               autocomplete="off" value="{{ $selectedProjectLabel ?? '' }}">
+                        <ul id="saglasnostProjectResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="project_id" id="saglasnostProjectId" value="{{ request('project_id') }}">
+                        <input type="hidden" name="project" id="saglasnostProjectText" value="{{ request('project', $selectedProjectLabel ?? '') }}">
+                    </div>
                     @if(!empty($matrixScoped))
                         <div class="form-text">Samo projekti gde ste u matrici komunikacije.</div>
                     @endif
                 </div>
                 <div class="col-lg-3 col-md-6">
-                    <label for="saglasnost_tender_id" class="form-label">Tender</label>
-                    <select id="saglasnost_tender_id" name="tender_id" class="form-select">
-                        <option value="">Svi tenderi</option>
-                        @foreach($tenders as $tender)
-                            <option value="{{ $tender->id }}" @selected((string) request('tender_id') === (string) $tender->id)>
-                                {{ $tender->name ?: 'Tender #'.$tender->id }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label for="saglasnostTenderSearch" class="form-label">Tender</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostTenderSearch" class="form-control" placeholder="Pretraži tender…"
+                               autocomplete="off" value="{{ $selectedTenderLabel ?? '' }}">
+                        <ul id="saglasnostTenderResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="tender_id" id="saglasnostTenderId" value="{{ request('tender_id') }}">
+                        <input type="hidden" name="tender" id="saglasnostTenderText" value="{{ request('tender', $selectedTenderLabel ?? '') }}">
+                    </div>
                 </div>
                 <div class="col-lg-3 col-md-6">
-                    <label for="saglasnost_partner_id" class="form-label">Poslovni partner</label>
-                    <select id="saglasnost_partner_id" name="poslovni_partner_id" class="form-select">
-                        <option value="">Svi poslovni partneri</option>
-                        @foreach($partners as $partner)
-                            <option value="{{ $partner->id }}" @selected((string) request('poslovni_partner_id') === (string) $partner->id)>
-                                {{ $partner->naziv }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label for="saglasnostPartnerSearch" class="form-label">Poslovni partner</label>
+                    <div class="position-relative">
+                        <input type="text" id="saglasnostPartnerSearch" class="form-control" placeholder="Pretraži poslovnog partnera…"
+                               autocomplete="off" value="{{ $selectedPartnerLabel ?? '' }}">
+                        <ul id="saglasnostPartnerResults" class="list-group position-absolute mt-1 w-100 shadow-sm" style="z-index:20; max-height:220px; overflow:auto;"></ul>
+                        <input type="hidden" name="poslovni_partner_id" id="saglasnostPartnerId" value="{{ request('poslovni_partner_id') }}">
+                        <input type="hidden" name="partner" id="saglasnostPartnerText" value="{{ request('partner', $selectedPartnerLabel ?? '') }}">
+                    </div>
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <label for="saglasnost_filter_type" class="form-label">Vrsta ponude</label>
@@ -426,6 +424,108 @@
 @include('ponuda.partials.istorija-aktivnosti-modal')
 
 @push('scripts')
+<script>
+window.__saglasnostProjects = @json($projects->map(function ($p) { return ['id' => $p->id, 'name' => $p->name]; })->values());
+window.__saglasnostTenders = @json($tenders->map(function ($t) { return ['id' => $t->id, 'name' => ($t->name ?: ('Tender #'.$t->id))]; })->values());
+</script>
+<script>
+(function () {
+    function bindLocalAutocomplete(inputId, resultsId, hiddenId, textId, items, getLabel) {
+        const input = document.getElementById(inputId);
+        const results = document.getElementById(resultsId);
+        const hidden = document.getElementById(hiddenId);
+        const text = document.getElementById(textId);
+        if (!input || !results) return;
+
+        let timeout = null;
+        input.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            if (hidden) hidden.value = '';
+            if (text) text.value = this.value.trim();
+            clearTimeout(timeout);
+            results.innerHTML = '';
+            if (q.length < 1) return;
+            timeout = setTimeout(function () {
+                results.innerHTML = '';
+                (items || []).filter(function (item) {
+                    return getLabel(item).toLowerCase().indexOf(q) !== -1;
+                }).slice(0, 20).forEach(function (item) {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item list-group-item-action';
+                    const label = getLabel(item);
+                    li.textContent = label;
+                    li.addEventListener('click', function () {
+                        input.value = label;
+                        if (hidden) hidden.value = String(item.id);
+                        if (text) text.value = label;
+                        results.innerHTML = '';
+                    });
+                    results.appendChild(li);
+                });
+            }, 150);
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#' + inputId) && !e.target.closest('#' + resultsId)) {
+                results.innerHTML = '';
+            }
+        });
+    }
+
+    bindLocalAutocomplete(
+        'saglasnostProjectSearch', 'saglasnostProjectResults', 'saglasnostProjectId', 'saglasnostProjectText',
+        window.__saglasnostProjects || [],
+        function (p) { return p.name || ''; }
+    );
+    bindLocalAutocomplete(
+        'saglasnostTenderSearch', 'saglasnostTenderResults', 'saglasnostTenderId', 'saglasnostTenderText',
+        window.__saglasnostTenders || [],
+        function (t) { return t.name || ('Tender #' + t.id); }
+    );
+
+    (function () {
+        const input = document.getElementById('saglasnostPartnerSearch');
+        const results = document.getElementById('saglasnostPartnerResults');
+        const hidden = document.getElementById('saglasnostPartnerId');
+        const text = document.getElementById('saglasnostPartnerText');
+        if (!input || !results) return;
+        let timeout = null;
+        input.addEventListener('input', function () {
+            const q = this.value.trim();
+            if (hidden) hidden.value = '';
+            if (text) text.value = q;
+            clearTimeout(timeout);
+            results.innerHTML = '';
+            if (q.length < 1) return;
+            timeout = setTimeout(function () {
+                fetch(@json(route('partners.search')) + '?q=' + encodeURIComponent(q))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        results.innerHTML = '';
+                        (data || []).forEach(function (item) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            const label = item.naziv + (item.pib ? ' (PIB: ' + item.pib + ')' : '');
+                            li.textContent = label;
+                            li.addEventListener('click', function () {
+                                input.value = item.naziv;
+                                if (hidden) hidden.value = String(item.id);
+                                if (text) text.value = item.naziv;
+                                results.innerHTML = '';
+                            });
+                            results.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#saglasnostPartnerSearch') && !e.target.closest('#saglasnostPartnerResults')) {
+                results.innerHTML = '';
+            }
+        });
+    })();
+})();
+</script>
 <script>
 (function () {
     const grupaInput = document.getElementById('saglasnostGrupaSearch');
