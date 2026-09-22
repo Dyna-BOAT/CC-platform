@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
 use App\Support\SituacijaRekapitulacijaDiscipline;
+use App\Support\SituacijaRekapitulacijaStavkeSync;
 use App\Support\RomanNumeral;
 use Illuminate\Support\Collection;
 
@@ -105,6 +106,9 @@ class StructuraSituacijaObracunService
         $ukupnoOpravdanRsd = round(array_sum(array_column($privremeneRows, 'odbitak_avans_rsd')), 2);
 
         $lastPrivremenaSituacija = $privremene->last();
+        if ($lastPrivremenaSituacija) {
+            $lastPrivremenaSituacija->loadMissing('rekapitulacijaStavke');
+        }
         $grupe = $ugovor->relationLoaded('grupeRadova')
             ? $ugovor->grupeRadova
             : $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
@@ -192,8 +196,12 @@ class StructuraSituacijaObracunService
     private function brutoIznos(SituacijaIzlazna $situacija): float
     {
         $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+        $fromObracun = (float) ($obr['bruto'] ?? 0);
+        if ($fromObracun > 0) {
+            return $fromObracun;
+        }
 
-        return (float) ($obr['bruto'] ?? $situacija->vrednost ?? 0);
+        return (float) (SituacijaRekapitulacijaStavkeSync::brutoZaObracun($situacija) ?? 0);
     }
 
     private function toEur(float $amount, string $valuta, float $kurs): float

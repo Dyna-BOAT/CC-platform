@@ -55,7 +55,7 @@ class SituacijaRekapitulacijaStavkeSync
             return false;
         }
 
-        return count($parsed['rows'] ?? []) > 0;
+        return ((float) ($parsed['sum'] ?? 0)) > 0;
     }
 
     /**
@@ -72,7 +72,7 @@ class SituacijaRekapitulacijaStavkeSync
         }
 
         $situacija->loadMissing('rekapitulacijaStavke');
-        $sum = self::sumIznos(
+        $sum = SituacijaRekapitulacijaDiscipline::sumIznos(
             $situacija->rekapitulacijaStavke
                 ->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])
                 ->all()

@@ -18,6 +18,10 @@ class SituacijaRekapitulacijaDiscipline
         ?Collection $grupeFallback = null,
     ): array {
         $brutoEur = round(max(0, $brutoEur), 4);
+        if ($brutoEur <= 0 && $situacija) {
+            $situacija->loadMissing('rekapitulacijaStavke');
+            $brutoEur = round(max(0, (float) (SituacijaRekapitulacijaStavkeSync::brutoZaObracun($situacija) ?? 0)), 4);
+        }
         if ($brutoEur <= 0) {
             return [];
         }
@@ -58,7 +62,7 @@ class SituacijaRekapitulacijaDiscipline
                 }
 
                 if ($result !== []) {
-                    return $result;
+                    return self::allocateToBruto($result, $brutoEur);
                 }
             }
         }
@@ -69,15 +73,93 @@ class SituacijaRekapitulacijaDiscipline
                 : $situacija->rekapitulacijaStavke()->orderBy('sort_order')->orderBy('id')->get();
 
             if ($stavke->isNotEmpty()) {
-                return self::fromStavke($stavke);
+                return self::allocateToBruto(self::fromStavke($stavke), $brutoEur);
             }
         }
 
-        return ProjectRekapitulacijaDiscipline::resolve(
-            $project ?? new \App\Models\Project,
+        return self::allocateToBruto(
+            ProjectRekapitulacijaDiscipline::resolve(
+                $project ?? new \App\Models\Project,
+                $brutoEur,
+                $grupeFallback,
+            ),
             $brutoEur,
-            $grupeFallback,
         );
+    }
+
+    /**
+     * F kolona rekapitulacije mora da sabere tačno na bruto situacije (EUR),
+     * inače formule F31→F51 i list situacije daju pogrešan iznos za uplatu.
+     *
+     * @param  list<array{rimski?: string, naziv?: string, iznos_eur?: float}>  $rows
+     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
+     */
+    public static function allocateToBruto(array $rows, float $brutoEur): array
+    {
+        $brutoEur = round(max(0, $brutoEur), 4);
+        if ($brutoEur <= 0) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($rows as $row) {
+            $naziv = trim((string) ($row['naziv'] ?? ''));
+            if ($naziv === '') {
+                continue;
+            }
+            $normalized[] = [
+                'rimski' => (string) ($row['rimski'] ?? RomanNumeral::fromInt(count($normalized) + 1)),
+                'naziv' => $naziv,
+                'iznos_eur' => round((float) ($row['iznos_eur'] ?? 0), 4),
+            ];
+        }
+
+        if ($normalized === []) {
+            return [[
+                'rimski' => RomanNumeral::fromInt(1),
+                'naziv' => 'Izvedeni radovi',
+                'iznos_eur' => $brutoEur,
+            ]];
+        }
+
+        $n = count($normalized);
+        $sum = round(array_sum(array_column($normalized, 'iznos_eur')), 4);
+
+        $result = [];
+        $assigned = 0.0;
+
+        if ($sum <= 0) {
+            $each = round($brutoEur / $n, 4);
+            foreach ($normalized as $index => $row) {
+                $iznos = $index === $n - 1
+                    ? round($brutoEur - $assigned, 4)
+                    : $each;
+                $assigned += $iznos;
+                $row['iznos_eur'] = $iznos;
+                $result[] = $row;
+            }
+
+            return $result;
+        }
+
+        $remainderIndex = $n - 1;
+        foreach ($normalized as $index => $row) {
+            if ($row['iznos_eur'] > 0) {
+                $remainderIndex = $index;
+            }
+        }
+
+        foreach ($normalized as $index => $row) {
+            if ($index === $remainderIndex) {
+                continue;
+            }
+            $iznos = round($row['iznos_eur'] / $sum * $brutoEur, 4);
+            $normalized[$index]['iznos_eur'] = $iznos;
+            $assigned += $iznos;
+        }
+        $normalized[$remainderIndex]['iznos_eur'] = round($brutoEur - $assigned, 4);
+
+        return array_values($normalized);
     }
 
     /**

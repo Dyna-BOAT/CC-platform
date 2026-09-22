@@ -29,13 +29,14 @@
                 </ul>
 
                 <ul class="mb-2">
+                    <li><strong>J6 / J7</strong> — Avans % i Depozit % (ulaz za formule). Izmena ovih ćelija menja F35, F43 i sheet privremene.</li>
                     <li><strong>Discipline (redovi A–F)</strong> — sačuvani redovi projekta; zbir kolone F = bruto tekuće privremene (F31).</li>
                     <li><strong>F23</strong> — kumulativ izvedenih radova do poslednje privremene (ukupno fakturisano bruto).</li>
                     <li><strong>F27</strong> — odbitak prethodne privremene (kumulativ N−1).</li>
                     <li><strong>F31</strong> = F23 − F27 — <strong>bruto tekuće privremene situacije</strong>.</li>
-                    <li><strong>F35</strong> = F31 × avans% — odbitak uplaćenog avansa (avans % sa ugovora).</li>
+                    <li><strong>F35</strong> = F31 × <code>J6</code>/100 — odbitak avansa (Avans % iz ćelije J6, sa ugovora).</li>
                     <li><strong>F39</strong> = F31 − F35 — iznos posle odbitka avansa.</li>
-                    <li><strong>F43</strong> = F31 × depozit% — zadržava se depozit (polje <em>Depozit %</em> na ugovoru; rezervno retencija dobro izvršenje).</li>
+                    <li><strong>F43</strong> = F31 × <code>J7</code>/100 — zadržava se depozit (Depozit % iz ćelije J7).</li>
                     <li><strong>F45</strong> = F39 − F43 — <strong>za uplatu u EUR</strong> (valuta ugovora).</li>
                     <li><strong>F49 / D49</strong> — kurs NBS (unos pri exportu ili sa avansne situacije).</li>
                     <li><strong>F51</strong> = F45 × kurs — <strong>za uplatu u RSD</strong>.</li>
@@ -60,7 +61,7 @@
                     <li>Zadržava se depozit % — <code>rekapitulacija!F43 × kurs</code></li>
                     <li><strong>Ukupno za uplatu</strong> — <code>rekapitulacija!F51</code></li>
                 </ol>
-                <p class="mb-2 text-muted">Formule su povezane sa sheet-om <code>rekapitulacija</code> (kao u Structura Excel šablonu): izmena iznosa na rekapitulaciji automatski menja sheet situacije. Ranije privremene u istom workbook-u koriste lokalne formule (D21×%, D23−D24).</p>
+                <p class="mb-2 text-muted">Sheet privremene: red 3 = D19−D20, red 4 = avans % × bruto, red 5 = red 3 − red 4, red 7 = posle depozita. Tekuća privremena je povezana sa <code>rekapitulacija</code> (F23, F27, F35, F43, F51 × kurs). Izmena J6/J7 ili F na rekapitulaciji automatski menja situaciju.</p>
 
                 <h6 class="fw-semibold">4. Izvor podataka u Collision-u</h6>
                 <div class="table-responsive mb-2">

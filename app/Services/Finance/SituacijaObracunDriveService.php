@@ -90,6 +90,7 @@ class SituacijaObracunDriveService
     {
         return SituacijaIzlazna::where('project_id', $project->id)
             ->where('ugovor_investitor_id', $ugovor->id)
+            ->with('rekapitulacijaStavke')
             ->get();
     }
 

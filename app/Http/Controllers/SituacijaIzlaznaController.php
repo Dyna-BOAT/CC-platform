@@ -446,6 +446,9 @@ class SituacijaIzlaznaController extends Controller
 
             $procenat = isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null;
             $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            if (($brutoRucno === null || $brutoRucno <= 0) && (float) ($parsedRekap['sum'] ?? 0) > 0) {
+                $brutoRucno = (float) $parsedRekap['sum'];
+            }
             $deferObracun = SituacijaRekapitulacijaStavkeSync::shouldDeferObracun($tip, $parsedRekap, $brutoRucno, $procenat);
 
             if (! $deferObracun) {
@@ -528,6 +531,9 @@ class SituacijaIzlaznaController extends Controller
 
             $procenat = isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null;
             $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            if (($brutoRucno === null || $brutoRucno <= 0) && (float) ($parsedRekap['sum'] ?? 0) > 0) {
+                $brutoRucno = (float) $parsedRekap['sum'];
+            }
             $deferObracun = SituacijaRekapitulacijaStavkeSync::shouldDeferObracun($tip, $parsedRekap, $brutoRucno, $procenat);
 
             if (! $deferObracun) {
