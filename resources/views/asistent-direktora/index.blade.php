@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
         <div>
             <h2 class="fw-bold mb-1">Asistent direktora</h2>
-            <p class="text-muted mb-0">U <strong>Safari</strong>: <strong>Počni</strong>, recite naredbu, pa pritisnite <strong>Pošalji</strong>. Čita srpski glas (Milena). Može: <em>pročitaj mi ponude za projekat</em>, pa ime.</p>
+            <p class="text-muted mb-0">U <strong>Chrome</strong>: <strong>Počni</strong>, recite naredbu i na kraju recite <strong>pošalji</strong>. Čita samo srpski glas. Može: <em>pročitaj mi ponude za projekat</em>, pa ime.</p>
         </div>
     </div>
 
@@ -25,7 +25,7 @@
                     Ponovi
                 </button>
             </div>
-            <p class="small text-muted mt-3 mb-0" id="listen-status">Safari: Počni, naredba, pa Pošalji.</p>
+            <p class="small text-muted mt-3 mb-0" id="listen-status">Chrome: Počni, recite naredbu, pa kažite pošalji.</p>
             <p class="small mb-0 mt-1" id="heard-text"></p>
             <div class="d-flex justify-content-center align-items-center gap-2 mt-3">
                 <label for="voice-select" class="small text-muted mb-0">Glas</label>
@@ -81,9 +81,11 @@
     const ua = navigator.userAgent || '';
     const isIOS = /iPad|iPhone|iPod/.test(ua)
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isChrome = /Chrome|CriOS|Chromium/i.test(ua);
     const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Chromium|FxiOS|EdgiOS|OPR|OPiOS/i.test(ua);
+    const needsRecorder = isIOS || !SpeechRecognition;
     const isSafariKit = isIOS || isSafari;
-    const useWebSpeech = !!SpeechRecognition && !isSafariKit;
+    const useWebSpeech = !!SpeechRecognition && !needsRecorder;
     let recognition = null;
     let mediaRecorder = null;
     let mediaStream = null;
@@ -218,7 +220,7 @@
             score += 12;
         }
         if (name.includes('google')) {
-            score += 8;
+            score += isChrome ? 20 : 8;
         }
         if (voice.localService === false) {
             score += 10;
@@ -251,9 +253,9 @@
             opt.textContent = 'Nema srpskog glasa u pregledaču';
             voiceSelect.appendChild(opt);
             if (voiceHint) {
-                voiceHint.textContent = isSafariKit
-                    ? 'Safari: Podešavanja → Pristupačnost → Izgovoreni sadržaj → Glasovi → srpski (Milena). Engleski glas ne koristim.'
-                    : 'Čitam samo na srpskom. U Edge dodajte srpski glas (npr. Microsoft Anja). Engleski glas ne koristim.';
+                voiceHint.textContent = isIOS
+                    ? 'Chrome na iPhoneu koristi sistemski srpski glas (Milena). Podešavanja → Pristupačnost → Izgovoreni sadržaj → Glasovi → srpski.'
+                    : 'U Chromeu dodajte srpski glas (Google srpski). Engleski glas ne koristim.';
             }
             return;
         }
@@ -271,9 +273,11 @@
             localStorage.setItem('directorVoiceName', voiceSelect.value);
         }
         if (voiceHint) {
-            voiceHint.textContent = isSafariKit
-                ? 'Safari čita srpski glas (Milena). Engleski ne koristi.'
-                : 'Čita samo srpski glas, bez engleskog.';
+            voiceHint.textContent = isChrome && !isIOS
+                ? 'Chrome čita samo srpski glas, bez engleskog.'
+                : (isIOS
+                    ? 'Chrome na iPhoneu čita srpski glas (Milena).'
+                    : 'Čita samo srpski glas, bez engleskog.');
         }
     }
 
@@ -571,7 +575,7 @@
 
     function startIosListening() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-            statusEl.textContent = 'Safari ovde ne može mikrofon. Ukucajte naredbu ispod.';
+            statusEl.textContent = 'Mikrofon nije dostupan. Ukucajte naredbu ispod.';
             typed.focus();
             return;
         }
@@ -591,10 +595,12 @@
                 mediaRecorder.start();
             }
             setListeningUi(true);
-            statusEl.textContent = 'Safari sluša. Kad završite, pritisnite Pošalji.';
+            statusEl.textContent = isIOS
+                ? 'Slušam. Kad završite, pritisnite Pošalji.'
+                : 'Slušam naredbu. Na kraju recite pošalji.';
         }).catch(function () {
             setListeningUi(false);
-            statusEl.textContent = 'Dozvolite mikrofon za Safari, ili ukucajte naredbu.';
+            statusEl.textContent = 'Dozvolite mikrofon u Chromeu, ili ukucajte naredbu.';
             typed.focus();
         });
     }
@@ -832,10 +838,12 @@
         });
     });
 
-    if (isSafariKit) {
-        statusEl.textContent = 'Safari: Počni, recite naredbu, pa pritisnite Pošalji. Čita srpski glas.';
-    } else if (!useWebSpeech) {
-        statusEl.textContent = 'Glas nije dostupan u ovom pregledaču. Ukucajte naredbu.';
+    if (useWebSpeech) {
+        statusEl.textContent = 'Chrome: Počni, recite naredbu, pa kažite pošalji.';
+    } else if (isIOS) {
+        statusEl.textContent = 'Chrome na iPhoneu: Počni, recite naredbu, pa pritisnite Pošalji.';
+    } else {
+        statusEl.textContent = 'Glas nije dostupan. Ukucajte naredbu.';
     }
 })();
 </script>
