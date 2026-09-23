@@ -4,25 +4,80 @@ namespace App\Services\DirectorVoice;
 
 class DirectorVoiceIntentRouter
 {
+    public function __construct(
+        private readonly DirectorVoiceFilterParser $filters = new DirectorVoiceFilterParser(),
+    ) {}
+
     /**
-     * @return array{type: string, index: int|null}
+     * @return array{
+     *   type: string,
+     *   index: int|null,
+     *   filters: array<string, mixed>,
+     *   refine: bool,
+     *   decision: string|null,
+     *   comment: string|null
+     * }
      */
     public function classify(string $message): array
     {
         $q = $this->normalize($message);
+        $parsed = $this->filters->parse($q);
+        $base = [
+            'index' => null,
+            'filters' => $parsed,
+            'refine' => false,
+            'decision' => null,
+            'comment' => null,
+        ];
 
         if ($this->isReadRequest($q)) {
-            return [
-                'type' => 'read_offer',
+            $index = $this->resolveIndex($q);
+            if ($this->isSystematicRead($q, $index, $parsed)) {
+                return array_merge($base, ['type' => 'review_offers']);
+            }
+
+            return array_merge($base, ['type' => 'read_offer', 'index' => $index ?: 1]);
+        }
+
+        if ($this->isGuideRequest($q)) {
+            return array_merge($base, ['type' => 'start_approval']);
+        }
+
+        $decision = $this->parseDecision($q);
+        if ($decision !== null) {
+            return array_merge($base, [
+                'type' => 'decide_offer',
                 'index' => $this->resolveIndex($q),
-            ];
+                'decision' => $decision['action'],
+                'comment' => $decision['comment'],
+            ]);
         }
 
-        if ($this->isMaterialListRequest($q)) {
-            return ['type' => 'list_materijal', 'index' => null];
+        if ($this->isNext($q)) {
+            return array_merge($base, ['type' => 'next_offer']);
+        }
+        if ($this->isPrevious($q)) {
+            return array_merge($base, ['type' => 'previous_offer']);
         }
 
-        return ['type' => 'help', 'index' => null];
+        if ($this->filters->isReset($q)) {
+            return array_merge($base, ['type' => 'reset_filters']);
+        }
+
+        if ($this->isCommentOnly($q)) {
+            return array_merge($base, ['type' => 'offer_comment', 'comment' => $this->extractStandaloneComment($q)]);
+        }
+
+        if ($this->filters->isSearch($q) || $this->filters->hasAnyFilter($parsed)) {
+            $fresh = (bool) preg_match('/\b(daj|izlistaj|lista|pretraži|pretrazi|nađi|nadji|pronađi|pronadji|pokaži|pokazi|prikaži|prikazi|nabroj)\b/u', $q);
+
+            return array_merge($base, [
+                'type' => 'search_offers',
+                'refine' => $this->filters->isRefine($q) && ! $fresh,
+            ]);
+        }
+
+        return array_merge($base, ['type' => 'help']);
     }
 
     public function normalize(string $message): string
@@ -33,12 +88,20 @@ class DirectorVoiceIntentRouter
             'obradjenu' => 'obrađenu',
             'obradjena' => 'obrađena',
             'obradjenih' => 'obrađenih',
+            'pristigla' => 'pristigle',
+            'pristiglih' => 'pristigle',
+            'pristiglo' => 'pristigle',
             'matrijal' => 'materijal',
             'matrijale' => 'materijale',
             'matrijali' => 'materijali',
             'procitaj' => 'pročitaj',
             'procita' => 'pročita',
             'procitajte' => 'pročitajte',
+            'pretrazi' => 'pretraži',
+            'nadji' => 'nađi',
+            'pronadji' => 'pronađi',
+            'prihvacen' => 'prihvaćen',
+            'odustajem' => 'odustajem',
         ]);
 
         return preg_replace('/\s+/u', ' ', $q) ?? $q;
@@ -49,18 +112,94 @@ class DirectorVoiceIntentRouter
         return (bool) preg_match('/\b(pročitaj|pročita|čitaj|iscitaj|iščitaj|iscitajte)\b/u', $q);
     }
 
-    private function isMaterialListRequest(string $q): bool
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function isSystematicRead(string $q, ?int $index, array $filters): bool
     {
-        $mentionsOffers = (bool) preg_match('/\b(ponud|upit)\w*/u', $q);
-        $mentionsMaterial = (bool) preg_match('/\b(materijal)\w*/u', $q);
-        $mentionsList = (bool) preg_match('/\b(daj|izlistaj|lista|sve|pokaži|pokazi|prikaži|prikazi|nabroj|kaži|kazi)\b/u', $q)
-            || (bool) preg_match('/\bobrađen/u', $q);
+        if ($index !== null) {
+            return false;
+        }
 
-        return $mentionsOffers && $mentionsMaterial && $mentionsList;
+        $plural = (bool) preg_match('/\bponude\b/u', $q);
+        $hasScope = ($filters['projekat'] ?? '') !== ''
+            || ($filters['partner'] ?? '') !== ''
+            || ($filters['kategorija'] ?? '') !== '';
+
+        return $plural || $hasScope;
     }
 
-    private function resolveIndex(string $q): int
+    private function isGuideRequest(string $q): bool
     {
+        return (bool) preg_match('/\b(vodi me|kreni sa odob|idemo kroz odob|proces odobren|odobrenje ponud)\w*/u', $q);
+    }
+
+    private function isNext(string $q): bool
+    {
+        return (bool) preg_match('/\b(sledeć|sledecu|sledeca|naredn|dalje|idi dalje|preskoči|preskoci)\w*/u', $q);
+    }
+
+    private function isPrevious(string $q): bool
+    {
+        return (bool) preg_match('/\b(prethodn|nazad|prethodnu)\w*/u', $q);
+    }
+
+    /**
+     * @return array{action: string, comment: string|null}|null
+     */
+    private function parseDecision(string $q): ?array
+    {
+        if (preg_match('/\b(daj|izlistaj|lista|pretraži|pokaži|prikaži)\b/u', $q)) {
+            return null;
+        }
+
+        $action = null;
+        if (preg_match('/\b(odustani|odustajem|odustajemo|odustali|odustaje)\b/u', $q)) {
+            $action = 'withdraw';
+        } elseif (preg_match('/\b(odbij|odbijam|odbijte|ne prihvat)\w*/u', $q)) {
+            $action = 'reject';
+        } elseif (preg_match('/\b(odobri|odobravam|odobrite|prihvati ov|označi odobren|oznaci odobren|saglasan sam)\w*/u', $q)) {
+            $action = 'approve';
+        }
+
+        if ($action === null) {
+            return null;
+        }
+
+        $comment = null;
+        if (preg_match('/\b(?:komentar|razlog|jer|:)\s+(.+)$/u', $q, $m)) {
+            $comment = trim($m[1]);
+        } elseif (preg_match('/\b(?:odobri|odobravam|odbij|odbijam|odustani|odustajem)\w*\s+(.+)$/u', $q, $m)) {
+            $rest = trim($m[1]);
+            $rest = preg_replace('/\b(ovu|ovu ponudu|ponudu|prvu|drugu|treću|trecu)\b/u', '', $rest) ?? $rest;
+            $rest = trim($rest);
+            if ($rest !== '' && ! preg_match('/^(ponudu|ovu)$/u', $rest)) {
+                $comment = $rest;
+            }
+        }
+
+        return ['action' => $action, 'comment' => $comment !== '' ? $comment : null];
+    }
+
+    private function isCommentOnly(string $q): bool
+    {
+        return (bool) preg_match('/\b(komentar|razlog)\b/u', $q);
+    }
+
+    private function extractStandaloneComment(string $q): ?string
+    {
+        if (preg_match('/\b(?:komentar|razlog)\s*:?\s*(.+)$/u', $q, $m)) {
+            return trim($m[1]) ?: null;
+        }
+
+        return trim($q) ?: null;
+    }
+
+    private function resolveIndex(string $q): ?int
+    {
+        if (preg_match('/\b(ovu|ovu ponudu)\b/u', $q) && ! preg_match('/\b(prvu|drugu|treću|trecu|četvrtu|cetvrtu|petu)\b/u', $q)) {
+            return null;
+        }
         if (preg_match('/\b(prvu|prva|prvi|prvo|jednu|jedna|jedan)\b/u', $q)) {
             return 1;
         }
@@ -79,10 +218,7 @@ class DirectorVoiceIntentRouter
         if (preg_match('/\b(?:ponud\w*|broj)\s*(\d{1,2})\b/u', $q, $m)) {
             return max(1, (int) $m[1]);
         }
-        if (preg_match('/\b(\d{1,2})\b/u', $q, $m)) {
-            return max(1, (int) $m[1]);
-        }
 
-        return 1;
+        return null;
     }
 }

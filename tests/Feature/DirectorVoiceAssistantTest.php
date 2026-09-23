@@ -62,11 +62,11 @@ class DirectorVoiceAssistantTest extends TestCase
 
         $response = $this->actingAs($director)
             ->postJson(route('asistent-direktora.ask'), [
-                'message' => 'daj mi sve obradjene ponude za matrijale od najstarijeg datuma ka najnovijim',
+                'message' => 'daj mi pristigle ponude za matrijale od najstarijeg datuma',
             ])
             ->assertOk()
             ->assertJsonPath('ok', true)
-            ->assertJsonPath('intent', 'list_materijal')
+            ->assertJsonPath('intent', 'search_offers')
             ->assertJsonPath('ukupno', 2);
 
         $this->assertSame($older->id, $response->json('items.0.id'));
@@ -99,7 +99,7 @@ class DirectorVoiceAssistantTest extends TestCase
 
         $this->actingAs($director)
             ->postJson(route('asistent-direktora.ask'), [
-                'message' => 'daj mi sve obrađene ponude za materijale',
+                'message' => 'daj mi pristigle ponude za materijale',
             ])
             ->assertOk();
 

@@ -10,9 +10,53 @@ class DirectorVoiceIntentRouterTest extends TestCase
     public function test_lists_processed_material_offers_oldest_first(): void
     {
         $router = new DirectorVoiceIntentRouter();
-        $route = $router->classify('daj mi sve obradjene ponude za matrijale od najstarijeg datuma ka najnovijim');
+        $route = $router->classify('daj mi pristigle ponude za matrijale od najstarijeg datuma');
 
-        $this->assertSame('list_materijal', $route['type']);
+        $this->assertSame('search_offers', $route['type']);
+        $this->assertSame('materijal', $route['filters']['tip']);
+        $this->assertSame('pristigle', $route['filters']['status']);
+        $this->assertSame('asc', $route['filters']['sort']);
+        $this->assertFalse($route['refine']);
+    }
+
+    public function test_filters_partner_project_and_approved_status(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('daj mi odobrene ponude partnera Cement za projekat Fenix');
+
+        $this->assertSame('search_offers', $route['type']);
+        $this->assertSame('odobrene', $route['filters']['status']);
+        $this->assertSame('cement', $route['filters']['partner']);
+        $this->assertSame('fenix', $route['filters']['projekat']);
+    }
+
+    public function test_filters_date_range_and_category(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('pretraži ponude za betonske od 1.1.2025 do 31.3.2025');
+
+        $this->assertSame('search_offers', $route['type']);
+        $this->assertSame('betonske', $route['filters']['kategorija']);
+        $this->assertSame('2025-01-01', $route['filters']['date_from']);
+        $this->assertSame('2025-03-31', $route['filters']['date_to']);
+    }
+
+    public function test_refine_only_approved(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('samo odobrene');
+
+        $this->assertSame('search_offers', $route['type']);
+        $this->assertTrue($route['refine']);
+        $this->assertSame('odobrene', $route['filters']['status']);
+    }
+
+    public function test_reset_filters(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('poništi filtere');
+
+        $this->assertSame('reset_filters', $route['type']);
     }
 
     public function test_reads_first_offer(): void
@@ -22,6 +66,16 @@ class DirectorVoiceIntentRouterTest extends TestCase
 
         $this->assertSame('read_offer', $route['type']);
         $this->assertSame(1, $route['index']);
+    }
+
+    public function test_reads_project_offers_systematically(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('pročitaj mi ponude za projekat Fenix');
+
+        $this->assertSame('review_offers', $route['type']);
+        $this->assertSame('fenix', $route['filters']['projekat']);
+        $this->assertNull($route['index']);
     }
 
     public function test_reads_second_offer_by_ordinal(): void
@@ -39,5 +93,50 @@ class DirectorVoiceIntentRouterTest extends TestCase
         $route = $router->classify('kakvo je vreme');
 
         $this->assertSame('help', $route['type']);
+    }
+
+    public function test_approves_current_offer(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('odobri ovu ponudu');
+
+        $this->assertSame('decide_offer', $route['type']);
+        $this->assertSame('approve', $route['decision']);
+    }
+
+    public function test_rejects_with_spoken_comment(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('odbij komentar previsoka cena');
+
+        $this->assertSame('decide_offer', $route['type']);
+        $this->assertSame('reject', $route['decision']);
+        $this->assertSame('previsoka cena', $route['comment']);
+    }
+
+    public function test_withdraws_with_comment(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('odustani komentar nema kapaciteta');
+
+        $this->assertSame('decide_offer', $route['type']);
+        $this->assertSame('withdraw', $route['decision']);
+        $this->assertSame('nema kapaciteta', $route['comment']);
+    }
+
+    public function test_starts_approval_guide(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('vodi me kroz odobrenje ponuda');
+
+        $this->assertSame('start_approval', $route['type']);
+    }
+
+    public function test_listing_approved_offers_is_search_not_decision(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('daj mi odobrene ponude');
+
+        $this->assertSame('search_offers', $route['type']);
     }
 }
