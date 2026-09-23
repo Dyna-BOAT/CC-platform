@@ -47,7 +47,8 @@ class DirectorVoiceIntentRouter
                 ]);
             }
             if ($this->isSystematicRead($q, $index, $parsed)) {
-                if (($parsed['status'] ?? null) === null || $parsed['status'] === '') {
+                $explicit = in_array($parsed['status'] ?? null, ['odobrene', 'odbijene', 'obradjene'], true);
+                if (! $explicit) {
                     $parsed['status'] = 'neobradjene';
                 }
 

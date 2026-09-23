@@ -101,25 +101,7 @@ class MaterijalPonudeListService
                 }
             });
         } elseif ($status === 'neobradjene') {
-            $query->whereHas('documents');
-            if (Schema::hasColumn('lista_ponudas', 'finalna')) {
-                $query->where(function (Builder $q) {
-                    $q->whereNull('finalna')
-                        ->orWhereNotIn('finalna', ['yes', 'da', '1', 1]);
-                });
-            }
-            $query->where(function (Builder $q) {
-                $q->whereNull('ponuda_odbijena')
-                    ->orWhereNotIn('ponuda_odbijena', ['da', 'yes', '1']);
-            });
-            if (Schema::hasColumn('lista_ponudas', 'odustali')) {
-                $query->where(function (Builder $q) {
-                    $q->whereNull('odustali')->orWhere('odustali', false);
-                });
-            }
-            $query->whereDoesntHave('documents', function (Builder $q) {
-                $q->where('approved', true);
-            });
+            $this->constrainUnprocessed($query);
         } elseif ($status === 'obradjene' || ($filters['processed_only'] ?? false)) {
             $query->whereHas('documents');
             $query->where(function (Builder $q) {
@@ -183,6 +165,58 @@ class MaterijalPonudeListService
             if ($to) {
                 $query->whereRaw($dateExpr.' <= ?', [$to]);
             }
+        }
+    }
+
+    /**
+     * Ponude koje čekaju saglasnost: ima PDF, nije odobrena/odbijena/odustala,
+     * nema unet status obrade ni saglasnost.
+     *
+     * @param  Builder<ListaPonuda>  $query
+     */
+    private function constrainUnprocessed(Builder $query): void
+    {
+        $query->whereHas('documents');
+        $query->whereDoesntHave('documents', function (Builder $q) {
+            $q->where('approved', true);
+            if (Schema::hasColumn('ponuda_dokuments', 'saglasnost_google_file_id')) {
+                $q->orWhere(function (Builder $s) {
+                    $s->whereNotNull('saglasnost_google_file_id')
+                        ->where('saglasnost_google_file_id', '!=', '');
+                });
+            }
+            if (Schema::hasColumn('ponuda_dokuments', 'odbijena_google_file_id')) {
+                $q->orWhere(function (Builder $s) {
+                    $s->whereNotNull('odbijena_google_file_id')
+                        ->where('odbijena_google_file_id', '!=', '');
+                });
+            }
+            if (Schema::hasColumn('ponuda_dokuments', 'revizija_google_file_id')) {
+                $q->orWhere(function (Builder $s) {
+                    $s->whereNotNull('revizija_google_file_id')
+                        ->where('revizija_google_file_id', '!=', '');
+                });
+            }
+        });
+        if (Schema::hasColumn('lista_ponudas', 'finalna')) {
+            $query->where(function (Builder $q) {
+                $q->whereNull('finalna')
+                    ->orWhereNotIn('finalna', ['yes', 'da', '1', 1]);
+            });
+        }
+        $query->where(function (Builder $q) {
+            $q->whereNull('ponuda_odbijena')
+                ->orWhereNotIn('ponuda_odbijena', ['da', 'yes', '1']);
+        });
+        if (Schema::hasColumn('lista_ponudas', 'odustali')) {
+            $query->where(function (Builder $q) {
+                $q->whereNull('odustali')->orWhere('odustali', false);
+            });
+        }
+        if (Schema::hasColumn('lista_ponudas', 'revidovanje')) {
+            $query->where(function (Builder $q) {
+                $q->whereNull('revidovanje')->orWhere('revidovanje', false);
+            });
         }
     }
 

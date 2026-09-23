@@ -267,7 +267,8 @@ class DirectorVoiceAssistantController extends Controller
         $items = $listed['items'] ?? [];
         if ($items === []) {
             $label = $listed['filter_label'] ?? 'izabrani filter';
-            $msg = 'Nema pristiglih ponuda za '.$label.'. Recite drugi projekat ili poništite filtere.';
+            $msg = 'Nema neobrađenih ponuda'.($label !== 'bez filtera' ? ' za '.$label : '')
+                .'. Sve već imaju status obrade, ili recite drugi filter.';
 
             return [
                 'ok' => true,
@@ -282,9 +283,10 @@ class DirectorVoiceAssistantController extends Controller
         }
 
         $this->putWorkflow($request, ['index' => 1, 'step' => 'choose', 'pending_action' => null, 'mode' => 'review']);
-        $read = $this->readOffer($list, $parser, $reader, $request, 1);
-        $intro = 'Našla sam '.count($items).' ponuda za '.($listed['filter_label'] ?? 'izabrani filter')
-            .'. Čitam redom, od najstarije. Posle svake vas pitam kako da je označim.';
+        $read = $this->readOffer($list, $parser, $reader, $request, 1, $filters, true);
+        $intro = 'Našla sam '.count($items).' neobrađenih ponuda koje čekaju saglasnost'
+            .($listed['filter_label'] ? ', '.$listed['filter_label'] : '')
+            .'. Čitam samo te, redom. Posle svake vas pitam kako da je označim.';
 
         return array_merge($read, [
             'intent' => 'read_offer',
