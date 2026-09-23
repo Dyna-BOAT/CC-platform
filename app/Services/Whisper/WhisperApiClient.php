@@ -148,6 +148,31 @@ class WhisperApiClient
         ];
     }
 
+    public function transcribeAndWait(string $absolutePath, string $filename, int $timeoutSeconds = 90): string
+    {
+        $job = $this->submit($absolutePath, $filename, 'sr');
+        $deadline = microtime(true) + max(15, $timeoutSeconds);
+
+        while (microtime(true) < $deadline) {
+            $info = $this->job($job['job_id']);
+            $status = (string) ($info['status'] ?? '');
+            if ($status === 'done') {
+                $text = trim((string) data_get($info, 'result.text', $info['text'] ?? ''));
+                if ($text === '') {
+                    throw new RuntimeException('Whisper nije vratio tekst.');
+                }
+
+                return $text;
+            }
+            if (in_array($status, ['error', 'failed'], true)) {
+                throw new RuntimeException((string) ($info['error'] ?? $info['detail'] ?? 'Transkripcija nije uspela.'));
+            }
+            usleep(400000);
+        }
+
+        throw new RuntimeException('Transkripcija je predugo trajala. Pokušajte kraću naredbu.');
+    }
+
     /**
      * @return array<string, mixed>
      */

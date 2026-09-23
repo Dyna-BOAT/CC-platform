@@ -19,4 +19,16 @@ class OfferSpeechTextTest extends TestCase
         $this->assertStringNotContainsString('#', $spoken);
         $this->assertStringNotContainsString('| ---', $spoken);
     }
+
+    public function test_skips_english_only_sentences_for_speech(): void
+    {
+        $speech = new OfferSpeechText();
+        $spoken = $speech->forSpeech(
+            "Ponuda za cement, 12.000 evra.\nPlease find attached this quotation and the payment terms for your company.\nRok isporuke 14 dana."
+        );
+
+        $this->assertStringContainsString('Ponuda za cement', $spoken);
+        $this->assertStringContainsString('Rok isporuke', $spoken);
+        $this->assertStringNotContainsString('Please find attached', $spoken);
+    }
 }

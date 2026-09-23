@@ -5,23 +5,33 @@
     <div class="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
         <div>
             <h2 class="fw-bold mb-1">Asistent direktora</h2>
-            <p class="text-muted mb-0">Pritisnite <strong>Počni</strong>, recite naredbu i na kraju <strong>pošalji</strong>. Može: <em>pročitaj mi ponude za projekat</em>, pa ime. Posle svake vas pita kako da je označi.</p>
+            <p class="text-muted mb-0">U <strong>Safari</strong>: <strong>Počni</strong>, recite naredbu, pa pritisnite <strong>Pošalji</strong>. Čita srpski glas (Milena). Može: <em>pročitaj mi ponude za projekat</em>, pa ime.</p>
         </div>
     </div>
 
     <div class="card shadow-sm mb-3">
         <div class="card-body text-center py-4">
-            <button type="button" id="btn-pocni" class="btn btn-warning btn-lg px-5 py-3 fw-bold">
-                <i class="bi bi-mic-fill me-2"></i>Počni
-            </button>
-            <button type="button" id="btn-stop" class="btn btn-outline-secondary btn-lg ms-2 d-none">
-                Stani
-            </button>
-            <button type="button" id="btn-ponovi" class="btn btn-outline-dark btn-lg ms-2">
-                Ponovi
-            </button>
-            <p class="small text-muted mt-3 mb-0" id="listen-status">Čeka naredbu. Na kraju recite pošalji.</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button type="button" id="btn-pocni" class="btn btn-warning btn-lg px-5 py-3 fw-bold">
+                    <i class="bi bi-mic-fill me-2"></i>Počni
+                </button>
+                <button type="button" id="btn-posalji-naredbu" class="btn btn-success btn-lg px-4 py-3 fw-bold d-none">
+                    Pošalji
+                </button>
+                <button type="button" id="btn-stop" class="btn btn-outline-secondary btn-lg px-4 py-3 d-none">
+                    Stani
+                </button>
+                <button type="button" id="btn-ponovi" class="btn btn-outline-dark btn-lg px-4 py-3">
+                    Ponovi
+                </button>
+            </div>
+            <p class="small text-muted mt-3 mb-0" id="listen-status">Safari: Počni, naredba, pa Pošalji.</p>
             <p class="small mb-0 mt-1" id="heard-text"></p>
+            <div class="d-flex justify-content-center align-items-center gap-2 mt-3">
+                <label for="voice-select" class="small text-muted mb-0">Glas</label>
+                <select id="voice-select" class="form-select form-select-sm" style="max-width: 280px;"></select>
+            </div>
+            <p class="small text-muted mt-1 mb-0" id="voice-hint"></p>
         </div>
     </div>
 
@@ -54,6 +64,7 @@
     const pocni = document.getElementById('btn-pocni');
     const stopBtn = document.getElementById('btn-stop');
     const ponoviBtn = document.getElementById('btn-ponovi');
+    const sendVoiceBtn = document.getElementById('btn-posalji-naredbu');
     const statusEl = document.getElementById('listen-status');
     const heardEl = document.getElementById('heard-text');
     const logEl = document.getElementById('chat-log');
@@ -62,13 +73,29 @@
     const filterLabel = document.getElementById('filter-label');
     const form = document.getElementById('typed-form');
     const typed = document.getElementById('typed-input');
+    const voiceSelect = document.getElementById('voice-select');
+    const voiceHint = document.getElementById('voice-hint');
     const askUrl = @json(route('asistent-direktora.ask'));
+    const transcribeUrl = @json(route('asistent-direktora.transcribe'));
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Chromium|FxiOS|EdgiOS|OPR|OPiOS/i.test(ua);
+    const isSafariKit = isIOS || isSafari;
+    const useWebSpeech = !!SpeechRecognition && !isSafariKit;
     let recognition = null;
+    let mediaRecorder = null;
+    let mediaStream = null;
+    let audioChunks = [];
     let listening = false;
     let listenAgain = false;
     let stopped = false;
     let sending = false;
+    let speechUnlocked = false;
+    let speakWatchdog = null;
+    let safariHold = false;
+    let safariQueued = null;
     let draftFinal = '';
     let lastSpeak = '';
     let speakChain = Promise.resolve();
@@ -128,27 +155,158 @@
         itemsBox.classList.remove('d-none');
     }
 
-    function loadVoices() {
+    function allVoices() {
         return window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    }
+
+    function voiceLang(voice) {
+        return String(voice && voice.lang ? voice.lang : '').toLowerCase().replace('_', '-');
+    }
+
+    function voiceName(voice) {
+        return String(voice && voice.name ? voice.name : '').toLowerCase();
+    }
+
+    function isEnglishVoice(voice) {
+        const lang = voiceLang(voice);
+        const name = voiceName(voice);
+        return lang.startsWith('en')
+            || name.includes('english')
+            || name.includes('united states')
+            || name.includes('united kingdom')
+            || name.includes('british');
+    }
+
+    function isSerbianVoice(voice) {
+        const lang = voiceLang(voice);
+        const name = voiceName(voice);
+        return lang.startsWith('sr')
+            || name.includes('serbian')
+            || name.includes('srpski')
+            || name.includes('српск')
+            || name.includes('milena');
+    }
+
+    function serbianVoices() {
+        return allVoices().filter(isSerbianVoice).filter(function (voice) {
+            return !isEnglishVoice(voice);
+        });
+    }
+
+    function scoreSerbianVoice(voice) {
+        let score = 0;
+        const name = voiceName(voice);
+        const lang = voiceLang(voice);
+        if (lang === 'sr-rs') {
+            score += 40;
+        } else if (lang.startsWith('sr')) {
+            score += 30;
+        }
+        if (name.includes('enhanced') || name.includes('premium') || name.includes('siri')) {
+            score += 40;
+        }
+        if (name.includes('natural') || name.includes('neural') || name.includes('online')) {
+            score += 35;
+        }
+        if (name.includes('anja') || name.includes('milena') || name.includes('sofija') || name.includes('lana')) {
+            score += 25;
+        }
+        if (name.includes('compact')) {
+            score -= 15;
+        }
+        if (name.includes('nicholas') || name.includes('nikola') || name.includes('marko')) {
+            score += 12;
+        }
+        if (name.includes('google')) {
+            score += 8;
+        }
+        if (voice.localService === false) {
+            score += 10;
+        }
+        return score;
+    }
+
+    function preferredSerbianVoice() {
+        const saved = localStorage.getItem('directorVoiceName') || '';
+        const list = serbianVoices();
+        if (saved) {
+            const chosen = list.find(function (voice) { return voice.name === saved; });
+            if (chosen) {
+                return chosen;
+            }
+        }
+        return list.slice().sort(function (a, b) { return scoreSerbianVoice(b) - scoreSerbianVoice(a); })[0] || null;
+    }
+
+    function fillVoiceSelect() {
+        if (!voiceSelect) {
+            return;
+        }
+        const list = serbianVoices();
+        const current = voiceSelect.value || localStorage.getItem('directorVoiceName') || '';
+        voiceSelect.innerHTML = '';
+        if (list.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Nema srpskog glasa u pregledaču';
+            voiceSelect.appendChild(opt);
+            if (voiceHint) {
+                voiceHint.textContent = isSafariKit
+                    ? 'Safari: Podešavanja → Pristupačnost → Izgovoreni sadržaj → Glasovi → srpski (Milena). Engleski glas ne koristim.'
+                    : 'Čitam samo na srpskom. U Edge dodajte srpski glas (npr. Microsoft Anja). Engleski glas ne koristim.';
+            }
+            return;
+        }
+        list.slice().sort(function (a, b) { return scoreSerbianVoice(b) - scoreSerbianVoice(a); }).forEach(function (voice) {
+            const opt = document.createElement('option');
+            opt.value = voice.name;
+            opt.textContent = voice.name + (voice.lang ? ' (' + voice.lang + ')' : '');
+            voiceSelect.appendChild(opt);
+        });
+        const preferred = preferredSerbianVoice();
+        voiceSelect.value = list.some(function (voice) { return voice.name === current; })
+            ? current
+            : (preferred ? preferred.name : list[0].name);
+        if (voiceSelect.value) {
+            localStorage.setItem('directorVoiceName', voiceSelect.value);
+        }
+        if (voiceHint) {
+            voiceHint.textContent = isSafariKit
+                ? 'Safari čita srpski glas (Milena). Engleski ne koristi.'
+                : 'Čita samo srpski glas, bez engleskog.';
+        }
+    }
+
+    function loadVoices() {
+        fillVoiceSelect();
+        return allVoices();
     }
     if (window.speechSynthesis) {
         window.speechSynthesis.onvoiceschanged = loadVoices;
         loadVoices();
     }
+    if (voiceSelect) {
+        voiceSelect.addEventListener('change', function () {
+            if (voiceSelect.value) {
+                localStorage.setItem('directorVoiceName', voiceSelect.value);
+            }
+        });
+    }
 
     function pickVoice() {
-        const voices = loadVoices();
-        return voices.find(function (v) { return (v.lang || '').toLowerCase().startsWith('sr'); })
-            || voices.find(function (v) { return (v.lang || '').toLowerCase().startsWith('hr'); })
-            || voices.find(function (v) { return (v.lang || '').toLowerCase().startsWith('bs'); })
-            || voices[0]
-            || null;
+        const selectedName = voiceSelect && voiceSelect.value ? voiceSelect.value : (localStorage.getItem('directorVoiceName') || '');
+        const list = serbianVoices();
+        return list.find(function (voice) { return voice.name === selectedName; })
+            || preferredSerbianVoice();
     }
 
     function chunkText(text) {
         const clean = String(text || '').replace(/\s+/g, ' ').trim();
         if (!clean) {
             return [];
+        }
+        if (isSafariKit) {
+            return [clean];
         }
         const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
         const chunks = [];
@@ -170,43 +328,150 @@
         return chunks;
     }
 
-    function speak(text, opts) {
-        const spoken = String(text || '').trim();
-        if (!opts || opts.save !== false) {
-            lastSpeak = spoken;
+    function makeUtterance(text, volume) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'sr-RS';
+        utter.rate = isSafariKit ? 0.92 : 0.88;
+        utter.pitch = 1.02;
+        utter.volume = volume == null ? 1 : volume;
+        const voice = freshVoice();
+        if (voice) {
+            utter.voice = voice;
         }
+        return utter;
+    }
+
+    function unlockSpeech() {
+        if (!window.speechSynthesis) {
+            return;
+        }
+        try {
+            const warm = makeUtterance(isSafariKit ? 'Slušam.' : ' ', isSafariKit ? 1 : 0);
+            window.speechSynthesis.speak(warm);
+            if (!isSafariKit) {
+                window.speechSynthesis.cancel();
+            }
+            speechUnlocked = true;
+        } catch (e) {}
+    }
+
+    function keepSafariSpeechAlive(phrase) {
+        if (!isSafariKit || !window.speechSynthesis) {
+            return;
+        }
+        safariHold = true;
+        function beat() {
+            if (stopped) {
+                safariHold = false;
+                return;
+            }
+            if (safariQueued) {
+                const job = safariQueued;
+                safariQueued = null;
+                safariHold = false;
+                actuallySpeak(job.text).then(job.resolve);
+                return;
+            }
+            if (!safariHold) {
+                return;
+            }
+            const pause = makeUtterance('…', 0.01);
+            pause.onend = beat;
+            pause.onerror = beat;
+            window.speechSynthesis.speak(pause);
+            window.speechSynthesis.resume();
+        }
+        const first = makeUtterance(phrase || 'Tražim odgovor.');
+        first.onend = beat;
+        first.onerror = beat;
+        window.speechSynthesis.speak(first);
+        window.speechSynthesis.resume();
+    }
+
+    function stopSpeakWatchdog() {
+        if (speakWatchdog) {
+            clearInterval(speakWatchdog);
+            speakWatchdog = null;
+        }
+    }
+
+    function startSpeakWatchdog() {
+        stopSpeakWatchdog();
+        if (!window.speechSynthesis) {
+            return;
+        }
+        speakWatchdog = setInterval(function () {
+            try {
+                window.speechSynthesis.resume();
+            } catch (e) {}
+        }, 8000);
+    }
+
+    function freshVoice() {
+        loadVoices();
+        return pickVoice();
+    }
+
+    function actuallySpeak(text) {
+        const spoken = String(text || '').trim();
         speakChain = speakChain.catch(function () {}).then(function () {
             return new Promise(function (resolve) {
                 if (!window.speechSynthesis || !spoken || stopped) {
                     resolve();
                     return;
                 }
-                window.speechSynthesis.cancel();
-                window.speechSynthesis.resume();
-                const chunks = chunkText(spoken);
-                let i = 0;
-                function next() {
-                    if (stopped || i >= chunks.length) {
+                if (!isSafariKit) {
+                    window.speechSynthesis.cancel();
+                }
+                window.setTimeout(function () {
+                    if (stopped) {
                         resolve();
                         return;
                     }
-                    const utter = new SpeechSynthesisUtterance(chunks[i]);
-                    i += 1;
-                    utter.lang = 'sr-RS';
-                    utter.rate = 0.95;
-                    const voice = pickVoice();
-                    if (voice) {
-                        utter.voice = voice;
+                    const chunks = chunkText(spoken);
+                    let i = 0;
+                    startSpeakWatchdog();
+                    function finish() {
+                        stopSpeakWatchdog();
+                        resolve();
                     }
-                    utter.onend = next;
-                    utter.onerror = next;
-                    window.speechSynthesis.speak(utter);
-                    window.speechSynthesis.resume();
-                }
-                next();
+                    function next() {
+                        if (stopped || i >= chunks.length) {
+                            finish();
+                            return;
+                        }
+                        const utter = makeUtterance(chunks[i]);
+                        i += 1;
+                        const guard = window.setTimeout(finish, Math.min(120000, Math.max(4000, chunks[i - 1].length * 90)));
+                        utter.onend = function () {
+                            window.clearTimeout(guard);
+                            next();
+                        };
+                        utter.onerror = function () {
+                            window.clearTimeout(guard);
+                            next();
+                        };
+                        window.speechSynthesis.speak(utter);
+                        window.speechSynthesis.resume();
+                    }
+                    next();
+                }, isSafariKit ? 80 : 40);
             });
         });
         return speakChain;
+    }
+
+    function speak(text, opts) {
+        const spoken = String(text || '').trim();
+        if (!opts || opts.save !== false) {
+            lastSpeak = spoken;
+        }
+        if (isSafariKit && safariHold) {
+            return new Promise(function (resolve) {
+                safariQueued = { text: spoken, resolve: resolve };
+            });
+        }
+        return actuallySpeak(spoken);
     }
 
     async function ask(message) {
@@ -254,6 +519,135 @@
         listening = on;
         pocni.classList.toggle('d-none', on);
         stopBtn.classList.toggle('d-none', !on);
+        if (sendVoiceBtn) {
+            sendVoiceBtn.classList.toggle('d-none', !on);
+        }
+    }
+
+    function stopMediaTracks() {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(function (track) { track.stop(); });
+            mediaStream = null;
+        }
+        mediaRecorder = null;
+        audioChunks = [];
+    }
+
+    function pickRecorderMime() {
+        if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) {
+            return '';
+        }
+        const types = isIOS
+            ? ['audio/mp4', 'audio/aac', 'audio/wav']
+            : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+        return types.find(function (type) { return MediaRecorder.isTypeSupported(type); }) || '';
+    }
+
+    function commandFromTranscript(text) {
+        const raw = String(text || '').replace(/\s+/g, ' ').trim();
+        const split = splitSendCommand(raw);
+        return split === null ? raw : split;
+    }
+
+    async function transcribeBlob(blob, filename) {
+        const body = new FormData();
+        body.append('audio', blob, filename);
+        const res = await fetch(transcribeUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: body,
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.text) {
+            throw new Error(data.message || 'Nisam uspela da prepišem naredbu.');
+        }
+        return String(data.text);
+    }
+
+    function startIosListening() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+            statusEl.textContent = 'Safari ovde ne može mikrofon. Ukucajte naredbu ispod.';
+            typed.focus();
+            return;
+        }
+        navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(function (stream) {
+            mediaStream = stream;
+            audioChunks = [];
+            const mime = pickRecorderMime();
+            mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = function (ev) {
+                if (ev.data && ev.data.size) {
+                    audioChunks.push(ev.data);
+                }
+            };
+            try {
+                mediaRecorder.start(250);
+            } catch (e) {
+                mediaRecorder.start();
+            }
+            setListeningUi(true);
+            statusEl.textContent = 'Safari sluša. Kad završite, pritisnite Pošalji.';
+        }).catch(function () {
+            setListeningUi(false);
+            statusEl.textContent = 'Dozvolite mikrofon za Safari, ili ukucajte naredbu.';
+            typed.focus();
+        });
+    }
+
+    async function sendIosRecording() {
+        if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+            return;
+        }
+        sending = true;
+        statusEl.textContent = 'Prepisujem naredbu…';
+        keepSafariSpeechAlive('Tražim odgovor.');
+        const recorder = mediaRecorder;
+        const mime = recorder.mimeType || 'audio/mp4';
+        const ext = mime.indexOf('webm') !== -1 ? 'webm' : (mime.indexOf('wav') !== -1 ? 'wav' : 'm4a');
+        const blob = await new Promise(function (resolve, reject) {
+            recorder.onstop = function () {
+                resolve(new Blob(audioChunks, { type: mime }));
+            };
+            recorder.onerror = function () {
+                reject(new Error('Snimanje nije uspelo.'));
+            };
+            try {
+                if (recorder.state === 'recording') {
+                    recorder.requestData();
+                }
+            } catch (e) {}
+            try {
+                recorder.stop();
+            } catch (e) {
+                reject(e);
+            }
+        });
+        stopMediaTracks();
+        setListeningUi(false);
+        try {
+            const text = commandFromTranscript(await transcribeBlob(blob, 'naredba.' + ext));
+            heardEl.textContent = text;
+            if (!text) {
+                safariHold = false;
+                safariQueued = null;
+                statusEl.textContent = 'Nisam čula naredbu. Pritisnite Počni ponovo.';
+                sending = false;
+                return;
+            }
+            await ask(text);
+        } catch (err) {
+            safariHold = false;
+            safariQueued = null;
+            addBubble('assistant', err.message || 'Greška pri slanju.');
+            statusEl.textContent = 'Greška. Pritisnite Počni ponovo.';
+        } finally {
+            sending = false;
+        }
     }
 
     function submitVoiceCommand(text) {
@@ -273,12 +667,13 @@
     function startListening(opts) {
         const keepSpeech = !!(opts && opts.keepSpeech);
         const resumeDraft = !!(opts && opts.resumeDraft);
-        if (!SpeechRecognition) {
-            statusEl.textContent = 'Glas radi u Chrome ili Edge. Ukucajte naredbu ispod.';
-            typed.focus();
+        if (listening) {
             return;
         }
-        if (listening) {
+        if (!useWebSpeech) {
+            stopped = false;
+            sending = false;
+            startIosListening();
             return;
         }
         stopped = false;
@@ -368,17 +763,43 @@
 
     pocni.addEventListener('click', function () {
         stopped = false;
+        safariHold = false;
+        safariQueued = null;
+        unlockSpeech();
+        loadVoices();
+        if (isSafariKit) {
+            startListening();
+            return;
+        }
         speak('Slušam. Recite naredbu, pa pošalji.', { save: false }).then(function () {
             startListening({ keepSpeech: true });
         });
     });
+    if (sendVoiceBtn) {
+        sendVoiceBtn.addEventListener('click', function () {
+            if (isSafariKit || !useWebSpeech) {
+                sendIosRecording();
+                return;
+            }
+            const text = commandFromTranscript(draftFinal || heardEl.textContent);
+            if (!text) {
+                statusEl.textContent = 'Nema naredbe. Recite šta treba, pa pošalji.';
+                return;
+            }
+            submitVoiceCommand(text);
+        });
+    }
     stopBtn.addEventListener('click', function () {
         stopped = true;
         sending = false;
         listenAgain = false;
         draftFinal = '';
         heardEl.textContent = '';
+        safariHold = false;
+        safariQueued = null;
         try { recognition?.stop(); } catch (e) {}
+        stopMediaTracks();
+        stopSpeakWatchdog();
         window.speechSynthesis?.cancel();
         setListeningUi(false);
         statusEl.textContent = 'Zaustavljeno.';
@@ -389,8 +810,10 @@
             return;
         }
         stopped = false;
+        safariHold = false;
+        safariQueued = null;
         statusEl.textContent = 'Čitam odgovor naglas…';
-        speak(lastSpeak).then(function () {
+        actuallySpeak(lastSpeak).then(function () {
             statusEl.textContent = 'Gotovo.';
         });
     });
@@ -401,12 +824,17 @@
             return;
         }
         typed.value = '';
+        keepSafariSpeechAlive('Tražim odgovor.');
         ask(text).catch(function (err) {
+            safariHold = false;
+            safariQueued = null;
             addBubble('assistant', err.message || 'Greška pri slanju.');
         });
     });
 
-    if (!SpeechRecognition) {
+    if (isSafariKit) {
+        statusEl.textContent = 'Safari: Počni, recite naredbu, pa pritisnite Pošalji. Čita srpski glas.';
+    } else if (!useWebSpeech) {
         statusEl.textContent = 'Glas nije dostupan u ovom pregledaču. Ukucajte naredbu.';
     }
 })();

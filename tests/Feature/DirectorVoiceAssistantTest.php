@@ -35,6 +35,19 @@ class DirectorVoiceAssistantTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_transcribe_requires_audio(): void
+    {
+        Role::create(['name' => 'Direktor']);
+        $director = User::factory()->create();
+        $director->assignRole('Direktor');
+
+        $status = $this->actingAs($director)
+            ->postJson(route('asistent-direktora.transcribe'), [])
+            ->status();
+
+        $this->assertContains($status, [422, 503]);
+    }
+
     public function test_menu_shows_director_assistant_for_director(): void
     {
         Role::create(['name' => 'Direktor']);

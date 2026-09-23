@@ -8,6 +8,7 @@ use App\Services\DirectorVoice\DirectorVoiceIntentRouter;
 use App\Services\DirectorVoice\DirectorVoicePonudaDecisionService;
 use App\Services\DirectorVoice\MaterijalPonudeListService;
 use App\Services\DirectorVoice\PonudaPdfReader;
+use App\Services\Whisper\WhisperApiClient;
 use App\Support\DirectorVoiceAssistantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,44 @@ class DirectorVoiceAssistantController extends Controller
         $this->authorizeOpen();
 
         return view('asistent-direktora.index');
+    }
+
+    public function transcribe(Request $request, WhisperApiClient $whisper): JsonResponse
+    {
+        $this->authorizeOpen();
+
+        if (! $whisper->enabled()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Transkripcija nije uključena. Na iPhoneu ukucajte naredbu ili pokrenite Whisper.',
+            ], 503);
+        }
+
+        $maxKb = max(1024, (int) config('whisper.max_upload_mb', 20) * 1024);
+        $validated = $request->validate([
+            'audio' => ['required', 'file', 'max:'.$maxKb],
+        ]);
+
+        $file = $validated['audio'];
+        $ext = strtolower((string) $file->getClientOriginalExtension()) ?: 'm4a';
+        if (! in_array($ext, ['m4a', 'mp4', 'aac', 'caf', 'wav', 'webm', 'ogg', 'mp3'], true)) {
+            $ext = 'm4a';
+        }
+        $path = $file->getRealPath() ?: $file->getPathname();
+
+        try {
+            $text = $whisper->transcribeAndWait($path, 'naredba.'.$ext, 90);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'text' => $text,
+        ]);
     }
 
     public function ask(
