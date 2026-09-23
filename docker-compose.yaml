@@ -198,6 +198,24 @@ services:
     networks:
       - app-network
 
+  # Docling Serve — čitanje PDF ponuda za Asistent direktora (glas).
+  # Pokretanje: docker compose --profile docling up -d docling
+  # U .env: DOCLING_ENABLED=true
+  #         DOCLING_BASE_URL=http://host.docker.internal:5001
+  #         (iz Laravel kontejnera: http://docling:5001)
+  docling:
+    image: quay.io/docling-project/docling-serve:latest
+    container_name: docling
+    profiles:
+      - docling
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "0"
+    networks:
+      - app-network
+
   certbot:
     image: certbot/certbot:latest
     profiles:

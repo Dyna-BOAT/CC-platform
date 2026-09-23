@@ -34,5 +34,6 @@
         <env name="QDRANT_HOST" value="qdrant.test"/>
         <env name="QDRANT_PORT" value="6333"/>
         <env name="AI_EMBEDDING_DIMENSIONS" value="8"/>
+        <env name="DOCLING_ENABLED" value="false"/>
     </php>
 </phpunit>

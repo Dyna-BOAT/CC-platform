@@ -135,7 +135,9 @@ class UgovorInvestitorController extends Controller
         if ($ugovor->garancija_dobro_izvrsenje_posla && $garancijaProc !== null) {
             $ugovor->retencija_dobro_izvrsenje_procenat = $garancijaProc;
         }
-        if ($ugovor->garancija_depozit && $garancijaProc !== null) {
+        if (($ugovor->garancija_depozit || $ugovor->garancija_dobro_izvrsenje_posla)
+            && $garancijaProc !== null
+            && ($depozit === null || $depozit <= 0)) {
             $ugovor->depozit = (int) round($garancijaProc);
         }
  

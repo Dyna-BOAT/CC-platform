@@ -103,6 +103,29 @@
                         <div class="form-text">Izaberite predlog iz liste ili unesite procenat ručno (0–100).</div>
                     </div>
                     <div class="mb-2">
+                        <label>Depozit (%) — garancija za dobro izvršenje posla</label>
+                        @php
+                            $depozitPredlozi = [5, 10, 15];
+                            $depozitVrednost = old('ugovor.depozit', $ugovor?->depozit ?? ($ugovor?->garancijaProcenat() ?: ''));
+                        @endphp
+                        <input type="number"
+                               name="ugovor[depozit]"
+                               id="ugovor_depozit"
+                               class="form-control"
+                               list="depozit-predlozi"
+                               min="0"
+                               max="100"
+                               step="1"
+                               placeholder="npr. 10"
+                               value="{{ $depozitVrednost !== null && $depozitVrednost !== '' ? $depozitVrednost : '' }}">
+                        <datalist id="depozit-predlozi">
+                            @foreach($depozitPredlozi as $proc)
+                                <option value="{{ $proc }}">{{ $proc }}%</option>
+                            @endforeach
+                        </datalist>
+                        <div class="form-text">Ovaj procenat se odbija na svakoj privremenoj situaciji (F43). 10% = kao u Structuri.</div>
+                    </div>
+                    <div class="mb-2">
                         <label>Rok plaćanja (za datum prometa)</label>
                         @php
                             $danaPredlozi = [7, 15, 30, 45, 60, 90];

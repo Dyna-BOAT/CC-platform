@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\CommunicationMatrixAccess;
+use App\Support\DirectorVoiceAssistantAccess;
 use App\Support\PaidMaterialsAccess;
 use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\ProjectAccess;
@@ -57,6 +58,9 @@ class RoleAwareMenuService
     private function offerItems(User $user): array
     {
         $items = [];
+        if (DirectorVoiceAssistantAccess::canOpen($user)) {
+            $items[] = $this->link('director_assistant', 'dashboard.director_assistant', 'bi-mic-fill', route('asistent-direktora'), 'asistent-direktora*');
+        }
         if ($this->isBroad($user)) {
             $items[] = $this->link('offer_approvals', 'dashboard.offer_approvals', 'bi-file-earmark-check', route('saglasnosti.ponude.index'), 'saglasnosti.ponude.*');
         }

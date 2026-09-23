@@ -53,6 +53,7 @@ use App\Http\Controllers\ProjectDocumentationReportController;
 use App\Http\Controllers\ProjectPonudeIzvestajController;
 use App\Http\Controllers\ProjectWeeklyReportController;
 use App\Http\Controllers\PredmerAiPrepareController;
+use App\Http\Controllers\DirectorVoiceAssistantController;
 use App\Http\Controllers\ProjectDeadlineAssistantController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
@@ -666,6 +667,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects', [\App\Http\Controllers\ProjectController::class, 'store'])->name('projects.store');
 
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
+    Route::get('/asistent-direktora', [DirectorVoiceAssistantController::class, 'show'])->name('asistent-direktora');
+    Route::post('/asistent-direktora/ask', [DirectorVoiceAssistantController::class, 'ask'])->name('asistent-direktora.ask');
     Route::get('/projects/{project}/assistant', [ProjectDeadlineAssistantController::class, 'show'])->name('projects.assistant');
     Route::post('/projects/{project}/assistant/chat', [ProjectDeadlineAssistantController::class, 'chat'])->name('projects.assistant.chat');
     Route::get('/projects/{project}/assistant/chat/{jobId}', [ProjectDeadlineAssistantController::class, 'chatStatus'])->name('projects.assistant.chat.status');

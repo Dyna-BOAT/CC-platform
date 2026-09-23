@@ -75,6 +75,8 @@ class UiMenuTemplateTest extends TestCase
         $this->assertContains('import_accounts', $directorKeys);
         $this->assertContains('rfq_list', $directorKeys);
         $this->assertContains('rfq_list', $procurementKeys);
+        $this->assertContains('director_assistant', $directorKeys);
+        $this->assertNotContains('director_assistant', $procurementKeys);
     }
 
     public function test_director_can_open_global_rfq_list_from_offers_menu(): void

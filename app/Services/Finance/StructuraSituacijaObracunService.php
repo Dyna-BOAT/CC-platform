@@ -114,7 +114,7 @@ class StructuraSituacijaObracunService
             $chain = $this->chainForBruto(
                 $brutoEur,
                 $avansProc,
-                $imaDepozit ? $depozitProc : 0.0,
+                $depozitProc,
                 $sitKurs,
                 $avansKurs,
             );

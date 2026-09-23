@@ -30,31 +30,29 @@ class IzlaznaSituacijaObracunService
     /** Da li se na privremenim situacijama zadržava depozit (garancija dobro izvršenje). */
     public function imaZadrzavanjeDepozita(UgovorInvestitor $ugovor): bool
     {
-        if ((bool) $ugovor->garancija_dobro_izvrsenje_posla) {
-            return true;
-        }
-
-        return (bool) $ugovor->garancija_depozit
-            && $ugovor->depozit !== null
-            && (float) $ugovor->depozit > 0;
+        return $this->depozitProcenat($ugovor) > 0;
     }
 
     /**
-     * Procenat depozita za zadržavanje — primarno polje depozit (%) sa ugovora investitora.
+     * Procenat depozita sa ugovora investitora (polje depozit %, pa garancija dobro izvršenje).
      */
     public function depozitProcenat(UgovorInvestitor $ugovor): float
     {
-        if (! $this->imaZadrzavanjeDepozita($ugovor)) {
-            return 0.0;
-        }
-
         if ($ugovor->depozit !== null && (float) $ugovor->depozit > 0) {
             return round(min(100.0, max(0.0, (float) $ugovor->depozit)), 2);
         }
 
-        $p = $ugovor->retencija_dobro_izvrsenje_procenat ?? null;
+        $p = $ugovor->retencija_dobro_izvrsenje_procenat ?? $ugovor->garancija_procenat ?? null;
+        if ($p !== null && (float) $p > 0
+            && ((bool) $ugovor->garancija_dobro_izvrsenje_posla || (bool) $ugovor->garancija_depozit)) {
+            return round(min(100.0, max(0.0, (float) $p)), 2);
+        }
 
-        return round($p !== null && (float) $p > 0 ? (float) $p : 10.0, 2);
+        if ((bool) $ugovor->garancija_dobro_izvrsenje_posla) {
+            return 10.0;
+        }
+
+        return 0.0;
     }
 
     /** @deprecated Koristiti depozitProcenat() — zadržano radi kompatibilnosti. */

@@ -58,6 +58,22 @@ return [
         'dpi' => (int) env('PADDLEOCR_DPI', 150),
     ],
 
+    /*
+    | Docling Serve — čitanje PDF ponuda za Asistent direktora (glas).
+    | Isti obrazac kao PaddleOCR: servis na računaru, Laravel pokazuje na njega.
+    | Pokretanje: docker compose --profile docling up -d docling
+    | Provera: php artisan docling:test
+    */
+    'docling' => [
+        'enabled' => filter_var(env('DOCLING_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('DOCLING_BASE_URL', 'http://host.docker.internal:5001'), '/'),
+        'timeout' => (int) env('DOCLING_TIMEOUT', 300),
+        'connect_timeout' => (int) env('DOCLING_CONNECT_TIMEOUT', 8),
+        'min_chars' => (int) env('DOCLING_MIN_CHARS', 80),
+        'do_ocr' => filter_var(env('DOCLING_DO_OCR', true), FILTER_VALIDATE_BOOLEAN),
+        'table_mode' => env('DOCLING_TABLE_MODE', 'fast'),
+    ],
+
     'embedding' => [
         'dimensions' => (int) env('AI_EMBEDDING_DIMENSIONS', 768),
         'distance' => env('AI_EMBEDDING_DISTANCE', 'Cosine'),
