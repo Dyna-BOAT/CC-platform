@@ -131,17 +131,19 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
         $this->assertEqualsWithDelta($chain['za_uplatu_rsd'], (float) $sheet->getCell('F51')->getCalculatedValue(), 0.02);
 
         $priv = $ss->createSheet();
-        $priv->setCellValue('D19', '=rekapitulacija!F23*rekapitulacija!D49');
-        $priv->setCellValue('D20', '=rekapitulacija!F27*rekapitulacija!D49');
-        $priv->setCellValue('D21', '=D19-D20');
-        $priv->setCellValue('D22', '=rekapitulacija!F35*rekapitulacija!D49');
-        $priv->setCellValue('D23', '=D21-D22');
-        $priv->setCellValue('D24', '=rekapitulacija!F43*rekapitulacija!D49');
-        $priv->setCellValue('D25', '=rekapitulacija!F51');
+        $priv->setCellValue('D25', '=SUM(rekapitulacija!F51)');
+        $priv->setCellValue('D24', '=SUM(rekapitulacija!F43*rekapitulacija!D49)');
+        $priv->setCellValue('D23', '=SUM(D24:E25)');
+        $priv->setCellValue('D22', '=SUM(rekapitulacija!F35*rekapitulacija!N12)');
+        $priv->setCellValue('D21', '=SUM(D22:E23)');
+        $priv->setCellValue('D20', 0);
+        $priv->setCellValue('D19', '=SUM(D20:E21)');
+        $sheet->setCellValue('N12', $kurs);
 
         $this->assertEqualsWithDelta($bruto * $kurs, (float) $priv->getCell('D21')->getCalculatedValue(), 0.02);
         $this->assertEqualsWithDelta($chain['odbitak_avans_rsd'], (float) $priv->getCell('D22')->getCalculatedValue(), 0.02);
         $this->assertEqualsWithDelta($chain['za_uplatu_rsd'], (float) $priv->getCell('D25')->getCalculatedValue(), 0.02);
+        $this->assertEqualsWithDelta((float) $priv->getCell('D20')->getCalculatedValue() + (float) $priv->getCell('D21')->getCalculatedValue(), (float) $priv->getCell('D19')->getCalculatedValue(), 0.02);
 
         $ss->disconnectWorksheets();
     }
@@ -215,5 +217,85 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
             20000.0,
         );
         $this->assertSame(20000.0, $fromAvans);
+    }
+
+    public function test_avans_rsd_uses_avans_kurs_not_situacija_kurs(): void
+    {
+        $svc = new StructuraSituacijaObracunService(
+            $this->createStub(IzlaznaSituacijaObracunService::class)
+        );
+
+        $bruto = 138374.8134;
+        $sitKurs = 117.3759;
+        $avansKurs = 117.1984;
+        $chain = $svc->chainForBruto($bruto, 25.0, 10.0, $sitKurs, $avansKurs);
+
+        $this->assertEqualsWithDelta(round($bruto * 0.25 * $avansKurs, 2), $chain['odbitak_avans_rsd'], 0.05);
+        $this->assertEqualsWithDelta(round($bruto * 0.75 * $sitKurs, 2), $chain['posle_avansa_rsd'], 0.05);
+        $this->assertEqualsWithDelta(
+            round($chain['odbitak_avans_rsd'] + $chain['posle_avansa_rsd'], 2),
+            $chain['this_period_rsd'],
+            0.05
+        );
+        $this->assertNotEquals(
+            round($bruto * 0.25 * $sitKurs, 2),
+            round($chain['odbitak_avans_rsd'], 2)
+        );
+    }
+
+    public function test_privremena_sheet_bottom_up_matches_structura_mixed_kurs(): void
+    {
+        $avansProc = 25.0;
+        $depozitProc = 10.0;
+        $sitKurs = 117.3759;
+        $avansKurs = 117.1984;
+        $prethodnaEur = 621963.69764614;
+        $tekuca = 138374.8134;
+        $kumulativ = $prethodnaEur + $tekuca;
+
+        $prethodnaRsd = round($prethodnaEur * 0.25 * $avansKurs + $prethodnaEur * 0.75 * $sitKurs, 2);
+
+        $ss = new Spreadsheet;
+        $rekap = $ss->getActiveSheet();
+        $rekap->setTitle('rekapitulacija');
+        $rekap->setCellValue('J6', $avansProc);
+        $rekap->setCellValue('J7', $depozitProc);
+        $rekap->setCellValue('F23', $kumulativ);
+        $rekap->setCellValue('F27', $prethodnaEur);
+        $rekap->setCellValue('F31', '=F23-F27');
+        $rekap->setCellValue('F35', '=F31*$J$6/100');
+        $rekap->setCellValue('F39', '=F31-F35');
+        $rekap->setCellValue('F43', '=F31*$J$7/100');
+        $rekap->setCellValue('F45', '=F39-F43');
+        $rekap->setCellValue('D49', $sitKurs);
+        $rekap->setCellValue('N12', $avansKurs);
+        $rekap->setCellValue('F51', '=F45*D49');
+
+        $priv = $ss->createSheet();
+        $priv->setCellValue('D25', '=SUM(rekapitulacija!F51)');
+        $priv->setCellValue('D24', '=SUM(rekapitulacija!F43*rekapitulacija!D49)');
+        $priv->setCellValue('D23', '=SUM(D24:E25)');
+        $priv->setCellValue('D22', '=SUM(rekapitulacija!F35*rekapitulacija!N12)');
+        $priv->setCellValue('D21', '=SUM(D22:E23)');
+        $priv->setCellValue('D20', $prethodnaRsd);
+        $priv->setCellValue('D19', '=SUM(D20:E21)');
+
+        $d19 = (float) $priv->getCell('D19')->getCalculatedValue();
+        $d20 = (float) $priv->getCell('D20')->getCalculatedValue();
+        $d21 = (float) $priv->getCell('D21')->getCalculatedValue();
+        $d22 = (float) $priv->getCell('D22')->getCalculatedValue();
+        $d23 = (float) $priv->getCell('D23')->getCalculatedValue();
+        $d25 = (float) $priv->getCell('D25')->getCalculatedValue();
+        $f35 = (float) $rekap->getCell('F35')->getCalculatedValue();
+        $f51 = (float) $rekap->getCell('F51')->getCalculatedValue();
+
+        $this->assertEqualsWithDelta($prethodnaRsd, $d20, 0.02);
+        $this->assertNotEquals(round($prethodnaEur * $sitKurs, 2), round($d20, 2));
+        $this->assertEqualsWithDelta($f35 * $avansKurs, $d22, 0.05);
+        $this->assertEqualsWithDelta($f51, $d25, 0.05);
+        $this->assertEqualsWithDelta($d22 + $d23, $d21, 0.05);
+        $this->assertEqualsWithDelta($d20 + $d21, $d19, 0.05);
+
+        $ss->disconnectWorksheets();
     }
 }

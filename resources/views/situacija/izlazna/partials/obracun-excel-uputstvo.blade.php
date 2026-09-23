@@ -44,8 +44,8 @@
 
                 <h6 class="fw-semibold">2. Praćenje avansa (kolone I–N na rekapitulaciji)</h6>
                 <ul class="mb-2">
-                    <li><strong>Uplaćen avans</strong> — RSD i EUR; kurs pri uplati avansa (iz avansne situacije ili ručni unos pri exportu).</li>
-                    <li><strong>Kolone I, II, III …</strong> — po svakoj privremenoj situaciji: opravđen avans (= F35 te situacije, u RSD preko kursa).</li>
+                    <li><strong>Uplaćen avans</strong> — L12 = M12/N12 (RSD / kurs pri uplati avansa).</li>
+                    <li><strong>Kolone I, II, III …</strong> — po svakoj privremenoj: opravđen avans (= F35 te situacije); RSD preko kursa avansa N12.</li>
                     <li><strong>Ostatak avansa</strong> = uplaćeno − suma opravđenog po situacijama.</li>
                     <li>Polje <em>Uplaćen avans (RSD)</em> u formi iznad automatski se puni iz avansne situacije (bruto × kurs NBS); ručno samo za ispravku.</li>
                 </ul>
@@ -53,15 +53,15 @@
                 <h6 class="fw-semibold">3. Sheet po privremenoj situaciji (redovi 1–7)</h6>
                 <p class="mb-1">Svaki sheet odgovara jednoj situaciji iz Collision-a. Privremena situacija:</p>
                 <ol class="mb-2 ps-3">
-                    <li>Ukupna vrednost izvedenih radova — formula: <code>rekapitulacija!F23 × kurs</code></li>
-                    <li>Odbija se vrednost prethodne privremene situacije — <code>rekapitulacija!F27 × kurs</code></li>
-                    <li>Ukupno po tekućoj privremenoj (= red 1 − red 2)</li>
-                    <li>Odbija se uplaćen avans — <code>rekapitulacija!F35 × kurs</code></li>
-                    <li>Preostalo posle avansa (= red 3 − red 4)</li>
-                    <li>Zadržava se depozit % — <code>rekapitulacija!F43 × kurs</code></li>
+                    <li>Ukupna vrednost izvedenih radova — <code>SUM(D20:E21)</code> = prethodna + tekuća</li>
+                    <li>Odbija se vrednost prethodne privremene — sačuvani RSD (istorijski kurs), nije F27 × tekući kurs</li>
+                    <li>Ukupno po tekućoj privremenoj — <code>SUM(D22:E23)</code> = avans + preostalo</li>
+                    <li>Odbija se uplaćen avans — <code>rekapitulacija!F35 × N12</code> (kurs avansa, ne kurs situacije)</li>
+                    <li>Preostalo posle avansa — <code>SUM(D24:E25)</code> = depozit + za uplatu</li>
+                    <li>Zadržava se depozit % — <code>rekapitulacija!F43 × D49</code> (kurs situacije)</li>
                     <li><strong>Ukupno za uplatu</strong> — <code>rekapitulacija!F51</code></li>
                 </ol>
-                <p class="mb-2 text-muted">Sheet privremene: red 3 = D19−D20, red 4 = avans % × bruto, red 5 = red 3 − red 4, red 7 = posle depozita. Tekuća privremena je povezana sa <code>rekapitulacija</code> (F23, F27, F35, F43, F51 × kurs). Izmena J6/J7 ili F na rekapitulaciji automatski menja situaciju.</p>
+                <p class="mb-2 text-muted">Sheet privremene ide odozdo kao kod Structura: D25 = F51, D24 = F43×D49, D23 = D24+D25, D22 = F35×kurs avansa (N12), D21 = D22+D23, D20 = RSD prethodne situacije, D19 = D20+D21. Izmena J6/J7, N12 ili D49 na rekapitulaciji menja tekuće redove 3–7.</p>
 
                 <h6 class="fw-semibold">4. Izvor podataka u Collision-u</h6>
                 <div class="table-responsive mb-2">

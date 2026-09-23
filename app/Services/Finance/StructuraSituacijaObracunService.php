@@ -60,7 +60,9 @@ class StructuraSituacijaObracunService
 
         $privremeneRows = [];
         $kumulativEur = 0.0;
+        $kumulativRsd = 0.0;
         $n = 0;
+        $privremeneCount = $privremene->count();
 
         foreach ($privremene as $situacija) {
             $n++;
@@ -69,7 +71,26 @@ class StructuraSituacijaObracunService
             $prethodnaEur = $kumulativEur;
             $kumulativEur = round($kumulativEur + $brutoEur, 4);
 
-            $chain = $this->chainForBruto($brutoEur, $avansProc, $imaDepozit ? $depozitProc : 0.0, $kurs);
+            // Tekuća (poslednja u ovom exportu) ide po kursu situacije D49;
+            // ranije čuvaju svoj kurs iz obračuna, inače isti D49.
+            $sitKurs = $n === $privremeneCount
+                ? $kurs
+                : $this->situacijaKurs($situacija, $kurs);
+
+            $chain = $this->chainForBruto(
+                $brutoEur,
+                $avansProc,
+                $imaDepozit ? $depozitProc : 0.0,
+                $sitKurs,
+                $avansKurs,
+            );
+
+            $storedKumulativRsd = $this->storedKumulativRsd($situacija);
+            $prethodnaRsd = $kumulativRsd;
+            $thisPeriodRsd = (float) $chain['this_period_rsd'];
+            $kumulativRsd = $storedKumulativRsd !== null
+                ? $storedKumulativRsd
+                : round($kumulativRsd + $thisPeriodRsd, 2);
 
             $privremeneRows[] = [
                 'redni_broj' => $n,
@@ -83,8 +104,9 @@ class StructuraSituacijaObracunService
                 'bruto_eur' => $brutoEur,
                 'kumulativ_eur' => $kumulativEur,
                 'prethodna_eur' => round($prethodnaEur, 4),
-                'prethodna_rsd' => round($prethodnaEur * $kurs, 2),
-                'kumulativ_rsd' => round($kumulativEur * $kurs, 2),
+                'prethodna_rsd' => $prethodnaRsd,
+                'kumulativ_rsd' => $kumulativRsd,
+                'kurs_eur_rsd' => $sitKurs,
                 ...$chain,
             ];
         }
@@ -166,17 +188,26 @@ class StructuraSituacijaObracunService
 
     /**
      * Lanac F31 → F51 iz Excel rekapitulacije.
+     * Avans u RSD (D22) ide po kursu avansa N12, ostalo po kursu situacije D49.
      *
      * @return array<string, float>
      */
-    public function chainForBruto(float $brutoEur, float $avansProc, float $retencijaProc, float $kurs): array
-    {
+    public function chainForBruto(
+        float $brutoEur,
+        float $avansProc,
+        float $retencijaProc,
+        float $kurs,
+        ?float $avansKurs = null,
+    ): array {
         $f31 = round($brutoEur, 4);
         $f35 = round($f31 * $avansProc / 100, 4);
         $f39 = round($f31 - $f35, 4);
         $f43 = round($f31 * $retencijaProc / 100, 4);
         $f45 = round($f39 - $f43, 4);
         $f51 = round($f45 * $kurs, 2);
+        $avansKursRsd = max(0.0001, (float) ($avansKurs ?? $kurs));
+        $odbitakAvansRsd = round($f35 * $avansKursRsd, 2);
+        $posleAvansaRsd = round($f39 * $kurs, 2);
 
         return [
             'f31_bruto_eur' => $f31,
@@ -185,9 +216,30 @@ class StructuraSituacijaObracunService
             'retencija_eur' => $f43,
             'za_uplatu_eur' => $f45,
             'za_uplatu_rsd' => $f51,
-            'odbitak_avans_rsd' => round($f35 * $kurs, 2),
+            'odbitak_avans_rsd' => $odbitakAvansRsd,
             'retencija_rsd' => round($f43 * $kurs, 2),
+            'posle_avansa_rsd' => $posleAvansaRsd,
+            'this_period_rsd' => round($odbitakAvansRsd + $posleAvansaRsd, 2),
         ];
+    }
+
+    private function situacijaKurs(SituacijaIzlazna $situacija, float $fallback): float
+    {
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+        $stored = (float) ($obr['kurs_eur_rsd'] ?? 0);
+
+        return $stored > 0 ? $stored : $fallback;
+    }
+
+    private function storedKumulativRsd(SituacijaIzlazna $situacija): ?float
+    {
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+        if (! isset($obr['kumulativ_rsd'])) {
+            return null;
+        }
+        $value = (float) $obr['kumulativ_rsd'];
+
+        return $value > 0 ? round($value, 2) : null;
     }
 
     private function brutoIznos(SituacijaIzlazna $situacija): float
