@@ -139,12 +139,12 @@ class SituacijaObracunExcelExporter
         $row = $disciplineStart;
         $disciplineEnd = $row - 1;
         $discipline = $data['discipline'] ?? [];
-        $lastBruto = (float) ($last['bruto_eur'] ?? 0);
-        if ($discipline === [] && $lastBruto > 0) {
+        $ukupnoIzvedeni = (float) ($last['kumulativ_eur'] ?? $last['bruto_eur'] ?? 0);
+        if ($discipline === [] && $ukupnoIzvedeni > 0) {
             $discipline = [[
                 'rimski' => RomanNumeral::fromInt(1),
                 'naziv' => 'Izvedeni radovi',
-                'iznos_eur' => $lastBruto,
+                'iznos_eur' => $ukupnoIzvedeni,
             ]];
         }
         foreach ($discipline as $disc) {
@@ -160,7 +160,7 @@ class SituacijaObracunExcelExporter
         if ($disciplineEnd >= $disciplineStart) {
             $sheet->setCellValue('F' . $ukupnoRow, '=SUM(F' . $disciplineStart . ':F' . $disciplineEnd . ')');
         } else {
-            $sheet->setCellValue('F' . $ukupnoRow, $lastBruto);
+            $sheet->setCellValue('F' . $ukupnoRow, $ukupnoIzvedeni);
         }
 
         $calcStart = $ukupnoRow + 2;
@@ -177,10 +177,10 @@ class SituacijaObracunExcelExporter
         $prethodnaEur = $last['prethodna_eur'] ?? 0;
         $privremeneCount = count($data['privremene'] ?? []);
 
-        // Discipline (UKUPNO RADOVI) = bruto tekuće privremene.
-        // Kumulativ F23 = UKUPNO + prethodna; F31 = F23 − F27 (= UKUPNO).
+        // UKUPNO RADOVI = SUM(rekap) = kumulativ izvedenih.
+        // F23 bez PDV i F23+2 sa PDV = isti zbir. F27 = prethodna. F31 = F23 − F27.
         $sheet->setCellValue('B' . $r23, 'UKUPNO IZVEDENI RADOVI  BEZ PDV-a:');
-        $sheet->setCellValue('F' . $r23, '=F' . $ukupnoRow . '+F' . $r27);
+        $sheet->setCellValue('F' . $r23, '=F' . $ukupnoRow);
         $sheet->setCellValue('B' . ($r23 + 1), 'PDV:');
         $sheet->setCellValue('F' . ($r23 + 1), 0);
         $sheet->setCellValue('B' . ($r23 + 2), 'UKUPNO IZVEDENI RADOVI  SA PDV-om:');

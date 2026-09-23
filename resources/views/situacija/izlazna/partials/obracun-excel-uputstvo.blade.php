@@ -21,7 +21,7 @@
                 <ul class="mb-2">
                     <li><strong>Naziv discipline</strong> — tekst u koloni B na sheet-u <code>rekapitulacija</code> (npr. ARHITEKTONSKI RADOVI, ELEKTROINSTALATERSKI RADOVI).</li>
                     <li><strong># (rimski broj)</strong> — automatski I, II, III… — upisuje se u kolonu A pri exportu.</li>
-                    <li><strong>Iznos (kolona F)</strong> — bruto tekuće privremene ravnomerno podeljen na broj redova; poslednji red dobija korekciju za zaokruživanje.</li>
+                    <li><strong>Iznos (kolona F)</strong> — kumulativ izvedenih radova (zbir svih privremenih do tekuće); zbir = UKUPNO IZVEDENI RADOVI.</li>
                     <li><strong>Sačuvaj redove</strong> — čuva konfiguraciju u bazi za taj projekat. Bez čuvanja Excel koristi grupe radova sa ugovora.</li>
                     <li><strong>Uvezi iz ugovora</strong> — popunjava redove nazivima grupa radova sa ugovora investitora.</li>
                     <li><strong>Dodaj / ukloni red</strong> — proizvoljan broj stavki; redosled u tabeli = redosled u Excel-u.</li>
@@ -30,10 +30,10 @@
 
                 <ul class="mb-2">
                     <li><strong>J6 / J7</strong> — Avans % i Depozit % (ulaz za formule). Izmena ovih ćelija menja F35, F43 i sheet privremene.</li>
-                    <li><strong>Discipline (redovi A–F)</strong> — sačuvani redovi projekta; zbir kolone F = bruto tekuće privremene (F31).</li>
-                    <li><strong>F23</strong> — kumulativ izvedenih radova do poslednje privremene (ukupno fakturisano bruto).</li>
-                    <li><strong>F27</strong> — odbitak prethodne privremene (kumulativ N−1).</li>
-                    <li><strong>F31</strong> = F23 − F27 — <strong>bruto tekuće privremene situacije</strong>.</li>
+                    <li><strong>Discipline (redovi A–F)</strong> — kumulativ izvedenih radova (zbir rekapitulacija svih privremenih do tekuće). Zbir kolone F = UKUPNO RADOVI = UKUPNO IZVEDENI BEZ PDV = SA PDV (PDV 0).</li>
+                    <li><strong>F23</strong> = UKUPNO RADOVI — ukupno izvedeni radovi bez PDV-a (isti zbir kao rekapitulacija).</li>
+                    <li><strong>F27</strong> — odbitak poslednje sačuvane privremene (kumulativ N−1).</li>
+                    <li><strong>F31</strong> = F23 − F27 — bruto tekuće privremene situacije.</li>
                     <li><strong>F35</strong> = F31 × <code>J6</code>/100 — odbitak avansa (Avans % iz ćelije J6, sa ugovora).</li>
                     <li><strong>F39</strong> = F31 − F35 — iznos posle odbitka avansa.</li>
                     <li><strong>F43</strong> = F31 × <code>J7</code>/100 — zadržava se depozit (Depozit % iz ćelije J7).</li>

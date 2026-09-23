@@ -24,7 +24,7 @@
                 <h6 class="mb-0">Redovi rekapitulacije (discipline) — po projektu</h6>
                 <div class="small text-muted">
                     Ovi redovi se upisuju u Excel sheet <code>rekapitulacija</code> (kolone A, B, F).
-                    Iznos u koloni F se ravnomerno deli na sve redove (zbir = bruto tekuće privremene situacije).
+                    Zbir kolone F = ukupno izvedeni radovi (kumulativ svih privremenih); zatim se odbija poslednja sačuvana privremena.
                 </div>
             </div>
             @if($brutoPreview > 0)
@@ -101,7 +101,7 @@
                 @endif
             </div>
             <div class="form-text mt-2">
-                Unesite samo nazive redova. Iznos po redu u Excel-u = bruto privremene ÷ broj redova (poslednji red dobija korekciju za zaokruživanje).
+                Unesite samo nazive redova. Iznosi po disciplini dolaze sa svake privremene situacije (kumulativ u koloni F).
                 Bez sačuvanih redova Excel koristi grupe radova sa ugovora.
             </div>
         </form>

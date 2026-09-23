@@ -105,17 +105,14 @@ class StructuraSituacijaObracunService
         $ukupnoOpravdanEur = round(array_sum(array_column($privremeneRows, 'odbitak_avans_eur')), 4);
         $ukupnoOpravdanRsd = round(array_sum(array_column($privremeneRows, 'odbitak_avans_rsd')), 2);
 
-        $lastPrivremenaSituacija = $privremene->last();
-        if ($lastPrivremenaSituacija) {
-            $lastPrivremenaSituacija->loadMissing('rekapitulacijaStavke');
-        }
+        $privremene->each(fn (SituacijaIzlazna $s) => $s->loadMissing('rekapitulacijaStavke'));
         $grupe = $ugovor->relationLoaded('grupeRadova')
             ? $ugovor->grupeRadova
             : $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
 
-        $discipline = SituacijaRekapitulacijaDiscipline::resolveForSituacija(
-            $lastPrivremenaSituacija,
-            (float) ($lastPrivremena['bruto_eur'] ?? 0.0),
+        $discipline = SituacijaRekapitulacijaDiscipline::resolveCumulative(
+            $privremene,
+            (float) ($lastPrivremena['kumulativ_eur'] ?? 0.0),
             $grupe,
         );
 
@@ -265,10 +262,16 @@ class StructuraSituacijaObracunService
 
             if ($privRow) {
                 $data['poslednja_privremena'] = $privRow;
-                $data['broj_privremenih'] = (int) ($privRow['redni_broj'] ?? 1);
-                $data['discipline'] = SituacijaRekapitulacijaDiscipline::resolveForSituacija(
-                    $target,
-                    (float) ($privRow['bruto_eur'] ?? 0.0),
+                $n = (int) ($privRow['redni_broj'] ?? 1);
+                $data['broj_privremenih'] = $n;
+                $sorted = $this->sortSituacije($situacije)
+                    ->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')
+                    ->values()
+                    ->take($n);
+                $sorted->each(fn (SituacijaIzlazna $s) => $s->loadMissing('rekapitulacijaStavke'));
+                $data['discipline'] = SituacijaRekapitulacijaDiscipline::resolveCumulative(
+                    $sorted,
+                    (float) ($privRow['kumulativ_eur'] ?? 0.0),
                     $grupe,
                 );
             }

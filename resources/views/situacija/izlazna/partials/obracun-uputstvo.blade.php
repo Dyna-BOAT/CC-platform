@@ -402,7 +402,7 @@
 
                         <li>Svaki red: samo <strong>naziv discipline</strong> — iznos se automatski ravnomerno deli.</li>
 
-                        <li>Zbir iznosa redova u Excel-u = bruto tekuće privremene (F31).</li>
+                        <li>Zbir iznosa redova u Excel-u = ukupno izvedeni radovi (kumulativ); od toga se odbija prethodna privremena (F31).</li>
 
                         <li><strong>Sačuvaj redove</strong> — obavezno pre exporta ako želite prilagođene nazive (ne automatske iz ugovora).</li>
 
