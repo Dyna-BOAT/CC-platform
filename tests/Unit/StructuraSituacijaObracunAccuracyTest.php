@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\StructuraSituacijaObracunService;
 use App\Support\SituacijaRekapitulacijaDiscipline;
+use App\Support\SituacijaRekapitulacijaStavkeSync;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PHPUnit\Framework\TestCase;
 
@@ -131,5 +132,32 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
         $this->assertEqualsWithDelta($chain['za_uplatu_rsd'], (float) $priv->getCell('D25')->getCalculatedValue(), 0.02);
 
         $ss->disconnectWorksheets();
+    }
+
+    public function test_privremena_bruto_comes_from_rekapitulacija_not_vrednost_field(): void
+    {
+        $fromRekap = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(
+            'privremena',
+            ['sum' => 85000.0],
+            12345.0,
+        );
+        $this->assertSame(85000.0, $fromRekap);
+
+        $emptyRekap = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(
+            'privremena',
+            ['sum' => 0.0],
+            12345.0,
+        );
+        $this->assertNull($emptyRekap);
+    }
+
+    public function test_avans_bruto_comes_from_vrednost_field(): void
+    {
+        $fromAvans = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(
+            'avans',
+            ['sum' => 85000.0],
+            20000.0,
+        );
+        $this->assertSame(20000.0, $fromAvans);
     }
 }

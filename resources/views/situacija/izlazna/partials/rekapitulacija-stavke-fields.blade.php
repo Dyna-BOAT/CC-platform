@@ -22,7 +22,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Iznosi po situaciji (opciono) i bruto vrednost računaju se pri generisanju Word/Excel dokumenta.
+                Unesite <strong>iznose po situaciji</strong>. Pri čuvanju zbir postaje bruto, a formule računaju <strong>iznos za naplatu</strong> (odbitak avansa i depozita sa ugovora).
             </p>
 
             <div class="table-responsive">
@@ -30,7 +30,7 @@
                     <thead class="table-light">
                         <tr>
                             <th style="width:55%">Naziv (disciplina / grupa)</th>
-                            <th style="width:30%">Iznos <span class="text-muted fw-normal">(opciono)</span></th>
+                            <th style="width:30%">Iznos</th>
                             <th style="width:15%"></th>
                         </tr>
                     </thead>

@@ -89,6 +89,9 @@ class ProjectRekapitulacijaStavkeSync
         foreach ($toCreate as $payload) {
             ProjectRekapitulacijaRed::create($payload);
         }
+
+        $project->unsetRelation('rekapitulacijaRedovi');
+        $project->load('rekapitulacijaRedovi');
     }
 
     /**
@@ -104,7 +107,10 @@ class ProjectRekapitulacijaStavkeSync
             return;
         }
 
-        $situacija->loadMissing('project.rekapitulacijaRedovi');
+        if ($situacija->relationLoaded('project') && $situacija->project) {
+            $situacija->project->unsetRelation('rekapitulacijaRedovi');
+        }
+        $situacija->load('project.rekapitulacijaRedovi');
         $projectKeys = [];
         foreach ($situacija->project?->rekapitulacijaRedovi ?? [] as $red) {
             $key = self::nazivKey($red->naziv);

@@ -75,7 +75,7 @@
                         <tbody>
                             <tr>
                                 <td>Bruto po situaciji</td>
-                                <td><code>situacija_izlazna.vrednost</code> / <code>obracun_json.bruto</code></td>
+                                <td>Zbir iznosa u rekapitulaciji situacije (pri čuvanju → bruto i za naplatu)</td>
                             </tr>
                             <tr>
                                 <td>Avans %</td>

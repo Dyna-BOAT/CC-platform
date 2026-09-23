@@ -13,18 +13,19 @@ class SituacijaRekapitulacijaStavkeSync
      */
     public static function parseRequest(Request $request): array
     {
-        $izvor = (string) $request->input('vrednost_izvor', 'rucno');
-        if (! in_array($izvor, ['rekapitulacija', 'rucno'], true)) {
-            $izvor = 'rucno';
-        }
-
         $rows = SituacijaRekapitulacijaDiscipline::normalizeInput(
             (array) $request->input('rekapitulacija_stavke', [])
         );
+        $sum = SituacijaRekapitulacijaDiscipline::sumIznos($rows);
+
+        $izvor = (string) $request->input('vrednost_izvor', '');
+        if (! in_array($izvor, ['rekapitulacija', 'rucno'], true)) {
+            $izvor = $sum > 0 ? 'rekapitulacija' : 'rucno';
+        }
 
         return [
             'rows' => $rows,
-            'sum' => SituacijaRekapitulacijaDiscipline::sumIznos($rows),
+            'sum' => $sum,
             'izvor' => $izvor,
         ];
     }
@@ -35,7 +36,7 @@ class SituacijaRekapitulacijaStavkeSync
     }
 
     /**
-     * Čuvanje samo stavki rekapitulacije — bruto/obračun kasnije pri generisanju dokumenta.
+     * Obračun se uvek radi pri čuvanju (zbir rekapitulacije → bruto → za naplatu).
      */
     public static function shouldDeferObracun(
         ?string $tip,
@@ -43,32 +44,32 @@ class SituacijaRekapitulacijaStavkeSync
         ?float $brutoRucno,
         ?float $procenat,
     ): bool {
-        if (! self::supportsRekapitulacija($tip)) {
-            return false;
-        }
-
-        if ($brutoRucno !== null && $brutoRucno > 0) {
-            return false;
-        }
-
-        if ($procenat !== null && $procenat > 0) {
-            return false;
-        }
-
-        return ((float) ($parsed['sum'] ?? 0)) > 0;
+        return false;
     }
 
     /**
-     * Bruto za obračun: ručni unos → sačuvana vrednost → zbir stavki rekapitulacije.
+     * Bruto pri čuvanju: za privremenu/konačnu uvek zbir rekapitulacije, inače polje vrednost.
+     *
+     * @param  array{sum?: float}  $parsed
+     */
+    public static function brutoFromSaveInput(string $tip, array $parsed, ?float $vrednostPolje): ?float
+    {
+        if (self::supportsRekapitulacija($tip)) {
+            $sum = (float) ($parsed['sum'] ?? 0);
+
+            return $sum > 0 ? $sum : null;
+        }
+
+        return ($vrednostPolje !== null && $vrednostPolje > 0) ? $vrednostPolje : null;
+    }
+
+    /**
+     * Bruto za obračun: ručni unos → zbir stavki rekapitulacije → sačuvana vrednost.
      */
     public static function brutoZaObracun(SituacijaIzlazna $situacija, ?float $rucno = null): ?float
     {
         if ($rucno !== null && $rucno > 0) {
             return $rucno;
-        }
-
-        if ($situacija->vrednost !== null && (float) $situacija->vrednost > 0) {
-            return (float) $situacija->vrednost;
         }
 
         $situacija->loadMissing('rekapitulacijaStavke');
@@ -77,8 +78,15 @@ class SituacijaRekapitulacijaStavkeSync
                 ->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])
                 ->all()
         );
+        if ($sum > 0) {
+            return $sum;
+        }
 
-        return $sum > 0 ? $sum : null;
+        if ($situacija->vrednost !== null && (float) $situacija->vrednost > 0) {
+            return (float) $situacija->vrednost;
+        }
+
+        return null;
     }
 
     /**
