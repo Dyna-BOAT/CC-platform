@@ -159,6 +159,7 @@ class SituacijaIzlaznaController extends Controller
             $avansExcelDefaults = \App\Support\SituacijaObracunHelper::avansExcelExportDefaults(
                 $avansSituacija,
                 $ugovor->valutaKod(),
+                $situacijeZaUgovor->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')->last(),
             );
         }
 
@@ -369,8 +370,8 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
-        $options = $this->validatedObracunExportOptions($request);
         $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+        $options = $this->resolveObracunExportOptions($request, $ugovor, $situacije);
 
         if ($request->boolean('sync_drive')) {
             $result = $driveService->syncToDrive($project, $ugovor, $situacije, $options);
@@ -408,8 +409,8 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
-        $options = $this->validatedObracunExportOptions($request);
         $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+        $options = $this->resolveObracunExportOptions($request, $ugovor, $situacije, $situacija);
 
         return $driveService->downloadSituacija($project, $ugovor, $situacija, $situacije, $options);
     }
@@ -426,10 +427,45 @@ class SituacijaIzlaznaController extends Controller
         ]);
 
         return [
-            'kurs_eur_rsd' => (float) ($validated['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0)),
+            'kurs_eur_rsd' => isset($validated['kurs_eur_rsd']) ? (float) $validated['kurs_eur_rsd'] : null,
             'avans_uplacen_rsd' => isset($validated['avans_uplacen_rsd']) ? (float) $validated['avans_uplacen_rsd'] : null,
             'avans_kurs' => isset($validated['avans_kurs']) ? (float) $validated['avans_kurs'] : null,
         ];
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>  $situacije
+     * @return array{kurs_eur_rsd: float, avans_uplacen_rsd: ?float, avans_kurs: ?float}
+     */
+    private function resolveObracunExportOptions(
+        Request $request,
+        UgovorInvestitor $ugovor,
+        $situacije,
+        ?SituacijaIzlazna $target = null,
+    ): array {
+        $options = $this->validatedObracunExportOptions($request);
+        $defaults = \App\Support\SituacijaObracunHelper::avansExcelExportDefaults(
+            $situacije->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans'),
+            $ugovor->valutaKod(),
+            $target && (string) $target->tip === 'privremena'
+                ? $target
+                : $situacije->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')->last(),
+        );
+
+        if (($options['kurs_eur_rsd'] ?? null) === null) {
+            $stored = $target && is_array($target->obracun_json)
+                ? (float) ($target->obracun_json['kurs_eur_rsd'] ?? 0)
+                : 0.0;
+            $options['kurs_eur_rsd'] = $stored > 0 ? $stored : (float) $defaults['kurs_eur_rsd'];
+        }
+        if (($options['avans_kurs'] ?? null) === null && $defaults['avans_kurs']) {
+            $options['avans_kurs'] = (float) $defaults['avans_kurs'];
+        }
+        if (($options['avans_uplacen_rsd'] ?? null) === null && $defaults['avans_uplacen_rsd'] !== null) {
+            $options['avans_uplacen_rsd'] = (float) $defaults['avans_uplacen_rsd'];
+        }
+
+        return $options;
     }
 
     public function store(
@@ -576,8 +612,8 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
-        $options = $this->validatedObracunExportOptions($request);
         $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+        $options = $this->resolveObracunExportOptions($request, $ugovor, $situacije, $situacija);
 
         $driveService->syncSituacijaToDrive($project, $ugovor, $situacija, $situacije, $options);
     }
@@ -590,7 +626,7 @@ class SituacijaIzlaznaController extends Controller
     private function mergeKursUObraun(array $obr, Request $request, UgovorInvestitor $ugovor, string $tip, array $data): array
     {
         $valuta = strtoupper((string) ($data['valuta'] ?? $ugovor->valutaKod()));
-        if ($tip !== 'avans' || ! in_array($valuta, ['EUR', 'USD'], true)) {
+        if (! in_array($valuta, ['EUR', 'USD'], true)) {
             return $obr;
         }
 
@@ -599,7 +635,31 @@ class SituacijaIzlaznaController extends Controller
             return $obr;
         }
 
-        return \App\Support\SituacijaObracunHelper::withKursKonverzija($obr, $kurs, $valuta);
+        if ($tip === 'avans') {
+            return \App\Support\SituacijaObracunHelper::withKursKonverzija($obr, $kurs, $valuta);
+        }
+
+        if (! in_array($tip, ['privremena', 'konacna'], true)) {
+            return $obr;
+        }
+
+        $obr['kurs_eur_rsd'] = $kurs;
+        $obr['za_naplatu_rsd'] = round((float) ($obr['za_naplatu'] ?? 0) * $kurs, 2);
+        $obr['depozit_rsd'] = round((float) ($obr['depozit_iznos'] ?? $obr['retencija'] ?? 0) * $kurs, 2);
+
+        $avans = SituacijaIzlazna::query()
+            ->where('project_id', $ugovor->project_id)
+            ->where('ugovor_investitor_id', $ugovor->id)
+            ->where('tip', 'avans')
+            ->first();
+        $avansObr = $avans && is_array($avans->obracun_json) ? $avans->obracun_json : [];
+        $avansKurs = (float) ($avansObr['kurs_eur_rsd'] ?? 0);
+        if ($avansKurs > 0) {
+            $obr['avans_kurs'] = $avansKurs;
+            $obr['odbitak_avans_rsd'] = round((float) ($obr['odbitak_avans_iznos'] ?? 0) * $avansKurs, 2);
+        }
+
+        return $obr;
     }
 
     /**

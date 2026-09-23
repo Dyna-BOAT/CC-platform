@@ -23,7 +23,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Iznosi su <strong>ukupno izvedeni</strong> (kumulativ do ove situacije). Od zbira se odbija prethodna; razlika je bruto ove situacije, pa avans i depozit daju za naplatu.
+                Iznosi su <strong>ukupno izvedeni u EUR</strong> (kumulativ do ove situacije). Od zbira se odbija zbir prethodnih perioda (F27); razlika je bruto ove situacije, pa avans i depozit daju za naplatu.
             </p>
 
             <div class="table-responsive">

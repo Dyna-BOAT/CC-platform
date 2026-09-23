@@ -36,7 +36,7 @@
                     <li><strong>J6 / J7</strong> — Avans % i Depozit % sa ugovora. Izmena menja F35, F43 i list situacije.</li>
                     <li><strong>F21</strong> = <code>SUM(F10:Fn)</code> — UKUPNO RADOVI.</li>
                     <li><strong>F23</strong> = F21 — UKUPNO IZVEDENI BEZ PDV (isti zbir). <strong>F25</strong> = F23 + PDV 0.</li>
-                    <li><strong>F27</strong> — kumulativ prethodne sačuvane privremene (N−1).</li>
+                    <li><strong>F27</strong> — zbir perioda prethodnih privremenih (I+II+…+N−1), ne samo poslednji period.</li>
                     <li><strong>F31</strong> = F23 − F27 — bruto <em>ove</em> privremene.</li>
                     <li><strong>F35</strong> = F31 × J6/100 — odbitak avansa.</li>
                     <li><strong>F39</strong> = F31 − F35 — posle avansa.</li>
@@ -55,9 +55,11 @@
 
                 <h6 class="fw-semibold">3. Praćenje avansa (kolone I–N)</h6>
                 <ul class="mb-2">
-                    <li><strong>Uplaćen avans</strong> — M12 RSD, N12 kurs, L12 EUR (= M12/N12). Polje <em>Uplaćen avans (RSD)</em> se puni sa avansne situacije.</li>
-                    <li>Redovi I, II, III… — opravđen avans po privremenoj (= F35 te situacije). RSD = EUR × <strong>N12</strong>.</li>
-                    <li>Tekuća privremena: <code>L = F35</code>. Ostatak avansa = uplaćeno − zbir opravdanog.</li>
+                    <li>Rekapitulacija za potpis (kolona <strong>F</strong>) je u <strong>EUR</strong>. RSD je samo F51 (Din.) posle kursa D49.</li>
+                    <li><strong>L = EUR</strong>, <strong>M = RSD</strong> (zaglavlje iznad uplaćenog avansa). <strong>N12</strong> = kurs avansa.</li>
+                    <li><strong>Uplaćen avans</strong> — L12 EUR sa avansne situacije, N12 kurs avansa, M12 = L12 × N12. Ne množi se kursom situacije (D49).</li>
+                    <li>Redovi I, II, III… — opravdan avans po privremenoj (= F35 te situacije). M = L × <strong>N12</strong>.</li>
+                    <li>Tekuća privremena: <code>L = F35</code>. Ostatak = uplaćeno − zbir opravdanog. Red ispod ostatka = opravdan avans (L12−L13).</li>
                 </ul>
 
                 <h6 class="fw-semibold">4. Sheet privremene situacije (redovi 1–7) — odozdo nagore</h6>

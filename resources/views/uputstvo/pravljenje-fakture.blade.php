@@ -215,7 +215,7 @@
                     </ol>
                     <p class="small text-muted mb-0">
                         Logika obračuna za ulazne fakture je ista kao za izlazne: bruto je pun iznos fakture,
-                        avans se ne odbija sa privremene, zadržavanje i opravđen avans prate se u koloni Avans.
+                        avans se ne odbija sa privremene, zadržavanje i opravdan avans prate se u koloni Avans.
                     </p>
                 </div>
             </div>

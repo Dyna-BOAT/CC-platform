@@ -5,7 +5,7 @@ namespace App\Support;
 class SituacijaObracunHelper
 {
     /**
-     * Opravđen avans na situaciji/fakturi (čita i staro polje odbitak_avans).
+     * Opravdan avans na situaciji/fakturi (čita i staro polje odbitak_avans).
      *
      * @param  array<string, mixed>  $obr
      */
@@ -26,7 +26,7 @@ class SituacijaObracunHelper
     }
 
     /**
-     * Opravđen avans u koloni Avans (čita i staro polje odbitak_avans).
+     * Opravdan avans u koloni Avans (čita i staro polje odbitak_avans).
      *
      * @param  array<string, mixed>  $obr
      */
@@ -51,7 +51,7 @@ class SituacijaObracunHelper
         return (float) ($obr['retencija_pocetna'] ?? $obr['retencija'] ?? 0);
     }
 
-    /** Opravđen avans u koloni Avans = ukupan avans × kumulativni % izvršenja. */
+    /** Opravdan avans u koloni Avans = ukupan avans × kumulativni % izvršenja. */
     public static function opravdanAvansPoIzvrsenju(float $avansIznos, float $kumulativniProcenat): float
     {
         $kum = min(100.0, max(0.0, $kumulativniProcenat));
@@ -68,7 +68,7 @@ class SituacijaObracunHelper
     }
 
     /**
-     * U koloni Avans upisuje opravđen avans i preostalo zadržavanje prema kumulativnom % izvršenja.
+     * U koloni Avans upisuje opravdan avans i preostalo zadržavanje prema kumulativnom % izvršenja.
      *
      * @param  list<array<string, mixed>>  $columns
      */
@@ -183,38 +183,37 @@ class SituacijaObracunHelper
     }
 
     /**
-     * Podrazumevane vrednosti za Excel export (iz sačuvane avansne situacije).
+     * Podrazumevane vrednosti za Excel export.
+     * D49 = kurs poslednje privremene; N12 / M12 = kurs i RSD avansne profakture.
      *
      * @return array{kurs_eur_rsd: float, avans_uplacen_rsd: ?float, avans_kurs: ?float}
      */
-    public static function avansExcelExportDefaults(?\App\Models\SituacijaIzlazna $avans, string $ugovorValuta): array
-    {
+    public static function avansExcelExportDefaults(
+        ?\App\Models\SituacijaIzlazna $avans,
+        string $ugovorValuta,
+        ?\App\Models\SituacijaIzlazna $poslednjaPrivremena = null,
+    ): array {
         $defaultKurs = (float) config('situacija-obracun.default_kurs_eur_rsd', 117.0);
 
-        if (! $avans) {
-            return [
-                'kurs_eur_rsd' => $defaultKurs,
-                'avans_uplacen_rsd' => null,
-                'avans_kurs' => null,
-            ];
-        }
+        $avansObr = $avans && is_array($avans->obracun_json) ? $avans->obracun_json : [];
+        $avansKursData = self::kursPodaciIzObracuna($avansObr);
+        $avansKurs = $avansKursData['kurs_eur_rsd'];
 
-        $obr = is_array($avans->obracun_json) ? $avans->obracun_json : [];
-        $kursData = self::kursPodaciIzObracuna($obr);
-        $kurs = $kursData['kurs_eur_rsd'] ?? $defaultKurs;
-        $uplaceno = $kursData['uplaceno_rsd'];
+        $sitObr = $poslednjaPrivremena && is_array($poslednjaPrivremena->obracun_json)
+            ? $poslednjaPrivremena->obracun_json
+            : [];
+        $sitKurs = self::kursPodaciIzObracuna($sitObr)['kurs_eur_rsd'] ?? $defaultKurs;
 
-        if ($uplaceno === null && in_array(strtoupper($ugovorValuta), ['EUR', 'USD'], true)) {
-            $bruto = (float) ($obr['bruto'] ?? $avans->vrednost ?? 0);
-            if ($bruto > 0) {
-                $uplaceno = round($bruto * $kurs, 2);
-            }
+        $uplaceno = $avansKursData['uplaceno_rsd'];
+        $brutoEur = (float) ($avansObr['bruto'] ?? $avans?->vrednost ?? 0);
+        if (in_array(strtoupper($ugovorValuta), ['EUR', 'USD'], true) && $brutoEur > 0 && $avansKurs) {
+            $uplaceno = round($brutoEur * $avansKurs, 2);
         }
 
         return [
-            'kurs_eur_rsd' => $kurs,
+            'kurs_eur_rsd' => $sitKurs,
             'avans_uplacen_rsd' => $uplaceno,
-            'avans_kurs' => $kursData['kurs_eur_rsd'],
+            'avans_kurs' => $avansKurs,
         ];
     }
 

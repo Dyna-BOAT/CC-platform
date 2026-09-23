@@ -209,6 +209,36 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
         $this->assertNull($emptyRekap);
     }
 
+    public function test_legacy_period_equals_kumulativ_still_accumulates_for_f27(): void
+    {
+        $i = SituacijaRekapitulacijaStavkeSync::splitFromStored(80145.64, 80145.64, 80145.64, 0);
+        $this->assertEqualsWithDelta(80145.64, $i['kumulativ'], 0.01);
+
+        $ii = SituacijaRekapitulacijaStavkeSync::splitFromStored(93856.72, 93856.72, 93856.72, $i['kumulativ']);
+        $this->assertEqualsWithDelta(174002.36, $ii['kumulativ'], 0.02);
+        $this->assertEqualsWithDelta(80145.64, $ii['prethodna'], 0.02);
+
+        $iii = SituacijaRekapitulacijaStavkeSync::splitFromStored(162462.62, 162462.62, 162462.62, $ii['kumulativ']);
+        $this->assertEqualsWithDelta(336464.98, $iii['kumulativ'], 0.02);
+        $this->assertEqualsWithDelta(174002.36, $iii['prethodna'], 0.02);
+    }
+
+    public function test_gosper_vii_previous_is_sum_of_period_brutos_not_last_period_only(): void
+    {
+        $periods = [80145.64, 93856.72, 27884.96, 89552.24, 194873.60, 135650.56];
+        $running = 0.0;
+        foreach ($periods as $period) {
+            $split = SituacijaRekapitulacijaStavkeSync::splitFromStored($period, $period, $period, $running);
+            $running = $split['kumulativ'];
+        }
+        $this->assertEqualsWithDelta(621963.72, $running, 0.05);
+
+        $vii = SituacijaRekapitulacijaStavkeSync::splitFromStored(760338.51, 760338.51, 138374.81, $running);
+        $this->assertEqualsWithDelta(621963.72, $vii['prethodna'], 0.05);
+        $this->assertEqualsWithDelta(138374.79, $vii['period'], 0.05);
+        $this->assertEqualsWithDelta(760338.51, $vii['kumulativ'], 0.05);
+    }
+
     public function test_privremena_period_is_rekap_sum_minus_previous_kumulativ(): void
     {
         $split = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(760338.51104614, 621963.69764614);
@@ -243,6 +273,39 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
             20000.0,
         );
         $this->assertSame(20000.0, $fromAvans);
+    }
+
+    public function test_avans_l12_is_eur_and_m12_uses_avans_kurs(): void
+    {
+        $avansEur = 568899.20;
+        $avansKurs = 117.1984;
+        $sitKurs = 117.3759;
+        $odbitci = [20036.41, 23464.18, 6971.24, 22388.06, 48718.40, 33912.64, 34593.70335];
+
+        $ss = new Spreadsheet;
+        $sheet = $ss->getActiveSheet();
+        $sheet->setCellValue('N12', $avansKurs);
+        $sheet->setCellValue('L12', $avansEur);
+        $sheet->setCellValue('M12', '=L12*N12');
+        $row = 15;
+        foreach ($odbitci as $eur) {
+            $sheet->setCellValue('L' . $row, $eur);
+            $sheet->setCellValue('M' . $row, '=L' . $row . '*$N$12');
+            $row++;
+        }
+        $sheet->setCellValue('L13', '=L12-SUM(L15:L21)');
+        $sheet->setCellValue('M13', '=M12-SUM(M15:M21)');
+
+        $this->assertEqualsWithDelta(66674076.01, (float) $sheet->getCell('M12')->getCalculatedValue(), 0.05);
+        $this->assertEqualsWithDelta(190084.63, array_sum($odbitci), 0.02);
+        $this->assertEqualsWithDelta(378814.57, (float) $sheet->getCell('L13')->getCalculatedValue(), 0.02);
+        $this->assertEqualsWithDelta(4054326.68, (float) $sheet->getCell('M21')->getCalculatedValue(), 0.08);
+        $this->assertNotEquals(
+            round($avansEur * $sitKurs, 2),
+            round((float) $sheet->getCell('M12')->getCalculatedValue(), 2)
+        );
+
+        $ss->disconnectWorksheets();
     }
 
     public function test_avans_rsd_uses_avans_kurs_not_situacija_kurs(): void

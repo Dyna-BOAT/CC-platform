@@ -303,7 +303,7 @@
                     <input type="text" inputmode="decimal" name="kurs_eur_rsd" id="izlaznaKursEurRsd" class="form-control"
                            placeholder="{{ \App\Support\SituacijaObracunHelper::formatIznos((float) config('situacija-obracun.default_kurs_eur_rsd', 117.0), 4) }}">
                     <div class="form-text text-muted">
-                        Obavezno za avansnu profakturu na EUR ugovoru — kurs na datum profakture (NBS).
+                        Avans: kurs na dan profakture (N12). Privremena: kurs ove situacije (D49); odbitak avansa u RSD i dalje ide po N12.
                         <span id="izlaznaKursRsdPreview" class="d-block mt-1"></span>
                     </div>
                 </div>
@@ -532,7 +532,7 @@
                         Vrednost {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }},
                         za naplatu {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['za_naplatu'] ?? $obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }}.
                         @if(($s->tip ?? '') === 'privremena')
-                            (opravđen avans i zadržavanje ostalo — u koloni Avans)
+                            (opravdan avans i zadržavanje ostalo — u koloni Avans)
                         @endif
                     @else
                         <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>
@@ -1461,7 +1461,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function syncKursBoxVisibility() {
         const tip = (izlaznaTipEl?.value || '').trim();
         const valuta = izlaznaValutaEl?.value || 'RSD';
-        const show = tip === 'avans' && isStranaValuta(valuta);
+        const show = ['avans', 'privremena', 'konacna'].includes(tip) && isStranaValuta(valuta);
         if (izlaznaKursBox) izlaznaKursBox.style.display = show ? '' : 'none';
         syncVrednostLabel(tip, izlaznaVrednostLabel, izlaznaVrednostHint);
         syncVrednostFieldVisibility(tip);
@@ -1471,7 +1471,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function syncEditKursBoxVisibility() {
         const tip = document.getElementById('edit_izlazna_tip')?.value || '';
         const valuta = document.getElementById('edit_izlazna_valuta')?.value || 'RSD';
-        const show = tip === 'avans' && isStranaValuta(valuta);
+        const show = ['avans', 'privremena', 'konacna'].includes(tip) && isStranaValuta(valuta);
         if (editIzlaznaKursBox) editIzlaznaKursBox.style.display = show ? '' : 'none';
         syncVrednostLabel(tip, document.getElementById('edit_izlazna_vrednost_label'), document.getElementById('edit_izlazna_vrednost_hint'));
         syncEditVrednostFieldVisibility();
@@ -1595,6 +1595,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Odbitak avansa', obr.odbitak_avans_iznos],
                 ['Depozit', obr.depozit_iznos ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],
+                ['Za naplatu (RSD)', obr.za_naplatu_rsd],
             ];
 
         lastObracunPreview = obr;

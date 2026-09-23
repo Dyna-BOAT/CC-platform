@@ -183,7 +183,7 @@
                             @if($saldo && ($saldo['avans_procenat'] ?? 0) > 0)
                                 {{ SituacijaObracunHelper::formatProcenat((float) $saldo['avans_procenat']) }}%
                                 ({{ $fmtValuta($saldo['avans_iznos'] ?? 0) }}).
-                                Opravđeno: {{ $fmtValuta($saldo['zatvoren_avans'] ?? 0) }} ·
+                                Opravdano: {{ $fmtValuta($saldo['zatvoren_avans'] ?? 0) }} ·
                                 preostalo: {{ $fmtValuta($saldo['preostali_avans'] ?? 0) }}.
                             @else
                                 nije na ugovoru — unesite procenat pri avansnoj situaciji.

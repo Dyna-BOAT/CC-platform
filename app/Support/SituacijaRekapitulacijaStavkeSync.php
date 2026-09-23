@@ -122,19 +122,50 @@ class SituacijaRekapitulacijaStavkeSync
         $out = [];
         foreach ($privs as $s) {
             $obr = is_array($s->obracun_json) ? $s->obracun_json : [];
-            $storedKum = (float) ($obr['kumulativ'] ?? 0);
-            $recap = self::recapSum($s);
-            $snapshot = $recap > 0 ? $recap : $storedKum;
-            $split = self::periodAndKumulativ(
-                $snapshot,
-                $kumulativ,
+            $split = self::splitFromStored(
+                (float) ($obr['kumulativ'] ?? 0),
+                self::recapSum($s),
                 self::storedPeriod($s),
+                $kumulativ,
             );
             $kumulativ = $split['kumulativ'];
             $out[(int) $s->id] = $split;
         }
 
         return $out;
+    }
+
+    /**
+     * Novi unos: rekapitulacija / kumulativ je ukupno izvedeni (F23).
+     * Stari unos: rekapitulacija ≈ bruto periode — sabiramo periode za F27.
+     *
+     * @return array{period: float, kumulativ: float, prethodna: float}
+     */
+    public static function splitFromStored(
+        float $storedKumulativ,
+        float $recapSum,
+        float $storedPeriod,
+        float $prethodnaKumulativ,
+    ): array {
+        // F23 snapshot samo kad je kumulativ jasno veći od period-bruto.
+        // Stari unos često ima kumulativ = recap = bruto periode — to se SABIRA za F27.
+        if ($storedKumulativ > 0.0001 && $storedPeriod > 0 && $storedKumulativ > $storedPeriod + 0.05) {
+            return self::periodAndKumulativ($storedKumulativ, $prethodnaKumulativ);
+        }
+
+        if ($recapSum > 0 && $storedPeriod > 0 && $recapSum > $storedPeriod + 0.05) {
+            return self::periodAndKumulativ($recapSum, $prethodnaKumulativ);
+        }
+
+        $period = $storedPeriod > 0
+            ? $storedPeriod
+            : ($recapSum > 0 ? $recapSum : $storedKumulativ);
+
+        return [
+            'period' => round($period, 4),
+            'kumulativ' => round($prethodnaKumulativ + $period, 4),
+            'prethodna' => round($prethodnaKumulativ, 4),
+        ];
     }
 
     /**

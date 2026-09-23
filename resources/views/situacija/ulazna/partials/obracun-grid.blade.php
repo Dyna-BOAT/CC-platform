@@ -48,7 +48,7 @@
                 <strong>{{ ($saldo['zavrsetak_radova'] ?? false) ? ('Da' . (!empty($saldo['zavrsetak_datum']) ? ' (' . $saldo['zavrsetak_datum'] . ')' : '')) : 'Ne' }}</strong>
             </div>
             <div class="col-md-3">
-                <span class="text-muted">Opravđen avans:</span>
+                <span class="text-muted">Opravdan avans:</span>
                 <strong>{{ $fmt($saldo['zatvoren_avans'] ?? 0) }}</strong>
             </div>
             <div class="col-md-3">
@@ -79,7 +79,7 @@
                 <tbody>
                     @foreach([
                         ['label' => 'Bruto (vrednost situacije)', 'key' => 'bruto'],
-                        ['label' => 'Opravđen avans (po % izvršenja)', 'key' => 'opravdan_avans', 'tips' => ['avans']],
+                        ['label' => 'Opravdan avans (po % izvršenja)', 'key' => 'opravdan_avans', 'tips' => ['avans']],
                         ['label' => 'Zadržavanje ostalo na avansu', 'key' => 'retencija', 'tips' => ['avans']],
                         ['label' => 'Oslobođeno zadržavanje', 'key' => 'oslobodjena_retencija', 'tips' => ['konacna']],
                         ['label' => 'Za isplatu', 'key' => 'za_isplatu', 'bold' => true],

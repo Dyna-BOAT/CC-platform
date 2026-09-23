@@ -26,7 +26,6 @@ class StructuraSituacijaObracunService
      */
     public function build(Project $project, UgovorInvestitor $ugovor, Collection $situacije, array $options = []): array
     {
-        $kurs = max(0.0001, (float) ($options['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0)));
         $avansProc = max(0.0, min(100.0, (float) ($ugovor->avans ?? 0)));
         $depozitProc = $this->izlaznaObracun->depozitProcenat($ugovor);
         $imaDepozit = $this->izlaznaObracun->imaZadrzavanjeDepozita($ugovor);
@@ -42,21 +41,44 @@ class StructuraSituacijaObracunService
             ? $avansSituacija->obracun_json
             : [];
 
-        $avansUplacenRsd = $options['avans_uplacen_rsd'] ?? null;
-        if ($avansUplacenRsd === null && isset($avansObr['uplaceno_rsd'])) {
-            $avansUplacenRsd = (float) $avansObr['uplaceno_rsd'];
+        $kursFromOptions = (float) ($options['kurs_eur_rsd'] ?? 0);
+        $lastPrivModel = $privremene->last();
+        $kurs = $kursFromOptions > 0
+            ? $kursFromOptions
+            : ($lastPrivModel ? $this->situacijaKurs($lastPrivModel, 0) : 0);
+        if ($kurs <= 0) {
+            $kurs = max(0.0001, (float) config('situacija-obracun.default_kurs_eur_rsd', 117.0));
         }
-        if ($avansUplacenRsd === null && $avansSituacija) {
-            $avansUplacenRsd = (float) ($avansSituacija->vrednost ?? 0);
-            if (in_array($valuta, ['EUR', 'USD'], true)) {
-                $avansKursStored = (float) ($avansObr['kurs_eur_rsd'] ?? 0);
-                $avansUplacenRsd *= $avansKursStored > 0 ? $avansKursStored : $kurs;
+
+        $avansKurs = (float) ($options['avans_kurs'] ?? 0);
+        if ($avansKurs <= 0) {
+            $avansKurs = (float) ($avansObr['kurs_eur_rsd'] ?? 0);
+        }
+        if ($avansKurs <= 0) {
+            $avansKurs = $kurs;
+        }
+
+        $avansEur = 0.0;
+        if ($avansSituacija && in_array($valuta, ['EUR', 'USD'], true)) {
+            $avansEur = (float) ($avansObr['bruto'] ?? $avansSituacija->vrednost ?? 0);
+        }
+
+        $avansUplacenRsd = $options['avans_uplacen_rsd'] ?? null;
+        if ($avansEur > 0) {
+            $avansUplacenEur = round($avansEur, 4);
+            $avansUplacenRsd = round($avansEur * $avansKurs, 2);
+        } else {
+            if ($avansUplacenRsd === null && isset($avansObr['uplaceno_rsd'])) {
+                $avansUplacenRsd = (float) $avansObr['uplaceno_rsd'];
             }
+            if ($avansUplacenRsd === null && $avansSituacija) {
+                $avansUplacenRsd = (float) ($avansSituacija->vrednost ?? 0);
+            }
+            $avansUplacenEur = $avansKurs > 0
+                ? round((float) ($avansUplacenRsd ?? 0) / $avansKurs, 4)
+                : 0.0;
         }
         $avansUplacenRsd = round((float) ($avansUplacenRsd ?? 0), 2);
-
-        $avansKurs = max(0.0001, (float) ($options['avans_kurs'] ?? $avansObr['kurs_eur_rsd'] ?? $kurs));
-        $avansUplacenEur = round($avansUplacenRsd / $avansKurs, 4);
 
         $privremeneRows = [];
         $kumulativEur = 0.0;
@@ -328,6 +350,10 @@ class StructuraSituacijaObracunService
                 $data['poslednja_privremena'] = $privRow;
                 $n = (int) ($privRow['redni_broj'] ?? 1);
                 $data['broj_privremenih'] = $n;
+                $data['privremene'] = array_values(array_filter(
+                    $data['privremene'] ?? [],
+                    fn (array $row) => (int) ($row['redni_broj'] ?? 0) <= $n
+                ));
                 $sorted = $this->sortSituacije($situacije)
                     ->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')
                     ->values()

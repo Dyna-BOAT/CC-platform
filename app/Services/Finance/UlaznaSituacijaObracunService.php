@@ -400,7 +400,7 @@ class UlaznaSituacijaObracunService
             'avans' => $this->opisAvans($obr, $ugovoreno, $avansProc, $retencijaProc, $imaZadrzavanje, $f),
             'privremena' => $this->opisPrivremena($obr, $ugovoreno, $prethodniKumProc, $avansIznos, $retencijaProc, $imaZadrzavanje, $f),
             'konacna' => sprintf(
-                'Konačna faktura posle završetka radova. Vrednost situacije (bruto) = ugovoreno %s − već fakturisano po privremenim = %s. Oslobođeno zadržavanje (sa avansnog računa) = %s. Za isplatu = bruto + oslobođeno zadržavanje = %s. Stanje avansa (opravđen avans / zadržavanje ostalo) vidi u koloni Avans.',
+                'Konačna faktura posle završetka radova. Vrednost situacije (bruto) = ugovoreno %s − već fakturisano po privremenim = %s. Oslobođeno zadržavanje (sa avansnog računa) = %s. Za isplatu = bruto + oslobođeno zadržavanje = %s. Stanje avansa (opravdan avans / zadržavanje ostalo) vidi u koloni Avans.',
                 $f($ugovoreno),
                 $f((float) ($obr['bruto'] ?? 0)),
                 $f((float) ($obr['oslobodjena_retencija'] ?? 0)),
@@ -438,7 +438,7 @@ class UlaznaSituacijaObracunService
         } else {
             $parts[] = 'Zadržavanje se ne primenjuje na avans (nije označena garancija na ugovoru).';
         }
-        $parts[] = 'U koloni Avans se prati opravđen avans (po kumulativnom % izvršenja) i zadržavanje ostalo na avansu.';
+        $parts[] = 'U koloni Avans se prati opravdan avans (po kumulativnom % izvršenja) i zadržavanje ostalo na avansu.';
         $parts[] = sprintf('Za isplatu pri isplati avansa = bruto − zadržavanje = %s.', $f($zaIsplatu));
 
         return implode(' ', $parts);
@@ -466,7 +466,7 @@ class UlaznaSituacijaObracunService
             if ($tekuciKum !== null && $tekuciKum > 0) {
                 $parts[] = sprintf('Informativni kumulativni %% izvedenih radova: %s%%.', $f($tekuciKum));
             }
-            $parts[] = 'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans.';
+            $parts[] = 'Opravdan avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans.';
             $parts[] = sprintf('Za isplatu = vrednost fakture (bruto) = %s — avans se ne odbija.', $f($zaIsplatu));
 
             return implode(' ', $parts);
@@ -480,7 +480,7 @@ class UlaznaSituacijaObracunService
         ];
 
         $parts[] = sprintf(
-            'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
+            'Opravdan avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
             $f($tekuciKum ?? 0),
         );
         $parts[] = sprintf('Za isplatu = vrednost fakture (bruto) = %s — avans se ne odbija.', $f($zaIsplatu));
