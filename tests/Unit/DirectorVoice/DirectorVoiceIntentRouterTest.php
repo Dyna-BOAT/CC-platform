@@ -59,6 +59,28 @@ class DirectorVoiceIntentRouterTest extends TestCase
         $this->assertSame('reset_filters', $route['type']);
     }
 
+    public function test_reads_latest_arrived_material_offer(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('pročitaj mi poslednju pristiglu ponudu za materijal');
+
+        $this->assertSame('read_offer', $route['type']);
+        $this->assertSame(1, $route['index']);
+        $this->assertSame('materijal', $route['filters']['tip']);
+        $this->assertSame('pristigle', $route['filters']['status']);
+        $this->assertSame('desc', $route['filters']['sort']);
+        $this->assertTrue($route['refresh']);
+    }
+
+    public function test_opens_all_offers_as_systematic_read(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('otvori sve ponude');
+
+        $this->assertSame('review_offers', $route['type']);
+        $this->assertSame('neobradjene', $route['filters']['status']);
+    }
+
     public function test_reads_first_offer(): void
     {
         $router = new DirectorVoiceIntentRouter();

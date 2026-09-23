@@ -47,9 +47,10 @@ class MaterijalPonudeListService
 
         $dir = (($filters['sort'] ?? 'asc') === 'desc') ? 'DESC' : 'ASC';
         if (Schema::hasColumn('lista_ponudas', 'datum_ponude')) {
-            $query->orderByRaw('COALESCE(datum_ponude, DATE(created_at)) '.$dir)->orderBy('id');
+            $query->orderByRaw('COALESCE(datum_ponude, DATE(created_at)) '.$dir)
+                ->orderBy('id', strtolower($dir));
         } else {
-            $query->orderBy('created_at', strtolower($dir))->orderBy('id');
+            $query->orderBy('created_at', strtolower($dir))->orderBy('id', strtolower($dir));
         }
 
         $rows = $query->limit(self::MAX_RESULTS)->get();
@@ -98,6 +99,26 @@ class MaterijalPonudeListService
                 if (Schema::hasColumn('lista_ponudas', 'datum_ponude')) {
                     $q->orWhereNotNull('datum_ponude');
                 }
+            });
+        } elseif ($status === 'neobradjene') {
+            $query->whereHas('documents');
+            if (Schema::hasColumn('lista_ponudas', 'finalna')) {
+                $query->where(function (Builder $q) {
+                    $q->whereNull('finalna')
+                        ->orWhereNotIn('finalna', ['yes', 'da', '1', 1]);
+                });
+            }
+            $query->where(function (Builder $q) {
+                $q->whereNull('ponuda_odbijena')
+                    ->orWhereNotIn('ponuda_odbijena', ['da', 'yes', '1']);
+            });
+            if (Schema::hasColumn('lista_ponudas', 'odustali')) {
+                $query->where(function (Builder $q) {
+                    $q->whereNull('odustali')->orWhere('odustali', false);
+                });
+            }
+            $query->whereDoesntHave('documents', function (Builder $q) {
+                $q->where('approved', true);
             });
         } elseif ($status === 'obradjene' || ($filters['processed_only'] ?? false)) {
             $query->whereHas('documents');

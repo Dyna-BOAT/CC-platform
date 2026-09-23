@@ -37,6 +37,8 @@
 
     <div class="alert alert-light border small">
         <strong>Primeri:</strong>
+        „Pročitaj mi poslednju pristiglu ponudu za materijal. Pošalji.”
+        „Otvori sve ponude. Pošalji.”
         „Pročitaj mi ponude za projekat Gosper. Pošalji.”
         „Odobri. Pošalji.”
         „Odbij komentar previsoka cena. Pošalji.”

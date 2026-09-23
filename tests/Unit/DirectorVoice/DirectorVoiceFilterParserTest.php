@@ -31,6 +31,10 @@ class DirectorVoiceFilterParserTest extends TestCase
         $processed = $parser->parse('daj mi obrađene ponude za materijale');
         $this->assertSame('obradjene', $processed['status']);
         $this->assertTrue($processed['processed_only'] ?? false);
+
+        $unprocessed = $parser->parse('otvori sve neobrađene ponude');
+        $this->assertSame('neobradjene', $unprocessed['status']);
+        $this->assertFalse($unprocessed['processed_only'] ?? false);
     }
 
     public function test_parses_work_and_material_type(): void

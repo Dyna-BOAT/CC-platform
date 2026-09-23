@@ -39,7 +39,7 @@ class DirectorVoiceFilterParser
 
         if ($filters['status'] === 'obradjene') {
             $filters['processed_only'] = true;
-        } elseif ($filters['status'] === 'pristigle') {
+        } elseif ($filters['status'] === 'pristigle' || $filters['status'] === 'neobradjene') {
             $filters['processed_only'] = false;
         } elseif (preg_match('/\b(sve|bez filtera)\b/u', $normalized) && $filters['status'] === null) {
             $filters['processed_only'] = false;
@@ -62,8 +62,8 @@ class DirectorVoiceFilterParser
     public function isSearch(string $q): bool
     {
         $mentionsOffers = (bool) preg_match('/\b(ponud|upit|pretrag)\w*/u', $q);
-        $mentionsAction = (bool) preg_match('/\b(daj|izlistaj|lista|sve|pokaži|pokazi|prikaži|prikazi|nabroj|kaži|kazi|nađi|nadji|pronađi|pronadji|pretraži|pretrazi|filtriraj|filter|samo)\b/u', $q)
-            || (bool) preg_match('/\b(pristigl|stigla|stigle|dospel|obrađen|odobren|odbijen|materijal|partner|projekat|projektu)\w*/u', $q);
+        $mentionsAction = (bool) preg_match('/\b(daj|izlistaj|lista|sve|otvori|otvoriti|pokaži|pokazi|prikaži|prikazi|nabroj|kaži|kazi|nađi|nadji|pronađi|pronadji|pretraži|pretrazi|filtriraj|filter|samo)\b/u', $q)
+            || (bool) preg_match('/\b(pristigl|stigla|stigle|dospel|neobrađen|neobradjen|obrađen|odobren|odbijen|materijal|partner|projekat|projektu)\w*/u', $q);
 
         return $mentionsOffers && $mentionsAction;
     }
@@ -112,7 +112,9 @@ class DirectorVoiceFilterParser
         } elseif (($filters['tip'] ?? null) === 'rad') {
             $parts[] = 'rad';
         }
-        if (($filters['status'] ?? null) === 'pristigle') {
+        if (($filters['status'] ?? null) === 'neobradjene') {
+            $parts[] = 'neobrađene';
+        } elseif (($filters['status'] ?? null) === 'pristigle') {
             $parts[] = 'pristigle';
         } elseif (($filters['status'] ?? null) === 'obradjene') {
             $parts[] = 'obrađene';
@@ -171,6 +173,9 @@ class DirectorVoiceFilterParser
         if (preg_match('/\b(odobren|prihvaćen|prihvacen|finaln)\w*/u', $q)) {
             return 'odobrene';
         }
+        if (preg_match('/\b(neobrađen|neobradjen|nije\s+obrađen|nije\s+obradjen|bez\s+obrade)\w*/u', $q)) {
+            return 'neobradjene';
+        }
         if (preg_match('/\b(pristigl|stigla|stigle|dospel)\w*/u', $q)) {
             return 'pristigle';
         }
@@ -186,7 +191,7 @@ class DirectorVoiceFilterParser
         if (preg_match('/\b(najstarij|od starog|rastuć|rastuc)\w*/u', $q)) {
             return 'asc';
         }
-        if (preg_match('/\b(najnovij|od novog|opadajuć|opadajuc)\w*/u', $q)) {
+        if (preg_match('/\b(najnovij|poslednj|posljednj|zadnj|od novog|opadajuć|opadajuc)\w*/u', $q)) {
             return 'desc';
         }
 
@@ -289,7 +294,7 @@ class DirectorVoiceFilterParser
         $name = trim($raw);
         $name = preg_split('/\s+(?:od|do|za|na|ka|i\s+pročitaj|pa)\s+/u', $name)[0] ?? $name;
         $name = trim($name, " \t\"'.,");
-        $name = preg_replace('/\b(najstarij\w*|najnovij\w*|datuma?|ponud\w*|materijal\w*|radov\w*|obrađen\w*|odobren\w*|pristigl\w*|stigla|stigle|dospel\w*)\b/u', '', $name) ?? $name;
+        $name = preg_replace('/\b(najstarij\w*|najnovij\w*|poslednj\w*|posljednj\w*|zadnj\w*|datuma?|ponud\w*|materijal\w*|radov\w*|obrađen\w*|odobren\w*|pristigl\w*|stigla|stigle|dospel\w*|otvor\w*)\b/u', '', $name) ?? $name;
         $name = trim(preg_replace('/\s+/u', ' ', $name) ?? $name);
 
         return mb_strlen($name) >= 2 ? $name : null;

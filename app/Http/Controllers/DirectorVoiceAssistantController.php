@@ -129,7 +129,7 @@ class DirectorVoiceAssistantController extends Controller
                 'type' => 'search_offers',
                 'filters' => [
                     'tip' => 'materijal',
-                    'status' => 'pristigle',
+                    'status' => 'neobradjene',
                     'sort' => 'asc',
                 ],
                 'refine' => false,
@@ -145,7 +145,15 @@ class DirectorVoiceAssistantController extends Controller
         }
 
         if ($intent['type'] === 'read_offer') {
-            return response()->json($this->readOffer($list, $parser, $reader, $request, (int) ($intent['index'] ?: $this->currentIndex($request))));
+            return response()->json($this->readOffer(
+                $list,
+                $parser,
+                $reader,
+                $request,
+                (int) ($intent['index'] ?: $this->currentIndex($request)),
+                $intent['filters'] ?? [],
+                ! empty($intent['refresh'])
+            ));
         }
 
         if ($intent['type'] === 'next_offer') {
@@ -244,7 +252,7 @@ class DirectorVoiceAssistantController extends Controller
     ): array {
         $filters = $intent['filters'] ?? [];
         if (($filters['status'] ?? null) === null || $filters['status'] === '') {
-            $filters['status'] = 'pristigle';
+            $filters['status'] = 'neobradjene';
         }
         if (($filters['sort'] ?? null) === null || $filters['sort'] === '') {
             $filters['sort'] = 'asc';
@@ -297,23 +305,41 @@ class DirectorVoiceAssistantController extends Controller
         PonudaPdfReader $reader,
         Request $request,
         int $index,
+        array $filters = [],
+        bool $refreshList = false,
     ): array {
-        $session = $request->session()->get(MaterijalPonudeListService::SESSION_KEY);
-        if (! is_array($session) || empty($session['ids'])) {
+        if ($refreshList || ! is_array($request->session()->get(MaterijalPonudeListService::SESSION_KEY)) || empty($request->session()->get(MaterijalPonudeListService::SESSION_KEY.'.ids'))) {
+            if (($filters['status'] ?? null) === null || $filters['status'] === '') {
+                $filters['status'] = 'pristigle';
+            }
+            if (($filters['sort'] ?? null) === null || $filters['sort'] === '') {
+                $filters['sort'] = 'asc';
+            }
             $listed = $this->searchOffers($list, $parser, $request, [
                 'type' => 'search_offers',
-                'filters' => [
+                'filters' => $filters !== [] ? $filters : [
                     'tip' => 'materijal',
                     'status' => 'pristigle',
                     'sort' => 'asc',
                 ],
                 'refine' => false,
-            ], true);
+            ], false);
             $session = $request->session()->get(MaterijalPonudeListService::SESSION_KEY);
             if (empty($session['ids'])) {
-                return $listed;
+                $msg = 'Nisam našla pristiglu ponudu za taj upit. Recite otvori sve ponude, ili drugi filter.';
+
+                return [
+                    'ok' => true,
+                    'intent' => 'read_offer',
+                    'answer' => $msg,
+                    'speak' => $msg,
+                    'items' => [],
+                    'filter_label' => $listed['filter_label'] ?? null,
+                ];
             }
         }
+
+        $session = $request->session()->get(MaterijalPonudeListService::SESSION_KEY);
 
         $ids = array_values($session['ids'] ?? []);
         $offset = max(1, $index) - 1;
@@ -353,12 +379,17 @@ class DirectorVoiceAssistantController extends Controller
 
         $read = $reader->read($ponuda);
         $guide = ' '.$this->afterReadPrompt($session['items'][$offset] ?? [], $offset + 1, count($ids));
+        $intro = '';
+        if (($session['filters']['sort'] ?? '') === 'desc' && $offset === 0) {
+            $who = $session['items'][$offset]['partner'] ?? 'ponuđač';
+            $intro = 'Našla sam poslednju pristiglu ponudu: '.$who.'. Čitam PDF. ';
+        }
 
         return [
             'ok' => $read['ok'],
             'intent' => 'read_offer',
-            'answer' => $read['answer']."\n\n".$guide,
-            'speak' => $read['speak'].$guide,
+            'answer' => trim($intro)."\n\n".$read['answer']."\n\n".$guide,
+            'speak' => trim($intro).' '.$read['speak'].$guide,
             'filename' => $read['filename'],
             'source' => $read['source'] ?? null,
             'items' => $session['items'] ?? [],
@@ -606,8 +637,9 @@ class DirectorVoiceAssistantController extends Controller
     private function helpText(): string
     {
         return "Asistent vodi kroz odobrenje ponude. Recite naredbu, pa na kraju pošalji.\n"
+            ."• pročitaj mi poslednju pristiglu ponudu za materijal\n"
+            ."• otvori sve ponude (samo neobrađene)\n"
             ."• pročitaj mi ponude za projekat, pa ime projekta\n"
-            ."• daj mi pristigle ponude za materijale od najstarijeg datuma\n"
             ."• odobri / odbij komentar previsoka cena / odustani\n"
             ."• preskoči / sledeća / prethodna\n"
             ."• poništi filtere";

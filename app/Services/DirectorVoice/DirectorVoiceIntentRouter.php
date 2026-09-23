@@ -14,6 +14,7 @@ class DirectorVoiceIntentRouter
      *   index: int|null,
      *   filters: array<string, mixed>,
      *   refine: bool,
+     *   refresh?: bool,
      *   decision: string|null,
      *   comment: string|null
      * }
@@ -32,11 +33,35 @@ class DirectorVoiceIntentRouter
 
         if ($this->isReadRequest($q)) {
             $index = $this->resolveIndex($q);
+            if ($this->isLatest($q)) {
+                $parsed['sort'] = 'desc';
+                if (($parsed['status'] ?? null) === null || $parsed['status'] === '') {
+                    $parsed['status'] = 'pristigle';
+                }
+
+                return array_merge($base, [
+                    'type' => 'read_offer',
+                    'index' => 1,
+                    'filters' => $parsed,
+                    'refresh' => true,
+                ]);
+            }
             if ($this->isSystematicRead($q, $index, $parsed)) {
-                return array_merge($base, ['type' => 'review_offers']);
+                if (($parsed['status'] ?? null) === null || $parsed['status'] === '') {
+                    $parsed['status'] = 'neobradjene';
+                }
+
+                return array_merge($base, [
+                    'type' => 'review_offers',
+                    'filters' => $parsed,
+                ]);
             }
 
-            return array_merge($base, ['type' => 'read_offer', 'index' => $index ?: 1]);
+            return array_merge($base, [
+                'type' => 'read_offer',
+                'index' => $index ?: 1,
+                'refresh' => $this->filters->hasAnyFilter($parsed),
+            ]);
         }
 
         if ($this->isGuideRequest($q)) {
@@ -97,6 +122,9 @@ class DirectorVoiceIntentRouter
             'procitaj' => 'pročitaj',
             'procita' => 'pročita',
             'procitajte' => 'pročitajte',
+            'poslednju' => 'poslednju',
+            'zadnju' => 'zadnju',
+            'otvori' => 'otvori',
             'pretrazi' => 'pretraži',
             'nadji' => 'nađi',
             'pronadji' => 'pronađi',
@@ -109,7 +137,12 @@ class DirectorVoiceIntentRouter
 
     private function isReadRequest(string $q): bool
     {
-        return (bool) preg_match('/\b(pročitaj|pročita|čitaj|iscitaj|iščitaj|iscitajte)\b/u', $q);
+        return (bool) preg_match('/\b(pročitaj|pročita|čitaj|iscitaj|iščitaj|iscitajte|otvori|otvoriti|otvorite)\b/u', $q);
+    }
+
+    private function isLatest(string $q): bool
+    {
+        return (bool) preg_match('/\b(poslednj|posljednj|zadnj|najnovij)\w*/u', $q);
     }
 
     /**
@@ -117,16 +150,17 @@ class DirectorVoiceIntentRouter
      */
     private function isSystematicRead(string $q, ?int $index, array $filters): bool
     {
-        if ($index !== null) {
+        if ($index !== null || $this->isLatest($q)) {
             return false;
         }
 
         $plural = (bool) preg_match('/\bponude\b/u', $q);
+        $all = (bool) preg_match('/\bsve\b/u', $q) && (bool) preg_match('/\bponud/u', $q);
         $hasScope = ($filters['projekat'] ?? '') !== ''
             || ($filters['partner'] ?? '') !== ''
             || ($filters['kategorija'] ?? '') !== '';
 
-        return $plural || $hasScope;
+        return $plural || $all || $hasScope;
     }
 
     private function isGuideRequest(string $q): bool
