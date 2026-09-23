@@ -304,6 +304,17 @@ class SituacijaObracunHelper
             return $rows;
         }
 
+        if ($tip === 'privremena' && ! empty($obr['dinar_stavke']) && is_array($obr['dinar_stavke'])) {
+            return array_map(function (array $row) {
+                return [
+                    'opis' => (string) ($row['opis'] ?? ''),
+                    'bezpdv' => (float) ($row['bezpdv'] ?? 0),
+                    'pdv' => 0,
+                    'ukupno_za_placanje' => ! empty($row['ukupno_za_placanje']),
+                ];
+            }, $obr['dinar_stavke']);
+        }
+
         if (abs($bruto) > 0.0001) {
             $rows[] = [
                 'opis' => 'Vrednost situacije (bruto)',
@@ -323,14 +334,9 @@ class SituacijaObracunHelper
                 ];
             }
             $depozit = (float) ($obr['depozit_iznos'] ?? $retencija);
-            if (abs($depozit) > 0.0001) {
-                $depozitProc = $obr['depozit_procenat'] ?? null;
-                $label = 'Zadržava se depozit';
-                if ($depozitProc !== null && $depozitProc !== '') {
-                    $label .= ' (' . self::formatProcenat((float) $depozitProc) . '%)';
-                }
-                $rows[] = ['opis' => $label, 'bezpdv' => -$depozit, 'pdv' => 0];
-            }
+            $depozitProc = $obr['depozit_procenat'] ?? null;
+            $label = 'Zadržava se ' . self::formatProcenat((float) ($depozitProc ?? 0)) . '% na ime garancije za dobro izvršenje posla';
+            $rows[] = ['opis' => $label, 'bezpdv' => -$depozit, 'pdv' => 0];
         }
 
         if (abs($oslobodjena) > 0.0001) {

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
 use App\Support\RomanNumeral;
+use App\Support\SituacijaDinarPrikaz;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -221,7 +222,7 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('B' . ($r39 + 2), 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI SA PDV-om:');
         $sheet->setCellValue('F' . ($r39 + 2), '=F' . $r39);
 
-        $sheet->setCellValue('B' . $r43, 'ZADRŽAVA SE DEPOZIT ' . $retProc . '% ( GARANCIJA ZA DOBRO IZVRŠENJE POSLA) :');
+        $sheet->setCellValue('B' . $r43, 'ZADRŽAVA SE ' . $retProc . '% NA IME GARANCIJE ZA DOBRO IZVRŠENJE POSLA:');
         $sheet->setCellValue('F' . $r43, '=F' . $r31 . '*$J$7/100');
         $sheet->setCellValue('B' . $r45, 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
         $sheet->setCellValue('F' . $r45, '=F' . $r39 . '-F' . $r43);
@@ -369,9 +370,6 @@ class SituacijaObracunExcelExporter
      */
     private function fillPrivremenaSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $priv, array $data): void
     {
-        $n = (int) $priv['redni_broj'];
-        $prethN = $n - 1;
-
         $lastId = (int) ($this->rekapRowByPrivremena['_last_situacija_id'] ?? $data['poslednja_privremena']['situacija_id'] ?? 0);
         $linkToRekap = $lastId > 0
             && (int) ($priv['situacija_id'] ?? 0) === $lastId
@@ -389,34 +387,30 @@ class SituacijaObracunExcelExporter
         $rekap = 'rekapitulacija';
         $kursRef = $rekap . '!D' . $r['_kurs'];
         $avansKursRef = $rekap . '!N' . ($r['_avans_header'] ?? 12);
+        $labels = SituacijaDinarPrikaz::rows($priv, $data);
 
         // Structura: list ide odozdo (D19 = D20+D21, D21 = D22+D23, D23 = D24+D25).
         // D22 avans × kurs avansa N12; D20 sačuvani RSD prethodne, ne F27 × tekući kurs.
         $sheet->setCellValue('A19', '1');
-        $sheet->setCellValue('B19', 'Ukupna vrednost izvedenih radova');
+        $sheet->setCellValue('B19', $labels[0]['opis']);
         $sheet->setCellValue('D19', '=SUM(D20:E21)');
         $sheet->setCellValue('F19', 0);
         $sheet->setCellValue('G19', '=D19+F19');
 
         $sheet->setCellValue('A20', '2');
-        $sheet->setCellValue(
-            'B20',
-            $prethN > 0
-                ? 'Odbija se vrednost izvedenih radova po ' . RomanNumeral::fromInt($prethN) . ' privremenoj situaciji'
-                : 'Odbija se vrednost izvedenih radova po prethodnoj privremenoj situaciji (nema)'
-        );
+        $sheet->setCellValue('B20', $labels[1]['opis']);
         $sheet->setCellValue('D20', (float) ($priv['prethodna_rsd'] ?? 0));
         $sheet->setCellValue('F20', 0);
         $sheet->setCellValue('G20', '=D20+F20');
 
         $sheet->setCellValue('A21', '3');
-        $sheet->setCellValue('B21', 'Ukupno po ' . RomanNumeral::fromInt($n) . ' privremenoj situaciji');
+        $sheet->setCellValue('B21', $labels[2]['opis']);
         $sheet->setCellValue('D21', '=SUM(D22:E23)');
         $sheet->setCellValue('F21', 0);
         $sheet->setCellValue('G21', '=D21+F21');
 
         $sheet->setCellValue('A22', '4');
-        $sheet->setCellValue('B22', 'Odbija se uplaćen avans (' . (float) ($data['avans_procenat'] ?? 0) . '%)');
+        $sheet->setCellValue('B22', $labels[3]['opis']);
         $sheet->setCellValue(
             'D22',
             $linkToRekap
@@ -427,13 +421,13 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('G22', '=D22+F22');
 
         $sheet->setCellValue('A23', '5');
-        $sheet->setCellValue('B23', 'Preostalo za uplatu (posle avansa)');
+        $sheet->setCellValue('B23', $labels[4]['opis']);
         $sheet->setCellValue('D23', '=SUM(D24:E25)');
         $sheet->setCellValue('F23', 0);
         $sheet->setCellValue('G23', '=D23+F23');
 
         $sheet->setCellValue('A24', '6');
-        $sheet->setCellValue('B24', 'Zadržava se depozit ' . (float) ($data['depozit_procenat'] ?? $data['retencija_procenat'] ?? 0) . '% na ime garancije za dobro izvršenje posla');
+        $sheet->setCellValue('B24', $labels[5]['opis']);
         $sheet->setCellValue(
             'D24',
             $linkToRekap
@@ -444,7 +438,7 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('G24', '=D24+F24');
 
         $sheet->setCellValue('A25', '7');
-        $sheet->setCellValue('B25', 'Ukupno za uplatu po situaciji');
+        $sheet->setCellValue('B25', $labels[6]['opis']);
         $sheet->setCellValue(
             'D25',
             $linkToRekap
@@ -453,6 +447,13 @@ class SituacijaObracunExcelExporter
         );
         $sheet->setCellValue('F25', 0);
         $sheet->setCellValue('G25', '=D25+F25');
+
+        $sheet->getStyle('D19:D25')->getNumberFormat()->setFormatCode('#,##0.00" Din."');
+        $sheet->getStyle('F19:F25')->getNumberFormat()->setFormatCode('#,##0.00" Din."');
+        $sheet->getStyle('G19:G25')->getNumberFormat()->setFormatCode('#,##0.00" Din."');
+        $sheet->getColumnDimension('B')->setWidth(72);
+        $sheet->getColumnDimension('D')->setWidth(22);
+        $sheet->getColumnDimension('G')->setWidth(22);
 
         $sheet->setCellValue('B30', 'Porez na dodatu vrednost nije obračunat na osnovu čl.10 stav 2 tačka 3 Zakona o PDV-u.');
     }

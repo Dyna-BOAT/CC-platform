@@ -13,6 +13,8 @@ use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\PsitIzlaznaFakturaLookupService;
 use App\Services\Finance\SituacijaFakturaDocxExporter;
 use App\Services\Finance\SituacijaObracunDriveService;
+use App\Services\Finance\StructuraSituacijaObracunService;
+use App\Support\SituacijaDinarPrikaz;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
 use App\Support\SituacijaRekapitulacijaStavkeSync;
@@ -146,6 +148,7 @@ class SituacijaIzlaznaController extends Controller
             ->get();
 
         $obracunSaldo = null;
+        $dinarPrikaz = [];
         $avansExcelDefaults = \App\Support\SituacijaObracunHelper::avansExcelExportDefaults(
             null,
             $ugovor?->valutaKod() ?? 'RSD',
@@ -153,6 +156,7 @@ class SituacijaIzlaznaController extends Controller
         if ($ugovor) {
             $situacijeZaUgovor = SituacijaIzlazna::where('project_id', $project->id)
                 ->where('ugovor_investitor_id', $ugovor->id)
+                ->with('rekapitulacijaStavke')
                 ->get();
             $obracunSaldo = app(IzlaznaSituacijaObracunService::class)->buildSaldo($ugovor, $situacijeZaUgovor);
             $avansSituacija = $situacijeZaUgovor->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans');
@@ -161,6 +165,13 @@ class SituacijaIzlaznaController extends Controller
                 $ugovor->valutaKod(),
                 $situacijeZaUgovor->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')->last(),
             );
+            $structura = app(StructuraSituacijaObracunService::class)->build($project, $ugovor, $situacijeZaUgovor);
+            foreach ($structura['privremene'] ?? [] as $priv) {
+                $id = (int) ($priv['situacija_id'] ?? 0);
+                if ($id > 0) {
+                    $dinarPrikaz[$id] = SituacijaDinarPrikaz::rows($priv, $structura);
+                }
+            }
         }
 
         $project->load('rekapitulacijaRedovi');
@@ -194,6 +205,7 @@ class SituacijaIzlaznaController extends Controller
             'avansExcelDefaults',
             'ugovorGrupeRadova',
             'projectRekapitulacijaFormRows',
+            'dinarPrikaz',
         ));
     }
 
@@ -392,13 +404,6 @@ class SituacijaIzlaznaController extends Controller
         SituacijaObracunDriveService $driveService,
     ) {
         $this->ensureSituacijaBelongsToProject($project, $situacija);
-
-        if ($situacija->obracun_excel_drive_path && $project->google_refresh_token) {
-            $stream = $driveService->streamFromDrive($project, $situacija);
-            if ($stream) {
-                return $stream;
-            }
-        }
 
         $ugovor = $situacija->ugovor_investitor_id
             ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
@@ -1097,18 +1102,38 @@ class SituacijaIzlaznaController extends Controller
             return back()->with('error', 'Nema obračuna za ovu situaciju. Unesite iznose na stavkama rekapitulacije ili vrednost/bruto, pa generišite dokument ponovo.');
         }
 
+        $ugovorZaDinar = $situacija->ugovor_investitor_id
+            ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->with(['anexi', 'grupeRadova', 'poslovniPartner'])->first()
+            : null;
+        if ($ugovorZaDinar && (string) ($situacija->tip ?? '') === 'privremena') {
+            $sve = SituacijaIzlazna::where('project_id', $project->id)
+                ->where('ugovor_investitor_id', $ugovorZaDinar->id)
+                ->with('rekapitulacijaStavke')
+                ->get();
+            $structura = app(StructuraSituacijaObracunService::class)->build($project, $ugovorZaDinar, $sve);
+            $priv = collect($structura['privremene'] ?? [])
+                ->first(fn (array $row) => (int) ($row['situacija_id'] ?? 0) === (int) $situacija->id);
+            if ($priv) {
+                $obr['dinar_stavke'] = SituacijaDinarPrikaz::rows($priv, $structura);
+            }
+        }
+
         $items = $this->itemsFromObracun($obr, (string) ($situacija->tip ?? ''));
         $zaNaplatu = \App\Support\SituacijaObracunHelper::zaPlacanje($obr, $situacija->vrednost !== null ? (float) $situacija->vrednost : null);
+        $invoiceValuta = $this->resolveValutaIzUgovora($project, [
+            'ugovor_investitor_id' => $situacija->ugovor_investitor_id,
+            'valuta' => $situacija->valuta,
+        ]);
+        if (! empty($obr['dinar_stavke']) && is_array($obr['dinar_stavke'])) {
+            $lastDinar = end($obr['dinar_stavke']);
+            $zaNaplatu = (float) ($lastDinar['bezpdv'] ?? $zaNaplatu);
+            $invoiceValuta = 'RSD';
+        }
         $totals = [
             'bezpdv' => $zaNaplatu,
             'pdv' => 0.0,
             'sa_pdv' => $zaNaplatu,
         ];
-
-        $invoiceValuta = $this->resolveValutaIzUgovora($project, [
-            'ugovor_investitor_id' => $situacija->ugovor_investitor_id,
-            'valuta' => $situacija->valuta,
-        ]);
 
         $ugovor = $situacija->ugovor_investitor_id
             ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()

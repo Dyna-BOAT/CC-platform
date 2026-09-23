@@ -540,6 +540,33 @@
                     @else
                         <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>
                     @endif
+                    @php $dinarRows = $dinarPrikaz[$s->id] ?? []; @endphp
+                    @if($dinarRows !== [])
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm table-bordered mb-0 bg-white">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width:3rem">Br.</th>
+                                        <th>Opis</th>
+                                        <th class="text-end">Ukupno bez PDVa</th>
+                                        <th class="text-end">PDV</th>
+                                        <th class="text-end">Ukupno sa PDVom</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($dinarRows as $dinarRow)
+                                        <tr @if(!empty($dinarRow['ukupno_za_placanje'])) class="table-success" @endif>
+                                            <td>{{ $dinarRow['br'] }}</td>
+                                            <td>{{ $dinarRow['opis'] }}</td>
+                                            <td class="text-end">{{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $dinarRow['bezpdv'], 'RSD') }}</td>
+                                            <td class="text-end">0,00 Din.</td>
+                                            <td class="text-end">{{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $dinarRow['bezpdv'], 'RSD') }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </td>
             </tr>
             @endif
@@ -1984,18 +2011,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateTotals() {
         const rows = document.querySelectorAll('#invoice_items_table tbody tr');
+        const payable = document.querySelector('#invoice_items_table tbody tr[data-ukupno-za-placanje="1"]') || rows[rows.length - 1];
         let totalBez = 0;
         let totalPdv = 0;
         let totalSa = 0;
-        rows.forEach(tr => {
-            const bez = parseFloat(tr.querySelector('input[name$="[bezpdv]"]').value) || 0;
-            const pdvPct = parseFloat(tr.querySelector('input[name$="[pdv]"]').value) || 0;
+        if (payable) {
+            const bez = parseFloat(payable.querySelector('input[name$="[bezpdv]"]').value) || 0;
+            const pdvPct = parseFloat(payable.querySelector('input[name$="[pdv]"]').value) || 0;
             const pdvAmount = bez * pdvPct / 100;
-            const sa = bez + pdvAmount;
-            totalBez += bez;
-            totalPdv += pdvAmount;
-            totalSa += sa;
-        });
+            totalBez = bez;
+            totalPdv = pdvAmount;
+            totalSa = bez + pdvAmount;
+        }
         document.getElementById('invoice_summary_bez').textContent = formatSrAmount(totalBez);
         document.getElementById('invoice_summary_pdv').textContent = formatSrAmount(totalPdv);
         document.getElementById('invoice_summary_sa').textContent = formatSrAmount(totalSa);
@@ -2090,70 +2117,32 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             if (type === 'privremena') {
-                // Build full sequence: contract value, deductions for previous privremena, optional advances,
-                // preostalo, 10% holdback, final payable
-                const totalContract = parseFloat(vrednost) || 0;
                 const tbody = document.querySelector('#invoice_items_table tbody');
                 tbody.innerHTML = '';
-                let idx = 1;
-
-                // 1) Contract/total row
-                addRow(idx++, 'Ukupna vrednost izvedenih radova / Ugovorna vrednost', totalContract.toFixed(2), 0);
-
-                // 2) Previous privremena deductions
-                const prevs = (window.situacijeData || []).filter(s => {
-                    if (!s) return false;
-                    if (s.id === selectedId) return false;
-                    if (selectedDatum && s.datum) return s.datum < selectedDatum;
-                    return s.id < selectedId;
-                }).sort((a,b)=> (a.datum && b.datum) ? (a.datum < b.datum ? 1 : -1) : (a.id < b.id ? 1 : -1));
-
-                prevs.forEach(prev => {
-                    const desc = `Odbija se vrednost izvedenih radova po ${prev.naziv} (${prev.bar || '-'})`;
-                    addRow(idx++, desc, -(Math.abs(prev.vrednost || 0)).toFixed(2), 0);
-                    const lastTr = tbody.lastElementChild;
-                    if (lastTr) {
-                        lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
-                        lastTr.classList.add('table-warning');
-                    }
-                });
-
-                // 3) Optional advances (if window.advancesData exists)
-                if (window.advancesData && Array.isArray(window.advancesData)) {
-                    window.advancesData.forEach(av => {
-                        const desc = `Odbija se uplaćen avans po avansnom računu ${av.broj || ''} od ${av.datum || ''} (po srednjem kursu)`;
-                        addRow(idx++, desc, -(Math.abs(av.iznos || 0)).toFixed(2), 0);
+                const dinarRows = (window.situacijeDinarPrikaz || {})[selectedId] || [];
+                if (dinarRows.length) {
+                    dinarRows.forEach(function (row) {
+                        addRow(row.br, row.opis, Number(row.bezpdv || 0).toFixed(2), 0);
                         const lastTr = tbody.lastElementChild;
                         if (lastTr) {
-                            lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
-                            lastTr.classList.add('table-warning');
+                            lastTr.querySelectorAll('input').forEach(function (i) { i.readOnly = true; });
+                            if (row.ukupno_za_placanje) {
+                                lastTr.classList.add('table-success');
+                                lastTr.dataset.ukupnoZaPlacanje = '1';
+                            } else if (row.br === 6) {
+                                lastTr.classList.add('table-warning');
+                            }
                         }
                     });
+                } else {
+                    addRow(1, 'Ukupna vrednost izvedenih radova', (parseFloat(vrednost) || 0).toFixed(2), 0);
+                    addRow(7, 'Ukupno za uplatu po situaciji', (parseFloat(vrednost) || 0).toFixed(2), 0);
+                    const finalTr = tbody.lastElementChild;
+                    if (finalTr) {
+                        finalTr.classList.add('table-success');
+                        finalTr.dataset.ukupnoZaPlacanje = '1';
+                    }
                 }
-
-                // compute preostalo = sum of first row + deductions
-                let preostalo = 0;
-                [...tbody.querySelectorAll('input[name$="[bezpdv]"]')].forEach((inp, i) => {
-                    const val = parseFloat(inp.value) || 0;
-                    preostalo += val;
-                });
-
-                // 4) Preostalo za uplatu po uneti naziv privremene situacije
-                addRow(idx++, `Preostalo za uplatu po ${naziv}`, preostalo.toFixed(2), 0);
-                const preTr = tbody.lastElementChild;
-                if (preTr) { preTr.querySelectorAll('input').forEach(i=> i.readOnly = true); preTr.classList.add('table-info'); }
-
-                // 5) Zadrzava se 10%
-                const holdback = parseFloat((preostalo * 0.10).toFixed(2));
-                addRow(idx++, 'Zadržava se 10% na ime garancije za dobro izvršenje posla', -(holdback).toFixed(2), 0);
-                const holdTr = tbody.lastElementChild;
-                if (holdTr) { holdTr.querySelectorAll('input').forEach(i=> i.readOnly = true); holdTr.classList.add('table-warning'); }
-
-                // 6) Final payable
-                const finalPayable = parseFloat((preostalo - holdback).toFixed(2));
-                addRow(idx++, 'Ukupno za uplatu po situaciji', finalPayable.toFixed(2), 0);
-                const finalTr = tbody.lastElementChild;
-                if (finalTr) { finalTr.querySelectorAll('input').forEach(i=> i.readOnly = true); finalTr.classList.add('table-success'); }
 
             } else {
                 resetRows(3);
@@ -2207,4 +2196,5 @@ document.addEventListener('DOMContentLoaded', function () {
 <script>
 // expose situacije data for invoice modal logic
 window.situacijeData = @json($situacijeData);
+window.situacijeDinarPrikaz = @json($dinarPrikaz ?? []);
 </script>

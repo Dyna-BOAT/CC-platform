@@ -38,17 +38,13 @@ class IzlaznaSituacijaObracunService
      */
     public function depozitProcenat(UgovorInvestitor $ugovor): float
     {
-        if ($ugovor->depozit !== null && (float) $ugovor->depozit > 0) {
-            return round(min(100.0, max(0.0, (float) $ugovor->depozit)), 2);
+        foreach ([$ugovor->depozit, $ugovor->retencija_dobro_izvrsenje_procenat, $ugovor->garancija_procenat] as $p) {
+            if ($p !== null && $p !== '' && (float) $p > 0) {
+                return round(min(100.0, max(0.0, (float) $p)), 2);
+            }
         }
 
-        $p = $ugovor->retencija_dobro_izvrsenje_procenat ?? $ugovor->garancija_procenat ?? null;
-        if ($p !== null && (float) $p > 0
-            && ((bool) $ugovor->garancija_dobro_izvrsenje_posla || (bool) $ugovor->garancija_depozit)) {
-            return round(min(100.0, max(0.0, (float) $p)), 2);
-        }
-
-        if ((bool) $ugovor->garancija_dobro_izvrsenje_posla) {
+        if ((bool) $ugovor->garancija_dobro_izvrsenje_posla || (bool) $ugovor->garancija_depozit) {
             return 10.0;
         }
 

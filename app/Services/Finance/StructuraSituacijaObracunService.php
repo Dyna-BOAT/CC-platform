@@ -85,6 +85,7 @@ class StructuraSituacijaObracunService
         $kumulativRsd = 0.0;
         $n = 0;
         $privremeneCount = $privremene->count();
+        $prethodnaBar = null;
 
         $splits = SituacijaRekapitulacijaStavkeSync::runningSplits($privremene);
 
@@ -132,6 +133,7 @@ class StructuraSituacijaObracunService
                 'situacija_id' => $situacija->id,
                 'naziv' => $situacija->naziv,
                 'bar' => $situacija->bar,
+                'prethodna_bar' => $prethodnaBar,
                 'datum' => optional($situacija->datum_izdavanja ?? $situacija->datum)->format('d.m.Y'),
                 'kumulativni_procenat' => (float) ($situacija->procenat_izvedenih_radova ?? 0),
                 'bruto_valuta' => round($brutoValuta, 2),
@@ -141,8 +143,10 @@ class StructuraSituacijaObracunService
                 'prethodna_rsd' => $prethodnaRsd,
                 'kumulativ_rsd' => $kumulativRsd,
                 'kurs_eur_rsd' => $sitKurs,
+                'depozit_procenat' => $depozitProc,
                 ...$chain,
             ];
+            $prethodnaBar = $situacija->bar;
         }
 
         $lastPrivremena = $privremeneRows !== [] ? $privremeneRows[count($privremeneRows) - 1] : null;
@@ -212,6 +216,7 @@ class StructuraSituacijaObracunService
                 'id' => $avansSituacija->id,
                 'naziv' => $avansSituacija->naziv,
                 'bar' => $avansSituacija->bar,
+                'datum' => optional($avansSituacija->datum_izdavanja ?? $avansSituacija->datum)->format('d.m.Y'),
                 'bruto' => round($this->brutoIznos($avansSituacija), 2),
                 'kurs_eur_rsd' => $avansObr['kurs_eur_rsd'] ?? null,
                 'uplaceno_rsd' => $avansObr['uplaceno_rsd'] ?? null,
