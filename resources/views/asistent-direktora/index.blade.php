@@ -103,6 +103,7 @@
     let safariHold = false;
     let safariQueued = null;
     let draftFinal = '';
+    let lastSubmitted = '';
     let lastSpeak = '';
     let speakChain = Promise.resolve();
     let currentAudio = null;
@@ -736,16 +737,29 @@
     }
 
     function submitVoiceCommand(text) {
+        const command = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!command || sending) {
+            return;
+        }
+        if (command === lastSubmitted) {
+            return;
+        }
         sending = true;
+        lastSubmitted = command;
         try { recognition?.stop(); } catch (e) {}
         setListeningUi(false);
         draftFinal = '';
-        heardEl.textContent = text;
-        ask(text).catch(function (err) {
+        heardEl.textContent = command;
+        ask(command).catch(function (err) {
             addBubble('assistant', err.message || 'Greška pri slanju.');
             statusEl.textContent = 'Greška. Pritisnite Počni ponovo.';
         }).finally(function () {
             sending = false;
+            window.setTimeout(function () {
+                if (lastSubmitted === command) {
+                    lastSubmitted = '';
+                }
+            }, 1500);
         });
     }
 
@@ -766,6 +780,7 @@
         if (!resumeDraft) {
             draftFinal = '';
             heardEl.textContent = '';
+            lastSubmitted = '';
         }
         if (!keepSpeech) {
             window.speechSynthesis?.cancel();
@@ -810,17 +825,20 @@
             if (sending || stopped) {
                 return;
             }
-            let sessionFinal = '';
-            let sessionInterim = '';
-            for (let i = 0; i < ev.results.length; i++) {
+            let newFinal = '';
+            let interim = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
                 const piece = ev.results[i][0].transcript;
                 if (ev.results[i].isFinal) {
-                    sessionFinal += piece;
+                    newFinal += piece;
                 } else {
-                    sessionInterim += piece;
+                    interim += piece;
                 }
             }
-            const live = (draftFinal + ' ' + sessionFinal + ' ' + sessionInterim).replace(/\s+/g, ' ').trim();
+            if (newFinal.trim()) {
+                draftFinal = (draftFinal + ' ' + newFinal).replace(/\s+/g, ' ').trim();
+            }
+            const live = (draftFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
             heardEl.textContent = live;
             const pending = splitSendCommand(live);
             if (pending !== null) {
@@ -833,11 +851,9 @@
                 submitVoiceCommand(pending);
                 return;
             }
-            if (!sessionFinal.trim()) {
-                return;
+            if (newFinal.trim()) {
+                statusEl.textContent = 'Snimam. Recite pošalji kada je naredba gotova.';
             }
-            draftFinal = (draftFinal + ' ' + sessionFinal).replace(/\s+/g, ' ').trim();
-            statusEl.textContent = 'Snimam. Recite pošalji kada je naredba gotova.';
         };
         try {
             recognition.start();
