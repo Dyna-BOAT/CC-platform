@@ -283,11 +283,13 @@
                     $rekapitulacijaFormRows = old('rekapitulacija_stavke')
                         ? \App\Support\ProjectRekapitulacijaStavkeSync::normalizeFormInput(old('rekapitulacija_stavke'))
                         : ($projectRekapitulacijaFormRows ?? []);
+                    $prethodnaKumulativNova = \App\Support\SituacijaRekapitulacijaStavkeSync::prethodnaKumulativ($situacije);
                 @endphp
                 @include('situacija.izlazna.partials.rekapitulacija-stavke-fields', [
                     'prefix' => '',
                     'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
                     'initialRows' => $rekapitulacijaFormRows,
+                    'prethodnaKumulativ' => $prethodnaKumulativNova,
                 ])
 
                 <div class="col-md-4" id="izlaznaVrednostBox">
@@ -329,6 +331,7 @@
     @endphp
     <script type="application/json" id="projectRekapitulacijaJson">@json($projectRekapitulacijaJson)</script>
     <script type="application/json" id="situacijeRekapitulacijaIznosiJson">@json($rekapitulacijaIznosiPoSituaciji)</script>
+    <script type="application/json" id="privremeneSplitsJson">@json(\App\Support\SituacijaRekapitulacijaStavkeSync::runningSplits($situacije))</script>
 
     <h5 class="mb-3">Postojeći izlazni računi</h5>
     <table class="table table-sm table-bordered">
@@ -612,6 +615,7 @@
                         'prefix' => 'edit',
                         'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
                         'initialRows' => $projectRekapitulacijaFormRows ?? [],
+                        'prethodnaKumulativ' => 0,
                     ])
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
                         <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
@@ -862,6 +866,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
             } catch (e) { rekapStavke = []; }
             setRekapitulacijaRows('edit', rekapStavke);
+            try {
+                const splits = JSON.parse(document.getElementById('privremeneSplitsJson')?.textContent || '{}');
+                const current = splits[String(id)] || splits[id] || {};
+                setPrethodnaKumulativForPanel('edit', current.prethodna || 0);
+            } catch (e) {
+                setPrethodnaKumulativForPanel('edit', 0);
+            }
             syncRekapitulacijaPanel('edit');
             syncEditVrednostFieldVisibility();
 
@@ -944,10 +955,31 @@ document.addEventListener('DOMContentLoaded', function () {
         return sum;
     }
 
+    function prethodnaKumulativForPanel(prefix) {
+        const panel = rekapitulacijaPanelEl(prefix);
+        const raw = panel?.getAttribute('data-prethodna-kumulativ') || '0';
+        const n = parseFloat(raw);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function setPrethodnaKumulativForPanel(prefix, value) {
+        const panel = rekapitulacijaPanelEl(prefix);
+        if (panel) {
+            panel.setAttribute('data-prethodna-kumulativ', String(value || 0));
+        }
+        updateRekapitulacijaSum(prefix);
+    }
+
     function updateRekapitulacijaSum(prefix) {
         const sumEl = document.getElementById((prefix ? prefix + '_' : '') + 'rekapitulacijaSum');
         const sum = sumRekapitulacijaRows(prefix);
+        const prethodna = prethodnaKumulativForPanel(prefix);
+        const period = Math.max(0, sum - prethodna);
         if (sumEl) sumEl.textContent = formatSrAmount(sum);
+        const prethodnaEl = document.querySelector('[data-rekapitulacija-prethodna][data-prefix="' + (prefix || '') + '"]');
+        const periodEl = document.querySelector('[data-rekapitulacija-period][data-prefix="' + (prefix || '') + '"]');
+        if (prethodnaEl) prethodnaEl.textContent = formatSrAmount(prethodna);
+        if (periodEl) periodEl.textContent = formatSrAmount(period);
     }
 
     function reindexRekapitulacijaRows(prefix) {
@@ -1388,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (hintEl) {
             if (isRekapTip) {
-                hintEl.textContent = 'Ne unosi se ručno — pri čuvanju zbir rekapitulacije je bruto, formule računaju za naplatu.';
+                hintEl.textContent = 'Ne unosi se ručno — zbir rekapitulacije je ukupno izvedeni; od toga se odbija prethodna, pa formule računaju za naplatu.';
             } else if (isAvans) {
                 hintEl.textContent = 'Obračunato odmah: Avans (%) × ugovorena vrednost sa ugovora investitora. Možete korigovati ručno.';
             } else {
@@ -1557,7 +1589,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Za naplatu', obr.za_naplatu],
             ]
             : [
-                ['Bruto (rekapitulacija)', obr.bruto],
+                ['Ukupno izvedeni', obr.kumulativ],
+                ['Prethodna', obr.prethodna],
+                ['Ova situacija (bruto)', obr.bruto],
                 ['Odbitak avansa', obr.odbitak_avans_iznos],
                 ['Depozit', obr.depozit_iznos ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],

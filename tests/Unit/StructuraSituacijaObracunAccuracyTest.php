@@ -209,6 +209,32 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
         $this->assertNull($emptyRekap);
     }
 
+    public function test_privremena_period_is_rekap_sum_minus_previous_kumulativ(): void
+    {
+        $split = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(760338.51104614, 621963.69764614);
+
+        $this->assertEqualsWithDelta(760338.51104614, $split['kumulativ'], 0.0002);
+        $this->assertEqualsWithDelta(621963.69764614, $split['prethodna'], 0.0002);
+        $this->assertEqualsWithDelta(138374.8134, $split['period'], 0.0002);
+
+        $period = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(
+            'privremena',
+            ['sum' => 760338.51104614],
+            null,
+            621963.69764614,
+        );
+        $this->assertEqualsWithDelta(138374.8134, $period, 0.0002);
+
+        $svc = new StructuraSituacijaObracunService(
+            $this->createStub(IzlaznaSituacijaObracunService::class)
+        );
+        $chain = $svc->chainForBruto((float) $period, 25.0, 10.0, 117.3759);
+        $this->assertEqualsWithDelta(34593.70335, $chain['odbitak_avans_eur'], 0.01);
+        $this->assertEqualsWithDelta(13837.48134, $chain['retencija_eur'], 0.01);
+        $this->assertEqualsWithDelta(89943.62871, $chain['za_uplatu_eur'], 0.01);
+        $this->assertEqualsWithDelta(10557214.37, $chain['za_uplatu_rsd'], 0.05);
+    }
+
     public function test_avans_bruto_comes_from_vrednost_field(): void
     {
         $fromAvans = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(

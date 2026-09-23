@@ -29,7 +29,7 @@
 
                 <h6 class="fw-semibold">1. Sheet <code>rekapitulacija</code> (EUR)</h6>
                 <p class="mb-1 text-muted">
-                    Kolona F su <strong>kumulativni iznosi</strong> sa rekapitulacija svih privremenih do tekuće (ista imena se sabiraju).
+                    Kolona F su <strong>ukupno izvedeni iznosi</strong> uneti na tekućoj privremenoj (kumulativ, ne zbir perioda).
                     Forma <em>Redovi rekapitulacije</em> ispod zadaje samo <strong>nazive i redosled</strong> disciplina; iznosi ne stoje u toj formi.
                 </p>
                 <ul class="mb-2">

@@ -88,8 +88,8 @@ class SituacijaRekapitulacijaDiscipline
     }
 
     /**
-     * Kumulativ izvedenih radova do tekuće privremene: zbir stavki rekapitulacije
-     * svih privremenih (SUM = ukupno izvedeni radovi).
+     * Kolona F = rekapitulacija poslednje privremene (već kumulativ / ukupno izvedeni).
+     * Ne sabiraju se periodični unosi ranijih situacija.
      *
      * @param  Collection<int, SituacijaIzlazna>  $privremene
      * @param  Collection<int, \App\Models\Kategorije\GrupaRadova>|null  $grupeFallback
@@ -101,42 +101,25 @@ class SituacijaRekapitulacijaDiscipline
         ?Collection $grupeFallback = null,
     ): array {
         $kumulativEur = round(max(0, $kumulativEur), 4);
-        if ($kumulativEur <= 0) {
+        $last = $privremene->last();
+        if (! $last) {
             return [];
         }
 
-        $byNaziv = [];
-        $last = null;
-        foreach ($privremene as $situacija) {
-            $last = $situacija;
-            $situacija->loadMissing('rekapitulacijaStavke');
-            foreach ($situacija->rekapitulacijaStavke as $stavka) {
-                $naziv = trim((string) $stavka->naziv);
-                if ($naziv === '') {
-                    continue;
-                }
-                $key = ProjectRekapitulacijaStavkeSync::nazivKey($naziv);
-                if ($key === '') {
-                    continue;
-                }
-                if (! isset($byNaziv[$key])) {
-                    $byNaziv[$key] = ['naziv' => $naziv, 'iznos_eur' => 0.0];
-                }
-                $byNaziv[$key]['iznos_eur'] += (float) $stavka->iznos;
+        $last->loadMissing('rekapitulacijaStavke');
+        if ($last->rekapitulacijaStavke->isNotEmpty()) {
+            $rows = self::fromStavke($last->rekapitulacijaStavke);
+            $sum = round(array_sum(array_column($rows, 'iznos_eur')), 4);
+            $target = $sum > 0 ? $sum : $kumulativEur;
+            if ($target <= 0) {
+                return [];
             }
+
+            return self::allocateToBruto($rows, $target);
         }
 
-        $rows = [];
-        foreach ($byNaziv as $row) {
-            $rows[] = [
-                'rimski' => RomanNumeral::fromInt(count($rows) + 1),
-                'naziv' => $row['naziv'],
-                'iznos_eur' => round($row['iznos_eur'], 4),
-            ];
-        }
-
-        if ($rows !== []) {
-            return self::allocateToBruto($rows, $kumulativEur);
+        if ($kumulativEur <= 0) {
+            return [];
         }
 
         return self::resolveForSituacija($last, $kumulativEur, $grupeFallback);

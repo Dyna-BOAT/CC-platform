@@ -48,23 +48,134 @@ class SituacijaRekapitulacijaStavkeSync
     }
 
     /**
-     * Bruto pri čuvanju: za privremenu/konačnu uvek zbir rekapitulacije, inače polje vrednost.
+     * Recap iznosi su ukupno izvedeni (kumulativ, F23).
+     * Period (F31) = kumulativ − prethodna (F27).
+     * Ako je zbir rekapitulacije manji od prethodnog kumulativa, tretiramo ga kao stari period-unos.
+     *
+     * @return array{period: float, kumulativ: float, prethodna: float}
+     */
+    public static function periodAndKumulativ(float $recapSum, float $prethodnaKumulativ, float $storedPeriod = 0.0): array
+    {
+        $prethodna = max(0.0, round($prethodnaKumulativ, 4));
+        $recapSum = round($recapSum, 4);
+
+        if ($recapSum > 0 && $recapSum + 0.0001 >= $prethodna) {
+            $kumulativ = $recapSum;
+            $period = round($kumulativ - $prethodna, 4);
+
+            return [
+                'period' => $period,
+                'kumulativ' => $kumulativ,
+                'prethodna' => $prethodna,
+            ];
+        }
+
+        $period = $storedPeriod > 0
+            ? round($storedPeriod, 4)
+            : ($recapSum > 0 ? $recapSum : 0.0);
+
+        return [
+            'period' => $period,
+            'kumulativ' => round($prethodna + $period, 4),
+            'prethodna' => $prethodna,
+        ];
+    }
+
+    public static function recapSum(SituacijaIzlazna $situacija): float
+    {
+        $situacija->loadMissing('rekapitulacijaStavke');
+
+        return SituacijaRekapitulacijaDiscipline::sumIznos(
+            $situacija->rekapitulacijaStavke
+                ->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])
+                ->all()
+        );
+    }
+
+    public static function storedPeriod(SituacijaIzlazna $situacija): float
+    {
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+        if ((float) ($obr['bruto'] ?? 0) > 0) {
+            return (float) $obr['bruto'];
+        }
+
+        return (float) ($situacija->vrednost ?? 0);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>  $situacije
+     * @return array<int, array{period: float, kumulativ: float, prethodna: float}>
+     */
+    public static function runningSplits($situacije, ?int $excludeId = null): array
+    {
+        $privs = collect($situacije)
+            ->filter(fn ($s) => (string) ($s->tip ?? '') === 'privremena'
+                && ($excludeId === null || (int) $s->id !== (int) $excludeId))
+            ->sortBy(function ($s) {
+                $d = $s->datum_izdavanja ?? $s->datum ?? $s->created_at;
+
+                return ($d ? $d->format('Y-m-d') : '0000-00-00') . '-' . str_pad((string) $s->id, 8, '0', STR_PAD_LEFT);
+            })
+            ->values();
+
+        $kumulativ = 0.0;
+        $out = [];
+        foreach ($privs as $s) {
+            $obr = is_array($s->obracun_json) ? $s->obracun_json : [];
+            $storedKum = (float) ($obr['kumulativ'] ?? 0);
+            $recap = self::recapSum($s);
+            $snapshot = $recap > 0 ? $recap : $storedKum;
+            $split = self::periodAndKumulativ(
+                $snapshot,
+                $kumulativ,
+                self::storedPeriod($s),
+            );
+            $kumulativ = $split['kumulativ'];
+            $out[(int) $s->id] = $split;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>  $situacije
+     */
+    public static function prethodnaKumulativ($situacije, ?int $excludeId = null): float
+    {
+        $splits = self::runningSplits($situacije, $excludeId);
+        if ($splits === []) {
+            return 0.0;
+        }
+
+        return (float) (end($splits)['kumulativ'] ?? 0);
+    }
+
+    /**
+     * Bruto pri čuvanju: period F31 = zbir rekapitulacije (kumulativ) − prethodna.
      *
      * @param  array{sum?: float}  $parsed
      */
-    public static function brutoFromSaveInput(string $tip, array $parsed, ?float $vrednostPolje): ?float
-    {
+    public static function brutoFromSaveInput(
+        string $tip,
+        array $parsed,
+        ?float $vrednostPolje,
+        float $prethodnaKumulativ = 0.0,
+    ): ?float {
         if (self::supportsRekapitulacija($tip)) {
             $sum = (float) ($parsed['sum'] ?? 0);
+            if ($sum <= 0) {
+                return null;
+            }
+            $split = self::periodAndKumulativ($sum, $prethodnaKumulativ);
 
-            return $sum > 0 ? $sum : null;
+            return $split['period'] > 0 ? $split['period'] : null;
         }
 
         return ($vrednostPolje !== null && $vrednostPolje > 0) ? $vrednostPolje : null;
     }
 
     /**
-     * Bruto za obračun: ručni unos → zbir stavki rekapitulacije → sačuvana vrednost.
+     * Period bruto za obračun/fakturu: sačuvani bruto, ne zbir rekapitulacije (to je kumulativ).
      */
     public static function brutoZaObracun(SituacijaIzlazna $situacija, ?float $rucno = null): ?float
     {
@@ -72,21 +183,14 @@ class SituacijaRekapitulacijaStavkeSync
             return $rucno;
         }
 
-        $situacija->loadMissing('rekapitulacijaStavke');
-        $sum = SituacijaRekapitulacijaDiscipline::sumIznos(
-            $situacija->rekapitulacijaStavke
-                ->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])
-                ->all()
-        );
-        if ($sum > 0) {
-            return $sum;
+        $period = self::storedPeriod($situacija);
+        if ($period > 0) {
+            return $period;
         }
 
-        if ($situacija->vrednost !== null && (float) $situacija->vrednost > 0) {
-            return (float) $situacija->vrednost;
-        }
+        $sum = self::recapSum($situacija);
 
-        return null;
+        return $sum > 0 ? $sum : null;
     }
 
     /**

@@ -40,9 +40,9 @@
                     <div class="fw-semibold mb-1">Kako unositi (privremena / konačna)</div>
                     <ol class="mb-0 ps-3">
                         <li>Tip računa, naziv, datumi.</li>
-                        <li><strong>Rekapitulacija</strong> — nazivi disciplina (isti na projektu) i <strong>iznosi ove situacije</strong>.</li>
-                        <li><strong>Sačuvaj</strong> — zbir rekapitulacije postaje bruto; odbitak avansa i depozita sa ugovora daju <strong>za naplatu</strong>.</li>
-                        <li>Vrednost se ne kuca ručno za privremenu: ide iz rekapitulacije. Procenat je opciono (kumulativ).</li>
+                        <li><strong>Rekapitulacija</strong> — nazivi disciplina i <strong>ukupno izvedeni iznosi</strong> (kumulativ do ove situacije).</li>
+                        <li><strong>Sačuvaj</strong> — od zbira se odbija prethodna situacija (bruto = F31); avans i depozit daju <strong>za naplatu</strong>.</li>
+                        <li>Vrednost se ne kuca ručno za privremenu. Procenat je opciono.</li>
                         <li><strong>PSIT</strong> — bez broja prikaže listu izlaznih faktura za investitora; sa brojem traži tačan unos. Popunjava naziv, datume i iznos (za avans). Za privremenu iznose i dalje unosite u rekapitulaciju.</li>
                     </ol>
                 </div>
@@ -63,7 +63,7 @@
                         <div class="border rounded p-2 h-100 bg-white">
                             <div class="fw-semibold mb-1">2. Privremena situacija</div>
                             <ul class="mb-0 ps-3">
-                                <li><strong>Bruto</strong> = zbir rekapitulacije ove situacije (ne kumulativ svih)</li>
+                                <li><strong>Bruto</strong> = zbir rekapitulacije (ukupno izvedeni) − prethodna situacija</li>
                                 <li>Odbitak avansa = bruto × avans %</li>
                                 <li>Depozit = bruto × depozit %</li>
                                 <li><strong>Za naplatu = bruto − avans − depozit</strong></li>
@@ -206,7 +206,7 @@
                 <div class="mt-3 p-2 border rounded bg-white">
                     <div class="fw-semibold mb-1">Rekapitulacija — dva nivoa</div>
                     <ul class="mb-0 ps-3">
-                        <li><strong>Na situaciji</strong> (forma Nova / Izmeni) — iznosi ove privremene. Zbir = bruto. U Excel-u se sabiraju kroz sve privremene u kolonu F.</li>
+                        <li><strong>Na situaciji</strong> (forma Nova / Izmeni) — ukupno izvedeni iznosi (kumulativ). Zbir = F23; bruto = zbir − prethodna (F31).</li>
                         <li><strong>Po projektu</strong> (kartica Excel, forma <em>Redovi rekapitulacije</em>) — samo nazivi i redosled disciplina. Ne unosite iznose tamo.</li>
                         <li>F23 = zbir svih tih iznosa (ukupno izvedeni). F27 = prethodna. F31 = ova situacija.</li>
                         <li>Detaljnije formule: uputstvo <em>Kako je napravljen Excel obračun</em> u kartici iznad.</li>

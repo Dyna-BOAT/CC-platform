@@ -324,13 +324,17 @@ class SituacijaIzlaznaController extends Controller
 
         $postojece = SituacijaIzlazna::where('project_id', $project->id)
             ->where('ugovor_investitor_id', $ugovor->id)
+            ->with('rekapitulacijaStavke')
             ->get();
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
+        $excludeId = isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null;
+        $prethodna = SituacijaRekapitulacijaStavkeSync::prethodnaKumulativ($postojece, $excludeId);
         $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput(
             (string) $validated['tip'],
             $parsedRekap,
             \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null),
+            $prethodna,
         );
 
         $result = $obracun->preview(
@@ -338,9 +342,18 @@ class SituacijaIzlaznaController extends Controller
             $postojece,
             (string) $validated['tip'],
             isset($validated['procenat_izvedenih_radova']) ? (float) $validated['procenat_izvedenih_radova'] : null,
-            isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null,
+            $excludeId,
             $brutoRucno,
         );
+
+        if (($result['ok'] ?? false) && isset($result['obracun']) && is_array($result['obracun'])) {
+            $split = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(
+                (float) ($parsedRekap['sum'] ?? 0),
+                $prethodna,
+            );
+            $result['obracun']['kumulativ'] = $split['kumulativ'];
+            $result['obracun']['prethodna'] = $split['prethodna'];
+        }
 
         return response()->json($result, ($result['ok'] ?? false) ? 200 : 422);
     }
@@ -607,6 +620,7 @@ class SituacijaIzlaznaController extends Controller
         $tip = (string) ($data['tip'] ?? '');
         $postojece = SituacijaIzlazna::where('project_id', $ugovor->project_id)
             ->where('ugovor_investitor_id', $ugovor->id)
+            ->with('rekapitulacijaStavke')
             ->get();
 
         $procenat = isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null;
@@ -615,7 +629,8 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $vrednostPolje = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
-        $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput($tip, $parsedRekap, $vrednostPolje);
+        $prethodna = SituacijaRekapitulacijaStavkeSync::prethodnaKumulativ($postojece, $excludeId);
+        $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromSaveInput($tip, $parsedRekap, $vrednostPolje, $prethodna);
 
         if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
             $data['vrednost_izvor'] = ((float) ($parsedRekap['sum'] ?? 0)) > 0 ? 'rekapitulacija' : ($data['vrednost_izvor'] ?? null);
@@ -646,6 +661,21 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $obr = $this->mergeKursUObraun($result['obracun'] ?? [], $request, $ugovor, $tip, $data);
+        if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
+            $split = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(
+                (float) ($parsedRekap['sum'] ?? 0),
+                $prethodna,
+            );
+            $obr['kumulativ'] = $split['kumulativ'];
+            $obr['prethodna'] = $split['prethodna'];
+            $fmt = fn (float $n) => \App\Support\SituacijaObracunHelper::formatIznos($n);
+            $obr['opis'] = sprintf(
+                'Ukupno izvedeni (rekapitulacija) %s − prethodna %s = bruto ove situacije %s. ',
+                $fmt($split['kumulativ']),
+                $fmt($split['prethodna']),
+                $fmt((float) ($obr['bruto'] ?? $split['period'])),
+            ) . (string) ($obr['opis'] ?? '');
+        }
         $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
         if (isset($obr['kumulativni_procenat'])) {
             $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];

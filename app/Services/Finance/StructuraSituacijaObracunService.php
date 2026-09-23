@@ -64,12 +64,24 @@ class StructuraSituacijaObracunService
         $n = 0;
         $privremeneCount = $privremene->count();
 
+        $splits = SituacijaRekapitulacijaStavkeSync::runningSplits($privremene);
+
         foreach ($privremene as $situacija) {
             $n++;
-            $brutoValuta = $this->brutoIznos($situacija);
-            $brutoEur = $this->toEur($brutoValuta, $valuta, $kurs);
+            $split = $splits[(int) $situacija->id] ?? null;
             $prethodnaEur = $kumulativEur;
-            $kumulativEur = round($kumulativEur + $brutoEur, 4);
+            if ($split) {
+                $brutoValuta = (float) $split['period'];
+                $kumulativValuta = (float) $split['kumulativ'];
+                $prethodnaValuta = (float) $split['prethodna'];
+                $brutoEur = $this->toEur($brutoValuta, $valuta, $kurs);
+                $kumulativEur = $this->toEur($kumulativValuta, $valuta, $kurs);
+                $prethodnaEur = $this->toEur($prethodnaValuta, $valuta, $kurs);
+            } else {
+                $brutoValuta = $this->brutoIznos($situacija);
+                $brutoEur = $this->toEur($brutoValuta, $valuta, $kurs);
+                $kumulativEur = round($kumulativEur + $brutoEur, 4);
+            }
 
             // Tekuća (poslednja u ovom exportu) ide po kursu situacije D49;
             // ranije čuvaju svoj kurs iz obračuna, inače isti D49.

@@ -6,9 +6,10 @@
     $sumId = $idPrefix . 'rekapitulacijaSum';
     $initialRows = $initialRows ?? [];
     $ugovorGrupe = $ugovorGrupeRadova ?? collect();
+    $prethodnaKumulativ = (float) ($prethodnaKumulativ ?? 0);
 @endphp
 
-<div class="col-12" id="{{ $panelId }}" data-rekapitulacija-panel data-prefix="{{ $prefix }}">
+<div class="col-12" id="{{ $panelId }}" data-rekapitulacija-panel data-prefix="{{ $prefix }}" data-prethodna-kumulativ="{{ $prethodnaKumulativ }}">
     <div class="card border-secondary bg-light">
         <div class="card-body py-2 px-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -22,7 +23,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Unesite <strong>iznose ove situacije</strong> (ne kumulativ). Pri čuvanju zbir je bruto; avans % i depozit % sa ugovora daju <strong>za naplatu</strong>.
+                Iznosi su <strong>ukupno izvedeni</strong> (kumulativ do ove situacije). Od zbira se odbija prethodna; razlika je bruto ove situacije, pa avans i depozit daju za naplatu.
             </p>
 
             <div class="table-responsive">
@@ -95,8 +96,10 @@
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" data-rekapitulacija-add data-prefix="{{ $prefix }}">+ Dodaj stavku za rekapitulaciju</button>
-                <div class="small text-muted">
-                    Zbir unetih iznosa: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong>
+                <div class="small text-muted text-end">
+                    <div>Ukupno izvedeni: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong></div>
+                    <div>Prethodna: <strong data-rekapitulacija-prethodna data-prefix="{{ $prefix }}">0</strong></div>
+                    <div>Ova situacija: <strong data-rekapitulacija-period data-prefix="{{ $prefix }}">0</strong></div>
                 </div>
             </div>
         </div>

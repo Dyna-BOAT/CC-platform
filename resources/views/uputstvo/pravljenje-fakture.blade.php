@@ -170,7 +170,7 @@
                                 <tr>
                                     <td>Rekapitulacija</td>
                                     <td><span class="badge bg-danger">Da</span> za privremenu</td>
-                                    <td>Iznosi <em>ove</em> situacije. Zbir = bruto; za naplatu = bruto − avans % − depozit %</td>
+                                    <td>Ukupno izvedeni (kumulativ). Bruto = zbir − prethodna; za naplatu = bruto − avans % − depozit %</td>
                                 </tr>
                                 <tr>
                                     <td>Vrednost (bruto)</td>
