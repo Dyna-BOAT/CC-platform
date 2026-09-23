@@ -108,9 +108,9 @@
                                 <h5 class="h6 text-success">Privremena</h5>
                                 <ul class="small mb-0 ps-3">
                                     <li>Najčešći tip tokom izvođenja</li>
-                                    <li><strong>Unesite bruto</strong> — iznos te situacije</li>
-                                    <li>Avans se <strong>ne odbija</strong> sa fakture; prati se u koloni Avans</li>
-                                    <li>Procenat može biti informativan (kumulativni % radova)</li>
+                                    <li>Unos: naziv, datumi i <strong>rekapitulacija</strong> — zbir je bruto ove situacije</li>
+                                    <li>Za naplatu = bruto − odbitak avansa − depozit (kao u Excel-u)</li>
+                                    <li>Procenat je opciono (kumulativ izvedenih radova)</li>
                                 </ul>
                             </div>
                         </div>
@@ -137,14 +137,13 @@
                 <div class="card-body">
                     <ol class="mb-4">
                         <li class="mb-2">Otvorite <strong>Lista i unos izlaznih računa</strong> na projektu.</li>
-                        <li class="mb-2">Pregledajte tabelu <strong>Obračun i praćenje računa</strong> — tu su sve prethodne situacije, kolona Avans i sumarni podaci.</li>
+                        <li class="mb-2">Pregledajte tabelu <strong>Obračun i praćenje računa</strong> i karticu <strong>Excel obračun situacija (Structura)</strong>.</li>
                         <li class="mb-2">U formi <strong>Nova izlazna situacija</strong> izaberite <strong>Tip računa</strong>: Avans, Privremena ili Konačna.</li>
-                        <li class="mb-2">Unesite <strong>Naziv</strong> (npr. <em>VII privremena situacija</em>) i <strong>Broj računa</strong>.</li>
-                        <li class="mb-2">Unesite <strong>Vrednost situacije (bruto)</strong> — iznos koji želite da naplatite.</li>
-                        <li class="mb-2">Za <strong>avans na EUR ugovoru</strong>: unesite <strong>kurs NBS</strong> (srednji kurs na datum profakture) — sistem računa RSD iznos za Excel obračun.</li>
+                        <li class="mb-2">Unesite <strong>Naziv</strong> (npr. <em>VII privremena situacija</em>), broj računa i datume.</li>
+                        <li class="mb-2">Za <strong>privremenu / konačnu</strong>: popunite <strong>rekapitulaciju</strong> (naziv discipline + iznos ove situacije). Ne kucajte ručno vrednost — pri <em>Sačuvaj</em> zbir je bruto, formule računaju za naplatu.</li>
+                        <li class="mb-2">Za <strong>avans na EUR ugovoru</strong>: unesite <strong>kurs NBS pri uplati</strong> — to je kurs avansa u Excel-u (N12).</li>
                         <li class="mb-2">Po želji unesite <strong>kumulativni % izvedenih radova</strong> (informativno).</li>
-                        <li class="mb-2">Proverite <strong>pregled obračuna</strong> ispod forme (bruto, za naplatu, eventualne greške).</li>
-                        <li class="mb-2">Priložite PDF/sliku računa i kliknite <strong>Sačuvaj račun</strong>.</li>
+                        <li class="mb-2">Sačuvajte. Excel: <strong>Preuzmi Excel</strong> za ceo workbook; u polju kurs unesite kurs <em>ove</em> situacije (D49), kurs pri avansu ostaje N12.</li>
                     </ol>
 
                     <h5 class="h6 fw-semibold">Polja u formi</h5>
@@ -169,19 +168,24 @@
                                     <td>Koristi se i kao naziv sheet-a u Excel obračunu</td>
                                 </tr>
                                 <tr>
+                                    <td>Rekapitulacija</td>
+                                    <td><span class="badge bg-danger">Da</span> za privremenu</td>
+                                    <td>Iznosi <em>ove</em> situacije. Zbir = bruto; za naplatu = bruto − avans % − depozit %</td>
+                                </tr>
+                                <tr>
                                     <td>Vrednost (bruto)</td>
-                                    <td><span class="badge bg-danger">Da</span></td>
-                                    <td><strong>Izvor istine</strong> — unosite iznos koji naplaćujete</td>
+                                    <td><span class="badge bg-warning text-dark">Avans</span></td>
+                                    <td>Za avans: predlog ugovoreno × avans %. Za privremenu se ne unosi ručno.</td>
                                 </tr>
                                 <tr>
                                     <td>% izvedenih radova</td>
                                     <td><span class="badge bg-secondary">Ne</span></td>
-                                    <td>Predlog iz ugovorene vrednosti; može ostati prazno</td>
+                                    <td>Informativni kumulativ; nije izvor bruta</td>
                                 </tr>
                                 <tr>
                                     <td>Kurs NBS (EUR→RSD)</td>
                                     <td><span class="badge bg-warning text-dark">Da</span> za avans na EUR ugovoru</td>
-                                    <td>Kurs na datum profakture; čuva se uz situaciju i prenosi u Excel (uplaćen avans u RSD)</td>
+                                    <td>Kurs pri uplati avansa (Excel N12). Kurs situacije (D49) unosite pri Preuzmi Excel.</td>
                                 </tr>
                                 <tr>
                                     <td>Datumi, valuta, prilog</td>
@@ -225,9 +229,9 @@
                     <h5 class="h6">Tabela „Obračun i praćenje računa”</h5>
                     <p class="small">Svaka kolona = jedna situacija. Redovi pokazuju:</p>
                     <ul class="small">
-                        <li><strong>Bruto</strong> — vrednost situacije</li>
-                        <li><strong>Avans</strong> — opravđen avans i zadržavanje ostalo (ažurira se po kumulativnom %)</li>
-                        <li><strong>Za naplatu / isplatu</strong> — iznos koji ide na račun (kod privremene = bruto)</li>
+                        <li><strong>Bruto</strong> — vrednost ove situacije (zbir rekapitulacije)</li>
+                        <li><strong>Avans</strong> — odbitak avansa (bruto × avans %); u Excel-u F35</li>
+                        <li><strong>Za naplatu / isplatu</strong> — posle avansa i depozita (nije jednak bruto)</li>
                         <li><strong>Opis</strong> — tekstualno objašnjenje obračuna za tu situaciju</li>
                     </ul>
 
@@ -246,15 +250,16 @@
                     <h4 class="mb-0"><i class="bi bi-file-earmark-excel"></i> 7. Excel obračun (izlazne situacije)</h4>
                 </div>
                 <div class="card-body">
-                    <p>Na stranici izlaznih računa možete generisati workbook u Structura formatu:</p>
+                    <p>Na stranici izlaznih računa, kartica <strong>Excel obračun situacija (Structura)</strong>:</p>
                     <ul class="small">
-                        <li>Sheet <code>rekapitulacija</code> — zbir po disciplinama, avans, retencija, kurs EUR→RSD</li>
-                        <li>Po jedan sheet po situaciji (naziv = naziv situacije iz Collision-a)</li>
-                        <li>Bruto po situaciji uzima se iz sačuvane <strong>vrednosti</strong> u bazi</li>
-                        <li><strong>Preuzmi Excel</strong> — lokalno; <strong>Ažuriraj na Drive-u</strong> — sinhronizacija na putanju iz konfiguracije projekta</li>
+                        <li><strong>Preuzmi Excel</strong> — ceo workbook: <code>rekapitulacija</code> + po jedan sheet po situaciji</li>
+                        <li>Dugme <em>Excel</em> u listi računa — samo ta privremena/konačna</li>
+                        <li>F23 = zbir rekapitulacija (ukupno izvedeni), F27 = prethodna, F31 = ova situacija</li>
+                        <li>Dva kursa: <strong>N12 kurs avansa</strong> (odbitak avansa u RSD), <strong>D49 kurs situacije</strong> (za uplatu F51 / D25)</li>
+                        <li>List situacije ide odozdo: D25 = F51, D22 = F35 × N12, D20 = istorijski RSD prethodne (nije F27 × D49)</li>
                     </ul>
                     <p class="small text-muted mb-0">
-                        Pri exportu unesite kurs, iznos uplaćenog avansa u RSD i kurs avansa — potrebno za kolone I–N u rekapitulaciji.
+                        Pri exportu: Kurs EUR→RSD = ova situacija (D49). Kurs pri avansu i uplaćen avans RSD se pune sa avansnog računa (N12 / M12).
                     </p>
                 </div>
             </div>
@@ -282,19 +287,16 @@
                 <div class="card-body">
                     <dl class="mb-0">
                         <dt>Da li moram unositi procenat?</dt>
-                        <dd class="mb-3">Ne. Dovoljno je uneti bruto. Procenat pomaže za praćenje kumulativa i kolonu Avans.</dd>
+                        <dd class="mb-3">Ne. Za privremenu unesite rekapitulaciju. Procenat je samo informativni kumulativ.</dd>
 
-                        <dt>Zašto se iznos menja kada unosim procenat?</dt>
-                        <dd class="mb-3">Samo ako polje bruto <strong>niste ručno popunili</strong> — tada sistem predlaže iznos iz ugovorene vrednosti i %.</dd>
+                        <dt>Odakle dolazi bruto?</dt>
+                        <dd class="mb-3">Sa <strong>rekapitulacije</strong> pri čuvanju. Ručna vrednost je za avans (predlog: ugovoreno × avans %).</dd>
 
-                        <dt>Šta ako se iznos razlikuje od % × ugovoreno?</dt>
-                        <dd class="mb-3">U praksi je to uobičajeno. Unesite stvarni iznos koji naplaćujete; % može biti informativan.</dd>
-
-                        <dt>Gde se vidi opravđen avans?</dt>
-                        <dd class="mb-3">U tabeli obračuna, kolona <strong>Avans</strong> — ne odbija se automatski sa privremene fakture.</dd>
+                        <dt>Da li se avans odbija sa privremene?</dt>
+                        <dd class="mb-3">Da. Za naplatu = bruto − avans % − depozit %. U Excel-u to su F35 i F43; u RSD avans ide po kursu avansa (N12).</dd>
 
                         <dt>Kako izmenim postojeću situaciju?</dt>
-                        <dd class="mb-0">U listi računa koristite <strong>Izmeni</strong>, promenite vrednost i sačuvajte — obračun se ponovo računa sa novim bruto iznosom.</dd>
+                        <dd class="mb-0">U listi <strong>Izmeni</strong>, korigujte rekapitulaciju i sačuvajte — bruto i za naplatu se ponovo računaju.</dd>
                     </dl>
                 </div>
             </div>

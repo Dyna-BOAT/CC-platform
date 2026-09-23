@@ -29,50 +29,66 @@
                     ({{ $fmt($saldo['avans_iznos'] ?? 0) }} {{ $valuta }})
                 @endif
                 @if(($saldo['retencija_procenat'] ?? 0) > 0)
-                    · Retencija: {{ $fmtPct($saldo['retencija_procenat']) }}
-                @endif
-                @if(($saldo['valuta'] ?? 'RSD') !== 'RSD')
-                    <br><span class="text-muted">Ugovor u {{ $saldo['valuta'] }} — za Excel unesite kurs NBS pri avansnoj profakturi i pri exportu privremene situacije.</span>
+                    · Depozit: {{ $fmtPct($saldo['retencija_procenat']) }}
                 @endif
             </div>
         </div>
 
-        @include('situacija.izlazna.partials.obracun-uputstvo')
+        @include('situacija.izlazna.partials.obracun-uputstvo', ['obracunUputstvoAccordionId' => 'obracunUputstvoAccordionTabela'])
 
-        <div class="row g-2 mb-3 small">
-            <div class="col-md-3">
-                <span class="text-muted">Limit 90% pre primopredaje:</span>
-                <strong>{{ $fmtValuta($saldo['limit_90'] ?? 0) }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Iskorišćeno (za naplatu + retencija):</span>
-                <strong>{{ $fmtValuta($saldo['iskorisceno_do_primopredaje'] ?? 0) }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Preostalo do limita:</span>
-                <strong class="{{ ($saldo['preostalo_do_limita_90'] ?? 0) <= 0 ? 'text-danger' : 'text-success' }}">
-                    {{ $fmtValuta($saldo['preostalo_do_limita_90'] ?? 0) }}
-                </strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Primopredaja:</span>
-                <strong>{{ ($saldo['primopredaja'] ?? false) ? 'Da' : 'Ne' }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Opravđen avans:</span>
-                <strong>{{ $fmtValuta($saldo['zatvoren_avans'] ?? 0) }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Preostali avans:</span>
-                <strong>{{ $fmtValuta($saldo['preostali_avans'] ?? 0) }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Ukupno retencija:</span>
-                <strong>{{ $fmtValuta($saldo['ukupno_retencija'] ?? 0) }}</strong>
-            </div>
-            <div class="col-md-3">
-                <span class="text-muted">Kumulativni % radova:</span>
-                <strong>{{ $fmtPct($saldo['kumulativni_procenat'] ?? 0) }}</strong>
+        <div class="accordion mb-3" id="obracunKpiAccordion">
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#obracunKpiBody" aria-expanded="false">
+                        Detalji limita i avansa
+                    </button>
+                </h2>
+                <div id="obracunKpiBody" class="accordion-collapse collapse" data-bs-parent="#obracunKpiAccordion">
+                    <div class="accordion-body">
+                        <div class="row g-2 small">
+                            <div class="col-md-3">
+                                <span class="text-muted">Limit 90% pre primopredaje:</span>
+                                <strong>{{ $fmtValuta($saldo['limit_90'] ?? 0) }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Iskorišćeno (za naplatu + retencija):</span>
+                                <strong>{{ $fmtValuta($saldo['iskorisceno_do_primopredaje'] ?? 0) }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Preostalo do limita:</span>
+                                <strong class="{{ ($saldo['preostalo_do_limita_90'] ?? 0) <= 0 ? 'text-danger' : 'text-success' }}">
+                                    {{ $fmtValuta($saldo['preostalo_do_limita_90'] ?? 0) }}
+                                </strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Primopredaja:</span>
+                                <strong>{{ ($saldo['primopredaja'] ?? false) ? 'Da' : 'Ne' }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Opravđen avans:</span>
+                                <strong>{{ $fmtValuta($saldo['zatvoren_avans'] ?? 0) }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Preostali avans:</span>
+                                <strong>{{ $fmtValuta($saldo['preostali_avans'] ?? 0) }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Ukupno retencija:</span>
+                                <strong>{{ $fmtValuta($saldo['ukupno_retencija'] ?? 0) }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="text-muted">Kumulativni % radova:</span>
+                                <strong>{{ $fmtPct($saldo['kumulativni_procenat'] ?? 0) }}</strong>
+                            </div>
+                            @if(($saldo['valuta'] ?? 'RSD') !== 'RSD')
+                                <div class="col-12 text-muted">
+                                    Ugovor u {{ $saldo['valuta'] }} — kurs avansa (N12) pri avansnoj profakturi; kurs situacije (D49) pri Preuzmi Excel.
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -131,27 +147,40 @@
             </table>
         </div>
 
-        <h6 class="mb-2">Šta je obračunato — po situaciji</h6>
-        <div class="list-group list-group-flush border rounded mb-0">
-            @foreach($cols as $col)
-                <div class="list-group-item py-2">
-                    <div class="d-flex flex-wrap justify-content-between gap-1 mb-1">
-                        <span class="fw-semibold">
-                            {{ ucfirst($col['tip'] ?? '') }}:
-                            {{ $col['naziv'] ?? '—' }}
-                            @if(!empty($col['bar']))
-                                <span class="text-muted">({{ $col['bar'] }})</span>
-                            @endif
-                        </span>
-                        <span class="small text-muted">
-                            Za naplatu: <strong>{{ $fmtValuta($col['za_naplatu'] ?? null) }}</strong>
-                        </span>
+        <div class="accordion mb-0" id="obracunOpisiAccordion">
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#obracunOpisiBody" aria-expanded="false">
+                        Šta je obračunato — po situaciji
+                    </button>
+                </h2>
+                <div id="obracunOpisiBody" class="accordion-collapse collapse" data-bs-parent="#obracunOpisiAccordion">
+                    <div class="accordion-body p-0">
+                        <div class="list-group list-group-flush">
+                            @foreach($cols as $col)
+                                <div class="list-group-item py-2">
+                                    <div class="d-flex flex-wrap justify-content-between gap-1 mb-1">
+                                        <span class="fw-semibold">
+                                            {{ ucfirst($col['tip'] ?? '') }}:
+                                            {{ $col['naziv'] ?? '—' }}
+                                            @if(!empty($col['bar']))
+                                                <span class="text-muted">({{ $col['bar'] }})</span>
+                                            @endif
+                                        </span>
+                                        <span class="small text-muted">
+                                            Za naplatu: <strong>{{ $fmtValuta($col['za_naplatu'] ?? null) }}</strong>
+                                        </span>
+                                    </div>
+                                    <p class="small text-muted mb-0">
+                                        {{ $col['opis'] ?? 'Nema sačuvanog opisa obračuna — situacija je uneta pre uvođenja automatskog obračuna ili ručno.' }}
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
-                    <p class="small text-muted mb-0">
-                        {{ $col['opis'] ?? 'Nema sačuvanog opisa obračuna — situacija je uneta pre uvođenja automatskog obračuna ili ručno.' }}
-                    </p>
                 </div>
-            @endforeach
+            </div>
         </div>
         @else
             <p class="text-muted mb-0">Nema evidentiranih avansnih, privremenih ili konačnih situacija za ovaj ugovor.</p>
@@ -169,7 +198,7 @@
 <div class="card mb-4 border-secondary">
     <div class="card-body">
         <h5 class="mb-2">Obračun izlaznih situacija</h5>
-        @include('situacija.izlazna.partials.obracun-uputstvo')
+        @include('situacija.izlazna.partials.obracun-uputstvo', ['obracunUputstvoAccordionId' => 'obracunUputstvoAccordionPrazno'])
         <p class="text-muted small mb-0">Evidentirajte prvu avansnu, privremenu ili konačnu situaciju da bi se ovde prikazala tabela i opis obračuna.</p>
     </div>
 </div>

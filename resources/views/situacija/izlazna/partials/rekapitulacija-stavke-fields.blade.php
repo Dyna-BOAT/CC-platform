@@ -22,7 +22,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Unesite <strong>iznose po situaciji</strong>. Pri čuvanju zbir postaje bruto, a formule računaju <strong>iznos za naplatu</strong> (odbitak avansa i depozita sa ugovora).
+                Unesite <strong>iznose ove situacije</strong> (ne kumulativ). Pri čuvanju zbir je bruto; avans % i depozit % sa ugovora daju <strong>za naplatu</strong>.
             </p>
 
             <div class="table-responsive">

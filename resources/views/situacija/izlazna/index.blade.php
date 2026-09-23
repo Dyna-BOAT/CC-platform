@@ -19,35 +19,46 @@
     @endif
 
     {{-- ================== FILTER ================== --}}
-    <div class="card mb-4">
-    <div class="card-body">
-        <h6 class="mb-3">Filter računa</h6>
-        <form method="GET">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label mb-1"><small>Broj projekta</small></label>
-                    <input type="text" name="broj_projekta" value="{{ request('broj_projekta') }}" class="form-control" placeholder="Broj projekta">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Od datuma</small></label>
-                    <input type="date" name="datum_od" value="{{ request('datum_od') }}" class="form-control">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Do datuma</small></label>
-                    <input type="date" name="datum_do" value="{{ request('datum_do') }}" class="form-control">
-                </div>
-
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary btn-sm w-100" style="margin-top: 24px;">Filtriraj</button>
-                </div>
-                <div class="col-md-3">
-                <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100" style="margin-top: 24px;">Reset</a>
+    @php
+        $filterOtvoren = request()->filled('broj_projekta') || request()->filled('datum_od') || request()->filled('datum_do');
+    @endphp
+    <div class="accordion mb-4" id="filterRacunaAccordion">
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button py-2 {{ $filterOtvoren ? '' : 'collapsed' }}" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#filterRacunaBody"
+                        aria-expanded="{{ $filterOtvoren ? 'true' : 'false' }}">
+                    Filter računa
+                </button>
+            </h2>
+            <div id="filterRacunaBody" class="accordion-collapse collapse {{ $filterOtvoren ? 'show' : '' }}"
+                 data-bs-parent="#filterRacunaAccordion">
+                <div class="accordion-body">
+                    <form method="GET">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label mb-1"><small>Broj projekta</small></label>
+                                <input type="text" name="broj_projekta" value="{{ request('broj_projekta') }}" class="form-control" placeholder="Broj projekta">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1"><small>Od datuma</small></label>
+                                <input type="date" name="datum_od" value="{{ request('datum_od') }}" class="form-control">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label mb-1"><small>Do datuma</small></label>
+                                <input type="date" name="datum_do" value="{{ request('datum_do') }}" class="form-control">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-primary btn-sm w-100" style="margin-top: 24px;">Filtriraj</button>
+                            </div>
+                            <div class="col-md-3">
+                                <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100" style="margin-top: 24px;">Reset</a>
+                            </div>
+                        </div>
+                    </form>
                 </div>
             </div>
-        </form>
-    </div>
+        </div>
     </div>
 
     @include('situacija.izlazna.partials.obracun-grid')
@@ -156,7 +167,7 @@
                     </select>
                     <div id="psitLookupStatusIzlazna" class="form-text">
                         @if($investitor)
-                            Bez broja: PSIT prikaže listu izlaznih faktura za investitora. Sa brojem: pretraga tačnog unosa.
+                            PSIT: unos broja ili lista računa investitora.
                         @else
                             <span class="text-danger">Projekat nema investitora na ugovoru — PSIT nije dostupan.</span>
                         @endif
@@ -392,22 +403,30 @@
                     @endif
                 </td>
                 <td class="small">
-                    @if(($project->rekapitulacijaRedovi ?? collect())->isNotEmpty())
-                        <ul class="list-unstyled mb-0">
-                            @foreach($project->rekapitulacijaRedovi as $red)
-                                @php
-                                    $stIznos = $s->rekapitulacijaStavke->first(
-                                        fn ($st) => mb_strtolower(trim($st->naziv)) === mb_strtolower(trim($red->naziv))
-                                    );
-                                @endphp
-                                <li>
-                                    {{ $red->naziv }}
-                                    @if($stIznos && (float) $stIznos->iznos > 0)
-                                        : {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $stIznos->iznos, $valutaSituacije) }}
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
+                    @php
+                        $rekapStavke = $s->rekapitulacijaStavke
+                            ->filter(fn ($st) => trim((string) $st->naziv) !== '' && (float) $st->iznos != 0.0)
+                            ->values();
+                        $rekapCount = $rekapStavke->count();
+                        $rekapSum = (float) $rekapStavke->sum('iznos');
+                        $rekapDetailsId = 'rekapDetalj' . $s->id;
+                    @endphp
+                    @if($rekapCount > 0)
+                        <button class="btn btn-link btn-sm p-0 text-decoration-none" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#{{ $rekapDetailsId }}"
+                                aria-expanded="false">
+                            {{ $rekapCount }} {{ $rekapCount === 1 ? 'stavka' : 'stavke' }}
+                            @if($rekapSum != 0.0)
+                                · {{ \App\Support\SituacijaObracunHelper::formatIznosValuta($rekapSum, $valutaSituacije) }}
+                            @endif
+                        </button>
+                        <div class="collapse" id="{{ $rekapDetailsId }}">
+                            <ul class="list-unstyled mb-0 mt-1">
+                                @foreach($rekapStavke as $st)
+                                    <li>{{ $st->naziv }}: {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $st->iznos, $valutaSituacije) }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
                     @else
                         <span class="text-muted">—</span>
                     @endif

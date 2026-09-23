@@ -15,28 +15,32 @@
         $brutoPreview = (float) ($lastPriv['bruto'] ?? 0);
     }
     $valutaRekap = $obracunSaldo['valuta'] ?? ($ugovor?->valutaKod() ?? 'EUR');
+    $rekapRedoviOtvoreni = $errors->has('rekapitulacija');
 @endphp
 
-<div class="card mb-3 border-secondary">
-    <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-            <div>
-                <h6 class="mb-0">Redovi rekapitulacije (discipline) — po projektu</h6>
-                <div class="small text-muted">
-                    Ovi redovi se upisuju u Excel sheet <code>rekapitulacija</code> (kolone A, B, F).
-                    Zbir kolone F = ukupno izvedeni radovi (kumulativ svih privremenih); zatim se odbija poslednja sačuvana privremena.
-                </div>
-            </div>
-            @if($brutoPreview > 0)
-                <span class="badge text-bg-light border">
-                    Poslednji bruto: {{ SituacijaObracunHelper::formatIznosValuta($brutoPreview, $valutaRekap) }}
-                </span>
-            @endif
-        </div>
+<div class="accordion mb-3" id="rekapitulacijaRedoviAccordion">
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button py-2 {{ $rekapRedoviOtvoreni ? '' : 'collapsed' }}" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#rekapitulacijaRedoviBody"
+                    aria-expanded="{{ $rekapRedoviOtvoreni ? 'true' : 'false' }}">
+                Redovi rekapitulacije (discipline)
+                @if($brutoPreview > 0)
+                    <span class="badge text-bg-light border ms-2 fw-normal">
+                        Poslednji bruto: {{ SituacijaObracunHelper::formatIznosValuta($brutoPreview, $valutaRekap) }}
+                    </span>
+                @endif
+            </button>
+        </h2>
+        <div id="rekapitulacijaRedoviBody" class="accordion-collapse collapse {{ $rekapRedoviOtvoreni ? 'show' : '' }}">
+            <div class="accordion-body">
+                <p class="small text-muted mb-2">
+                    Samo nazivi i redosled disciplina (Excel kolone A i B). Iznose unosite na svakoj privremenoj.
+                </p>
 
-        @if($errors->has('rekapitulacija'))
-            <div class="alert alert-danger py-2 small">{{ $errors->first('rekapitulacija') }}</div>
-        @endif
+                @if($errors->has('rekapitulacija'))
+                    <div class="alert alert-danger py-2 small">{{ $errors->first('rekapitulacija') }}</div>
+                @endif
 
         <form method="POST" action="{{ route('situacija-izlazna.rekapitulacija-redovi', $project) }}" id="rekapitulacija-redovi-form">
             @csrf
@@ -101,10 +105,11 @@
                 @endif
             </div>
             <div class="form-text mt-2">
-                Unesite samo nazive redova. Iznosi po disciplini dolaze sa svake privremene situacije (kumulativ u koloni F).
-                Bez sačuvanih redova Excel koristi grupe radova sa ugovora.
+                Bez sačuvanih naziva Excel koristi grupe radova sa ugovora.
             </div>
         </form>
+            </div>
+        </div>
     </div>
 </div>
 
