@@ -91,10 +91,11 @@
                         <li>Odbitak avansa = <code>B × A / 100</code></li>
                         <li>Posle avansa = <code>B − odbitak avansa</code></li>
                         <li>Zadržani depozit = <code>B × D / 100</code></li>
-                        <li><strong>Za naplatu (EUR)</strong> = <code>posle avansa − depozit</code></li>
+                        <li><strong>Za naplatu ({{ $valutaUputstvo }})</strong> = <code>posle avansa − depozit</code></li>
                     </ol>
                     <p class="mb-0 text-muted">
-                        U RSD: za uplatu = za naplatu EUR × <strong>kurs situacije (D49)</strong>.
+                        Na ovoj strani i u rekapitulaciji su iznosi u <strong>{{ $valutaUputstvo }}</strong>.
+                        U RSD (samo posle kursa): za uplatu = za naplatu × <strong>kurs situacije (D49)</strong>.
                         Odbitak avansa u RSD ide po <strong>kursu avansa (N12)</strong>, ne po D49.
                         @if($depozitProc > 0 || ($saldo['avans_procenat'] ?? 0) > 0)
                             Za ovaj ugovor:
@@ -216,7 +217,7 @@
                 <div class="mt-3 p-2 border rounded bg-white">
                     <div class="fw-semibold mb-1">Tabela „Obračun i praćenje računa”</div>
                     <ul class="mb-0 ps-3">
-                        <li><strong>Bruto</strong> — ova situacija (zbir rekapitulacije), valuta ugovora.</li>
+                        <li><strong>Bruto</strong> — ova situacija (zbir rekapitulacije), u {{ $valutaUputstvo }} kao i rekapitulacija.</li>
                         <li><strong>Avans</strong> — praćenje opravdanog avansa (F35 u Excel-u = bruto × avans %).</li>
                         <li><strong>Oslobođena retencija</strong> — samo na konačnoj.</li>
                         <li><strong>Za naplatu</strong> — posle odbitka avansa i depozita (F45 / F51).</li>

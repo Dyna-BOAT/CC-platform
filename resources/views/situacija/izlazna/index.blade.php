@@ -290,6 +290,9 @@
                     'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
                     'initialRows' => $rekapitulacijaFormRows,
                     'prethodnaKumulativ' => $prethodnaKumulativNova,
+                    'valutaRekap' => $kpiValuta ?? ($ugovor?->valutaKod() ?? 'EUR'),
+                    'ugovor' => $ugovor ?? null,
+                    'obracunSaldo' => $obracunSaldo ?? null,
                 ])
 
                 <div class="col-md-4" id="izlaznaVrednostBox">
@@ -616,6 +619,9 @@
                         'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
                         'initialRows' => $projectRekapitulacijaFormRows ?? [],
                         'prethodnaKumulativ' => 0,
+                        'valutaRekap' => $ugovor?->valutaKod() ?? 'EUR',
+                        'ugovor' => $ugovor ?? null,
+                        'obracunSaldo' => $obracunSaldo ?? null,
                     ])
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
                         <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
@@ -975,11 +981,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const sum = sumRekapitulacijaRows(prefix);
         const prethodna = prethodnaKumulativForPanel(prefix);
         const period = Math.max(0, sum - prethodna);
-        if (sumEl) sumEl.textContent = formatSrAmount(sum);
+        const panel = rekapitulacijaPanelEl(prefix);
+        const valuta = (panel?.getAttribute('data-valuta') || izlaznaValutaEl?.value || 'EUR').toUpperCase();
+        const withValuta = function (n) { return formatSrAmount(n) + '\u00a0' + valuta; };
+        if (sumEl) sumEl.textContent = withValuta(sum);
         const prethodnaEl = document.querySelector('[data-rekapitulacija-prethodna][data-prefix="' + (prefix || '') + '"]');
         const periodEl = document.querySelector('[data-rekapitulacija-period][data-prefix="' + (prefix || '') + '"]');
-        if (prethodnaEl) prethodnaEl.textContent = formatSrAmount(prethodna);
-        if (periodEl) periodEl.textContent = formatSrAmount(period);
+        if (prethodnaEl) prethodnaEl.textContent = withValuta(prethodna);
+        if (periodEl) periodEl.textContent = withValuta(period);
     }
 
     function reindexRekapitulacijaRows(prefix) {
@@ -1530,6 +1539,11 @@ document.addEventListener('DOMContentLoaded', function () {
             izlaznaValutaEl.value = kpi.valuta;
             const prikaz = document.getElementById('izlaznaValutaPrikaz');
             if (prikaz) prikaz.value = kpi.valuta;
+            document.querySelectorAll('[data-rekapitulacija-panel]').forEach(function (panel) {
+                panel.setAttribute('data-valuta', String(kpi.valuta).toUpperCase());
+            });
+            updateRekapitulacijaSum('');
+            updateRekapitulacijaSum('edit');
         }
         syncKursBoxVisibility();
         updateValutaPlacanjaHint(
@@ -1595,7 +1609,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Odbitak avansa', obr.odbitak_avans_iznos],
                 ['Depozit', obr.depozit_iznos ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],
-                ['Za naplatu (RSD)', obr.za_naplatu_rsd],
             ];
 
         lastObracunPreview = obr;

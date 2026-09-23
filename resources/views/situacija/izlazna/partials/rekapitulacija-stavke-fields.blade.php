@@ -7,9 +7,13 @@
     $initialRows = $initialRows ?? [];
     $ugovorGrupe = $ugovorGrupeRadova ?? collect();
     $prethodnaKumulativ = (float) ($prethodnaKumulativ ?? 0);
+    $valutaRekap = strtoupper((string) ($valutaRekap ?? $obracunSaldo['valuta'] ?? ($ugovor ?? null)?->valutaKod() ?? 'EUR'));
+    if (! in_array($valutaRekap, ['EUR', 'USD', 'RSD'], true)) {
+        $valutaRekap = 'EUR';
+    }
 @endphp
 
-<div class="col-12" id="{{ $panelId }}" data-rekapitulacija-panel data-prefix="{{ $prefix }}" data-prethodna-kumulativ="{{ $prethodnaKumulativ }}">
+<div class="col-12" id="{{ $panelId }}" data-rekapitulacija-panel data-prefix="{{ $prefix }}" data-prethodna-kumulativ="{{ $prethodnaKumulativ }}" data-valuta="{{ $valutaRekap }}">
     <div class="card border-secondary bg-light">
         <div class="card-body py-2 px-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -23,7 +27,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Iznosi su <strong>ukupno izvedeni u EUR</strong> (kumulativ do ove situacije). Od zbira se odbija zbir prethodnih perioda (F27); razlika je bruto ove situacije, pa avans i depozit daju za naplatu.
+                Iznosi i obračun su u <strong>{{ $valutaRekap }}</strong> (ukupno izvedeni, kumulativ do ove situacije). Od zbira se odbija zbir prethodnih perioda (F27); razlika je bruto ove situacije, pa avans i depozit daju za naplatu. RSD je samo posle kursa.
             </p>
 
             <div class="table-responsive">
@@ -31,7 +35,7 @@
                     <thead class="table-light">
                         <tr>
                             <th style="width:55%">Naziv (disciplina / grupa)</th>
-                            <th style="width:30%">Iznos</th>
+                            <th style="width:30%">Iznos ({{ $valutaRekap }})</th>
                             <th style="width:15%"></th>
                         </tr>
                     </thead>

@@ -21,7 +21,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-            <h5 class="mb-0">Obračun i praćenje računa</h5>
+            <h5 class="mb-0">Obračun i praćenje računa <span class="small fw-normal text-muted">({{ $valuta }})</span></h5>
             <div class="small text-muted text-end">
                 Ugovoreno: <strong>{{ $fmtValuta($saldo['ugovoreno'] ?? 0) }}</strong>
                 @if(!empty($saldo['avans_procenat']))
@@ -133,13 +133,13 @@
                                     $tipKolone = (string) ($col['tip'] ?? '');
                                     $prikazi = empty($row['tips']) || in_array($tipKolone, $row['tips'], true);
                                 @endphp
-                                <td>{{ $prikazi ? $fmt($col[$row['key']] ?? null) : '—' }}</td>
+                                <td>{{ $prikazi ? $fmtValuta($col[$row['key']] ?? null) : '—' }}</td>
                             @endforeach
                             <td class="table-secondary fw-semibold">
                                 @if($row['key'] === 'oslobodjena_retencija')
-                                    {{ $fmt(collect($cols)->sum(fn ($c) => (float) ($c['oslobodjena_retencija'] ?? 0))) }}
+                                    {{ $fmtValuta(collect($cols)->sum(fn ($c) => (float) ($c['oslobodjena_retencija'] ?? 0))) }}
                                 @else
-                                    {{ $fmt($sums[$row['key']] ?? null) }}
+                                    {{ $fmtValuta($sums[$row['key']] ?? null) }}
                                 @endif
                             </td>
                         </tr>
