@@ -139,7 +139,13 @@ class SituacijaObracunHelper
             $code = 'RSD';
         }
 
-        return self::formatIznos($amount) . "\u{00a0}" . $code;
+        $suffix = match ($code) {
+            'EUR' => '€',
+            'USD' => 'USD',
+            default => 'Din.',
+        };
+
+        return self::formatIznos($amount) . "\u{00a0}" . $suffix;
     }
 
     /**

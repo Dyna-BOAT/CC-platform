@@ -67,7 +67,7 @@
                                 <li>Odbitak avansa = bruto × avans %</li>
                                 <li>Depozit = bruto × depozit %</li>
                                 <li><strong>Za naplatu = bruto − avans − depozit</strong></li>
-                                <li>U Excel-u je to F31 → F35 → F43 → F45; UKUPNO IZVEDENI (F23) je zbir svih rekapitulacija, pa se odbija prethodna (F27)</li>
+                                <li>U Excel-u je to F31 → F35 → F43 → F45; F23 je ukupno izvedeni, F27 je ukupno sa poslednje prethodne situacije (ne zbir svih ranijih)</li>
                             </ul>
                         </div>
                     </div>
@@ -209,7 +209,7 @@
                     <ul class="mb-0 ps-3">
                         <li><strong>Na situaciji</strong> (forma Nova / Izmeni) — ukupno izvedeni iznosi (kumulativ). Zbir = F23; bruto = zbir − prethodna (F31).</li>
                         <li><strong>Po projektu</strong> (kartica Excel, forma <em>Redovi rekapitulacije</em>) — samo nazivi i redosled disciplina. Ne unosite iznose tamo.</li>
-                        <li>F23 = zbir svih tih iznosa (ukupno izvedeni). F27 = prethodna. F31 = ova situacija.</li>
+                        <li>F23 = ukupno izvedeni na ovoj. F27 = ukupno sa poslednje prethodne. F31 = ova situacija (F23 − F27).</li>
                         <li>Detaljnije formule: uputstvo <em>Kako je napravljen Excel obračun</em> u kartici iznad.</li>
                     </ul>
                 </div>

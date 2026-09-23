@@ -239,6 +239,37 @@ class StructuraSituacijaObracunAccuracyTest extends TestCase
         $this->assertEqualsWithDelta(760338.51, $vii['kumulativ'], 0.05);
     }
 
+    public function test_f27_is_last_situacija_ukupno_not_sum_of_all_periods(): void
+    {
+        $poslednjaPrethodna = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(621963.70, 0);
+        $this->assertEqualsWithDelta(621963.70, $poslednjaPrethodna['kumulativ'], 0.01);
+
+        $tekuca = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(760338.51, $poslednjaPrethodna['kumulativ']);
+        $this->assertEqualsWithDelta(621963.70, $tekuca['prethodna'], 0.01);
+        $this->assertEqualsWithDelta(138374.81, $tekuca['period'], 0.01);
+        $this->assertNotEquals(80145.64 + 93856.72 + 27884.96, $tekuca['prethodna']);
+    }
+
+    public function test_fewer_previous_situacije_still_use_previous_recap_as_f27(): void
+    {
+        $prethodna = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(621963.70, 0);
+        $this->assertEqualsWithDelta(621963.70, $prethodna['kumulativ'], 0.01);
+
+        $vii = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(760338.51, $prethodna['kumulativ']);
+        $this->assertEqualsWithDelta(621963.70, $vii['prethodna'], 0.01);
+        $this->assertEqualsWithDelta(138374.81, $vii['period'], 0.01);
+
+        $svc = new StructuraSituacijaObracunService(
+            $this->createStub(IzlaznaSituacijaObracunService::class)
+        );
+        $chain = $svc->chainForBruto((float) $vii['period'], 25.0, 10.0, 117.3759);
+        $this->assertEqualsWithDelta(34593.70, $chain['odbitak_avans_eur'], 0.02);
+        $this->assertEqualsWithDelta(103781.11, $chain['posle_avansa_eur'], 0.02);
+        $this->assertEqualsWithDelta(13837.48, $chain['retencija_eur'], 0.02);
+        $this->assertEqualsWithDelta(89943.63, $chain['za_uplatu_eur'], 0.02);
+        $this->assertEqualsWithDelta(10557214.37, $chain['za_uplatu_rsd'], 0.30);
+    }
+
     public function test_privremena_period_is_rekap_sum_minus_previous_kumulativ(): void
     {
         $split = SituacijaRekapitulacijaStavkeSync::periodAndKumulativ(760338.51104614, 621963.69764614);

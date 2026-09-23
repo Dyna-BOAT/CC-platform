@@ -188,6 +188,7 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('F' . ($r23 + 2), '=F' . $r23 . '+F' . ($r23 + 1));
 
         $rim = $n > 0 ? RomanNumeral::fromInt($n) : '';
+        $redna = $n > 0 ? RomanNumeral::srZenskiLokativ($n) : '';
         $prethRim = $n > 1 ? RomanNumeral::fromInt($n - 1) . ' ' : '';
         $prethLabel = $n > 1
             ? 'ODBIJA SE ' . $prethRim . 'PRIVREMENA SITUACIJA  BEZ PDV-a:'
@@ -213,20 +214,20 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('B' . ($r35 + 2), 'ODBIJA SE UPLAĆEN AVANS SA PDV-OM:');
         $sheet->setCellValue('F' . ($r35 + 2), '=F' . $r35 . '+F' . ($r35 + 1));
 
-        $sheet->setCellValue('B' . $r39, 'UKUPNO ZA UPLATU PO ' . $rim . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
+        $sheet->setCellValue('B' . $r39, 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
         $sheet->setCellValue('F' . $r39, '=F' . $r31 . '-F' . $r35);
         $sheet->setCellValue('B' . ($r39 + 1), 'PDV:');
         $sheet->setCellValue('F' . ($r39 + 1), 0);
-        $sheet->setCellValue('B' . ($r39 + 2), 'UKUPNO ZA UPLATU PO ' . $rim . ' PRIVREMENOJ SITUACIJI SA PDV-om:');
+        $sheet->setCellValue('B' . ($r39 + 2), 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI SA PDV-om:');
         $sheet->setCellValue('F' . ($r39 + 2), '=F' . $r39);
 
         $sheet->setCellValue('B' . $r43, 'ZADRŽAVA SE DEPOZIT ' . $retProc . '% ( GARANCIJA ZA DOBRO IZVRŠENJE POSLA) :');
         $sheet->setCellValue('F' . $r43, '=F' . $r31 . '*$J$7/100');
-        $sheet->setCellValue('B' . $r45, 'UKUPNO ZA UPLATU PO ' . $rim . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
+        $sheet->setCellValue('B' . $r45, 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
         $sheet->setCellValue('F' . $r45, '=F' . $r39 . '-F' . $r43);
         $sheet->setCellValue('B' . ($r45 + 1), 'PDV:');
         $sheet->setCellValue('F' . ($r45 + 1), 0);
-        $sheet->setCellValue('B' . ($r45 + 2), 'UKUPNO ZA UPLATU PO ' . $rim . ' PRIVREMENOJ SITUACIJI SA PDV-om:');
+        $sheet->setCellValue('B' . ($r45 + 2), 'UKUPNO ZA UPLATU PO ' . $redna . ' PRIVREMENOJ SITUACIJI SA PDV-om:');
         $sheet->setCellValue('F' . ($r45 + 2), '=F' . $r45);
 
         $sheet->setCellValue('B' . $r49, 'Obračun po srednjem kursu evra NBS na dan ' . $datum . ' godine  1€=');
@@ -255,8 +256,8 @@ class SituacijaObracunExcelExporter
         $this->rekapRowByPrivremena['_avans_header'] = $avansHeaderRow;
         $sheet->setCellValue('I' . $avansHeaderRow, 'Obračun avansa');
         $sheet->setCellValue('K' . $avansHeaderRow, 'Uplaćen avans');
-        $sheet->setCellValue('L' . ($avansHeaderRow - 1), 'EUR');
-        $sheet->setCellValue('M' . ($avansHeaderRow - 1), 'RSD');
+        $sheet->setCellValue('L' . ($avansHeaderRow - 1), '€');
+        $sheet->setCellValue('M' . ($avansHeaderRow - 1), 'Din.');
         $sheet->setCellValue('N' . ($avansHeaderRow - 1), 'Kurs avansa');
         $sheet->setCellValue('N' . $avansHeaderRow, (float) ($avans['kurs'] ?? $kurs));
         $uplacenEur = (float) ($avans['uplacen_eur'] ?? 0);
@@ -323,11 +324,11 @@ class SituacijaObracunExcelExporter
         $sheet->getStyle('L' . $avansHeaderRow . ':L' . max($avansHeaderRow + 2, $sitRow))
             ->getNumberFormat()->setFormatCode('#,##0.00" €"');
         $sheet->getStyle('M' . $avansHeaderRow . ':M' . max($avansHeaderRow + 2, $sitRow))
-            ->getNumberFormat()->setFormatCode('#,##0.00" RSD"');
+            ->getNumberFormat()->setFormatCode('#,##0.00" Din."');
         $sheet->getStyle('N' . $avansHeaderRow)
             ->getNumberFormat()->setFormatCode('#,##0.0000');
         $sheet->getStyle('D' . $r49)
-            ->getNumberFormat()->setFormatCode('#,##0.0000');
+            ->getNumberFormat()->setFormatCode('#,##0.0000" Din."');
     }
 
     /**

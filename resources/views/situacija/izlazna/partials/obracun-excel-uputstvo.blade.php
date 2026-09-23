@@ -36,7 +36,7 @@
                     <li><strong>J6 / J7</strong> — Avans % i Depozit % sa ugovora. Izmena menja F35, F43 i list situacije.</li>
                     <li><strong>F21</strong> = <code>SUM(F10:Fn)</code> — UKUPNO RADOVI.</li>
                     <li><strong>F23</strong> = F21 — UKUPNO IZVEDENI BEZ PDV (isti zbir). <strong>F25</strong> = F23 + PDV 0.</li>
-                    <li><strong>F27</strong> — zbir perioda prethodnih privremenih (I+II+…+N−1), ne samo poslednji period.</li>
+                    <li><strong>F27</strong> — ukupno na <em>poslednjoj prethodnoj</em> situaciji (njen F23). Ne sabiraju se sve ranije situacije.</li>
                     <li><strong>F31</strong> = F23 − F27 — bruto <em>ove</em> privremene.</li>
                     <li><strong>F35</strong> = F31 × J6/100 — odbitak avansa.</li>
                     <li><strong>F39</strong> = F31 − F35 — posle avansa.</li>

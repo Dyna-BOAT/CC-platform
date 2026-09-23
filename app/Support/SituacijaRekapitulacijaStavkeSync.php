@@ -103,12 +103,38 @@ class SituacijaRekapitulacijaStavkeSync
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>  $situacije
-     * @return array<int, array{period: float, kumulativ: float, prethodna: float}>
+     * Ukupno na situaciji (F23) — rekapitulacija / sačuvani kumulativ.
+     * To se odbija na sledećoj (F27), ne zbir svih ranijih perioda.
      */
-    public static function runningSplits($situacije, ?int $excludeId = null): array
+    public static function ukupnoNaSituaciji(SituacijaIzlazna $situacija): float
     {
-        $privs = collect($situacije)
+        $recap = self::recapSum($situacija);
+        if ($recap > 0) {
+            return $recap;
+        }
+
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+        $kumulativ = (float) ($obr['kumulativ'] ?? 0);
+        if ($kumulativ > 0) {
+            return round($kumulativ, 4);
+        }
+
+        $prethodna = (float) ($obr['prethodna'] ?? 0);
+        $period = self::storedPeriod($situacija);
+        if ($prethodna > 0 || $period > 0) {
+            return round($prethodna + $period, 4);
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>|iterable<int, SituacijaIzlazna>  $situacije
+     * @return \Illuminate\Support\Collection<int, SituacijaIzlazna>
+     */
+    public static function sortedPrivremene($situacije, ?int $excludeId = null)
+    {
+        return collect($situacije)
             ->filter(fn ($s) => (string) ($s->tip ?? '') === 'privremena'
                 && ($excludeId === null || (int) $s->id !== (int) $excludeId))
             ->sortBy(function ($s) {
@@ -117,19 +143,23 @@ class SituacijaRekapitulacijaStavkeSync
                 return ($d ? $d->format('Y-m-d') : '0000-00-00') . '-' . str_pad((string) $s->id, 8, '0', STR_PAD_LEFT);
             })
             ->values();
+    }
 
-        $kumulativ = 0.0;
+    /**
+     * @param  \Illuminate\Support\Collection<int, SituacijaIzlazna>  $situacije
+     * @return array<int, array{period: float, kumulativ: float, prethodna: float}>
+     */
+    public static function runningSplits($situacije, ?int $excludeId = null): array
+    {
+        $privs = self::sortedPrivremene($situacije, $excludeId);
+
+        $prethodnaUkupno = 0.0;
         $out = [];
         foreach ($privs as $s) {
-            $obr = is_array($s->obracun_json) ? $s->obracun_json : [];
-            $split = self::splitFromStored(
-                (float) ($obr['kumulativ'] ?? 0),
-                self::recapSum($s),
-                self::storedPeriod($s),
-                $kumulativ,
-            );
-            $kumulativ = $split['kumulativ'];
+            $ukupno = self::ukupnoNaSituaciji($s);
+            $split = self::periodAndKumulativ($ukupno, $prethodnaUkupno, self::storedPeriod($s));
             $out[(int) $s->id] = $split;
+            $prethodnaUkupno = $split['kumulativ'];
         }
 
         return $out;
@@ -173,12 +203,12 @@ class SituacijaRekapitulacijaStavkeSync
      */
     public static function prethodnaKumulativ($situacije, ?int $excludeId = null): float
     {
-        $splits = self::runningSplits($situacije, $excludeId);
-        if ($splits === []) {
+        $last = self::sortedPrivremene($situacije, $excludeId)->last();
+        if (! $last) {
             return 0.0;
         }
 
-        return (float) (end($splits)['kumulativ'] ?? 0);
+        return self::ukupnoNaSituaciji($last);
     }
 
     /**

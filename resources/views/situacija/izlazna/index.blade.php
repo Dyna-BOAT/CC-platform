@@ -983,7 +983,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const period = Math.max(0, sum - prethodna);
         const panel = rekapitulacijaPanelEl(prefix);
         const valuta = (panel?.getAttribute('data-valuta') || izlaznaValutaEl?.value || 'EUR').toUpperCase();
-        const withValuta = function (n) { return formatSrAmount(n) + '\u00a0' + valuta; };
+        const withValuta = function (n) { return formatSrAmount(n) + '\u00a0' + valutaSuffix(valuta); };
         if (sumEl) sumEl.textContent = withValuta(sum);
         const prethodnaEl = document.querySelector('[data-rekapitulacija-prethodna][data-prefix="' + (prefix || '') + '"]');
         const periodEl = document.querySelector('[data-rekapitulacija-period][data-prefix="' + (prefix || '') + '"]');
@@ -1486,18 +1486,23 @@ document.addEventListener('DOMContentLoaded', function () {
         syncEditVrednostFieldVisibility();
     }
 
-    function fmtKpiAmount(amount, valuta) {
-        const x = parseFloat(amount);
+    function valutaSuffix(valuta) {
         const code = String(valuta || 'RSD').toUpperCase();
-        if (!Number.isFinite(x)) return '—';
-        return formatSrAmount(x) + '\u00a0' + code;
+        if (code === 'EUR') return '€';
+        if (code === 'USD') return 'USD';
+        return 'Din.';
     }
 
-    function fmtMoneyValuta(n) {
-        const code = izlaznaValutaEl?.value || 'RSD';
+    function fmtKpiAmount(amount, valuta) {
+        const x = parseFloat(amount);
+        if (!Number.isFinite(x)) return '—';
+        return formatSrAmount(x) + '\u00a0' + valutaSuffix(valuta);
+    }
+
+    function fmtMoneyValuta(n, valuta) {
         const x = parseFloat(n);
         if (!Number.isFinite(x)) return '—';
-        return formatSrAmount(x) + '\u00a0' + code;
+        return formatSrAmount(x) + '\u00a0' + valutaSuffix(valuta || izlaznaValutaEl?.value || 'EUR');
     }
 
     function updateKpiFromUgovor() {
@@ -1603,12 +1608,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Za naplatu', obr.za_naplatu],
             ]
             : [
-                ['Ukupno izvedeni', obr.kumulativ],
-                ['Prethodna', obr.prethodna],
-                ['Ova situacija (bruto)', obr.bruto],
-                ['Odbitak avansa', obr.odbitak_avans_iznos],
-                ['Depozit', obr.depozit_iznos ?? obr.retencija],
-                ['Za naplatu', obr.za_naplatu],
+                ['Ukupno izvedeni bez PDV-a', obr.kumulativ],
+                ['Odbija se prethodna', obr.prethodna],
+                ['Radovi po ovoj situaciji', obr.bruto],
+                ['Odbija se avans', obr.odbitak_avans_iznos],
+                ['Za uplatu posle avansa', (Number(obr.bruto || 0) - Number(obr.odbitak_avans_iznos || 0))],
+                ['Zadržava se depozit', obr.depozit_iznos ?? obr.retencija],
+                ['Za uplatu', obr.za_naplatu],
             ];
 
         lastObracunPreview = obr;

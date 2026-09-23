@@ -27,7 +27,7 @@
 
             <p class="small text-muted mb-2">
                 Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
-                Iznosi i obračun su u <strong>{{ $valutaRekap }}</strong> (ukupno izvedeni, kumulativ do ove situacije). Od zbira se odbija zbir prethodnih perioda (F27); razlika je bruto ove situacije, pa avans i depozit daju za naplatu. RSD je samo posle kursa.
+                Iznosi i obračun su u <strong>{{ $valutaRekap }}</strong> (ukupno izvedeni do ove situacije). Od zbira se odbija <strong>ukupno sa poslednje prethodne situacije</strong> (F27), ne svaka ranija posebno. Razlika je bruto ove situacije, pa avans i depozit daju za naplatu. Dinari su samo posle kursa.
             </p>
 
             <div class="table-responsive">
