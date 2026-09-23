@@ -670,6 +670,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/asistent-direktora', [DirectorVoiceAssistantController::class, 'show'])->name('asistent-direktora');
     Route::post('/asistent-direktora/ask', [DirectorVoiceAssistantController::class, 'ask'])->name('asistent-direktora.ask');
     Route::post('/asistent-direktora/transcribe', [DirectorVoiceAssistantController::class, 'transcribe'])->name('asistent-direktora.transcribe');
+    Route::post('/asistent-direktora/tts', [DirectorVoiceAssistantController::class, 'tts'])->name('asistent-direktora.tts');
     Route::get('/projects/{project}/assistant', [ProjectDeadlineAssistantController::class, 'show'])->name('projects.assistant');
     Route::post('/projects/{project}/assistant/chat', [ProjectDeadlineAssistantController::class, 'chat'])->name('projects.assistant.chat');
     Route::get('/projects/{project}/assistant/chat/{jobId}', [ProjectDeadlineAssistantController::class, 'chatStatus'])->name('projects.assistant.chat.status');

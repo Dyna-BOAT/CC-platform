@@ -77,6 +77,8 @@
     const voiceHint = document.getElementById('voice-hint');
     const askUrl = @json(route('asistent-direktora.ask'));
     const transcribeUrl = @json(route('asistent-direktora.transcribe'));
+    const ttsUrl = @json(route('asistent-direktora.tts'));
+    const SERVER_VOICE = '__server__';
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const ua = navigator.userAgent || '';
     const isIOS = /iPad|iPhone|iPod/.test(ua)
@@ -101,6 +103,7 @@
     let draftFinal = '';
     let lastSpeak = '';
     let speakChain = Promise.resolve();
+    let currentAudio = null;
 
     function splitSendCommand(text) {
         const raw = String(text || '').replace(/\s+/g, ' ').trim();
@@ -247,18 +250,10 @@
         const list = serbianVoices();
         const current = voiceSelect.value || localStorage.getItem('directorVoiceName') || '';
         voiceSelect.innerHTML = '';
-        if (list.length === 0) {
-            const opt = document.createElement('option');
-            opt.value = '';
-            opt.textContent = 'Nema srpskog glasa u pregledaču';
-            voiceSelect.appendChild(opt);
-            if (voiceHint) {
-                voiceHint.textContent = isIOS
-                    ? 'Chrome na iPhoneu koristi sistemski srpski glas (Milena). Podešavanja → Pristupačnost → Izgovoreni sadržaj → Glasovi → srpski.'
-                    : 'U Chromeu dodajte srpski glas (Google srpski). Engleski glas ne koristim.';
-            }
-            return;
-        }
+        const serverOpt = document.createElement('option');
+        serverOpt.value = SERVER_VOICE;
+        serverOpt.textContent = 'Srpski čitač';
+        voiceSelect.appendChild(serverOpt);
         list.slice().sort(function (a, b) { return scoreSerbianVoice(b) - scoreSerbianVoice(a); }).forEach(function (voice) {
             const opt = document.createElement('option');
             opt.value = voice.name;
@@ -266,18 +261,19 @@
             voiceSelect.appendChild(opt);
         });
         const preferred = preferredSerbianVoice();
-        voiceSelect.value = list.some(function (voice) { return voice.name === current; })
-            ? current
-            : (preferred ? preferred.name : list[0].name);
-        if (voiceSelect.value) {
-            localStorage.setItem('directorVoiceName', voiceSelect.value);
+        if (current === SERVER_VOICE || current === '' || !list.some(function (voice) { return voice.name === current; })) {
+            voiceSelect.value = preferred && current !== '' && current !== SERVER_VOICE ? preferred.name : SERVER_VOICE;
+        } else {
+            voiceSelect.value = current;
         }
+        if (!preferred) {
+            voiceSelect.value = SERVER_VOICE;
+        }
+        localStorage.setItem('directorVoiceName', voiceSelect.value);
         if (voiceHint) {
-            voiceHint.textContent = isChrome && !isIOS
-                ? 'Chrome čita samo srpski glas, bez engleskog.'
-                : (isIOS
-                    ? 'Chrome na iPhoneu čita srpski glas (Milena).'
-                    : 'Čita samo srpski glas, bez engleskog.');
+            voiceHint.textContent = voiceSelect.value === SERVER_VOICE
+                ? 'Chrome nema ugrađen srpski glas, zato čita srpski čitač sa servera.'
+                : 'Čita srpski glas, bez engleskog.';
         }
     }
 
@@ -299,9 +295,27 @@
 
     function pickVoice() {
         const selectedName = voiceSelect && voiceSelect.value ? voiceSelect.value : (localStorage.getItem('directorVoiceName') || '');
+        if (selectedName === SERVER_VOICE) {
+            return null;
+        }
         const list = serbianVoices();
         return list.find(function (voice) { return voice.name === selectedName; })
             || preferredSerbianVoice();
+    }
+
+    function useServerTts() {
+        const selected = (voiceSelect && voiceSelect.value) || localStorage.getItem('directorVoiceName') || SERVER_VOICE;
+        return selected === SERVER_VOICE || !pickVoice();
+    }
+
+    function stopServerAudio() {
+        if (currentAudio) {
+            try {
+                currentAudio.pause();
+                currentAudio.src = '';
+            } catch (e) {}
+            currentAudio = null;
+        }
     }
 
     function chunkText(text) {
@@ -309,15 +323,16 @@
         if (!clean) {
             return [];
         }
-        if (isSafariKit) {
+        if (isSafariKit && !useServerTts()) {
             return [clean];
         }
+        const limit = useServerTts() ? 160 : 180;
         const parts = clean.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [clean];
         const chunks = [];
         let buf = '';
         parts.forEach(function (part) {
             const piece = part.trim();
-            if ((buf + ' ' + piece).trim().length > 180) {
+            if ((buf + ' ' + piece).trim().length > limit) {
                 if (buf) {
                     chunks.push(buf.trim());
                 }
@@ -416,11 +431,73 @@
         return pickVoice();
     }
 
+    async function playServerChunk(piece) {
+        const res = await fetch(ttsUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json, audio/mpeg, audio/wav',
+                'X-CSRF-TOKEN': csrfToken(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ text: piece }),
+        });
+        if (!res.ok) {
+            const data = await res.json().catch(function () { return {}; });
+            throw new Error(data.message || 'Srpski čitač nije odgovorio.');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        await new Promise(function (resolve, reject) {
+            const audio = new Audio(url);
+            currentAudio = audio;
+            audio.onended = function () {
+                URL.revokeObjectURL(url);
+                if (currentAudio === audio) {
+                    currentAudio = null;
+                }
+                resolve();
+            };
+            audio.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('Audio nije mogao da se pusti.'));
+            };
+            const play = audio.play();
+            if (play && play.catch) {
+                play.catch(reject);
+            }
+        });
+    }
+
     function actuallySpeak(text) {
         const spoken = String(text || '').trim();
         speakChain = speakChain.catch(function () {}).then(function () {
             return new Promise(function (resolve) {
-                if (!window.speechSynthesis || !spoken || stopped) {
+                if (!spoken || stopped) {
+                    resolve();
+                    return;
+                }
+                if (useServerTts()) {
+                    stopServerAudio();
+                    const chunks = chunkText(spoken);
+                    let i = 0;
+                    function next() {
+                        if (stopped || i >= chunks.length) {
+                            resolve();
+                            return;
+                        }
+                        playServerChunk(chunks[i]).then(function () {
+                            i += 1;
+                            next();
+                        }).catch(function () {
+                            resolve();
+                        });
+                    }
+                    next();
+                    return;
+                }
+                if (!window.speechSynthesis) {
                     resolve();
                     return;
                 }
@@ -806,6 +883,7 @@
         try { recognition?.stop(); } catch (e) {}
         stopMediaTracks();
         stopSpeakWatchdog();
+        stopServerAudio();
         window.speechSynthesis?.cancel();
         setListeningUi(false);
         statusEl.textContent = 'Zaustavljeno.';

@@ -7,6 +7,7 @@ use App\Services\DirectorVoice\DirectorVoiceFilterParser;
 use App\Services\DirectorVoice\DirectorVoiceIntentRouter;
 use App\Services\DirectorVoice\DirectorVoicePonudaDecisionService;
 use App\Services\DirectorVoice\MaterijalPonudeListService;
+use App\Services\DirectorVoice\DirectorVoiceTtsService;
 use App\Services\DirectorVoice\PonudaPdfReader;
 use App\Services\Whisper\WhisperApiClient;
 use App\Support\DirectorVoiceAssistantAccess;
@@ -23,6 +24,29 @@ class DirectorVoiceAssistantController extends Controller
         $this->authorizeOpen();
 
         return view('asistent-direktora.index');
+    }
+
+    public function tts(Request $request, DirectorVoiceTtsService $tts)
+    {
+        $this->authorizeOpen();
+
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'min:1', 'max:400'],
+        ]);
+
+        try {
+            $audio = $tts->synthesize($validated['text']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response($audio['contents'], 200, [
+            'Content-Type' => $audio['mime'],
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     public function transcribe(Request $request, WhisperApiClient $whisper): JsonResponse
