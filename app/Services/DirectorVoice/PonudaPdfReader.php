@@ -18,7 +18,7 @@ class PonudaPdfReader
         private readonly PonudaDocumentFileResolver $files,
         private readonly DoclingClient $docling,
         private readonly PdfTextExtractor $extractor,
-        private readonly OfferSpeechText $speechText,
+        private readonly OfferFactsSpeech $facts,
     ) {}
 
     /**
@@ -28,13 +28,18 @@ class PonudaPdfReader
     {
         $document = $this->preferredDocument($ponuda);
         if (! $document) {
-            return $this->fail('Ova ponuda nema priložen dokument.', null);
+            return $this->fail(
+                $ponuda,
+                'Ova ponuda nema priložen dokument.',
+                null
+            );
         }
 
         $filename = (string) ($document->filename ?: 'dokument');
         $ext = strtolower((string) pathinfo($filename, PATHINFO_EXTENSION));
         if ($ext !== '' && $ext !== 'pdf') {
             return $this->fail(
+                $ponuda,
                 'Prvi dokument nije PDF, nego '.$filename.'. Obično se čita PDF ponuda.',
                 $filename,
                 'Prvi dokument nije PDF, nego '.$filename.'.'
@@ -49,6 +54,7 @@ class PonudaPdfReader
             $source = $extracted['source'];
         } catch (\Throwable $e) {
             return $this->fail(
+                $ponuda,
                 'Ne mogu da otvorim dokument '.$filename.': '.$e->getMessage(),
                 $filename,
                 'Ne mogu da otvorim PDF ponude.'
@@ -61,6 +67,7 @@ class PonudaPdfReader
 
         if ($text === '') {
             return $this->fail(
+                $ponuda,
                 'PDF '.$filename.' je verovatno sken. Docling nije izvukao tekst.',
                 $filename,
                 'PDF je skeniran i nema izvučen tekst.'
@@ -68,13 +75,12 @@ class PonudaPdfReader
         }
 
         $display = $this->limit($text, self::DISPLAY_LIMIT);
-        $speakBody = $this->limit($this->speechText->forSpeech($text), self::SPEAK_LIMIT);
-        $header = $this->header($ponuda, $filename);
+        $facts = $this->facts->summarize($ponuda, $text);
 
         return [
             'ok' => true,
-            'answer' => $header."\n\n".$display,
-            'speak' => $header.'. '.$speakBody.($this->isTruncated($text, self::SPEAK_LIMIT) ? ' Pun tekst je na ekranu.' : ''),
+            'answer' => $facts['answer']."\n\n".$display,
+            'speak' => $facts['speak'].' Detalj dokumenta je na ekranu.',
             'filename' => $filename,
             'text' => $display,
             'source' => $source,
@@ -116,12 +122,14 @@ class PonudaPdfReader
     /**
      * @return array{ok: bool, answer: string, speak: string, filename: ?string, text: string, source: ?string}
      */
-    private function fail(string $answer, ?string $filename, ?string $speak = null): array
+    private function fail(ListaPonuda $ponuda, string $answer, ?string $filename, ?string $speak = null): array
     {
+        $facts = $this->facts->summarize($ponuda);
+
         return [
             'ok' => false,
-            'answer' => $answer,
-            'speak' => $speak ?? $answer,
+            'answer' => $facts['answer']."\n\n".$answer,
+            'speak' => $facts['speak'].' '.($speak ?? $answer),
             'filename' => $filename,
             'text' => '',
             'source' => null,
@@ -145,15 +153,6 @@ class PonudaPdfReader
         return $pdf ?: $docs->first();
     }
 
-    private function header(ListaPonuda $ponuda, string $filename): string
-    {
-        $partner = $ponuda->poslovniPartner?->naziv
-            ?: (string) ($ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: 'ponuđač');
-        $datum = $ponuda->datum_ponude?->format('d.m.Y');
-
-        return 'Čitam ponudu: '.$partner.($datum ? ', '.$datum : '').'. Fajl '.$filename;
-    }
-
     private function limit(string $text, int $max): string
     {
         $text = preg_replace('/[ \t]+/u', ' ', $text) ?? $text;
@@ -163,10 +162,5 @@ class PonudaPdfReader
         }
 
         return rtrim(mb_substr($text, 0, $max)).'…';
-    }
-
-    private function isTruncated(string $text, int $max): bool
-    {
-        return mb_strlen($text) > $max;
     }
 }

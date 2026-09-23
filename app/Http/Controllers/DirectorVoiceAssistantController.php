@@ -366,7 +366,16 @@ class DirectorVoiceAssistantController extends Controller
         ]);
 
         $ponuda = ListaPonuda::query()
-            ->with(['documents', 'poslovniPartner:id,naziv'])
+            ->with([
+                'documents',
+                'poslovniPartner:id,naziv',
+                'project:id,name',
+                'grupaRadova:id,naziv',
+                'grupeRadova:id,naziv',
+                'vrstaRadova:id,naziv',
+                'pozicijaRadova:id,naziv',
+                'materijali:id,lista_ponuda_id,naziv',
+            ])
             ->find($ids[$offset]);
 
         if (! $ponuda) {
@@ -384,7 +393,7 @@ class DirectorVoiceAssistantController extends Controller
         $intro = '';
         if (($session['filters']['sort'] ?? '') === 'desc' && $offset === 0) {
             $who = $session['items'][$offset]['partner'] ?? 'ponuđač';
-            $intro = 'Našla sam poslednju pristiglu ponudu: '.$who.'. Čitam PDF. ';
+            $intro = 'Našla sam poslednju pristiglu ponudu: '.$who.'. ';
         }
 
         return [

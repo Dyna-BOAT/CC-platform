@@ -43,6 +43,11 @@ class MaterijalPonudeListService
             'documents',
             'poslovniPartner:id,naziv',
             'project:id,name',
+            'grupaRadova:id,naziv',
+            'grupeRadova:id,naziv',
+            'vrstaRadova:id,naziv',
+            'pozicijaRadova:id,naziv',
+            'materijali:id,lista_ponuda_id,naziv',
         ]);
 
         $dir = (($filters['sort'] ?? 'asc') === 'desc') ? 'DESC' : 'ASC';
@@ -238,6 +243,7 @@ class MaterijalPonudeListService
         $docs = $ponuda->relationLoaded('documents') ? $ponuda->documents : $ponuda->documents()->get();
         $pdf = $docs->first(fn ($doc) => str_ends_with(mb_strtolower((string) $doc->filename), '.pdf'));
         $first = $pdf ?: $docs->first();
+        $facts = (new OfferFactsSpeech())->facts($ponuda);
 
         return [
             'ordinal' => $ordinal,
@@ -250,6 +256,8 @@ class MaterijalPonudeListService
             'valuta' => (string) ($ponuda->valuta_placanja ?: ''),
             'projekat' => $this->projectName($ponuda),
             'tip' => $ponuda->tipAngazovanjaLabel(),
+            'kategorija' => $facts['category'],
+            'proizvodi' => $facts['products'],
             'dokument' => $first?->filename,
             'dokument_id' => $first?->id,
             'ima_pdf' => $pdf !== null,
@@ -341,6 +349,8 @@ class MaterijalPonudeListService
         return $item['ordinal'].'. '.$item['partner']
             .' — '.$item['datum']
             .($value !== '' ? ' — '.$value : '')
+            .(($item['kategorija'] ?? '') !== '' ? ' — '.$item['kategorija'] : '')
+            .(($item['proizvodi'] ?? []) !== [] ? ' — '.implode(', ', $item['proizvodi']) : '')
             .' — '.$item['projekat']
             .($item['dokument'] ? ' — '.$item['dokument'] : '');
     }
@@ -355,6 +365,8 @@ class MaterijalPonudeListService
         return $item['ordinal'].'. '.$item['partner']
             .', datum '.$item['datum']
             .($value !== '' ? ', '.$value : '')
+            .(($item['kategorija'] ?? '') !== '' ? ', kategorija '.$item['kategorija'] : '')
+            .(($item['proizvodi'] ?? []) !== [] ? ', proizvod '.implode(', ', $item['proizvodi']) : '')
             .', projekat '.$item['projekat'].'.';
     }
 
