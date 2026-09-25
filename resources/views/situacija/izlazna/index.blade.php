@@ -5,8 +5,8 @@
 <div class="container">
     <div class="row">
         <h4 class="mb-4">
-        Lista i unos izlaznih računa – projekat {{ $project->name }}
-        <a href="{{ route('uputstvo.pravljenje-fakture') }}" class="btn btn-sm btn-outline-info ms-2" target="_blank" title="Uputstvo za pravljenje fakture">
+        Izlazni računi – {{ $project->name }}
+        <a href="{{ route('uputstvo.izlazni-racuni') }}" class="btn btn-sm btn-outline-info ms-2" target="_blank" title="Uputstvo za izlazne račune">
             <i class="bi bi-journal-text"></i> Uputstvo
         </a>
     </h4>

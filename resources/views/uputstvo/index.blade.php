@@ -18,6 +18,7 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.tender-evidencija') }}" class="text-primary">Evidencija i upravljanje listom tendera</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-kolicina-gantt') }}" class="text-primary">Praćenje količina po odobrenoj ponudi (Gantt)</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.izlazni-racuni') }}" class="text-primary">Izlazni računi (korak po korak)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pravljenje-fakture') }}" class="text-primary">Pravljenje fakture (izlazne i ulazne situacije)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.import-dinamike') }}" class="text-primary">Priprema i import dinamike izvođenja za potrebe praćenja projekta</a></li>
                         <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">

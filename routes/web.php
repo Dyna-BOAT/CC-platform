@@ -386,6 +386,10 @@ Route::get('/uputstvo/pravljenje-fakture', function () {
     return view('uputstvo.pravljenje-fakture');
 })->middleware(['auth'])->name('uputstvo.pravljenje-fakture');
 
+Route::get('/uputstvo/izlazni-racuni', function () {
+    return view('uputstvo.izlazni-racuni');
+})->middleware(['auth'])->name('uputstvo.izlazni-racuni');
+
 Route::get('/uputstvo/zapisnik-sastanka', function () {
     return view('uputstvo.zapisnik-sastanka');
 })->middleware(['auth'])->name('uputstvo.zapisnik-sastanka');
