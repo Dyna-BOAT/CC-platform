@@ -50,8 +50,23 @@ class OfferComparison extends Model
         return $this->hasMany(OfferComparisonLine::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function izlaznaDrafts(): HasMany
+    {
+        return $this->hasMany(OfferComparisonIzlaznaDraft::class)->orderByDesc('version_no');
+    }
+
     public function isReady(): bool
     {
         return $this->status === 'ready';
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    public function predmerSheets(): ?array
+    {
+        $sheets = $this->meta['predmer_sheets'] ?? null;
+
+        return is_array($sheets) && $sheets !== [] ? array_values(array_map('strval', $sheets)) : null;
     }
 }

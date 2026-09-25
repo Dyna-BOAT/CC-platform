@@ -16,6 +16,11 @@ class OfferComparisonBid extends Model
         'file_name',
         'file_url',
         'sort_order',
+        'selected_sheets',
+    ];
+
+    protected $casts = [
+        'selected_sheets' => 'array',
     ];
 
     public function comparison(): BelongsTo

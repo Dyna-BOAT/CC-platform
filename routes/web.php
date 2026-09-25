@@ -1015,6 +1015,15 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.form-izlazna');
     Route::post('/poredjenje-ponuda/{comparison}/osnovni-predmer', [\App\Http\Controllers\OfferComparisonController::class, 'formOsnovniPredmer'])
         ->name('offer-comparison.form-osnovni-predmer');
+    Route::post('/poredjenje-ponuda/{comparison}/sheets', [\App\Http\Controllers\OfferComparisonController::class, 'updateSheets'])
+        ->name('offer-comparison.sheets');
+    Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft', [\App\Http\Controllers\OfferComparisonController::class, 'saveIzlaznaDraft'])
+        ->name('offer-comparison.izlazna-draft.save');
+    Route::get('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/{kind}', [\App\Http\Controllers\OfferComparisonController::class, 'downloadIzlaznaDraft'])
+        ->where('kind', 'predmer|predracun')
+        ->name('offer-comparison.izlazna-draft.download');
+    Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/objavi', [\App\Http\Controllers\OfferComparisonController::class, 'publishIzlaznaDraft'])
+        ->name('offer-comparison.izlazna-draft.publish');
 });
 
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])

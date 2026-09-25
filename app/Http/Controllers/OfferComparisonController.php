@@ -12,12 +12,14 @@ use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Http\Adapter\TenderStorage;
+use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\OfferComparisonLine;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
+use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -188,6 +190,10 @@ class OfferComparisonController extends Controller
             'bids.*.file_name' => 'nullable|string|max:255',
             'bids.*.file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
             'bids.*.selected' => 'nullable|in:0,1',
+            'bids.*.sheets' => 'nullable|array',
+            'bids.*.sheets.*' => 'string|max:191',
+            'predmer_sheets' => 'nullable|array',
+            'predmer_sheets.*' => 'string|max:191',
             'run_async' => 'nullable|boolean',
             'continue_without_predmer' => 'nullable|boolean',
         ]);
@@ -333,6 +339,7 @@ class OfferComparisonController extends Controller
                 'grupa_radova_id' => $grupaId,
                 'grupa_radova_label' => $grupaLabel,
                 'baseline_from_offer' => $baselineFromOffer ?: null,
+                'predmer_sheets' => $this->normalizeSheetList($data['predmer_sheets'] ?? null),
             ]),
         ]);
 
@@ -347,6 +354,10 @@ class OfferComparisonController extends Controller
             }
 
             foreach ($bidRows as $order => $row) {
+                $bidSheets = null;
+                if ($row['index'] !== null) {
+                    $bidSheets = $this->normalizeSheetList($data['bids'][$row['index']]['sheets'] ?? null);
+                }
                 $bid = OfferComparisonBid::create([
                     'offer_comparison_id' => $comparison->id,
                     'poslovni_partner_id' => $row['poslovni_partner_id'],
@@ -357,6 +368,7 @@ class OfferComparisonController extends Controller
                         ? $request->file('bids.'.$row['index'].'.file')->getClientOriginalName()
                         : ($row['file_name'] ?? null),
                     'sort_order' => $order,
+                    'selected_sheets' => $bidSheets,
                 ]);
                 if ($row['has_file'] && $row['index'] !== null) {
                     $localPaths['bid_'.$bid->id] = $runner->storeUploadedTemp(
@@ -415,12 +427,112 @@ class OfferComparisonController extends Controller
             'project:id,name',
             'bids.partner:id,naziv',
             'lines.values',
+            'izlaznaDrafts',
         ]);
 
         $diff = $diffPresenter->present($comparison);
         $composed = $composer->compose($comparison);
+        $izlaznaDrafts = $comparison->izlaznaDrafts;
+        $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
 
-        return view('offer-comparison.show', compact('comparison', 'diff', 'composed'));
+        return view('offer-comparison.show', compact(
+            'comparison',
+            'diff',
+            'composed',
+            'izlaznaDrafts',
+            'availableSheets'
+        ));
+    }
+
+    public function updateSheets(Request $request, OfferComparison $comparison, OfferComparisonRunner $runner)
+    {
+        $this->ensureTables();
+        $this->ensureSheetsColumn();
+
+        $data = $request->validate([
+            'predmer_sheets' => 'nullable|array',
+            'predmer_sheets.*' => 'string|max:191',
+            'bid_sheets' => 'nullable|array',
+            'bid_sheets.*' => 'nullable|array',
+            'bid_sheets.*.*' => 'string|max:191',
+        ]);
+
+        $meta = $comparison->meta ?? [];
+        $predmerSheets = $this->normalizeSheetList($data['predmer_sheets'] ?? null);
+        if ($predmerSheets !== null) {
+            $meta['predmer_sheets'] = $predmerSheets;
+        } else {
+            unset($meta['predmer_sheets']);
+        }
+        $comparison->update(['meta' => $meta]);
+
+        foreach ($comparison->bids as $bid) {
+            $sheets = $this->normalizeSheetList($data['bid_sheets'][(string) $bid->id] ?? $data['bid_sheets'][$bid->id] ?? null);
+            $bid->update(['selected_sheets' => $sheets]);
+        }
+
+        try {
+            $runner->run($comparison->fresh(['bids']));
+
+            return back()->with('success', 'Sheet filter primenjen — poređenje ponovo izračunato. Izbor cena je resetovan.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Greška: '.$e->getMessage());
+        }
+    }
+
+    public function saveIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraftService $drafts
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+
+        try {
+            $draft = $drafts->saveDraft($comparison->fresh(['bids.partner', 'lines.values']));
+
+            return back()->with('success', 'Sačuvan draft izlazne v'.$draft->version_no.' (predmer + predračun).');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Draft nije sačuvan: '.$e->getMessage());
+        }
+    }
+
+    public function downloadIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft,
+        OfferComparisonIzlaznaDraftService $drafts,
+        string $kind
+    ) {
+        $this->ensureDraftTable();
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+        abort_unless(in_array($kind, ['predmer', 'predracun'], true), 404);
+
+        $path = $drafts->absolutePath($draft, $kind);
+        abort_unless($path, 404);
+
+        $name = $kind === 'predracun'
+            ? ($draft->predracun_original_name ?: 'predracun.xlsx')
+            : ($draft->predmer_original_name ?: 'predmer.xlsx');
+
+        return response()->download($path, $name);
+    }
+
+    public function publishIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft,
+        OfferComparisonIzlaznaDraftService $drafts
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+
+        try {
+            $ponuda = $drafts->publish($comparison, $draft);
+
+            return redirect()
+                ->route('tender-ponuda', $comparison->tender_id)
+                ->with('success', 'Izlazna ponuda v'.$ponuda->verzija_br.' objavljena iz drafta v'.$draft->version_no.'.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Objava nije uspela: '.$e->getMessage());
+        }
     }
 
     public function rerun(OfferComparison $comparison, OfferComparisonRunner $runner)
@@ -748,6 +860,37 @@ class OfferComparisonController extends Controller
         if (! Schema::hasTable('offer_comparisons')) {
             abort(503, 'Tabela offer_comparisons nije kreirana — pokreni migracije (php artisan migrate).');
         }
+    }
+
+    private function ensureDraftTable(): void
+    {
+        if (! Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            abort(503, 'Tabela offer_comparison_izlazna_drafts nije kreirana — pokreni migracije.');
+        }
+    }
+
+    private function ensureSheetsColumn(): void
+    {
+        if (! Schema::hasColumn('offer_comparison_bids', 'selected_sheets')) {
+            abort(503, 'Kolona selected_sheets nije kreirana — pokreni migracije.');
+        }
+    }
+
+    /**
+     * @param  mixed  $raw
+     * @return list<string>|null
+     */
+    private function normalizeSheetList($raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+        $sheets = array_values(array_unique(array_filter(array_map(
+            static fn ($s) => trim((string) $s),
+            $raw
+        ), static fn ($s) => $s !== '')));
+
+        return $sheets === [] ? null : $sheets;
     }
 
     private function ensureSelectedBidColumn(): void

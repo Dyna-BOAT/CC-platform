@@ -80,7 +80,9 @@ class OfferComparisonRunner
                 }
             }
 
-            $predmerItems = $this->parseOfferItems($predmerPath);
+            $predmerSheets = $comparison->predmerSheets();
+            $predmerAvailable = $this->listExcelSheetsSafe($predmerPath);
+            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets);
             if ($predmerItems === []) {
                 throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel/PDF: poz/šifra, opis, količina…).');
             }
@@ -91,6 +93,7 @@ class OfferComparisonRunner
             }
 
             $bidItems = [];
+            $bidAvailableSheets = [];
             foreach ($bids as $bid) {
                 $path = $localPaths['bid_'.$bid->id] ?? null;
                 if (! $path) {
@@ -105,7 +108,11 @@ class OfferComparisonRunner
                     }
                 }
                 try {
-                    $bidItems[$bid->id] = $this->parseOfferItems($path);
+                    $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
+                        ? array_values(array_map('strval', $bid->selected_sheets))
+                        : null;
+                    $bidAvailableSheets[(string) $bid->id] = $this->listExcelSheetsSafe($path);
+                    $bidItems[$bid->id] = $this->parseOfferItems($path, $bidSheets);
                 } catch (\Throwable $e) {
                     throw new \RuntimeException(
                         'Ponuda „'.$bid->displayLabel().'”: '.$e->getMessage(),
@@ -114,6 +121,13 @@ class OfferComparisonRunner
                     );
                 }
             }
+
+            $meta = $comparison->meta ?? [];
+            $meta['available_sheets'] = [
+                'predmer' => $predmerAvailable,
+                'bids' => $bidAvailableSheets,
+            ];
+            $comparison->update(['meta' => $meta]);
 
             DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems) {
                 $comparison->lines()->each(function (OfferComparisonLine $line) {
@@ -263,9 +277,10 @@ class OfferComparisonRunner
     /**
      * Excel ili PDF ponuda/predmer.
      *
+     * @param  list<string>|null  $onlySheets
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
      */
-    public function parseOfferItems(string $path): array
+    public function parseOfferItems(string $path, ?array $onlySheets = null): array
     {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
         if ($ext === 'pdf') {
@@ -278,15 +293,16 @@ class OfferComparisonRunner
             return $items;
         }
 
-        return $this->parseExcelItems($path);
+        return $this->parseExcelItems($path, $onlySheets);
     }
 
     /**
+     * @param  list<string>|null  $onlySheets
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
      */
-    public function parseExcelItems(string $path): array
+    public function parseExcelItems(string $path, ?array $onlySheets = null): array
     {
-        $rawRows = $this->reader->readFile($path);
+        $rawRows = $this->reader->readFile($path, $onlySheets);
         $out = [];
         $seen = [];
 
@@ -513,6 +529,23 @@ class OfferComparisonRunner
         file_put_contents($path, $body);
 
         return ['path' => $path, 'name' => $name];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function listExcelSheetsSafe(string $path): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if (in_array($ext, ['pdf', 'csv'], true)) {
+            return $ext === 'csv' ? ['CSV'] : [];
+        }
+
+        try {
+            return array_values($this->reader->listSheetNames($path));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function resolveProject(OfferComparison $comparison): ?Project

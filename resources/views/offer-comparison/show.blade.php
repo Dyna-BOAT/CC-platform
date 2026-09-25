@@ -95,12 +95,18 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-success">
+                            Sačuvaj draft predmer + predračun
+                        </button>
+                    </form>
                     @if($comparison->tender_id)
                         <form method="POST" action="{{ route('offer-comparison.form-izlazna', $comparison) }}">
                             @csrf
-                            <button type="submit" class="btn btn-primary"
-                                    onclick="return confirm('Formirati novu izlaznu ponudu od izabranih cena?');">
-                                Formiraj izlaznu ponudu
+                            <button type="submit" class="btn btn-outline-primary"
+                                    onclick="return confirm('Formirati novu izlaznu ponudu odmah (bez drafta)?');">
+                                Formiraj izlaznu odmah
                             </button>
                         </form>
                     @endif
@@ -113,6 +119,100 @@
                 </div>
             </div>
         </div>
+
+        @php
+            $predmerAvail = $availableSheets['predmer'] ?? [];
+            $bidAvail = $availableSheets['bids'] ?? [];
+            $predmerSelected = $comparison->predmerSheets() ?? $predmerAvail;
+        @endphp
+        @if(!empty($predmerAvail) || collect($bidAvail)->flatten()->isNotEmpty())
+        <div class="card mb-3 border-secondary">
+            <div class="card-header py-2 small fw-semibold">Sheet filter (Excel po Excel)</div>
+            <div class="card-body py-2">
+                <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" class="small">
+                    @csrf
+                    @if(!empty($predmerAvail))
+                        <div class="mb-2">
+                            <div class="fw-semibold mb-1">Predmer — sheet-ovi</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($predmerAvail as $sheet)
+                                    <label class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
+                                               @checked(in_array($sheet, $predmerSelected, true))>
+                                        <span class="form-check-label">{{ $sheet }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                    @foreach($comparison->bids as $bid)
+                        @php $sheets = $bidAvail[(string) $bid->id] ?? []; @endphp
+                        @continue(empty($sheets))
+                        <div class="mb-2">
+                            <div class="fw-semibold mb-1">{{ $bid->displayLabel() }} — sheet-ovi</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($sheets as $sheet)
+                                    <label class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}"
+                                               @checked(is_array($bid->selected_sheets) ? in_array($sheet, $bid->selected_sheets, true) : true)>
+                                        <span class="form-check-label">{{ $sheet }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
+                    <button type="submit" class="btn btn-sm btn-outline-dark"
+                            onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
+                        Primeni sheet-ove i ponovo uporedi
+                    </button>
+                </form>
+            </div>
+        </div>
+        @endif
+
+        @if(($izlaznaDrafts ?? collect())->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-header py-2 small fw-semibold">Draft verzije izlazne (predmer + predračun)</div>
+            <div class="card-body py-2">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Verzija</th>
+                                <th>Status</th>
+                                <th>Ukupno</th>
+                                <th>Datum</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($izlaznaDrafts as $draft)
+                                <tr>
+                                    <td>v{{ $draft->version_no }}</td>
+                                    <td><span class="badge text-bg-secondary">{{ $draft->status }}</span></td>
+                                    <td>{{ $fmt($draft->total) }}</td>
+                                    <td class="small">{{ optional($draft->created_at)->format('d.m.Y H:i') }}</td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predmer']) }}">Predmer</a>
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predracun']) }}">Predračun</a>
+                                        @if($comparison->tender_id && ! $draft->isPublished())
+                                            <form method="POST" class="d-inline" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $draft]) }}">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-primary"
+                                                        onclick="return confirm('Objaviti draft v{{ $draft->version_no }} kao izlaznu ponudu?');">
+                                                    Objavi
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endif
 
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
