@@ -38,10 +38,10 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">1. Gde kliknuti da otvorite stranu</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">1. Gde kliknuti da otvorite stranu</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <ol class="mb-0">
                         <li class="mb-2">Uđite u <strong>Projekte</strong> i otvorite željeni projekat.</li>
                         <li class="mb-2">U meniju projekta kliknite <strong>Izlazni računi</strong>
@@ -52,10 +52,10 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">2. Pregled pre unosa</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">2. Pregled pre unosa</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <ul class="mb-0">
                         <li class="mb-2">Na vrhu vidite tabelu <strong>Obračun i praćenje računa</strong> i KPI:
                             Ugovoreno / Fakturisano / Ostalo za naplatu.</li>
@@ -65,12 +65,12 @@
                 </div>
             </div>
 
-            <div class="card mb-4 shadow-sm border-success">
-                <div class="card-header bg-success text-white">
-                    <h4 class="mb-0">3. Nova izlazna situacija — šta uneti</h4>
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">3. Nova izlazna situacija — šta uneti</h4>
                 </div>
-                <div class="card-body">
-                    <p>Idite na formu <strong>Nova izlazna situacija</strong> i popunite redom:</p>
+                <div class="card-body py-2 small">
+                    <p class="mb-2">Idite na formu <strong>Nova izlazna situacija</strong> i popunite redom:</p>
                     <div class="table-responsive">
                         <table class="table table-sm table-bordered align-middle mb-3">
                             <thead class="table-light">
@@ -125,7 +125,7 @@
                         </table>
                     </div>
 
-                    <h5 class="h6 fw-semibold">Rekapitulacija (Privremena / Konačna)</h5>
+                    <h5 class="small fw-semibold mb-2">Rekapitulacija (Privremena / Konačna)</h5>
                     <ol class="mb-3">
                         <li>U bloku <strong>Rekapitulacija radova</strong> za svaku disciplinu unesite
                             <strong>iznos (ukupno izvedeno do sada)</strong>.</li>
@@ -134,7 +134,7 @@
                             zbir − prethodna situacija = bruto, pa odbitak avansa/depozita = za naplatu.</li>
                     </ol>
 
-                    <h5 class="h6 fw-semibold">Avans — posebno</h5>
+                    <h5 class="small fw-semibold mb-2">Avans — posebno</h5>
                     <ol class="mb-3">
                         <li>Tip računa = <strong>Avans</strong>.</li>
                         <li>Unesite <strong>Vrednost situacije</strong> (iznos avansa).</li>
@@ -150,10 +150,10 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">4. Brzi tok za tipičnu privremenu</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">4. Brzi tok za tipičnu privremenu</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <ol class="mb-0">
                         <li>Projekat → <strong>Izlazni računi</strong></li>
                         <li>Tip = <strong>Privremena</strong></li>
@@ -166,10 +166,10 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">5. Excel (opciono)</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">5. Excel (opciono)</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <p class="mb-0">
                         Na kartici <strong>Excel obračun situacija (Structura)</strong>:
                         unesite kurs ove situacije ako treba, zatim kliknite
@@ -179,10 +179,10 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-light">
-                    <h4 class="mb-0 h5">PSIT — učitavanje broja računa</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold">PSIT — učitavanje broja računa</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <ol class="mb-0">
                         <li>Unesite broj u polje <strong>Broj računa</strong>.</li>
                         <li>Kliknite <strong>PSIT</strong>.</li>
