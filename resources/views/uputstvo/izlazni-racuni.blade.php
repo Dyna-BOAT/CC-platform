@@ -21,15 +21,15 @@
             </div>
 
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0"><i class="bi bi-info-circle"></i> O čemu je reč</h4>
+                <div class="card-header bg-primary text-white py-2">
+                    <h4 class="mb-0 small fw-semibold"><i class="bi bi-info-circle"></i> O čemu je reč</h4>
                 </div>
-                <div class="card-body">
+                <div class="card-body py-2 small">
                     <p class="mb-2">
                         <strong>Izlazni računi</strong> su računi koje <strong>vi izdajete investitoru</strong>
                         (avans, privremena ili konačna situacija).
                     </p>
-                    <div class="alert alert-warning mb-0">
+                    <div class="alert alert-warning mb-0 py-2 small">
                         <strong>Preduslov:</strong> na projektu mora postojati
                         <strong>ugovor sa investitorom</strong> (vrednost, valuta, avans %).
                         Bez toga PSIT i obračun ne rade kako treba.
