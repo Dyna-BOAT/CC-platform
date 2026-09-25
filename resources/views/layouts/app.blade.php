@@ -34,12 +34,12 @@
 </head>
 
 <body>
-    @if(($uiMenuTemplateCode ?? 'template_1') === 'level_2')
+    @if(($uiMenuTemplateCode ?? 'level_2') === 'level_2')
         @include('layouts.sidebar-level2')
     @else
         @include('layouts.navigation-template1')
     @endif
-    <div class="d-flex flex-column min-vh-100 bg-washlight {{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'ui-level2-shell' : '' }}">
+    <div class="d-flex flex-column min-vh-100 bg-washlight {{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'ui-level2-shell' : '' }}">
         @isset($header)
         <header class="bg-warning shadow-sm">
             <div class="container py-3">

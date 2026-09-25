@@ -23,7 +23,7 @@ class UiMenuTemplateController extends Controller
     ) {
         $data = $request->validate(['is_enabled' => ['required', 'boolean']]);
         if ($template->code === UiMenuTemplateService::DEFAULT && ! (bool) $data['is_enabled']) {
-            return back()->with('error', 'Template 1 mora ostati uključen kao podrazumevani prikaz.');
+            return back()->with('error', 'Template 2 mora ostati uključen kao podrazumevani prikaz.');
         }
 
         $template->update(['is_enabled' => (bool) $data['is_enabled']]);

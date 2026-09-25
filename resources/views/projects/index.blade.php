@@ -24,7 +24,7 @@
     $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
     $rolesTopExec = array_merge(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'], $rolesTehDir);
 @endphp
-<div class="{{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }} mt-4">
+<div class="{{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }} mt-4">
 <h4 class="mb-4">Lista projekata</h4>
     <div class="mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
         <ul class="nav nav-tabs" id="projectsStatusTabs" role="tablist">

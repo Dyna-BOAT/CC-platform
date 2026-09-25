@@ -30,30 +30,43 @@ class UiMenuTemplateTest extends TestCase
         $this->assertTrue($levelTwo->fresh()->is_enabled);
     }
 
-    public function test_user_can_select_only_an_enabled_template(): void
+    public function test_non_admin_cannot_change_menu_template_and_always_gets_template_two(): void
     {
-        $user = User::factory()->create();
-        $levelTwo = UiMenuTemplate::where('code', 'level_2')->firstOrFail();
-
-        $this->actingAs($user)->post(route('profile.menu-template'), [
-            'menu_template_code' => 'level_2',
-        ])->assertSessionHas('error');
-        $this->assertNull($user->fresh()->menu_template_code);
-
-        $levelTwo->update(['is_enabled' => true]);
+        Role::create(['name' => 'admin']);
+        $user = User::factory()->create(['menu_template_code' => 'template_1']);
+        UiMenuTemplate::where('code', 'level_2')->update(['is_enabled' => true]);
+        UiMenuTemplate::where('code', 'template_1')->update(['is_enabled' => true]);
         app(UiMenuTemplateService::class)->clearCache();
+
         $this->actingAs($user)->post(route('profile.menu-template'), [
-            'menu_template_code' => 'level_2',
-        ])->assertSessionHas('success');
-        $this->assertSame('level_2', $user->fresh()->menu_template_code);
+            'menu_template_code' => 'template_1',
+        ])->assertForbidden();
+
+        $this->assertSame('level_2', app(UiMenuTemplateService::class)->resolveCode($user));
     }
 
-    public function test_disabled_user_selection_falls_back_without_erasing_preference(): void
+    public function test_admin_can_select_enabled_template_for_self(): void
     {
-        $user = User::factory()->create(['menu_template_code' => 'level_2']);
+        Role::create(['name' => 'admin']);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        UiMenuTemplate::whereIn('code', ['template_1', 'level_2'])->update(['is_enabled' => true]);
+        app(UiMenuTemplateService::class)->clearCache();
 
-        $this->assertSame('template_1', app(UiMenuTemplateService::class)->resolveCode($user));
-        $this->assertSame('level_2', $user->fresh()->menu_template_code);
+        $this->actingAs($admin)->post(route('profile.menu-template'), [
+            'menu_template_code' => 'template_1',
+        ])->assertSessionHas('success');
+        $this->assertSame('template_1', $admin->fresh()->menu_template_code);
+        $this->assertSame('template_1', app(UiMenuTemplateService::class)->resolveCode($admin->fresh()));
+    }
+
+    public function test_default_resolve_is_template_two(): void
+    {
+        UiMenuTemplate::where('code', 'level_2')->update(['is_enabled' => true]);
+        app(UiMenuTemplateService::class)->clearCache();
+
+        $user = User::factory()->create(['menu_template_code' => null]);
+        $this->assertSame('level_2', app(UiMenuTemplateService::class)->resolveCode($user));
     }
 
     public function test_menu_visibility_follows_role_access(): void
@@ -94,7 +107,7 @@ class UiMenuTemplateTest extends TestCase
     public function test_level_two_renders_sidebar_active_route_and_mobile_toggle(): void
     {
         Role::create(['name' => 'admin']);
-        $user = User::factory()->create(['menu_template_code' => 'level_2']);
+        $user = User::factory()->create(['menu_template_code' => null]);
         $user->assignRole('admin');
         UiMenuTemplate::where('code', 'level_2')->update(['is_enabled' => true]);
         app(UiMenuTemplateService::class)->clearCache();

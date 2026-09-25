@@ -33,7 +33,7 @@
         .ugovor-actions .ugovor-action-btn,.ugovor-actions .ugovor-action-form{width:100%}
     }
 </style>
-<div class="{{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'container-fluid px-3 px-lg-4' : 'container' }} py-4">
+<div class="{{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'container-fluid px-3 px-lg-4' : 'container' }} py-4">
     <div class="contract-page-header d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
             <div class="small text-muted mb-1"><i class="bi bi-building me-1"></i>{{ $project->name }}</div>

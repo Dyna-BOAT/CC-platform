@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\Schema;
 
 class UiMenuTemplateService
 {
-    public const DEFAULT = 'template_1';
+    /** Podrazumevani meni za sve korisnike (Template 2 — levi sidebar). */
+    public const DEFAULT = 'level_2';
+
+    public const LEGACY_DEFAULT = 'template_1';
 
     public function enabled(): Collection
     {
@@ -24,12 +27,23 @@ class UiMenuTemplateService
             ->get());
     }
 
+    public function canChooseTemplate(?User $user): bool
+    {
+        return (bool) ($user?->hasAnyRole(['admin', 'superadmin']));
+    }
+
     public function resolveCode(?User $user): string
     {
-        $selected = trim((string) ($user?->menu_template_code ?? '')) ?: self::DEFAULT;
-        if ($selected === self::DEFAULT && ! Schema::hasTable('ui_menu_templates')) {
+        if (! Schema::hasTable('ui_menu_templates')) {
             return self::DEFAULT;
         }
+
+        // Obicni korisnici uvek vide Template 2.
+        if (! $this->canChooseTemplate($user)) {
+            return self::DEFAULT;
+        }
+
+        $selected = trim((string) ($user?->menu_template_code ?? '')) ?: self::DEFAULT;
 
         return $this->enabled()->contains('code', $selected) ? $selected : self::DEFAULT;
     }

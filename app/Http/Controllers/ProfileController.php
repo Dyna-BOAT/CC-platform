@@ -20,9 +20,13 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
+        $user = $request->user();
+        $templates = app(UiMenuTemplateService::class);
+
         return view('profile.edit', [
-            'user' => $request->user(),
-            'menuTemplates' => app(UiMenuTemplateService::class)->enabled(),
+            'user' => $user,
+            'menuTemplates' => $templates->canChooseTemplate($user) ? $templates->enabled() : collect(),
+            'canChooseMenuTemplate' => $templates->canChooseTemplate($user),
         ]);
     }
 
@@ -104,6 +108,8 @@ class ProfileController extends Controller
 
     public function updateMenuTemplate(Request $request, UiMenuTemplateService $templates): RedirectResponse
     {
+        abort_unless($templates->canChooseTemplate($request->user()), 403);
+
         $data = $request->validate([
             'menu_template_code' => ['required', 'string', 'max:40', 'exists:ui_menu_templates,code'],
         ]);

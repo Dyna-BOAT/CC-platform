@@ -4,7 +4,7 @@
 
 <div class="container">
     <div class="row">
-        <h4 class="mb-4">
+        <h4 class="mb-4 mt-3">
         Izlazni računi – {{ $project->name }}
         <a href="{{ route('uputstvo.izlazni-racuni') }}" class="btn btn-sm btn-outline-info ms-2" target="_blank" title="Uputstvo za izlazne račune">
             <i class="bi bi-journal-text"></i> Uputstvo

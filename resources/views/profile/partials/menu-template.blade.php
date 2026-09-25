@@ -7,7 +7,7 @@
     <div class="row g-3">
         @forelse($menuTemplates as $template)
             @php
-                $selected = ($user->menu_template_code ?: 'template_1') === $template->code;
+                $selected = app(\App\Services\UiMenuTemplateService::class)->resolveCode($user) === $template->code;
                 $nameKey = 'menu.template.'.$template->code.'.name';
                 $descriptionKey = 'menu.template.'.$template->code.'.description';
                 $templateName = __($nameKey) === $nameKey ? $template->name : __($nameKey);

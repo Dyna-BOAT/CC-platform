@@ -4,7 +4,7 @@
 @section('content')
 
 @if(auth()->user()->hasAnyRole(['admin','superadmin']))
-<div class="{{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }} pt-3 mb-3">
+<div class="{{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }} pt-3 mb-3">
     <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal">
         <small>Google Disk</small>
     </button>
@@ -150,7 +150,7 @@
 </div>
 
 {{-- Lista tendera --}}
-<div class="{{ ($uiMenuTemplateCode ?? 'template_1') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }}">
+<div class="{{ ($uiMenuTemplateCode ?? 'level_2') === 'level_2' ? 'container-fluid ui-level2-list-page' : 'container' }}">
     @if(session('success'))
     <div class="alert alert-success alert-dismissible fade show">
         {{ session('success') }}

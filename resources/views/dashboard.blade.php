@@ -1,7 +1,7 @@
 @include('layouts.navigation')
 
 <x-app-layout>
-    @if(($uiMenuTemplateCode ?? 'template_1') === 'template_1')
+    @if(($uiMenuTemplateCode ?? 'level_2') === 'template_1')
         <x-slot name="header">
             <div class="container py-2">
                 <div class="row g-3">
