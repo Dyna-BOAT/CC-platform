@@ -84,6 +84,15 @@
         @endif
     </div>
 
+    @if(($izlaznaInProgressCount ?? 0) > 0)
+        <div class="alert alert-warning py-2 small">
+            <i class="bi bi-hourglass-split"></i>
+            <strong>Izrada izlazne ponude u toku</strong> na
+            {{ $izlaznaInProgressCount }} {{ $izlaznaInProgressCount === 1 ? 'analizi' : 'analizama' }}
+            (neobjavljen draft ili sheet-ovi označeni kao spremni).
+        </div>
+    @endif
+
     @if($tender || $project)
         <p class="small text-muted">
             Filter:
@@ -102,6 +111,7 @@
                         <th>Kontekst</th>
                         <th>Ponude</th>
                         <th>Status</th>
+                        <th>Izlazna</th>
                         <th>Kreirao</th>
                         <th>Datum</th>
                         <th></th>
@@ -109,7 +119,7 @@
                 </thead>
                 <tbody>
                     @forelse($comparisons as $c)
-                        <tr>
+                        <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
                             <td>{{ $c->id }}</td>
                             <td>{{ $c->title }}</td>
                             <td class="small">
@@ -129,6 +139,20 @@
                                 @endphp
                                 <span class="badge text-bg-{{ $badge }}">{{ $c->status }}</span>
                             </td>
+                            <td>
+                                @if($c->izlaznaPublished())
+                                    <span class="badge text-bg-success">Objavljena</span>
+                                @elseif($c->izlaznaInProgress())
+                                    <span class="badge text-bg-warning text-dark">U toku</span>
+                                    @if(($c->open_izlazna_drafts_count ?? 0) > 0)
+                                        <div class="small text-muted">draft: {{ $c->open_izlazna_drafts_count }}</div>
+                                    @elseif(($c->ready_sheets_count ?? 0) > 0)
+                                        <div class="small text-muted">sheet: {{ $c->ready_sheets_count }} spremno</div>
+                                    @endif
+                                @else
+                                    <span class="text-muted small">—</span>
+                                @endif
+                            </td>
                             <td class="small">{{ $c->user?->name }}</td>
                             <td class="small">{{ optional($c->created_at)->format('d.m.Y H:i') }}</td>
                             <td class="text-end">
@@ -137,7 +161,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-muted">Nema poređenja. Kreiraj novo — sa ili bez tendera/projekta.</td>
+                            <td colspan="9" class="text-muted">Nema poređenja. Kreiraj novo — sa ili bez tendera/projekta.</td>
                         </tr>
                     @endforelse
                 </tbody>

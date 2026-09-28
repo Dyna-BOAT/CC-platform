@@ -40,6 +40,18 @@ class OfferComparisonController extends Controller
             ->with(['user:id,name', 'tender:id,name', 'project:id,name', 'bids'])
             ->latest();
 
+        if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            $query->withCount([
+                'izlaznaDrafts as open_izlazna_drafts_count' => fn ($q) => $q->where('status', '!=', 'published'),
+                'izlaznaDrafts as published_izlazna_drafts_count' => fn ($q) => $q->where('status', 'published'),
+            ]);
+        }
+        if (Schema::hasTable('offer_comparison_sheet_statuses')) {
+            $query->withCount([
+                'sheetStatuses as ready_sheets_count' => fn ($q) => $q->where('is_ready', true),
+            ]);
+        }
+
         if ($tenderId) {
             $query->where('tender_id', $tenderId);
         }
@@ -62,6 +74,10 @@ class OfferComparisonController extends Controller
             ->limit(300)
             ->get(['id', 'name', 'tender_id', 'zavodni_broj']);
 
+        $izlaznaInProgressCount = $comparisons->getCollection()->filter(
+            fn (OfferComparison $c) => $c->izlaznaInProgress()
+        )->count();
+
         return view('offer-comparison.index', compact(
             'comparisons',
             'tender',
@@ -69,7 +85,8 @@ class OfferComparisonController extends Controller
             'tenderId',
             'projectId',
             'tenders',
-            'projects'
+            'projects',
+            'izlaznaInProgressCount'
         ));
     }
 

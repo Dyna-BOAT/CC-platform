@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class OfferComparison extends Model
 {
@@ -73,5 +74,65 @@ class OfferComparison extends Model
         $sheets = $this->meta['predmer_sheets'] ?? null;
 
         return is_array($sheets) && $sheets !== [] ? array_values(array_map('strval', $sheets)) : null;
+    }
+
+    /**
+     * Izrada izlazne je u toku ako postoji neobjavljen draft ili
+     * bar jedan sheet označen kao spreman, a još nema objavljene izlazne.
+     */
+    public function izlaznaInProgress(): bool
+    {
+        if ($this->izlaznaPublished()) {
+            return false;
+        }
+
+        if ($this->relationLoaded('izlaznaDrafts')) {
+            if ($this->izlaznaDrafts->contains(fn (OfferComparisonIzlaznaDraft $d) => ! $d->isPublished())) {
+                return true;
+            }
+        } elseif (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            if ($this->izlaznaDrafts()->where('status', '!=', 'published')->exists()) {
+                return true;
+            }
+        }
+
+        if (isset($this->open_izlazna_drafts_count) && (int) $this->open_izlazna_drafts_count > 0) {
+            return true;
+        }
+
+        if (isset($this->ready_sheets_count)) {
+            return (int) $this->ready_sheets_count > 0;
+        }
+
+        if ($this->relationLoaded('sheetStatuses')) {
+            return $this->sheetStatuses->contains(fn ($s) => (bool) $s->is_ready);
+        }
+
+        if (Schema::hasTable('offer_comparison_sheet_statuses')) {
+            return $this->sheetStatuses()->where('is_ready', true)->exists();
+        }
+
+        return false;
+    }
+
+    public function izlaznaPublished(): bool
+    {
+        if (! empty($this->meta['izlazna_ponuda_id'])) {
+            return true;
+        }
+
+        if (isset($this->published_izlazna_drafts_count)) {
+            return (int) $this->published_izlazna_drafts_count > 0;
+        }
+
+        if ($this->relationLoaded('izlaznaDrafts')) {
+            return $this->izlaznaDrafts->contains(fn (OfferComparisonIzlaznaDraft $d) => $d->isPublished());
+        }
+
+        if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            return $this->izlaznaDrafts()->where('status', 'published')->exists();
+        }
+
+        return false;
     }
 }

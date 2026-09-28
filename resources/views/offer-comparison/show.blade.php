@@ -82,6 +82,23 @@
         <div class="alert alert-danger">{{ $comparison->error_message }}</div>
     @endif
 
+    @if($comparison->izlaznaInProgress())
+        <div class="alert alert-warning py-2 mb-3">
+            <i class="bi bi-hourglass-split"></i>
+            <strong>Izrada izlazne ponude je u toku.</strong>
+            @if(($comparison->izlaznaDrafts->where('status', '!=', 'published')->count() ?? 0) > 0)
+                Postoji neobjavljen draft.
+            @elseif($comparison->sheetStatuses->where('is_ready', true)->isNotEmpty())
+                Sheet-ovi su označeni kao spremni — sačuvaj draft ili objavi kada završite.
+            @endif
+        </div>
+    @elseif($comparison->izlaznaPublished())
+        <div class="alert alert-success py-2 mb-3">
+            <i class="bi bi-check-circle"></i>
+            Izlazna ponuda je <strong>objavljena</strong> iz ove analize.
+        </div>
+    @endif
+
     @if($comparison->status === 'ready' || $comparison->lines->isNotEmpty())
         <div class="card mb-3">
             <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
