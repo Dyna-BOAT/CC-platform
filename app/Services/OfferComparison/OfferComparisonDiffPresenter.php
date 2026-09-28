@@ -169,6 +169,8 @@ class OfferComparisonDiffPresenter
             'predmer_cena' => $line->predmer_cena,
             'predmer_ukupno' => $line->predmer_ukupno,
             'predmer_isporuka' => $predmerIsporuka,
+            'source_sheet' => $line->source_sheet ?? null,
+            'source_file' => $line->source_file ?? null,
             'bids' => $bidCells,
         ];
     }

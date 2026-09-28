@@ -15,6 +15,8 @@ class OfferComparisonLine extends Model
         'redni_broj',
         'opis',
         'jm',
+        'source_sheet',
+        'source_file',
         'predmer_kolicina',
         'predmer_cena',
         'predmer_ukupno',

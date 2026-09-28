@@ -512,6 +512,43 @@
         </div>
         @endif
 
+        @php
+            $predmerFileFilterOptions = [];
+            $byFileMeta = $comparison->meta['available_sheets_by_file']['predmer'] ?? null;
+            if (is_array($byFileMeta)) {
+                foreach ($byFileMeta as $fg) {
+                    $fn = trim((string) ($fg['file_name'] ?? ''));
+                    if ($fn !== '') {
+                        $predmerFileFilterOptions[$fn] = $fn;
+                    }
+                }
+            }
+            foreach ($rows as $r) {
+                $fn = trim((string) ($r['source_file'] ?? ''));
+                if ($fn !== '') {
+                    $predmerFileFilterOptions[$fn] = $fn;
+                }
+            }
+            $predmerFileFilterOptions = array_values($predmerFileFilterOptions);
+            $showFileVisibilityFilter = count($predmerFileFilterOptions) > 1
+                || (count($predmerFileFilterOptions) === 1 && collect($rows)->contains(fn ($r) => trim((string) ($r['source_file'] ?? '')) === ''));
+        @endphp
+        @if($showFileVisibilityFilter || count($predmerFileFilterOptions) > 0)
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="cmp-file-filters">
+                <span class="fw-semibold text-muted">Vidljivost po fajlu:</span>
+                @foreach($predmerFileFilterOptions as $fileOpt)
+                    <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-white">
+                        <input class="form-check-input js-oc-file-filter" type="checkbox" value="{{ $fileOpt }}" checked>
+                        <span class="form-check-label text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
+                    </label>
+                @endforeach
+                <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-light">
+                    <input class="form-check-input js-oc-file-filter" type="checkbox" value="__other__" checked>
+                    <span class="form-check-label">Ostalo / bez fajla</span>
+                </label>
+            </div>
+        @endif
+
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
@@ -593,10 +630,16 @@
                             $predmerPicked = $selectedBid === null;
                             $faliMaterijal = ! empty($row['fali_materijal']);
                             $naknadniRadovi = ! empty($row['naknadni_radovi']);
+                            $sourceFile = trim((string) ($row['source_file'] ?? ''));
+                            $sourceSheet = trim((string) ($row['source_sheet'] ?? ''));
+                            $opisFileTip = $sourceFile !== ''
+                                ? ('Fajl: '.$sourceFile.($sourceSheet !== '' ? ' · Sheet: '.$sourceSheet : ''))
+                                : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
                         @endphp
                         <tr class="js-cmp-row {{ $faliMaterijal ? 'oc-fali-materijal' : '' }}"
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
+                            data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"
                             data-selected-bid="{{ $selectedBid ?? '' }}"
                             data-fali-materijal="{{ $faliMaterijal ? '1' : '0' }}">
                             <td>
@@ -626,7 +669,8 @@
                                     <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
                                 @endif
                             </td>
-                            <td style="min-width:180px;max-width:320px;">{!! $row['opis_html'] !!}</td>
+                            <td style="min-width:180px;max-width:320px;"
+                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif>{!! $row['opis_html'] !!}</td>
                             <td>{{ $row['jm'] ?: '—' }}</td>
                             <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}</td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
@@ -904,9 +948,33 @@
     const manualLinesUrlTpl = @json(url('/poredjenje-ponuda/'.$comparison->id.'/bids/__BID__/manual-lines'));
 
     if (table && filters) {
+        let activeKindFilter = 'all';
+
+        function allowedFiles() {
+            const boxes = document.querySelectorAll('.js-oc-file-filter');
+            if (!boxes.length) return null;
+            const set = new Set();
+            boxes.forEach((box) => {
+                if (box.checked) set.add(box.value);
+            });
+            return set;
+        }
+
+        function applyRowVisibility() {
+            const files = allowedFiles();
+            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
+                const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
+                const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
+                const fileOk = !files || files.has(fileKey);
+                tr.style.display = (kindOk && fileOk) ? '' : 'none';
+            });
+        }
+
         filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const f = btn.getAttribute('data-cmp-filter');
+                activeKindFilter = f || 'all';
                 filters.querySelectorAll('button').forEach((b) => {
                     b.classList.remove('btn-dark');
                     if (!b.classList.contains('btn-outline-success')
@@ -919,11 +987,12 @@
                 });
                 btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
                 btn.classList.add('btn-dark');
-                table.querySelectorAll('.js-cmp-row').forEach((tr) => {
-                    const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
-                    tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
-                });
+                applyRowVisibility();
             });
+        });
+
+        document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
+            box.addEventListener('change', applyRowVisibility);
         });
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';

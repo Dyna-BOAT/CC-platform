@@ -123,7 +123,7 @@ class OfferComparisonRunner
                 'sheets' => $firstFileSheets,
             ]];
 
-            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets);
+            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label);
             $seenKeys = [];
             foreach ($predmerItems as $item) {
                 $seenKeys[$item['match_key']] = true;
@@ -151,7 +151,7 @@ class OfferComparisonRunner
                     'sheets' => $labeledSheets,
                 ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
-                foreach ($this->parseOfferItems($extraPath, null) as $item) {
+                foreach ($this->parseOfferItems($extraPath, null, $extraFileLabel) as $item) {
                     $key = $item['match_key'];
                     if (isset($seenKeys[$key])) {
                         continue;
@@ -472,9 +472,9 @@ class OfferComparisonRunner
      * Excel ili PDF ponuda/predmer.
      *
      * @param  list<string>|null  $onlySheets
-     * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
+     * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    public function parseOfferItems(string $path, ?array $onlySheets = null): array
+    public function parseOfferItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null): array
     {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
         if ($ext === 'pdf') {
@@ -482,19 +482,23 @@ class OfferComparisonRunner
             foreach ($items as $i => $item) {
                 $items[$i]['isporuka'] = $item['isporuka']
                     ?? $this->positionComparer->pickIsporuka([], (string) ($item['opis'] ?? ''));
+                if ($sourceFile !== null && $sourceFile !== '') {
+                    $items[$i]['source_file'] = $sourceFile;
+                    $items[$i]['source_sheet'] = $items[$i]['source_sheet'] ?? 'PDF';
+                }
             }
 
             return $items;
         }
 
-        return $this->parseExcelItems($path, $onlySheets);
+        return $this->parseExcelItems($path, $onlySheets, $sourceFile);
     }
 
     /**
      * @param  list<string>|null  $onlySheets
-     * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}>
+     * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    public function parseExcelItems(string $path, ?array $onlySheets = null): array
+    public function parseExcelItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null): array
     {
         $rawRows = $this->reader->readFile($path, $onlySheets);
         $out = [];
@@ -548,6 +552,8 @@ class OfferComparisonRunner
                 'cena' => $cena,
                 'ukupno' => $ukupno,
                 'isporuka' => $this->positionComparer->pickIsporuka($cells, (string) $opis),
+                'source_sheet' => isset($raw['sheet']) ? (string) $raw['sheet'] : null,
+                'source_file' => $sourceFile !== null && $sourceFile !== '' ? $sourceFile : null,
             ];
         }
 
@@ -597,6 +603,12 @@ class OfferComparisonRunner
         ];
         if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
             $payload['predmer_isporuka'] = $inPredmer ? ($item['isporuka'] ?? null) : null;
+        }
+        if (Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
+            $payload['source_sheet'] = $inPredmer ? ($item['source_sheet'] ?? null) : null;
+        }
+        if (Schema::hasColumn('offer_comparison_lines', 'source_file')) {
+            $payload['source_file'] = $inPredmer ? ($item['source_file'] ?? null) : null;
         }
 
         return $payload;
