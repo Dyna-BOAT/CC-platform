@@ -10,12 +10,9 @@ services:
     volumes:
       - .:/var/www/html
     environment: &laravel_env
-      DB_CONNECTION: mysql
+      # DB_* ne dirati ovde — Laravel čita iz mountovanog .env (specijalni karakteri u lozinci).
+      # Samo override-ovi koji moraju biti docker-interne vrednosti:
       DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_DATABASE: inhouse
-      DB_USERNAME: collision
-      DB_PASSWORD: bee.boop
       SESSION_DRIVER: file
       CACHE_STORE: file
       QDRANT_HOST: qdrant
@@ -198,11 +195,12 @@ services:
     networks:
       - app-network
 
-  # Docling Serve — čitanje PDF ponuda za Asistent direktora (glas).
-  # Pokretanje: docker compose --profile docling up -d docling
-  # U .env: DOCLING_ENABLED=true
-  #         DOCLING_BASE_URL=http://host.docker.internal:5001
-  #         (iz Laravel kontejnera: http://docling:5001)
+  # Docling Serve — PDF tabele / OCR (Document AI).
+  # Pokretanje na serveru: docker compose --profile docling up -d docling
+  # U .env (Laravel u app kontejneru):
+  #   DOCLING_ENABLED=true
+  #   DOCLING_BASE_URL=http://docling:5001
+  # PaddleOCR ostaje na hostu (nije u compose): PADDLEOCR_BASE_URL=http://host.docker.internal:8092
   docling:
     image: quay.io/docling-project/docling-serve:latest
     container_name: docling
