@@ -47,7 +47,7 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer investitora (Excel/PDF) @if(!($tender ?? null))<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
+                <h6 class="fw-semibold">Predmer investitora (Excel/PDF) @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
                 <div class="row g-2 mb-2">
                     <div class="col-md-8">
                         <label class="form-label small">Drive link ili file ID</label>
@@ -62,7 +62,8 @@
                 </div>
                 <div class="small text-muted">
                     @if($tender ?? null)
-                        Upload ili Drive link predmera od investitora — količine ostaju iz ovog fajla, cene biraš na rezultatu iz pristiglih ponuda.
+                        <strong class="text-dark">Obavezan</strong> — upload ili Drive link predmera od investitora.
+                        Količine ostaju iz ovog fajla, cene biraš na rezultatu iz pristiglih ponuda. Bez predmera analiza nije moguća.
                     @else
                         Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
                     @endif
@@ -159,28 +160,36 @@
     </form>
 </div>
 
-{{-- Dijalog: nema predmera --}}
+{{-- Dijalog: nema predmera (samo bez tendera može nastaviti bez) --}}
 <div class="modal fade" id="ocPredmerModal" tabindex="-1" aria-labelledby="ocPredmerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="ocPredmerModalLabel">Nema osnovnog predmera</h5>
+                <h5 class="modal-title" id="ocPredmerModalLabel">
+                    @if($tender ?? null) Predmer investitora je obavezan @else Nema osnovnog predmera @endif
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="mb-2">Nisi dodao/la predmer (Drive link ili Excel upload).</p>
-                <p class="mb-0 text-muted small">
-                    Možeš dodati osnovni predmer za analizu, ili nastaviti sa priloženim ponudama —
-                    tada se <strong>prva izabrana ponuda</strong> koristi kao osnova za poređenje.
-                </p>
+                @if($tender ?? null)
+                    <p class="mb-0">Za tender moraš dodati <strong>predmer investitora</strong> (Drive link ili Excel upload). Bez predmera nije moguće uporediti pristigle ponude.</p>
+                @else
+                    <p class="mb-2">Nisi dodao/la predmer (Drive link ili Excel upload).</p>
+                    <p class="mb-0 text-muted small">
+                        Možeš dodati osnovni predmer za analizu, ili nastaviti sa priloženim ponudama —
+                        tada se <strong>prva izabrana ponuda</strong> koristi kao osnova za poređenje.
+                    </p>
+                @endif
             </div>
             <div class="modal-footer flex-column flex-sm-row gap-2">
                 <button type="button" class="btn btn-outline-primary w-100 w-sm-auto" id="oc-modal-add-predmer">
                     Dodaj osnovni predmer za analizu
                 </button>
+                @unless($tender ?? null)
                 <button type="button" class="btn btn-primary w-100 w-sm-auto" id="oc-modal-continue-offers">
                     Nastavi sa priloženim ponudama
                 </button>
+                @endunless
             </div>
         </div>
     </div>
@@ -190,11 +199,11 @@
     <div class="border rounded p-3 mb-2 oc-bid-row">
         <input type="hidden" name="bids[__I__][selected]" value="1">
         <div class="row g-2">
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label small">Oznaka</label>
                 <input type="text" name="bids[__I__][label]" class="form-control form-control-sm" value="Ponuda">
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label small">Partner (opciono)</label>
                 <select name="bids[__I__][poslovni_partner_id]" class="form-select form-select-sm">
                     <option value="">—</option>
@@ -203,7 +212,15 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
+                <label class="form-label small">Tip angažovanja</label>
+                <select name="bids[__I__][tip_angazovanja]" class="form-select form-select-sm">
+                    @foreach(\App\Models\ListaPonuda::tipAngazovanjaOptions() as $tipVal => $tipLabel)
+                        <option value="{{ $tipVal }}" @selected($tipVal === 'rad')>{{ $tipLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
                 <label class="form-label small">Excel upload</label>
                 <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
             </div>
@@ -228,6 +245,7 @@
 <script>
 (function () {
     const hasContext = @json((bool) ($hasContext ?? false));
+    const hasTender = @json((bool) ($tender ?? null));
     const allDocs = @json(($listaDocs ?? collect())->values());
     const preselectedIds = @json(array_map('strval', $preselectedDokumentIds ?? []));
     const $kat = $('#oc-kategorija');
@@ -374,7 +392,7 @@
                 if (bidsCard) bidsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
-            if (hasPredmer() || (continueInput && continueInput.value === '1')) {
+            if (hasPredmer() || (!hasTender && continueInput && continueInput.value === '1')) {
                 return;
             }
             e.preventDefault();
@@ -397,7 +415,7 @@
             });
         }
 
-        if (btnContinue) {
+        if (btnContinue && !hasTender) {
             btnContinue.addEventListener('click', function () {
                 if (continueInput) continueInput.value = '1';
                 predmerModal.hide();

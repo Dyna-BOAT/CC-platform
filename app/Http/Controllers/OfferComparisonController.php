@@ -14,6 +14,7 @@ use App\Models\Tender;
 use App\Http\Adapter\TenderStorage;
 use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\OfferComparisonLine;
+use App\Models\OfferComparisonLineValue;
 use App\Models\OfferComparisonSheetStatus;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
@@ -208,6 +209,7 @@ class OfferComparisonController extends Controller
             'bids.*.file_name' => 'nullable|string|max:255',
             'bids.*.file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
             'bids.*.selected' => 'nullable|in:0,1',
+            'bids.*.tip_angazovanja' => 'nullable|in:materijal,rad,radimaterijal',
             'bids.*.sheets' => 'nullable|array',
             'bids.*.sheets.*' => 'string|max:191',
             'predmer_sheets' => 'nullable|array',
@@ -219,6 +221,7 @@ class OfferComparisonController extends Controller
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
         $hasPredmerUpload = $request->hasFile('predmer_file');
         $continueWithoutPredmer = $request->boolean('continue_without_predmer');
+        $hasTender = ! empty($data['tender_id']);
         $baselineFromOffer = false;
         $predmerNameFromOffer = null;
         $predmerUrlFromOffer = null;
@@ -231,7 +234,10 @@ class OfferComparisonController extends Controller
         $selectedDocIds = array_values(array_unique(array_map('intval', $data['selected_dokument_ids'] ?? [])));
         if ($selectedDocIds !== []) {
             $docs = PonudaDokument::query()
-                ->with(['ponuda.poslovniPartner:id,naziv', 'ponuda:id,poslovni_partner_id,poslovni_partner_name,naziv_ponudjaca'])
+                ->with([
+                    'ponuda.poslovniPartner:id,naziv',
+                    'ponuda:id,poslovni_partner_id,poslovni_partner_name,naziv_ponudjaca,materijal,radimaterijal',
+                ])
                 ->whereIn('id', $selectedDocIds)
                 ->get()
                 // zadrži redosled izbora
@@ -251,6 +257,8 @@ class OfferComparisonController extends Controller
                     'index' => null,
                     'label' => $partnerName,
                     'poslovni_partner_id' => $lista?->poslovni_partner_id,
+                    'lista_ponuda_id' => $lista?->id,
+                    'tip_angazovanja' => $lista ? $lista->tipAngazovanja() : null,
                     'drive_file_id' => $fid,
                     'drive_url' => 'https://drive.google.com/file/d/'.$fid.'/view',
                     'file_name' => $doc->filename ?: null,
@@ -273,10 +281,16 @@ class OfferComparisonController extends Controller
             if ($fid) {
                 $seenFids[$fid] = true;
             }
+            $tip = $bid['tip_angazovanja'] ?? ListaPonuda::TIP_RAD;
+            if (! in_array($tip, [ListaPonuda::TIP_MATERIJAL, ListaPonuda::TIP_RAD, ListaPonuda::TIP_RAD_I_MATERIJAL], true)) {
+                $tip = ListaPonuda::TIP_RAD;
+            }
             $bidRows[] = [
                 'index' => $i,
                 'label' => $bid['label'] ?? null,
                 'poslovni_partner_id' => $bid['poslovni_partner_id'] ?? null,
+                'lista_ponuda_id' => null,
+                'tip_angazovanja' => $tip,
                 'drive_file_id' => $fid,
                 'drive_url' => $bid['drive_url']
                     ?? ($fid ? 'https://drive.google.com/file/d/'.$fid.'/view' : null),
@@ -304,11 +318,18 @@ class OfferComparisonController extends Controller
         }
 
         if (! $predmerFileId && ! $hasPredmerUpload) {
+            if ($hasTender) {
+                return back()->withInput()->with(
+                    'error',
+                    'Za tender je obavezan predmer investitora (upload ili Drive link). Poređenje bez predmera nije dozvoljeno.'
+                );
+            }
+
             if (! $continueWithoutPredmer) {
                 return back()->withInput()->with('error', 'Dodaj predmer ili potvrdi nastavak sa priloženim ponudama.');
             }
 
-            // Prva priložena ponuda = osnovni predmer (baza za poređenje)
+            // Prva priložena ponuda = osnovni predmer (baza za poređenje) — samo bez tendera
             $baseline = $bidRows[0];
             if (! empty($baseline['drive_file_id'])) {
                 $predmerFileId = $baseline['drive_file_id'];
@@ -379,7 +400,9 @@ class OfferComparisonController extends Controller
                 $bid = OfferComparisonBid::create([
                     'offer_comparison_id' => $comparison->id,
                     'poslovni_partner_id' => $row['poslovni_partner_id'],
+                    'lista_ponuda_id' => $row['lista_ponuda_id'] ?? null,
                     'label' => $row['label'],
+                    'tip_angazovanja' => $row['tip_angazovanja'] ?? null,
                     'drive_file_id' => $row['drive_file_id'],
                     'file_url' => $row['drive_url'],
                     'file_name' => ($row['has_file'] && $row['index'] !== null)
@@ -458,14 +481,153 @@ class OfferComparisonController extends Controller
             $sheetStatusMap[OfferComparisonSheetStatus::lookupKey($st->source_key, $st->sheet_name)] = $st;
         }
 
+        $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv']);
+        $predmerLines = $comparison->lines
+            ->where('in_predmer', true)
+            ->values();
+        $tipOptions = ListaPonuda::tipAngazovanjaOptions();
+
         return view('offer-comparison.show', compact(
             'comparison',
             'diff',
             'composed',
             'izlaznaDrafts',
             'availableSheets',
-            'sheetStatusMap'
+            'sheetStatusMap',
+            'partners',
+            'predmerLines',
+            'tipOptions'
         ));
+    }
+
+    public function storeManualBid(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->ensureBidTipColumns();
+
+        $data = $request->validate([
+            'label' => 'required|string|max:255',
+            'poslovni_partner_id' => 'nullable|exists:poslovni_partners,id',
+            'tip_angazovanja' => 'required|in:materijal,rad,radimaterijal',
+        ]);
+
+        $maxOrder = (int) $comparison->bids()->max('sort_order');
+        $bid = OfferComparisonBid::create([
+            'offer_comparison_id' => $comparison->id,
+            'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
+            'label' => $data['label'],
+            'tip_angazovanja' => $data['tip_angazovanja'],
+            'drive_file_id' => null,
+            'file_url' => null,
+            'file_name' => null,
+            'sort_order' => $maxOrder + 1,
+            'meta' => ['manual_entry' => true],
+        ]);
+
+        $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id']);
+        foreach ($predmerLines as $line) {
+            OfferComparisonLineValue::updateOrCreate(
+                [
+                    'offer_comparison_line_id' => $line->id,
+                    'offer_comparison_bid_id' => $bid->id,
+                ],
+                [
+                    'status' => OfferComparisonLineValue::STATUS_MISSING,
+                    'kolicina' => null,
+                    'cena' => null,
+                    'ukupno' => null,
+                    'opis' => null,
+                ]
+            );
+        }
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'Dodata ručna ponuda „'.$bid->displayLabel().'”. Unesi JC na predmer pozicijama.')
+            ->with('open_manual_bid_id', $bid->id);
+    }
+
+    public function storeManualLines(Request $request, OfferComparison $comparison, OfferComparisonBid $bid)
+    {
+        $this->ensureTables();
+        $this->ensureBidTipColumns();
+        abort_unless((int) $bid->offer_comparison_id === (int) $comparison->id, 404);
+        abort_unless($bid->isManualEntry(), 422, 'Ručni unos cena važi samo za bidove bez Excela.');
+
+        $data = $request->validate([
+            'lines' => 'required|array',
+            'lines.*.line_id' => 'required|integer',
+            'lines.*.cena' => 'nullable|numeric',
+            'lines.*.ukupno' => 'nullable|numeric',
+        ]);
+
+        $lineIds = collect($data['lines'])->pluck('line_id')->map(fn ($id) => (int) $id)->unique()->values();
+        $lines = $comparison->lines()
+            ->where('in_predmer', true)
+            ->whereIn('id', $lineIds)
+            ->get()
+            ->keyBy('id');
+
+        $saved = 0;
+        foreach ($data['lines'] as $row) {
+            $lineId = (int) $row['line_id'];
+            $line = $lines->get($lineId);
+            if (! $line) {
+                continue;
+            }
+
+            $cenaRaw = $row['cena'] ?? null;
+            $ukupnoRaw = $row['ukupno'] ?? null;
+            $cena = ($cenaRaw === null || $cenaRaw === '') ? null : (float) $cenaRaw;
+            $ukupno = ($ukupnoRaw === null || $ukupnoRaw === '') ? null : (float) $ukupnoRaw;
+            $kolicina = $line->predmer_kolicina !== null ? (float) $line->predmer_kolicina : null;
+
+            if ($cena === null && $ukupno === null) {
+                OfferComparisonLineValue::updateOrCreate(
+                    [
+                        'offer_comparison_line_id' => $line->id,
+                        'offer_comparison_bid_id' => $bid->id,
+                    ],
+                    [
+                        'status' => OfferComparisonLineValue::STATUS_MISSING,
+                        'kolicina' => null,
+                        'cena' => null,
+                        'ukupno' => null,
+                        'opis' => $line->opis,
+                    ]
+                );
+                continue;
+            }
+
+            if ($ukupno === null && $cena !== null && $kolicina !== null) {
+                $ukupno = round($cena * $kolicina, 4);
+            } elseif ($cena === null && $ukupno !== null && $kolicina && abs($kolicina) > 0.0000001) {
+                $cena = round($ukupno / $kolicina, 4);
+            }
+
+            $status = OfferComparisonLineValue::STATUS_OK;
+            if ($line->predmer_cena !== null && $cena !== null
+                && abs((float) $line->predmer_cena - $cena) > 0.01) {
+                $status = OfferComparisonLineValue::STATUS_CHANGED;
+            }
+
+            OfferComparisonLineValue::updateOrCreate(
+                [
+                    'offer_comparison_line_id' => $line->id,
+                    'offer_comparison_bid_id' => $bid->id,
+                ],
+                [
+                    'status' => $status,
+                    'kolicina' => $kolicina,
+                    'cena' => $cena,
+                    'ukupno' => $ukupno,
+                    'opis' => $line->opis,
+                ]
+            );
+            $saved++;
+        }
+
+        return back()->with('success', 'Sačuvan ručni unos za „'.$bid->displayLabel().'” ('.$saved.' pozicija).');
     }
 
     public function toggleSheetReady(Request $request, OfferComparison $comparison)
@@ -669,16 +831,32 @@ class OfferComparisonController extends Controller
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
 
+        $faliMaterijal = false;
+        if ($bidId !== null) {
+            $picked = $comparison->bids->firstWhere('id', $bidId);
+            $faliMaterijal = $picked ? $picked->isRadOnly() : false;
+        }
+        $missingMaterijalCount = $comparison->lines->filter(function (OfferComparisonLine $l) use ($comparison) {
+            if (! $l->selected_bid_id) {
+                return false;
+            }
+            $b = $comparison->bids->firstWhere('id', (int) $l->selected_bid_id);
+
+            return $b && $b->isRadOnly();
+        })->count();
+
         return response()->json([
             'success' => true,
             'line_id' => (int) $line->id,
             'selected_bid_id' => $bidId,
+            'fali_materijal' => $faliMaterijal,
             'composed' => $composedLine,
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $composed['selected_count'],
                 'line_count' => $composed['line_count'],
                 'included_count' => $composed['included_count'],
+                'missing_materijal_count' => $missingMaterijalCount,
             ],
         ]);
     }
@@ -945,6 +1123,14 @@ class OfferComparisonController extends Controller
     {
         if (! Schema::hasTable('offer_comparisons')) {
             abort(503, 'Tabela offer_comparisons nije kreirana — pokreni migracije (php artisan migrate).');
+        }
+    }
+
+    private function ensureBidTipColumns(): void
+    {
+        if (! Schema::hasColumn('offer_comparison_bids', 'tip_angazovanja')
+            || ! Schema::hasColumn('offer_comparison_bids', 'meta')) {
+            abort(503, 'Kolone tip_angazovanja/meta nisu kreirane — pokreni migracije (php artisan migrate).');
         }
     }
 

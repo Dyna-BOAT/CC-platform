@@ -6,9 +6,15 @@
     $bids = $comparison->bids;
     $rows = $diff['rows'] ?? [];
     $counts = $diff['counts'] ?? [];
+    $missingMaterijalCount = (int) ($diff['missing_materijal_count'] ?? ($counts['fali_materijal'] ?? 0));
     $fmt = fn ($n) => $n === null || $n === '' ? '—' : number_format((float) $n, 2, ',', '.');
     $composed = $composed ?? ['total' => 0, 'selected_count' => 0, 'line_count' => count($rows), 'included_count' => 0];
     $selectUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/izbor');
+    $tipOptions = $tipOptions ?? \App\Models\ListaPonuda::tipAngazovanjaOptions();
+    $partners = $partners ?? collect();
+    $predmerLines = $predmerLines ?? $comparison->lines->where('in_predmer', true)->values();
+    $manualBids = $bids->filter(fn ($b) => $b->isManualEntry());
+    $bidTipMap = $bids->mapWithKeys(fn ($b) => [(int) $b->id => $b->isRadOnly()])->all();
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
@@ -31,6 +37,9 @@
         outline: 2px dashed #6c757d;
         outline-offset: -2px;
         background: #f1f3f5 !important;
+    }
+    tr.js-cmp-row.oc-fali-materijal {
+        box-shadow: inset 3px 0 0 #fd7e14;
     }
 </style>
 
@@ -82,6 +91,15 @@
         <div class="alert alert-danger">{{ $comparison->error_message }}</div>
     @endif
 
+    <div class="alert alert-light border small mb-3">
+        <strong>Napomena:</strong>
+        Predmer investitora je osnova za poređenje (na tenderu obavezan).
+        Tip ponude (Materijal / Rad / Rad i materijal) vidiš pored svake kolone.
+        Ako izabereš ponudu tipa <em>samo rad</em>, pozicija dobija oznaku „Fali materijal”.
+        Kooperant bez Excela: dodaj <strong>ručni unos</strong> JC na predmer linijama.
+        Filteri pozicija pre označavanja „ponuda dobra za slanje” dolaze kasnije.
+    </div>
+
     @if($comparison->izlaznaInProgress())
         <div class="alert alert-warning py-2 mb-3">
             <i class="bi bi-hourglass-split"></i>
@@ -112,6 +130,9 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
+                        + Ručni unos (bez Excela)
+                    </button>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
                         @csrf
                         <button type="submit" class="btn btn-success">
@@ -296,6 +317,34 @@
         </div>
         @endif
 
+        <div id="oc-fali-materijal-summary"
+             class="alert alert-warning py-2 mb-3 {{ $missingMaterijalCount > 0 ? '' : 'd-none' }}">
+            <i class="bi bi-exclamation-triangle"></i>
+            Izabran je tip <strong>samo rad</strong> na
+            <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
+            pozicija — <strong>fali materijal</strong>.
+        </div>
+
+        @if($manualBids->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-header py-2 small fw-semibold">Ručni unos cena (bez Excela)</div>
+            <div class="card-body py-2">
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach($manualBids as $mBid)
+                        <button type="button" class="btn btn-sm btn-outline-primary js-oc-open-manual-lines"
+                                data-bid-id="{{ $mBid->id }}"
+                                data-bid-label="{{ $mBid->displayLabel() }}">
+                            Unesi JC: {{ $mBid->displayLabel() }}
+                            @if($mBid->tipAngazovanjaLabel())
+                                <span class="badge {{ $mBid->tipBadgeClass() }}">{{ $mBid->tipAngazovanjaLabel() }}</span>
+                            @endif
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
@@ -303,6 +352,7 @@
             <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali materijal ({{ $missingMaterijalCount }})</button>
         </div>
         <div class="table-responsive border rounded">
             <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table"
@@ -318,7 +368,15 @@
                         <th>Predmer uk.</th>
                         <th>Isporuka predmer</th>
                         @foreach($bids as $bid)
-                            <th colspan="5" class="text-center">{{ $bid->displayLabel() }}</th>
+                            <th colspan="5" class="text-center">
+                                {{ $bid->displayLabel() }}
+                                @if($bid->tipAngazovanjaLabel())
+                                    <div><span class="badge {{ $bid->tipBadgeClass() }}">{{ $bid->tipAngazovanjaLabel() }}</span></div>
+                                @endif
+                                @if($bid->isManualEntry())
+                                    <div><span class="badge text-bg-secondary">Ručni unos</span></div>
+                                @endif
+                            </th>
                         @endforeach
                     </tr>
                     <tr>
@@ -355,13 +413,18 @@
                             $lineId = (int) ($row['line_id'] ?? 0);
                             $selectedBid = $row['selected_bid_id'] ?? null;
                             $predmerPicked = $selectedBid === null;
+                            $faliMaterijal = ! empty($row['fali_materijal']);
                         @endphp
-                        <tr class="js-cmp-row"
-                            data-cmp-kinds="{{ implode(' ', $row['filters'] ?? [$kind]) }}"
+                        <tr class="js-cmp-row {{ $faliMaterijal ? 'oc-fali-materijal' : '' }}"
+                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [])) }}"
                             data-line-id="{{ $lineId }}"
-                            data-selected-bid="{{ $selectedBid ?? '' }}">
+                            data-selected-bid="{{ $selectedBid ?? '' }}"
+                            data-fali-materijal="{{ $faliMaterijal ? '1' : '0' }}">
                             <td>
                                 <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
+                                <div class="js-oc-fali-badge {{ $faliMaterijal ? '' : 'd-none' }}">
+                                    <span class="badge text-bg-warning">Fali materijal</span>
+                                </div>
                                 @if(! empty($row['unique_b']) && $kind !== 'unique_b')
                                     <div><span class="badge bg-success">novo</span></div>
                                 @endif
@@ -464,6 +527,121 @@
         <div class="alert alert-secondary">Nema rezultata.</div>
     @endif
 </div>
+
+{{-- Modal: nova ručna ponuda --}}
+<div class="modal fade" id="ocManualBidModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('offer-comparison.bids.manual', $comparison) }}" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Ručni unos — nova ponuda</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Za kooperanta bez Excela — zatim unesi JC na predmer pozicijama. Količine ostaju iz predmera investitora.</p>
+                <div class="mb-3">
+                    <label class="form-label">Oznaka / kooperant</label>
+                    <input type="text" name="label" class="form-control" required maxlength="255" placeholder="npr. Gradnja d.o.o.">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Partner (opciono)</label>
+                    <select name="poslovni_partner_id" class="form-select">
+                        <option value="">—</option>
+                        @foreach($partners as $p)
+                            <option value="{{ $p->id }}">{{ $p->naziv }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label">Tip angažovanja</label>
+                    <select name="tip_angazovanja" class="form-select" required>
+                        @foreach($tipOptions as $tipVal => $tipLabel)
+                            <option value="{{ $tipVal }}" @selected($tipVal === 'rad')>{{ $tipLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Dodaj ponudu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal: JC na predmer linijama --}}
+<div class="modal fade" id="ocManualLinesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <form method="POST" id="oc-manual-lines-form" class="modal-content" action="#">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Ručni unos JC — <span id="oc-manual-lines-title">ponuda</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Količina je iz predmera investitora. Unesi JC (ukupno se računa automatski ako ostaviš prazno).</p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Šifra / rb</th>
+                                <th>Opis</th>
+                                <th>JM</th>
+                                <th>Kol.</th>
+                                <th style="min-width:110px;">JC</th>
+                                <th style="min-width:110px;">Ukupno</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($predmerLines as $idx => $pline)
+                                @php
+                                    $existingByBid = [];
+                                    foreach ($manualBids as $mb) {
+                                        $ev = $pline->valueForBid((int) $mb->id);
+                                        $existingByBid[(int) $mb->id] = [
+                                            'cena' => $ev && $ev->status !== 'missing' ? $ev->cena : null,
+                                            'ukupno' => $ev && $ev->status !== 'missing' ? $ev->ukupno : null,
+                                        ];
+                                    }
+                                @endphp
+                                <tr class="js-oc-manual-line"
+                                    data-line-id="{{ $pline->id }}"
+                                    data-existing='@json($existingByBid)'>
+                                    <td>
+                                        <div class="fw-semibold">{{ $pline->sifra ?: '—' }}</div>
+                                        @if($pline->redni_broj)<div class="text-muted small">rb {{ $pline->redni_broj }}</div>@endif
+                                    </td>
+                                    <td style="max-width:280px;">{{ \Illuminate\Support\Str::limit((string) $pline->opis, 120) }}</td>
+                                    <td>{{ $pline->jm ?: '—' }}</td>
+                                    <td>{{ $fmt($pline->predmer_kolicina) }}</td>
+                                    <td>
+                                        <input type="hidden" name="lines[{{ $idx }}][line_id]" value="{{ $pline->id }}">
+                                        <input type="number" step="any" name="lines[{{ $idx }}][cena]"
+                                               class="form-control form-control-sm js-oc-manual-cena"
+                                               data-kolicina="{{ $pline->predmer_kolicina }}"
+                                               placeholder="0,00">
+                                    </td>
+                                    <td>
+                                        <input type="number" step="any" name="lines[{{ $idx }}][ukupno]"
+                                               class="form-control form-control-sm js-oc-manual-ukupno"
+                                               placeholder="auto">
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if($predmerLines->isEmpty())
+                    <div class="alert alert-warning mb-0">Nema predmer linija — prvo uporedi sa predmerom investitora.</div>
+                @endif
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary" @disabled($predmerLines->isEmpty())>Sačuvaj cene</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -471,92 +649,195 @@
 (function () {
     const table = document.getElementById('cmp-table');
     const filters = document.getElementById('cmp-filters');
-    if (!table || !filters) return;
-    filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const f = btn.getAttribute('data-cmp-filter');
-            filters.querySelectorAll('button').forEach((b) => {
-                b.classList.remove('btn-dark');
-                if (!b.classList.contains('btn-outline-success')
-                    && !b.classList.contains('btn-outline-secondary')
-                    && !b.classList.contains('btn-outline-danger')
-                    && !b.classList.contains('btn-outline-warning')
-                    && !b.classList.contains('btn-outline-info')) {
-                    b.classList.add('btn-outline-dark');
+    const bidTipMap = @json($bidTipMap);
+    const openManualBidId = @json(session('open_manual_bid_id'));
+    const manualLinesUrlTpl = @json(url('/poredjenje-ponuda/'.$comparison->id.'/bids/__BID__/manual-lines'));
+
+    if (table && filters) {
+        filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const f = btn.getAttribute('data-cmp-filter');
+                filters.querySelectorAll('button').forEach((b) => {
+                    b.classList.remove('btn-dark');
+                    if (!b.classList.contains('btn-outline-success')
+                        && !b.classList.contains('btn-outline-secondary')
+                        && !b.classList.contains('btn-outline-danger')
+                        && !b.classList.contains('btn-outline-warning')
+                        && !b.classList.contains('btn-outline-info')) {
+                        b.classList.add('btn-outline-dark');
+                    }
+                });
+                btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
+                btn.classList.add('btn-dark');
+                table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                    const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
+                    tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
+                });
+            });
+        });
+
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const urlTpl = table.getAttribute('data-select-url') || '';
+        const totalEl = document.getElementById('oc-total');
+        const selectedEl = document.getElementById('oc-selected-count');
+        const faliSummary = document.getElementById('oc-fali-materijal-summary');
+        const faliCountEl = document.getElementById('oc-fali-materijal-count');
+
+        function fmt(n) {
+            if (n === null || n === undefined || n === '') return '—';
+            return Number(n).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function setFaliMaterijal(tr, on) {
+            const badge = tr.querySelector('.js-oc-fali-badge');
+            tr.classList.toggle('oc-fali-materijal', !!on);
+            tr.setAttribute('data-fali-materijal', on ? '1' : '0');
+            let kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/).filter(Boolean);
+            kinds = kinds.filter((k) => k !== 'fali_materijal');
+            if (on) kinds.push('fali_materijal');
+            tr.setAttribute('data-cmp-kinds', kinds.join(' '));
+            if (badge) badge.classList.toggle('d-none', !on);
+        }
+
+        function recountFali() {
+            let n = 0;
+            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                if (tr.getAttribute('data-fali-materijal') === '1') n++;
+            });
+            if (faliCountEl) faliCountEl.textContent = String(n);
+            if (faliSummary) faliSummary.classList.toggle('d-none', n === 0);
+            const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
+            if (filterBtn) {
+                filterBtn.textContent = 'Fali materijal (' + n + ')';
+            }
+        }
+
+        function paintRow(tr, selectedBidId) {
+            const selected = selectedBidId === null || selectedBidId === '' || selectedBidId === undefined
+                ? ''
+                : String(selectedBidId);
+            tr.setAttribute('data-selected-bid', selected);
+            tr.querySelectorAll('.js-oc-pick').forEach((td) => {
+                td.classList.remove('oc-picked', 'oc-picked-predmer');
+                const bid = td.getAttribute('data-bid-id') ?? '';
+                if (selected === '' && bid === '') {
+                    td.classList.add('oc-picked-predmer');
+                } else if (selected !== '' && bid === selected) {
+                    td.classList.add('oc-picked');
                 }
             });
-            btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
-            btn.classList.add('btn-dark');
-            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
-                const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
-                tr.style.display = (f === 'all' || kinds.includes(f)) ? '' : 'none';
-            });
+            const fali = selected !== '' && !!bidTipMap[selected];
+            setFaliMaterijal(tr, fali);
+        }
+
+        table.addEventListener('click', function (e) {
+            const cell = e.target.closest('.js-oc-pick');
+            if (!cell || !table.contains(cell)) return;
+            const tr = cell.closest('.js-cmp-row');
+            if (!tr) return;
+            const lineId = tr.getAttribute('data-line-id');
+            if (!lineId) return;
+            const rawBid = cell.getAttribute('data-bid-id');
+            const bidId = rawBid === null || rawBid === '' ? null : parseInt(rawBid, 10);
+            const url = urlTpl.replace('__LINE__', lineId);
+            tr.classList.add('is-picking');
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ bid_id: bidId })
+            }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok) {
+                        alert(data.message || 'Izbor nije sačuvan.');
+                        return;
+                    }
+                    paintRow(tr, data.selected_bid_id);
+                    if (typeof data.fali_materijal === 'boolean') {
+                        setFaliMaterijal(tr, data.fali_materijal);
+                    }
+                    if (totalEl && data.totals) {
+                        totalEl.textContent = fmt(data.totals.ukupno);
+                    }
+                    if (selectedEl && data.totals) {
+                        selectedEl.textContent = String(data.totals.selected_count ?? 0);
+                    }
+                    if (data.totals && data.totals.missing_materijal_count !== undefined) {
+                        if (faliCountEl) faliCountEl.textContent = String(data.totals.missing_materijal_count);
+                        if (faliSummary) faliSummary.classList.toggle('d-none', !data.totals.missing_materijal_count);
+                        const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
+                        if (filterBtn) {
+                            filterBtn.textContent = 'Fali materijal (' + data.totals.missing_materijal_count + ')';
+                        }
+                    } else {
+                        recountFali();
+                    }
+                })
+                .catch(() => alert('Greška pri čuvanju izbora.'))
+                .finally(() => tr.classList.remove('is-picking'));
+        });
+    }
+
+    // Ručni unos linija
+    const linesForm = document.getElementById('oc-manual-lines-form');
+    const linesModalEl = document.getElementById('ocManualLinesModal');
+    const linesTitle = document.getElementById('oc-manual-lines-title');
+    let linesModal = null;
+    if (linesModalEl && typeof bootstrap !== 'undefined') {
+        linesModal = bootstrap.Modal.getOrCreateInstance(linesModalEl);
+    }
+
+    function fillManualLines(bidId) {
+        document.querySelectorAll('.js-oc-manual-line').forEach((tr) => {
+            let existing = {};
+            try {
+                existing = JSON.parse(tr.getAttribute('data-existing') || '{}');
+            } catch (e) { existing = {}; }
+            const vals = existing[String(bidId)] || existing[bidId] || {};
+            const cena = tr.querySelector('.js-oc-manual-cena');
+            const uk = tr.querySelector('.js-oc-manual-ukupno');
+            if (cena) cena.value = vals.cena != null ? vals.cena : '';
+            if (uk) uk.value = vals.ukupno != null ? vals.ukupno : '';
+        });
+    }
+
+    function openManualLines(bidId, label) {
+        if (!linesForm) return;
+        linesForm.action = manualLinesUrlTpl.replace('__BID__', String(bidId));
+        if (linesTitle) linesTitle.textContent = label || ('#' + bidId);
+        fillManualLines(bidId);
+        if (linesModal) linesModal.show();
+    }
+
+    document.querySelectorAll('.js-oc-open-manual-lines').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            openManualLines(btn.getAttribute('data-bid-id'), btn.getAttribute('data-bid-label'));
         });
     });
 
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    const urlTpl = table.getAttribute('data-select-url') || '';
-    const totalEl = document.getElementById('oc-total');
-    const selectedEl = document.getElementById('oc-selected-count');
-
-    function fmt(n) {
-        if (n === null || n === undefined || n === '') return '—';
-        return Number(n).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (openManualBidId) {
+        const btn = document.querySelector('.js-oc-open-manual-lines[data-bid-id="' + openManualBidId + '"]');
+        if (btn) {
+            setTimeout(() => openManualLines(String(openManualBidId), btn.getAttribute('data-bid-label')), 400);
+        }
     }
 
-    function paintRow(tr, selectedBidId) {
-        const selected = selectedBidId === null || selectedBidId === '' || selectedBidId === undefined
-            ? ''
-            : String(selectedBidId);
-        tr.setAttribute('data-selected-bid', selected);
-        tr.querySelectorAll('.js-oc-pick').forEach((td) => {
-            td.classList.remove('oc-picked', 'oc-picked-predmer');
-            const bid = td.getAttribute('data-bid-id') ?? '';
-            if (selected === '' && bid === '') {
-                td.classList.add('oc-picked-predmer');
-            } else if (selected !== '' && bid === selected) {
-                td.classList.add('oc-picked');
+    document.querySelectorAll('.js-oc-manual-cena').forEach((input) => {
+        input.addEventListener('input', function () {
+            const tr = input.closest('tr');
+            const uk = tr && tr.querySelector('.js-oc-manual-ukupno');
+            if (!uk || uk.value !== '') return;
+            const kol = parseFloat(input.getAttribute('data-kolicina'));
+            const cena = parseFloat(input.value);
+            if (!isNaN(kol) && !isNaN(cena)) {
+                uk.placeholder = String(Math.round(cena * kol * 10000) / 10000);
             }
         });
-    }
-
-    table.addEventListener('click', function (e) {
-        const cell = e.target.closest('.js-oc-pick');
-        if (!cell || !table.contains(cell)) return;
-        const tr = cell.closest('.js-cmp-row');
-        if (!tr) return;
-        const lineId = tr.getAttribute('data-line-id');
-        if (!lineId) return;
-        const rawBid = cell.getAttribute('data-bid-id');
-        const bidId = rawBid === null || rawBid === '' ? null : parseInt(rawBid, 10);
-        const url = urlTpl.replace('__LINE__', lineId);
-        tr.classList.add('is-picking');
-
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrf,
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify({ bid_id: bidId })
-        }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
-            .then(({ ok, data }) => {
-                if (!ok) {
-                    alert(data.message || 'Izbor nije sačuvan.');
-                    return;
-                }
-                paintRow(tr, data.selected_bid_id);
-                if (totalEl && data.totals) {
-                    totalEl.textContent = fmt(data.totals.ukupno);
-                }
-                if (selectedEl && data.totals) {
-                    selectedEl.textContent = String(data.totals.selected_count ?? 0);
-                }
-            })
-            .catch(() => alert('Greška pri čuvanju izbora.'))
-            .finally(() => tr.classList.remove('is-picking'));
     });
 })();
 </script>

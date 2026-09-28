@@ -94,7 +94,40 @@ class OfferComparisonRunner
 
             $bidItems = [];
             $bidAvailableSheets = [];
+            $manualSnapshots = [];
             foreach ($bids as $bid) {
+                if (! $bid->isManualEntry()) {
+                    continue;
+                }
+                $manualSnapshots[(int) $bid->id] = [];
+            }
+            if ($manualSnapshots !== []) {
+                $comparison->loadMissing(['lines.values']);
+                foreach ($comparison->lines as $existingLine) {
+                    foreach ($manualSnapshots as $manualBidId => $_) {
+                        $existingVal = $existingLine->valueForBid((int) $manualBidId);
+                        if (! $existingVal || $existingVal->status === OfferComparisonLineValue::STATUS_MISSING) {
+                            continue;
+                        }
+                        $manualSnapshots[$manualBidId][(string) $existingLine->match_key] = [
+                            'status' => $existingVal->status,
+                            'kolicina' => $existingVal->kolicina,
+                            'cena' => $existingVal->cena,
+                            'ukupno' => $existingVal->ukupno,
+                            'opis' => $existingVal->opis,
+                            'isporuka' => $existingVal->isporuka ?? null,
+                        ];
+                    }
+                }
+            }
+
+            foreach ($bids as $bid) {
+                if ($bid->isManualEntry()) {
+                    $bidItems[$bid->id] = [];
+                    $bidAvailableSheets[(string) $bid->id] = [];
+                    continue;
+                }
+
                 $path = $localPaths['bid_'.$bid->id] ?? null;
                 if (! $path) {
                     if (! $bid->drive_file_id) {
@@ -129,7 +162,7 @@ class OfferComparisonRunner
             ];
             $comparison->update(['meta' => $meta]);
 
-            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems) {
+            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots) {
                 $comparison->lines()->each(function (OfferComparisonLine $line) {
                     $line->values()->delete();
                 });
@@ -172,11 +205,23 @@ class OfferComparisonRunner
                         );
                     }
 
+                    $snapForBid = $manualSnapshots[(int) $bid->id] ?? [];
+
                     foreach ($linesByKey as $key => $line) {
                         if (! $line->in_predmer) {
                             continue;
                         }
                         if (isset($usedKeys[$key])) {
+                            continue;
+                        }
+                        if (isset($snapForBid[(string) $key])) {
+                            OfferComparisonLineValue::updateOrCreate(
+                                [
+                                    'offer_comparison_line_id' => $line->id,
+                                    'offer_comparison_bid_id' => $bid->id,
+                                ],
+                                $snapForBid[(string) $key]
+                            );
                             continue;
                         }
                         OfferComparisonLineValue::updateOrCreate(

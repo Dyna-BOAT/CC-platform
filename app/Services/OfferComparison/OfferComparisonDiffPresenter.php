@@ -55,9 +55,20 @@ class OfferComparisonDiffPresenter
             return strcmp((string) ($x['sifra'] ?? ''), (string) ($y['sifra'] ?? ''));
         });
 
+        $missingMaterijalCount = 0;
+        foreach ($rows as $row) {
+            if (! empty($row['fali_materijal'])) {
+                $missingMaterijalCount++;
+            }
+        }
+
+        $counts = $this->countRows($rows);
+        $counts['fali_materijal'] = $missingMaterijalCount;
+
         return [
-            'counts' => $this->countRows($rows),
+            'counts' => $counts,
             'rows' => $rows,
+            'missing_materijal_count' => $missingMaterijalCount,
         ];
     }
 
@@ -115,6 +126,13 @@ class OfferComparisonDiffPresenter
             ? '<span class="text-success fw-semibold">'.e((string) ($line->opis ?: '—')).'</span>'
             : e((string) ($line->opis ?: '—'));
 
+        $selectedBidId = $line->selected_bid_id ? (int) $line->selected_bid_id : null;
+        $faliMaterijal = false;
+        if ($selectedBidId) {
+            $selectedBid = $bids->firstWhere('id', $selectedBidId);
+            $faliMaterijal = $selectedBid ? $selectedBid->isRadOnly() : false;
+        }
+
         return [
             'kind' => $kind,
             'label' => match ($kind) {
@@ -134,7 +152,8 @@ class OfferComparisonDiffPresenter
             'isporuka_diff' => $isporukaDiff,
             'qty_diff' => $qtyDiff,
             'line_id' => (int) $line->id,
-            'selected_bid_id' => $line->selected_bid_id ? (int) $line->selected_bid_id : null,
+            'selected_bid_id' => $selectedBidId,
+            'fali_materijal' => $faliMaterijal,
             'sifra' => $line->sifra,
             'redni_broj' => $line->redni_broj,
             'jm' => $line->jm,
