@@ -98,4 +98,18 @@ class OfferComparisonBid extends Model
             default => 'text-bg-secondary',
         };
     }
+
+    /** Tekst za hover na ćelijama u analizi. */
+    public function hoverTitle(): string
+    {
+        $parts = ['Kooperant: '.$this->displayLabel()];
+        $tip = $this->tipAngazovanjaLabel();
+        if ($tip !== '') {
+            $parts[] = 'Tip: '.$tip;
+        } else {
+            $parts[] = 'Tip: nije naveden';
+        }
+
+        return implode(' · ', $parts);
+    }
 }

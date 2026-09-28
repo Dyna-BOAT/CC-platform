@@ -41,6 +41,19 @@
     tr.js-cmp-row.oc-fali-materijal {
         box-shadow: inset 3px 0 0 #fd7e14;
     }
+    #oc-manual-line-row td {
+        background: #f8f9fa;
+        vertical-align: middle;
+    }
+    #oc-manual-line-row .form-control,
+    #oc-manual-line-row .form-control-sm {
+        font-size: 0.82rem;
+        min-width: 0;
+    }
+    #oc-manual-line-row textarea.form-control {
+        min-height: 2.4rem;
+        resize: vertical;
+    }
 </style>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
@@ -135,9 +148,9 @@
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                         + Ručni unos (bez Excela)
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualLineModal">
-                        + Ručna pozicija (predmer)
-                    </button>
+                    <a href="#oc-manual-line-row" class="btn btn-outline-secondary" id="oc-focus-manual-line">
+                        + Ručna pozicija (novi red)
+                    </a>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
                         @csrf
                         <button type="submit" class="btn btn-success">
@@ -361,6 +374,9 @@
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
         </div>
         <div class="table-responsive border rounded">
+            <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
+                @csrf
+            </form>
             <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table"
                    data-select-url="{{ $selectUrlTpl }}">
                 <thead class="table-light">
@@ -471,16 +487,21 @@
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
-                                    <td class="oc-cell-missing" colspan="5">—</td>
+                                    <td class="oc-cell-missing" colspan="5" title="{{ $bid->hoverTitle() }}">—</td>
                                 @else
                                     @php
                                         $canPick = empty($v['missing']);
                                         $picked = $canPick && (int) $selectedBid === (int) $bid->id;
                                         $pickClass = $canPick ? 'js-oc-pick' : '';
                                         $pickedClass = $picked ? 'oc-picked' : '';
+                                        $bidHover = $bid->hoverTitle();
+                                        $pickTitle = $canPick
+                                            ? ($picked ? 'Deselektuj · ' : 'Izaberi cenu · ').$bidHover
+                                            : $bidHover;
                                     @endphp
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
-                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        title="{{ $pickTitle }}"
                                         style="min-width:160px;max-width:280px;">
                                         @if($v['missing'])
                                             <span class="small">nema</span>
@@ -493,23 +514,27 @@
                                         @endif
                                     </td>
                                     <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }}"
-                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        title="{{ $pickTitle }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
-                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['cena'] ?? null) }}
                                         </span>
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
-                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['ukupno'] ?? null) }}
                                         </span>
                                     </td>
                                     <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }}"
-                                        @if($canPick) data-bid-id="{{ $bid->id }}" title="Izaberi cenu: {{ $bid->displayLabel() }}" @endif>
+                                        @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        title="{{ $pickTitle }}">
                                         @if($v['missing'])
                                             —
                                         @elseif(! empty($v['isporuka_diff']))
@@ -524,11 +549,63 @@
                         </tr>
                     @endforeach
                 </tbody>
+                <tfoot>
+                    <tr id="oc-manual-line-row">
+                        <td>
+                            <span class="badge text-bg-dark">Novi red</span>
+                            <div class="form-check mt-1 mb-0">
+                                <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
+                                <input class="form-check-input" type="checkbox" form="oc-manual-line-form"
+                                       name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
+                                <label class="form-check-label small" for="oc-naknadni-check" title="Potencijalno naknadni radovi">
+                                    Naknadni
+                                </label>
+                            </div>
+                        </td>
+                        <td class="oc-sticky">
+                            <input type="text" form="oc-manual-line-form" name="sifra" class="form-control form-control-sm mb-1" placeholder="Šifra" maxlength="128">
+                            <input type="text" form="oc-manual-line-form" name="redni_broj" class="form-control form-control-sm" placeholder="rb" maxlength="64">
+                        </td>
+                        <td style="min-width:180px;max-width:320px;">
+                            <textarea form="oc-manual-line-form" name="opis" class="form-control form-control-sm" rows="2" required maxlength="5000" placeholder="Opis pozicije *"></textarea>
+                        </td>
+                        <td>
+                            <input type="text" form="oc-manual-line-form" name="jm" class="form-control form-control-sm" placeholder="JM" maxlength="64" style="width:4.5rem;">
+                        </td>
+                        <td>
+                            <input type="number" step="any" form="oc-manual-line-form" name="kolicina" id="oc-ml-kolicina" class="form-control form-control-sm" placeholder="kol." style="width:5.5rem;">
+                        </td>
+                        <td>
+                            <input type="number" step="any" form="oc-manual-line-form" name="cena" id="oc-ml-cena" class="form-control form-control-sm" placeholder="jc" style="width:5.5rem;">
+                        </td>
+                        <td>
+                            <span class="small text-muted" id="oc-ml-ukupno">—</span>
+                        </td>
+                        <td>
+                            <input type="text" form="oc-manual-line-form" name="isporuka" class="form-control form-control-sm" placeholder="isporuka" maxlength="255" style="min-width:5rem;">
+                        </td>
+                        @if($bids->isNotEmpty())
+                            <td colspan="{{ $bids->count() * 5 }}" class="align-middle">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="small text-muted">Nova pozicija ide u predmer / predračun. Cene kooperanata unosiš posle snimanja.</span>
+                                    <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
+                                </div>
+                            </td>
+                        @else
+                            <td class="align-middle">
+                                <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
+                            </td>
+                        @endif
+                    </tr>
+                </tfoot>
             </table>
         </div>
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
-            Klik na jc/uk. ponude bira tu cenu za poziciju; klik na predmer jc/uk. vraća cenu investitora.
+            Klik na jc/uk. ponude bira tu cenu; ponovni klik na istu deselektuje (ostaje predmer).
+            Klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
+            Klik na predmer jc/uk. vraća cenu investitora.
+            Poslednji red tabele: ručni unos nove pozicije (potencijalno naknadni radovi).
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
     @elseif($comparison->status === 'processing')
@@ -574,66 +651,6 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
                 <button type="submit" class="btn btn-primary">Dodaj ponudu</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-{{-- Modal: ručna pozicija u predmer (i predračun) --}}
-<div class="modal fade" id="ocManualLineModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" class="modal-content">
-            @csrf
-            <div class="modal-header">
-                <h5 class="modal-title">Ručna pozicija — predmer / predračun</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
-            </div>
-            <div class="modal-body">
-                <p class="small text-muted">Nova stavka ulazi u naš predmer. Pri „Sačuvaj draft predmer + predračun” ide u oba Excela.</p>
-                <div class="row g-2">
-                    <div class="col-md-6">
-                        <label class="form-label">Šifra</label>
-                        <input type="text" name="sifra" class="form-control" maxlength="128">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Redni broj</label>
-                        <input type="text" name="redni_broj" class="form-control" maxlength="64">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Opis <span class="text-danger">*</span></label>
-                        <textarea name="opis" class="form-control" rows="3" required maxlength="5000"></textarea>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">JM</label>
-                        <input type="text" name="jm" class="form-control" maxlength="64" placeholder="m², kom…">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Količina</label>
-                        <input type="number" step="any" name="kolicina" class="form-control">
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">JC</label>
-                        <input type="number" step="any" name="cena" class="form-control">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Isporuka (opciono)</label>
-                        <input type="text" name="isporuka" class="form-control" maxlength="255">
-                    </div>
-                    <div class="col-12">
-                        <div class="form-check mt-1">
-                            <input type="hidden" name="naknadni_radovi" value="0">
-                            <input class="form-check-input" type="checkbox" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
-                            <label class="form-check-label" for="oc-naknadni-check">
-                                Oznaka: <strong>Potencijalno naknadni radovi</strong>
-                            </label>
-                        </div>
-                        <div class="form-text">Prikazuje se na analizi i u koloni „Oznaka” u draft predmeru / predračunu.</div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="submit" class="btn btn-primary">Dodaj poziciju</button>
             </div>
         </form>
     </div>
@@ -808,7 +825,20 @@
             const lineId = tr.getAttribute('data-line-id');
             if (!lineId) return;
             const rawBid = cell.getAttribute('data-bid-id');
-            const bidId = rawBid === null || rawBid === '' ? null : parseInt(rawBid, 10);
+            const clickedBid = rawBid === null || rawBid === '' ? '' : String(parseInt(rawBid, 10));
+            const currentSelected = tr.getAttribute('data-selected-bid') || '';
+
+            // Toggle: klik na već selektovanu ponudu → deselektuj (vraća se predmer)
+            // Klik na drugu ponudu → zamenjuje prethodni izbor
+            let bidId = null;
+            if (clickedBid !== '') {
+                bidId = (currentSelected === clickedBid) ? null : parseInt(clickedBid, 10);
+            } else if (currentSelected === '') {
+                // već je predmer — nema šta da šaljemo
+                return;
+            }
+            // clickedBid === '' && currentSelected !== '' → bidId ostaje null (deselektuj ponudu)
+
             const url = urlTpl.replace('__LINE__', lineId);
             tr.classList.add('is-picking');
 
@@ -909,6 +939,40 @@
             }
         });
     });
+
+    // Novi red u tabeli — pregled ukupno + fokus
+    const mlKol = document.getElementById('oc-ml-kolicina');
+    const mlCena = document.getElementById('oc-ml-cena');
+    const mlUk = document.getElementById('oc-ml-ukupno');
+    function refreshMlUkupno() {
+        if (!mlUk) return;
+        const k = parseFloat(mlKol && mlKol.value);
+        const c = parseFloat(mlCena && mlCena.value);
+        if (!isNaN(k) && !isNaN(c)) {
+            mlUk.textContent = (Math.round(k * c * 10000) / 10000).toLocaleString('sr-RS', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        } else {
+            mlUk.textContent = '—';
+        }
+    }
+    if (mlKol) mlKol.addEventListener('input', refreshMlUkupno);
+    if (mlCena) mlCena.addEventListener('input', refreshMlUkupno);
+
+    const focusBtn = document.getElementById('oc-focus-manual-line');
+    if (focusBtn) {
+        focusBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            const row = document.getElementById('oc-manual-line-row');
+            if (!row) return;
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('table-warning');
+            const opis = row.querySelector('textarea[name="opis"]');
+            if (opis) opis.focus();
+            setTimeout(() => row.classList.remove('table-warning'), 1800);
+        });
+    }
 })();
 </script>
 @endpush
