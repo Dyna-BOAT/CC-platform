@@ -519,6 +519,7 @@ class OfferComparisonController extends Controller
             'tender:id,name',
             'project:id,name',
             'bids.partner:id,naziv',
+            'bids.listaPonuda.poslovniPartner:id,naziv',
             'lines.values',
             'izlaznaDrafts',
             'sheetStatuses.readyByUser:id,name',

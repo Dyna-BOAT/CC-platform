@@ -99,15 +99,45 @@ class OfferComparisonBid extends Model
         };
     }
 
+    /** Naziv poslovnog partnera za ovu ponudu (sa fallback-ovima). */
+    public function partnerDisplayName(): string
+    {
+        if ($this->partner && filled($this->partner->naziv)) {
+            return (string) $this->partner->naziv;
+        }
+
+        $lista = $this->relationLoaded('listaPonuda') ? $this->listaPonuda : null;
+        if ($lista) {
+            if ($lista->relationLoaded('poslovniPartner') && $lista->poslovniPartner && filled($lista->poslovniPartner->naziv)) {
+                return (string) $lista->poslovniPartner->naziv;
+            }
+            if (filled($lista->poslovni_partner_name ?? null)) {
+                return (string) $lista->poslovni_partner_name;
+            }
+            if (filled($lista->naziv_ponudjaca ?? null)) {
+                return (string) $lista->naziv_ponudjaca;
+            }
+        }
+
+        if (filled($this->label)) {
+            return (string) $this->label;
+        }
+
+        return (string) ($this->file_name ?: 'Ponuda #'.$this->id);
+    }
+
     /** Tekst za hover na ćelijama u analizi. */
     public function hoverTitle(): string
     {
-        $parts = ['Kooperant: '.$this->displayLabel()];
+        $parts = ['Poslovni partner: '.$this->partnerDisplayName()];
         $tip = $this->tipAngazovanjaLabel();
         if ($tip !== '') {
             $parts[] = 'Tip: '.$tip;
         } else {
             $parts[] = 'Tip: nije naveden';
+        }
+        if (filled($this->label) && (string) $this->label !== $this->partnerDisplayName()) {
+            $parts[] = 'Oznaka: '.$this->label;
         }
 
         return implode(' · ', $parts);

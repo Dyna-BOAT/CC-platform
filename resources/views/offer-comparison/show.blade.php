@@ -101,6 +101,30 @@
         margin-left: -2.95rem;
     }
     .oc-scroll-btn.d-none-force { display: none !important; }
+    .oc-tip {
+        position: relative;
+    }
+    .oc-tip[data-oc-tip]:hover::after {
+        content: attr(data-oc-tip);
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 6px);
+        transform: translateX(-50%);
+        z-index: 20;
+        min-width: 12rem;
+        max-width: 22rem;
+        padding: 0.4rem 0.55rem;
+        border-radius: 0.35rem;
+        background: #212529;
+        color: #fff;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.35;
+        white-space: normal;
+        text-align: left;
+        pointer-events: none;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
 </style>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
@@ -537,7 +561,7 @@
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
-                                    <td class="oc-cell-missing" colspan="5" title="{{ $bid->hoverTitle() }}">—</td>
+                                    <td class="oc-cell-missing oc-tip" colspan="5" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—</td>
                                 @else
                                     @php
                                         $canPick = empty($v['missing']);
@@ -546,11 +570,12 @@
                                         $pickedClass = $picked ? 'oc-picked' : '';
                                         $bidHover = $bid->hoverTitle();
                                         $pickTitle = $canPick
-                                            ? ($picked ? 'Deselektuj · ' : 'Izaberi cenu · ').$bidHover
+                                            ? ($picked ? 'Deselektuj · ' : 'Izaberi · ').$bidHover
                                             : $bidHover;
                                     @endphp
-                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}"
                                         style="min-width:160px;max-width:280px;">
                                         @if($v['missing'])
@@ -563,27 +588,31 @@
                                             <span class="text-muted">isto</span>
                                         @endif
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }}"
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['cena'] ?? null) }}
                                         </span>
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }}"
+                                    <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['ukupno'] ?? null) }}
                                         </span>
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }}"
+                                    <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
+                                        data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         @if($v['missing'])
                                             —
