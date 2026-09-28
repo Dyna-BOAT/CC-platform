@@ -1023,6 +1023,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.bids.manual');
     Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/manual-lines', [\App\Http\Controllers\OfferComparisonController::class, 'storeManualLines'])
         ->name('offer-comparison.bids.manual-lines');
+    Route::post('/poredjenje-ponuda/{comparison}/lines/manual', [\App\Http\Controllers\OfferComparisonController::class, 'storeManualPredmerLine'])
+        ->name('offer-comparison.lines.manual');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft', [\App\Http\Controllers\OfferComparisonController::class, 'saveIzlaznaDraft'])
         ->name('offer-comparison.izlazna-draft.save');
     Route::get('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/{kind}', [\App\Http\Controllers\OfferComparisonController::class, 'downloadIzlaznaDraft'])

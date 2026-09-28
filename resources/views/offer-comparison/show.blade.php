@@ -97,6 +97,8 @@
         Tip ponude (Materijal / Rad / Rad i materijal) vidiš pored svake kolone.
         Ako izabereš ponudu tipa <em>samo rad</em>, pozicija dobija oznaku „Fali materijal”.
         Kooperant bez Excela: dodaj <strong>ručni unos</strong> JC na predmer linijama.
+        Možeš i <strong>ručno dodati poziciju</strong> u predmer — ulazi u draft predmer + predračun.
+        Ponude već u analizi sa neobjavljenim izlaznim draftom ne pojavljuju se u pretrazi pri novoj analizi.
         Filteri pozicija pre označavanja „ponuda dobra za slanje” dolaze kasnije.
     </div>
 
@@ -132,6 +134,9 @@
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                         + Ručni unos (bez Excela)
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualLineModal">
+                        + Ručna pozicija (predmer)
                     </button>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
                         @csrf
@@ -353,6 +358,7 @@
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali materijal ({{ $missingMaterijalCount }})</button>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
         </div>
         <div class="table-responsive border rounded">
             <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table"
@@ -414,9 +420,10 @@
                             $selectedBid = $row['selected_bid_id'] ?? null;
                             $predmerPicked = $selectedBid === null;
                             $faliMaterijal = ! empty($row['fali_materijal']);
+                            $naknadniRadovi = ! empty($row['naknadni_radovi']);
                         @endphp
                         <tr class="js-cmp-row {{ $faliMaterijal ? 'oc-fali-materijal' : '' }}"
-                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [])) }}"
+                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
                             data-selected-bid="{{ $selectedBid ?? '' }}"
                             data-fali-materijal="{{ $faliMaterijal ? '1' : '0' }}">
@@ -425,6 +432,9 @@
                                 <div class="js-oc-fali-badge {{ $faliMaterijal ? '' : 'd-none' }}">
                                     <span class="badge text-bg-warning">Fali materijal</span>
                                 </div>
+                                @if($naknadniRadovi)
+                                    <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Potencijalno naknadni radovi</span></div>
+                                @endif
                                 @if(! empty($row['unique_b']) && $kind !== 'unique_b')
                                     <div><span class="badge bg-success">novo</span></div>
                                 @endif
@@ -564,6 +574,66 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
                 <button type="submit" class="btn btn-primary">Dodaj ponudu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Modal: ručna pozicija u predmer (i predračun) --}}
+<div class="modal fade" id="ocManualLineModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Ručna pozicija — predmer / predračun</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Nova stavka ulazi u naš predmer. Pri „Sačuvaj draft predmer + predračun” ide u oba Excela.</p>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label">Šifra</label>
+                        <input type="text" name="sifra" class="form-control" maxlength="128">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Redni broj</label>
+                        <input type="text" name="redni_broj" class="form-control" maxlength="64">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Opis <span class="text-danger">*</span></label>
+                        <textarea name="opis" class="form-control" rows="3" required maxlength="5000"></textarea>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">JM</label>
+                        <input type="text" name="jm" class="form-control" maxlength="64" placeholder="m², kom…">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Količina</label>
+                        <input type="number" step="any" name="kolicina" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">JC</label>
+                        <input type="number" step="any" name="cena" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Isporuka (opciono)</label>
+                        <input type="text" name="isporuka" class="form-control" maxlength="255">
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check mt-1">
+                            <input type="hidden" name="naknadni_radovi" value="0">
+                            <input class="form-check-input" type="checkbox" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
+                            <label class="form-check-label" for="oc-naknadni-check">
+                                Oznaka: <strong>Potencijalno naknadni radovi</strong>
+                            </label>
+                        </div>
+                        <div class="form-text">Prikazuje se na analizi i u koloni „Oznaka” u draft predmeru / predračunu.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Dodaj poziciju</button>
             </div>
         </form>
     </div>

@@ -199,6 +199,8 @@ class OfferComparisonController extends Controller
             'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'predmer_drive_url' => 'nullable|string|max:1000',
             'predmer_file' => 'nullable|file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
+            'predmer_files' => 'nullable|array|max:20',
+            'predmer_files.*' => 'file|mimes:xlsx,xls,xlsm,csv,pdf|max:51200',
             'selected_dokument_ids' => 'nullable|array|max:15',
             'selected_dokument_ids.*' => 'integer|exists:ponuda_dokuments,id',
             'bids' => 'nullable|array|max:15',
@@ -219,7 +221,8 @@ class OfferComparisonController extends Controller
         ]);
 
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
-        $hasPredmerUpload = $request->hasFile('predmer_file');
+        $predmerUploads = $this->collectPredmerUploads($request);
+        $hasPredmerUpload = $predmerUploads !== [];
         $continueWithoutPredmer = $request->boolean('continue_without_predmer');
         $hasTender = ! empty($data['tender_id']);
         $baselineFromOffer = false;
@@ -359,6 +362,55 @@ class OfferComparisonController extends Controller
             $grupaLabel = $g ? trim(($g->sifra ? $g->sifra.' — ' : '').$g->naziv) : null;
         }
 
+        $predmerExtraFileIds = [];
+        $predmerDriveDocs = [];
+        $predmerUrl = $data['predmer_drive_url'] ?? $predmerUrlFromOffer;
+        $predmerName = $predmerNameFromOffer;
+        if ($hasPredmerUpload) {
+            $predmerName = $predmerUploads[0]->getClientOriginalName()
+                .(count($predmerUploads) > 1 ? ' (+'.(count($predmerUploads) - 1).')' : '');
+        }
+
+        // Sa tenderom: upload predmera na Drive (Analiza ponuda / Predmer investitora) radi rerun-a
+        if ($hasPredmerUpload && $tenderId) {
+            $tender = Tender::find($tenderId);
+            if ($tender) {
+                $folderPath = 'Tenderi/'.$tender->name.'/Analiza ponuda/Predmer investitora';
+                $storage = new TenderStorage;
+                foreach ($predmerUploads as $i => $upload) {
+                    try {
+                        $uploaded = $storage->uploadFile($folderPath, $upload);
+                        TenderDocument::create([
+                            'tender_id' => $tender->id,
+                            'folder_id' => $uploaded['folder_id'] ?? null,
+                            'file_id' => $uploaded['file_id'],
+                            'name' => $uploaded['name'],
+                            'path' => $folderPath,
+                            'link' => 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view',
+                        ]);
+                        $predmerDriveDocs[] = [
+                            'file_id' => $uploaded['file_id'],
+                            'name' => $uploaded['name'],
+                            'url' => $uploaded['webViewLink']
+                                ?? ('https://drive.google.com/file/d/'.$uploaded['file_id'].'/view'),
+                        ];
+                        if ($i === 0 && ! $predmerFileId) {
+                            $predmerFileId = $uploaded['file_id'];
+                            $predmerUrl = $predmerDriveDocs[0]['url'];
+                        } elseif ($i > 0) {
+                            $predmerExtraFileIds[] = $uploaded['file_id'];
+                        }
+                    } catch (\Throwable $e) {
+                        \Log::warning('Predmer investitora Drive upload failed', [
+                            'tender_id' => $tenderId,
+                            'file' => $upload->getClientOriginalName(),
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
+            }
+        }
+
         $comparison = OfferComparison::create([
             'project_id' => $projectId,
             'tender_id' => $tenderId,
@@ -369,23 +421,31 @@ class OfferComparisonController extends Controller
                 .now()->format('d.m.Y H:i')
             ),
             'predmer_drive_file_id' => $predmerFileId,
-            'predmer_url' => $data['predmer_drive_url'] ?? $predmerUrlFromOffer,
-            'predmer_name' => $hasPredmerUpload
-                ? $request->file('predmer_file')->getClientOriginalName()
-                : $predmerNameFromOffer,
+            'predmer_url' => $predmerUrl,
+            'predmer_name' => $predmerName,
             'status' => 'draft',
             'meta' => array_filter([
                 'grupa_radova_id' => $grupaId,
                 'grupa_radova_label' => $grupaLabel,
                 'baseline_from_offer' => $baselineFromOffer ?: null,
                 'predmer_sheets' => $this->normalizeSheetList($data['predmer_sheets'] ?? null),
+                'predmer_extra_file_ids' => $predmerExtraFileIds !== [] ? $predmerExtraFileIds : null,
+                'predmer_drive_docs' => $predmerDriveDocs !== [] ? $predmerDriveDocs : null,
+                'predmer_upload_count' => $hasPredmerUpload ? count($predmerUploads) : null,
             ]),
         ]);
 
         $localPaths = [];
         try {
             if ($hasPredmerUpload) {
-                $localPaths['predmer'] = $runner->storeUploadedTemp($request->file('predmer_file'));
+                $paths = [];
+                foreach ($predmerUploads as $upload) {
+                    $paths[] = $runner->storeUploadedTemp($upload);
+                }
+                $localPaths['predmer'] = $paths[0];
+                if (count($paths) > 1) {
+                    $localPaths['predmer_extra'] = array_slice($paths, 1);
+                }
             } elseif ($baselineBidLocalIndex !== null) {
                 $localPaths['predmer'] = $runner->storeUploadedTemp(
                     $request->file('bids.'.$baselineBidLocalIndex.'.file')
@@ -429,21 +489,13 @@ class OfferComparisonController extends Controller
             }
 
             $runner->run($comparison, $localPaths);
-            foreach ($localPaths as $p) {
-                if (is_file($p)) {
-                    @unlink($p);
-                }
-            }
+            $this->cleanupLocalPaths($localPaths);
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
                 ->with('success', 'Poređenje je spremno.');
         } catch (\Throwable $e) {
-            foreach ($localPaths as $p) {
-                if (is_file($p)) {
-                    @unlink($p);
-                }
-            }
+            $this->cleanupLocalPaths($localPaths);
             $comparison->update([
                 'status' => 'failed',
                 'error_message' => $e->getMessage(),
@@ -628,6 +680,76 @@ class OfferComparisonController extends Controller
         }
 
         return back()->with('success', 'Sačuvan ručni unos za „'.$bid->displayLabel().'” ('.$saved.' pozicija).');
+    }
+
+    public function storeManualPredmerLine(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+
+        $data = $request->validate([
+            'sifra' => 'nullable|string|max:128',
+            'redni_broj' => 'nullable|string|max:64',
+            'opis' => 'required|string|max:5000',
+            'jm' => 'nullable|string|max:64',
+            'kolicina' => 'nullable|numeric',
+            'cena' => 'nullable|numeric',
+            'isporuka' => 'nullable|string|max:255',
+            'naknadni_radovi' => 'nullable|boolean',
+        ]);
+
+        $opis = trim($data['opis']);
+        $sifra = isset($data['sifra']) ? trim((string) $data['sifra']) : null;
+        $rb = isset($data['redni_broj']) ? trim((string) $data['redni_broj']) : null;
+        $sifra = $sifra !== '' ? $sifra : null;
+        $rb = $rb !== '' ? $rb : null;
+
+        $kolicina = isset($data['kolicina']) && $data['kolicina'] !== '' ? (float) $data['kolicina'] : null;
+        $cena = isset($data['cena']) && $data['cena'] !== '' ? (float) $data['cena'] : null;
+        $ukupno = ($kolicina !== null && $cena !== null) ? round($kolicina * $cena, 4) : null;
+        $isporuka = isset($data['isporuka']) ? trim((string) $data['isporuka']) : null;
+        $isporuka = $isporuka !== '' ? $isporuka : null;
+        $naknadni = $request->boolean('naknadni_radovi', true);
+
+        $prefix = $naknadni ? 'manual:naknadni:' : 'manual:plain:';
+        $matchKey = $prefix.md5(mb_strtolower($opis).'|'.($sifra ?? '').'|'.($rb ?? '').'|'.uniqid('', true));
+        $maxSort = (int) $comparison->lines()->max('sort_order');
+
+        $payload = [
+            'offer_comparison_id' => $comparison->id,
+            'match_key' => $matchKey,
+            'sifra' => $sifra,
+            'redni_broj' => $rb,
+            'opis' => $opis,
+            'jm' => isset($data['jm']) && trim((string) $data['jm']) !== '' ? trim((string) $data['jm']) : null,
+            'predmer_kolicina' => $kolicina,
+            'predmer_cena' => $cena,
+            'predmer_ukupno' => $ukupno,
+            'in_predmer' => true,
+            'sort_order' => $maxSort + 1,
+        ];
+        if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
+            $payload['predmer_isporuka'] = $isporuka;
+        }
+
+        $line = OfferComparisonLine::create($payload);
+
+        foreach ($comparison->bids as $bid) {
+            OfferComparisonLineValue::updateOrCreate(
+                [
+                    'offer_comparison_line_id' => $line->id,
+                    'offer_comparison_bid_id' => $bid->id,
+                ],
+                [
+                    'status' => OfferComparisonLineValue::STATUS_MISSING,
+                    'kolicina' => null,
+                    'cena' => null,
+                    'ukupno' => null,
+                    'opis' => null,
+                ]
+            );
+        }
+
+        return back()->with('success', 'Dodata ručna pozicija u predmer (ulazi i u predračun pri čuvanju drafta).');
     }
 
     public function toggleSheetReady(Request $request, OfferComparison $comparison)
@@ -1015,8 +1137,14 @@ class OfferComparisonController extends Controller
 
         $out = collect();
         $seenKeys = [];
+        $excludeDriveIds = $this->driveFileIdsUsedInOpenIzlaznaDrafts($tenderId, $projectId);
+        $excludeListaIds = $this->listaPonudaIdsUsedInOpenIzlaznaDrafts($tenderId, $projectId);
 
         foreach ($listaQuery->latest()->limit(500)->get() as $lista) {
+            if (isset($excludeListaIds[(int) $lista->id])) {
+                continue;
+            }
+
             $partnerName = $lista->poslovniPartner?->naziv
                 ?: ($lista->poslovni_partner_name ?: $lista->naziv_ponudjaca ?: 'Ponuda #'.$lista->id);
             $partnerId = $lista->poslovni_partner_id;
@@ -1044,6 +1172,9 @@ class OfferComparisonController extends Controller
                     }
                 }
                 if ($fid === '') {
+                    continue;
+                }
+                if (isset($excludeDriveIds[$fid])) {
                     continue;
                 }
 
@@ -1087,6 +1218,74 @@ class OfferComparisonController extends Controller
             ->values();
     }
 
+    /**
+     * Drive file ID-jevi ponuda koje su već u analizi sa neobjavljenim izlaznim draftom.
+     *
+     * @return array<string, true>
+     */
+    private function driveFileIdsUsedInOpenIzlaznaDrafts(?int $tenderId, ?int $projectId): array
+    {
+        $comparisonIds = $this->comparisonIdsWithOpenIzlaznaDraft($tenderId, $projectId);
+        if ($comparisonIds === []) {
+            return [];
+        }
+
+        return OfferComparisonBid::query()
+            ->whereIn('offer_comparison_id', $comparisonIds)
+            ->whereNotNull('drive_file_id')
+            ->pluck('drive_file_id')
+            ->map(fn ($id) => trim((string) $id))
+            ->filter()
+            ->unique()
+            ->mapWithKeys(fn ($id) => [$id => true])
+            ->all();
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    private function listaPonudaIdsUsedInOpenIzlaznaDrafts(?int $tenderId, ?int $projectId): array
+    {
+        $comparisonIds = $this->comparisonIdsWithOpenIzlaznaDraft($tenderId, $projectId);
+        if ($comparisonIds === []) {
+            return [];
+        }
+
+        return OfferComparisonBid::query()
+            ->whereIn('offer_comparison_id', $comparisonIds)
+            ->whereNotNull('lista_ponuda_id')
+            ->pluck('lista_ponuda_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->mapWithKeys(fn ($id) => [$id => true])
+            ->all();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function comparisonIdsWithOpenIzlaznaDraft(?int $tenderId, ?int $projectId): array
+    {
+        if (! Schema::hasTable('offer_comparisons') || ! Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            return [];
+        }
+        if (! $tenderId && ! $projectId) {
+            return [];
+        }
+
+        $q = OfferComparison::query()
+            ->whereHas('izlaznaDrafts', fn ($d) => $d->where('status', '!=', 'published'));
+
+        if ($tenderId) {
+            $q->where('tender_id', $tenderId);
+        } elseif ($projectId) {
+            $q->where('project_id', $projectId);
+        }
+
+        return $q->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
     private function resolveIdParam(Request $request, string $key): ?int
     {
         $raw = $request->input($key);
@@ -1117,6 +1316,53 @@ class OfferComparisonController extends Controller
     private function looksLikePdf(string $filename): bool
     {
         return strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    /**
+     * @return list<\Illuminate\Http\UploadedFile>
+     */
+    private function collectPredmerUploads(Request $request): array
+    {
+        $files = [];
+        if ($request->hasFile('predmer_files')) {
+            $raw = $request->file('predmer_files');
+            if (is_array($raw)) {
+                foreach ($raw as $f) {
+                    if ($f instanceof UploadedFile && $f->isValid()) {
+                        $files[] = $f;
+                    }
+                }
+            } elseif ($raw instanceof UploadedFile && $raw->isValid()) {
+                $files[] = $raw;
+            }
+        }
+        // legacy single field
+        if ($files === [] && $request->hasFile('predmer_file')) {
+            $f = $request->file('predmer_file');
+            if ($f instanceof UploadedFile && $f->isValid()) {
+                $files[] = $f;
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * @param  array<string, mixed>  $localPaths
+     */
+    private function cleanupLocalPaths(array $localPaths): void
+    {
+        foreach ($localPaths as $p) {
+            if (is_string($p) && is_file($p)) {
+                @unlink($p);
+            } elseif (is_array($p)) {
+                foreach ($p as $nested) {
+                    if (is_string($nested) && is_file($nested)) {
+                        @unlink($nested);
+                    }
+                }
+            }
+        }
     }
 
     private function ensureTables(): void

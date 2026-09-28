@@ -133,6 +133,11 @@ class OfferComparisonDiffPresenter
             $faliMaterijal = $selectedBid ? $selectedBid->isRadOnly() : false;
         }
 
+        $naknadniRadovi = $line->isNaknadniRadovi();
+        if ($naknadniRadovi) {
+            $filters[] = 'naknadni';
+        }
+
         return [
             'kind' => $kind,
             'label' => match ($kind) {
@@ -154,6 +159,7 @@ class OfferComparisonDiffPresenter
             'line_id' => (int) $line->id,
             'selected_bid_id' => $selectedBidId,
             'fali_materijal' => $faliMaterijal,
+            'naknadni_radovi' => $naknadniRadovi,
             'sifra' => $line->sifra,
             'redni_broj' => $line->redni_broj,
             'jm' => $line->jm,

@@ -28,15 +28,15 @@ class OfferComparisonExcelWriter
         $title = $comparison->title ?: 'Predmer';
         $total = $composed['total'] ?? null;
         $sheet->setCellValue('A1', $title.($total !== null ? ' — ukupno '.$total : ''));
-        $sheet->mergeCells('A1:I1');
+        $sheet->mergeCells('A1:J1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
-        $headers = ['R.br', 'Šifra', 'Opis', 'JM', 'Količina', 'Jedinična cena', 'Ukupno', 'Isporuka', 'Izvor'];
+        $headers = ['R.br', 'Šifra', 'Opis', 'JM', 'Količina', 'Jedinična cena', 'Ukupno', 'Isporuka', 'Izvor', 'Oznaka'];
         foreach ($headers as $i => $header) {
             $sheet->setCellValueByColumnAndRow($i + 1, 2, $header);
         }
 
-        $sheet->getStyle('A2:I2')->applyFromArray([
+        $sheet->getStyle('A2:J2')->applyFromArray([
             'font' => ['bold' => true],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
@@ -60,6 +60,7 @@ class OfferComparisonExcelWriter
             $sheet->setCellValueByColumnAndRow(7, $row, $line['ukupno']);
             $sheet->setCellValueByColumnAndRow(8, $row, $line['isporuka'] ?: '');
             $sheet->setCellValueByColumnAndRow(9, $row, $line['source'] ?: '');
+            $sheet->setCellValueByColumnAndRow(10, $row, $line['oznaka'] ?? '');
             $row++;
             $rb++;
         }
@@ -68,12 +69,12 @@ class OfferComparisonExcelWriter
         $sheet->getStyle('E3:G'.$lastData)
             ->getNumberFormat()
             ->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
-        $sheet->getStyle('A2:I'.max(2, $row - 1))
+        $sheet->getStyle('A2:J'.max(2, $row - 1))
             ->getBorders()
             ->getAllBorders()
             ->setBorderStyle(Border::BORDER_THIN);
 
-        foreach (range('A', 'I') as $col) {
+        foreach (range('A', 'J') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
         $sheet->getColumnDimension('C')->setAutoSize(false);

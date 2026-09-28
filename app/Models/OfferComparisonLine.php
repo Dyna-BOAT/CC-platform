@@ -51,4 +51,24 @@ class OfferComparisonLine extends Model
     {
         return $this->values->firstWhere('offer_comparison_bid_id', $bidId);
     }
+
+    public function isManualPredmerLine(): bool
+    {
+        return str_starts_with((string) $this->match_key, 'manual:');
+    }
+
+    /** Ručno dodata pozicija označena kao potencijalno naknadni radovi. */
+    public function isNaknadniRadovi(): bool
+    {
+        $key = (string) $this->match_key;
+        if (str_starts_with($key, 'manual:naknadni:')) {
+            return true;
+        }
+        if (str_starts_with($key, 'manual:plain:')) {
+            return false;
+        }
+
+        // Starije ručne pozicije (samo manual:…) — tretiraj kao potencijalno naknadne
+        return str_starts_with($key, 'manual:');
+    }
 }

@@ -68,6 +68,11 @@ class OfferComparisonRunner
             $project = $this->resolveProject($comparison);
 
             $predmerPath = $localPaths['predmer'] ?? null;
+            $predmerExtraPaths = [];
+            if (! empty($localPaths['predmer_extra']) && is_array($localPaths['predmer_extra'])) {
+                $predmerExtraPaths = array_values(array_filter($localPaths['predmer_extra'], 'is_string'));
+            }
+
             if (! $predmerPath) {
                 if (! $comparison->predmer_drive_file_id) {
                     throw new \RuntimeException('Nedostaje predmer (Drive fajl ili upload).');
@@ -80,9 +85,47 @@ class OfferComparisonRunner
                 }
             }
 
+            // Dodatni predmer fajlovi (multi-upload) — iz localPaths ili meta Drive id-ova
+            if ($predmerExtraPaths === []) {
+                $extraIds = $comparison->meta['predmer_extra_file_ids'] ?? [];
+                if (is_array($extraIds)) {
+                    foreach ($extraIds as $extraId) {
+                        $fid = trim((string) $extraId);
+                        if ($fid === '') {
+                            continue;
+                        }
+                        $dl = $this->downloadOfferFile($project, $fid);
+                        $predmerExtraPaths[] = $dl['path'];
+                        $tempFiles[] = $dl['path'];
+                    }
+                }
+            }
+
             $predmerSheets = $comparison->predmerSheets();
             $predmerAvailable = $this->listExcelSheetsSafe($predmerPath);
             $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets);
+            $seenKeys = [];
+            foreach ($predmerItems as $item) {
+                $seenKeys[$item['match_key']] = true;
+            }
+            foreach ($predmerExtraPaths as $ei => $extraPath) {
+                $extraSheets = $this->listExcelSheetsSafe($extraPath);
+                foreach ($extraSheets as $sheet) {
+                    $label = 'F'.($ei + 2).': '.$sheet;
+                    if (! in_array($label, $predmerAvailable, true) && ! in_array($sheet, $predmerAvailable, true)) {
+                        $predmerAvailable[] = $label;
+                    }
+                }
+                // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
+                foreach ($this->parseOfferItems($extraPath, null) as $item) {
+                    $key = $item['match_key'];
+                    if (isset($seenKeys[$key])) {
+                        continue;
+                    }
+                    $seenKeys[$key] = true;
+                    $predmerItems[] = $item;
+                }
+            }
             if ($predmerItems === []) {
                 throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel/PDF: poz/šifra, opis, količina…).');
             }
@@ -119,6 +162,38 @@ class OfferComparisonRunner
                         ];
                     }
                 }
+            }
+
+            // Ručno dodate predmer pozicije (match_key = manual:…) — sačuvaj pre brisanja
+            $comparison->loadMissing(['lines.values']);
+            $manualLineSnapshots = [];
+            foreach ($comparison->lines as $existingLine) {
+                if (! str_starts_with((string) $existingLine->match_key, 'manual:')) {
+                    continue;
+                }
+                $valuesByBid = [];
+                foreach ($existingLine->values as $ev) {
+                    $valuesByBid[(int) $ev->offer_comparison_bid_id] = [
+                        'status' => $ev->status,
+                        'kolicina' => $ev->kolicina,
+                        'cena' => $ev->cena,
+                        'ukupno' => $ev->ukupno,
+                        'opis' => $ev->opis,
+                        'isporuka' => $ev->isporuka ?? null,
+                    ];
+                }
+                $manualLineSnapshots[] = [
+                    'match_key' => (string) $existingLine->match_key,
+                    'sifra' => $existingLine->sifra,
+                    'redni_broj' => $existingLine->redni_broj,
+                    'opis' => $existingLine->opis,
+                    'jm' => $existingLine->jm,
+                    'kolicina' => $existingLine->predmer_kolicina,
+                    'cena' => $existingLine->predmer_cena,
+                    'ukupno' => $existingLine->predmer_ukupno,
+                    'isporuka' => $existingLine->predmer_isporuka ?? null,
+                    'values' => $valuesByBid,
+                ];
             }
 
             foreach ($bids as $bid) {
@@ -162,7 +237,7 @@ class OfferComparisonRunner
             ];
             $comparison->update(['meta' => $meta]);
 
-            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots) {
+            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots) {
                 $comparison->lines()->each(function (OfferComparisonLine $line) {
                     $line->values()->delete();
                 });
@@ -178,6 +253,32 @@ class OfferComparisonRunner
                     }
                     $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $item, true, $sort++, $key));
                     $linesByKey[$key] = $line;
+                }
+
+                foreach ($manualLineSnapshots as $snap) {
+                    $key = (string) $snap['match_key'];
+                    if (isset($linesByKey[$key])) {
+                        continue;
+                    }
+                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $snap, true, $sort++, $key));
+                    $linesByKey[$key] = $line;
+                    foreach ($bids as $bid) {
+                        $bidId = (int) $bid->id;
+                        $val = $snap['values'][$bidId] ?? null;
+                        OfferComparisonLineValue::updateOrCreate(
+                            [
+                                'offer_comparison_line_id' => $line->id,
+                                'offer_comparison_bid_id' => $bid->id,
+                            ],
+                            $val ?? [
+                                'status' => OfferComparisonLineValue::STATUS_MISSING,
+                                'kolicina' => null,
+                                'cena' => null,
+                                'ukupno' => null,
+                                'opis' => null,
+                            ]
+                        );
+                    }
                 }
 
                 foreach ($bids as $bid) {
@@ -212,6 +313,10 @@ class OfferComparisonRunner
                             continue;
                         }
                         if (isset($usedKeys[$key])) {
+                            continue;
+                        }
+                        // Ručne predmer pozicije već imaju vrednosti iz snapshota
+                        if (str_starts_with((string) $key, 'manual:')) {
                             continue;
                         }
                         if (isset($snapForBid[(string) $key])) {

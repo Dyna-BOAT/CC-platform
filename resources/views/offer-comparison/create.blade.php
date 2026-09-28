@@ -49,23 +49,27 @@
 
                 <h6 class="fw-semibold">Predmer investitora (Excel/PDF) @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
                 <div class="row g-2 mb-2">
-                    <div class="col-md-8">
+                    <div class="col-md-7">
                         <label class="form-label small">Drive link ili file ID</label>
                         <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
                                value="{{ old('predmer_drive_url') }}"
                                placeholder="https://drive.google.com/file/d/.../view">
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label small">ili upload</label>
-                        <input type="file" name="predmer_file" id="oc-predmer-file" class="form-control" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
+                    <div class="col-md-5">
+                        <label class="form-label small">ili upload (više fajlova)</label>
+                        <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
+                               accept=".xlsx,.xls,.xlsm,.csv,.pdf">
                     </div>
                 </div>
                 <div class="small text-muted">
                     @if($tender ?? null)
                         <strong class="text-dark">Obavezan</strong> — upload ili Drive link predmera od investitora.
-                        Količine ostaju iz ovog fajla, cene biraš na rezultatu iz pristiglih ponuda. Bez predmera analiza nije moguća.
+                        Možeš odabrati <strong>više Excel/PDF fajlova</strong> (pozicije se spajaju).
+                        Količine ostaju iz predmera, cene biraš na rezultatu. Bez predmera analiza nije moguća.
+                        Fajlovi se čuvaju u <code>Tenderi/…/Analiza ponuda/Predmer investitora</code>.
                     @else
                         Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
+                        Možeš uploadovati više fajlova — pozicije se spajaju.
                     @endif
                 </div>
             </div>
@@ -126,6 +130,7 @@
                             @else
                                 · izaberi jednu ili više ponuda.
                             @endif
+                            · Ponude već uključene u analizu sa neobjavljenim izlaznim draftom nisu u listi.
                         @endif
                     </div>
                 </div>

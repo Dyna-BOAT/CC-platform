@@ -99,6 +99,7 @@ class OfferComparisonComposer
         }
 
         $included = (bool) $line->in_predmer || $selectedBidId !== null;
+        $naknadni = $line->isNaknadniRadovi();
 
         return [
             'line_id' => (int) $line->id,
@@ -114,6 +115,8 @@ class OfferComparisonComposer
             'source_bid_id' => $selectedBidId,
             'in_predmer' => (bool) $line->in_predmer,
             'included' => $included,
+            'naknadni_radovi' => $naknadni,
+            'oznaka' => $naknadni ? 'Potencijalno naknadni radovi' : '',
         ];
     }
 
