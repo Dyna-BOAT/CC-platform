@@ -62,43 +62,42 @@
     }
     .oc-scroll-btn {
         position: sticky;
-        top: 42vh;
+        top: 0.5rem;
         z-index: 6;
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: 50%;
-        border: 1px solid #ced4da;
-        background: rgba(255, 255, 255, 0.96);
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
-        color: #212529;
-        font-size: 1.35rem;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 6px;
+        border: 0;
+        background: #13243a;
+        color: #ffd400;
+        font-size: 1.1rem;
         line-height: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         padding: 0;
         cursor: pointer;
-        margin-bottom: -2.5rem;
+        margin-bottom: -2.25rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
     .oc-scroll-btn:hover:not(:disabled) {
-        background: #0d6efd;
-        border-color: #0d6efd;
-        color: #fff;
+        background: #ffd400;
+        color: #13243a;
     }
     .oc-scroll-btn:disabled {
-        opacity: 0.3;
+        opacity: 0.35;
         cursor: default;
         box-shadow: none;
     }
     .oc-scroll-btn.oc-scroll-left {
         float: left;
         margin-left: 0.45rem;
-        margin-right: -2.95rem;
+        margin-right: -2.7rem;
     }
     .oc-scroll-btn.oc-scroll-right {
         float: right;
         margin-right: 0.45rem;
-        margin-left: -2.95rem;
+        margin-left: -2.7rem;
     }
     .oc-scroll-btn.d-none-force { display: none !important; }
     .oc-tip {
@@ -445,8 +444,12 @@
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
         </div>
         <div class="oc-table-scroll-wrap">
-            <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">‹</button>
-            <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">›</button>
+            <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">
+                <i class="bi bi-chevron-right"></i>
+            </button>
             <div class="table-responsive border rounded" id="oc-cmp-scroll">
             <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
                 @csrf
