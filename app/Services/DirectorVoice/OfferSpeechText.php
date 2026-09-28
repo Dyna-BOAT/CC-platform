@@ -4,6 +4,15 @@ namespace App\Services\DirectorVoice;
 
 class OfferSpeechText
 {
+    public function __construct(
+        private readonly ?SerbianAmountSpeech $amounts = null,
+    ) {}
+
+    private function amounts(): SerbianAmountSpeech
+    {
+        return $this->amounts ?? new SerbianAmountSpeech;
+    }
+
     public function forSpeech(string $text): string
     {
         $spoken = $this->flattenTables($text);
@@ -17,6 +26,7 @@ class OfferSpeechText
         $spoken = preg_replace('/\bUSD\b/u', ' dolara ', $spoken) ?? $spoken;
         $spoken = $this->dropEnglishOnlySentences($spoken);
         $spoken = $this->serbianizeEnglishLabels($spoken);
+        $spoken = $this->amounts()->replaceAmountsInText($spoken);
         $spoken = preg_replace('/[ \t]+/u', ' ', $spoken) ?? $spoken;
         $spoken = preg_replace("/\n{3,}/u", "\n\n", $spoken) ?? $spoken;
 
@@ -105,6 +115,13 @@ class OfferSpeechText
     private function looksEnglishOnly(string $sentence): bool
     {
         if (preg_match('/[čćžšđČĆŽŠĐа-яА-Я]/u', $sentence)) {
+            return false;
+        }
+        // Kratak naziv firme / brand — zadrži (npr. Siemens AG, Cement Plus)
+        $trimmed = trim($sentence, " \t.!");
+        $wordCount = preg_match_all('/\b[\p{L}]{2,}\b/u', $trimmed);
+        if ($wordCount > 0 && $wordCount <= 4
+            && ! preg_match('/\b(please|attached|quotation|terms|conditions|sincerely|regards|thank)\b/iu', $trimmed)) {
             return false;
         }
         $englishHits = preg_match_all(

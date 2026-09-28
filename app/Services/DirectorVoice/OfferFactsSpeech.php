@@ -6,6 +6,15 @@ use App\Models\ListaPonuda;
 
 class OfferFactsSpeech
 {
+    public function __construct(
+        private readonly ?SerbianAmountSpeech $amounts = null,
+    ) {}
+
+    private function amounts(): SerbianAmountSpeech
+    {
+        return $this->amounts ?? new SerbianAmountSpeech;
+    }
+
     /**
      * @return array{partner: string, price: ?string, purpose: string, category: string, products: list<string>}
      */
@@ -26,10 +35,12 @@ class OfferFactsSpeech
     public function summarize(ListaPonuda $ponuda, ?string $pdfText = null): array
     {
         $facts = $this->facts($ponuda, $pdfText);
+        $partnerSpeak = $this->amounts()->companyName($facts['partner']);
+        $priceSpeak = $this->priceSpoken($ponuda);
         $lines = [];
-        $lines[] = 'Partner '.$facts['partner'].'.';
-        $lines[] = $facts['price'] !== null
-            ? 'Cena '.$facts['price'].'.'
+        $lines[] = 'Partner '.$partnerSpeak.'.';
+        $lines[] = $priceSpeak !== null
+            ? 'Cena '.$priceSpeak.'.'
             : 'Cena nije uneta na listi.';
         if ($facts['purpose'] !== '') {
             $lines[] = $facts['purpose'];
@@ -42,9 +53,25 @@ class OfferFactsSpeech
                 .implode(', ', $facts['products']).'.'
             : 'Konkretan proizvod nije naveden.';
 
+        $answerLines = [];
+        $answerLines[] = 'Partner '.$facts['partner'].'.';
+        $answerLines[] = $facts['price'] !== null
+            ? 'Cena '.$facts['price'].'.'
+            : 'Cena nije uneta na listi.';
+        if ($facts['purpose'] !== '') {
+            $answerLines[] = $facts['purpose'];
+        }
+        $answerLines[] = $facts['category'] !== ''
+            ? 'Kategorija: '.$facts['category'].'.'
+            : 'Kategorija nije navedena.';
+        $answerLines[] = $facts['products'] !== []
+            ? (count($facts['products']) === 1 ? 'Konkretan proizvod: ' : 'Proizvodi: ')
+                .implode(', ', $facts['products']).'.'
+            : 'Konkretan proizvod nije naveden.';
+
         return [
             'speak' => implode(' ', $lines),
-            'answer' => implode("\n", $lines),
+            'answer' => implode("\n", $answerLines),
         ];
     }
 
@@ -79,6 +106,18 @@ class OfferFactsSpeech
         }
 
         return trim($formatted.' '.$valuta);
+    }
+
+    private function priceSpoken(ListaPonuda $ponuda): ?string
+    {
+        if ($ponuda->vrednost_radova === null || (float) $ponuda->vrednost_radova <= 0) {
+            return null;
+        }
+
+        return $this->amounts()->money(
+            (float) $ponuda->vrednost_radova,
+            (string) ($ponuda->valuta_placanja ?: '')
+        );
     }
 
     private function purpose(ListaPonuda $ponuda): string

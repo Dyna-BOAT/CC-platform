@@ -98,7 +98,7 @@
                                     <ul>
                                         <li>Uvoze se šifra, opis, jedinica i <strong>ugovorena količina</strong>.</li>
                                         <li>Ponovni uvoz <strong>zamenjuje</strong> prethodne stavke iz ponude
-                                            (<span class="badge bg-light text-dark">odobrena_ponuda</span>).
+                                            (<span class="badge bg-light text-dark border">odobrene pozicije</span>).
                                             Ručni unos ostaje.</li>
                                         <li>Kategorija se popunjava ako su Excel pozicije već vezane posle odobrenja
                                             (predmer → kategorije). Inače stoji

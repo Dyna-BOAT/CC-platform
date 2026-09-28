@@ -540,6 +540,10 @@ Route::middleware('auth')->group(function () {
         ->name('plan-ugovaranja.gantt-gk-kolicina.store');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/import-odobrena-ponuda', [PlanUgovaranjaController::class, 'importGkKolicinaFromOdobrenaPonuda'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.import-odobrena');
+    Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/pdf-boq/extract', [PlanUgovaranjaController::class, 'extractGkPdfBoqDraft'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.extract');
+    Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/pdf-boq/confirm', [PlanUgovaranjaController::class, 'confirmGkPdfBoqDraft'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.confirm');
     Route::put('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}/realizacija', [PlanUgovaranjaController::class, 'storeGkKolicinaRealizacija'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.realizacija');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}/zatvori', [PlanUgovaranjaController::class, 'toggleGkKolicinaZatvorena'])
@@ -1019,6 +1023,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.sheets');
     Route::post('/poredjenje-ponuda/{comparison}/sheet-ready', [\App\Http\Controllers\OfferComparisonController::class, 'toggleSheetReady'])
         ->name('offer-comparison.sheet-ready');
+    Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/pdf-boq/extract', [\App\Http\Controllers\OfferComparisonController::class, 'extractBidPdfBoq'])
+        ->name('offer-comparison.bids.pdf-boq.extract');
+    Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/pdf-boq/confirm', [\App\Http\Controllers\OfferComparisonController::class, 'confirmBidPdfBoq'])
+        ->name('offer-comparison.bids.pdf-boq.confirm');
     Route::post('/poredjenje-ponuda/{comparison}/bids/manual', [\App\Http\Controllers\OfferComparisonController::class, 'storeManualBid'])
         ->name('offer-comparison.bids.manual');
     Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/manual-lines', [\App\Http\Controllers\OfferComparisonController::class, 'storeManualLines'])

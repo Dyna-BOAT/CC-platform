@@ -74,6 +74,34 @@ return [
         'table_mode' => env('DOCLING_TABLE_MODE', 'fast'),
     ],
 
+    /*
+    | Document AI za PDF ponude / odobrene (tabela pozicija).
+    | providers: redosled waterfall (docling → pp_structure → mistral → native_ocr).
+    */
+    'offer_pdf' => [
+        'document_ai' => [
+            'providers' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) env('OFFER_PDF_DOCUMENT_AI_PROVIDERS', 'docling,pp_structure,native_ocr'))
+            ))),
+        ],
+    ],
+
+    'pp_structure' => [
+        'enabled' => filter_var(env('PP_STRUCTURE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('PP_STRUCTURE_BASE_URL', 'http://host.docker.internal:8093'), '/'),
+        'timeout' => (int) env('PP_STRUCTURE_TIMEOUT', 600),
+        'connect_timeout' => (int) env('PP_STRUCTURE_CONNECT_TIMEOUT', 15),
+    ],
+
+    'mistral_ocr' => [
+        'enabled' => filter_var(env('MISTRAL_OCR_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'api_key' => env('MISTRAL_OCR_API_KEY'),
+        'base_url' => rtrim((string) env('MISTRAL_OCR_BASE_URL', 'https://api.mistral.ai'), '/'),
+        'model' => env('MISTRAL_OCR_MODEL', 'mistral-ocr-latest'),
+        'timeout' => (int) env('MISTRAL_OCR_TIMEOUT', 300),
+    ],
+
     'embedding' => [
         'dimensions' => (int) env('AI_EMBEDDING_DIMENSIONS', 768),
         'distance' => env('AI_EMBEDDING_DISTANCE', 'Cosine'),

@@ -694,7 +694,7 @@
                                                             : ('Količine: ugovorena ponuda vs realizacija')
                                                         )
                                                         . (match ($qtyK['izvor'] ?? '') {
-                                                            'odobrena_ponuda' => ' (uvoz iz odobrene ponude)',
+                                                            'odobrena_ponuda' => ' (odobrene pozicije)',
                                                             'predmer' => ' (kontrola iz predmera, uvoz ponude još nije urađen)',
                                                             'dinamika' => ' (kontrola iz dinamike, uvoz ponude još nije urađen)',
                                                             'plan' => ' (kontrola iz plana, uvoz ponude još nije urađen)',

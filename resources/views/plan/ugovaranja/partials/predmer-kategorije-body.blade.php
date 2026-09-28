@@ -165,7 +165,7 @@
                                     @if($napomena !== '')
                                         <div class="small text-muted">{{ $napomena }}</div>
                                     @endif
-                                    <span class="badge bg-light text-dark">odobrena_ponuda</span>
+                                    <span class="badge bg-light text-dark border">odobrene pozicije</span>
                                 </td>
                                 <td>{{ $row->jedinica_mere ?: '—' }}</td>
                                 <td class="text-end">

@@ -61,6 +61,8 @@
             window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
             window.__ganttGkKolicinaByUgovorId = @json($canOpenPartnerModal ? ($ganttGkKolicinaByUgovorId ?? []) : []);
             window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project, false));
+            window.__ganttGkPdfBoqExtractUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.extract', $project, false));
+            window.__ganttGkPdfBoqConfirmUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.confirm', $project, false));
             window.__ganttOdobrenaPonudaByUgovorId = @json($canOpenPartnerModal ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
             window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project, false));
             window.__ganttGkDestroyBase = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project, false));
@@ -522,14 +524,45 @@
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                         <h6 class="mb-0">Predmer iz odobrene ponude</h6>
                                         @if($canEnterGk)
-                                        <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn">
-                                            Uvezi iz odobrene ponude
-                                        </button>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn" title="Excel ili PDF odobrene ponude (PDF → Document AI draft)">
+                                                Uvezi iz odobrene ponude
+                                            </button>
+                                            <a href="{{ route('plan.odobrena-ponuda.index', $project) }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener" title="Upload / zamena fajla">
+                                                Dodaj / zameni ponudu
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-outline-primary" id="ganttGkPdfBoqBtn" title="Document AI → tabela pozicija iz PDF-a">
+                                                Napravi tabelu pozicija
+                                            </button>
+                                        </div>
                                         @endif
                                     </div>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi Excel odobrene ponude. Klik na red otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).</p>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel ili PDF). Za PDF se otvara draft tabela za pregled. Klik na red zatim otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).</p>
                                     <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
+                                    <div id="ganttGkPdfBoqDraftPanel" class="border rounded p-2 mb-2 bg-light" style="display:none;">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                            <strong class="small">Draft tabela iz PDF-a <span id="ganttGkPdfBoqMeta" class="text-muted fw-normal"></span></strong>
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-success" id="ganttGkPdfBoqConfirmBtn">Potvrdi tabelu</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="ganttGkPdfBoqCancelBtn">Sakrij</button>
+                                            </div>
+                                        </div>
+                                        <div class="table-responsive" style="max-height: 280px; overflow:auto;">
+                                            <table class="table table-sm table-bordered mb-0" id="ganttGkPdfBoqTable" style="font-size:0.8rem;">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th style="width:5rem;">Šifra</th>
+                                                        <th>Opis</th>
+                                                        <th style="width:4rem;">JM</th>
+                                                        <th style="width:6rem;" class="text-end">Kol.</th>
+                                                        <th style="width:2rem;"></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="ganttGkPdfBoqBody"></tbody>
+                                            </table>
+                                        </div>
+                                    </div>
                                     <form id="ganttGkCsrfForm" class="d-none" aria-hidden="true">@csrf</form>
                                     <input type="hidden" id="ganttGkUgovorId" value="">
                                     <input type="hidden" id="ganttGkPlanId" value="">
@@ -2629,17 +2662,18 @@
                 let body = '';
                 if (!p.has_file || kind === 'none' || reason === 'missing') {
                     cls = 'alert alert-warning py-2 px-3 mb-2';
-                    body = '<strong>Nema odobrene ponude</strong> za ovog kooperanta. Poveži Excel (.xlsx) na planu podugovaranja.' + pageLink;
+                    body = '<strong>Nema odobrene ponude</strong> za ovog kooperanta. Dodaj Excel (.xlsx) ili PDF na planu podugovaranja.' + pageLink;
                 } else if (reason === 'corrupt') {
                     cls = 'alert alert-danger py-2 px-3 mb-2';
                     body = '<strong>Excel je oštećen</strong> ili se ne može otvoriti: ' + fileLink + '.' + pageLink;
                 } else if (reason === 'empty') {
                     cls = 'alert alert-warning py-2 px-3 mb-2';
-                    body = '<strong>Excel je pronađen</strong> (' + fileLink + '), ali nema stavki sa količinom (očekujem kolone opis / JM / količina).' + pageLink;
+                    body = '<strong>Fajl je pronađen</strong> (' + fileLink + '), ali nema stavki sa količinom.' + pageLink;
                 } else if (reason === 'not_excel' || kind === 'pdf') {
-                    cls = 'alert alert-warning py-2 px-3 mb-2';
-                    body = '<strong>Odobrena ponuda nije Excel</strong> (.xlsx / .xls): ' + fileLink
-                        + '. Otvori fajl i zameni Excelom.' + pageLink;
+                    cls = 'alert alert-info py-2 px-3 mb-2';
+                    body = '<strong>Odobrena ponuda je PDF:</strong> ' + fileLink
+                        + '. Klikni <em>Uvezi iz odobrene ponude</em> — automatski čita PDF (Document AI), ili koristi <em>Napravi tabelu pozicija</em>.'
+                        + pageLink;
                 } else if (kind === 'excel') {
                     cls = 'alert alert-success py-2 px-3 mb-2';
                     body = '<strong>Odobrena ponuda:</strong> ' + fileLink
@@ -2647,7 +2681,7 @@
                 } else {
                     cls = 'alert alert-info py-2 px-3 mb-2';
                     body = '<strong>Odobrena ponuda:</strong> ' + fileLink
-                        + '. Uvoz očekuje Excel (.xlsx). Ako fajl nije Excel, zameni ga.' + pageLink;
+                        + '. Excel → Uvezi iz Excela; PDF → Napravi tabelu pozicija.' + pageLink;
                 }
                 box.className = cls;
                 box.innerHTML = body;
@@ -2713,6 +2747,16 @@
                 gkMap[String(currentGkUgovorId)] = list;
             }
 
+            function izvorBadge(r) {
+                const label = (r && r.izvor_label) ? r.izvor_label : ({
+                    odobrena_ponuda: 'odobrene pozicije',
+                    pdf_boq: 'PDF tabela',
+                    sken: 'sken',
+                    rucno: 'ručno',
+                }[String(r && r.izvor ? r.izvor : 'rucno')] || String(r && r.izvor ? r.izvor : 'ručno'));
+                return ' <span class="badge bg-light text-dark border">' + esc(label) + '</span>';
+            }
+
             function renderGk(ugovorId) {
                 const tbody = document.getElementById('ganttGkModalBody');
                 const thead = document.getElementById('ganttGkModalHead');
@@ -2738,7 +2782,7 @@
                 }
 
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Još nema predmera — uvezi iz odobrene ponude. Klik na red zatim otvara unos realizovanih količina po mesecu.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-muted">Još nema predmera — uvezi iz odobrene ponude (Excel ili PDF). Za PDF se otvara draft tabela.</td></tr>';
                     return;
                 }
 
@@ -2755,7 +2799,7 @@
                         + '<td style="max-width:280px;">' + esc(r.opis || '—')
                         + gkStatusBadges(r)
                         + (r.napomena ? ('<div class="small text-muted">' + esc(r.napomena) + '</div>') : '')
-                        + ' <span class="badge bg-light text-dark">' + esc(r.izvor || 'rucno') + '</span></td>'
+                        + izvorBadge(r) + '</td>'
                         + '<td style="max-width:220px;">' + katCell(r) + '</td>'
                         + '<td>' + esc(r.jedinica || '—') + '</td>'
                         + '<td class="text-end">' + esc(r.kolicina_fmt != null ? r.kolicina_fmt : fmtQty(r.kolicina)) + '</td>'
@@ -3030,14 +3074,57 @@
                 const planId = document.getElementById('ganttGkPlanId')?.value;
                 const statusEl = document.getElementById('ganttGkImportStatus');
                 const url = window.__ganttGkImportOdobrenaUrl;
-                if (!url || !ugovorId) {
+                if (!ugovorId) {
                     if (statusEl) {
                         statusEl.textContent = 'Otvori modal preko ugovora (dugme situacije/GK).';
                         statusEl.className = 'small mb-2 text-danger';
                     }
                     return;
                 }
-                if (!confirm('Uvesti količine iz odobrene ponude? Prethodni uvoz iz ponude biće zamenjen (ručni unos ostaje).')) {
+
+                const meta = ponudaFor(ugovorId);
+                const kind = String(meta.kind || '');
+                const fname = String(meta.filename || '');
+                const looksPdf = kind === 'pdf' || /\.pdf$/i.test(fname);
+
+                // PDF: odmah Document AI (bez Excel endpoint-a i bez „zameni Excelom”)
+                if (looksPdf) {
+                    if (!window.__ganttGkPdfBoqExtractUrl) {
+                        if (statusEl) {
+                            statusEl.textContent = 'PDF je pronađen, ali Document AI nije dostupan. Koristi dugme „Napravi tabelu pozicija”.';
+                            statusEl.className = 'small mb-2 text-danger';
+                        }
+                        return;
+                    }
+                    if (!confirm('Odobrena ponuda je PDF. Document AI će napraviti draft tabelu pozicija za pregled i potvrdu. Nastavi?')) {
+                        return;
+                    }
+                    btn.disabled = true;
+                    if (statusEl) {
+                        statusEl.textContent = 'Document AI čita PDF… (može potrajati)';
+                        statusEl.className = 'small mb-2 text-muted';
+                    }
+                    try {
+                        await runPdfBoqExtract(ugovorId, planId, statusEl);
+                    } catch (e) {
+                        if (statusEl) {
+                            statusEl.textContent = (e && e.message) ? e.message : 'Čitanje PDF-a nije uspelo.';
+                            statusEl.className = 'small mb-2 text-danger';
+                        }
+                    } finally {
+                        btn.disabled = false;
+                    }
+                    return;
+                }
+
+                if (!url) {
+                    if (statusEl) {
+                        statusEl.textContent = 'Nema URL za uvoz.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                    return;
+                }
+                if (!confirm('Uvesti količine iz Excel odobrene ponude? Prethodni uvoz iz ponude biće zamenjen (ručni unos ostaje).')) {
                     return;
                 }
 
@@ -3062,8 +3149,20 @@
                     if (res.status === 419) {
                         throw new Error(httpErrorMessage(res, data));
                     }
+                    // Fallback: server javio da nije Excel / PDF
                     if (!res.ok || !data.ok) {
                         applyPonudaMeta(ugovorId, data.ponuda, data.reason);
+                        const isPdf = data.suggest_pdf_boq
+                            || data.reason === 'not_excel'
+                            || (data.ponuda && (data.ponuda.kind === 'pdf' || /\.pdf$/i.test(String(data.ponuda.filename || ''))));
+                        if (isPdf && window.__ganttGkPdfBoqExtractUrl) {
+                            if (statusEl) {
+                                statusEl.textContent = 'Ponuda je PDF — Document AI čita pozicije… (može potrajati)';
+                                statusEl.className = 'small mb-2 text-muted';
+                            }
+                            await runPdfBoqExtract(ugovorId, planId, statusEl);
+                            return;
+                        }
                         throw new Error(httpErrorMessage(res, data));
                     }
                     applyPonudaMeta(ugovorId, data.ponuda || { kind: 'excel', has_file: true }, null);
@@ -3081,6 +3180,167 @@
                 } catch (e) {
                     if (statusEl) {
                         statusEl.textContent = (e && e.message) ? e.message : 'Uvoz nije uspeo.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            async function runPdfBoqExtract(ugovorId, planId, statusEl) {
+                const url = window.__ganttGkPdfBoqExtractUrl;
+                if (!url || !ugovorId) {
+                    throw new Error('Nema URL za PDF izdvajanje.');
+                }
+                const fd = withCsrf(new FormData());
+                fd.append('ugovor_podizvodjac_id', ugovorId);
+                if (planId) fd.append('plan_ugovaranja_id', planId);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: csrfHeaders(),
+                    body: fd,
+                    credentials: 'same-origin',
+                });
+                const data = await res.json().catch(function () { return {}; });
+                if (!res.ok || !data.ok) {
+                    applyPonudaMeta(ugovorId, data.ponuda, data.reason);
+                    throw new Error(httpErrorMessage(res, data));
+                }
+                applyPonudaMeta(ugovorId, data.draft && data.draft.ponuda ? data.draft.ponuda : data.ponuda, null);
+                renderPdfBoqDraft(data.draft || {});
+                if (statusEl) {
+                    statusEl.textContent = data.message
+                        || 'Draft tabela spremna — pregledaj opise i potvrdi.';
+                    statusEl.className = 'small mb-2 text-success';
+                }
+            }
+
+            function renderPdfBoqDraft(draft) {
+                const panel = document.getElementById('ganttGkPdfBoqDraftPanel');
+                const body = document.getElementById('ganttGkPdfBoqBody');
+                const meta = document.getElementById('ganttGkPdfBoqMeta');
+                if (!panel || !body) return;
+                const items = Array.isArray(draft && draft.items) ? draft.items : [];
+                if (meta) {
+                    meta.textContent = draft && draft.provider
+                        ? ('· ' + draft.provider + ' · ' + items.length + ' stavki')
+                        : '';
+                }
+                body.innerHTML = items.map(function (it, idx) {
+                    return '<tr data-idx="' + idx + '">'
+                        + '<td><input class="form-control form-control-sm js-pdf-boq-sifra" value="' + esc(it.sifra || '') + '"></td>'
+                        + '<td><input class="form-control form-control-sm js-pdf-boq-opis" value="' + esc(it.opis || '') + '"></td>'
+                        + '<td><input class="form-control form-control-sm js-pdf-boq-jm" value="' + esc(it.jedinica || it.jm || '') + '"></td>'
+                        + '<td><input type="number" step="any" class="form-control form-control-sm text-end js-pdf-boq-kol" value="' + esc(it.kolicina != null ? it.kolicina : '') + '"></td>'
+                        + '<td><button type="button" class="btn btn-sm btn-outline-danger js-pdf-boq-del" title="Ukloni">×</button></td>'
+                        + '</tr>';
+                }).join('') || '<tr><td colspan="5" class="text-muted">Nema stavki</td></tr>';
+                panel.style.display = items.length ? '' : 'none';
+            }
+
+            function collectPdfBoqItems() {
+                const body = document.getElementById('ganttGkPdfBoqBody');
+                if (!body) return [];
+                const out = [];
+                body.querySelectorAll('tr[data-idx]').forEach(function (tr) {
+                    out.push({
+                        sifra: tr.querySelector('.js-pdf-boq-sifra')?.value || '',
+                        opis: tr.querySelector('.js-pdf-boq-opis')?.value || '',
+                        jedinica: tr.querySelector('.js-pdf-boq-jm')?.value || '',
+                        kolicina: tr.querySelector('.js-pdf-boq-kol')?.value || '',
+                    });
+                });
+                return out;
+            }
+
+            document.getElementById('ganttGkPdfBoqBody')?.addEventListener('click', function (e) {
+                const del = e.target.closest('.js-pdf-boq-del');
+                if (!del) return;
+                del.closest('tr')?.remove();
+            });
+
+            document.getElementById('ganttGkPdfBoqCancelBtn')?.addEventListener('click', function () {
+                const panel = document.getElementById('ganttGkPdfBoqDraftPanel');
+                if (panel) panel.style.display = 'none';
+            });
+
+            document.getElementById('ganttGkPdfBoqBtn')?.addEventListener('click', async function () {
+                const btn = this;
+                const ugovorId = document.getElementById('ganttGkUgovorId')?.value;
+                const planId = document.getElementById('ganttGkPlanId')?.value;
+                const statusEl = document.getElementById('ganttGkImportStatus');
+                if (!ugovorId) {
+                    if (statusEl) {
+                        statusEl.textContent = 'Otvori modal preko ugovora.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                    return;
+                }
+                btn.disabled = true;
+                if (statusEl) {
+                    statusEl.textContent = 'Document AI čita PDF… (može potrajati)';
+                    statusEl.className = 'small mb-2 text-muted';
+                }
+                try {
+                    await runPdfBoqExtract(ugovorId, planId, statusEl);
+                } catch (e) {
+                    if (statusEl) {
+                        statusEl.textContent = (e && e.message) ? e.message : 'Izrada tabele nije uspela.';
+                        statusEl.className = 'small mb-2 text-danger';
+                    }
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            document.getElementById('ganttGkPdfBoqConfirmBtn')?.addEventListener('click', async function () {
+                const btn = this;
+                const ugovorId = document.getElementById('ganttGkUgovorId')?.value;
+                const planId = document.getElementById('ganttGkPlanId')?.value;
+                const statusEl = document.getElementById('ganttGkImportStatus');
+                const url = window.__ganttGkPdfBoqConfirmUrl;
+                if (!url || !ugovorId) return;
+                if (!confirm('Potvrditi PDF tabelu pozicija? Prethodni uvoz iz odobrene ponude biće zamenjen (ručni unos ostaje).')) {
+                    return;
+                }
+                btn.disabled = true;
+                if (statusEl) {
+                    statusEl.textContent = 'Čuvam potvrđene stavke…';
+                    statusEl.className = 'small mb-2 text-muted';
+                }
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: Object.assign({ 'Content-Type': 'application/json', 'Accept': 'application/json' }, csrfHeaders()),
+                        body: JSON.stringify({
+                            ugovor_podizvodjac_id: Number(ugovorId),
+                            plan_ugovaranja_id: planId ? Number(planId) : null,
+                            items: collectPdfBoqItems(),
+                            _token: document.querySelector('#ganttGkCsrfForm input[name=_token]')?.value
+                                || document.querySelector('meta[name="csrf-token"]')?.content,
+                        }),
+                        credentials: 'same-origin',
+                    });
+                    const data = await res.json().catch(function () { return {}; });
+                    if (!res.ok || !data.ok) {
+                        throw new Error(httpErrorMessage(res, data));
+                    }
+                    const rows = Array.isArray(data.rows) ? data.rows : [];
+                    window.__ganttGkKolicinaByUgovorId = window.__ganttGkKolicinaByUgovorId || {};
+                    window.__ganttGkKolicinaByUgovorId[ugovorId] = rows;
+                    window.__ganttGkKolicinaByUgovorId[String(ugovorId)] = rows;
+                    gkMap[ugovorId] = rows;
+                    gkMap[String(ugovorId)] = rows;
+                    renderGk(ugovorId);
+                    const panel = document.getElementById('ganttGkPdfBoqDraftPanel');
+                    if (panel) panel.style.display = 'none';
+                    if (statusEl) {
+                        statusEl.textContent = data.message || ('Potvrđeno ' + (data.imported || rows.length) + ' stavki.');
+                        statusEl.className = 'small mb-2 text-success';
+                    }
+                } catch (e) {
+                    if (statusEl) {
+                        statusEl.textContent = (e && e.message) ? e.message : 'Potvrda nije uspela.';
                         statusEl.className = 'small mb-2 text-danger';
                     }
                 } finally {

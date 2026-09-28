@@ -472,11 +472,19 @@ class ListaPonudaController extends Controller
             ? Project::query()->find($request->project_id)
             : null;
 
-        $uploadedFiles = app(ListaPonudaDocumentUploader::class)->upload(
-            is_array($files) ? $files : ($files ? [$files] : []),
-            $ponuda,
-            $project
-        );
+        try {
+            $uploadedFiles = app(ListaPonudaDocumentUploader::class)->upload(
+                is_array($files) ? $files : ($files ? [$files] : []),
+                $ponuda,
+                $project
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
+        if ($uploadedFiles === []) {
+            return back()->with('error', 'Nije učitan nijedan validan fajl.');
+        }
 
         foreach ($uploadedFiles as $file) {
             PonudaDokument::create([

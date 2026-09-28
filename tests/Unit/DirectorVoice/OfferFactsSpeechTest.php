@@ -36,7 +36,8 @@ class OfferFactsSpeechTest extends TestCase
         $summary = (new OfferFactsSpeech())->summarize($ponuda);
 
         $this->assertStringContainsString('Partner Cement Plus', $summary['speak']);
-        $this->assertStringContainsString('Cena 12.500,50 evra', $summary['speak']);
+        $this->assertStringContainsString('Cena dvanaest hiljada petsto evra i pedeset centi', $summary['speak']);
+        $this->assertStringContainsString('Cena 12.500,50 evra', $summary['answer']);
         $this->assertStringContainsString('Ponuda je za materijal, na projektu Gosper', $summary['speak']);
         $this->assertStringContainsString('Kategorija: Betonski radovi, Grubi radovi, Betoniranje', $summary['speak']);
         $this->assertStringContainsString('Konkretan proizvod: Cement 42,5', $summary['speak']);

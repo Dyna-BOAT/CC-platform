@@ -251,16 +251,35 @@ class OfferComparisonRunner
                     }
                 }
                 try {
-                    $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
-                        ? array_values(array_map('strval', $bid->selected_sheets))
-                        : null;
-                    $sheetsForBid = $this->listExcelSheetsSafe($path);
-                    $bidAvailableSheets[(string) $bid->id] = $sheetsForBid;
-                    $bidSheetsByFile[(string) $bid->id] = [
-                        'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
-                        'sheets' => $sheetsForBid,
-                    ];
-                    $bidItems[$bid->id] = $this->parseOfferItems($path, $bidSheets);
+                    $confirmedPdf = ($bid->meta ?? [])['pdf_boq'] ?? null;
+                    $isPdfFile = str_ends_with(strtolower((string) ($bid->file_name ?? $path)), '.pdf')
+                        || strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '') === 'pdf';
+
+                    if ($isPdfFile && is_array($confirmedPdf) && ($confirmedPdf['status'] ?? '') === 'confirmed'
+                        && is_array($confirmedPdf['items'] ?? null) && $confirmedPdf['items'] !== []) {
+                        $bidAvailableSheets[(string) $bid->id] = ['PDF'];
+                        $bidSheetsByFile[(string) $bid->id] = [
+                            'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
+                            'sheets' => ['PDF'],
+                        ];
+                        $bidItems[$bid->id] = $this->itemsFromPdfBoq($confirmedPdf['items'], $bid->file_name);
+                    } elseif ($isPdfFile && (! is_array($confirmedPdf) || ($confirmedPdf['status'] ?? '') !== 'confirmed')) {
+                        throw new \RuntimeException(
+                            'PDF ponuda zahteva potvrđenu tabelu pozicija. '
+                            .'Na stranici poređenja klikni „Napravi tabelu pozicija”, pregledaj i potvrdi — ili uploaduj Excel.'
+                        );
+                    } else {
+                        $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
+                            ? array_values(array_map('strval', $bid->selected_sheets))
+                            : null;
+                        $sheetsForBid = $this->listExcelSheetsSafe($path);
+                        $bidAvailableSheets[(string) $bid->id] = $sheetsForBid;
+                        $bidSheetsByFile[(string) $bid->id] = [
+                            'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
+                            'sheets' => $sheetsForBid,
+                        ];
+                        $bidItems[$bid->id] = $this->parseOfferItems($path, $bidSheets);
+                    }
                 } catch (\Throwable $e) {
                     throw new \RuntimeException(
                         'Ponuda „'.$bid->displayLabel().'”: '.$e->getMessage(),
@@ -656,6 +675,47 @@ class OfferComparisonRunner
      *
      * @return array{path: string, name: string}
      */
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public function itemsFromPdfBoq(array $rows, ?string $sourceFile = null): array
+    {
+        $out = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $sifra = isset($row['sifra']) ? PredmerSifra::normalize((string) $row['sifra']) : null;
+            $rb = isset($row['redni_broj']) ? trim((string) $row['redni_broj']) : null;
+            $opis = isset($row['opis']) ? trim((string) $row['opis']) : null;
+            $key = PredmerPositionKey::opisKey($opis)
+                ?? PredmerPositionKey::sifraKey($sifra)
+                ?? PredmerPositionKey::rbKey($rb !== '' ? $rb : null);
+            if ($key === null || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = [
+                'match_key' => $key,
+                'sifra' => $sifra,
+                'redni_broj' => $rb !== '' ? $rb : null,
+                'opis' => $opis,
+                'jm' => $row['jm'] ?? $row['jedinica'] ?? null,
+                'kolicina' => isset($row['kolicina']) ? (float) $row['kolicina'] : null,
+                'cena' => isset($row['cena']) ? (float) $row['cena'] : null,
+                'ukupno' => isset($row['ukupno']) ? (float) $row['ukupno'] : null,
+                'source_sheet' => 'PDF',
+                'source_file' => $sourceFile,
+            ];
+        }
+
+        return $out;
+    }
+
+    public function downloadOfferFilePublic(?Project $project, string $fileId): array
+    {
+        return $this->downloadOfferFile($project, $fileId);
+    }
+
     private function downloadOfferFile(?Project $project, string $fileId): array
     {
         $fileId = trim($fileId);

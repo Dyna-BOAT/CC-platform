@@ -222,6 +222,84 @@
         Filteri pozicija pre označavanja „ponuda dobra za slanje” dolaze kasnije.
     </div>
 
+    @php
+        $pdfBids = $bids->filter(function ($b) {
+            if ($b->isManualEntry()) {
+                return false;
+            }
+            $name = strtolower((string) ($b->file_name ?? ''));
+            return str_ends_with($name, '.pdf') || (($b->meta['pdf_boq'] ?? null) !== null);
+        });
+    @endphp
+    @if($pdfBids->isNotEmpty())
+        <div class="card mb-3 border-primary">
+            <div class="card-header py-2 small fw-semibold">PDF ponude — tabela pozicija</div>
+            <div class="card-body py-2 small">
+                <p class="text-muted mb-2">Za PDF: napravi tabelu, pregledaj, potvrdi. Excel ponude i dalje idu preko sheet filtera.</p>
+                @foreach($pdfBids as $pdfBid)
+                    @php
+                        $boq = is_array($pdfBid->meta['pdf_boq'] ?? null) ? $pdfBid->meta['pdf_boq'] : null;
+                        $boqStatus = $boq['status'] ?? 'nema';
+                        $boqItems = is_array($boq['items'] ?? null) ? $boq['items'] : [];
+                    @endphp
+                    <div class="border rounded p-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <strong>{{ $pdfBid->displayLabel() }}</strong>
+                            <span class="text-muted">{{ $pdfBid->file_name }}</span>
+                            @if($boqStatus === 'confirmed')
+                                <span class="badge text-bg-success">potvrđeno ({{ count($boqItems) }})</span>
+                            @elseif($boqStatus === 'draft')
+                                <span class="badge text-bg-warning">draft ({{ count($boqItems) }})</span>
+                            @else
+                                <span class="badge text-bg-secondary">nema tabele</span>
+                            @endif
+                            <form method="POST" action="{{ route('offer-comparison.bids.pdf-boq.extract', [$comparison, $pdfBid]) }}" class="ms-auto">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-primary"
+                                        onclick="this.disabled=true; this.form.submit();">
+                                    Napravi tabelu pozicija
+                                </button>
+                            </form>
+                        </div>
+                        @if($boqItems !== [])
+                            <div class="table-responsive mb-2" style="max-height:220px;overflow:auto;">
+                                <form method="POST" action="{{ route('offer-comparison.bids.pdf-boq.confirm', [$comparison, $pdfBid]) }}" id="oc-pdf-boq-{{ $pdfBid->id }}">
+                                    @csrf
+                                    <input type="hidden" name="rerun" value="1">
+                                    <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Šifra</th>
+                                                <th>Opis</th>
+                                                <th>JM</th>
+                                                <th>Kol.</th>
+                                                <th>JC</th>
+                                                <th>Uk.</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($boqItems as $i => $it)
+                                                <tr>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][sifra]" value="{{ $it['sifra'] ?? '' }}"></td>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][opis]" value="{{ $it['opis'] ?? '' }}"></td>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][jm]" value="{{ $it['jm'] ?? '' }}"></td>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][kolicina]" value="{{ $it['kolicina'] ?? '' }}"></td>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][cena]" value="{{ $it['cena'] ?? '' }}"></td>
+                                                    <td><input class="form-control form-control-sm" name="items[{{ $i }}][ukupno]" value="{{ $it['ukupno'] ?? '' }}"></td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                    <button type="submit" class="btn btn-sm btn-success">Potvrdi tabelu i ponovo uporedi</button>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     @if($comparison->izlaznaInProgress())
         <div class="alert alert-warning py-2 mb-3">
             <i class="bi bi-hourglass-split"></i>

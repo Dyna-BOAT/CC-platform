@@ -2743,6 +2743,7 @@ class PlanUgovaranjaController extends Controller
                 'reason' => $e->reason,
                 'message' => $this->utf8ForJson($e->getMessage()),
                 'ponuda' => $e->ponuda,
+                'suggest_pdf_boq' => $e->reason === 'not_excel',
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (\Throwable $e) {
             return response()->json([
@@ -2859,6 +2860,282 @@ class PlanUgovaranjaController extends Controller
             'source' => $extracted['source'] ?? null,
             'ponuda' => $extracted['ponuda'] ?? null,
             'message' => 'Uvezeno '.count($saved).' stavki predmera iz Excela odobrene ponude.'.$katMsg.' Unesi realizovane količine po mesecu (nije vezano za situacije).',
+            'rows' => $this->serializeGkKolicinaRows($all),
+        ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
+     * PDF: Document AI → draft tabela pozicija (ne piše u ugovor_gk_kolicinas dok se ne potvrdi).
+     */
+    public function extractGkPdfBoqDraft(
+        Request $request,
+        Project $project,
+        OdobrenaPonudaKolicinaExtractor $extractor,
+        \App\Services\DocumentAi\PdfBoqPipeline $pipeline,
+        \App\Services\DocumentAi\PdfBoqDraftStore $drafts,
+    ) {
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
+
+        $data = $request->validate([
+            'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
+            'plan_ugovaranja_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
+        ]);
+
+        $ugovor = UgovorPodizvodjac::query()
+            ->whereKey((int) $data['ugovor_podizvodjac_id'])
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->firstOrFail();
+
+        $candidate = $extractor->firstPdfCandidate($ugovor);
+        if ($candidate === null) {
+            return response()->json([
+                'ok' => false,
+                'reason' => 'missing',
+                'message' => 'Nema odobrene ponude za ovog kooperanta. Dodaj Excel ili PDF na planu podugovaranja.',
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        }
+
+        $ponuda = $extractor->ponudaMeta($candidate);
+        $localPath = null;
+        try {
+            [$localPath, $ext] = $extractor->downloadCandidatePublic($project, $candidate);
+            $ext = strtolower((string) $ext);
+            if ($ext !== 'pdf') {
+                return response()->json([
+                    'ok' => false,
+                    'reason' => 'not_pdf',
+                    'message' => 'Fajl nije PDF (ext=.'.$ext.'). Za Excel koristi „Uvezi iz odobrene ponude”.',
+                    'ponuda' => $ponuda,
+                ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            }
+
+            $result = $pipeline->run($localPath, $candidate['filename'] ?? basename($localPath));
+            $items = $result['items'];
+            if ($items === []) {
+                return response()->json([
+                    'ok' => false,
+                    'reason' => 'empty',
+                    'message' => 'Document AI nije prepoznao stavke sa količinom. Ispravi PDF ili dodaj Excel verziju.',
+                    'ponuda' => $ponuda,
+                    'provider' => $result['document']->source,
+                ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            }
+
+            $rows = array_map(function (array $item) {
+                $opis = app(\App\Services\DocumentAi\BoqOpisNormalizer::class)
+                    ->clean(isset($item['opis']) ? (string) $item['opis'] : null);
+
+                return [
+                    'sifra' => $item['sifra'] ?? $item['redni_broj'] ?? null,
+                    'opis' => $opis,
+                    'jedinica' => $item['jedinica'] ?? $item['jm'] ?? null,
+                    'kolicina' => $item['kolicina'] ?? null,
+                    'cena' => $item['cena'] ?? null,
+                    'ukupno' => $item['ukupno'] ?? null,
+                    'provider' => $item['provider'] ?? null,
+                    'extract_path' => $item['extract_path'] ?? null,
+                    'page' => $item['page'] ?? null,
+                ];
+            }, $items);
+
+            $payload = [
+                'status' => 'draft',
+                'provider' => $result['document']->source,
+                'extracted_at' => now()->toIso8601String(),
+                'plan_ugovaranja_id' => $data['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id,
+                'ponuda' => $ponuda,
+                'items' => $rows,
+            ];
+            $drafts->put('gantt_ugovor', (int) $ugovor->id, $payload);
+
+            return response()->json([
+                'ok' => true,
+                'draft' => $payload,
+                'message' => 'Napravljena draft tabela ('.count($rows).' stavki, provider: '.$result['document']->source.'). Pregledaj i potvrdi.',
+            ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (\App\Services\DocumentAi\DocumentAiException $e) {
+            return response()->json([
+                'ok' => false,
+                'reason' => $e->codeKey,
+                'message' => $this->utf8ForJson($e->getMessage()),
+                'ponuda' => $ponuda,
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'reason' => 'error',
+                'message' => $this->utf8ForJson($e->getMessage()),
+                'ponuda' => $ponuda,
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        } finally {
+            if (is_string($localPath) && is_file($localPath)) {
+                @unlink($localPath);
+            }
+        }
+    }
+
+    /**
+     * Potvrdi draft PDF tabelu → upsert ugovor_gk_kolicinas (isti path kao Excel uvoz).
+     */
+    public function confirmGkPdfBoqDraft(
+        Request $request,
+        Project $project,
+        \App\Services\DocumentAi\PdfBoqDraftStore $drafts,
+    ) {
+        abort_unless(auth()->check() && auth()->user()->canEnterGkKolicine(), 403);
+        abort_unless(Schema::hasTable('ugovor_gk_kolicinas'), 422, 'Tabela ugovor_gk_kolicinas nije dostupna.');
+
+        $data = $request->validate([
+            'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
+            'plan_ugovaranja_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
+            'items' => 'nullable|array',
+            'items.*.sifra' => 'nullable|string|max:128',
+            'items.*.opis' => 'nullable|string|max:2000',
+            'items.*.jedinica' => 'nullable|string|max:64',
+            'items.*.kolicina' => 'nullable|numeric',
+        ]);
+
+        $ugovor = UgovorPodizvodjac::query()
+            ->whereKey((int) $data['ugovor_podizvodjac_id'])
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->firstOrFail();
+
+        $draft = $drafts->get('gantt_ugovor', (int) $ugovor->id);
+        $rawItems = is_array($data['items'] ?? null) && $data['items'] !== []
+            ? $data['items']
+            : (is_array($draft['items'] ?? null) ? $draft['items'] : []);
+
+        $opisNorm = app(\App\Services\DocumentAi\BoqOpisNormalizer::class);
+        $rows = [];
+        foreach ($rawItems as $row) {
+            $kol = isset($row['kolicina']) && $row['kolicina'] !== '' && $row['kolicina'] !== null
+                ? (float) $row['kolicina']
+                : null;
+            if ($kol === null) {
+                continue;
+            }
+            $opis = $opisNorm->clean(isset($row['opis']) ? (string) $row['opis'] : null);
+            $sifra = trim((string) ($row['sifra'] ?? ''));
+            if (($opis === null || $opis === '') && $sifra === '') {
+                continue;
+            }
+            $rows[] = [
+                'sifra' => $sifra !== '' ? $sifra : null,
+                'opis' => $opis,
+                'jedinica' => isset($row['jedinica']) ? trim((string) $row['jedinica']) ?: null : null,
+                'kolicina' => $kol,
+            ];
+        }
+
+        if ($rows === []) {
+            return response()->json([
+                'ok' => false,
+                'reason' => 'empty',
+                'message' => 'Nema stavki sa količinom za potvrdu.',
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        }
+
+        $planId = $data['plan_ugovaranja_id'] ?? $draft['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id;
+        $plan = null;
+        if ($planId) {
+            $plan = PlanUgovaranja::query()
+                ->whereKey((int) $planId)
+                ->where('project_id', $project->id)
+                ->first();
+        }
+
+        $stamped = $this->stampGkKategorijeFromListaPonuda($project, $plan, $rows);
+        $rows = $stamped['rows'];
+        $hasKat = Schema::hasColumn('ugovor_gk_kolicinas', 'grupa_radova_id');
+        $linkedKat = 0;
+        $saved = [];
+
+        DB::transaction(function () use ($project, $ugovor, $planId, $rows, $hasKat, &$saved, &$linkedKat) {
+            $existing = UgovorGkKolicina::query()
+                ->where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->where('izvor', 'odobrena_ponuda')
+                ->orderBy('id')
+                ->get();
+            $byKey = [];
+            foreach ($existing as $row) {
+                $key = $this->gkPredmerRowKey($row->sifra, $row->opis);
+                $byKey[$key] ??= [];
+                $byKey[$key][] = $row;
+            }
+
+            $keepIds = [];
+            foreach ($rows as $row) {
+                $payload = [
+                    'project_id' => $project->id,
+                    'plan_ugovaranja_id' => $planId,
+                    'ugovor_podizvodjac_id' => $ugovor->id,
+                    'sifra' => $row['sifra'] ?? null,
+                    'opis' => $row['opis'] ?? null,
+                    'jedinica' => $row['jedinica'] ?? null,
+                    'kolicina' => $row['kolicina'],
+                    'izvor' => 'odobrena_ponuda',
+                    'napomena' => 'pdf_boq',
+                ];
+                if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
+                    $payload['mesec'] = null;
+                }
+                if ($hasKat) {
+                    $hasIds = ! empty($row['grupa_radova_id']) || ! empty($row['vrsta_radova_id'])
+                        || ! empty($row['pozicija_radova_id']) || ! empty($row['podpozicija_radova_id']);
+                    $payload['grupa_radova_id'] = $row['grupa_radova_id'] ?? null;
+                    $payload['vrsta_radova_id'] = $row['vrsta_radova_id'] ?? null;
+                    $payload['pozicija_radova_id'] = $row['pozicija_radova_id'] ?? null;
+                    $payload['podpozicija_radova_id'] = $row['podpozicija_radova_id'] ?? null;
+                    $payload['kat_label'] = $row['kat_label'] ?? null;
+                    $payload['kat_score'] = isset($row['kat_score']) ? (int) $row['kat_score'] : null;
+                    if ($hasIds) {
+                        $linkedKat++;
+                    }
+                }
+
+                $key = $this->gkPredmerRowKey($payload['sifra'], $payload['opis']);
+                $match = ($byKey[$key] ?? []) !== [] ? array_shift($byKey[$key]) : null;
+                if ($match) {
+                    $match->fill($payload);
+                    $match->save();
+                    $saved[] = $match;
+                    $keepIds[] = (int) $match->id;
+                } else {
+                    $created = UgovorGkKolicina::create($payload);
+                    $saved[] = $created;
+                    $keepIds[] = (int) $created->id;
+                }
+            }
+
+            $obsolete = UgovorGkKolicina::query()
+                ->where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->where('izvor', 'odobrena_ponuda');
+            if ($keepIds !== []) {
+                $obsolete->whereNotIn('id', $keepIds);
+            }
+            $obsolete->delete();
+        });
+
+        $drafts->put('gantt_ugovor', (int) $ugovor->id, array_merge($draft ?? [], [
+            'status' => 'confirmed',
+            'confirmed_at' => now()->toIso8601String(),
+            'items' => $rows,
+        ]));
+
+        $all = UgovorGkKolicina::query()
+            ->where('project_id', $project->id)
+            ->where('ugovor_podizvodjac_id', $ugovor->id)
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'ok' => true,
+            'imported' => count($saved),
+            'kategorije_povezano' => $linkedKat,
+            'method' => 'pdf_boq',
+            'message' => 'Potvrđeno '.count($saved).' stavki iz PDF tabele pozicija.',
             'rows' => $this->serializeGkKolicinaRows($all),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
@@ -3890,6 +4167,7 @@ class PlanUgovaranjaController extends Controller
         }
 
         $out = [];
+        $opisNorm = app(\App\Services\DocumentAi\BoqOpisNormalizer::class);
         foreach ($rows as $row) {
             if (! $row) {
                 continue;
@@ -3908,17 +4186,20 @@ class PlanUgovaranjaController extends Controller
             $zatvorena = Schema::hasColumn('ugovor_gk_kolicinas', 'zatvorena')
                 ? (bool) $row->zatvorena
                 : false;
+            $opisRaw = $row->opis;
+            $opisClean = is_string($opisRaw) ? $opisNorm->clean($opisRaw) : null;
             $item = [
                 'id' => $row->id,
                 'ugovor_podizvodjac_id' => (int) $row->ugovor_podizvodjac_id,
                 'mesec' => $mesec !== '' ? $mesec : null,
                 'mesec_fmt' => $mesecFmt,
                 'sifra' => $row->sifra,
-                'opis' => $row->opis,
+                'opis' => $opisClean ?? $opisRaw,
                 'jedinica' => $row->jedinica,
                 'kolicina' => $ugovoreno,
                 'kolicina_fmt' => SrAmountFormat::format($ugovoreno, 3),
                 'izvor' => $row->izvor,
+                'izvor_label' => \App\Services\DocumentAi\BoqOpisNormalizer::izvorLabel($row->izvor),
                 'napomena' => $row->napomena,
                 'zatvorena' => $zatvorena,
                 'visak' => $surplus['visak'],

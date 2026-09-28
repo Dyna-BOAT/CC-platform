@@ -31,7 +31,7 @@ class DirectorVoiceAssistantController extends Controller
         $this->authorizeOpen();
 
         $validated = $request->validate([
-            'text' => ['required', 'string', 'min:1', 'max:400'],
+            'text' => ['required', 'string', 'min:1', 'max:800'],
         ]);
 
         try {

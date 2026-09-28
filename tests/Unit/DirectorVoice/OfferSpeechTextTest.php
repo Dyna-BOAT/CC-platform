@@ -15,9 +15,18 @@ class OfferSpeechTextTest extends TestCase
         );
 
         $this->assertStringContainsString('Stavka: Cement', $spoken);
-        $this->assertStringContainsString('Cena: 12000 evra', $spoken);
+        $this->assertStringContainsString('evra', $spoken);
         $this->assertStringNotContainsString('#', $spoken);
         $this->assertStringNotContainsString('| ---', $spoken);
+    }
+
+    public function test_keeps_short_english_company_name(): void
+    {
+        $speech = new OfferSpeechText();
+        $spoken = $speech->forSpeech('Ponuda Siemens AG. Please find attached this quotation and terms.');
+
+        $this->assertStringContainsString('Siemens', $spoken);
+        $this->assertStringNotContainsString('Please find attached', $spoken);
     }
 
     public function test_skips_english_only_sentences_for_speech(): void

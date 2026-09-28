@@ -1369,6 +1369,124 @@ class OfferComparisonController extends Controller
         }
     }
 
+    public function extractBidPdfBoq(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonBid $bid,
+        OfferComparisonRunner $runner,
+        \App\Services\DocumentAi\PdfBoqPipeline $pipeline,
+    ) {
+        $this->ensureTables();
+        abort_unless((int) $bid->offer_comparison_id === (int) $comparison->id, 404);
+        abort_unless(! $bid->isManualEntry(), 422, 'Ručna ponuda nema PDF.');
+
+        $project = $comparison->project_id
+            ? Project::find($comparison->project_id)
+            : ($comparison->tender?->project);
+
+        if (! $bid->drive_file_id) {
+            return back()->with('error', 'Ponuda nema Drive fajl.');
+        }
+
+        $localPath = null;
+        try {
+            $dl = $runner->downloadOfferFilePublic($project, $bid->drive_file_id);
+            $localPath = $dl['path'];
+            $name = $dl['name'] ?? $bid->file_name ?? 'ponuda.pdf';
+            if (strtolower(pathinfo($name, PATHINFO_EXTENSION) ?: '') !== 'pdf'
+                && strtolower(pathinfo($localPath, PATHINFO_EXTENSION) ?: '') !== 'pdf') {
+                return back()->with('error', 'Fajl nije PDF. Za Excel koristi sheet filter.');
+            }
+
+            $result = $pipeline->run($localPath, $name);
+            if ($result['items'] === []) {
+                return back()->with('error', 'Document AI nije prepoznao stavke. Probaj Excel verziju.');
+            }
+
+            $meta = $bid->meta ?? [];
+            $meta['pdf_boq'] = [
+                'status' => 'draft',
+                'provider' => $result['document']->source,
+                'extracted_at' => now()->toIso8601String(),
+                'items' => array_map(static fn ($it) => [
+                    'sifra' => $it['sifra'] ?? null,
+                    'redni_broj' => $it['redni_broj'] ?? null,
+                    'opis' => $it['opis'] ?? null,
+                    'jm' => $it['jm'] ?? $it['jedinica'] ?? null,
+                    'kolicina' => $it['kolicina'] ?? null,
+                    'cena' => $it['cena'] ?? null,
+                    'ukupno' => $it['ukupno'] ?? null,
+                ], $result['items']),
+            ];
+            $bid->update(['meta' => $meta, 'file_name' => $bid->file_name ?: $name]);
+
+            return redirect()
+                ->route('offer-comparison.show', $comparison)
+                ->with('success', 'Draft tabela pozicija ('.count($result['items']).', '.$result['document']->source.'). Pregledaj i potvrdi.')
+                ->with('open_pdf_boq_bid_id', $bid->id);
+        } catch (\App\Services\DocumentAi\DocumentAiException $e) {
+            return back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            return back()->with('error', 'PDF tabela: '.$e->getMessage());
+        } finally {
+            if (is_string($localPath) && is_file($localPath)) {
+                @unlink($localPath);
+            }
+        }
+    }
+
+    public function confirmBidPdfBoq(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonBid $bid,
+        OfferComparisonRunner $runner,
+    ) {
+        $this->ensureTables();
+        abort_unless((int) $bid->offer_comparison_id === (int) $comparison->id, 404);
+
+        $data = $request->validate([
+            'items' => 'nullable|array',
+            'items.*.sifra' => 'nullable|string|max:128',
+            'items.*.opis' => 'nullable|string|max:2000',
+            'items.*.jm' => 'nullable|string|max:64',
+            'items.*.kolicina' => 'nullable|numeric',
+            'items.*.cena' => 'nullable|numeric',
+            'items.*.ukupno' => 'nullable|numeric',
+            'rerun' => 'nullable|boolean',
+        ]);
+
+        $meta = $bid->meta ?? [];
+        $draft = is_array($meta['pdf_boq'] ?? null) ? $meta['pdf_boq'] : [];
+        $items = is_array($data['items'] ?? null) && $data['items'] !== []
+            ? $data['items']
+            : (is_array($draft['items'] ?? null) ? $draft['items'] : []);
+
+        if ($items === []) {
+            return back()->with('error', 'Nema stavki za potvrdu.');
+        }
+
+        $meta['pdf_boq'] = array_merge($draft, [
+            'status' => 'confirmed',
+            'confirmed_at' => now()->toIso8601String(),
+            'items' => array_values($items),
+        ]);
+        $bid->update(['meta' => $meta]);
+
+        if ($request->boolean('rerun', true)) {
+            try {
+                $runner->run($comparison->fresh(['bids']));
+            } catch (\Throwable $e) {
+                return redirect()
+                    ->route('offer-comparison.show', $comparison)
+                    ->with('success', 'Tabela potvrđena, ali rerun nije uspeo: '.$e->getMessage());
+            }
+        }
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'PDF tabela potvrđena ('.count($items).' stavki).');
+    }
+
     private function ensureTables(): void
     {
         if (! Schema::hasTable('offer_comparisons')) {

@@ -360,9 +360,10 @@ class MaterijalPonudeListService
      */
     private function spokenLine(array $item): string
     {
-        $value = $this->formatValue($item);
+        $value = $this->formatValueSpoken($item);
+        $partner = (new SerbianAmountSpeech)->companyName((string) ($item['partner'] ?? ''));
 
-        return $item['ordinal'].'. '.$item['partner']
+        return $item['ordinal'].'. '.$partner
             .', datum '.$item['datum']
             .($value !== '' ? ', '.$value : '')
             .(($item['kategorija'] ?? '') !== '' ? ', kategorija '.$item['kategorija'] : '')
@@ -389,5 +390,20 @@ class MaterijalPonudeListService
         }
 
         return trim($formatted.' '.$item['valuta']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function formatValueSpoken(array $item): string
+    {
+        if ($item['vrednost'] === null) {
+            return '';
+        }
+
+        return (new SerbianAmountSpeech)->money(
+            (float) $item['vrednost'],
+            (string) ($item['valuta'] ?? '')
+        );
     }
 }

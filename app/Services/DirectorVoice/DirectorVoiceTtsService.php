@@ -13,11 +13,14 @@ class DirectorVoiceTtsService
      */
     public function synthesize(string $text): array
     {
+        $speech = new OfferSpeechText;
+        $text = $speech->forSpeech($text);
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
         if ($text === '') {
             throw new RuntimeException('Nema teksta za čitanje.');
         }
-        $text = mb_substr($text, 0, 200);
+        // Duži chunkovi — brojevi kao reči traže više mesta
+        $text = mb_substr($text, 0, 450);
 
         try {
             return $this->viaGoogle($text);

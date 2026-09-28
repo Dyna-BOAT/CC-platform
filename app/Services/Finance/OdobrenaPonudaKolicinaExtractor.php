@@ -11,6 +11,7 @@ use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Drive\Extractors\PdfTextExtractor;
 use App\Services\AI\Ocr\PaddleOcrClient;
 use App\Services\AI\Ocr\PaddleOcrException;
+use App\Services\DocumentAi\BoqOpisNormalizer;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Support\PredmerSifra;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +28,44 @@ class OdobrenaPonudaKolicinaExtractor
         private readonly PdfTextExtractor $pdf,
         private readonly PaddleOcrClient $ocr,
         private readonly OllamaChatService $ollama,
+        private readonly ?BoqOpisNormalizer $opisNormalizer = null,
     ) {}
+
+    private function opisNorm(): BoqOpisNormalizer
+    {
+        return $this->opisNormalizer ?? new BoqOpisNormalizer;
+    }
+
+    /**
+     * PDF kandidat za „Napravi tabelu pozicija” (prvi PDF / non-excel).
+     *
+     * @return array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}|null
+     */
+    public function firstPdfCandidate(UgovorPodizvodjac $ugovor): ?array
+    {
+        $candidates = $this->collectOdobrenaCandidates($ugovor);
+        foreach ($candidates as $c) {
+            if (self::candidateKind($c) === 'pdf') {
+                return $c;
+            }
+        }
+        foreach ($candidates as $c) {
+            if (self::candidateKind($c) !== 'excel') {
+                return $c;
+            }
+        }
+
+        return $candidates[0] ?? null;
+    }
+
+    /**
+     * @param  array{filename: string, google_file_id: ?string, local_filename: ?string, label: string}  $candidate
+     * @return array{0: string, 1: string, 2: string}
+     */
+    public function downloadCandidatePublic(Project $project, array $candidate): array
+    {
+        return $this->downloadCandidate($project, $candidate);
+    }
 
     /**
      * @return array{
@@ -126,8 +164,8 @@ class OdobrenaPonudaKolicinaExtractor
         }
 
         throw new OdobrenaPonudaExtractException(
-            'Odobrena ponuda nije Excel (.xlsx / .xls). Otvori fajl i zameni Excelom.'
-                .($firstMeta['filename'] ? ' Trenutni fajl: '.$firstMeta['filename'] : ''),
+            'Odobrena ponuda je PDF (nije Excel). Koristi „Napravi tabelu pozicija” ili ponovo „Uvezi iz odobrene ponude” da Document AI pročita stavke.'
+                .($firstMeta['filename'] ? ' Fajl: '.$firstMeta['filename'] : ''),
             'not_excel',
             $firstMeta
         );
@@ -1184,24 +1222,12 @@ PROMPT;
         return ($jm >= 3 && $sifre >= 2) || $qtyTail >= 2;
     }
 
-    /** Lagane zamene očiglednog OCR šuma (latin model). */
+    /** Lagane zamene očiglednog OCR šuma (latin model) + BoqOpisNormalizer. */
     private function fixOcrLatinNoise(string $s): string
     {
         $s = trim($s);
         if ($s === '') {
             return '';
-        }
-
-        $map = [
-            'O6jekat' => 'Objekat',
-            'o6jekat' => 'objekat',
-            '06jekat' => 'Objekat',
-            '1peko' => 'preko',
-            'lpeko' => 'preko',
-            'Ipeko' => 'Preko',
-        ];
-        foreach ($map as $from => $to) {
-            $s = str_ireplace($from, $to, $s);
         }
 
         $s = preg_replace_callback(
@@ -1215,7 +1241,7 @@ PROMPT;
             $s = $this->cyrillicToSerbianLatin($s);
         }
 
-        return trim(preg_replace('/\s+/u', ' ', $s) ?? $s);
+        return $this->opisNorm()->clean($s) ?? '';
     }
 
     private function cyrillicToSerbianLatin(string $s): string
@@ -1716,11 +1742,15 @@ PROMPT;
     {
         $out = [];
         foreach ($rows as $row) {
+            $opis = $this->strOrNull($row['opis'] ?? null);
+            if ($opis !== null) {
+                $opis = $this->opisNorm()->clean($opis);
+            }
             $item = [
                 'sifra' => $this->strOrNull($row['sifra'] ?? null),
                 'pozicija_predmera' => $this->strOrNull($row['pozicija_predmera'] ?? null),
                 'redni_broj' => $this->strOrNull($row['redni_broj'] ?? null),
-                'opis' => $this->strOrNull($row['opis'] ?? null),
+                'opis' => $opis,
                 'jedinica' => $this->strOrNull($row['jedinica'] ?? null),
                 'kolicina' => (float) ($row['kolicina'] ?? 0),
             ];

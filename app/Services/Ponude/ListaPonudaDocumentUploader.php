@@ -34,14 +34,18 @@ class ListaPonudaDocumentUploader
         $project = $this->resolveProject($lista, $project);
         $folderPath = $this->resolveFolderPath($lista, $project);
 
-        $uploaded = $this->usesProjectDrive($project)
-            ? $this->uploadToProjectDrive($project, $files, $folderPath)
-            : $this->tenderStorage->uploadFilesToPonuda($files, $folderPath);
-
-        if ($this->usesTenderDriveForProject($project, $lista)) {
-            $tenderId = (int) ($project->tender_id ?? $lista->tender_id);
+        if ($this->usesProjectDrive($project)) {
+            $uploaded = $this->uploadToProjectDrive($project, $files, $folderPath);
+        } elseif ($this->usesTenderDriveForProject($project, $lista)) {
+            $uploaded = $this->tenderStorage->uploadFilesToPonuda($files, $folderPath);
+            $tenderId = (int) ($project?->tender_id ?? $lista->tender_id);
             $tender = Tender::query()->findOrFail($tenderId);
             $this->registerTenderDocuments($tender, $folderPath, $uploaded);
+        } else {
+            throw new \RuntimeException(
+                'Nema povezan Google Drive folder ni na projektu ni na tenderu. '
+                .'Poveži Drive pa ponovo uploaduj dokument.'
+            );
         }
 
         foreach ($uploaded as &$row) {
@@ -61,8 +65,18 @@ class ListaPonudaDocumentUploader
             return ! empty($lista?->tender_id);
         }
 
-        return (string) ($project->status ?? '') === 'neaktivan'
-            && (! empty($project->tender_id) || ! empty($lista?->tender_id));
+        $hasTender = ! empty($project->tender_id) || ! empty($lista?->tender_id);
+        if (! $hasTender) {
+            return false;
+        }
+
+        // Neaktivan projekat uvek koristi tender Drive
+        if ((string) ($project->status ?? '') === 'neaktivan') {
+            return true;
+        }
+
+        // Aktivan projekat bez svog Drive foldera → tender (npr. upload sa liste upita)
+        return trim((string) ($project->google_folder_id ?? '')) === '';
     }
 
     public function resolveFolderPath(ListaPonuda $lista, ?Project $project = null): string
@@ -74,7 +88,7 @@ class ListaPonudaDocumentUploader
         }
 
         if ($this->usesTenderDriveForProject($project, $lista)) {
-            $tenderId = (int) ($project->tender_id ?? $lista->tender_id);
+            $tenderId = (int) ($project?->tender_id ?? $lista->tender_id);
             $tender = Tender::query()->findOrFail($tenderId);
 
             return $this->tenderUlaznePonudeFolderPath($tender);
@@ -85,7 +99,15 @@ class ListaPonudaDocumentUploader
 
     private function usesProjectDrive(?Project $project): bool
     {
-        return $project !== null && (string) ($project->status ?? '') !== 'neaktivan';
+        if ($project === null) {
+            return false;
+        }
+
+        if ((string) ($project->status ?? '') === 'neaktivan') {
+            return false;
+        }
+
+        return trim((string) ($project->google_folder_id ?? '')) !== '';
     }
 
     /**
@@ -96,7 +118,10 @@ class ListaPonudaDocumentUploader
     {
         $rootId = trim((string) ($project->google_folder_id ?? ''));
         if ($rootId === '') {
-            throw new \RuntimeException('Aktivan projekat nema povezan Google Drive folder.');
+            throw new \RuntimeException(
+                'Aktivan projekat nema povezan Google Drive folder. '
+                .'Poveži Drive na projektu, ili uploaduj preko tenderske liste upita (tender Drive).'
+            );
         }
 
         $service = $this->projectStorage->getDriveServiceForProject($project);
