@@ -55,6 +55,11 @@ class OfferComparison extends Model
         return $this->hasMany(OfferComparisonIzlaznaDraft::class)->orderByDesc('version_no');
     }
 
+    public function sheetStatuses(): HasMany
+    {
+        return $this->hasMany(OfferComparisonSheetStatus::class);
+    }
+
     public function isReady(): bool
     {
         return $this->status === 'ready';

@@ -1017,6 +1017,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.form-osnovni-predmer');
     Route::post('/poredjenje-ponuda/{comparison}/sheets', [\App\Http\Controllers\OfferComparisonController::class, 'updateSheets'])
         ->name('offer-comparison.sheets');
+    Route::post('/poredjenje-ponuda/{comparison}/sheet-ready', [\App\Http\Controllers\OfferComparisonController::class, 'toggleSheetReady'])
+        ->name('offer-comparison.sheet-ready');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft', [\App\Http\Controllers\OfferComparisonController::class, 'saveIzlaznaDraft'])
         ->name('offer-comparison.izlazna-draft.save');
     Route::get('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/{kind}', [\App\Http\Controllers\OfferComparisonController::class, 'downloadIzlaznaDraft'])

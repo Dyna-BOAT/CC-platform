@@ -124,48 +124,113 @@
             $predmerAvail = $availableSheets['predmer'] ?? [];
             $bidAvail = $availableSheets['bids'] ?? [];
             $predmerSelected = $comparison->predmerSheets() ?? $predmerAvail;
+            $sheetStatusMap = $sheetStatusMap ?? [];
+            $sheetReadyUrl = route('offer-comparison.sheet-ready', $comparison);
         @endphp
         @if(!empty($predmerAvail) || collect($bidAvail)->flatten()->isNotEmpty())
         <div class="card mb-3 border-secondary">
-            <div class="card-header py-2 small fw-semibold">Sheet filter (Excel po Excel)</div>
-            <div class="card-body py-2">
-                <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" class="small">
+            <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Sheet filter + spremnost (svako označi svoj sheet)</span>
+                @php
+                    $allSheetKeys = collect($predmerAvail)->map(fn ($s) => \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $s));
+                    foreach ($comparison->bids as $b) {
+                        foreach ($bidAvail[(string) $b->id] ?? [] as $s) {
+                            $allSheetKeys->push(\App\Models\OfferComparisonSheetStatus::lookupKey(\App\Models\OfferComparisonSheetStatus::bidKey($b->id), $s));
+                        }
+                    }
+                    $readyCount = $allSheetKeys->filter(fn ($k) => !empty($sheetStatusMap[$k]?->is_ready))->count();
+                    $totalSheets = $allSheetKeys->count();
+                @endphp
+                <span class="badge text-bg-{{ $readyCount === $totalSheets && $totalSheets > 0 ? 'success' : 'secondary' }}">
+                    Spremano {{ $readyCount }}/{{ $totalSheets }}
+                </span>
+            </div>
+            <div class="card-body py-2 small">
+                <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" id="oc-sheet-filter-form">
                     @csrf
-                    @if(!empty($predmerAvail))
-                        <div class="mb-2">
-                            <div class="fw-semibold mb-1">Predmer — sheet-ovi</div>
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach($predmerAvail as $sheet)
-                                    <label class="form-check form-check-inline">
-                                        <input class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
+                </form>
+
+                @if(!empty($predmerAvail))
+                    <div class="mb-3">
+                        <div class="fw-semibold mb-2">Predmer — sheet-ovi</div>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach($predmerAvail as $sheet)
+                                @php
+                                    $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
+                                    $st = $sheetStatusMap[$stKey] ?? null;
+                                    $isReady = (bool) ($st?->is_ready);
+                                @endphp
+                                <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
+                                    <label class="form-check mb-0">
+                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
                                                @checked(in_array($sheet, $predmerSelected, true))>
                                         <span class="form-check-label">{{ $sheet }}</span>
                                     </label>
-                                @endforeach
-                            </div>
+                                    <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
+                                        @csrf
+                                        <input type="hidden" name="source" value="predmer">
+                                        <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                        <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
+                                        <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
+                                            {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
+                                        </button>
+                                    </form>
+                                    @if($isReady)
+                                        <span class="text-muted" style="font-size:0.75rem;">
+                                            {{ $st?->readyByUser?->name ?? '—' }}
+                                            @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
+                                        </span>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
-                    @endif
-                    @foreach($comparison->bids as $bid)
-                        @php $sheets = $bidAvail[(string) $bid->id] ?? []; @endphp
-                        @continue(empty($sheets))
-                        <div class="mb-2">
-                            <div class="fw-semibold mb-1">{{ $bid->displayLabel() }} — sheet-ovi</div>
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach($sheets as $sheet)
-                                    <label class="form-check form-check-inline">
-                                        <input class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}"
+                    </div>
+                @endif
+
+                @foreach($comparison->bids as $bid)
+                    @php $sheets = $bidAvail[(string) $bid->id] ?? []; @endphp
+                    @continue(empty($sheets))
+                    <div class="mb-3">
+                        <div class="fw-semibold mb-2">{{ $bid->displayLabel() }} — sheet-ovi</div>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach($sheets as $sheet)
+                                @php
+                                    $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey(\App\Models\OfferComparisonSheetStatus::bidKey($bid->id), $sheet);
+                                    $st = $sheetStatusMap[$stKey] ?? null;
+                                    $isReady = (bool) ($st?->is_ready);
+                                @endphp
+                                <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
+                                    <label class="form-check mb-0">
+                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}"
                                                @checked(is_array($bid->selected_sheets) ? in_array($sheet, $bid->selected_sheets, true) : true)>
                                         <span class="form-check-label">{{ $sheet }}</span>
                                     </label>
-                                @endforeach
-                            </div>
+                                    <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
+                                        @csrf
+                                        <input type="hidden" name="source" value="bid">
+                                        <input type="hidden" name="bid_id" value="{{ $bid->id }}">
+                                        <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                        <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
+                                        <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
+                                            {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
+                                        </button>
+                                    </form>
+                                    @if($isReady)
+                                        <span class="text-muted" style="font-size:0.75rem;">
+                                            {{ $st?->readyByUser?->name ?? '—' }}
+                                            @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
+                                        </span>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
-                    @endforeach
-                    <button type="submit" class="btn btn-sm btn-outline-dark"
-                            onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
-                        Primeni sheet-ove i ponovo uporedi
-                    </button>
-                </form>
+                    </div>
+                @endforeach
+
+                <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark"
+                        onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
+                    Primeni sheet-ove i ponovo uporedi
+                </button>
             </div>
         </div>
         @endif

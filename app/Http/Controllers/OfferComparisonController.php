@@ -14,6 +14,7 @@ use App\Models\Tender;
 use App\Http\Adapter\TenderStorage;
 use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\OfferComparisonLine;
+use App\Models\OfferComparisonSheetStatus;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Services\OfferComparison\OfferComparisonComposer;
@@ -428,20 +429,88 @@ class OfferComparisonController extends Controller
             'bids.partner:id,naziv',
             'lines.values',
             'izlaznaDrafts',
+            'sheetStatuses.readyByUser:id,name',
         ]);
 
         $diff = $diffPresenter->present($comparison);
         $composed = $composer->compose($comparison);
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
+        $sheetStatusMap = [];
+        foreach ($comparison->sheetStatuses as $st) {
+            $sheetStatusMap[OfferComparisonSheetStatus::lookupKey($st->source_key, $st->sheet_name)] = $st;
+        }
 
         return view('offer-comparison.show', compact(
             'comparison',
             'diff',
             'composed',
             'izlaznaDrafts',
-            'availableSheets'
+            'availableSheets',
+            'sheetStatusMap'
         ));
+    }
+
+    public function toggleSheetReady(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->ensureSheetStatusTable();
+
+        $data = $request->validate([
+            'source' => 'required|string|in:predmer,bid',
+            'bid_id' => 'nullable|integer',
+            'sheet_name' => 'required|string|max:191',
+            'is_ready' => 'required|boolean',
+        ]);
+
+        $sheetName = trim($data['sheet_name']);
+        abort_if($sheetName === '', 422);
+
+        $bidId = null;
+        if ($data['source'] === 'bid') {
+            $bidId = (int) ($data['bid_id'] ?? 0);
+            abort_unless(
+                $comparison->bids()->whereKey($bidId)->exists(),
+                404,
+                'Ponuda nije deo ove analize.'
+            );
+            $sourceKey = OfferComparisonSheetStatus::bidKey($bidId);
+        } else {
+            $sourceKey = OfferComparisonSheetStatus::predmerKey();
+        }
+
+        $ready = (bool) $data['is_ready'];
+        $status = OfferComparisonSheetStatus::query()->updateOrCreate(
+            [
+                'offer_comparison_id' => $comparison->id,
+                'source_key' => $sourceKey,
+                'sheet_name' => $sheetName,
+            ],
+            [
+                'offer_comparison_bid_id' => $bidId,
+                'is_ready' => $ready,
+                'ready_by' => $ready ? Auth::id() : null,
+                'ready_at' => $ready ? now() : null,
+            ]
+        );
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'ok' => true,
+                'is_ready' => $status->is_ready,
+                'ready_by' => $status->ready_by,
+                'ready_by_name' => $status->readyByUser?->name
+                    ?? ($ready ? (Auth::user()?->name) : null),
+                'ready_at' => optional($status->ready_at)?->format('d.m.Y H:i'),
+            ]);
+        }
+
+        return back()->with(
+            'success',
+            $ready
+                ? 'Sheet „'.$sheetName.'” označen kao spreman.'
+                : 'Uklonjena oznaka spremnosti za sheet „'.$sheetName.'”.'
+        );
     }
 
     public function updateSheets(Request $request, OfferComparison $comparison, OfferComparisonRunner $runner)
@@ -866,6 +935,13 @@ class OfferComparisonController extends Controller
     {
         if (! Schema::hasTable('offer_comparison_izlazna_drafts')) {
             abort(503, 'Tabela offer_comparison_izlazna_drafts nije kreirana — pokreni migracije.');
+        }
+    }
+
+    private function ensureSheetStatusTable(): void
+    {
+        if (! Schema::hasTable('offer_comparison_sheet_statuses')) {
+            abort(503, 'Tabela offer_comparison_sheet_statuses nije kreirana — pokreni migracije.');
         }
     }
 
