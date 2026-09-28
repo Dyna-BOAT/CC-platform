@@ -54,6 +54,53 @@
         min-height: 2.4rem;
         resize: vertical;
     }
+    .oc-table-scroll-wrap {
+        position: relative;
+    }
+    .oc-table-scroll-wrap .table-responsive {
+        scroll-behavior: smooth;
+    }
+    .oc-scroll-btn {
+        position: sticky;
+        top: 42vh;
+        z-index: 6;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        border: 1px solid #ced4da;
+        background: rgba(255, 255, 255, 0.96);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+        color: #212529;
+        font-size: 1.35rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        cursor: pointer;
+        margin-bottom: -2.5rem;
+    }
+    .oc-scroll-btn:hover:not(:disabled) {
+        background: #0d6efd;
+        border-color: #0d6efd;
+        color: #fff;
+    }
+    .oc-scroll-btn:disabled {
+        opacity: 0.3;
+        cursor: default;
+        box-shadow: none;
+    }
+    .oc-scroll-btn.oc-scroll-left {
+        float: left;
+        margin-left: 0.45rem;
+        margin-right: -2.95rem;
+    }
+    .oc-scroll-btn.oc-scroll-right {
+        float: right;
+        margin-right: 0.45rem;
+        margin-left: -2.95rem;
+    }
+    .oc-scroll-btn.d-none-force { display: none !important; }
 </style>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
@@ -373,7 +420,10 @@
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
         </div>
-        <div class="table-responsive border rounded">
+        <div class="oc-table-scroll-wrap">
+            <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">‹</button>
+            <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">›</button>
+            <div class="table-responsive border rounded" id="oc-cmp-scroll">
             <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
                 @csrf
             </form>
@@ -599,12 +649,14 @@
                     </tr>
                 </tfoot>
             </table>
+            </div>
         </div>
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
             Klik na jc/uk. ponude bira tu cenu; ponovni klik na istu deselektuje (ostaje predmer).
             Klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Klik na predmer jc/uk. vraća cenu investitora.
+            Strelice levo/desno skroluju široku tabelu.
             Poslednji red tabele: ručni unos nove pozicije (potencijalno naknadni radovi).
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
@@ -972,6 +1024,35 @@
             if (opis) opis.focus();
             setTimeout(() => row.classList.remove('table-warning'), 1800);
         });
+    }
+
+    // Horizontalni skrol predmera — fiksne strelice
+    const scrollEl = document.getElementById('oc-cmp-scroll');
+    const btnLeft = document.getElementById('oc-scroll-left');
+    const btnRight = document.getElementById('oc-scroll-right');
+    if (scrollEl && btnLeft && btnRight) {
+        const step = () => Math.max(280, Math.floor(scrollEl.clientWidth * 0.7));
+
+        function updateScrollBtns() {
+            const max = scrollEl.scrollWidth - scrollEl.clientWidth;
+            const needs = max > 4;
+            btnLeft.classList.toggle('d-none-force', !needs);
+            btnRight.classList.toggle('d-none-force', !needs);
+            if (!needs) return;
+            btnLeft.disabled = scrollEl.scrollLeft <= 2;
+            btnRight.disabled = scrollEl.scrollLeft >= max - 2;
+        }
+
+        btnLeft.addEventListener('click', () => {
+            scrollEl.scrollBy({ left: -step(), behavior: 'smooth' });
+        });
+        btnRight.addEventListener('click', () => {
+            scrollEl.scrollBy({ left: step(), behavior: 'smooth' });
+        });
+        scrollEl.addEventListener('scroll', updateScrollBtns, { passive: true });
+        window.addEventListener('resize', updateScrollBtns);
+        updateScrollBtns();
+        setTimeout(updateScrollBtns, 300);
     }
 })();
 </script>
