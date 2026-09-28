@@ -63,7 +63,13 @@ class NativeOcrDocumentAiProvider implements DocumentAiProvider
                     }
                 } catch (PaddleOcrException $e) {
                     if ($native === '') {
-                        throw new DocumentAiException('PaddleOCR: '.$e->getMessage(), 'ocr', $e);
+                        throw new DocumentAiException(
+                            'PDF je sken (nema teksta), a PaddleOCR nije dostupan. '
+                            .'Pokreni Docling na serveru: docker compose --profile docling up -d docling. '
+                            .'('.mb_substr($e->getMessage(), 0, 120).')',
+                            'ocr',
+                            $e
+                        );
                     }
                 }
             }

@@ -18,8 +18,12 @@ class BoqOpisNormalizer
             return null;
         }
 
-        // Ukloni suffix izvora ako je greškom ušao u tekst
-        $s = preg_replace('/\s*\b(?:odobrena_ponuda|pdf_boq|rucno|sken)\b\s*$/iu', '', $s) ?? $s;
+        // Ukloni suffix izvora / badge teksta ako je greškom ušao u opis
+        $s = preg_replace(
+            '/\s*\b(?:odobrena_ponuda|odobrene\s+pozicije|pdf_boq|pdf\s+tabela|rucno|ručno|sken)\b\s*$/iu',
+            '',
+            $s
+        ) ?? $s;
         $s = trim($s);
         if ($s === '') {
             return null;

@@ -56,8 +56,11 @@ class DocumentAiRouter
         }
 
         throw new DocumentAiException(
-            'Nijedan Document AI provider nije uspeo'
-            .($errors !== [] ? ' — '.implode(' | ', array_slice($errors, 0, 3)) : '.'),
+            'Document AI nije dostupan na serveru (Docling / PaddleOCR). '
+            .'Pokreni Docling: docker compose --profile docling up -d docling '
+            .'i u .env stavi DOCLING_BASE_URL=http://docling:5001 (ako je Laravel u Dockeru) '
+            .'ili http://127.0.0.1:5001 (ako PHP radi na hostu).'
+            .($errors !== [] ? ' Detalj: '.mb_substr(implode(' | ', array_slice($errors, 0, 2)), 0, 280) : ''),
             'all_failed'
         );
     }

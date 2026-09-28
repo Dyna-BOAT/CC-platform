@@ -2754,7 +2754,8 @@
                     sken: 'sken',
                     rucno: 'ručno',
                 }[String(r && r.izvor ? r.izvor : 'rucno')] || String(r && r.izvor ? r.izvor : 'ručno'));
-                return ' <span class="badge bg-light text-dark border">' + esc(label) + '</span>';
+                return '<div class="mt-1"><span class="badge bg-light text-muted border fw-normal" style="font-size:0.7rem;">'
+                    + esc(label) + '</span></div>';
             }
 
             function renderGk(ugovorId) {
