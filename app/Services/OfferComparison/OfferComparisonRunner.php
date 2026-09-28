@@ -86,6 +86,7 @@ class OfferComparisonRunner
             }
 
             // Dodatni predmer fajlovi (multi-upload) — iz localPaths ili meta Drive id-ova
+            $extraDownloadedNames = [];
             if ($predmerExtraPaths === []) {
                 $extraIds = $comparison->meta['predmer_extra_file_ids'] ?? [];
                 if (is_array($extraIds)) {
@@ -96,13 +97,32 @@ class OfferComparisonRunner
                         }
                         $dl = $this->downloadOfferFile($project, $fid);
                         $predmerExtraPaths[] = $dl['path'];
+                        $extraDownloadedNames[] = (string) ($dl['name'] ?? '');
                         $tempFiles[] = $dl['path'];
                     }
                 }
             }
 
             $predmerSheets = $comparison->predmerSheets();
-            $predmerAvailable = $this->listExcelSheetsSafe($predmerPath);
+            $firstFileSheets = $this->listExcelSheetsSafe($predmerPath);
+            $predmerAvailable = $firstFileSheets;
+            $predmerDocs = is_array($comparison->meta['predmer_drive_docs'] ?? null)
+                ? array_values($comparison->meta['predmer_drive_docs'])
+                : [];
+            $predmerFileNames = is_array($comparison->meta['predmer_file_names'] ?? null)
+                ? array_values(array_map('strval', $comparison->meta['predmer_file_names']))
+                : [];
+            $file1Label = (string) ($predmerDocs[0]['name'] ?? $predmerFileNames[0] ?? $comparison->predmer_name ?? 'Fajl 1');
+            // Ako je predmer_name agregat tipa "a.xlsx (+2)", uzmi čisti naziv prvog fajla
+            if ($predmerFileNames === [] && $predmerDocs === [] && is_string($comparison->predmer_name)) {
+                $file1Label = preg_replace('/\s*\(\+\d+\)\s*$/', '', $comparison->predmer_name) ?: $file1Label;
+            }
+            $predmerByFile = [[
+                'index' => 1,
+                'file_name' => $file1Label,
+                'sheets' => $firstFileSheets,
+            ]];
+
             $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets);
             $seenKeys = [];
             foreach ($predmerItems as $item) {
@@ -110,12 +130,26 @@ class OfferComparisonRunner
             }
             foreach ($predmerExtraPaths as $ei => $extraPath) {
                 $extraSheets = $this->listExcelSheetsSafe($extraPath);
+                $fileIndex = $ei + 2;
+                $extraFileLabel = (string) (
+                    $predmerDocs[$ei + 1]['name']
+                    ?? $predmerFileNames[$ei + 1]
+                    ?? ($extraDownloadedNames[$ei] ?? null)
+                    ?? ('Fajl '.$fileIndex)
+                );
+                $labeledSheets = [];
                 foreach ($extraSheets as $sheet) {
-                    $label = 'F'.($ei + 2).': '.$sheet;
+                    $label = 'F'.$fileIndex.': '.$sheet;
+                    $labeledSheets[] = $label;
                     if (! in_array($label, $predmerAvailable, true) && ! in_array($sheet, $predmerAvailable, true)) {
                         $predmerAvailable[] = $label;
                     }
                 }
+                $predmerByFile[] = [
+                    'index' => $fileIndex,
+                    'file_name' => $extraFileLabel,
+                    'sheets' => $labeledSheets,
+                ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
                 foreach ($this->parseOfferItems($extraPath, null) as $item) {
                     $key = $item['match_key'];
@@ -137,6 +171,7 @@ class OfferComparisonRunner
 
             $bidItems = [];
             $bidAvailableSheets = [];
+            $bidSheetsByFile = [];
             $manualSnapshots = [];
             foreach ($bids as $bid) {
                 if (! $bid->isManualEntry()) {
@@ -219,7 +254,12 @@ class OfferComparisonRunner
                     $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
                         ? array_values(array_map('strval', $bid->selected_sheets))
                         : null;
-                    $bidAvailableSheets[(string) $bid->id] = $this->listExcelSheetsSafe($path);
+                    $sheetsForBid = $this->listExcelSheetsSafe($path);
+                    $bidAvailableSheets[(string) $bid->id] = $sheetsForBid;
+                    $bidSheetsByFile[(string) $bid->id] = [
+                        'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
+                        'sheets' => $sheetsForBid,
+                    ];
                     $bidItems[$bid->id] = $this->parseOfferItems($path, $bidSheets);
                 } catch (\Throwable $e) {
                     throw new \RuntimeException(
@@ -234,6 +274,10 @@ class OfferComparisonRunner
             $meta['available_sheets'] = [
                 'predmer' => $predmerAvailable,
                 'bids' => $bidAvailableSheets,
+            ];
+            $meta['available_sheets_by_file'] = [
+                'predmer' => $predmerByFile,
+                'bids' => $bidSheetsByFile,
             ];
             $comparison->update(['meta' => $meta]);
 

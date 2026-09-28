@@ -67,13 +67,29 @@ class OfferComparison extends Model
     }
 
     /**
-     * @return list<string>|null
+     * @return list<string>|null  null = nije eksplicitno birano (default: svi osim rekapa)
      */
     public function predmerSheets(): ?array
     {
-        $sheets = $this->meta['predmer_sheets'] ?? null;
+        if (! $this->predmerSheetsExplicit()) {
+            $sheets = $this->meta['predmer_sheets'] ?? null;
+            if (! is_array($sheets) || $sheets === []) {
+                return null;
+            }
 
-        return is_array($sheets) && $sheets !== [] ? array_values(array_map('strval', $sheets)) : null;
+            return array_values(array_map('strval', $sheets));
+        }
+
+        $sheets = $this->meta['predmer_sheets'] ?? [];
+
+        return is_array($sheets)
+            ? array_values(array_filter(array_map('strval', $sheets), static fn ($s) => $s !== ''))
+            : [];
+    }
+
+    public function predmerSheetsExplicit(): bool
+    {
+        return (bool) (($this->meta ?? [])['predmer_sheets_explicit'] ?? false);
     }
 
     /**

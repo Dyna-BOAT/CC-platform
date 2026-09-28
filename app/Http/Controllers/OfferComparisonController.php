@@ -431,6 +431,9 @@ class OfferComparisonController extends Controller
                 'predmer_sheets' => $this->normalizeSheetList($data['predmer_sheets'] ?? null),
                 'predmer_extra_file_ids' => $predmerExtraFileIds !== [] ? $predmerExtraFileIds : null,
                 'predmer_drive_docs' => $predmerDriveDocs !== [] ? $predmerDriveDocs : null,
+                'predmer_file_names' => $hasPredmerUpload
+                    ? array_values(array_map(static fn ($u) => $u->getClientOriginalName(), $predmerUploads))
+                    : null,
                 'predmer_upload_count' => $hasPredmerUpload ? count($predmerUploads) : null,
             ]),
         ]);

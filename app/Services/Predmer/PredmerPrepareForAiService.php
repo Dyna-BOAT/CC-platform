@@ -6,6 +6,7 @@ use App\Http\Adapter\TenderStorage;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Project;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
+use App\Support\PredmerSheetClassifier;
 use Illuminate\Support\Collection;
 
 class PredmerPrepareForAiService
@@ -322,7 +323,7 @@ class PredmerPrepareForAiService
             'grupa_radova_id' => $grupa?->id,
             'grupa_radova_naziv' => $grupa?->naziv,
             'grupa_radova_sifra' => $grupa?->sifra,
-            'default_selected' => $this->isLikelyGrupaSheet($sheet),
+            'default_selected' => PredmerSheetClassifier::isLikelyPositionSheet($sheet),
             'source_kind' => strtolower((string) ($file['extension'] ?? '')) === 'pdf' ? 'pdf' : 'excel',
         ];
     }
@@ -436,21 +437,5 @@ class PredmerPrepareForAiService
         }
 
         return null;
-    }
-
-    private function isLikelyGrupaSheet(string $sheetName): bool
-    {
-        $n = mb_strtolower(trim($sheetName));
-        if ($n === '' || preg_match('/^sheet\d+$/', $n)) {
-            return false;
-        }
-
-        foreach (['rekapitulacija', 'pregled', 'naslovna', 'sadržaj', 'sadrzaj', 'cover', 'index', 'spisak'] as $skip) {
-            if (str_contains($n, $skip)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

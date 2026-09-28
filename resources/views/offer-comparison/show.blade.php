@@ -24,6 +24,17 @@
     .oc-cell-opis { background: #ffebee; }
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
+    #cmp-table thead th {
+        position: sticky;
+        z-index: 4;
+        background-color: #f8f9fa;
+        background-clip: padding-box;
+        box-shadow: inset 0 -1px 0 #dee2e6;
+    }
+    #cmp-table thead tr:first-child th { top: 0; }
+    #cmp-table thead tr:nth-child(2) th { top: var(--oc-th1-h, 2.75rem); }
+    #cmp-table thead th.oc-sticky { z-index: 5; }
+    #cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.96); }
@@ -58,11 +69,13 @@
         position: relative;
     }
     .oc-table-scroll-wrap .table-responsive {
+        max-height: min(70vh, calc(100vh - 12rem));
+        overflow: auto;
         scroll-behavior: smooth;
     }
     .oc-scroll-btn {
-        position: sticky;
-        top: 0.5rem;
+        position: absolute;
+        top: calc(var(--oc-thead-h, 5.25rem) + 0.4rem);
         z-index: 6;
         width: 2.25rem;
         height: 2.25rem;
@@ -77,7 +90,6 @@
         justify-content: center;
         padding: 0;
         cursor: pointer;
-        margin-bottom: -2.25rem;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
     .oc-scroll-btn:hover:not(:disabled) {
@@ -90,14 +102,10 @@
         box-shadow: none;
     }
     .oc-scroll-btn.oc-scroll-left {
-        float: left;
-        margin-left: 0.45rem;
-        margin-right: -2.7rem;
+        left: 0.45rem;
     }
     .oc-scroll-btn.oc-scroll-right {
-        float: right;
-        margin-right: 0.45rem;
-        margin-left: -2.7rem;
+        right: 0.45rem;
     }
     .oc-scroll-btn.d-none-force { display: none !important; }
     .oc-tip {
@@ -136,14 +144,43 @@
                 @if($comparison->project) · Projekat: {{ $comparison->project->name }}@endif
                 · {{ optional($comparison->created_at)->format('d.m.Y H:i') }}
             </p>
-            @if($comparison->predmer_name || $comparison->predmer_url)
+            @php
+                $predmerDocsHeader = is_array($comparison->meta['predmer_drive_docs'] ?? null)
+                    ? $comparison->meta['predmer_drive_docs']
+                    : [];
+                $predmerNamesHeader = is_array($comparison->meta['predmer_file_names'] ?? null)
+                    ? $comparison->meta['predmer_file_names']
+                    : [];
+                $predmerFilesHeader = [];
+                if ($predmerDocsHeader !== []) {
+                    foreach ($predmerDocsHeader as $doc) {
+                        $predmerFilesHeader[] = [
+                            'name' => (string) ($doc['name'] ?? 'Fajl'),
+                            'url' => $doc['url'] ?? null,
+                        ];
+                    }
+                } elseif ($predmerNamesHeader !== []) {
+                    foreach ($predmerNamesHeader as $n) {
+                        $predmerFilesHeader[] = ['name' => (string) $n, 'url' => null];
+                    }
+                } elseif ($comparison->predmer_name || $comparison->predmer_url) {
+                    $predmerFilesHeader[] = [
+                        'name' => (string) ($comparison->predmer_name ?: 'Drive'),
+                        'url' => $comparison->predmer_url,
+                    ];
+                }
+            @endphp
+            @if($predmerFilesHeader !== [])
                 <div class="small mt-1">
                     Predmer investitora:
-                    @if($comparison->predmer_url)
-                        <a href="{{ $comparison->predmer_url }}" target="_blank" rel="noopener">{{ $comparison->predmer_name ?: 'Drive' }}</a>
-                    @else
-                        {{ $comparison->predmer_name }}
-                    @endif
+                    @foreach($predmerFilesHeader as $pf)
+                        @if(! $loop->first), @endif
+                        @if(! empty($pf['url']))
+                            <a href="{{ $pf['url'] }}" target="_blank" rel="noopener">{{ $pf['name'] }}</a>
+                        @else
+                            {{ $pf['name'] }}
+                        @endif
+                    @endforeach
                     · klikni na cenu da je izabereš za izlaznu / osnovni predmer
                 </div>
             @endif
@@ -249,6 +286,16 @@
         @php
             $predmerAvail = $availableSheets['predmer'] ?? [];
             $bidAvail = $availableSheets['bids'] ?? [];
+            $sheetsByFile = $comparison->meta['available_sheets_by_file'] ?? [];
+            $predmerByFile = $sheetsByFile['predmer'] ?? null;
+            if (! is_array($predmerByFile) || $predmerByFile === []) {
+                $predmerByFile = [[
+                    'index' => 1,
+                    'file_name' => $comparison->predmer_name ?: 'Predmer',
+                    'sheets' => $predmerAvail,
+                ]];
+            }
+            $bidSheetsByFile = is_array($sheetsByFile['bids'] ?? null) ? $sheetsByFile['bids'] : [];
             $predmerSelected = $comparison->predmerSheets() ?? $predmerAvail;
             $sheetStatusMap = $sheetStatusMap ?? [];
             $sheetReadyUrl = route('offer-comparison.sheet-ready', $comparison);
@@ -278,46 +325,73 @@
 
                 @if(!empty($predmerAvail))
                     <div class="mb-3">
-                        <div class="fw-semibold mb-2">Predmer — sheet-ovi</div>
-                        <div class="d-flex flex-column gap-2">
-                            @foreach($predmerAvail as $sheet)
-                                @php
-                                    $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
-                                    $st = $sheetStatusMap[$stKey] ?? null;
-                                    $isReady = (bool) ($st?->is_ready);
-                                @endphp
-                                <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
-                                    <label class="form-check mb-0">
-                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
-                                               @checked(in_array($sheet, $predmerSelected, true))>
-                                        <span class="form-check-label">{{ $sheet }}</span>
-                                    </label>
-                                    <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
-                                        @csrf
-                                        <input type="hidden" name="source" value="predmer">
-                                        <input type="hidden" name="sheet_name" value="{{ $sheet }}">
-                                        <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
-                                        <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
-                                            {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
-                                        </button>
-                                    </form>
-                                    @if($isReady)
-                                        <span class="text-muted" style="font-size:0.75rem;">
-                                            {{ $st?->readyByUser?->name ?? '—' }}
-                                            @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
-                                        </span>
-                                    @endif
+                        <div class="fw-semibold mb-2">Predmer — sheet-ovi po Excel fajlu</div>
+                        @foreach($predmerByFile as $fileGroup)
+                            @php
+                                $fileSheets = is_array($fileGroup['sheets'] ?? null) ? $fileGroup['sheets'] : [];
+                                $fileLabel = (string) ($fileGroup['file_name'] ?? ('Fajl '.($fileGroup['index'] ?? '?')));
+                                $fileIndex = (int) ($fileGroup['index'] ?? 1);
+                            @endphp
+                            @continue($fileSheets === [])
+                            <div class="mb-2 {{ ! $loop->last ? 'pb-2 border-bottom' : '' }}">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="badge text-bg-dark">F{{ $fileIndex }}</span>
+                                    <span class="fw-semibold text-break" title="{{ $fileLabel }}">{{ $fileLabel }}</span>
                                 </div>
-                            @endforeach
-                        </div>
+                                <div class="d-flex flex-column gap-2">
+                                    @foreach($fileSheets as $sheet)
+                                        @php
+                                            $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
+                                            $st = $sheetStatusMap[$stKey] ?? null;
+                                            $isReady = (bool) ($st?->is_ready);
+                                            $sheetShort = preg_match('/^F\d+:\s*(.+)$/u', (string) $sheet, $m) ? $m[1] : $sheet;
+                                        @endphp
+                                        <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
+                                            <label class="form-check mb-0">
+                                                <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
+                                                       @checked(in_array($sheet, $predmerSelected, true))>
+                                                <span class="form-check-label">
+                                                    {{ $sheetShort }}
+                                                    <span class="text-muted">· {{ $fileLabel }}</span>
+                                                </span>
+                                            </label>
+                                            <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
+                                                @csrf
+                                                <input type="hidden" name="source" value="predmer">
+                                                <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                                <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
+                                                <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
+                                                    {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
+                                                </button>
+                                            </form>
+                                            @if($isReady)
+                                                <span class="text-muted" style="font-size:0.75rem;">
+                                                    {{ $st?->readyByUser?->name ?? '—' }}
+                                                    @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
 
                 @foreach($comparison->bids as $bid)
-                    @php $sheets = $bidAvail[(string) $bid->id] ?? []; @endphp
+                    @php
+                        $sheets = $bidAvail[(string) $bid->id] ?? [];
+                        $bidFileMeta = $bidSheetsByFile[(string) $bid->id] ?? null;
+                        $bidFileName = (string) ($bidFileMeta['file_name'] ?? $bid->file_name ?? '');
+                    @endphp
                     @continue(empty($sheets))
                     <div class="mb-3">
-                        <div class="fw-semibold mb-2">{{ $bid->displayLabel() }} — sheet-ovi</div>
+                        <div class="fw-semibold mb-1">{{ $bid->displayLabel() }} — sheet-ovi</div>
+                        @if($bidFileName !== '')
+                            <div class="text-muted mb-2" style="font-size:0.78rem;">
+                                Excel: <span class="text-dark fw-semibold text-break">{{ $bidFileName }}</span>
+                            </div>
+                        @endif
                         <div class="d-flex flex-column gap-2">
                             @foreach($sheets as $sheet)
                                 @php
@@ -329,7 +403,12 @@
                                     <label class="form-check mb-0">
                                         <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}"
                                                @checked(is_array($bid->selected_sheets) ? in_array($sheet, $bid->selected_sheets, true) : true)>
-                                        <span class="form-check-label">{{ $sheet }}</span>
+                                        <span class="form-check-label">
+                                            {{ $sheet }}
+                                            @if($bidFileName !== '')
+                                                <span class="text-muted">· {{ $bidFileName }}</span>
+                                            @endif
+                                        </span>
                                     </label>
                                     <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
                                         @csrf
@@ -1058,14 +1137,27 @@
         });
     }
 
-    // Horizontalni skrol predmera — fiksne strelice
+    // Horizontalni skrol predmera — strelice ispod sticky thead-a
     const scrollEl = document.getElementById('oc-cmp-scroll');
+    const scrollWrap = scrollEl ? scrollEl.closest('.oc-table-scroll-wrap') : null;
     const btnLeft = document.getElementById('oc-scroll-left');
     const btnRight = document.getElementById('oc-scroll-right');
     if (scrollEl && btnLeft && btnRight) {
         const step = () => Math.max(280, Math.floor(scrollEl.clientWidth * 0.7));
 
+        function syncTheadMetrics() {
+            const thead = document.querySelector('#cmp-table thead');
+            const row1 = thead && thead.rows[0] ? thead.rows[0] : null;
+            const h1 = row1 ? Math.ceil(row1.getBoundingClientRect().height) : 44;
+            const hAll = thead ? Math.ceil(thead.getBoundingClientRect().height) : h1 * 2;
+            scrollEl.style.setProperty('--oc-th1-h', h1 + 'px');
+            if (scrollWrap) {
+                scrollWrap.style.setProperty('--oc-thead-h', hAll + 'px');
+            }
+        }
+
         function updateScrollBtns() {
+            syncTheadMetrics();
             const max = scrollEl.scrollWidth - scrollEl.clientWidth;
             const needs = max > 4;
             btnLeft.classList.toggle('d-none-force', !needs);
