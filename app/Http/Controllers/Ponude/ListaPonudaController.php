@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Ponude;
 
 use App\Http\Adapter\TenderStorage;
 use App\Http\Controllers\Controller;
+use App\Models\CommunicationPlan;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\ListaPonudaMaterijal;
@@ -17,17 +18,25 @@ use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\User;
+use App\Notifications\InvestitorOdgovorioNaUpitNotification;
+use App\Notifications\OdgovorNaUpitZaObraduNotification;
+use App\Notifications\PonudaIzNabavkeNotification;
+use App\Notifications\SaglasnostInvestitoraNotification;
 use App\Services\MailService;
 use App\Services\Ponude\GmailUpitReplyService;
 use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
 use App\Services\Ponude\UlaznePonudeListaSyncService;
+use App\Support\NotificationSubscriptions;
 use App\Support\TenderListVisibility;
+use App\Support\UpitObradaAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UpitTenderDocumentationAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 
 class ListaPonudaController extends Controller
 {
@@ -41,6 +50,10 @@ class ListaPonudaController extends Controller
 
     public function show(Request $request, $tenderId)
     {
+        if ($redirect = $this->redirectToOdgovorPage($request, (int) $tenderId)) {
+            return $redirect;
+        }
+
         $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
@@ -166,6 +179,54 @@ class ListaPonudaController extends Controller
      *
      * @return array{0: User, 1: bool}|null
      */
+    private function redirectToOdgovorPage(Request $request, int $tenderId): ?\Illuminate\Http\RedirectResponse
+    {
+        if (! $request->filled('odgovor')) {
+            return null;
+        }
+
+        $target = ListaPonuda::query()
+            ->where('tender_id', $tenderId)
+            ->whereKey((int) $request->input('odgovor'))
+            ->first(['id', 'created_at']);
+        if (! $target) {
+            return null;
+        }
+
+        $before = ListaPonuda::query()
+            ->where('tender_id', $tenderId)
+            ->where(function ($query) use ($target) {
+                $query->where('created_at', '>', $target->created_at)
+                    ->orWhere(function ($sameTime) use ($target) {
+                        $sameTime->where('created_at', $target->created_at)
+                            ->where('id', '>', $target->id);
+                    });
+            })
+            ->count();
+        $page = intdiv($before, 10) + 1;
+        $current = max(1, (int) $request->input('page', 1));
+        if ($current === $page) {
+            return null;
+        }
+
+        return redirect()->route('lista-upita-ponuda', array_merge(
+            $request->except('page'),
+            [
+                'tender' => $tenderId,
+                'page' => $page,
+                'odgovor' => $target->id,
+            ]
+        ));
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    private function tehnickaPripremaReferenti(ListaPonuda $ponuda)
+    {
+        return UpitObradaAccess::users($ponuda, 'tp');
+    }
+
     private function gmailReplyAccess(ListaPonuda $ponuda): ?array
     {
         $viewer = Auth::user();
@@ -640,6 +701,44 @@ class ListaPonudaController extends Controller
         $ponuda->save();
 
         return back()->with('success', 'Odgovor je sačuvan.');
+    }
+
+    public function proslediOdgovorNaObradu(ListaPonuda $ponuda)
+    {
+        abort_unless(filled($ponuda->tender_id), 422, 'Upit nije vezan za tender, pa odgovor nema listu.');
+
+        $recipients = NotificationSubscriptions::filterUsers(
+            $this->tehnickaPripremaReferenti($ponuda)
+                ->reject(fn (User $user) => (int) $user->id === (int) Auth::id())
+                ->values(),
+            OdgovorNaUpitZaObraduNotification::class
+        );
+
+        if ($recipients->isEmpty()) {
+            return back()->with('error', 'Na projektu nema referenta tehničke pripreme kome se obaveštenje može poslati.');
+        }
+
+        $ponuda->loadMissing(['project', 'tender.project', 'poslovniPartner']);
+        $partner = $ponuda->poslovniPartner?->naziv
+            ?? $ponuda->naziv_ponudjaca
+            ?? 'Kooperant';
+        $projectName = $ponuda->project?->name
+            ?? $ponuda->tender?->project?->name;
+
+        Notification::send($recipients, new OdgovorNaUpitZaObraduNotification(
+            url: route('lista-upita-ponuda', [
+                'tender' => $ponuda->tender_id,
+                'odgovor' => $ponuda->id,
+            ]),
+            partnerName: (string) $partner,
+            projectName: $projectName,
+            listaPonudaId: (int) $ponuda->id,
+            tenderId: (int) $ponuda->tender_id,
+        ));
+
+        $names = $recipients->pluck('name')->filter()->implode(', ');
+
+        return back()->with('success', 'Obaveštenje je poslato referentu tehničke pripreme'.($names !== '' ? ': '.$names : '').'.');
     }
 
     public function update(Request $request, ListaPonuda $ponuda)

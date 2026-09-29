@@ -254,6 +254,8 @@
                                             Dostupno za uspešno i delimično poslate email upite.</li>
                                         <li><code>Unesi odgovor</code> — ručni tekst kada upit nije slat iz aplikacije,
                                             nego je dodat na listu preko forme. Može se uneti odmah na formi ili kasnije na listi.</li>
+                                        <li><code>Prosledi na obradu</code> — obaveštenje referentu tehničke pripreme
+                                            sa linkom koji otvara taj odgovor na listi upita.</li>
                                     </ul>
 
                                     <figure class="mb-4">

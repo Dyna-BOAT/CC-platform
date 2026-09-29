@@ -916,6 +916,9 @@ Route::post('/ponude/{ponuda}/tip-angazovanja', [ListaPonudaController::class, '
 Route::post('/ponude/{ponuda}/odgovor-tekst', [ListaPonudaController::class, 'updateOdgovorTekst'])
     ->name('ponude.odgovor-tekst')
     ->middleware('auth');
+Route::post('/ponude/{ponuda}/prosledi-odgovor', [ListaPonudaController::class, 'proslediOdgovorNaObradu'])
+    ->name('ponude.prosledi-odgovor')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('auth');

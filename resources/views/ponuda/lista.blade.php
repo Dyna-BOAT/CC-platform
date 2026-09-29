@@ -158,7 +158,7 @@
         <tbody>
             {{ $ponude->links('pagination.custom') }}
             @foreach($ponude as $ponuda)
-            <tr>
+            <tr id="ponuda-red-{{ $ponuda->id }}">
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
                 <td>{{ optional($ponuda->created_at)->format('d.m.Y') ?? '-' }}</td>
@@ -1236,6 +1236,20 @@
                 }
             });
         });
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const id = new URLSearchParams(window.location.search).get('odgovor');
+        if (!id) return;
+        const row = document.getElementById('ponuda-red-' + id);
+        if (!row) return;
+        row.classList.add('table-warning');
+        row.scrollIntoView({ block: 'center' });
+        const button = row.querySelector('.js-gmail-replies, .js-manual-reply');
+        if (button) {
+            setTimeout(function () { button.click(); }, 0);
+        }
     });
 </script>
 <style>

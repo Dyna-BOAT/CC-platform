@@ -11,7 +11,10 @@
             \App\Models\ListaPonuda::EMAIL_STATUS_DELIMICNO,
         ], true)
         && filled($ponuda->email_subject);
+    $isManualReply = ($ponuda->email_status ?? null) === \App\Models\ListaPonuda::EMAIL_STATUS_BEZ_MAILA;
+    $showForward = filled($ponuda->tender_id) && ($canSeeGmailReplies || $isManualReply);
 @endphp
+<div class="d-flex flex-column align-items-start gap-1">
 @if($canSeeGmailReplies)
     <button type="button"
             class="btn btn-outline-primary btn-sm js-gmail-replies"
@@ -27,7 +30,7 @@
             data-bs-target="#gmailRepliesModal">
         Prikaži odgovore
     </button>
-@elseif(($ponuda->email_status ?? null) === \App\Models\ListaPonuda::EMAIL_STATUS_BEZ_MAILA)
+@elseif($isManualReply)
     <button type="button"
             class="btn btn-outline-secondary btn-sm js-manual-reply"
             data-url="{{ route('ponude.odgovor-tekst', $ponuda) }}"
@@ -41,3 +44,11 @@
 @else
     <span class="text-muted">—</span>
 @endif
+@if($showForward)
+    <form method="POST" action="{{ route('ponude.prosledi-odgovor', $ponuda) }}"
+          onsubmit="return confirm('Proslediti odgovor referentu tehničke pripreme?');">
+        @csrf
+        <button type="submit" class="btn btn-outline-dark btn-sm">Prosledi na obradu</button>
+    </form>
+@endif
+</div>
