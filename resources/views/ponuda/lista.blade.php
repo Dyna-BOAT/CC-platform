@@ -187,31 +187,7 @@
                     @include('ponuda.partials.email-delivery-cell', ['ponuda' => $ponuda])
                 </td>
                 <td>
-                    @if(
-                        (int) auth()->id() === (int) ($ponuda->user_id ?? 0)
-                        && in_array($ponuda->email_status, [
-                            \App\Models\ListaPonuda::EMAIL_STATUS_POSLATO,
-                            \App\Models\ListaPonuda::EMAIL_STATUS_DELIMICNO,
-                        ], true)
-                        && filled($ponuda->email_subject)
-                    )
-                        <button type="button"
-                                class="btn btn-outline-primary btn-sm js-gmail-replies"
-                                data-url="{{ route('ponude.gmail-replies', $ponuda) }}"
-                                data-ponuda-id="{{ $ponuda->id }}"
-                                data-attachment-url="{{ route('ponude.gmail-reply-attachment', $ponuda) }}"
-                                data-import-url="{{ route('ponude.gmail-reply-attachments.import', $ponuda) }}"
-                                data-storage-destination="{{ $ponuda->project && (string) $ponuda->project->status !== 'neaktivan'
-                                    ? 'Drive projekta: 1.0 Administracija / 1.10 Ponude / 1.10.2 Ulazne ponude / Podizvođači'
-                                    : 'Drive tendera: Tenderi / '.($tender->name ?? 'Tender').' / Ulazne ponude' }}"
-                                data-partner="{{ e($ponuda->poslovniPartner->naziv ?? $ponuda->poslovni_partner_name ?? 'Partner') }}"
-                                data-bs-toggle="modal"
-                                data-bs-target="#gmailRepliesModal">
-                            Prikaži odgovore
-                        </button>
-                    @else
-                        <span class="text-muted">—</span>
-                    @endif
+                    @include('ponuda.partials.gmail-replies-button', ['ponuda' => $ponuda, 'tender' => $tender])
                 </td>
                 <td>
                     @php
@@ -460,6 +436,8 @@
         </div>
     </div>
 </div>
+
+@include('ponuda.partials.manual-reply-modal')
 
 <div class="modal fade" id="gmailRepliesModal" tabindex="-1" aria-labelledby="gmailRepliesModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -1018,8 +996,17 @@
                     }
 
                     body.innerHTML = '';
+                    if (data.viewed_as_admin && data.mailbox_owner) {
+                        const note = document.createElement('div');
+                        note.className = 'alert alert-secondary py-2 small';
+                        note.textContent = 'Pregled cele prepiske iz Gmail sandučeta korisnika koji je poslao upit: ' + data.mailbox_owner + '.';
+                        body.appendChild(note);
+                    }
                     if (!data.replies || data.replies.length === 0) {
-                        body.innerHTML = '<div class="alert alert-info mb-0">Nema pronađenih odgovora u Gmail inboxu za predmet ovog upita.</div>';
+                        const empty = document.createElement('div');
+                        empty.className = 'alert alert-info mb-0';
+                        empty.textContent = 'Nema pronađenih odgovora u Gmail inboxu za predmet ovog upita.';
+                        body.appendChild(empty);
                         return;
                     }
 
@@ -1064,7 +1051,9 @@
                         senderInfo.append(from, meta);
                         const replyBadge = document.createElement('span');
                         replyBadge.className = 'badge bg-secondary flex-shrink-0';
-                        replyBadge.textContent = 'Odgovor ' + (reply.reply_number || 1) + '/' + (reply.reply_count || 1);
+                        replyBadge.textContent = reply.is_outgoing
+                            ? 'Poslata poruka'
+                            : ('Odgovor ' + (reply.reply_number || 1) + '/' + (reply.reply_count || 1));
                         header.append(senderInfo, replyBadge);
                         card.appendChild(header);
 

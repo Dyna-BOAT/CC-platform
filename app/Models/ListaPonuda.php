@@ -50,6 +50,7 @@ class ListaPonuda extends Model
         'email_error',
         'email_subject',
         'email_body',
+        'odgovor_tekst',
         'email_recipients',
         'emails_sent_count',
         'email_sent_at',

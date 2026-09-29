@@ -99,12 +99,14 @@ class ListaPonudaController extends Controller
 
     public function gmailReplies(ListaPonuda $ponuda, GmailUpitReplyService $replies)
     {
-        $user = Auth::user();
-        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
+        $access = $this->gmailReplyAccess($ponuda);
+        if (! $access) {
             return response()->json([
-                'message' => 'Odgovore iz Gmail inboxa može pregledati samo korisnik koji je poslao upit.',
+                'message' => 'Odgovore iz Gmail inboxa može pregledati korisnik koji je poslao upit ili administrator.',
             ], 403);
         }
+
+        [$mailboxUser, $viewedAsAdmin] = $access;
 
         if (
             ! in_array($ponuda->email_status, [
@@ -119,25 +121,74 @@ class ListaPonudaController extends Controller
         }
 
         try {
-            $items = $replies->replies($user, $ponuda);
+            $items = $replies->replies($mailboxUser, $ponuda, $viewedAsAdmin);
         } catch (\Throwable $e) {
             \Log::warning('Gmail replies lookup failed', [
                 'lista_ponuda_id' => $ponuda->id,
-                'user_id' => $user->id,
+                'viewer_id' => Auth::id(),
+                'mailbox_user_id' => $mailboxUser->id,
                 'error' => $e->getMessage(),
             ]);
 
-            return response()->json([
-                'message' => $e->getMessage(),
-                'reconnect_url' => route('google.user'),
-            ], 422);
+            $message = $e->getMessage();
+            if ($viewedAsAdmin && str_contains($message, 'Gmail nalog nije povezan')) {
+                $message = 'Gmail nalog korisnika koji je poslao upit nije povezan, pa odgovori nisu dostupni.';
+            }
+
+            $payload = ['message' => $message];
+            if (! $viewedAsAdmin) {
+                $payload['reconnect_url'] = route('google.user');
+            }
+
+            return response()->json($payload, 422);
+        }
+
+        if ($viewedAsAdmin) {
+            $items = array_map(function (array $item) {
+                $item['gmail_url'] = '';
+
+                return $item;
+            }, $items);
         }
 
         return response()->json([
             'replies' => $items,
             'count' => count($items),
             'subject' => $ponuda->email_subject,
+            'viewed_as_admin' => $viewedAsAdmin,
+            'mailbox_owner' => $viewedAsAdmin ? $mailboxUser->name : null,
         ]);
+    }
+
+    /**
+     * Pošiljalac upita čita svoj inbox. Administrator čita isti inbox pošiljaoca,
+     * samo za predmet tog upita.
+     *
+     * @return array{0: User, 1: bool}|null
+     */
+    private function gmailReplyAccess(ListaPonuda $ponuda): ?array
+    {
+        $viewer = Auth::user();
+        if (! $viewer) {
+            return null;
+        }
+
+        $senderId = (int) ($ponuda->user_id ?? 0);
+        if ($senderId <= 0) {
+            return null;
+        }
+
+        if ($senderId === (int) $viewer->id) {
+            return [$viewer, false];
+        }
+
+        if (! $viewer->hasAnyRole(['admin', 'superadmin'])) {
+            return null;
+        }
+
+        $sender = User::query()->find($senderId);
+
+        return $sender ? [$sender, true] : null;
     }
 
     public function gmailReplyAttachment(
@@ -145,10 +196,12 @@ class ListaPonudaController extends Controller
         ListaPonuda $ponuda,
         GmailUpitReplyService $replies
     ) {
-        $user = Auth::user();
-        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
-            abort(403, 'Prilog može otvoriti samo korisnik koji je poslao upit.');
+        $access = $this->gmailReplyAccess($ponuda);
+        if (! $access) {
+            abort(403, 'Prilog može otvoriti korisnik koji je poslao upit ili administrator.');
         }
+
+        [$user] = $access;
 
         $data = $request->validate([
             'message_id' => ['required', 'string', 'max:128'],
@@ -180,12 +233,14 @@ class ListaPonudaController extends Controller
         GmailUpitReplyService $replies,
         ListaPonudaDocumentUploader $uploader
     ) {
-        $user = Auth::user();
-        if (! $user || (int) $ponuda->user_id !== (int) $user->id) {
+        $access = $this->gmailReplyAccess($ponuda);
+        if (! $access) {
             return response()->json([
-                'message' => 'Priloge može dodati samo korisnik koji je poslao upit.',
+                'message' => 'Priloge može dodati korisnik koji je poslao upit ili administrator.',
             ], 403);
         }
+
+        [$user] = $access;
 
         $data = $request->validate([
             'attachments' => ['required', 'array', 'min:1', 'max:10'],
@@ -355,6 +410,7 @@ class ListaPonudaController extends Controller
             'datum_ponude' => 'nullable|date',
             'datum_slanja_ponude' => 'nullable|date',
             'dinamika_placanja' => 'nullable|string|max:5000',
+            'odgovor_tekst' => 'nullable|string|max:20000',
         ]);
 
         $grupaIds = (array) $request->input('grupe_radova_id', []);
@@ -403,6 +459,9 @@ class ListaPonudaController extends Controller
 
         $data['user_id'] = $data['user_id'] ?? Auth::id();
         $data['email_status'] = $data['email_status'] ?? ListaPonuda::EMAIL_STATUS_BEZ_MAILA;
+        $data['odgovor_tekst'] = filled($data['odgovor_tekst'] ?? null)
+            ? trim((string) $data['odgovor_tekst'])
+            : null;
 
         $ponuda = ListaPonuda::create($data);
 
@@ -561,6 +620,26 @@ class ListaPonudaController extends Controller
         );
 
         return back()->with('success', 'Tip angažovanja je ažuriran.');
+    }
+
+    public function updateOdgovorTekst(Request $request, ListaPonuda $ponuda)
+    {
+        abort_unless(
+            $ponuda->email_status === ListaPonuda::EMAIL_STATUS_BEZ_MAILA,
+            422,
+            'Ručni odgovor je samo za upit dodat na listu, bez slanja maila iz aplikacije.'
+        );
+
+        $data = $request->validate([
+            'odgovor_tekst' => ['nullable', 'string', 'max:20000'],
+        ]);
+
+        $ponuda->odgovor_tekst = filled($data['odgovor_tekst'] ?? null)
+            ? trim((string) $data['odgovor_tekst'])
+            : null;
+        $ponuda->save();
+
+        return back()->with('success', 'Odgovor je sačuvan.');
     }
 
     public function update(Request $request, ListaPonuda $ponuda)
@@ -1409,7 +1488,7 @@ class ListaPonudaController extends Controller
 
         $query = ListaPonuda::query()
             ->with([
-                'project:id,name,tender_id',
+                'project:id,name,tender_id,status',
                 'tender:id,name',
                 'poslovniPartner',
                 'user:id,name,email',

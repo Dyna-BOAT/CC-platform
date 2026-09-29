@@ -250,7 +250,10 @@
                                             <strong>brisanje viška</strong> (ostaje bar jedan dokument).</li>
                                         <li><code>Izmeni</code> — evidencija na listi (odbijena / finalna / razlog).</li>
                                         <li><code>Prikaži odgovore</code> — Gmail inbox korisnika koji je poslao upit.
+                                            Dugme vide taj korisnik i administrator.
                                             Dostupno za uspešno i delimično poslate email upite.</li>
+                                        <li><code>Unesi odgovor</code> — ručni tekst kada upit nije slat iz aplikacije,
+                                            nego je dodat na listu preko forme. Može se uneti odmah na formi ili kasnije na listi.</li>
                                     </ul>
 
                                     <figure class="mb-4">

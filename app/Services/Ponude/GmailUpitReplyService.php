@@ -25,7 +25,7 @@ class GmailUpitReplyService
      *     gmail_url:string
      * }>
      */
-    public function replies(User $user, ListaPonuda $upit): array
+    public function replies(User $user, ListaPonuda $upit, bool $includeSent = false): array
     {
         if (! filled($user->google_refresh_token)) {
             throw new \RuntimeException('Gmail nalog nije povezan.');
@@ -44,11 +44,15 @@ class GmailUpitReplyService
         $querySubject = str_replace(['"', "\r", "\n"], ['', ' ', ' '], $subject);
 
         try {
+            $excluded = $includeSent
+                ? '-in:drafts -in:trash -in:spam'
+                : '-in:sent -in:drafts -in:trash -in:spam';
             $result = $gmail->users_messages->listUsersMessages('me', [
                 'q' => sprintf(
-                    'after:%s subject:"%s" -in:sent -in:drafts -in:trash -in:spam',
+                    'after:%s subject:"%s" %s',
                     $after,
-                    $querySubject
+                    $querySubject,
+                    $excluded
                 ),
                 'maxResults' => 100,
             ]);
@@ -66,9 +70,11 @@ class GmailUpitReplyService
                 continue;
             }
 
-            if ($this->hasExcludedLabel($message->getLabelIds())) {
+            $labelIds = $message->getLabelIds() ?? [];
+            if ($this->hasExcludedLabel($labelIds, $includeSent)) {
                 continue;
             }
+            $isOutgoing = in_array('SENT', $labelIds, true);
 
             $payload = $message->getPayload();
             $headers = $this->headers($payload);
@@ -80,7 +86,7 @@ class GmailUpitReplyService
             $attachments = $this->attachments($payload);
             $replySubject = $headers['subject'] ?? $subject;
             $looksLikeOffer = $this->looksLikeOffer($replySubject, $body);
-            $suggestUpdate = $attachments !== [] || $looksLikeOffer;
+            $suggestUpdate = ! $isOutgoing && ($attachments !== [] || $looksLikeOffer);
             $suggestionReason = null;
             if ($attachments !== []) {
                 $suggestionReason = count($attachments) === 1
@@ -106,6 +112,7 @@ class GmailUpitReplyService
                 'attachments' => $attachments,
                 'suggest_offer_update' => $suggestUpdate,
                 'suggestion_reason' => $suggestionReason,
+                'is_outgoing' => $isOutgoing,
                 'gmail_url' => 'https://mail.google.com/mail/u/0/#inbox/'.($message->getThreadId() ?: $message->getId()),
             ];
         }
@@ -286,9 +293,13 @@ class GmailUpitReplyService
         ) === 1;
     }
 
-    private function hasExcludedLabel(?array $labelIds): bool
+    private function hasExcludedLabel(?array $labelIds, bool $includeSent = false): bool
     {
-        return array_intersect(['SENT', 'DRAFT', 'TRASH', 'SPAM'], $labelIds ?? []) !== [];
+        $excluded = $includeSent
+            ? ['DRAFT', 'TRASH', 'SPAM']
+            : ['SENT', 'DRAFT', 'TRASH', 'SPAM'];
+
+        return array_intersect($excluded, $labelIds ?? []) !== [];
     }
 
     /**

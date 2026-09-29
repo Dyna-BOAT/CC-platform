@@ -112,6 +112,12 @@
                     </div>
 
                     <div class="col-12">
+                        <label for="odgovor_tekst_new" class="form-label">Odgovor na mail</label>
+                        <textarea name="odgovor_tekst" id="odgovor_tekst_new" class="form-control" rows="4" placeholder="Ako upit nije slat iz aplikacije, ovde unesite tekst odgovora."></textarea>
+                        <small class="text-muted">Nije obavezno. Kasnije se može dopuniti na listi.</small>
+                    </div>
+
+                    <div class="col-12">
                         <label class="form-label">Dokumenti ponude</label>
                         <input type="file" name="dokumenti_ponude[]" id="dokumenti_ponude_new" class="form-control" multiple
                                accept=".pdf,.doc,.docx,.xls,.xlsx">

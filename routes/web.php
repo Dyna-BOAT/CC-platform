@@ -913,6 +913,9 @@ Route::post('/ponude/{ponuda}/vrednost', [ListaPonudaController::class, 'updateV
 Route::post('/ponude/{ponuda}/tip-angazovanja', [ListaPonudaController::class, 'updateTipAngazovanja'])
     ->name('ponude.update-tip-angazovanja')
     ->middleware('auth');
+Route::post('/ponude/{ponuda}/odgovor-tekst', [ListaPonudaController::class, 'updateOdgovorTekst'])
+    ->name('ponude.odgovor-tekst')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('auth');

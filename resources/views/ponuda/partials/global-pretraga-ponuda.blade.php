@@ -106,6 +106,7 @@
                             <th>Email</th>
                             <th>Kategorija</th>
                             <th>Dokumenti</th>
+                            <th>Odgovori</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -152,6 +153,9 @@
                                     @endif
                                 </td>
                                 <td class="small text-nowrap">
+                                    @include('ponuda.partials.gmail-replies-button', ['ponuda' => $ponuda])
+                                </td>
+                                <td class="small text-nowrap">
                                     @if($ponuda->tender_id)
                                         <a href="{{ route('lista-upita-ponuda', $ponuda->tender_id) }}" class="btn btn-outline-dark btn-sm py-0">Na tenderu</a>
                                     @endif
@@ -163,6 +167,10 @@
             </div>
             {{ $ponudePretraga->links('pagination.custom') }}
             @include('ponuda.partials.email-delivery-modal')
+            @once
+                @include('ponuda.partials.gmail-replies-modal')
+                @include('ponuda.partials.manual-reply-modal')
+            @endonce
         @endif
     </div>
 </div>
