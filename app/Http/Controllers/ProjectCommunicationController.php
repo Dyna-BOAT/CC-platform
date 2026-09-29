@@ -16,7 +16,9 @@ use App\Models\ProjectCommMailDopisi;
 use App\Models\ProjectCommMailRfc;
 use App\Models\ProjectCommMailRfi;
 use App\Models\ProjectCommMailTrm;
+use App\Models\User;
 use App\Services\MailService;
+use App\Services\Ponude\GmailUpitReplyService;
 use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
@@ -326,6 +328,131 @@ class ProjectCommunicationController extends Controller
                   ->orWhere('email', $u->email);
             })
             ->exists();
+    }
+
+    public function gmailReplies(Project $project, string $list, int $mail, GmailUpitReplyService $replies)
+    {
+        $row = $this->commMailForReplies($project, $list, $mail);
+        [$mailboxUser, $viewedAsOther] = $this->commMailMailbox($row);
+
+        if (! filled($row->subject)) {
+            return response()->json([
+                'message' => 'Ova poruka nema sačuvan predmet, pa odgovor nije moguće pronaći.',
+            ], 422);
+        }
+
+        try {
+            $items = $replies->messagesForSubject(
+                $mailboxUser,
+                (string) $row->subject,
+                $row->created_at ?? now(),
+                $viewedAsOther && Auth::user()?->hasAnyRole(['admin', 'superadmin'])
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Communication mail Gmail replies lookup failed', [
+                'project_id' => $project->id,
+                'list' => $list,
+                'mail_id' => $row->id,
+                'viewer_id' => Auth::id(),
+                'mailbox_user_id' => $mailboxUser->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $message = $e->getMessage();
+            if ($viewedAsOther && str_contains($message, 'Gmail nalog nije povezan')) {
+                $message = 'Gmail nalog korisnika koji je poslao poruku nije povezan, pa odgovori nisu dostupni.';
+            }
+
+            $payload = ['message' => $message];
+            if (! $viewedAsOther) {
+                $payload['reconnect_url'] = route('google.user');
+            }
+
+            return response()->json($payload, 422);
+        }
+
+        if ($viewedAsOther) {
+            $items = array_map(function (array $item) {
+                $item['gmail_url'] = '';
+
+                return $item;
+            }, $items);
+        }
+
+        return response()->json([
+            'replies' => $items,
+            'count' => count($items),
+            'subject' => $row->subject,
+            'viewed_as_admin' => $viewedAsOther,
+            'mailbox_owner' => $viewedAsOther ? $mailboxUser->name : null,
+        ]);
+    }
+
+    public function gmailReplyAttachment(Request $request, Project $project, string $list, int $mail, GmailUpitReplyService $replies)
+    {
+        $row = $this->commMailForReplies($project, $list, $mail);
+        [$mailboxUser] = $this->commMailMailbox($row);
+
+        $data = $request->validate([
+            'message_id' => ['required', 'string', 'max:128'],
+            'attachment_id' => ['required', 'string', 'max:512'],
+            'attachment_name' => ['nullable', 'string', 'max:255'],
+            'attachment_mime' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $attachment = $replies->attachmentForSubject(
+            $mailboxUser,
+            (string) $row->subject,
+            $data['message_id'],
+            $data['attachment_id'],
+            $data['attachment_name'] ?? null,
+            $data['attachment_mime'] ?? null
+        );
+        $filename = str_replace(["\r", "\n", '"'], ['', '', "'"], basename($attachment['name']));
+
+        return response($attachment['data'], 200, [
+            'Content-Type' => $attachment['mime'],
+            'Content-Length' => (string) $attachment['size'],
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function commMailForReplies(Project $project, string $list, int $mail): \Illuminate\Database\Eloquent\Model
+    {
+        if (! Auth::check() || ! $this->userCanAccess($project)) {
+            abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
+        }
+
+        $class = match ($list) {
+            'rfi' => ProjectCommMailRfi::class,
+            'rfc' => ProjectCommMailRfc::class,
+            'ms' => ProjectCommMailMs::class,
+            'mts' => ProjectCommMailMts::class,
+            'trm' => ProjectCommMailTrm::class,
+            'obavestenja' => ProjectCommMailObavestenja::class,
+            'dopisi' => ProjectCommMailDopisi::class,
+            'td' => ProjectCommMailTd::class,
+            'dopunske_ponude' => ProjectCommMailDopunskePonude::class,
+            default => null,
+        };
+        abort_unless($class, 404);
+
+        return $class::query()
+            ->where('project_id', $project->id)
+            ->whereKey($mail)
+            ->firstOrFail();
+    }
+
+    /**
+     * @return array{0: User, 1: bool}
+     */
+    private function commMailMailbox(\Illuminate\Database\Eloquent\Model $row): array
+    {
+        $sender = User::query()->find((int) ($row->sent_by ?? 0));
+        abort_unless($sender, 422, 'Pošiljalac poruke više nije u sistemu, pa odgovori nisu dostupni.');
+
+        return [$sender, (int) $sender->id !== (int) Auth::id()];
     }
 
     /** Članovi matrice koji su i dalje aktivni na projektu (za izbor primaoca maila). */

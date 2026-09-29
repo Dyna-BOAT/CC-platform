@@ -82,13 +82,13 @@
                     if (data.viewed_as_admin && data.mailbox_owner) {
                         const note = document.createElement('div');
                         note.className = 'alert alert-secondary py-2 small';
-                        note.textContent = 'Pregled cele prepiske iz Gmail sandučeta korisnika koji je poslao upit: ' + data.mailbox_owner + '.';
+                        note.textContent = 'Pregled iz Gmail sandučeta korisnika koji je poslao poruku: ' + data.mailbox_owner + '.';
                         body.appendChild(note);
                     }
                     if (!data.replies || data.replies.length === 0) {
                         const empty = document.createElement('div');
                         empty.className = 'alert alert-info mb-0';
-                        empty.textContent = 'Nema pronađenih poruka u Gmail inboxu za predmet ovog upita.';
+                        empty.textContent = 'Nema pronađenih poruka u Gmail inboxu za predmet ove poruke.';
                         body.appendChild(empty);
                         return;
                     }

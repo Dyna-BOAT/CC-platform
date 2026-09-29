@@ -532,6 +532,7 @@
                                         <th>Status</th>
                                         <th>Podsetnik</th>
                                         <th>Predmet</th>
+                                        <th>Odgovori</th>
                                         <th>Tekst</th>
                                         <th>Prilozi</th>
                                     </tr>
@@ -589,6 +590,21 @@
                                                 @endif
                                             </td>
                                             <td>{{ $row->subject }}</td>
+                                            <td>
+                                                @if(filled($row->subject))
+                                                    <button type="button"
+                                                            class="btn btn-outline-primary btn-sm js-gmail-replies"
+                                                            data-url="{{ route('projects.communication.mail.gmail-replies', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
+                                                            data-attachment-url="{{ route('projects.communication.mail.gmail-reply-attachment', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
+                                                            data-partner="{{ $row->to_name ?: $row->to_email }}"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#gmailRepliesModal">
+                                                        Prikaži odgovore
+                                                    </button>
+                                                @else
+                                                    <span class="text-muted">—</span>
+                                                @endif
+                                            </td>
                                             <td style="min-width:260px; max-width:420px;">
                                                 <div class="small communication-mail-editor" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
                                             </td>
@@ -632,7 +648,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="9" class="text-muted">Nema poruka.</td>
+                                            <td colspan="10" class="text-muted">Nema poruka.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -644,6 +660,7 @@
         </div>
     </div>
 </div>
+@include('ponuda.partials.gmail-replies-modal')
 @endsection
 
 @push('scripts')

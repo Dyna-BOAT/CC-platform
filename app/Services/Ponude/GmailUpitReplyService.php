@@ -27,20 +27,24 @@ class GmailUpitReplyService
      */
     public function replies(User $user, ListaPonuda $upit, bool $includeSent = false): array
     {
+        $sentAt = $upit->email_sent_at ?? $upit->created_at ?? now();
+
+        return $this->messagesForSubject($user, (string) $upit->email_subject, $sentAt, $includeSent);
+    }
+
+    public function messagesForSubject(User $user, string $subject, \DateTimeInterface $sentAt, bool $includeSent = false): array
+    {
         if (! filled($user->google_refresh_token)) {
             throw new \RuntimeException('Gmail nalog nije povezan.');
         }
 
-        $subject = trim((string) $upit->email_subject);
+        $subject = trim($subject);
         if ($subject === '') {
-            throw new \RuntimeException('Upit nema sačuvan predmet emaila, pa odgovor nije moguće pronaći.');
+            throw new \RuntimeException('Poruka nema sačuvan predmet emaila, pa odgovor nije moguće pronaći.');
         }
 
         $gmail = $this->gmail($user);
-        $after = ($upit->email_sent_at ?? $upit->created_at ?? now())
-            ->copy()
-            ->subDay()
-            ->format('Y/m/d');
+        $after = Carbon::parse($sentAt)->copy()->subDay()->format('Y/m/d');
         $querySubject = str_replace(['"', "\r", "\n"], ['', ' ', ' '], $subject);
 
         try {
@@ -130,6 +134,27 @@ class GmailUpitReplyService
         string $attachmentKey,
         ?string $fallbackName = null,
         ?string $fallbackMime = null
+    ): array {
+        return $this->attachmentForSubject(
+            $user,
+            (string) $upit->email_subject,
+            $messageId,
+            $attachmentKey,
+            $fallbackName,
+            $fallbackMime
+        );
+    }
+
+    /**
+     * @return array{name:string,mime:string,size:int,data:string}
+     */
+    public function attachmentForSubject(
+        User $user,
+        string $expectedSubject,
+        string $messageId,
+        string $attachmentKey,
+        ?string $fallbackName = null,
+        ?string $fallbackMime = null
     ): array
     {
         if (! preg_match('/^[A-Za-z0-9_-]+$/', $messageId)) {
@@ -144,8 +169,8 @@ class GmailUpitReplyService
             }
 
             $headers = $this->headers($message->getPayload());
-            if (! $this->sameSubject((string) ($headers['subject'] ?? ''), (string) $upit->email_subject)) {
-                throw new \RuntimeException('Izabrani prilog ne pripada odgovoru na ovaj upit.');
+            if (! $this->sameSubject((string) ($headers['subject'] ?? ''), $expectedSubject)) {
+                throw new \RuntimeException('Izabrani prilog ne pripada odgovoru na ovu poruku.');
             }
 
             $attachmentKey = rawurldecode(trim($attachmentKey));
