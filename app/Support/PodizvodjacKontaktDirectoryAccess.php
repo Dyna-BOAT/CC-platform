@@ -57,4 +57,9 @@ class PodizvodjacKontaktDirectoryAccess
     {
         return CommunicationMatrixAccess::canManage($user) || self::isAgSiteLead($user);
     }
+
+    public static function canAdd(?User $user, Project $project): bool
+    {
+        return self::canManage($user) || CommunicationMatrixAccess::isOnProjectMatrix($user, $project);
+    }
 }

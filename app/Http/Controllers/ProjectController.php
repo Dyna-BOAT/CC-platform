@@ -260,8 +260,8 @@ class ProjectController extends Controller
         return view('projects.communication.podizvodjac-kontakti', [
             'project' => $project,
             'partners' => $directory->forProject($project),
-            'canManageContacts' => PodizvodjacKontaktDirectoryAccess::isAgSiteLead(auth()->user())
-                || PodizvodjacKontaktDirectoryAccess::canManage(auth()->user()),
+            'canManageContacts' => PodizvodjacKontaktDirectoryAccess::canManage(auth()->user()),
+            'canAddContacts' => PodizvodjacKontaktDirectoryAccess::canAdd(auth()->user(), $project),
         ]);
     }
 
@@ -271,7 +271,7 @@ class ProjectController extends Controller
         PoslovniPartner $partner,
         PodizvodjacKontaktDirectoryService $directory
     ) {
-        $this->authorizePodizvodjacKontaktManage($project, $partner, $directory);
+        $this->authorizePodizvodjacKontaktWrite($project, $partner, $directory, false);
 
         $kontakt = $partner->kontakti()->create($this->validatedPodizvodjacKontakt($request));
         app(PoslovniPartnerActivityLogger::class)->logKontaktCreated($partner, $kontakt);
@@ -288,8 +288,7 @@ class ProjectController extends Controller
         KontaktOsoba $kontakt,
         PodizvodjacKontaktDirectoryService $directory
     ) {
-        $this->authorizePodizvodjacKontaktManage($project, $partner, $directory);
-        abort_unless((int) $kontakt->partner_id === (int) $partner->id, 404);
+        $this->authorizePodizvodjacKontaktWrite($project, $partner, $directory, true);
 
         $logger = app(PoslovniPartnerActivityLogger::class);
         $before = $logger->kontaktSnapshot($kontakt);
@@ -302,10 +301,11 @@ class ProjectController extends Controller
             ->with('success', 'Kontakt osoba je ažurirana.');
     }
 
-    private function authorizePodizvodjacKontaktManage(
+    private function authorizePodizvodjacKontaktWrite(
         Project $project,
         PoslovniPartner $partner,
-        PodizvodjacKontaktDirectoryService $directory
+        PodizvodjacKontaktDirectoryService $directory,
+        bool $edit
     ): void {
         abort_unless(
             $this->canAccessProject($project, auth()->user())
@@ -313,7 +313,10 @@ class ProjectController extends Controller
             403,
             'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.'
         );
-        abort_unless(PodizvodjacKontaktDirectoryAccess::canManage(auth()->user()), 403, 'Nemate pravo da unosite kontakte podizvođača.');
+        $allowed = $edit
+            ? PodizvodjacKontaktDirectoryAccess::canManage(auth()->user())
+            : PodizvodjacKontaktDirectoryAccess::canAdd(auth()->user(), $project);
+        abort_unless($allowed, 403, 'Nemate pravo da unosite kontakte podizvođača.');
         abort_unless($directory->partnerBelongsToProject($project, (int) $partner->id), 404);
     }
 

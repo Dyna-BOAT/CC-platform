@@ -38,8 +38,17 @@ class CommunicationPlanController extends Controller
 
     public function store(Request $request)
     {
-        if ($request->routeIs('projects.communication-plan.store') && ! $this->canManageProjectCommunicationMatrix()) {
-            abort(403, 'Nemate dozvolu za izmenu matrice komunikacije.');
+        if ($request->routeIs('projects.communication-plan.store')) {
+            $routeProject = $request->route('project');
+            $project = $routeProject instanceof Project
+                ? $routeProject
+                : Project::query()->findOrFail($routeProject);
+            abort_unless(
+                CommunicationMatrixAccess::canAddContact(auth()->user(), $project),
+                403,
+                'Nemate dozvolu da dodate kontakt na matricu komunikacije.'
+            );
+            $request->merge(['project_id' => $project->id]);
         }
 
         // Tim za tender: sync (dodaj + ukloni), ne samo create

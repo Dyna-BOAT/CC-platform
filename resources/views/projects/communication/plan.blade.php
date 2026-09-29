@@ -4,6 +4,7 @@
 @section('content')
 @php
     $canManageCommMatrix = \App\Support\CommunicationMatrixAccess::canManage(auth()->user());
+    $canAddCommContact = \App\Support\CommunicationMatrixAccess::canAddContact(auth()->user(), $project);
 @endphp
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
@@ -37,7 +38,7 @@
             <div class="table-responsive">
             <table class="table" id="js-comm-plan-table">
                 <thead>
-                    @if($canManageCommMatrix)
+                    @if($canAddCommContact)
                     <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>

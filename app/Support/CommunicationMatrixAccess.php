@@ -58,6 +58,32 @@ class CommunicationMatrixAccess
         return false;
     }
 
+    /** Aktivan član matrice komunikacije ovog projekta (nalog ili isti e-mail). */
+    public static function isOnProjectMatrix(?User $user, Project $project): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $email = mb_strtolower(trim((string) $user->email));
+
+        return $project->communicationPlan()
+            ->where('inactive', false)
+            ->where(function ($query) use ($user, $email) {
+                $query->where('user_id', $user->id);
+                if ($email !== '') {
+                    $query->orWhereRaw('LOWER(email) = ?', [$email]);
+                }
+            })
+            ->exists();
+    }
+
+    /** Dodavanje novog kontakta: rukovodioci i svako ko je već na matrici projekta. */
+    public static function canAddContact(?User $user, Project $project): bool
+    {
+        return self::canManage($user) || self::isOnProjectMatrix($user, $project);
+    }
+
     /** Sektor koji korisnik vodi (npr. MEP) — za pristup projektima tog sektora. */
     public static function managedSector(?User $user): ?string
     {

@@ -4,6 +4,7 @@
 @section('content')
 @php
     $canManageContacts = $canManageContacts ?? false;
+    $canAddContacts = $canAddContacts ?? $canManageContacts;
     $firstPartner = $partners->first();
 @endphp
 <div class="container mt-4">
@@ -13,7 +14,7 @@
             <p class="text-muted small mb-0">{{ $project->name ?? '' }}</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            @if($canManageContacts && $partners->isNotEmpty())
+            @if($canAddContacts && $partners->isNotEmpty())
                 <button type="button"
                         class="btn btn-primary btn-sm js-add-kontakt"
                         data-bs-toggle="modal"
@@ -51,7 +52,7 @@
                             <th>Pozicija</th>
                             <th>Email</th>
                             <th>Telefon</th>
-                            @if($canManageContacts)
+                            @if($canAddContacts)
                                 <th class="text-end" style="width:160px;">Akcije</th>
                             @endif
                         </tr>
@@ -107,7 +108,7 @@
                                             —
                                         @endif
                                     </td>
-                                    @if($canManageContacts)
+                                    @if($canAddContacts)
                                         <td class="text-end">
                                             <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
                                                 @if($loop->first)
@@ -119,7 +120,7 @@
                                                         Dodaj
                                                     </button>
                                                 @endif
-                                                @if($kontakt)
+                                                @if($kontakt && $canManageContacts)
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-secondary js-edit-kontakt"
                                                             data-bs-toggle="modal"
@@ -141,7 +142,7 @@
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="{{ $canManageContacts ? 6 : 5 }}" class="text-center text-muted py-4">
+                                <td colspan="{{ $canAddContacts ? 6 : 5 }}" class="text-center text-muted py-4">
                                     Nema podizvođača sa plana podugovaranja ili ugovora za ovaj projekat.
                                 </td>
                             </tr>
@@ -153,7 +154,7 @@
     </div>
 </div>
 
-@if($canManageContacts && $partners->isNotEmpty())
+@if($canAddContacts && $partners->isNotEmpty())
 <div class="modal fade" id="imenikKontaktModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
