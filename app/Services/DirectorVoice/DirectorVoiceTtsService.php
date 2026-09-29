@@ -19,19 +19,91 @@ class DirectorVoiceTtsService
         if ($text === '') {
             throw new RuntimeException('Nema teksta za čitanje.');
         }
-        // Duži chunkovi — brojevi kao reči traže više mesta
-        $text = mb_substr($text, 0, 450);
 
-        try {
-            return $this->viaGoogle($text);
-        } catch (\Throwable $e) {
-            $fallback = $this->viaEspeak($text);
-            if ($fallback !== null) {
-                return $fallback;
+        // Google translate_tts pouzdano ~180 znakova; seci po rečenici i spoji audio.
+        $chunks = $this->chunkForTts($text, 180);
+        $parts = [];
+        $mime = 'audio/mpeg';
+        foreach ($chunks as $i => $chunk) {
+            try {
+                $part = $this->viaGoogle($chunk);
+            } catch (\Throwable $e) {
+                if ($i === 0) {
+                    $fallback = $this->viaEspeak($text);
+                    if ($fallback !== null) {
+                        return $fallback;
+                    }
+                    throw new RuntimeException('Srpski čitač nije dostupan: '.$e->getMessage());
+                }
+                break;
             }
-
-            throw new RuntimeException('Srpski čitač nije dostupan: '.$e->getMessage());
+            $parts[] = $part['contents'];
+            $mime = $part['mime'];
         }
+
+        if ($parts === []) {
+            throw new RuntimeException('Nema audia za čitanje.');
+        }
+
+        return [
+            'contents' => implode('', $parts),
+            'mime' => $mime,
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function chunkForTts(string $text, int $maxChars): array
+    {
+        if (mb_strlen($text) <= $maxChars) {
+            return [$text];
+        }
+        $sentences = preg_split('/(?<=[.!?])\s+/u', $text) ?: [$text];
+        $chunks = [];
+        $buf = '';
+        foreach ($sentences as $sentence) {
+            $sentence = trim($sentence);
+            if ($sentence === '') {
+                continue;
+            }
+            if (mb_strlen($sentence) > $maxChars) {
+                if ($buf !== '') {
+                    $chunks[] = $buf;
+                    $buf = '';
+                }
+                foreach ($this->hardSplit($sentence, $maxChars) as $piece) {
+                    $chunks[] = $piece;
+                }
+                continue;
+            }
+            $next = $buf === '' ? $sentence : $buf.' '.$sentence;
+            if (mb_strlen($next) > $maxChars) {
+                $chunks[] = $buf;
+                $buf = $sentence;
+            } else {
+                $buf = $next;
+            }
+        }
+        if ($buf !== '') {
+            $chunks[] = $buf;
+        }
+
+        return $chunks !== [] ? $chunks : [mb_substr($text, 0, $maxChars)];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function hardSplit(string $text, int $maxChars): array
+    {
+        $out = [];
+        $len = mb_strlen($text);
+        for ($i = 0; $i < $len; $i += $maxChars) {
+            $out[] = trim(mb_substr($text, $i, $maxChars));
+        }
+
+        return array_values(array_filter($out, fn ($s) => $s !== ''));
     }
 
     /**

@@ -36,6 +36,10 @@ class SerbianAmountSpeechTest extends TestCase
         $s = new SerbianAmountSpeech;
 
         $this->assertSame('Siemens Ag', $s->companyName('SIEMENS AG'));
-        $this->assertStringContainsString('d o o', $s->companyName('Acme d.o.o.'));
+        $this->assertSame('Acme doo', $s->companyName('Acme d.o.o.'));
+        $spoken = $s->companyName('DRUSTVO ZA PROIZVODNJU I IZGRADNJU PUT-INZENJERING DOO NIS');
+        $this->assertStringNotContainsString('d o o', $spoken);
+        $this->assertStringContainsString('doo', mb_strtolower($spoken));
+        $this->assertNotSame(mb_strtoupper($spoken), $spoken);
     }
 }

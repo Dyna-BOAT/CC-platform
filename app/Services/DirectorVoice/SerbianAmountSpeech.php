@@ -158,25 +158,44 @@ class SerbianAmountSpeech
         }
 
         // ALL CAPS → Title Case da TTS ne speluje
-        if (preg_match('/^[\p{L}\d .,&\-\']+$/u', $name) && mb_strtoupper($name, 'UTF-8') === $name && preg_match('/\p{L}{3,}/u', $name)) {
+        if (preg_match('/^[\p{L}\d .,&\-\'\/]+$/u', $name)
+            && mb_strtoupper($name, 'UTF-8') === $name
+            && preg_match('/\p{L}{3,}/u', $name)
+        ) {
             $name = mb_convert_case(mb_strtolower($name, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
         }
 
+        // Pravne forme kao JEDNA reč — "d o o" TTS čita slovo po slovo
         $replacements = [
-            '/\bd\.?\s*o\.?\s*o\.?\b/iu' => 'd o o',
-            '/\ba\.?\s*d\.?\b/iu' => 'a d',
+            '/\bd\.?\s*o\.?\s*o\.?\b/iu' => 'doo',
+            '/\ba\.?\s*d\.?\b/iu' => 'ade',
             '/\bltd\.?\b/iu' => 'limited',
-            '/\bllc\.?\b/iu' => 'el el si',
-            '/\bgmbh\b/iu' => 'ge em be ha',
-            '/\binc\.?\b/iu' => 'ink.',
-            '/\bco\.?\b/iu' => 'ko.',
-            '/\b&\b/u' => ' and ',
+            '/\bllc\.?\b/iu' => 'el-el-si',
+            '/\bgmbh\b/iu' => 'ge-em-be-ha',
+            '/\binc\.?\b/iu' => 'inkorporated',
+            '/\bco\.?\b/iu' => 'kompani',
+            '/\b&\b/u' => ' i ',
+            '/\bdoo\b/iu' => 'doo',
         ];
         foreach ($replacements as $pattern => $rep) {
             $name = preg_replace($pattern, $rep, $name) ?? $name;
         }
 
         return trim(preg_replace('/\s+/u', ' ', $name) ?? $name);
+    }
+
+    /**
+     * U dužem tekstu omekšaj ALL CAPS nazive firmi (2+ reči velikim slovima).
+     */
+    public function softenCompanyNamesInText(string $text): string
+    {
+        return preg_replace_callback(
+            '/\b(?:[\p{Lu}]{2,}(?:\s+|-)?){2,}[\p{Lu}\d.&\/\-]{2,}\b/u',
+            function (array $m): string {
+                return $this->companyName($m[0]);
+            },
+            $text
+        ) ?? $text;
     }
 
     private function thousandsPrefix(int $th): string

@@ -26,6 +26,7 @@ class OfferSpeechText
         $spoken = preg_replace('/\bUSD\b/u', ' dolara ', $spoken) ?? $spoken;
         $spoken = $this->dropEnglishOnlySentences($spoken);
         $spoken = $this->serbianizeEnglishLabels($spoken);
+        $spoken = $this->amounts()->softenCompanyNamesInText($spoken);
         $spoken = $this->amounts()->replaceAmountsInText($spoken);
         $spoken = preg_replace('/[ \t]+/u', ' ', $spoken) ?? $spoken;
         $spoken = preg_replace("/\n{3,}/u", "\n\n", $spoken) ?? $spoken;
