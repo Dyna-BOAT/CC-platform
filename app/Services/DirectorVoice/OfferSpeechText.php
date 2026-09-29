@@ -21,13 +21,16 @@ class OfferSpeechText
         $spoken = preg_replace('/^#{1,6}\s*/m', '', $spoken) ?? $spoken;
         $spoken = preg_replace('/(\*\*|__|`+)/u', '', $spoken) ?? $spoken;
         $spoken = preg_replace('/^\s*\|?\s*-{3,}\s*\|.*$/m', '', $spoken) ?? $spoken;
-        $spoken = str_replace(['€', 'EUR'], ' evra ', $spoken);
-        $spoken = preg_replace('/\bRSD\b/u', ' dinara ', $spoken) ?? $spoken;
-        $spoken = preg_replace('/\bUSD\b/u', ' dolara ', $spoken) ?? $spoken;
+        $spoken = str_replace(['€'], ' EUR ', $spoken);
+        // EUR/RSD ostavi token uz broj da replaceAmounts uhvati valutu; posle se pretvori u „evra”
         $spoken = $this->dropEnglishOnlySentences($spoken);
         $spoken = $this->serbianizeEnglishLabels($spoken);
         $spoken = $this->amounts()->softenCompanyNamesInText($spoken);
         $spoken = $this->amounts()->replaceAmountsInText($spoken);
+        // Preostali EUR/RSD bez broja (ako je ostao)
+        $spoken = preg_replace('/\bEUR\b/u', 'evra', $spoken) ?? $spoken;
+        $spoken = preg_replace('/\bRSD\b/u', 'dinara', $spoken) ?? $spoken;
+        $spoken = preg_replace('/\bUSD\b/u', 'dolara', $spoken) ?? $spoken;
         $spoken = preg_replace('/[ \t]+/u', ' ', $spoken) ?? $spoken;
         $spoken = preg_replace("/\n{3,}/u", "\n\n", $spoken) ?? $spoken;
 

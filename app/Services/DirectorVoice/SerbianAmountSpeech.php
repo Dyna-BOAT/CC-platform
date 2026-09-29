@@ -117,34 +117,60 @@ class SerbianAmountSpeech
     }
 
     /**
-     * U tekstu zameni iznose tipa 12.500,50 / 12500.50 / 328,5 rečima.
+     * U tekstu zameni iznose tipa 12.500,50 / 12 500,50 / 12500.50 / 328,5 rečima.
+     * Ako odmah sledi valuta (evra, EUR…), uključi je u izgovor.
      */
     public function replaceAmountsInText(string $text): string
     {
-        // 1.234.567,89 ili 1234,89 ili 1.234
-        return preg_replace_callback(
-            '/(?<![\p{L}\d])(\d{1,3}(?:\.\d{3})+|\d+)([.,]\d{1,2})?(?!\d)/u',
+        // Iznos + opciona valuta (najvažnije za „vrednost ponude”)
+        $text = preg_replace_callback(
+            '/(?<![\p{L}\d])(\d{1,3}(?:[.\s]\d{3})+|\d+)([.,]\d{1,2})?\s*(€|EUR|evra|evro|RSD|din\.?|dinara|USD|\$|dolara)?\b/iu',
             function (array $m): string {
-                $intPart = str_replace('.', '', $m[1]);
+                $rawInt = preg_replace('/\s+/u', '', $m[1]) ?? $m[1];
+                $hasThousandSep = str_contains($rawInt, '.') || str_contains($m[1], ' ');
+                $intPart = str_replace('.', '', $rawInt);
                 $frac = isset($m[2]) ? substr($m[2], 1) : '';
-                if (! ctype_digit($intPart)) {
+                if ($intPart === '' || ! ctype_digit($intPart)) {
                     return $m[0];
                 }
-                // Ne diraj male cele brojeve koji su verovatno rb/šifra (1–20 bez decimala)
                 $n = (int) $intPart;
-                if ($frac === '' && $n <= 20 && ! str_contains($m[1], '.')) {
+                // Rb / male šifre bez separatora i bez valute — ostavi
+                $currency = isset($m[3]) ? trim((string) $m[3]) : '';
+                if ($frac === '' && $currency === '' && ! $hasThousandSep && $n <= 20) {
+                    return $m[0];
+                }
+                // PIB / dugi ID bez separatora
+                if ($frac === '' && $currency === '' && ! $hasThousandSep && strlen($intPart) >= 9) {
                     return $m[0];
                 }
                 $amount = (float) ($intPart.($frac !== '' ? '.'.$frac : ''));
-                // Vrlo veliki ID / PIB (9+ cifara bez separatora) — ostavi
-                if ($frac === '' && ! str_contains($m[1], '.') && strlen($intPart) >= 9) {
-                    return $m[0];
-                }
+                $cur = $this->normalizeCurrencyToken($currency);
 
-                return $this->money($amount, '');
+                return $this->money($amount, $cur);
             },
             $text
         ) ?? $text;
+
+        return $text;
+    }
+
+    private function normalizeCurrencyToken(string $token): string
+    {
+        $t = mb_strtoupper(trim($token));
+        if ($t === '' || $t === 'EVRA' || $t === 'EVRO') {
+            return $t === 'EVRA' || $t === 'EVRO' ? 'EUR' : $t;
+        }
+        if (in_array($t, ['€', 'EUR'], true)) {
+            return 'EUR';
+        }
+        if (in_array($t, ['RSD', 'DIN', 'DIN.', 'DINARA'], true)) {
+            return 'RSD';
+        }
+        if (in_array($t, ['USD', '$', 'DOLARA'], true)) {
+            return 'USD';
+        }
+
+        return $t;
     }
 
     /**

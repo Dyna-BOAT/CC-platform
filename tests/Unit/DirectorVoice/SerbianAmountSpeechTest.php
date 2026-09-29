@@ -28,7 +28,22 @@ class SerbianAmountSpeechTest extends TestCase
         $out = $s->replaceAmountsInText('Ukupno 12.500,50 evra.');
 
         $this->assertStringContainsString('dvanaest hiljada petsto', $out);
+        $this->assertStringContainsString('evra', $out);
         $this->assertStringNotContainsString('12.500', $out);
+    }
+
+    public function test_offer_value_with_eur_not_digit_by_digit(): void
+    {
+        $s = new SerbianAmountSpeech;
+        $out = $s->replaceAmountsInText('Cena ponude 328.450,00 EUR.');
+
+        $this->assertStringContainsString('tristo dvadeset osam hiljada', $out);
+        $this->assertStringContainsString('evra', $out);
+        $this->assertStringNotContainsString('328', $out);
+        $this->assertSame(
+            'tristo dvadeset osam hiljada četiristo pedeset evra',
+            $s->money(328450.00, 'EUR')
+        );
     }
 
     public function test_company_name_title_case_not_all_caps(): void
