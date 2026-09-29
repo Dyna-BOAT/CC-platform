@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-start mb-3 gap-3 flex-wrap">
         <div>
             <h2 class="fw-bold mb-1">Asistent direktora</h2>
-            <p class="text-muted mb-0">U <strong>Chrome</strong>: <strong>Počni</strong>, recite naredbu i na kraju recite <strong>pošalji</strong>. Čita samo srpski glas. Može: <em>pročitaj mi ponude za projekat</em>, pa ime.</p>
+            <p class="text-muted mb-0">U <strong>Chrome</strong>: <strong>Počni</strong>, recite naredbu i na kraju recite <strong>pošalji</strong>. Dok čita, recite <strong>stop</strong> za pauzu, pa <strong>nastavi</strong> da nastavi. Čita samo srpski glas.</p>
         </div>
     </div>
 
@@ -43,6 +43,7 @@
         „Odobri. Pošalji.”
         „Odbij komentar previsoka cena. Pošalji.”
         „Preskoči. Pošalji.”
+        Dok čita: „Stop.” Pa: „Nastavi.”
     </div>
 
     <div id="chat-log" class="border rounded p-3 mb-3 bg-white" style="min-height: 180px; max-height: 42vh; overflow-y: auto;"></div>
@@ -107,6 +108,33 @@
     let lastSpeak = '';
     let speakChain = Promise.resolve();
     let currentAudio = null;
+    let speakingActive = false;
+    let speakPaused = false;
+    let remainingSpeakChunks = [];
+    let speakToken = 0;
+
+    function normalizeCmd(text) {
+        return String(text || '').replace(/\s+/g, ' ').trim().replace(/[.!?…]+$/u, '').trim();
+    }
+
+    function isStopCommand(text) {
+        const t = normalizeCmd(text).toLowerCase();
+        if (!t) {
+            return false;
+        }
+        return /^(stop|stani|pauza|pauziraj|prekini)$/u.test(t)
+            || /^(stop|stani|pauza|pauziraj|prekini)\s+(čitaj|citanje|čitanje|priču|pricu)$/u.test(t)
+            || /(?:^|\s)(stop|stani|pauza|pauziraj)(?:\s+(čitaj|citanje|čitanje))?$/u.test(t);
+    }
+
+    function isResumeCommand(text) {
+        const t = normalizeCmd(text).toLowerCase();
+        if (!t) {
+            return false;
+        }
+        return /^(nastavi|nastaviti|dalje)$/u.test(t)
+            || /^(nastavi|nastaviti)\s+(čitaj|citanje|čitanje|priču|pricu)?$/u.test(t);
+    }
 
     function splitSendCommand(text) {
         const raw = String(text || '').replace(/\s+/g, ' ').trim();
@@ -321,6 +349,23 @@
         }
     }
 
+    function pauseSpeaking() {
+        speakPaused = true;
+        speakingActive = false;
+        stopSpeakWatchdog();
+        stopServerAudio();
+        try {
+            window.speechSynthesis?.cancel();
+        } catch (e) {}
+        statusEl.textContent = 'Pauza. Recite nastavi da nastavi čitanje, ili drugu naredbu pa pošalji.';
+    }
+
+    function clearPausedReading() {
+        speakPaused = false;
+        remainingSpeakChunks = [];
+        speakingActive = false;
+    }
+
     function chunkText(text) {
         const clean = String(text || '').replace(/\s+/g, ' ').trim();
         if (!clean) {
@@ -434,7 +479,7 @@
         return pickVoice();
     }
 
-    async function playServerChunk(piece) {
+    async function playServerChunk(piece, token) {
         const res = await fetch(ttsUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -450,99 +495,160 @@
             const data = await res.json().catch(function () { return {}; });
             throw new Error(data.message || 'Srpski čitač nije odgovorio.');
         }
+        if (token !== speakToken || stopped || speakPaused) {
+            return;
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         await new Promise(function (resolve, reject) {
+            if (token !== speakToken || stopped || speakPaused) {
+                URL.revokeObjectURL(url);
+                resolve();
+                return;
+            }
             const audio = new Audio(url);
             currentAudio = audio;
-            audio.onended = function () {
+            let settled = false;
+            function done() {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                window.clearInterval(watch);
                 URL.revokeObjectURL(url);
                 if (currentAudio === audio) {
                     currentAudio = null;
                 }
                 resolve();
-            };
+            }
+            const watch = window.setInterval(function () {
+                if (token !== speakToken || stopped || speakPaused) {
+                    try {
+                        audio.pause();
+                        audio.src = '';
+                    } catch (e) {}
+                    done();
+                }
+            }, 150);
+            audio.onended = done;
             audio.onerror = function () {
+                window.clearInterval(watch);
                 URL.revokeObjectURL(url);
                 reject(new Error('Audio nije mogao da se pusti.'));
             };
             const play = audio.play();
             if (play && play.catch) {
-                play.catch(reject);
+                play.catch(function (err) {
+                    window.clearInterval(watch);
+                    reject(err);
+                });
             }
         });
     }
 
-    function actuallySpeak(text) {
-        const spoken = String(text || '').trim();
-        speakChain = speakChain.catch(function () {}).then(function () {
-            return new Promise(function (resolve) {
-                if (!spoken || stopped) {
-                    resolve();
+    function playChunkQueue(chunks, token) {
+        return new Promise(function (resolve) {
+            let i = 0;
+            speakingActive = true;
+            speakPaused = false;
+
+            function finish(paused) {
+                speakingActive = false;
+                if (paused) {
+                    remainingSpeakChunks = chunks.slice(i);
+                    speakPaused = true;
+                } else if (token === speakToken) {
+                    remainingSpeakChunks = [];
+                    speakPaused = false;
+                }
+                stopSpeakWatchdog();
+                resolve({ paused: !!paused });
+            }
+
+            function next() {
+                if (token !== speakToken || stopped) {
+                    finish(false);
                     return;
                 }
+                if (speakPaused) {
+                    finish(true);
+                    return;
+                }
+                if (i >= chunks.length) {
+                    finish(false);
+                    return;
+                }
+                remainingSpeakChunks = chunks.slice(i);
                 if (useServerTts()) {
-                    stopServerAudio();
-                    const chunks = chunkText(spoken);
-                    let i = 0;
-                    function next() {
-                        if (stopped || i >= chunks.length) {
-                            resolve();
+                    playServerChunk(chunks[i], token).then(function () {
+                        if (token !== speakToken || stopped) {
+                            finish(false);
                             return;
                         }
-                        playServerChunk(chunks[i]).then(function () {
-                            i += 1;
-                            next();
-                        }).catch(function () {
-                            resolve();
-                        });
-                    }
-                    next();
+                        if (speakPaused) {
+                            finish(true);
+                            return;
+                        }
+                        i += 1;
+                        next();
+                    }).catch(function () {
+                        finish(false);
+                    });
                     return;
                 }
                 if (!window.speechSynthesis) {
-                    resolve();
+                    finish(false);
                     return;
                 }
-                if (!isSafariKit) {
-                    window.speechSynthesis.cancel();
-                }
-                window.setTimeout(function () {
-                    if (stopped) {
-                        resolve();
+                const utter = makeUtterance(chunks[i]);
+                const piece = chunks[i];
+                i += 1;
+                remainingSpeakChunks = chunks.slice(i - 1);
+                const guard = window.setTimeout(function () {
+                    finish(false);
+                }, Math.min(120000, Math.max(4000, piece.length * 90)));
+                utter.onend = function () {
+                    window.clearTimeout(guard);
+                    if (token !== speakToken || stopped) {
+                        finish(false);
                         return;
                     }
-                    const chunks = chunkText(spoken);
-                    let i = 0;
-                    startSpeakWatchdog();
-                    function finish() {
-                        stopSpeakWatchdog();
-                        resolve();
+                    if (speakPaused) {
+                        finish(true);
+                        return;
                     }
-                    function next() {
-                        if (stopped || i >= chunks.length) {
-                            finish();
-                            return;
-                        }
-                        const utter = makeUtterance(chunks[i]);
-                        i += 1;
-                        const guard = window.setTimeout(finish, Math.min(120000, Math.max(4000, chunks[i - 1].length * 90)));
-                        utter.onend = function () {
-                            window.clearTimeout(guard);
-                            next();
-                        };
-                        utter.onerror = function () {
-                            window.clearTimeout(guard);
-                            next();
-                        };
-                        window.speechSynthesis.speak(utter);
-                        window.speechSynthesis.resume();
-                    }
+                    remainingSpeakChunks = chunks.slice(i);
                     next();
-                }, isSafariKit ? 80 : 40);
-            });
+                };
+                utter.onerror = function () {
+                    window.clearTimeout(guard);
+                    next();
+                };
+                window.speechSynthesis.speak(utter);
+                window.speechSynthesis.resume();
+            }
+
+            if (useServerTts()) {
+                stopServerAudio();
+                next();
+                return;
+            }
+            if (!window.speechSynthesis) {
+                finish(false);
+                return;
+            }
+            if (!isSafariKit) {
+                window.speechSynthesis.cancel();
+            }
+            window.setTimeout(function () {
+                if (token !== speakToken || stopped || speakPaused) {
+                    finish(!!speakPaused);
+                    return;
+                }
+                startSpeakWatchdog();
+                next();
+            }, isSafariKit ? 80 : 40);
         });
-        return speakChain;
     }
 
     function speak(text, opts) {
@@ -550,15 +656,98 @@
         if (!opts || opts.save !== false) {
             lastSpeak = spoken;
         }
+        // Ako je čitanje pauzirano, kratak odgovor ne briše ostatak za „nastavi”
+        if (!(opts && opts.keepPause) && !speakPaused) {
+            remainingSpeakChunks = [];
+        }
         if (isSafariKit && safariHold) {
             return new Promise(function (resolve) {
-                safariQueued = { text: spoken, resolve: resolve };
+                safariQueued = { text: spoken, resolve: function () { resolve({ paused: false }); } };
             });
         }
-        return actuallySpeak(spoken);
+        return actuallySpeak(spoken, opts);
+    }
+
+    function actuallySpeak(text, opts) {
+        const spoken = String(text || '').trim();
+        const token = ++speakToken;
+        const keepPause = !!(opts && opts.keepPause);
+        const preserved = keepPause ? remainingSpeakChunks.slice() : [];
+        speakChain = speakChain.catch(function () {}).then(function () {
+            if (!spoken || stopped) {
+                return { paused: false };
+            }
+            const chunks = chunkText(spoken);
+            if (!keepPause) {
+                remainingSpeakChunks = chunks.slice();
+            }
+            return playChunkQueue(chunks, token).then(function (result) {
+                if (keepPause && preserved.length && !(result && result.paused)) {
+                    remainingSpeakChunks = preserved;
+                    speakPaused = true;
+                }
+                return result;
+            });
+        });
+        return speakChain;
+    }
+
+    function resumeSpeaking() {
+        const chunks = remainingSpeakChunks.slice();
+        if (!chunks.length) {
+            return Promise.resolve({ paused: false, empty: true });
+        }
+        stopped = false;
+        speakPaused = false;
+        const token = ++speakToken;
+        statusEl.textContent = 'Nastavljam čitanje… Recite stop za pauzu.';
+        speakChain = speakChain.catch(function () {}).then(function () {
+            return playChunkQueue(chunks, token);
+        });
+        return speakChain;
+    }
+
+    async function handleLocalPlaybackCommand(message) {
+        const cmd = String(message || '').replace(/\s+/g, ' ').trim();
+        if (isStopCommand(cmd)) {
+            addBubble('user', cmd);
+            pauseSpeaking();
+            addBubble('assistant', 'Pauza. Recite nastavi da nastavi čitanje.');
+            if (!listening && useWebSpeech) {
+                startListening({ keepSpeech: true });
+            }
+            return true;
+        }
+        if (isResumeCommand(cmd)) {
+            addBubble('user', cmd);
+            if (!remainingSpeakChunks.length) {
+                addBubble('assistant', 'Nema pauziranog čitanja. Recite pročitaj ponudu ili ponovi.');
+                statusEl.textContent = 'Nema pauziranog čitanja.';
+                if (!listening && useWebSpeech) {
+                    startListening({ keepSpeech: true });
+                }
+                return true;
+            }
+            addBubble('assistant', 'Nastavljam čitanje.');
+            if (useWebSpeech && !listening) {
+                startListening({ keepSpeech: true });
+            }
+            const result = await resumeSpeaking();
+            statusEl.textContent = result && result.paused
+                ? 'Pauza. Recite nastavi da nastavi čitanje, ili drugu naredbu pa pošalji.'
+                : (listenAgain ? 'Gotovo. Recite sledeću naredbu, pa kažite pošalji.' : 'Čeka naredbu.');
+            if (listenAgain && !stopped && !speakPaused && useWebSpeech && !listening) {
+                startListening({ keepSpeech: true });
+            }
+            return true;
+        }
+        return false;
     }
 
     async function ask(message) {
+        if (await handleLocalPlaybackCommand(message)) {
+            return { ok: true, intent: 'playback_control' };
+        }
         addBubble('user', message);
         statusEl.textContent = 'Tražim odgovor…';
         const waiting = document.createElement('div');
@@ -587,13 +776,35 @@
         }
         addBubble('assistant', data.answer || '');
         renderItems(data.items || [], data.filter_label || '');
-        listenAgain = ['search_offers', 'list_materijal', 'read_offer', 'review_offers', 'decide_offer', 'awaiting_comment', 'next_offer', 'start_approval'].indexOf(data.intent) !== -1;
-        statusEl.textContent = 'Čitam odgovor naglas…';
-        await speak(data.speak || data.answer || '');
+        listenAgain = ['search_offers', 'list_materijal', 'read_offer', 'review_offers', 'decide_offer', 'awaiting_comment', 'next_offer', 'start_approval', 'ask_offer_price', 'ask_offer_partner', 'ask_offer_category'].indexOf(data.intent) !== -1;
+        if (data.intent === 'read_offer' || data.intent === 'review_offers' || data.intent === 'next_offer' || data.intent === 'previous_offer') {
+            clearPausedReading();
+        }
+        statusEl.textContent = 'Čitam odgovor naglas… Recite stop za pauzu.';
+        if (useWebSpeech && !listening) {
+            startListening({ keepSpeech: true });
+        }
+        const keepPause = speakPaused && ['ask_offer_price', 'ask_offer_partner', 'ask_offer_category'].indexOf(data.intent) !== -1;
+        const spoken = await speak(data.speak || data.answer || '', keepPause ? { keepPause: true } : undefined);
+        if (spoken && spoken.paused) {
+            statusEl.textContent = 'Pauza. Recite nastavi da nastavi čitanje, ili drugu naredbu pa pošalji.';
+            if (useWebSpeech && !listening) {
+                startListening({ keepSpeech: true });
+            }
+            return data;
+        }
+        if (keepPause && remainingSpeakChunks.length) {
+            speakPaused = true;
+            statusEl.textContent = 'Pauza. Recite nastavi za ostatak čitanja, ili drugu naredbu pa pošalji.';
+            if (useWebSpeech && !listening) {
+                startListening({ keepSpeech: true });
+            }
+            return data;
+        }
         statusEl.textContent = listenAgain
             ? 'Gotovo. Recite sledeću naredbu, pa kažite pošalji.'
             : 'Čeka naredbu.';
-        if (listenAgain && !stopped) {
+        if (listenAgain && !stopped && useWebSpeech && !listening) {
             startListening({ keepSpeech: true });
         }
         return data;
@@ -792,9 +1003,15 @@
         recognition.maxAlternatives = 1;
         recognition.onstart = function () {
             setListeningUi(true);
-            statusEl.textContent = draftFinal
-                ? 'Slušam. Recite pošalji kada je naredba gotova.'
-                : 'Slušam naredbu. Na kraju recite pošalji.';
+            if (speakingActive) {
+                statusEl.textContent = 'Čitam… Recite stop za pauzu.';
+            } else if (speakPaused) {
+                statusEl.textContent = 'Pauza. Recite nastavi da nastavi čitanje, ili drugu naredbu pa pošalji.';
+            } else {
+                statusEl.textContent = draftFinal
+                    ? 'Slušam. Recite pošalji kada je naredba gotova.'
+                    : 'Slušam naredbu. Na kraju recite pošalji.';
+            }
         };
         recognition.onerror = function (ev) {
             if (ev.error === 'not-allowed') {
@@ -840,6 +1057,29 @@
             }
             const live = (draftFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
             heardEl.textContent = live;
+
+            // Barge-in: stop / nastavi bez „pošalji” dok čita ili je pauza
+            if (speakingActive && isStopCommand(live)) {
+                draftFinal = '';
+                heardEl.textContent = 'stop';
+                pauseSpeaking();
+                addBubble('user', 'stop');
+                addBubble('assistant', 'Pauza. Recite nastavi da nastavi čitanje.');
+                return;
+            }
+            if (speakPaused && !speakingActive && newFinal.trim() && isResumeCommand(newFinal.trim())) {
+                draftFinal = '';
+                heardEl.textContent = 'nastavi';
+                handleLocalPlaybackCommand('nastavi');
+                return;
+            }
+            if (speakPaused && !speakingActive && isStopCommand(live)) {
+                draftFinal = '';
+                heardEl.textContent = 'stop';
+                statusEl.textContent = 'Već je pauza. Recite nastavi ili drugu naredbu pa pošalji.';
+                return;
+            }
+
             const pending = splitSendCommand(live);
             if (pending !== null) {
                 if (!pending) {
@@ -852,7 +1092,9 @@
                 return;
             }
             if (newFinal.trim()) {
-                statusEl.textContent = 'Snimam. Recite pošalji kada je naredba gotova.';
+                statusEl.textContent = speakingActive
+                    ? 'Čitam… Recite stop za pauzu, ili naredbu pa pošalji.'
+                    : 'Snimam. Recite pošalji kada je naredba gotova.';
             }
         };
         try {
@@ -891,6 +1133,14 @@
         });
     }
     stopBtn.addEventListener('click', function () {
+        if (speakingActive || remainingSpeakChunks.length) {
+            pauseSpeaking();
+            addBubble('assistant', 'Pauza. Recite nastavi da nastavi čitanje.');
+            if (useWebSpeech && !listening) {
+                startListening({ keepSpeech: true });
+            }
+            return;
+        }
         stopped = true;
         sending = false;
         listenAgain = false;
@@ -898,6 +1148,7 @@
         heardEl.textContent = '';
         safariHold = false;
         safariQueued = null;
+        clearPausedReading();
         try { recognition?.stop(); } catch (e) {}
         stopMediaTracks();
         stopSpeakWatchdog();
@@ -912,11 +1163,18 @@
             return;
         }
         stopped = false;
+        speakPaused = false;
         safariHold = false;
         safariQueued = null;
-        statusEl.textContent = 'Čitam odgovor naglas…';
-        actuallySpeak(lastSpeak).then(function () {
-            statusEl.textContent = 'Gotovo.';
+        remainingSpeakChunks = chunkText(lastSpeak);
+        statusEl.textContent = 'Čitam odgovor naglas… Recite stop za pauzu.';
+        if (useWebSpeech && !listening) {
+            startListening({ keepSpeech: true });
+        }
+        resumeSpeaking().then(function (result) {
+            statusEl.textContent = result && result.paused
+                ? 'Pauza. Recite nastavi da nastavi čitanje, ili drugu naredbu pa pošalji.'
+                : 'Gotovo.';
         });
     });
     form.addEventListener('submit', function (ev) {

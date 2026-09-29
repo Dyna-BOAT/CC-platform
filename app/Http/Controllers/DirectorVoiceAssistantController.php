@@ -899,6 +899,7 @@ class DirectorVoiceAssistantController extends Controller
             ."• pročitaj mi ponude za projekat, pa ime projekta\n"
             ."• koja je cena ponude / da li je dinar ili evro\n"
             ."• koja je kategorija / ko je ponuđač\n"
+            ."• stop (pauza čitanja) / nastavi\n"
             ."• odobri / odbij komentar previsoka cena / odustani\n"
             ."• preskoči / sledeća / prethodna\n"
             ."• poništi filtere";
