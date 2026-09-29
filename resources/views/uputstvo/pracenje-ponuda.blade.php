@@ -256,6 +256,10 @@
                                             nego je dodat na listu preko forme. Može se uneti odmah na formi ili kasnije na listi.</li>
                                         <li><code>Prosledi na obradu</code> — obaveštenje referentu tehničke pripreme
                                             sa linkom koji otvara taj odgovor na listi upita.</li>
+                                        <li>Na prosleđenom zahtevu referent unosi <strong>prilagođenu ponudu</strong>
+                                            i bira <code>Prosledi na saglasnost investitoru</code>.</li>
+                                        <li>Investitor na istom zahtevu ostavlja <strong>Saglasnost</strong> ili <strong>Komentar</strong>.</li>
+                                        <li>Posle saglasnosti, <code>Potraži ponudu iz nabavke</code> šalje obaveštenje referentu nabavke.</li>
                                     </ul>
 
                                     <figure class="mb-4">

@@ -51,4 +51,5 @@
         <button type="submit" class="btn btn-outline-dark btn-sm">Prosledi na obradu</button>
     </form>
 @endif
+@include('ponuda.partials.prosledjen-zahtev', ['ponuda' => $ponuda])
 </div>

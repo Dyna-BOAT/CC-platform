@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Ponude;
 
 use App\Http\Adapter\TenderStorage;
 use App\Http\Controllers\Controller;
-use App\Models\CommunicationPlan;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\ListaPonudaMaterijal;
@@ -736,9 +735,158 @@ class ListaPonudaController extends Controller
             tenderId: (int) $ponuda->tender_id,
         ));
 
+        if (Schema::hasColumn('lista_ponudas', 'prosledjeno_obradi_at') && ! $ponuda->prosledjeno_obradi_at) {
+            $ponuda->prosledjeno_obradi_at = now();
+            $ponuda->save();
+        }
+
         $names = $recipients->pluck('name')->filter()->implode(', ');
 
         return back()->with('success', 'Obaveštenje je poslato referentu tehničke pripreme'.($names !== '' ? ': '.$names : '').'.');
+    }
+
+    public function proslediNaSaglasnostInvestitoru(Request $request, ListaPonuda $ponuda)
+    {
+        abort_unless(UpitObradaAccess::canAdjust($ponuda), 403, 'Saglasnost može da zatraži referent tehničke pripreme.');
+        abort_unless(filled($ponuda->tender_id), 422, 'Upit nije vezan za tender.');
+        abort_unless($ponuda->prosledjeno_obradi_at, 422, 'Zahtev još nije prosleđen na obradu.');
+        abort_if($ponuda->saglasnost_status === 'saglasnost', 422, 'Investitor je već dao saglasnost.');
+
+        $data = $request->validate([
+            'prilagodjena_ponuda' => ['required', 'string', 'max:10000'],
+        ]);
+
+        $recipients = NotificationSubscriptions::filterUsers(
+            UpitObradaAccess::users($ponuda, 'investitor')
+                ->reject(fn (User $user) => (int) $user->id === (int) Auth::id())
+                ->values(),
+            SaglasnostInvestitoraNotification::class
+        );
+
+        if ($recipients->isEmpty()) {
+            return back()->with('error', 'Na projektu nema investitora kome se obaveštenje može poslati.');
+        }
+
+        $note = trim($data['prilagodjena_ponuda']);
+        $ponuda->prilagodjena_ponuda = $note;
+        $ponuda->saglasnost_status = 'ceka_investitora';
+        $ponuda->investitor_komentar = null;
+        $ponuda->investitor_odgovorio_at = null;
+        $ponuda->save();
+
+        [$partner, $projectName] = $this->upitPartnerIProjekat($ponuda);
+        Notification::send($recipients, new SaglasnostInvestitoraNotification(
+            url: route('lista-upita-ponuda', [
+                'tender' => $ponuda->tender_id,
+                'odgovor' => $ponuda->id,
+            ]),
+            partnerName: $partner,
+            projectName: $projectName,
+            prilagodjenaPonuda: $note,
+            listaPonudaId: (int) $ponuda->id,
+            tenderId: (int) $ponuda->tender_id,
+        ));
+
+        $names = $recipients->pluck('name')->filter()->implode(', ');
+
+        return back()->with('success', 'Zahtev za saglasnost je poslat investitoru'.($names !== '' ? ': '.$names : '').'.');
+    }
+
+    public function sacuvajSaglasnostInvestitora(Request $request, ListaPonuda $ponuda)
+    {
+        abort_unless(UpitObradaAccess::canRecordInvestor($ponuda), 403, 'Saglasnost ili komentar unosi investitor.');
+        abort_unless($ponuda->saglasnost_status === 'ceka_investitora', 422, 'Zahtev trenutno ne čeka odgovor investitora.');
+
+        $data = $request->validate([
+            'odluka' => ['required', 'in:saglasnost,komentar'],
+            'investitor_komentar' => ['nullable', 'string', 'max:10000', 'required_if:odluka,komentar'],
+        ]);
+
+        $ponuda->saglasnost_status = $data['odluka'];
+        $ponuda->investitor_komentar = filled($data['investitor_komentar'] ?? null)
+            ? trim((string) $data['investitor_komentar'])
+            : null;
+        $ponuda->investitor_odgovorio_at = now();
+        $ponuda->save();
+
+        $recipients = NotificationSubscriptions::filterUsers(
+            $this->tehnickaPripremaReferenti($ponuda)
+                ->reject(fn (User $user) => (int) $user->id === (int) Auth::id())
+                ->values(),
+            InvestitorOdgovorioNaUpitNotification::class
+        );
+        $label = $data['odluka'] === 'saglasnost' ? 'Saglasnost investitora je sačuvana.' : 'Komentar investitora je sačuvan.';
+        if ($recipients->isEmpty()) {
+            return back()->with('success', $label.' Na projektu nema referenta tehničke pripreme, pa obaveštenje nije poslato.');
+        }
+
+        [$partner, $projectName] = $this->upitPartnerIProjekat($ponuda);
+        Notification::send($recipients, new InvestitorOdgovorioNaUpitNotification(
+            url: route('lista-upita-ponuda', [
+                'tender' => $ponuda->tender_id,
+                'odgovor' => $ponuda->id,
+            ]),
+            partnerName: $partner,
+            projectName: $projectName,
+            odluka: $data['odluka'],
+            komentar: $ponuda->investitor_komentar,
+            listaPonudaId: (int) $ponuda->id,
+            tenderId: (int) $ponuda->tender_id,
+        ));
+
+        return back()->with('success', $label);
+    }
+
+    public function potraziPonuduIzNabavke(ListaPonuda $ponuda)
+    {
+        abort_unless(UpitObradaAccess::canAdjust($ponuda), 403, 'Ponudu iz nabavke traži referent tehničke pripreme.');
+        abort_unless($ponuda->saglasnost_status === 'saglasnost', 422, 'Konkretna ponuda se traži tek posle saglasnosti investitora.');
+        abort_unless(filled($ponuda->tender_id), 422, 'Upit nije vezan za tender.');
+
+        $recipients = NotificationSubscriptions::filterUsers(
+            UpitObradaAccess::users($ponuda, 'nabavka')
+                ->reject(fn (User $user) => (int) $user->id === (int) Auth::id())
+                ->values(),
+            PonudaIzNabavkeNotification::class
+        );
+
+        if ($recipients->isEmpty()) {
+            return back()->with('error', 'Na projektu nema referenta nabavke kome se obaveštenje može poslati.');
+        }
+
+        $ponuda->nabavka_zatrazena_at = now();
+        $ponuda->save();
+
+        [$partner, $projectName] = $this->upitPartnerIProjekat($ponuda);
+        Notification::send($recipients, new PonudaIzNabavkeNotification(
+            url: route('lista-upita-ponuda', [
+                'tender' => $ponuda->tender_id,
+                'odgovor' => $ponuda->id,
+            ]),
+            partnerName: $partner,
+            projectName: $projectName,
+            listaPonudaId: (int) $ponuda->id,
+            tenderId: (int) $ponuda->tender_id,
+        ));
+
+        $names = $recipients->pluck('name')->filter()->implode(', ');
+
+        return back()->with('success', 'Nabavka je obaveštena da potraži konkretnu ponudu'.($names !== '' ? ': '.$names : '').'.');
+    }
+
+    /**
+     * @return array{0: string, 1: ?string}
+     */
+    private function upitPartnerIProjekat(ListaPonuda $ponuda): array
+    {
+        $ponuda->loadMissing(['project', 'tender.project', 'poslovniPartner']);
+        $partner = $ponuda->poslovniPartner?->naziv
+            ?? $ponuda->naziv_ponudjaca
+            ?? 'Kooperant';
+        $projectName = $ponuda->project?->name
+            ?? $ponuda->tender?->project?->name;
+
+        return [(string) $partner, $projectName];
     }
 
     public function update(Request $request, ListaPonuda $ponuda)

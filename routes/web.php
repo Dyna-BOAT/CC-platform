@@ -919,6 +919,15 @@ Route::post('/ponude/{ponuda}/odgovor-tekst', [ListaPonudaController::class, 'up
 Route::post('/ponude/{ponuda}/prosledi-odgovor', [ListaPonudaController::class, 'proslediOdgovorNaObradu'])
     ->name('ponude.prosledi-odgovor')
     ->middleware('auth');
+Route::post('/ponude/{ponuda}/saglasnost-investitora', [ListaPonudaController::class, 'proslediNaSaglasnostInvestitoru'])
+    ->name('ponude.saglasnost-investitora')
+    ->middleware('auth');
+Route::post('/ponude/{ponuda}/saglasnost-investitora/odgovor', [ListaPonudaController::class, 'sacuvajSaglasnostInvestitora'])
+    ->name('ponude.saglasnost-investitora.odgovor')
+    ->middleware('auth');
+Route::post('/ponude/{ponuda}/ponuda-iz-nabavke', [ListaPonudaController::class, 'potraziPonuduIzNabavke'])
+    ->name('ponude.ponuda-iz-nabavke')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('auth');
