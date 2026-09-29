@@ -2909,15 +2909,81 @@ class PlanUgovaranjaController extends Controller
                 ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             }
 
-            $result = $pipeline->run($localPath, $candidate['filename'] ?? basename($localPath));
-            $items = $result['items'];
+            $items = [];
+            $provider = 'none';
+            $legacyMethod = null;
+
+            try {
+                $result = $pipeline->run($localPath, $candidate['filename'] ?? basename($localPath));
+                $items = $result['items'];
+                $provider = $result['document']->source;
+            } catch (\App\Services\DocumentAi\DocumentAiException $e) {
+                \Log::info('GK PDF BOQ Document AI failed, trying legacy OCR', ['error' => $e->getMessage()]);
+                $provider = 'docai-failed';
+            }
+
+            // Document AI često uhvati samo tehnički list (5–8 redova).
+            // Paddle+heuristika+Ollama ide kroz više strana — spoji / zameni ako je bogatiji.
+            try {
+                $legacy = $extractor->extractPdfBoqFromPath($localPath);
+                $legacyRows = $legacy['rows'] ?? [];
+                $legacyMethod = $legacy['method'] ?? 'pdf-legacy';
+                if ($legacyRows !== []) {
+                    $mappedLegacy = [];
+                    foreach ($legacyRows as $row) {
+                        $mappedLegacy[] = [
+                            'sifra' => $row['sifra'] ?? null,
+                            'redni_broj' => $row['sifra'] ?? null,
+                            'opis' => $row['opis'] ?? null,
+                            'jm' => $row['jedinica'] ?? null,
+                            'jedinica' => $row['jedinica'] ?? null,
+                            'kolicina' => $row['kolicina'] ?? null,
+                            'cena' => null,
+                            'ukupno' => null,
+                            'provider' => $legacyMethod,
+                            'extract_path' => 'pdf-legacy',
+                            'page' => null,
+                            'match_key' => mb_strtolower(trim(
+                                ($row['sifra'] ?? '').'|'.($row['opis'] ?? '').'|'.($row['jedinica'] ?? '')
+                            )),
+                        ];
+                    }
+                    $merged = $this->mergeGkBoqDraftItems($items, $mappedLegacy);
+                    if (
+                        count($merged) > count($items)
+                        || count($items) < 12
+                        || count($mappedLegacy) > count($items)
+                    ) {
+                        $items = count($mappedLegacy) > count($merged) ? $mappedLegacy : $merged;
+                        $provider = $provider === 'none' || $provider === 'docai-failed'
+                            ? $legacyMethod
+                            : $provider.'+'.$legacyMethod;
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::info('GK PDF BOQ legacy merge skipped', ['error' => $e->getMessage()]);
+                if ($items === []) {
+                    return response()->json([
+                        'ok' => false,
+                        'reason' => 'empty',
+                        'message' => $this->utf8ForJson(
+                            'PDF nije pročitan (Document AI i OCR). '
+                            .$e->getMessage()
+                            .' Proveri PaddleOCR/Docling ili dodaj Excel.'
+                        ),
+                        'ponuda' => $ponuda,
+                        'provider' => $provider,
+                    ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+                }
+            }
+
             if ($items === []) {
                 return response()->json([
                     'ok' => false,
                     'reason' => 'empty',
-                    'message' => 'Document AI nije prepoznao stavke sa količinom. Ispravi PDF ili dodaj Excel verziju.',
+                    'message' => 'Nije prepoznata nijedna stavka sa količinom iz PDF-a. Dodaj Excel verziju odobrene ponude.',
                     'ponuda' => $ponuda,
-                    'provider' => $result['document']->source,
+                    'provider' => $provider,
                 ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             }
 
@@ -2940,7 +3006,8 @@ class PlanUgovaranjaController extends Controller
 
             $payload = [
                 'status' => 'draft',
-                'provider' => $result['document']->source,
+                'provider' => $provider,
+                'legacy_method' => $legacyMethod,
                 'extracted_at' => now()->toIso8601String(),
                 'plan_ugovaranja_id' => $data['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id,
                 'ponuda' => $ponuda,
@@ -2951,18 +3018,11 @@ class PlanUgovaranjaController extends Controller
             return response()->json([
                 'ok' => true,
                 'draft' => $payload,
-                'message' => 'Napravljena draft tabela ('.count($rows).' stavki, provider: '.$result['document']->source.').'
+                'message' => 'Napravljena draft tabela ('.count($rows).' stavki, '.$provider.').'
                     .(count($rows) < 12
-                        ? ' Malo stavki za višestrani PDF — pregledaj draft; ako fali predmer, proveri Docling/Paddle ili dodaj Excel.'
-                        : ' Pregledaj i potvrdi.'),
+                        ? ' Malo stavki — pregledaj draft ili dodaj Excel predmer.'
+                        : ' Pregledaj opise i potvrdi.'),
             ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-        } catch (\App\Services\DocumentAi\DocumentAiException $e) {
-            return response()->json([
-                'ok' => false,
-                'reason' => $e->codeKey,
-                'message' => $this->utf8ForJson($e->getMessage()),
-                'ponuda' => $ponuda,
-            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (\Throwable $e) {
             return response()->json([
                 'ok' => false,
@@ -4096,6 +4156,43 @@ class PlanUgovaranjaController extends Controller
             'promenePoVerziji',
             'predmerOfferGap'
         ));
+    }
+
+    /**
+     * Spoji Document AI + legacy PDF OCR redove (po šifri/opisu).
+     *
+     * @param  list<array<string, mixed>>  $primary
+     * @param  list<array<string, mixed>>  $secondary
+     * @return list<array<string, mixed>>
+     */
+    private function mergeGkBoqDraftItems(array $primary, array $secondary): array
+    {
+        $out = [];
+        $seen = [];
+        foreach (array_merge($primary, $secondary) as $item) {
+            $sifra = trim((string) ($item['sifra'] ?? $item['redni_broj'] ?? ''));
+            $opis = trim((string) ($item['opis'] ?? ''));
+            $key = $this->gkPredmerRowKey($sifra !== '' ? $sifra : null, $opis !== '' ? $opis : null);
+            if ($key === 'o:' || $key === 's:') {
+                continue;
+            }
+            if (isset($seen[$key])) {
+                $idx = $seen[$key];
+                $prev = $out[$idx];
+                $prevLen = mb_strlen((string) ($prev['opis'] ?? ''));
+                $newLen = mb_strlen($opis);
+                // Zadrži duži / jasniji opis
+                if ($newLen > $prevLen + 5) {
+                    $out[$idx] = $item;
+                }
+
+                continue;
+            }
+            $seen[$key] = count($out);
+            $out[] = $item;
+        }
+
+        return $out;
     }
 
     private function gkPredmerRowKey(?string $sifra, ?string $opis): string

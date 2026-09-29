@@ -694,6 +694,20 @@ class OdobrenaPonudaKolicinaExtractor
     }
 
     /**
+     * PDF putanja → BOQ redovi (Paddle OCR + heuristika + Ollama).
+     * Koristi se kao pojačanje kad Document AI vrati premalo stavki.
+     *
+     * @return array{
+     *   rows: list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>,
+     *   method: string
+     * }
+     */
+    public function extractPdfBoqFromPath(string $absolutePath): array
+    {
+        return $this->fromPdf($absolutePath);
+    }
+
+    /**
      * @return array{rows: list<array{sifra: ?string, opis: ?string, jedinica: ?string, kolicina: float}>, method: string}
      */
     private function fromPdf(string $path): array
