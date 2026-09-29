@@ -2951,7 +2951,10 @@ class PlanUgovaranjaController extends Controller
             return response()->json([
                 'ok' => true,
                 'draft' => $payload,
-                'message' => 'Napravljena draft tabela ('.count($rows).' stavki, provider: '.$result['document']->source.'). Pregledaj i potvrdi.',
+                'message' => 'Napravljena draft tabela ('.count($rows).' stavki, provider: '.$result['document']->source.').'
+                    .(count($rows) < 12
+                        ? ' Malo stavki za višestrani PDF — pregledaj draft; ako fali predmer, proveri Docling/Paddle ili dodaj Excel.'
+                        : ' Pregledaj i potvrdi.'),
             ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         } catch (\App\Services\DocumentAi\DocumentAiException $e) {
             return response()->json([

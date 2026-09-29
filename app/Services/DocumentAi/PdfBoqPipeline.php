@@ -17,7 +17,14 @@ class PdfBoqPipeline
      */
     public function run(string $absolutePath, ?string $filename = null): array
     {
-        $doc = $this->router->analyze($absolutePath, $filename);
+        // Za predmer tabele preferiraj accurate (Docling); vrati na staro posle.
+        $prevTableMode = config('ai.docling.table_mode');
+        config(['ai.docling.table_mode' => 'accurate']);
+        try {
+            $doc = $this->router->analyze($absolutePath, $filename);
+        } finally {
+            config(['ai.docling.table_mode' => $prevTableMode]);
+        }
         $items = $this->extractor->extract($doc);
 
         return [

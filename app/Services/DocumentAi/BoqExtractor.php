@@ -10,7 +10,7 @@ use App\Support\PredmerSifra;
  */
 class BoqExtractor
 {
-    private const JM = 'm2|m²|m3|m³|m1|m¹|kom|kg|t|h|ls|pauš|paus|set|kom\.|km|a|ha';
+    private const JM = 'm2|m²|m3|m³|m1|m¹|kom|kg|t|h|ls|pauš|paus|set|kom\.|km|ha|m';
 
     public function __construct(
         private readonly ?BoqOpisNormalizer $opisNormalizer = null,
@@ -42,49 +42,127 @@ class BoqExtractor
         $items = [];
         $seen = [];
 
-        foreach ($doc->tables as $table) {
-            foreach ($this->fromTable($table, $doc->source) as $item) {
-                $key = $item['match_key'];
-                if (isset($seen[$key])) {
+        $add = function (array $batch) use (&$items, &$seen): void {
+            foreach ($batch as $item) {
+                $key = (string) ($item['match_key'] ?? '');
+                if ($key === '') {
                     continue;
                 }
-                $seen[$key] = true;
-                $items[] = $item;
-            }
-        }
-
-        if ($items === [] && $doc->markdown !== '') {
-            foreach (MarkdownTableParser::parse($doc->markdown) as $table) {
-                foreach ($this->fromTable($table, $doc->source) as $item) {
-                    $key = $item['match_key'];
-                    if (isset($seen[$key])) {
-                        continue;
-                    }
-                    $seen[$key] = true;
+                if (! isset($seen[$key])) {
+                    $seen[$key] = count($items);
                     $items[] = $item;
+
+                    continue;
                 }
+                $idx = $seen[$key];
+                if ($this->itemScore($item) > $this->itemScore($items[$idx])) {
+                    $items[$idx] = $item;
+                }
+            }
+        };
+
+        // 1) Strukturalne tabele (sve stranice / svi blokovi)
+        foreach ($doc->tables as $table) {
+            $add($this->fromTable($table, $doc->source));
+        }
+
+        // 2) Markdown tabele — uvek spoji (ne samo kad je prazno); Docling često
+        //    pronađe malu „tehničku” tabelu na 1. strani, a predmer je u MD / tekstu.
+        if ($doc->markdown !== '') {
+            foreach (MarkdownTableParser::parse($doc->markdown) as $table) {
+                $add($this->fromTable($table, $doc->source));
             }
         }
 
-        if ($items === []) {
-            $text = $doc->text !== '' ? $doc->text : $doc->markdown;
-            foreach ($this->fromPlainText($text, $doc->source) as $item) {
-                $key = $item['match_key'];
-                if (isset($seen[$key])) {
-                    continue;
-                }
-                $seen[$key] = true;
-                $items[] = $item;
-            }
+        // 3) Plain / regex — uvek po celom tekstu (više strana)
+        $text = $doc->text !== '' ? $doc->text : $doc->markdown;
+        if ($text !== '') {
+            $add($this->fromPlainText($text, $doc->source));
         }
 
         $items = $this->opis()->cleanItems($items);
+        $items = $this->preferPredmerOverSpecSheet($items);
 
         usort($items, function ($a, $b) {
             return PredmerSifra::compare($a['sifra'] ?? $a['redni_broj'], $b['sifra'] ?? $b['redni_broj']);
         });
 
+        return array_values($items);
+    }
+
+    /**
+     * Ako ima pravih predmer šifara (1.1, 5.2…), zadrži i tehničke dimenzije
+     * ali ne odbacuj predmer. Ako ima SAMO „spec sheet” i malo redova — ostavi ih.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function preferPredmerOverSpecSheet(array $items): array
+    {
+        if (count($items) < 2) {
+            return $items;
+        }
+
+        $predmer = [];
+        $spec = [];
+        foreach ($items as $item) {
+            if ($this->looksLikePredmerRow($item)) {
+                $predmer[] = $item;
+            } else {
+                $spec[] = $item;
+            }
+        }
+
+        // Imamo solidan predmer → vrati predmer + spec (korisnik vidi sve), predmer prvi po sortu kasnije
+        if (count($predmer) >= 5) {
+            return array_merge($predmer, $spec);
+        }
+
         return $items;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function looksLikePredmerRow(array $item): bool
+    {
+        $sifra = trim((string) ($item['sifra'] ?? $item['redni_broj'] ?? ''));
+        if (preg_match('/^\d+\.\d+/', $sifra)) {
+            return true;
+        }
+        $opis = mb_strtolower((string) ($item['opis'] ?? ''));
+        if (preg_match('/\b(iskop|beton|armatur|fasad|molersk|hidroizol|pod|zidar|limar|stolar|instala|nosač|montaž|demontaž|obrada|malter|fasada)\b/u', $opis)) {
+            return true;
+        }
+        if (preg_match('/^(dimenzije objekta|ukupna površina|raster|svetla visina|dužine)\b/u', $opis)) {
+            return false;
+        }
+
+        return $sifra !== '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function itemScore(array $item): int
+    {
+        $score = 0;
+        $sifra = trim((string) ($item['sifra'] ?? $item['redni_broj'] ?? ''));
+        if (preg_match('/^\d+\.\d+/', $sifra)) {
+            $score += 50;
+        } elseif ($sifra !== '') {
+            $score += 10;
+        }
+        $opis = (string) ($item['opis'] ?? '');
+        $score += min(40, mb_strlen($opis));
+        if ($item['kolicina'] !== null) {
+            $score += 5;
+        }
+        if ($this->looksLikePredmerRow($item)) {
+            $score += 20;
+        }
+
+        return $score;
     }
 
     /**
