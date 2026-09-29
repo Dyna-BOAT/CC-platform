@@ -128,6 +128,53 @@ class DirectorVoiceAssistantTest extends TestCase
             ->assertSee('Ponuda za cement', false);
     }
 
+    public function test_answers_offer_price_and_currency_after_list(): void
+    {
+        Role::create(['name' => 'Direktor']);
+        $director = User::factory()->create();
+        $director->assignRole('Direktor');
+
+        $this->makeMaterialOffer($director, 'Put Inzenjering', '2024-01-15');
+
+        $this->actingAs($director)
+            ->postJson(route('asistent-direktora.ask'), [
+                'message' => 'daj mi pristigle ponude za materijale',
+            ])
+            ->assertOk();
+
+        $price = $this->actingAs($director)
+            ->postJson(route('asistent-direktora.ask'), [
+                'message' => 'koja je cena ponude',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('intent', 'ask_offer_price')
+            ->assertJsonPath('price', 12000)
+            ->assertJsonPath('currency', 'EUR');
+
+        $speak = mb_strtolower((string) $price->json('speak'));
+        $this->assertStringContainsString('evro', $speak);
+        $this->assertStringContainsString('još pitanja', $speak);
+
+        $currency = $this->actingAs($director)
+            ->postJson(route('asistent-direktora.ask'), [
+                'message' => 'da li je dinar ili evro',
+            ])
+            ->assertOk()
+            ->assertJsonPath('intent', 'ask_offer_price')
+            ->assertJsonPath('currency', 'EUR');
+
+        $this->assertStringContainsString('evro', mb_strtolower((string) $currency->json('speak')));
+
+        $this->actingAs($director)
+            ->postJson(route('asistent-direktora.ask'), [
+                'message' => 'ko je ponuđač',
+            ])
+            ->assertOk()
+            ->assertJsonPath('intent', 'ask_offer_partner')
+            ->assertJsonPath('partner', 'Put Inzenjering');
+    }
+
     private function makeMaterialOffer(
         User $user,
         string $partner,

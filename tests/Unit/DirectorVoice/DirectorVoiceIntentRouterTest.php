@@ -170,4 +170,61 @@ class DirectorVoiceIntentRouterTest extends TestCase
 
         $this->assertSame('search_offers', $route['type']);
     }
+
+    public function test_asks_offer_price(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('koja je cena ponude');
+
+        $this->assertSame('ask_offer_price', $route['type']);
+    }
+
+    public function test_asks_currency_dinar_or_euro(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('da li je dinar ili evro');
+
+        $this->assertSame('ask_offer_price', $route['type']);
+    }
+
+    public function test_read_price_is_not_full_pdf_read(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('pročitaj mi cenu');
+
+        $this->assertSame('ask_offer_price', $route['type']);
+    }
+
+    public function test_reject_with_cena_in_comment_is_still_decision(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('odbij komentar previsoka cena');
+
+        $this->assertSame('decide_offer', $route['type']);
+        $this->assertSame('reject', $route['decision']);
+    }
+
+    public function test_asks_who_is_bidder(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('ko je ponuđač');
+
+        $this->assertSame('ask_offer_partner', $route['type']);
+    }
+
+    public function test_asks_offer_category(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('koja je kategorija ponude');
+
+        $this->assertSame('ask_offer_category', $route['type']);
+    }
+
+    public function test_listing_by_category_is_still_search(): void
+    {
+        $router = new DirectorVoiceIntentRouter();
+        $route = $router->classify('daj mi ponude kategorija betonske');
+
+        $this->assertSame('search_offers', $route['type']);
+    }
 }

@@ -8,7 +8,9 @@ use App\Services\DirectorVoice\DirectorVoiceIntentRouter;
 use App\Services\DirectorVoice\DirectorVoicePonudaDecisionService;
 use App\Services\DirectorVoice\MaterijalPonudeListService;
 use App\Services\DirectorVoice\DirectorVoiceTtsService;
+use App\Services\DirectorVoice\OfferFactsSpeech;
 use App\Services\DirectorVoice\PonudaPdfReader;
+use App\Services\DirectorVoice\SerbianAmountSpeech;
 use App\Services\Whisper\WhisperApiClient;
 use App\Support\DirectorVoiceAssistantAccess;
 use Illuminate\Http\JsonResponse;
@@ -142,6 +144,18 @@ class DirectorVoiceAssistantController extends Controller
 
         if (in_array($intent['type'], ['search_offers', 'list_materijal'], true)) {
             return response()->json($this->searchOffers($list, $parser, $request, $intent, true));
+        }
+
+        if ($intent['type'] === 'ask_offer_price') {
+            return response()->json($this->answerOfferPrice($request, $intent));
+        }
+
+        if ($intent['type'] === 'ask_offer_partner') {
+            return response()->json($this->answerOfferPartner($request, $intent));
+        }
+
+        if ($intent['type'] === 'ask_offer_category') {
+            return response()->json($this->answerOfferCategory($request, $intent));
         }
 
         if ($intent['type'] === 'read_offer') {
@@ -409,6 +423,237 @@ class DirectorVoiceAssistantController extends Controller
     }
 
     /**
+     * @param  array{index?: int|null}  $intent
+     * @return array<string, mixed>
+     */
+    private function answerOfferPrice(Request $request, array $intent): array
+    {
+        $ctx = $this->resolveCurrentOfferContext($request, $intent, 'ask_offer_price');
+        if (isset($ctx['error'])) {
+            return $ctx['error'];
+        }
+
+        /** @var ListaPonuda $ponuda */
+        $ponuda = $ctx['ponuda'];
+        $items = $ctx['items'];
+        $offset = $ctx['offset'];
+
+        $speech = new SerbianAmountSpeech;
+        $partner = $speech->companyName(
+            (string) ($ponuda->poslovniPartner?->naziv
+                ?: $ponuda->naziv_ponudjaca
+                ?: $ponuda->poslovni_partner_name
+                ?: ($items[$offset]['partner'] ?? 'ponuđač'))
+        );
+        $amount = $ponuda->vrednost_radova !== null ? (float) $ponuda->vrednost_radova : null;
+        $valutaRaw = strtoupper(trim((string) ($ponuda->valuta_placanja ?: ($items[$offset]['valuta'] ?? ''))));
+        $valutaLabel = $this->currencySpeakLabel($valutaRaw);
+        $more = $this->moreQuestionsPrompt();
+
+        if ($amount === null || $amount <= 0) {
+            $msg = 'Za ponudu '.$partner.' cena nije uneta na listi.';
+            if ($valutaLabel !== '') {
+                $msg .= ' Valuta na listi je '.$valutaLabel.'.';
+            } else {
+                $msg .= ' Valuta takođe nije navedena.';
+            }
+            $msg .= ' '.$more;
+
+            return $this->withList($request, [
+                'ok' => true,
+                'intent' => 'ask_offer_price',
+                'answer' => $msg,
+                'speak' => $msg,
+                'price' => null,
+                'currency' => $valutaRaw !== '' ? $valutaRaw : null,
+            ]);
+        }
+
+        $spoken = $speech->money($amount, $valutaRaw !== '' ? $valutaRaw : 'RSD');
+        $formatted = number_format($amount, 2, ',', '.');
+        $answer = 'Cena ponude '.$partner.' je '.$formatted
+            .($valutaRaw !== '' ? ' '.$valutaRaw : '')
+            .'. '
+            .'Za govor: '.$spoken.'. '
+            .'Valuta: '.($valutaLabel !== '' ? $valutaLabel : 'nije navedena').'. '
+            .$more;
+
+        $speak = 'Cena ponude '.$partner.' je '.$spoken.'. '
+            .'Valuta je '.($valutaLabel !== '' ? $valutaLabel : 'nije navedena').'. '
+            .$more;
+
+        return $this->withList($request, [
+            'ok' => true,
+            'intent' => 'ask_offer_price',
+            'answer' => $answer,
+            'speak' => $speak,
+            'price' => $amount,
+            'currency' => $valutaRaw !== '' ? $valutaRaw : null,
+        ]);
+    }
+
+    /**
+     * @param  array{index?: int|null}  $intent
+     * @return array<string, mixed>
+     */
+    private function answerOfferPartner(Request $request, array $intent): array
+    {
+        $ctx = $this->resolveCurrentOfferContext($request, $intent, 'ask_offer_partner');
+        if (isset($ctx['error'])) {
+            return $ctx['error'];
+        }
+
+        /** @var ListaPonuda $ponuda */
+        $ponuda = $ctx['ponuda'];
+        $items = $ctx['items'];
+        $offset = $ctx['offset'];
+
+        $speech = new SerbianAmountSpeech;
+        $raw = (string) ($ponuda->poslovniPartner?->naziv
+            ?: $ponuda->naziv_ponudjaca
+            ?: $ponuda->poslovni_partner_name
+            ?: ($items[$offset]['partner'] ?? ''));
+        $spoken = $speech->companyName($raw !== '' ? $raw : 'nepoznat ponuđač');
+        $more = $this->moreQuestionsPrompt();
+
+        if (trim($raw) === '' || mb_strtolower(trim($raw)) === 'nepoznat ponuđač') {
+            $msg = 'Ponuđač nije naveden na listi. '.$more;
+
+            return $this->withList($request, [
+                'ok' => true,
+                'intent' => 'ask_offer_partner',
+                'answer' => $msg,
+                'speak' => $msg,
+                'partner' => null,
+            ]);
+        }
+
+        $answer = 'Ponuđač je '.$raw.'. '.$more;
+        $speak = 'Ponuđač je '.$spoken.'. '.$more;
+
+        return $this->withList($request, [
+            'ok' => true,
+            'intent' => 'ask_offer_partner',
+            'answer' => $answer,
+            'speak' => $speak,
+            'partner' => $raw,
+        ]);
+    }
+
+    /**
+     * @param  array{index?: int|null}  $intent
+     * @return array<string, mixed>
+     */
+    private function answerOfferCategory(Request $request, array $intent): array
+    {
+        $ctx = $this->resolveCurrentOfferContext($request, $intent, 'ask_offer_category');
+        if (isset($ctx['error'])) {
+            return $ctx['error'];
+        }
+
+        /** @var ListaPonuda $ponuda */
+        $ponuda = $ctx['ponuda'];
+        $items = $ctx['items'];
+        $offset = $ctx['offset'];
+
+        $category = trim((string) ($items[$offset]['kategorija'] ?? ''));
+        if ($category === '') {
+            $facts = (new OfferFactsSpeech)->facts($ponuda);
+            $category = trim((string) ($facts['category'] ?? ''));
+        }
+
+        $more = $this->moreQuestionsPrompt();
+        if ($category === '') {
+            $msg = 'Kategorija ponude nije navedena. '.$more;
+
+            return $this->withList($request, [
+                'ok' => true,
+                'intent' => 'ask_offer_category',
+                'answer' => $msg,
+                'speak' => $msg,
+                'category' => null,
+            ]);
+        }
+
+        $msg = 'Kategorija ponude je '.$category.'. '.$more;
+
+        return $this->withList($request, [
+            'ok' => true,
+            'intent' => 'ask_offer_category',
+            'answer' => $msg,
+            'speak' => $msg,
+            'category' => $category,
+        ]);
+    }
+
+    /**
+     * @param  array{index?: int|null}  $intent
+     * @return array{ponuda: ListaPonuda, items: array<int, array<string, mixed>>, offset: int}|array{error: array<string, mixed>}
+     */
+    private function resolveCurrentOfferContext(Request $request, array $intent, string $intentName): array
+    {
+        $session = $request->session()->get(MaterijalPonudeListService::SESSION_KEY, []);
+        $ids = array_values($session['ids'] ?? []);
+        $items = $session['items'] ?? [];
+        if ($ids === []) {
+            return [
+                'error' => [
+                    'ok' => false,
+                    'intent' => $intentName,
+                    'answer' => 'Nema otvorene ponude. Prvo recite pročitaj ponudu ili izlistajte ponude.',
+                    'speak' => 'Nema otvorene ponude. Prvo pročitajte ponudu.',
+                    'items' => [],
+                ],
+            ];
+        }
+
+        $index = (int) ($intent['index'] ?: $this->currentIndex($request));
+        $index = min(count($ids), max(1, $index));
+        $offset = $index - 1;
+        $ponuda = ListaPonuda::query()
+            ->with(['poslovniPartner', 'vrstaRadova', 'pozicijaRadova', 'materijali'])
+            ->find($ids[$offset] ?? null);
+        if (! $ponuda) {
+            return [
+                'error' => [
+                    'ok' => false,
+                    'intent' => $intentName,
+                    'answer' => 'Ponuda više nije u evidenciji.',
+                    'speak' => 'Ponuda više nije u evidenciji.',
+                    'items' => $items,
+                ],
+            ];
+        }
+
+        return [
+            'ponuda' => $ponuda,
+            'items' => $items,
+            'offset' => $offset,
+        ];
+    }
+
+    private function moreQuestionsPrompt(): string
+    {
+        return 'Imate li još pitanja? Možete pitati za cenu, kategoriju ili ko je ponuđač. Ili recite odobri, odbij ili odustani.';
+    }
+
+    private function currencySpeakLabel(string $code): string
+    {
+        $c = mb_strtoupper(trim($code));
+        if (in_array($c, ['EUR', '€', 'EVRO', 'EVRA'], true)) {
+            return 'evro';
+        }
+        if (in_array($c, ['RSD', 'DIN', 'DINAR', 'DINARA'], true)) {
+            return 'dinar';
+        }
+        if (in_array($c, ['USD', '$'], true)) {
+            return 'dolar';
+        }
+
+        return $c !== '' ? mb_strtolower($c) : '';
+    }
+
+    /**
      * @param  array{decision?: string|null, comment?: string|null, index?: int|null}  $intent
      * @return array<string, mixed>
      */
@@ -601,7 +846,8 @@ class DirectorVoiceAssistantController extends Controller
         $who = $item['partner'] ?? 'ponuđač';
 
         return 'Završila sam iščitavanje ponude '.$index.' od '.$total.', '.$who
-            .'. Kako da označim navedenu ponudu? Recite odobri, odbij ili odustani. Ako odbijate ili odustajete, recite i komentar. Ili recite preskoči za sledeću.';
+            .'. Imate li pitanja? Možete pitati koja je cena, koja je kategorija, ili ko je ponuđač.'
+            .' Kako da označim navedenu ponudu? Recite odobri, odbij ili odustani. Ako odbijate ili odustajete, recite i komentar. Ili recite preskoči za sledeću.';
     }
 
     /**
@@ -651,6 +897,8 @@ class DirectorVoiceAssistantController extends Controller
             ."• pročitaj mi poslednju pristiglu ponudu za materijal\n"
             ."• otvori sve ponude (samo neobrađene)\n"
             ."• pročitaj mi ponude za projekat, pa ime projekta\n"
+            ."• koja je cena ponude / da li je dinar ili evro\n"
+            ."• koja je kategorija / ko je ponuđač\n"
             ."• odobri / odbij komentar previsoka cena / odustani\n"
             ."• preskoči / sledeća / prethodna\n"
             ."• poništi filtere";

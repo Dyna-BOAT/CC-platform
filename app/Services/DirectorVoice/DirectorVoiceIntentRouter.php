@@ -31,6 +31,27 @@ class DirectorVoiceIntentRouter
             'comment' => null,
         ];
 
+        if ($this->isPriceQuestion($q)) {
+            return array_merge($base, [
+                'type' => 'ask_offer_price',
+                'index' => $this->resolveIndex($q),
+            ]);
+        }
+
+        if ($this->isPartnerQuestion($q)) {
+            return array_merge($base, [
+                'type' => 'ask_offer_partner',
+                'index' => $this->resolveIndex($q),
+            ]);
+        }
+
+        if ($this->isCategoryQuestion($q)) {
+            return array_merge($base, [
+                'type' => 'ask_offer_category',
+                'index' => $this->resolveIndex($q),
+            ]);
+        }
+
         if ($this->isReadRequest($q)) {
             $index = $this->resolveIndex($q);
             if ($this->isLatest($q)) {
@@ -136,8 +157,83 @@ class DirectorVoiceIntentRouter
         return preg_replace('/\s+/u', ' ', $q) ?? $q;
     }
 
+    private function isPriceQuestion(string $q): bool
+    {
+        if (preg_match('/\b(odobri|odbij|odustani|odustajem)\b/u', $q)) {
+            return false;
+        }
+
+        if (preg_match('/\b(koja|kakva|kolika|koliki)\s+(je\s+)?(cena|cijena|vrednost|vrijednost|iznos)\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(cena|cijena|vrednost|vrijednost|iznos)\s+(ponude|ove\s+ponude|te\s+ponude)?\b/u', $q)
+            && preg_match('/\b(reci|recite|kaži|kazi|pročitaj|procitaj|koja|kakva|kolik|ponovi)\b/u', $q)
+        ) {
+            return true;
+        }
+        if (preg_match('/\b(koliko\s+košta|koliko\s+kosta|koliko\s+je\s+(ponuda|to|iznos|cena))\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(u\s+čemu|u\s+cemu|koja\s+valuta|valuta\s+ponude|dinar\w*\s+ili\s+evr\w*|evr\w*\s+ili\s+dinar\w*)\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(pročitaj|procitaj|reci|kaži)\s+(mi\s+)?(cenu|cijena|vrednost|iznos|valutu)\b/u', $q)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function isPartnerQuestion(string $q): bool
+    {
+        if (preg_match('/\b(odobri|odbij|odustani|odustajem|daj|izlistaj|pretraži|pretrazi|lista)\b/u', $q)) {
+            return false;
+        }
+
+        if (preg_match('/\b(ko\s+je|koji\s+je)\s+(ponuđač|ponudjac|partner|dobavljač|dobavljac|firma)\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(od\s+koga|čija\s+je|cija\s+je)\s+(je\s+)?(ova\s+)?ponud/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(reci|kaži|kazi|pročitaj|procitaj|ponovi)\s+(mi\s+)?(ko\s+je\s+)?(ponuđač|ponudjac|ponuđača|ponudjaca|partner|partnera|dobavljač|dobavljac|dobavljača)\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(ime|naziv)\s+(ponuđača|ponudjaca|partnera|dobavljača|dobavljaca|firme)\b/u', $q)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function isCategoryQuestion(string $q): bool
+    {
+        if (preg_match('/\b(odobri|odbij|odustani|odustajem|daj|izlistaj|pretraži|pretrazi|lista)\b/u', $q)) {
+            return false;
+        }
+
+        if (preg_match('/\b(koja|kakva)\s+(je\s+)?(kategorija|grupa|vrsta)\b/u', $q)) {
+            return true;
+        }
+        if (preg_match('/\b(kategorija|grupa|vrsta)\s+(ponude|ove\s+ponude|te\s+ponude)?\b/u', $q)
+            && preg_match('/\b(reci|kaži|kazi|pročitaj|procitaj|ponovi|koja|kakva)\b/u', $q)
+        ) {
+            return true;
+        }
+        if (preg_match('/\b(pročitaj|procitaj|reci|kaži|kazi|ponovi)\s+(mi\s+)?(kategoriju|grupu|vrstu)\b/u', $q)) {
+            return true;
+        }
+
+        return false;
+    }
+
     private function isReadRequest(string $q): bool
     {
+        // „pročitaj cenu/kategoriju/ponuđača” ide na pitanja o ponudi, ne na ceo PDF
+        if ($this->isPriceQuestion($q) || $this->isPartnerQuestion($q) || $this->isCategoryQuestion($q)) {
+            return false;
+        }
+
         return (bool) preg_match('/\b(pročitaj|pročita|čitaj|iscitaj|iščitaj|iscitajte|otvori|otvoriti|otvorite)\b/u', $q);
     }
 
