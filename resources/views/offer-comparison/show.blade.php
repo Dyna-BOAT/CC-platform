@@ -568,15 +568,43 @@
 
         @if($comparison->bids->isNotEmpty())
         <div class="card mb-3">
-            <div class="card-header py-2 small fw-semibold">Dokumenti u ponudi</div>
+            <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Dokumenti u ponudi</span>
+                @if($comparison->tender_id && ! empty($aiDocComments['analiza_id']))
+                    <a class="small" href="{{ route('tenders.analiza-dokumentacije.show', [$comparison->tender_id, $aiDocComments['analiza_id']]) }}">Cela AI analiza</a>
+                @endif
+            </div>
             <div class="card-body py-2">
+                @php
+                    $aiProject = $aiDocComments['project'] ?? [];
+                @endphp
+                @if($aiProject !== [])
+                    <div class="border rounded p-2 mb-2 bg-light">
+                        <div class="small fw-semibold mb-1">AI analiza dokumentacije — ceo projekat</div>
+                        @foreach($aiProject as $finding)
+                            <div class="small mb-1">
+                                <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
+                                <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
+                                @if(! empty($finding['reason']))
+                                    <span class="text-muted">— {{ $finding['reason'] }}</span>
+                                @endif
+                                @if(! empty($finding['suggestion']))
+                                    <div class="text-muted">Predlog: {{ $finding['suggestion'] }}</div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @elseif(empty($aiDocComments['analiza_id']))
+                    <p class="small text-muted mb-2">Nema završene AI analize dokumentacije za ovaj tender.</p>
+                @endif
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
                         <thead>
                             <tr>
                                 <th>Naziv</th>
                                 <th>Link</th>
-                                <th>Komentar</th>
+                                <th>AI komentar</th>
+                                <th>Dodatni komentar</th>
                                 <th>Popunjeno</th>
                             </tr>
                         </thead>
@@ -588,6 +616,7 @@
                                     $bidPercent = (int) ($fillStats['total'] ?? 0) > 0
                                         ? (int) round(100 * $picked / $allLines)
                                         : 0;
+                                    $aiForBid = $aiDocComments['by_bid'][(int) $bid->id] ?? [];
                                 @endphp
                                 <tr>
                                     <td>
@@ -604,14 +633,40 @@
                                         @endif
                                     </td>
                                     <td style="min-width:220px;">
-                                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                                            <form method="POST" action="{{ route('offer-comparison.bids.comment', [$comparison, $bid]) }}">
-                                                @csrf
-                                                <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $bid->comment }}</textarea>
-                                                <button type="submit" class="btn btn-sm btn-outline-dark">Sačuvaj komentar</button>
-                                            </form>
+                                        @if($aiForBid === [])
+                                            <span class="small text-muted">—</span>
                                         @else
-                                            <span class="small">{{ $bid->comment ?: '—' }}</span>
+                                            @foreach($aiForBid as $finding)
+                                                <div class="small mb-2">
+                                                    <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
+                                                    <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
+                                                    @if(! empty($finding['reason']))
+                                                        <div class="text-muted">{{ $finding['reason'] }}</div>
+                                                    @endif
+                                                    @if(! empty($finding['suggestion']))
+                                                        <div>Predlog: {{ $finding['suggestion'] }}</div>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        @endif
+                                    </td>
+                                    <td style="min-width:200px;">
+                                        @if(filled($bid->comment))
+                                            <div class="small mb-1">{{ $bid->comment }}</div>
+                                        @endif
+                                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#oc-bid-comment-{{ $bid->id }}">
+                                                {{ filled($bid->comment) ? 'Izmeni komentar' : 'Dodatni komentar' }}
+                                            </button>
+                                            <div class="collapse mt-1 {{ $errors->has('comment') ? 'show' : '' }}" id="oc-bid-comment-{{ $bid->id }}">
+                                                <form method="POST" action="{{ route('offer-comparison.bids.comment', [$comparison, $bid]) }}">
+                                                    @csrf
+                                                    <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $bid->comment }}</textarea>
+                                                    <button type="submit" class="btn btn-sm btn-dark">Sačuvaj</button>
+                                                </form>
+                                            </div>
+                                        @elseif(! filled($bid->comment))
+                                            <span class="small text-muted">—</span>
                                         @endif
                                     </td>
                                     <td class="js-oc-bid-percent" data-bid-id="{{ $bid->id }}">{{ $bidPercent }}%</td>
@@ -732,6 +787,18 @@
                 }
             }
             $predmerFileFilterOptions = array_values($predmerFileFilterOptions);
+            $fileFillCounts = [];
+            foreach ($rows as $r) {
+                $fn = trim((string) ($r['source_file'] ?? ''));
+                $key = $fn !== '' ? $fn : '__other__';
+                if (! isset($fileFillCounts[$key])) {
+                    $fileFillCounts[$key] = ['total' => 0, 'filled' => 0];
+                }
+                $fileFillCounts[$key]['total']++;
+                if (! empty($r['selected_bid_id'])) {
+                    $fileFillCounts[$key]['filled']++;
+                }
+            }
             $showFileVisibilityFilter = count($predmerFileFilterOptions) > 1
                 || (count($predmerFileFilterOptions) === 1 && collect($rows)->contains(fn ($r) => trim((string) ($r['source_file'] ?? '')) === ''));
         @endphp
@@ -739,14 +806,32 @@
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="cmp-file-filters">
                 <span class="fw-semibold text-muted">Vidljivost po fajlu:</span>
                 @foreach($predmerFileFilterOptions as $fileOpt)
+                    @php
+                        $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
+                        $ffPct = $ff['total'] > 0 ? (int) round(100 * $ff['filled'] / $ff['total']) : 0;
+                        $ffDone = $ff['total'] > 0 && $ff['filled'] === $ff['total'];
+                    @endphp
                     <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-white">
                         <input class="form-check-input js-oc-file-filter" type="checkbox" value="{{ $fileOpt }}" checked>
-                        <span class="form-check-label text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
+                        <span class="form-check-label text-break" title="{{ $fileOpt }}">
+                            {{ $fileOpt }}
+                            <span class="text-muted js-oc-file-fill" data-file-key="{{ $fileOpt }}">{{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
+                            <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
+                        </span>
                     </label>
                 @endforeach
+                @php
+                    $ffOther = $fileFillCounts['__other__'] ?? ['total' => 0, 'filled' => 0];
+                    $ffOtherPct = $ffOther['total'] > 0 ? (int) round(100 * $ffOther['filled'] / $ffOther['total']) : 0;
+                    $ffOtherDone = $ffOther['total'] > 0 && $ffOther['filled'] === $ffOther['total'];
+                @endphp
                 <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-light">
                     <input class="form-check-input js-oc-file-filter" type="checkbox" value="__other__" checked>
-                    <span class="form-check-label">Ostalo / bez fajla</span>
+                    <span class="form-check-label">
+                        Ostalo / bez fajla
+                        <span class="text-muted js-oc-file-fill" data-file-key="__other__">{{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
+                        <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
+                    </span>
                 </label>
             </div>
         @endif
@@ -1186,6 +1271,24 @@
         const sheetView = document.getElementById('oc-sheet-view');
         const bidView = document.getElementById('oc-bid-view');
 
+        function recountFileFill() {
+            const stats = {};
+            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                const key = tr.getAttribute('data-predmer-file') || '__other__';
+                if (!stats[key]) stats[key] = { total: 0, filled: 0 };
+                stats[key].total++;
+                if ((tr.getAttribute('data-selected-bid') || '') !== '') stats[key].filled++;
+            });
+            document.querySelectorAll('.js-oc-file-fill').forEach((el) => {
+                const key = el.getAttribute('data-file-key') || '';
+                const s = stats[key] || { total: 0, filled: 0 };
+                const pct = s.total ? Math.round(100 * s.filled / s.total) : 0;
+                el.textContent = s.filled + '/' + s.total + ' · ' + pct + '%';
+                const badge = el.parentElement?.querySelector('.js-oc-file-popunjeno[data-file-key="' + CSS.escape(key) + '"]');
+                if (badge) badge.hidden = !(s.total > 0 && s.filled === s.total);
+            });
+        }
+
         function applyBidColumns() {
             const bidId = bidView ? (bidView.value || '') : '';
             table.querySelectorAll('[data-bid-col]').forEach((el) => {
@@ -1335,6 +1438,7 @@
                         return;
                     }
                     paintRow(tr, data.selected_bid_id);
+                    recountFileFill();
                     if (typeof data.fali_materijal === 'boolean') {
                         setFaliMaterijal(tr, data.fali_materijal);
                     }

@@ -11,6 +11,7 @@ use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Models\TenderDokumentacijaAnaliza;
 use App\Http\Adapter\TenderStorage;
 use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\OfferComparisonLine;
@@ -23,6 +24,7 @@ use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\TenderTeamAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -524,6 +526,8 @@ class OfferComparisonController extends Controller
             'project:id,name',
             'bids.partner:id,naziv',
             'bids.listaPonuda.poslovniPartner:id,naziv',
+            'bids.listaPonuda.grupaRadova:id,sifra,naziv',
+            'bids.listaPonuda.grupeRadova:id,sifra,naziv',
             'lines.values',
             'izlaznaDrafts',
             'sheetStatuses.readyByUser:id,name',
@@ -556,6 +560,7 @@ class OfferComparisonController extends Controller
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
             ? $this->listaDocsNotYetInComparison($comparison)
             : collect();
+        $aiDocComments = $this->aiDocumentationComments($comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -570,7 +575,8 @@ class OfferComparisonController extends Controller
             'canEditObrada',
             'izlaznaLocked',
             'fillStats',
-            'availableListaDocs'
+            'availableListaDocs',
+            'aiDocComments'
         ));
     }
 
@@ -1757,6 +1763,96 @@ class OfferComparisonController extends Controller
                 'worked_at' => $now,
             ]);
         }
+    }
+
+    /**
+     * Komentari poslednje završene AI analize dokumentacije, po ponudi i za ceo projekat.
+     *
+     * @return array{analiza_id: ?int, project: list<array<string, mixed>>, by_bid: array<int, list<array<string, mixed>>>}
+     */
+    private function aiDocumentationComments(OfferComparison $comparison): array
+    {
+        $empty = ['analiza_id' => null, 'project' => [], 'by_bid' => []];
+        if (! $comparison->tender_id || ! Schema::hasTable('tender_dokumentacija_analizas')) {
+            return $empty;
+        }
+
+        $analiza = TenderDokumentacijaAnaliza::query()
+            ->where('tender_id', $comparison->tender_id)
+            ->where('status', TenderDokumentacijaAnaliza::STATUS_DONE)
+            ->with('findings')
+            ->latest('id')
+            ->first();
+        if (! $analiza) {
+            return $empty;
+        }
+
+        $byGroup = [];
+        foreach ($analiza->findings as $finding) {
+            $group = (string) ($finding->work_group ?: 'ostalo');
+            $byGroup[$group][] = [
+                'severity' => (string) $finding->severity,
+                'title' => (string) $finding->title,
+                'reason' => (string) ($finding->reason ?? ''),
+                'suggestion' => (string) ($finding->suggestion ?? ''),
+                'work_group' => $group,
+            ];
+        }
+
+        $groupByFile = [];
+        foreach ($analiza->selected_sources ?? [] as $src) {
+            if (! is_array($src)) {
+                continue;
+            }
+            $name = basename((string) ($src['name'] ?? $src['path'] ?? ''));
+            $group = trim((string) ($src['work_group'] ?? ''));
+            if ($name !== '' && $group !== '') {
+                $groupByFile[$this->normalizeDocName($name)] = $group;
+            }
+        }
+
+        $mapper = app(TenderWorkGroupMapper::class);
+        $byBid = [];
+        foreach ($comparison->bids as $bid) {
+            $fileName = (string) ($bid->file_name ?: '');
+            $group = $groupByFile[$this->normalizeDocName($fileName)] ?? null;
+            if ($group === null) {
+                $lista = $bid->listaPonuda;
+                $grupaBits = [];
+                if ($lista) {
+                    $grupaBits[] = (string) ($lista->grupaRadova?->sifra ?? '');
+                    $grupaBits[] = (string) ($lista->grupaRadova?->naziv ?? '');
+                    foreach ($lista->grupeRadova ?? [] as $g) {
+                        $grupaBits[] = (string) ($g->sifra ?? '');
+                        $grupaBits[] = (string) ($g->naziv ?? '');
+                    }
+                }
+                $resolved = $mapper->resolve(trim($fileName.' '.implode(' ', $grupaBits)));
+                $group = $resolved['code'] ?? null;
+            }
+            if ($group === null || $group === 'projekat') {
+                $byBid[(int) $bid->id] = [];
+                continue;
+            }
+            $byBid[(int) $bid->id] = $byGroup[$group]
+                ?? $byGroup[strtolower($group)]
+                ?? $byGroup[strtoupper($group)]
+                ?? [];
+        }
+
+        return [
+            'analiza_id' => (int) $analiza->id,
+            'project' => $byGroup['projekat'] ?? [],
+            'by_bid' => $byBid,
+        ];
+    }
+
+    private function normalizeDocName(string $name): string
+    {
+        $base = basename(trim($name));
+        $base = preg_replace('/\.[^.]+$/', '', $base) ?? $base;
+
+        return mb_strtolower($base);
     }
 
     private function listaDocsNotYetInComparison(OfferComparison $comparison)
