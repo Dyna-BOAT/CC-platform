@@ -62,6 +62,7 @@ class DoclingClient
                     ->post($url, [
                         'to_formats' => ['text', 'md'],
                         'do_ocr' => $doOcr ? 'true' : 'false',
+                        'force_ocr' => config('ai.docling.force_ocr') ? 'true' : 'false',
                         'image_export_mode' => 'placeholder',
                         'table_mode' => in_array($tableMode, ['fast', 'accurate'], true) ? $tableMode : 'fast',
                     ]);

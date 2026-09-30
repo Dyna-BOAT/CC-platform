@@ -39,8 +39,9 @@ class NativeOcrDocumentAiProvider implements DocumentAiProvider
 
         $text = $native;
         $source = 'native';
+        $forceScan = (bool) config('ai.offer_pdf.force_scan', false);
 
-        if (mb_strlen($native) < $minChars) {
+        if ($forceScan || mb_strlen($native) < $minChars) {
             if (! $this->ocr->enabled()) {
                 if ($native === '') {
                     throw new DocumentAiException(
@@ -56,9 +57,13 @@ class NativeOcrDocumentAiProvider implements DocumentAiProvider
                     ]);
                     $ocrText = trim((string) ($result['text'] ?? ''));
                     if ($ocrText !== '') {
-                        $text = $native !== '' && ! str_contains($ocrText, $native)
-                            ? $native."\n\n".$ocrText
-                            : $ocrText;
+                        if ($forceScan) {
+                            $text = $ocrText;
+                        } else {
+                            $text = $native !== '' && ! str_contains($ocrText, $native)
+                                ? $native."\n\n".$ocrText
+                                : $ocrText;
+                        }
                         $source = 'paddleocr';
                     }
                 } catch (PaddleOcrException $e) {

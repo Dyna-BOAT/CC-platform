@@ -71,6 +71,7 @@ return [
         'connect_timeout' => (int) env('DOCLING_CONNECT_TIMEOUT', 8),
         'min_chars' => (int) env('DOCLING_MIN_CHARS', 80),
         'do_ocr' => filter_var(env('DOCLING_DO_OCR', true), FILTER_VALIDATE_BOOLEAN),
+        'force_ocr' => filter_var(env('DOCLING_FORCE_OCR', false), FILTER_VALIDATE_BOOLEAN),
         'table_mode' => env('DOCLING_TABLE_MODE', 'fast'),
     ],
 
@@ -79,6 +80,7 @@ return [
     | providers: redosled waterfall (docling → pp_structure → mistral → native_ocr).
     */
     'offer_pdf' => [
+        'force_scan' => false,
         'document_ai' => [
             'providers' => array_values(array_filter(array_map(
                 'trim',

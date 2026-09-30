@@ -17,13 +17,23 @@ class PdfBoqPipeline
      */
     public function run(string $absolutePath, ?string $filename = null): array
     {
-        // Za predmer tabele preferiraj accurate (Docling); vrati na staro posle.
-        $prevTableMode = config('ai.docling.table_mode');
-        config(['ai.docling.table_mode' => 'accurate']);
+        // Predmer se čita kao sken: Docling accurate + force OCR, Paddle ako Docling ne uspe.
+        $previous = [
+            'ai.docling.table_mode' => config('ai.docling.table_mode'),
+            'ai.docling.do_ocr' => config('ai.docling.do_ocr'),
+            'ai.docling.force_ocr' => config('ai.docling.force_ocr'),
+            'ai.offer_pdf.force_scan' => config('ai.offer_pdf.force_scan'),
+        ];
+        config([
+            'ai.docling.table_mode' => 'accurate',
+            'ai.docling.do_ocr' => true,
+            'ai.docling.force_ocr' => true,
+            'ai.offer_pdf.force_scan' => true,
+        ]);
         try {
             $doc = $this->router->analyze($absolutePath, $filename);
         } finally {
-            config(['ai.docling.table_mode' => $prevTableMode]);
+            config($previous);
         }
         $items = $this->extractor->extract($doc);
 
