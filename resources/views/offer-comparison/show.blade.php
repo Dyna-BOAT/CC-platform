@@ -18,6 +18,8 @@
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
+    #oc-sheet-panel-toggle .bi { transition: transform .15s ease; }
+    #oc-sheet-panel-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
@@ -405,7 +407,10 @@
         @if(!empty($predmerAvail) || collect($bidAvail)->flatten()->isNotEmpty())
         <div class="card mb-3 border-secondary">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span>Sheet filter + spremnost (svako označi svoj sheet)</span>
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-sheet-panel-toggle" data-bs-toggle="collapse" data-bs-target="#oc-sheet-panel" aria-expanded="false" aria-controls="oc-sheet-panel">
+                    Sheet filter + spremnost (svako označi svoj sheet)
+                    <i class="bi bi-chevron-down"></i>
+                </button>
                 @php
                     $allSheetKeys = collect($predmerAvail)->map(fn ($s) => \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $s));
                     foreach ($comparison->bids as $b) {
@@ -420,6 +425,7 @@
                     Spremano {{ $readyCount }}/{{ $totalSheets }}
                 </span>
             </div>
+            <div class="collapse" id="oc-sheet-panel">
             <div class="card-body py-2 small">
                 <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" id="oc-sheet-filter-form">
                     @csrf
@@ -562,6 +568,7 @@
                         onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
                     Primeni sheet-ove i ponovo uporedi
                 </button>
+            </div>
             </div>
         </div>
         @endif
@@ -821,14 +828,15 @@
                         $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
                         $ffPct = $ff['total'] > 0 ? (int) round(100 * $ff['filled'] / $ff['total']) : 0;
                         $ffDone = $ff['total'] > 0 && $ff['filled'] === $ff['total'];
+                        $ffBadge = $ffDone ? 'text-bg-success' : ($ff['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                         $aiFileKey = mb_strtolower((string) (preg_replace('/\.[^.]+$/', '', basename($fileOpt)) ?? $fileOpt));
                         $aiFileDone = $aiStatus === 'done' && isset($aiAnalyzedFiles[$aiFileKey]);
                     @endphp
                     <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-white">
                         <input class="form-check-input js-oc-file-filter" type="checkbox" value="{{ $fileOpt }}" checked>
-                        <span class="form-check-label text-break" title="{{ $fileOpt }}">
-                            {{ $fileOpt }}
-                            <span class="text-muted js-oc-file-fill" data-file-key="{{ $fileOpt }}">{{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
+                        <span class="form-check-label text-break d-inline-flex flex-wrap align-items-center gap-1" title="{{ $fileOpt }}">
+                            <span>{{ $fileOpt }}</span>
+                            <span class="badge {{ $ffBadge }} js-oc-file-fill" data-file-key="{{ $fileOpt }}">Popunjeno {{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
                             @if(! $aiFileDone)
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
@@ -840,12 +848,13 @@
                     $ffOther = $fileFillCounts['__other__'] ?? ['total' => 0, 'filled' => 0];
                     $ffOtherPct = $ffOther['total'] > 0 ? (int) round(100 * $ffOther['filled'] / $ffOther['total']) : 0;
                     $ffOtherDone = $ffOther['total'] > 0 && $ffOther['filled'] === $ffOther['total'];
+                    $ffOtherBadge = $ffOtherDone ? 'text-bg-success' : ($ffOther['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                 @endphp
                 <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-light">
                     <input class="form-check-input js-oc-file-filter" type="checkbox" value="__other__" checked>
-                    <span class="form-check-label">
-                        Ostalo / bez fajla
-                        <span class="text-muted js-oc-file-fill" data-file-key="__other__">{{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
+                    <span class="form-check-label d-inline-flex flex-wrap align-items-center gap-1">
+                        <span>Ostalo / bez fajla</span>
+                        <span class="badge {{ $ffOtherBadge }} js-oc-file-fill" data-file-key="__other__">Popunjeno {{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
@@ -1299,7 +1308,9 @@
                 const key = el.getAttribute('data-file-key') || '';
                 const s = stats[key] || { total: 0, filled: 0 };
                 const pct = s.total ? Math.round(100 * s.filled / s.total) : 0;
-                el.textContent = s.filled + '/' + s.total + ' · ' + pct + '%';
+                el.textContent = 'Popunjeno ' + s.filled + '/' + s.total + ' · ' + pct + '%';
+                el.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
+                el.classList.add(s.total > 0 && s.filled === s.total ? 'text-bg-success' : (s.filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
                 const badge = el.parentElement?.querySelector('.js-oc-file-popunjeno[data-file-key="' + CSS.escape(key) + '"]');
                 if (badge) badge.hidden = !(s.total > 0 && s.filled === s.total);
             });
