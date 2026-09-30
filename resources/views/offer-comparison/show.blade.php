@@ -594,8 +594,10 @@
                             </div>
                         @endforeach
                     </div>
-                @elseif(empty($aiDocComments['analiza_id']))
-                    <p class="small text-muted mb-2">Nema završene AI analize dokumentacije za ovaj tender.</p>
+                @elseif(($aiDocComments['status'] ?? 'missing') !== 'done')
+                    <div class="alert alert-warning py-2 mb-2 small">
+                        {{ ($aiDocComments['status'] ?? '') === 'processing' ? 'AI analiza dokumentacije je u toku.' : 'AI analiza dokumentacije nije odrađena.' }}
+                    </div>
                 @endif
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
@@ -633,8 +635,10 @@
                                         @endif
                                     </td>
                                     <td style="min-width:220px;">
-                                        @if($aiForBid === [])
-                                            <span class="small text-muted">—</span>
+                                        @if(($aiDocComments['status'] ?? 'missing') !== 'done')
+                                            <span class="badge text-bg-warning">{{ ($aiDocComments['status'] ?? '') === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
+                                        @elseif($aiForBid === [])
+                                            <span class="small text-muted">Nema AI komentara za ovaj dokument</span>
                                         @else
                                             @foreach($aiForBid as $finding)
                                                 <div class="small mb-2">
@@ -803,13 +807,22 @@
                 || (count($predmerFileFilterOptions) === 1 && collect($rows)->contains(fn ($r) => trim((string) ($r['source_file'] ?? '')) === ''));
         @endphp
         @if($showFileVisibilityFilter || count($predmerFileFilterOptions) > 0)
+            @php
+                $aiStatus = $aiDocComments['status'] ?? 'missing';
+                $aiAnalyzedFiles = $aiDocComments['analyzed_files'] ?? [];
+            @endphp
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="cmp-file-filters">
                 <span class="fw-semibold text-muted">Vidljivost po fajlu:</span>
+                @if($aiStatus !== 'done')
+                    <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
+                @endif
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
                         $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
                         $ffPct = $ff['total'] > 0 ? (int) round(100 * $ff['filled'] / $ff['total']) : 0;
                         $ffDone = $ff['total'] > 0 && $ff['filled'] === $ff['total'];
+                        $aiFileKey = mb_strtolower((string) (preg_replace('/\.[^.]+$/', '', basename($fileOpt)) ?? $fileOpt));
+                        $aiFileDone = $aiStatus === 'done' && isset($aiAnalyzedFiles[$aiFileKey]);
                     @endphp
                     <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-white">
                         <input class="form-check-input js-oc-file-filter" type="checkbox" value="{{ $fileOpt }}" checked>
@@ -817,6 +830,9 @@
                             {{ $fileOpt }}
                             <span class="text-muted js-oc-file-fill" data-file-key="{{ $fileOpt }}">{{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
+                            @if(! $aiFileDone)
+                                <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
+                            @endif
                         </span>
                     </label>
                 @endforeach

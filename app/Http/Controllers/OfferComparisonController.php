@@ -1768,15 +1768,19 @@ class OfferComparisonController extends Controller
     /**
      * Komentari poslednje završene AI analize dokumentacije, po ponudi i za ceo projekat.
      *
-     * @return array{analiza_id: ?int, project: list<array<string, mixed>>, by_bid: array<int, list<array<string, mixed>>>}
+     * @return array{analiza_id: ?int, status: string, project: list<array<string, mixed>>, by_bid: array<int, list<array<string, mixed>>>, analyzed_files: array<string, true>}
      */
     private function aiDocumentationComments(OfferComparison $comparison): array
     {
-        $empty = ['analiza_id' => null, 'project' => [], 'by_bid' => []];
+        $empty = ['analiza_id' => null, 'status' => 'missing', 'project' => [], 'by_bid' => [], 'analyzed_files' => []];
         if (! $comparison->tender_id || ! Schema::hasTable('tender_dokumentacija_analizas')) {
             return $empty;
         }
 
+        $latestAny = TenderDokumentacijaAnaliza::query()
+            ->where('tender_id', $comparison->tender_id)
+            ->latest('id')
+            ->first();
         $analiza = TenderDokumentacijaAnaliza::query()
             ->where('tender_id', $comparison->tender_id)
             ->where('status', TenderDokumentacijaAnaliza::STATUS_DONE)
@@ -1784,6 +1788,17 @@ class OfferComparisonController extends Controller
             ->latest('id')
             ->first();
         if (! $analiza) {
+            $status = 'missing';
+            if ($latestAny && in_array($latestAny->status, [
+                TenderDokumentacijaAnaliza::STATUS_QUEUED,
+                TenderDokumentacijaAnaliza::STATUS_PROCESSING,
+            ], true)) {
+                $status = 'processing';
+            } elseif ($latestAny && $latestAny->status === TenderDokumentacijaAnaliza::STATUS_ERROR) {
+                $status = 'error';
+            }
+            $empty['status'] = $status;
+
             return $empty;
         }
 
@@ -1840,10 +1855,17 @@ class OfferComparisonController extends Controller
                 ?? [];
         }
 
+        $analyzedFiles = [];
+        foreach (array_keys($groupByFile) as $normName) {
+            $analyzedFiles[$normName] = true;
+        }
+
         return [
             'analiza_id' => (int) $analiza->id,
+            'status' => 'done',
             'project' => $byGroup['projekat'] ?? [],
             'by_bid' => $byBid,
+            'analyzed_files' => $analyzedFiles,
         ];
     }
 
