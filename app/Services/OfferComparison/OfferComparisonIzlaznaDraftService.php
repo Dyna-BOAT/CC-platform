@@ -50,6 +50,9 @@ class OfferComparisonIzlaznaDraftService
         @unlink($predmerPath);
         @unlink($predracunPath);
 
+        $lineCount = $comparison->lines->count();
+        $filledCount = $comparison->lines->filter(fn ($l) => $l->selected_bid_id)->count();
+
         $snapshot = [
             'lines' => collect($composed['lines'])->map(fn ($l) => [
                 'line_id' => $l['line_id'] ?? null,
@@ -63,6 +66,9 @@ class OfferComparisonIzlaznaDraftService
                 'included' => $l['included'] ?? false,
             ])->values()->all(),
             'selected_count' => $composed['selected_count'] ?? 0,
+            'total_lines' => $lineCount,
+            'filled_lines' => $filledCount,
+            'fill_percent' => $lineCount > 0 ? (int) round(100 * $filledCount / $lineCount) : 0,
             'predmer_sheets' => $comparison->predmerSheets(),
             'bid_sheets' => $comparison->bids->mapWithKeys(
                 fn ($b) => [(string) $b->id => $b->selected_sheets]

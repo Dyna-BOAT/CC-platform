@@ -23,6 +23,7 @@ use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use App\Support\TenderTeamAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -517,7 +518,7 @@ class OfferComparisonController extends Controller
     ) {
         $this->ensureTables();
 
-        $comparison->load([
+        $with = [
             'user:id,name',
             'tender:id,name',
             'project:id,name',
@@ -526,7 +527,14 @@ class OfferComparisonController extends Controller
             'lines.values',
             'izlaznaDrafts',
             'sheetStatuses.readyByUser:id,name',
-        ]);
+        ];
+        if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
+            $with[] = 'bids.workedByUser:id,name';
+        }
+        if (Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+            $with[] = 'sheetStatuses.workedByUser:id,name';
+        }
+        $comparison->load($with);
 
         $diff = $diffPresenter->present($comparison);
         $composed = $composer->compose($comparison);
@@ -542,6 +550,12 @@ class OfferComparisonController extends Controller
             ->where('in_predmer', true)
             ->values();
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
+        $canEditObrada = $this->canEditObrada($comparison);
+        $izlaznaLocked = $comparison->izlaznaPublished();
+        $fillStats = $this->fillStats($comparison);
+        $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
+            ? $this->listaDocsNotYetInComparison($comparison)
+            : collect();
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -552,8 +566,130 @@ class OfferComparisonController extends Controller
             'sheetStatusMap',
             'partners',
             'predmerLines',
-            'tipOptions'
+            'tipOptions',
+            'canEditObrada',
+            'izlaznaLocked',
+            'fillStats',
+            'availableListaDocs'
         ));
+    }
+
+    public function addBidsFromLista(Request $request, OfferComparison $comparison, OfferComparisonRunner $runner)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'selected_dokument_ids' => 'required|array|min:1|max:15',
+            'selected_dokument_ids.*' => 'integer|exists:ponuda_dokuments,id',
+        ]);
+
+        $existingFids = $comparison->bids()
+            ->pluck('drive_file_id')
+            ->map(fn ($id) => trim((string) $id))
+            ->filter()
+            ->flip()
+            ->all();
+        $existingLista = $comparison->bids()
+            ->whereNotNull('lista_ponuda_id')
+            ->pluck('lista_ponuda_id')
+            ->map(fn ($id) => (int) $id)
+            ->flip()
+            ->all();
+
+        $ids = array_values(array_unique(array_map('intval', $data['selected_dokument_ids'])));
+        $docs = PonudaDokument::query()
+            ->with([
+                'ponuda.poslovniPartner:id,naziv',
+                'ponuda:id,poslovni_partner_id,poslovni_partner_name,naziv_ponudjaca,materijal,radimaterijal',
+            ])
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn ($d) => array_search((int) $d->id, $ids, true))
+            ->values();
+
+        $maxOrder = (int) $comparison->bids()->max('sort_order');
+        $created = 0;
+        foreach ($docs as $doc) {
+            $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
+            $lista = $doc->ponuda;
+            if ($fid === '' || isset($existingFids[$fid])) {
+                continue;
+            }
+            if ($lista && isset($existingLista[(int) $lista->id])) {
+                continue;
+            }
+            $partnerName = $lista?->poslovniPartner?->naziv
+                ?: ($lista?->poslovni_partner_name ?: $lista?->naziv_ponudjaca ?: 'Ponuda');
+            $maxOrder++;
+            OfferComparisonBid::create([
+                'offer_comparison_id' => $comparison->id,
+                'poslovni_partner_id' => $lista?->poslovni_partner_id,
+                'lista_ponuda_id' => $lista?->id,
+                'label' => $partnerName,
+                'tip_angazovanja' => $lista ? $lista->tipAngazovanja() : null,
+                'drive_file_id' => $fid,
+                'file_url' => 'https://drive.google.com/file/d/'.$fid.'/view',
+                'file_name' => $doc->filename ?: null,
+                'sort_order' => $maxOrder,
+            ]);
+            $existingFids[$fid] = true;
+            if ($lista) {
+                $existingLista[(int) $lista->id] = true;
+            }
+            $created++;
+        }
+
+        if ($created === 0) {
+            return back()->with('error', 'Izabrani dokumenti su već u ovoj obradi.');
+        }
+
+        try {
+            $runner->run($comparison->fresh(['bids']), [], true);
+
+            return back()->with('success', 'Dodato ponuda: '.$created.'. Izabrane cene su zadržane.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Ponuda je dodata, ali poređenje nije izračunato: '.$e->getMessage());
+        }
+    }
+
+    public function updateBidComment(Request $request, OfferComparison $comparison, OfferComparisonBid $bid)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+        abort_unless((int) $bid->offer_comparison_id === (int) $comparison->id, 404);
+        abort_unless(Schema::hasColumn('offer_comparison_bids', 'comment'), 503, 'Kolona comment nije kreirana — pokreni migracije.');
+
+        $data = $request->validate([
+            'comment' => 'nullable|string|max:5000',
+        ]);
+
+        $bid->update(['comment' => $data['comment'] ?? null]);
+
+        return back()->with('success', 'Komentar dokumenta je sačuvan.');
+    }
+
+    public function updateDraftComment(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+        abort_if($draft->isPublished(), 403, 'Objavljen draft se ne menja.');
+        abort_unless(Schema::hasColumn('offer_comparison_izlazna_drafts', 'comment'), 503, 'Kolona comment nije kreirana — pokreni migracije.');
+
+        $data = $request->validate([
+            'comment' => 'nullable|string|max:5000',
+        ]);
+
+        $draft->update(['comment' => $data['comment'] ?? null]);
+
+        return back()->with('success', 'Komentar pripreme je sačuvan.');
     }
 
     public function storeManualBid(Request $request, OfferComparison $comparison)
@@ -931,6 +1067,9 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
         $this->ensureSelectedBidColumn();
         $this->assertLineBelongs($comparison, $line);
+        if (! $this->canEditObrada($comparison) || $comparison->izlaznaPublished()) {
+            return response()->json(['message' => 'Ova obrada se ne menja.'], 403);
+        }
 
         $data = $request->validate([
             'bid_id' => 'nullable|integer',
@@ -952,6 +1091,7 @@ class OfferComparisonController extends Controller
 
         $line->update(['selected_bid_id' => $bidId]);
         $line->refresh();
+        $this->markWorked($comparison, $line, $bidId);
 
         $comparison->load(['bids.partner:id,naziv', 'lines.values']);
         $composed = $composer->compose($comparison);
@@ -971,11 +1111,22 @@ class OfferComparisonController extends Controller
             return $b && $b->isRadOnly();
         })->count();
 
+        $fillStats = $this->fillStats($comparison->fresh(['lines']));
+        $workerName = Auth::user()?->name;
+
         return response()->json([
             'success' => true,
             'line_id' => (int) $line->id,
             'selected_bid_id' => $bidId,
             'fali_materijal' => $faliMaterijal,
+            'worked_by_name' => $workerName,
+            'worked_sheet' => trim((string) ($line->source_sheet ?? '')),
+            'worked_file' => trim((string) ($line->source_file ?? '')),
+            'worked_bid_id' => $bidId,
+            'popunjeno' => $fillStats['popunjeno'],
+            'fill_percent' => $fillStats['percent'],
+            'bid_counts' => $fillStats['bid_counts'],
+            'line_total' => $fillStats['total'],
             'composed' => $composedLine,
             'totals' => [
                 'ukupno' => $composed['total'],
@@ -1485,6 +1636,156 @@ class OfferComparisonController extends Controller
         return redirect()
             ->route('offer-comparison.show', $comparison)
             ->with('success', 'PDF tabela potvrđena ('.count($items).' stavki).');
+    }
+
+    private function canEditObrada(OfferComparison $comparison): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : $comparison->tender()->first();
+        if ($tender instanceof Tender) {
+            return TenderTeamAccess::userInTenderTeam($user, $tender)
+                || TenderTeamAccess::canManageDocsAndOffersUi($user, $tender);
+        }
+
+        return (int) $comparison->user_id === (int) $user->id;
+    }
+
+    private function abortUnlessCanEditObrada(OfferComparison $comparison): void
+    {
+        abort_unless($this->canEditObrada($comparison), 403);
+    }
+
+    /**
+     * @return array{total: int, filled: int, percent: int, popunjeno: list<string>, bid_counts: array<int, int>}
+     */
+    private function fillStats(OfferComparison $comparison): array
+    {
+        $lines = $comparison->relationLoaded('lines')
+            ? $comparison->lines
+            : $comparison->lines()->get();
+        $total = $lines->count();
+        $filled = $lines->filter(fn ($l) => (bool) $l->selected_bid_id)->count();
+        $groups = [];
+        $bidCounts = [];
+        foreach ($lines as $line) {
+            if ($line->selected_bid_id) {
+                $bidId = (int) $line->selected_bid_id;
+                $bidCounts[$bidId] = ($bidCounts[$bidId] ?? 0) + 1;
+            }
+            if (! $line->in_predmer) {
+                continue;
+            }
+            $sheet = trim((string) ($line->source_sheet ?? ''));
+            if ($sheet === '') {
+                continue;
+            }
+            $file = trim((string) ($line->source_file ?? ''));
+            $key = $file.'|'.$sheet;
+            if (! isset($groups[$key])) {
+                $groups[$key] = ['total' => 0, 'filled' => 0];
+            }
+            $groups[$key]['total']++;
+            if ($line->selected_bid_id) {
+                $groups[$key]['filled']++;
+            }
+        }
+        $popunjeno = [];
+        foreach ($groups as $key => $counts) {
+            if ($counts['total'] > 0 && $counts['filled'] === $counts['total']) {
+                $popunjeno[] = $key;
+            }
+        }
+
+        return [
+            'total' => $total,
+            'filled' => $filled,
+            'percent' => $total > 0 ? (int) round(100 * $filled / $total) : 0,
+            'popunjeno' => $popunjeno,
+            'bid_counts' => $bidCounts,
+        ];
+    }
+
+    private function markWorked(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId): void
+    {
+        $userId = Auth::id();
+        if (! $userId) {
+            return;
+        }
+        $now = now();
+        $sheet = trim((string) ($line->source_sheet ?? ''));
+        if ($sheet !== '' && Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+            $matches = OfferComparisonSheetStatus::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->where('source_key', OfferComparisonSheetStatus::predmerKey())
+                ->get()
+                ->filter(function (OfferComparisonSheetStatus $st) use ($sheet) {
+                    $name = (string) $st->sheet_name;
+                    $short = preg_match('/^F\d+:\s*(.+)$/u', $name, $m) ? $m[1] : $name;
+
+                    return $name === $sheet || $short === $sheet;
+                });
+            if ($matches->isEmpty()) {
+                OfferComparisonSheetStatus::updateOrCreate(
+                    [
+                        'offer_comparison_id' => $comparison->id,
+                        'source_key' => OfferComparisonSheetStatus::predmerKey(),
+                        'sheet_name' => $sheet,
+                    ],
+                    [
+                        'worked_by' => $userId,
+                        'worked_at' => $now,
+                    ]
+                );
+            } else {
+                foreach ($matches as $st) {
+                    $st->update([
+                        'worked_by' => $userId,
+                        'worked_at' => $now,
+                    ]);
+                }
+            }
+        }
+        if ($bidId && Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
+            OfferComparisonBid::query()->whereKey($bidId)->update([
+                'worked_by' => $userId,
+                'worked_at' => $now,
+            ]);
+        }
+    }
+
+    private function listaDocsNotYetInComparison(OfferComparison $comparison)
+    {
+        $docs = $this->collectListaDocuments(
+            $comparison->tender_id ? (int) $comparison->tender_id : null,
+            $comparison->project_id ? (int) $comparison->project_id : null,
+            null,
+            false
+        );
+        $usedDrive = $comparison->bids
+            ->pluck('drive_file_id')
+            ->map(fn ($id) => trim((string) $id))
+            ->filter()
+            ->flip()
+            ->all();
+        $usedLista = $comparison->bids
+            ->pluck('lista_ponuda_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->flip()
+            ->all();
+
+        return $docs->reject(function ($d) use ($usedDrive, $usedLista) {
+            $fid = trim((string) ($d['drive_file_id'] ?? ''));
+            $lid = (int) ($d['lista_ponuda_id'] ?? 0);
+
+            return ($fid !== '' && isset($usedDrive[$fid])) || ($lid > 0 && isset($usedLista[$lid]));
+        })->values();
     }
 
     private function ensureTables(): void

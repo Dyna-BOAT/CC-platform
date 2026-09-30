@@ -20,11 +20,15 @@ class OfferComparisonBid extends Model
         'sort_order',
         'selected_sheets',
         'meta',
+        'comment',
+        'worked_by',
+        'worked_at',
     ];
 
     protected $casts = [
         'selected_sheets' => 'array',
         'meta' => 'array',
+        'worked_at' => 'datetime',
     ];
 
     public function comparison(): BelongsTo
@@ -35,6 +39,11 @@ class OfferComparisonBid extends Model
     public function partner(): BelongsTo
     {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function workedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'worked_by');
     }
 
     public function listaPonuda(): BelongsTo

@@ -55,7 +55,7 @@ class OfferComparisonRunner
         return null;
     }
 
-    public function run(OfferComparison $comparison, array $localPaths = []): void
+    public function run(OfferComparison $comparison, array $localPaths = [], bool $preserveSelections = false): void
     {
         $comparison->update([
             'status' => 'processing',
@@ -199,6 +199,16 @@ class OfferComparisonRunner
                 }
             }
 
+            $selectionByKey = [];
+            if ($preserveSelections) {
+                $comparison->loadMissing('lines');
+                foreach ($comparison->lines as $existingLine) {
+                    if ($existingLine->selected_bid_id) {
+                        $selectionByKey[(string) $existingLine->match_key] = (int) $existingLine->selected_bid_id;
+                    }
+                }
+            }
+
             // Ručno dodate predmer pozicije (match_key = manual:…) — sačuvaj pre brisanja
             $comparison->loadMissing(['lines.values']);
             $manualLineSnapshots = [];
@@ -300,7 +310,7 @@ class OfferComparisonRunner
             ];
             $comparison->update(['meta' => $meta]);
 
-            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots) {
+            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots, $selectionByKey) {
                 $comparison->lines()->each(function (OfferComparisonLine $line) {
                     $line->values()->delete();
                 });
@@ -405,6 +415,16 @@ class OfferComparisonRunner
                                 'opis' => null,
                             ]
                         );
+                    }
+                }
+
+                if ($selectionByKey !== []) {
+                    $validBidIds = $bids->pluck('id')->map(fn ($id) => (int) $id)->all();
+                    foreach ($linesByKey as $key => $line) {
+                        $bidId = $selectionByKey[(string) $key] ?? null;
+                        if ($bidId && in_array($bidId, $validBidIds, true)) {
+                            $line->update(['selected_bid_id' => $bidId]);
+                        }
                     }
                 }
             });

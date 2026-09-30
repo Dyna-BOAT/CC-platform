@@ -325,7 +325,8 @@
                     <div class="fs-4 fw-bold" id="oc-total">{{ $fmt($composed['total'] ?? 0) }}</div>
                     <div class="small text-muted">
                         Izabrano <span id="oc-selected-count">{{ (int) ($composed['selected_count'] ?? 0) }}</span>
-                        od <span id="oc-line-count">{{ (int) ($composed['line_count'] ?? count($rows)) }}</span> pozicija.
+                        od <span id="oc-line-count">{{ (int) ($composed['line_count'] ?? count($rows)) }}</span> pozicija
+                        · Popunjeno <span id="oc-fill-percent">{{ (int) ($fillStats['percent'] ?? 0) }}</span>%.
                         Bez klika ostaje cena iz predmera investitora.
                     </div>
                 </div>
@@ -360,6 +361,29 @@
                 </div>
             </div>
         </div>
+
+        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+            <div class="card mb-3">
+                <div class="card-header py-2 small fw-semibold">Dodaj ponudu u ovu obradu</div>
+                <div class="card-body py-2">
+                    @if(($availableListaDocs ?? collect())->isEmpty())
+                        <p class="small text-muted mb-0">Nema novih dokumenata sa liste upita za ovaj tender.</p>
+                    @else
+                        <form method="POST" action="{{ route('offer-comparison.add-bids', $comparison) }}">
+                            @csrf
+                            <label class="form-label small mb-1" for="oc-add-docs">Dokumenti sa liste upita</label>
+                            <select id="oc-add-docs" name="selected_dokument_ids[]" class="form-select form-select-sm mb-2" multiple size="6">
+                                @foreach($availableListaDocs as $doc)
+                                    <option value="{{ (int) $doc['dokument_id'] }}">{{ $doc['option_label'] ?? $doc['file_name'] }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-dark">Dodaj u obradu</button>
+                            <span class="small text-muted ms-2">Izabrane cene ostaju. Drži Ctrl za više dokumenata.</span>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        @endif
 
         @php
             $predmerAvail = $availableSheets['predmer'] ?? [];
@@ -420,9 +444,19 @@
                                     @foreach($fileSheets as $sheet)
                                         @php
                                             $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
-                                            $st = $sheetStatusMap[$stKey] ?? null;
-                                            $isReady = (bool) ($st?->is_ready);
                                             $sheetShort = preg_match('/^F\d+:\s*(.+)$/u', (string) $sheet, $m) ? $m[1] : $sheet;
+                                            $stShortKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheetShort);
+                                            $st = $sheetStatusMap[$stKey] ?? null;
+                                            $stShort = ($sheetShort !== $sheet) ? ($sheetStatusMap[$stShortKey] ?? null) : null;
+                                            $isReady = (bool) ($st?->is_ready || $stShort?->is_ready);
+                                            $workedName = $st?->workedByUser?->name ?? $stShort?->workedByUser?->name;
+                                            $readyName = $st?->readyByUser?->name ?? $stShort?->readyByUser?->name;
+                                            $readyAt = $st?->ready_at ?? $stShort?->ready_at;
+                                            $popKeys = $fillStats['popunjeno'] ?? [];
+                                            $isPopunjeno = in_array($fileLabel.'|'.$sheetShort, $popKeys, true)
+                                                || in_array($fileLabel.'|'.$sheet, $popKeys, true)
+                                                || in_array('|'.$sheetShort, $popKeys, true)
+                                                || in_array('|'.$sheet, $popKeys, true);
                                         @endphp
                                         <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                             <label class="form-check mb-0">
@@ -433,6 +467,15 @@
                                                     <span class="text-muted">· {{ $fileLabel }}</span>
                                                 </span>
                                             </label>
+                                            <span class="badge text-bg-success js-oc-popunjeno"
+                                                  data-popunjeno-file="{{ $fileLabel }}"
+                                                  data-popunjeno-sheet="{{ $sheetShort }}"
+                                                  data-popunjeno-raw="{{ $sheet }}"
+                                                  @if(! $isPopunjeno) hidden @endif>POPUNJENO</span>
+                                            <span class="text-muted js-oc-worked" style="font-size:0.75rem;"
+                                                  data-worked-file="{{ $fileLabel }}"
+                                                  data-worked-sheet="{{ $sheetShort }}"
+                                                  data-worked-raw="{{ $sheet }}">Obrađuje: {{ $workedName ?: '—' }}</span>
                                             <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
                                                 @csrf
                                                 <input type="hidden" name="source" value="predmer">
@@ -444,8 +487,8 @@
                                             </form>
                                             @if($isReady)
                                                 <span class="text-muted" style="font-size:0.75rem;">
-                                                    {{ $st?->readyByUser?->name ?? '—' }}
-                                                    @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
+                                                    Spremno: {{ $readyName ?: '—' }}
+                                                    @if($readyAt) · {{ $readyAt->format('d.m. H:i') }}@endif
                                                 </span>
                                             @endif
                                         </div>
@@ -464,7 +507,12 @@
                     @endphp
                     @continue(empty($sheets))
                     <div class="mb-3">
-                        <div class="fw-semibold mb-1">{{ $bid->displayLabel() }} — sheet-ovi</div>
+                        <div class="fw-semibold mb-1">
+                            {{ $bid->displayLabel() }} — sheet-ovi
+                            <span class="fw-normal text-muted js-oc-bid-worker" data-bid-id="{{ $bid->id }}" style="font-size:0.8rem;">
+                                · Obrađuje: {{ $bid->workedByUser?->name ?: '—' }}
+                            </span>
+                        </div>
                         @if($bidFileName !== '')
                             <div class="text-muted mb-2" style="font-size:0.78rem;">
                                 Excel: <span class="text-dark fw-semibold text-break">{{ $bidFileName }}</span>
@@ -500,7 +548,7 @@
                                     </form>
                                     @if($isReady)
                                         <span class="text-muted" style="font-size:0.75rem;">
-                                            {{ $st?->readyByUser?->name ?? '—' }}
+                                            Spremno: {{ $st?->readyByUser?->name ?? '—' }}
                                             @if($st?->ready_at) · {{ $st->ready_at->format('d.m. H:i') }}@endif
                                         </span>
                                     @endif
@@ -518,6 +566,64 @@
         </div>
         @endif
 
+        @if($comparison->bids->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-header py-2 small fw-semibold">Dokumenti u ponudi</div>
+            <div class="card-body py-2">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Naziv</th>
+                                <th>Link</th>
+                                <th>Komentar</th>
+                                <th>Popunjeno</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($comparison->bids as $bid)
+                                @php
+                                    $picked = (int) (($fillStats['bid_counts'][(int) $bid->id] ?? 0));
+                                    $allLines = max(1, (int) ($fillStats['total'] ?? 0));
+                                    $bidPercent = (int) ($fillStats['total'] ?? 0) > 0
+                                        ? (int) round(100 * $picked / $allLines)
+                                        : 0;
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ $bid->displayLabel() }}</div>
+                                        @if($bid->file_name)
+                                            <div class="small text-muted">{{ $bid->file_name }}</div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($bid->file_url)
+                                            <a href="{{ $bid->file_url }}" target="_blank" rel="noopener">Otvori fajl</a>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
+                                    <td style="min-width:220px;">
+                                        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                            <form method="POST" action="{{ route('offer-comparison.bids.comment', [$comparison, $bid]) }}">
+                                                @csrf
+                                                <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $bid->comment }}</textarea>
+                                                <button type="submit" class="btn btn-sm btn-outline-dark">Sačuvaj komentar</button>
+                                            </form>
+                                        @else
+                                            <span class="small">{{ $bid->comment ?: '—' }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="js-oc-bid-percent" data-bid-id="{{ $bid->id }}">{{ $bidPercent }}%</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        @endif
+
         @if(($izlaznaDrafts ?? collect())->isNotEmpty())
         <div class="card mb-3">
             <div class="card-header py-2 small fw-semibold">Draft verzije izlazne (predmer + predračun)</div>
@@ -528,6 +634,8 @@
                             <tr>
                                 <th>Verzija</th>
                                 <th>Status</th>
+                                <th>Popunjeno</th>
+                                <th>Komentar pripreme</th>
                                 <th>Ukupno</th>
                                 <th>Datum</th>
                                 <th></th>
@@ -535,9 +643,25 @@
                         </thead>
                         <tbody>
                             @foreach($izlaznaDrafts as $draft)
+                                @php
+                                    $snap = is_array($draft->snapshot_json) ? $draft->snapshot_json : [];
+                                    $draftPercent = array_key_exists('fill_percent', $snap) ? (int) $snap['fill_percent'] : null;
+                                @endphp
                                 <tr>
                                     <td>v{{ $draft->version_no }}</td>
                                     <td><span class="badge text-bg-secondary">{{ $draft->status }}</span></td>
+                                    <td>{{ $draftPercent === null ? '—' : $draftPercent.'%' }}</td>
+                                    <td style="min-width:220px;">
+                                        @if(($canEditObrada ?? false) && ! $draft->isPublished())
+                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.comment', [$comparison, $draft]) }}">
+                                                @csrf
+                                                <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $draft->comment }}</textarea>
+                                                <button type="submit" class="btn btn-sm btn-outline-dark">Sačuvaj</button>
+                                            </form>
+                                        @else
+                                            <span class="small">{{ $draft->comment ?: '—' }}</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $fmt($draft->total) }}</td>
                                     <td class="small">{{ optional($draft->created_at)->format('d.m.Y H:i') }}</td>
                                     <td class="text-end">
@@ -628,6 +752,23 @@
         @endif
 
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
+            @php
+                $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();
+            @endphp
+            <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
+            <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:220px;">
+                <option value="">Svi sheet-ovi</option>
+                @foreach($sheetFilterOptions as $sheetOpt)
+                    <option value="{{ $sheetOpt }}">{{ $sheetOpt }}</option>
+                @endforeach
+            </select>
+            <label class="small text-muted mb-0" for="oc-bid-view">Ponuda</label>
+            <select id="oc-bid-view" class="form-select form-select-sm" style="max-width:220px;">
+                <option value="">Sve ponude</option>
+                @foreach($bids as $bid)
+                    <option value="{{ $bid->id }}">{{ $bid->displayLabel() }}</option>
+                @endforeach
+            </select>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
@@ -661,8 +802,11 @@
                         <th>Predmer uk.</th>
                         <th>Isporuka predmer</th>
                         @foreach($bids as $bid)
-                            <th colspan="5" class="text-center">
+                            <th colspan="5" class="text-center" data-bid-col="{{ $bid->id }}">
                                 {{ $bid->displayLabel() }}
+                                <div class="fw-normal text-muted js-oc-bid-worker" data-bid-id="{{ $bid->id }}" style="font-size:0.75rem;">
+                                    Obrađuje: {{ $bid->workedByUser?->name ?: '—' }}
+                                </div>
                                 @if($bid->tipAngazovanjaLabel())
                                     <div><span class="badge {{ $bid->tipBadgeClass() }}">{{ $bid->tipAngazovanjaLabel() }}</span></div>
                                 @endif
@@ -682,11 +826,11 @@
                         <th></th>
                         <th></th>
                         @foreach($bids as $bid)
-                            <th>opis</th>
-                            <th>kol.</th>
-                            <th>jc</th>
-                            <th>uk.</th>
-                            <th>isporuka</th>
+                            <th data-bid-col="{{ $bid->id }}">opis</th>
+                            <th data-bid-col="{{ $bid->id }}">kol.</th>
+                            <th data-bid-col="{{ $bid->id }}">jc</th>
+                            <th data-bid-col="{{ $bid->id }}">uk.</th>
+                            <th data-bid-col="{{ $bid->id }}">isporuka</th>
                         @endforeach
                     </tr>
                 </thead>
@@ -718,6 +862,7 @@
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
                             data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"
+                            data-source-sheet="{{ $sourceSheet }}"
                             data-selected-bid="{{ $selectedBid ?? '' }}"
                             data-fali-materijal="{{ $faliMaterijal ? '1' : '0' }}">
                             <td>
@@ -765,7 +910,7 @@
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
-                                    <td class="oc-cell-missing oc-tip" colspan="5" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—</td>
+                                    <td class="oc-cell-missing oc-tip" colspan="5" data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—</td>
                                 @else
                                     @php
                                         $canPick = empty($v['missing']);
@@ -779,7 +924,7 @@
                                     @endphp
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-oc-tip="{{ $pickTitle }}"
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}"
                                         style="min-width:160px;max-width:280px;">
                                         @if($v['missing'])
@@ -794,13 +939,13 @@
                                     </td>
                                     <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-oc-tip="{{ $pickTitle }}"
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-oc-tip="{{ $pickTitle }}"
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['cena'] ?? null) }}
@@ -808,7 +953,7 @@
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-oc-tip="{{ $pickTitle }}"
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['ukupno'] ?? null) }}
@@ -816,7 +961,7 @@
                                     </td>
                                     <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-oc-tip="{{ $pickTitle }}"
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                         title="{{ $pickTitle }}">
                                         @if($v['missing'])
                                             —
@@ -1038,14 +1183,34 @@
             return set;
         }
 
+        const sheetView = document.getElementById('oc-sheet-view');
+        const bidView = document.getElementById('oc-bid-view');
+
+        function applyBidColumns() {
+            const bidId = bidView ? (bidView.value || '') : '';
+            table.querySelectorAll('[data-bid-col]').forEach((el) => {
+                const match = !bidId || el.getAttribute('data-bid-col') === bidId;
+                el.style.display = match ? '' : 'none';
+            });
+            const foot = table.querySelector('tfoot td[colspan]');
+            if (foot) {
+                const headers = table.querySelectorAll('thead tr:first-child th[data-bid-col]');
+                const visible = bidId ? 1 : headers.length;
+                foot.colSpan = Math.max(1, visible) * 5;
+            }
+        }
+
         function applyRowVisibility() {
             const files = allowedFiles();
+            const sheet = sheetView ? (sheetView.value || '') : '';
             table.querySelectorAll('.js-cmp-row').forEach((tr) => {
                 const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
                 const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
                 const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
                 const fileOk = !files || files.has(fileKey);
-                tr.style.display = (kindOk && fileOk) ? '' : 'none';
+                const rowSheet = tr.getAttribute('data-source-sheet') || '';
+                const sheetOk = !sheet || rowSheet === sheet;
+                tr.style.display = (kindOk && fileOk && sheetOk) ? '' : 'none';
             });
         }
 
@@ -1072,6 +1237,8 @@
         document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
             box.addEventListener('change', applyRowVisibility);
         });
+        if (sheetView) sheetView.addEventListener('change', applyRowVisibility);
+        if (bidView) bidView.addEventListener('change', applyBidColumns);
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const urlTpl = table.getAttribute('data-select-url') || '';
@@ -1176,6 +1343,52 @@
                     }
                     if (selectedEl && data.totals) {
                         selectedEl.textContent = String(data.totals.selected_count ?? 0);
+                    }
+                    const fillEl = document.getElementById('oc-fill-percent');
+                    if (fillEl && data.fill_percent !== undefined) {
+                        fillEl.textContent = String(data.fill_percent);
+                    }
+                    if (data.bid_counts && data.line_total) {
+                        document.querySelectorAll('.js-oc-bid-percent').forEach((el) => {
+                            const id = String(el.getAttribute('data-bid-id'));
+                            const n = Number(data.bid_counts[id] || 0);
+                            const pct = Math.round(100 * n / Number(data.line_total));
+                            el.textContent = pct + '%';
+                        });
+                    }
+                    if (Array.isArray(data.popunjeno)) {
+                        document.querySelectorAll('.js-oc-popunjeno').forEach((el) => {
+                            const file = el.getAttribute('data-popunjeno-file') || '';
+                            const sheet = el.getAttribute('data-popunjeno-sheet') || '';
+                            const raw = el.getAttribute('data-popunjeno-raw') || '';
+                            const hit = data.popunjeno.some((key) => key === (file + '|' + sheet)
+                                || key === (file + '|' + raw)
+                                || key === ('|' + sheet)
+                                || key === ('|' + raw));
+                            el.hidden = !hit;
+                        });
+                    }
+                    if (data.worked_by_name) {
+                        const sheet = data.worked_sheet || '';
+                        const file = data.worked_file || '';
+                        document.querySelectorAll('.js-oc-worked').forEach((el) => {
+                            const elSheet = el.getAttribute('data-worked-sheet') || '';
+                            const elRaw = el.getAttribute('data-worked-raw') || '';
+                            const elFile = el.getAttribute('data-worked-file') || '';
+                            const sheetHit = sheet !== '' && (elSheet === sheet || elRaw === sheet);
+                            const fileHit = file === '' || elFile === '' || elFile === file;
+                            if (sheetHit && fileHit) {
+                                el.textContent = 'Obrađuje: ' + data.worked_by_name;
+                            }
+                        });
+                        if (data.worked_bid_id) {
+                            document.querySelectorAll('.js-oc-bid-worker').forEach((el) => {
+                                if (String(el.getAttribute('data-bid-id')) === String(data.worked_bid_id)) {
+                                    const inHeader = el.closest('th');
+                                    el.textContent = (inHeader ? '' : '· ') + 'Obrađuje: ' + data.worked_by_name;
+                                }
+                            });
+                        }
                     }
                     if (data.totals && data.totals.missing_materijal_count !== undefined) {
                         if (faliCountEl) faliCountEl.textContent = String(data.totals.missing_materijal_count);

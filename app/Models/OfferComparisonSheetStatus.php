@@ -15,11 +15,14 @@ class OfferComparisonSheetStatus extends Model
         'is_ready',
         'ready_by',
         'ready_at',
+        'worked_by',
+        'worked_at',
     ];
 
     protected $casts = [
         'is_ready' => 'boolean',
         'ready_at' => 'datetime',
+        'worked_at' => 'datetime',
     ];
 
     public function comparison(): BelongsTo
@@ -35,6 +38,11 @@ class OfferComparisonSheetStatus extends Model
     public function readyByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'ready_by');
+    }
+
+    public function workedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'worked_by');
     }
 
     public static function predmerKey(): string

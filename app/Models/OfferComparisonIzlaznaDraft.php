@@ -21,6 +21,7 @@ class OfferComparisonIzlaznaDraft extends Model
         'total',
         'tender_ponuda_id',
         'created_by',
+        'comment',
     ];
 
     protected $casts = [

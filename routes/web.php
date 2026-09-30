@@ -1036,6 +1036,12 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.show');
     Route::post('/poredjenje-ponuda/{comparison}/rerun', [\App\Http\Controllers\OfferComparisonController::class, 'rerun'])
         ->name('offer-comparison.rerun');
+    Route::post('/poredjenje-ponuda/{comparison}/dodaj-ponudu', [\App\Http\Controllers\OfferComparisonController::class, 'addBidsFromLista'])
+        ->name('offer-comparison.add-bids');
+    Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateBidComment'])
+        ->name('offer-comparison.bids.comment');
+    Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateDraftComment'])
+        ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
         ->name('offer-comparison.lines.select');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'formIzlazna'])
