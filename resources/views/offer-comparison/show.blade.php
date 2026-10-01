@@ -19,9 +19,11 @@
 <style>
     .oc-cell-ok { background: #ffffff; }
     #oc-sheet-panel-toggle .bi,
-    #oc-tender-docs-toggle .bi { transition: transform .15s ease; }
+    #oc-tender-docs-toggle .bi,
+    #oc-bid-docs-toggle .bi { transition: transform .15s ease; }
     #oc-sheet-panel-toggle:not(.collapsed) .bi,
-    #oc-tender-docs-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
+    #oc-tender-docs-toggle:not(.collapsed) .bi,
+    #oc-bid-docs-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
@@ -512,11 +514,18 @@
         @if($comparison->bids->isNotEmpty())
         <div class="card mb-3">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span>Dokumenti u ponudi</span>
-                @if($comparison->tender_id && ! empty($aiDocComments['analiza_id']))
-                    <a class="small" href="{{ route('tenders.analiza-dokumentacije.show', [$comparison->tender_id, $aiDocComments['analiza_id']]) }}">Cela AI analiza</a>
-                @endif
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-bid-docs-toggle" data-bs-toggle="collapse" data-bs-target="#oc-bid-docs" aria-expanded="false" aria-controls="oc-bid-docs">
+                    Dokumenti u ponudi
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="text-muted fw-normal" id="oc-bid-docs-visible">U predmeru: {{ $comparison->bids->count() }}/{{ $comparison->bids->count() }}</span>
+                    @if($comparison->tender_id && ! empty($aiDocComments['analiza_id']))
+                        <a class="small" href="{{ route('tenders.analiza-dokumentacije.show', [$comparison->tender_id, $aiDocComments['analiza_id']]) }}">Cela AI analiza</a>
+                    @endif
+                </div>
             </div>
+            <div class="collapse" id="oc-bid-docs">
             <div class="card-body py-2">
                 @php
                     $aiProject = $aiDocComments['project'] ?? [];
@@ -634,6 +643,7 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
             </div>
         </div>
         @endif
@@ -1019,13 +1029,6 @@
                 @endforeach
             </select>
             </span>
-            <label class="small text-muted mb-0" for="oc-bid-view">Ponuda</label>
-            <select id="oc-bid-view" class="form-select form-select-sm" style="max-width:220px;">
-                <option value="">Sve ponude</option>
-                @foreach($bids as $bid)
-                    <option value="{{ $bid->id }}">{{ $bid->displayLabel() }}</option>
-                @endforeach
-            </select>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
@@ -1454,7 +1457,6 @@
         }
 
         const sheetView = document.getElementById('oc-sheet-view');
-        const bidView = document.getElementById('oc-bid-view');
 
         function recountFileFill() {
             const stats = {};
@@ -1512,9 +1514,7 @@
         }
 
         function bidColumnVisible(id) {
-            const bidId = bidView ? (bidView.value || '') : '';
-            const dropdownOk = !bidId || String(id) === String(bidId);
-            return dropdownOk && !hiddenBidIds().has(String(id));
+            return !hiddenBidIds().has(String(id));
         }
 
         function applyBidColumns() {
@@ -1529,6 +1529,11 @@
             const foot = table.querySelector('tfoot td[colspan]');
             if (foot) {
                 foot.colSpan = Math.max(1, visible) * 5;
+            }
+            const visEl = document.getElementById('oc-bid-docs-visible');
+            if (visEl) {
+                const total = document.querySelectorAll('.js-oc-bid-eye').length;
+                visEl.textContent = 'U predmeru: ' + Math.max(0, total - hiddenBidIds().size) + '/' + total;
             }
         }
 
@@ -1555,7 +1560,6 @@
             return {
                 hidden_bid_ids: hiddenBids,
                 hidden_files: hiddenFiles,
-                bid: bidView ? (bidView.value || '') : '',
                 kind: activeKindFilter || 'all',
             };
         }
@@ -1581,6 +1585,13 @@
         function applySavedViewPrefs() {
             restoringView = true;
             const hidden = new Set((viewPrefs.hidden_bid_ids || []).map((id) => String(id)));
+            if (hidden.size === 0 && viewPrefs.bid) {
+                document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
+                    if (String(btn.getAttribute('data-bid-id')) !== String(viewPrefs.bid)) {
+                        hidden.add(String(btn.getAttribute('data-bid-id')));
+                    }
+                });
+            }
             document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
                 setBidEye(btn, hidden.has(String(btn.getAttribute('data-bid-id'))));
             });
@@ -1588,9 +1599,6 @@
             document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
                 if (hiddenFiles.has(box.value)) box.checked = false;
             });
-            if (bidView && viewPrefs.bid && [...bidView.options].some((o) => o.value === String(viewPrefs.bid))) {
-                bidView.value = String(viewPrefs.bid);
-            }
             const kind = viewPrefs.kind && viewPrefs.kind !== 'all' ? viewPrefs.kind : '';
             if (kind) {
                 const kindBtn = filters.querySelector('[data-cmp-filter="' + kind + '"]');
@@ -1655,12 +1663,6 @@
         if (sheetView) {
             sheetView.addEventListener('change', () => {
                 applyRowVisibility();
-                scheduleSaveViewPrefs();
-            });
-        }
-        if (bidView) {
-            bidView.addEventListener('change', () => {
-                applyBidColumns();
                 scheduleSaveViewPrefs();
             });
         }
