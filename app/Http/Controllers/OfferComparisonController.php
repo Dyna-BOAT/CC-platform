@@ -14,6 +14,7 @@ use App\Models\Tender;
 use App\Models\TenderDokumentacijaAnaliza;
 use App\Http\Adapter\TenderStorage;
 use App\Models\OfferComparisonIzlaznaDraft;
+use App\Models\OfferComparisonViewPref;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Models\OfferComparisonSheetStatus;
@@ -560,7 +561,15 @@ class OfferComparisonController extends Controller
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
             ? $this->listaDocsNotYetInComparison($comparison)
             : collect();
-        $aiDocComments = $this->aiDocumentationComments($comparison);
+        $predmerFileNames = collect($diff['rows'] ?? [])
+            ->pluck('source_file')
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $aiDocComments = $this->aiDocumentationComments($comparison, $predmerFileNames);
+        $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -576,8 +585,58 @@ class OfferComparisonController extends Controller
             'izlaznaLocked',
             'fillStats',
             'availableListaDocs',
-            'aiDocComments'
+            'aiDocComments',
+            'viewPrefs'
         ));
+    }
+
+    public function saveViewPrefs(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless(Auth::id(), 403);
+        if (! Schema::hasTable('offer_comparison_view_prefs')) {
+            return response()->json(['message' => 'Tabela prikaza nije migrirana.'], 503);
+        }
+
+        $data = $request->validate([
+            'hidden_bid_ids' => 'nullable|array|max:50',
+            'hidden_bid_ids.*' => 'integer',
+            'hidden_files' => 'nullable|array|max:50',
+            'hidden_files.*' => 'string|max:500',
+            'sheet' => 'nullable|string|max:500',
+            'bid' => 'nullable|string|max:32',
+            'kind' => 'nullable|string|max:32',
+        ]);
+
+        $validBidIds = $comparison->bids()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $hiddenBids = array_values(array_unique(array_intersect(
+            array_map('intval', $data['hidden_bid_ids'] ?? []),
+            $validBidIds
+        )));
+        $kinds = ['all', 'unique_b', 'unique_a', 'opis', 'cena', 'isporuka', 'fali_materijal', 'naknadni'];
+        $kind = in_array($data['kind'] ?? 'all', $kinds, true) ? (string) $data['kind'] : 'all';
+        $bid = (string) ($data['bid'] ?? '');
+        if ($bid !== '' && ! in_array((int) $bid, $validBidIds, true)) {
+            $bid = '';
+        }
+
+        OfferComparisonViewPref::query()->updateOrCreate(
+            [
+                'user_id' => (int) Auth::id(),
+                'offer_comparison_id' => (int) $comparison->id,
+            ],
+            [
+                'prefs' => [
+                    'hidden_bid_ids' => $hiddenBids,
+                    'hidden_files' => array_values($data['hidden_files'] ?? []),
+                    'sheet' => (string) ($data['sheet'] ?? ''),
+                    'bid' => $bid,
+                    'kind' => $kind,
+                ],
+            ]
+        );
+
+        return response()->json(['success' => true]);
     }
 
     public function addBidsFromLista(Request $request, OfferComparison $comparison, OfferComparisonRunner $runner)
@@ -1719,6 +1778,33 @@ class OfferComparisonController extends Controller
         return $out;
     }
 
+    /**
+     * @return array{hidden_bid_ids: list<int>, hidden_files: list<string>, sheet: string, bid: string, kind: string}
+     */
+    private function viewPrefsForCurrentUser(OfferComparison $comparison): array
+    {
+        $empty = [
+            'hidden_bid_ids' => [],
+            'hidden_files' => [],
+            'sheet' => '',
+            'bid' => '',
+            'kind' => 'all',
+        ];
+        if (! Auth::id() || ! Schema::hasTable('offer_comparison_view_prefs')) {
+            return $empty;
+        }
+
+        $row = OfferComparisonViewPref::query()
+            ->where('user_id', (int) Auth::id())
+            ->where('offer_comparison_id', (int) $comparison->id)
+            ->first();
+        if (! $row || ! is_array($row->prefs)) {
+            return $empty;
+        }
+
+        return array_merge($empty, $row->prefs);
+    }
+
     private function canEditObrada(OfferComparison $comparison): bool
     {
         $user = Auth::user();
@@ -1847,11 +1933,12 @@ class OfferComparisonController extends Controller
     /**
      * Komentari poslednje završene AI analize dokumentacije, po ponudi i za ceo projekat.
      *
-     * @return array{analiza_id: ?int, status: string, project: list<array<string, mixed>>, by_bid: array<int, list<array<string, mixed>>>, analyzed_files: array<string, true>}
+     * @param  list<string>  $predmerFileNames
+     * @return array{analiza_id: ?int, status: string, project: list<array<string, mixed>>, by_bid: array<int, list<array<string, mixed>>>, by_file: array<string, list<array<string, mixed>>>, analyzed_files: array<string, true>}
      */
-    private function aiDocumentationComments(OfferComparison $comparison): array
+    private function aiDocumentationComments(OfferComparison $comparison, array $predmerFileNames = []): array
     {
-        $empty = ['analiza_id' => null, 'status' => 'missing', 'project' => [], 'by_bid' => [], 'analyzed_files' => []];
+        $empty = ['analiza_id' => null, 'status' => 'missing', 'project' => [], 'by_bid' => [], 'by_file' => [], 'analyzed_files' => []];
         if (! $comparison->tender_id || ! Schema::hasTable('tender_dokumentacija_analizas')) {
             return $empty;
         }
@@ -1939,11 +2026,29 @@ class OfferComparisonController extends Controller
             $analyzedFiles[$normName] = true;
         }
 
+        $byFile = [];
+        foreach ($predmerFileNames as $original) {
+            $norm = $this->normalizeDocName((string) $original);
+            if ($norm === '' || ! isset($analyzedFiles[$norm])) {
+                continue;
+            }
+            $group = $groupByFile[$norm] ?? null;
+            if ($group === null || $group === 'projekat') {
+                $byFile[$norm] = [];
+                continue;
+            }
+            $byFile[$norm] = $byGroup[$group]
+                ?? $byGroup[strtolower($group)]
+                ?? $byGroup[strtoupper($group)]
+                ?? [];
+        }
+
         return [
             'analiza_id' => (int) $analiza->id,
             'status' => 'done',
             'project' => $byGroup['projekat'] ?? [],
             'by_bid' => $byBid,
+            'by_file' => $byFile,
             'analyzed_files' => $analyzedFiles,
         ];
     }

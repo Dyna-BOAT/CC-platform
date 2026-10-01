@@ -18,8 +18,10 @@
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
-    #oc-sheet-panel-toggle .bi { transition: transform .15s ease; }
-    #oc-sheet-panel-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
+    #oc-sheet-panel-toggle .bi,
+    #oc-tender-docs-toggle .bi { transition: transform .15s ease; }
+    #oc-sheet-panel-toggle:not(.collapsed) .bi,
+    #oc-tender-docs-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
@@ -863,12 +865,95 @@
             @php
                 $aiStatus = $aiDocComments['status'] ?? 'missing';
                 $aiAnalyzedFiles = $aiDocComments['analyzed_files'] ?? [];
+                $aiByFile = $aiDocComments['by_file'] ?? [];
+                $aiProjectDocs = $aiDocComments['project'] ?? [];
+                $tdFilled = 0;
+                $tdTotal = 0;
+                foreach ($fileFillCounts as $c) {
+                    $tdFilled += (int) ($c['filled'] ?? 0);
+                    $tdTotal += (int) ($c['total'] ?? 0);
+                }
+                $tdPct = $tdTotal > 0 ? (int) round(100 * $tdFilled / $tdTotal) : 0;
+                $tdBadge = ($tdTotal > 0 && $tdFilled === $tdTotal) ? 'text-bg-success' : ($tdFilled > 0 ? 'text-bg-primary' : 'text-bg-secondary');
+                $tdFileCount = count($predmerFileFilterOptions) + 1;
             @endphp
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="cmp-file-filters">
-                <span class="fw-semibold text-muted">Vidljivost po fajlu:</span>
-                @if($aiStatus !== 'done')
-                    <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
-                @endif
+            <div class="card mb-3" id="oc-tender-docs">
+                <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-tender-docs-toggle" data-bs-toggle="collapse" data-bs-target="#oc-tender-docs-files" aria-expanded="false" aria-controls="oc-tender-docs-files">
+                        Tenderska dokumentacija
+                        <i class="bi bi-chevron-down"></i>
+                    </button>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
+                        <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
+                        @if($aiStatus !== 'done')
+                            <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
+                        @endif
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#oc-tender-docs-comments" aria-expanded="false" aria-controls="oc-tender-docs-comments">
+                            Čitaj komentare
+                        </button>
+                    </div>
+                </div>
+                <div class="collapse" id="oc-tender-docs-comments">
+                    <div class="card-body py-2 border-bottom small">
+                        @if($aiStatus !== 'done')
+                            <div class="alert alert-warning py-2 mb-0">
+                                {{ $aiStatus === 'processing' ? 'AI analiza dokumentacije je u toku.' : 'AI analiza dokumentacije nije odrađena.' }}
+                            </div>
+                        @else
+                            @if($aiProjectDocs !== [])
+                                <div class="fw-semibold mb-1">Ceo projekat</div>
+                                @foreach($aiProjectDocs as $finding)
+                                    <div class="mb-2">
+                                        <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
+                                        <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
+                                        @if(! empty($finding['reason']))
+                                            <div class="text-muted">{{ $finding['reason'] }}</div>
+                                        @endif
+                                        @if(! empty($finding['suggestion']))
+                                            <div>Predlog: {{ $finding['suggestion'] }}</div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            @endif
+                            @foreach($predmerFileFilterOptions as $fileOpt)
+                                @php
+                                    $aiFileKey = mb_strtolower((string) (preg_replace('/\.[^.]+$/', '', basename($fileOpt)) ?? $fileOpt));
+                                    $aiFileDone = isset($aiAnalyzedFiles[$aiFileKey]);
+                                    $aiFileFindings = $aiByFile[$aiFileKey] ?? [];
+                                @endphp
+                                <div class="mb-2">
+                                    <div class="fw-semibold text-break">{{ $fileOpt }}</div>
+                                    @if(! $aiFileDone)
+                                        <span class="badge text-bg-warning">AI nije odrađeno</span>
+                                    @elseif($aiFileFindings === [])
+                                        <span class="text-muted">Nema AI komentara za ovaj fajl.</span>
+                                    @else
+                                        @foreach($aiFileFindings as $finding)
+                                            <div class="mb-1">
+                                                <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
+                                                <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
+                                                @if(! empty($finding['reason']))
+                                                    <div class="text-muted">{{ $finding['reason'] }}</div>
+                                                @endif
+                                                @if(! empty($finding['suggestion']))
+                                                    <div>Predlog: {{ $finding['suggestion'] }}</div>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    @endif
+                                </div>
+                            @endforeach
+                            @if($comparison->tender_id && ! empty($aiDocComments['analiza_id']))
+                                <a class="small" href="{{ route('tenders.analiza-dokumentacije.show', [$comparison->tender_id, $aiDocComments['analiza_id']]) }}">Cela AI analiza</a>
+                            @endif
+                        @endif
+                    </div>
+                </div>
+                <div class="collapse" id="oc-tender-docs-files">
+                    <div class="card-body py-2">
+                        <div class="small text-muted mb-2">Označeni fajlovi su uključeni u prikaz predmera.</div>
+            <div class="d-flex flex-wrap align-items-center gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
                         $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
@@ -904,6 +989,9 @@
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
+            </div>
+                    </div>
+                </div>
             </div>
         @endif
 
@@ -1332,11 +1420,15 @@
     const table = document.getElementById('cmp-table');
     const filters = document.getElementById('cmp-filters');
     const bidTipMap = @json($bidTipMap);
+    const viewPrefs = @json($viewPrefs ?? []);
+    const viewPrefsUrl = @json(route('offer-comparison.view-prefs', $comparison));
     const openManualBidId = @json(session('open_manual_bid_id'));
     const manualLinesUrlTpl = @json(url('/poredjenje-ponuda/'.$comparison->id.'/bids/__BID__/manual-lines'));
 
     if (table && filters) {
         let activeKindFilter = 'all';
+        let restoringView = false;
+        let viewPrefTimer = null;
 
         function allowedFiles() {
             const boxes = document.querySelectorAll('.js-oc-file-filter');
@@ -1372,6 +1464,30 @@
                 const badge = el.parentElement?.querySelector('.js-oc-file-popunjeno[data-file-key="' + CSS.escape(key) + '"]');
                 if (badge) badge.hidden = !(s.total > 0 && s.filled === s.total);
             });
+            const summary = document.getElementById('oc-tender-docs-fill');
+            if (summary) {
+                let total = 0;
+                let filled = 0;
+                Object.keys(stats).forEach((key) => {
+                    total += stats[key].total;
+                    filled += stats[key].filled;
+                });
+                const pct = total ? Math.round(100 * filled / total) : 0;
+                summary.textContent = 'Popunjeno ' + filled + '/' + total + ' · ' + pct + '%';
+                summary.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
+                summary.classList.add(total > 0 && filled === total ? 'text-bg-success' : (filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
+            }
+        }
+
+        function recountIncludedFiles() {
+            const boxes = document.querySelectorAll('.js-oc-file-filter');
+            const el = document.getElementById('oc-tender-docs-included');
+            if (!el || !boxes.length) return;
+            let on = 0;
+            boxes.forEach((box) => {
+                if (box.checked) on++;
+            });
+            el.textContent = 'U predmeru: ' + on + '/' + boxes.length;
         }
 
         function hiddenBidIds() {
@@ -1403,18 +1519,85 @@
             }
         }
 
+        function setBidEye(btn, hidden) {
+            const icon = btn.querySelector('i');
+            btn.setAttribute('data-hidden', hidden ? '1' : '0');
+            btn.title = hidden ? 'Prikaži u predmeru' : 'Sakrij u predmeru';
+            btn.setAttribute('aria-label', btn.title);
+            if (icon) {
+                icon.classList.toggle('bi-eye', !hidden);
+                icon.classList.toggle('bi-eye-slash', hidden);
+            }
+        }
+
+        function collectViewPrefs() {
+            const hiddenBids = [];
+            document.querySelectorAll('.js-oc-bid-eye[data-hidden="1"]').forEach((btn) => {
+                hiddenBids.push(parseInt(btn.getAttribute('data-bid-id'), 10));
+            });
+            const hiddenFiles = [];
+            document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
+                if (!box.checked) hiddenFiles.push(box.value);
+            });
+            return {
+                hidden_bid_ids: hiddenBids,
+                hidden_files: hiddenFiles,
+                sheet: sheetView ? (sheetView.value || '') : '',
+                bid: bidView ? (bidView.value || '') : '',
+                kind: activeKindFilter || 'all',
+            };
+        }
+
+        function scheduleSaveViewPrefs() {
+            if (restoringView || !viewPrefsUrl) return;
+            clearTimeout(viewPrefTimer);
+            viewPrefTimer = setTimeout(() => {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                fetch(viewPrefsUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify(collectViewPrefs())
+                }).catch(() => {});
+            }, 400);
+        }
+
+        function applySavedViewPrefs() {
+            restoringView = true;
+            const hidden = new Set((viewPrefs.hidden_bid_ids || []).map((id) => String(id)));
+            document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
+                setBidEye(btn, hidden.has(String(btn.getAttribute('data-bid-id'))));
+            });
+            const hiddenFiles = new Set(viewPrefs.hidden_files || []);
+            document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
+                if (hiddenFiles.has(box.value)) box.checked = false;
+            });
+            if (sheetView && viewPrefs.sheet && [...sheetView.options].some((o) => o.value === viewPrefs.sheet)) {
+                sheetView.value = viewPrefs.sheet;
+            }
+            if (bidView && viewPrefs.bid && [...bidView.options].some((o) => o.value === String(viewPrefs.bid))) {
+                bidView.value = String(viewPrefs.bid);
+            }
+            const kind = viewPrefs.kind && viewPrefs.kind !== 'all' ? viewPrefs.kind : '';
+            if (kind) {
+                const kindBtn = filters.querySelector('[data-cmp-filter="' + kind + '"]');
+                if (kindBtn) kindBtn.click();
+            }
+            applyBidColumns();
+            applyRowVisibility();
+            recountIncludedFiles();
+            restoringView = false;
+        }
+
         document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const hidden = btn.getAttribute('data-hidden') === '1';
-                const icon = btn.querySelector('i');
-                btn.setAttribute('data-hidden', hidden ? '0' : '1');
-                btn.title = hidden ? 'Sakrij u predmeru' : 'Prikaži u predmeru';
-                btn.setAttribute('aria-label', btn.title);
-                if (icon) {
-                    icon.classList.toggle('bi-eye', hidden);
-                    icon.classList.toggle('bi-eye-slash', !hidden);
-                }
+                setBidEye(btn, btn.getAttribute('data-hidden') !== '1');
                 applyBidColumns();
+                scheduleSaveViewPrefs();
             });
         });
 
@@ -1449,14 +1632,30 @@
                 btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
                 btn.classList.add('btn-dark');
                 applyRowVisibility();
+                scheduleSaveViewPrefs();
             });
         });
 
         document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
-            box.addEventListener('change', applyRowVisibility);
+            box.addEventListener('change', () => {
+                applyRowVisibility();
+                recountIncludedFiles();
+                scheduleSaveViewPrefs();
+            });
         });
-        if (sheetView) sheetView.addEventListener('change', applyRowVisibility);
-        if (bidView) bidView.addEventListener('change', applyBidColumns);
+        if (sheetView) {
+            sheetView.addEventListener('change', () => {
+                applyRowVisibility();
+                scheduleSaveViewPrefs();
+            });
+        }
+        if (bidView) {
+            bidView.addEventListener('change', () => {
+                applyBidColumns();
+                scheduleSaveViewPrefs();
+            });
+        }
+        applySavedViewPrefs();
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const urlTpl = table.getAttribute('data-select-url') || '';
