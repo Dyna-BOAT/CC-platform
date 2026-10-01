@@ -20,10 +20,12 @@
     .oc-cell-ok { background: #ffffff; }
     #oc-sheet-panel-toggle .bi,
     #oc-tender-docs-toggle .bi,
-    #oc-bid-docs-toggle .bi { transition: transform .15s ease; }
+    #oc-bid-docs-toggle .bi,
+    #oc-add-bid-toggle .bi { transition: transform .15s ease; }
     #oc-sheet-panel-toggle:not(.collapsed) .bi,
     #oc-tender-docs-toggle:not(.collapsed) .bi,
-    #oc-bid-docs-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
+    #oc-bid-docs-toggle:not(.collapsed) .bi,
+    #oc-add-bid-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
@@ -380,7 +382,13 @@
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
             <div class="card mb-3">
-                <div class="card-header py-2 small fw-semibold">Dodaj ponudu u ovu obradu</div>
+                <div class="card-header py-2 small fw-semibold">
+                    <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-add-bid-toggle" data-bs-toggle="collapse" data-bs-target="#oc-add-bid-panel" aria-expanded="false" aria-controls="oc-add-bid-panel">
+                        Dodaj ponudu u ovu obradu
+                        <i class="bi bi-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="collapse" id="oc-add-bid-panel">
                 <div class="card-body py-2">
                     @if(($availableListaDocs ?? collect())->isEmpty())
                         <p class="small text-muted mb-0">Nema novih dokumenata sa liste upita za ovaj tender.</p>
@@ -397,6 +405,7 @@
                             <span class="small text-muted ms-2">Izabrane cene ostaju. Drži Ctrl za više dokumenata.</span>
                         </form>
                     @endif
+                </div>
                 </div>
             </div>
         @endif
