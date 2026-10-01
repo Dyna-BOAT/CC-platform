@@ -536,37 +536,13 @@
             </div>
             <div class="collapse" id="oc-bid-docs">
             <div class="card-body py-2">
-                @php
-                    $aiProject = $aiDocComments['project'] ?? [];
-                @endphp
-                @if($aiProject !== [])
-                    <div class="border rounded p-2 mb-2 bg-light">
-                        <div class="small fw-semibold mb-1">AI analiza dokumentacije — ceo projekat</div>
-                        @foreach($aiProject as $finding)
-                            <div class="small mb-1">
-                                <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
-                                <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
-                                @if(! empty($finding['reason']))
-                                    <span class="text-muted">— {{ $finding['reason'] }}</span>
-                                @endif
-                                @if(! empty($finding['suggestion']))
-                                    <div class="text-muted">Predlog: {{ $finding['suggestion'] }}</div>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                @elseif(($aiDocComments['status'] ?? 'missing') !== 'done')
-                    <div class="alert alert-warning py-2 mb-2 small">
-                        {{ ($aiDocComments['status'] ?? '') === 'processing' ? 'AI analiza dokumentacije je u toku.' : 'AI analiza dokumentacije nije odrađena.' }}
-                    </div>
-                @endif
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
                         <thead>
                             <tr>
                                 <th>Naziv</th>
                                 <th>Link</th>
-                                <th>AI komentar</th>
+                                <th>Komentari</th>
                                 <th>Dodatni komentar</th>
                                 <th>Popunjeno</th>
                             </tr>
@@ -579,7 +555,7 @@
                                     $bidPercent = (int) ($fillStats['total'] ?? 0) > 0
                                         ? (int) round(100 * $picked / $allLines)
                                         : 0;
-                                    $aiForBid = $aiDocComments['by_bid'][(int) $bid->id] ?? [];
+                                    $teamComments = $bidTeamComments[(int) $bid->id] ?? [];
                                 @endphp
                                 <tr>
                                     <td>
@@ -608,21 +584,21 @@
                                         @endif
                                     </td>
                                     <td style="min-width:220px;">
-                                        @if(($aiDocComments['status'] ?? 'missing') !== 'done')
-                                            <span class="badge text-bg-warning">{{ ($aiDocComments['status'] ?? '') === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
-                                        @elseif($aiForBid === [])
-                                            <span class="small text-muted">Nema AI komentara za ovaj dokument</span>
+                                        @if($teamComments === [])
+                                            <span class="small text-muted">Nema komentara direktora ni tima.</span>
                                         @else
-                                            @foreach($aiForBid as $finding)
+                                            @foreach($teamComments as $note)
                                                 <div class="small mb-2">
-                                                    <span class="badge text-bg-{{ ($finding['severity'] ?? '') === 'high' ? 'danger' : (($finding['severity'] ?? '') === 'low' ? 'secondary' : 'warning') }}">{{ $finding['severity'] ?? '' }}</span>
-                                                    <span class="fw-semibold">{{ $finding['title'] ?? '' }}</span>
-                                                    @if(! empty($finding['reason']))
-                                                        <div class="text-muted">{{ $finding['reason'] }}</div>
+                                                    @if(! empty($note['who']))
+                                                        <span class="badge {{ ($note['who'] ?? '') === 'Direktor' ? 'text-bg-dark' : 'text-bg-secondary' }}">{{ $note['who'] }}</span>
                                                     @endif
-                                                    @if(! empty($finding['suggestion']))
-                                                        <div>Predlog: {{ $finding['suggestion'] }}</div>
+                                                    @if(! empty($note['status']))
+                                                        <span class="badge {{ $note['badge'] ?? 'bg-secondary' }}">{{ $note['status'] }}</span>
                                                     @endif
+                                                    @if(! empty($note['user']))
+                                                        <span class="fw-semibold">{{ $note['user'] }}</span>
+                                                    @endif
+                                                    <div style="white-space:pre-wrap;">{{ $note['text'] }}</div>
                                                 </div>
                                             @endforeach
                                         @endif
@@ -1046,7 +1022,7 @@
             <button type="button" class="btn btn-sm btn-outline-primary" data-cmp-filter="qty">Δ količina ({{ (int) ($counts['qty_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
-            <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
         </div>
         <div class="oc-table-scroll-wrap">
             <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
@@ -1147,7 +1123,7 @@
                                     <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
                                 </div>
                                 @if($naknadniRadovi)
-                                    <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Potencijalno naknadni radovi</span></div>
+                                    <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
                                 @endif
                                 @if(! empty($row['unique_b']) && $kind !== 'unique_b')
                                     <div><span class="badge bg-success">novo</span></div>
@@ -1276,8 +1252,8 @@
                                 <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
                                 <input class="form-check-input" type="checkbox" form="oc-manual-line-form"
                                        name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
-                                <label class="form-check-label small" for="oc-naknadni-check" title="Potencijalno naknadni radovi">
-                                    Naknadni
+                                <label class="form-check-label small" for="oc-naknadni-check" title="Naknadna pozicija">
+                                    Naknadna pozicija
                                 </label>
                             </div>
                         </td>
@@ -1326,7 +1302,7 @@
             Klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Klik na predmer jc/uk. vraća cenu investitora.
             Strelice levo/desno skroluju široku tabelu.
-            Poslednji red tabele: ručni unos nove pozicije (potencijalno naknadni radovi).
+            Poslednji red tabele: ručni unos nove pozicije (naknadna pozicija).
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
     @elseif($comparison->status === 'processing')

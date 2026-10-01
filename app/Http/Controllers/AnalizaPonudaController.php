@@ -954,6 +954,8 @@ class AnalizaPonudaController extends Controller
             }
         }
 
+        $this->ponudaActivity()->log($ponuda, 'dodata', null, null, [], auth()->id());
+
         return back()->with('success', 'Ponuda uspešno dodata na listu.');
     }
 

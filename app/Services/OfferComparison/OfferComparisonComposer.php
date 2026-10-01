@@ -147,7 +147,7 @@ class OfferComparisonComposer
             'in_predmer' => (bool) $line->in_predmer,
             'included' => $included,
             'naknadni_radovi' => $naknadni,
-            'oznaka' => $naknadni ? 'Potencijalno naknadni radovi' : '',
+            'oznaka' => $naknadni ? 'Naknadna pozicija' : '',
         ];
     }
 

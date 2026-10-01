@@ -573,6 +573,15 @@ class ListaPonudaController extends Controller
             }
         }
 
+        app(PonudaObradaActivityLogger::class)->log(
+            $ponuda,
+            'dodata',
+            null,
+            null,
+            [],
+            Auth::id()
+        );
+
         return redirect()->back()->with('success', 'Ponuda uspešno dodata.');
     }
 

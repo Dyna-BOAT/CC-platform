@@ -164,6 +164,11 @@
                 <td>{{ optional($ponuda->created_at)->format('d.m.Y') ?? '-' }}</td>
                 <td>
                     @if($ponuda->user)
+                        @if($ponuda->email_status === \App\Models\ListaPonuda::EMAIL_STATUS_BEZ_MAILA && ! $ponuda->email_sent_at)
+                            <span class="d-block small text-muted">Dodao ponudu</span>
+                        @else
+                            <span class="d-block small text-muted">Poslao upit</span>
+                        @endif
                         <span class="d-block fw-semibold">{{ $ponuda->user->name }}</span>
                         @if($ponuda->user->email)
                             <small class="text-muted d-block" style="font-size: 0.7rem;">{{ $ponuda->user->email }}</small>

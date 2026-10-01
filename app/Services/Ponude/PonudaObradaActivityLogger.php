@@ -14,6 +14,7 @@ class PonudaObradaActivityLogger
 {
     public const ACTION_LABELS = [
         'evidentirana' => 'Ponuda evidentirana',
+        'dodata' => 'Dodao ponudu',
         'dokument' => 'Dokument dodat',
         'dokument_obrisan' => 'Dokument obrisan',
         'revidovanje' => 'Vraćeno na reviziju',

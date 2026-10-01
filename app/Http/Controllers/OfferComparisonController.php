@@ -26,6 +26,7 @@ use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
+use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TenderTeamAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -569,6 +570,7 @@ class OfferComparisonController extends Controller
             ->values()
             ->all();
         $aiDocComments = $this->aiDocumentationComments($comparison, $predmerFileNames);
+        $bidTeamComments = $this->bidTeamComments($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
 
         return view('offer-comparison.show', compact(
@@ -586,6 +588,7 @@ class OfferComparisonController extends Controller
             'fillStats',
             'availableListaDocs',
             'aiDocComments',
+            'bidTeamComments',
             'viewPrefs'
         ));
     }
@@ -1928,6 +1931,119 @@ class OfferComparisonController extends Controller
                 'worked_at' => $now,
             ]);
         }
+    }
+
+    /**
+     * Komentari direktora i tenderskog tima po dokumentu ponude.
+     *
+     * @return array<int, list<array{who: string, user: string, status: string, badge: string, text: string}>>
+     */
+    private function bidTeamComments(OfferComparison $comparison): array
+    {
+        $bids = $comparison->bids;
+        $listaIds = $bids->pluck('lista_ponuda_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $driveIds = $bids->pluck('drive_file_id')->map(fn ($id) => trim((string) $id))->filter()->unique()->values();
+
+        $docs = collect();
+        if (Schema::hasTable('ponuda_dokuments') && Schema::hasTable('ponuda_dokument_pregleds')
+            && ($listaIds->isNotEmpty() || $driveIds->isNotEmpty())) {
+            $docs = PonudaDokument::query()
+                ->with(['pregledi.user:id,name'])
+                ->where(function ($q) use ($listaIds, $driveIds) {
+                    if ($listaIds->isNotEmpty()) {
+                        $q->whereIn('lista_ponuda_id', $listaIds->all());
+                    }
+                    if ($driveIds->isNotEmpty()) {
+                        $method = $listaIds->isNotEmpty() ? 'orWhere' : 'where';
+                        $q->{$method}(function ($inner) use ($driveIds) {
+                            $inner->whereIn('google_file_id', $driveIds->all())
+                                ->orWhereIn('path', $driveIds->all());
+                        });
+                    }
+                })
+                ->get();
+        }
+
+        $listaWith = [];
+        if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
+            $listaWith[] = 'revidovanjeCommentUser:id,name';
+        }
+        if (Schema::hasColumn('lista_ponudas', 'odustali_user_id')) {
+            $listaWith[] = 'odustaliUser:id,name';
+        }
+        $listas = $listaIds->isEmpty()
+            ? collect()
+            : ListaPonuda::query()->with($listaWith)->whereIn('id', $listaIds->all())->get()->keyBy('id');
+
+        $hasRev = Schema::hasColumn('lista_ponudas', 'revidovanje_comment');
+        $hasOdustali = Schema::hasColumn('lista_ponudas', 'odustali_komentar');
+        $hasOdbijena = Schema::hasColumn('lista_ponudas', 'razlog_odbijanja');
+
+        $out = [];
+        foreach ($bids as $bid) {
+            $comments = [];
+            $lista = $bid->lista_ponuda_id ? $listas->get((int) $bid->lista_ponuda_id) : null;
+            if ($lista && $hasRev && filled($lista->revidovanje_comment)) {
+                $author = Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')
+                    ? $lista->revidovanjeCommentUser
+                    : null;
+                $comments[] = $this->teamCommentRow($author, 'Revizija', 'bg-warning text-dark', (string) $lista->revidovanje_comment);
+            }
+            if ($lista && $hasOdustali && filled($lista->odustali_komentar)) {
+                $author = Schema::hasColumn('lista_ponudas', 'odustali_user_id')
+                    ? $lista->odustaliUser
+                    : null;
+                $comments[] = $this->teamCommentRow($author, 'Odustali', 'bg-danger', (string) $lista->odustali_komentar);
+            }
+            if ($lista && $hasOdbijena && filled($lista->razlog_odbijanja)) {
+                $comments[] = $this->teamCommentRow(null, 'Odbijena', 'bg-danger', (string) $lista->razlog_odbijanja);
+            }
+
+            $drive = trim((string) $bid->drive_file_id);
+            $fileDocs = $docs->filter(function ($doc) use ($drive) {
+                return $drive !== '' && (
+                    trim((string) $doc->google_file_id) === $drive
+                    || trim((string) $doc->path) === $drive
+                );
+            })->values();
+            $useDocs = $fileDocs->isNotEmpty()
+                ? $fileDocs
+                : $docs->filter(fn ($doc) => $bid->lista_ponuda_id && (int) $doc->lista_ponuda_id === (int) $bid->lista_ponuda_id)->values();
+
+            foreach ($useDocs as $doc) {
+                foreach ($doc->pregledi as $pregled) {
+                    if (! filled($pregled->napomena)) {
+                        continue;
+                    }
+                    $comments[] = $this->teamCommentRow(
+                        $pregled->user,
+                        $pregled->statusLabel(),
+                        $pregled->statusBadgeClass(),
+                        (string) $pregled->napomena
+                    );
+                }
+            }
+
+            $out[(int) $bid->id] = $comments;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array{who: string, user: string, status: string, badge: string, text: string}
+     */
+    private function teamCommentRow(?\App\Models\User $user, string $status, string $badge, string $text): array
+    {
+        return [
+            'who' => $user
+                ? (PonudaOdobravanjeAccess::isDirector($user) ? 'Direktor' : 'Tenderski tim')
+                : '',
+            'user' => (string) ($user?->name ?: ''),
+            'status' => $status,
+            'badge' => $badge,
+            'text' => $text,
+        ];
     }
 
     /**
