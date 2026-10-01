@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\UserRoleAccess;
@@ -38,6 +39,21 @@ class PonudaOdobravanjeAccessTest extends TestCase
         $this->assertNotContains('superadmin', $roles);
         $this->assertContains('Direktor', $roles);
         $this->assertContains('Tehnički direktor', $roles);
+    }
+
+    public function test_jelica_radjen_is_a_named_offer_approver(): void
+    {
+        $user = new User;
+        $user->name = 'Jelica Rađen';
+        $this->assertTrue(PonudaOdobravanjeAccess::isNamedApprover($user));
+
+        $ascii = new User;
+        $ascii->name = 'Jelica Radjen';
+        $this->assertTrue(PonudaOdobravanjeAccess::isNamedApprover($ascii));
+
+        $other = new User;
+        $other->name = 'Jelica Petrović';
+        $this->assertFalse(PonudaOdobravanjeAccess::isNamedApprover($other));
     }
 
     public function test_admin_is_included_in_document_faksimil_roles(): void

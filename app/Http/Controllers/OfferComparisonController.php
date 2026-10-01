@@ -571,6 +571,8 @@ class OfferComparisonController extends Controller
             ->all();
         $aiDocComments = $this->aiDocumentationComments($comparison, $predmerFileNames);
         $bidTeamComments = $this->bidTeamComments($comparison);
+        $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
+        $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
 
         return view('offer-comparison.show', compact(
@@ -589,6 +591,8 @@ class OfferComparisonController extends Controller
             'availableListaDocs',
             'aiDocComments',
             'bidTeamComments',
+            'selectedValue',
+            'sheetWorkerLabels',
             'viewPrefs'
         ));
     }
@@ -1169,7 +1173,7 @@ class OfferComparisonController extends Controller
 
         $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
         $line->refresh();
-        $this->markWorked($comparison, $line, $bidId);
+        $workedNames = $this->markWorked($comparison, $line, $bidId);
 
         $comparison->load(['bids.partner:id,naziv', 'lines.values']);
         $composed = $composer->compose($comparison);
@@ -1180,6 +1184,7 @@ class OfferComparisonController extends Controller
 
         $fillStats = $this->fillStats($comparison->fresh(['lines']));
         $workerName = Auth::user()?->name;
+        $selectedNow = $this->selectedValueBreakdown($composed, $comparison);
 
         return response()->json([
             'success' => true,
@@ -1191,6 +1196,7 @@ class OfferComparisonController extends Controller
             'fali_izvodjenje' => $coverage['fali_izvodjenje'],
             'gaps' => $gaps,
             'worked_by_name' => $workerName,
+            'worked_names' => $workedNames,
             'worked_sheet' => trim((string) ($line->source_sheet ?? '')),
             'worked_file' => trim((string) ($line->source_file ?? '')),
             'worked_bid_id' => $bidId,
@@ -1199,6 +1205,8 @@ class OfferComparisonController extends Controller
             'bid_counts' => $fillStats['bid_counts'],
             'line_total' => $fillStats['total'],
             'composed' => $composedLine,
+            'selected_total' => $selectedNow['total'],
+            'selected_by_file' => $selectedNow['by_file'],
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $composed['selected_count'],
@@ -1885,15 +1893,20 @@ class OfferComparisonController extends Controller
         ];
     }
 
-    private function markWorked(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId): void
+    /**
+     * @return list<string>
+     */
+    private function markWorked(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId): array
     {
         $userId = Auth::id();
         if (! $userId) {
-            return;
+            return [];
         }
         $now = now();
         $sheet = trim((string) ($line->source_sheet ?? ''));
+        $workerIds = [(int) $userId];
         if ($sheet !== '' && Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+            $hasWorkers = Schema::hasColumn('offer_comparison_sheet_statuses', 'worker_ids');
             $matches = OfferComparisonSheetStatus::query()
                 ->where('offer_comparison_id', $comparison->id)
                 ->where('source_key', OfferComparisonSheetStatus::predmerKey())
@@ -1905,23 +1918,36 @@ class OfferComparisonController extends Controller
                     return $name === $sheet || $short === $sheet;
                 });
             if ($matches->isEmpty()) {
+                $payload = [
+                    'worked_by' => $userId,
+                    'worked_at' => $now,
+                ];
+                if ($hasWorkers) {
+                    $payload['worker_ids'] = $workerIds;
+                }
                 OfferComparisonSheetStatus::updateOrCreate(
                     [
                         'offer_comparison_id' => $comparison->id,
                         'source_key' => OfferComparisonSheetStatus::predmerKey(),
                         'sheet_name' => $sheet,
                     ],
-                    [
-                        'worked_by' => $userId,
-                        'worked_at' => $now,
-                    ]
+                    $payload
                 );
             } else {
+                $workerIds = [(int) $userId];
                 foreach ($matches as $st) {
-                    $st->update([
+                    $workerIds = array_merge($workerIds, $this->statusWorkerIds($st));
+                }
+                $workerIds = array_values(array_unique($workerIds));
+                foreach ($matches as $st) {
+                    $payload = [
                         'worked_by' => $userId,
                         'worked_at' => $now,
-                    ]);
+                    ];
+                    if ($hasWorkers) {
+                        $payload['worker_ids'] = $workerIds;
+                    }
+                    $st->update($payload);
                 }
             }
         }
@@ -1931,6 +1957,91 @@ class OfferComparisonController extends Controller
                 'worked_at' => $now,
             ]);
         }
+
+        if ($workerIds === []) {
+            return [];
+        }
+        $names = \App\Models\User::query()->whereIn('id', $workerIds)->pluck('name', 'id');
+        $ordered = [];
+        foreach ($workerIds as $id) {
+            if (isset($names[$id])) {
+                $ordered[] = (string) $names[$id];
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * @return array{total: float, by_file: array<string, float>}
+     */
+    private function selectedValueBreakdown(array $composed, OfferComparison $comparison): array
+    {
+        $lineFiles = [];
+        foreach ($comparison->lines as $line) {
+            $file = trim((string) ($line->source_file ?? ''));
+            $lineFiles[(int) $line->id] = $file !== '' ? $file : '__other__';
+        }
+        $total = 0.0;
+        $byFile = [];
+        foreach ($composed['lines'] ?? [] as $cl) {
+            if (empty($cl['source_bid_id']) || ($cl['ukupno'] ?? null) === null) {
+                continue;
+            }
+            $amount = (float) $cl['ukupno'];
+            $total += $amount;
+            $key = $lineFiles[(int) ($cl['line_id'] ?? 0)] ?? '__other__';
+            $byFile[$key] = round(($byFile[$key] ?? 0) + $amount, 2);
+        }
+
+        return [
+            'total' => round($total, 2),
+            'by_file' => $byFile,
+        ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function sheetWorkerLabels(OfferComparison $comparison): array
+    {
+        $ids = [];
+        foreach ($comparison->sheetStatuses as $st) {
+            foreach ($this->statusWorkerIds($st) as $id) {
+                $ids[] = $id;
+            }
+        }
+        $names = $ids === []
+            ? collect()
+            : \App\Models\User::query()->whereIn('id', array_values(array_unique($ids)))->pluck('name', 'id');
+        $labels = [];
+        foreach ($comparison->sheetStatuses as $st) {
+            $people = [];
+            foreach ($this->statusWorkerIds($st) as $id) {
+                if (isset($names[$id])) {
+                    $people[] = (string) $names[$id];
+                }
+            }
+            $labels[OfferComparisonSheetStatus::lookupKey((string) $st->source_key, (string) $st->sheet_name)] = $people;
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function statusWorkerIds(OfferComparisonSheetStatus $st): array
+    {
+        $ids = [];
+        if (Schema::hasColumn('offer_comparison_sheet_statuses', 'worker_ids') && is_array($st->worker_ids)) {
+            $ids = array_map('intval', $st->worker_ids);
+        }
+        if ($st->worked_by) {
+            $ids[] = (int) $st->worked_by;
+        }
+
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**

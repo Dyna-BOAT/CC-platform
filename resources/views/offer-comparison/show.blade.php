@@ -825,6 +825,7 @@
                     </button>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
+                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Zbir izabranih pozicija">{{ $fmt($selectedValue['total'] ?? 0) }}</span>
                         <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
                         @if($aiStatus !== 'done')
                             <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
@@ -892,7 +893,7 @@
                 </div>
                 <div class="collapse" id="oc-tender-docs-files">
                     <div class="card-body py-2">
-                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje.</div>
+                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Sheet nije zaključan — može ga obrađivati više osoba.</div>
             <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
@@ -909,6 +910,7 @@
                             <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
                             <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
                             <span class="badge {{ $ffBadge }} js-oc-file-fill" data-file-key="{{ $fileOpt }}">Popunjeno {{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
+                            <span class="badge text-bg-dark js-oc-file-sum" data-file-key="{{ $fileOpt }}" title="Zbir izabranih pozicija">{{ $fmt(($selectedValue['by_file'][$fileOpt] ?? 0)) }}</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
                             @if(! $aiFileDone)
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
@@ -924,7 +926,12 @@
                                         $st = ($sheetStatusMap ?? [])[$stKey] ?? null;
                                         $stShort = ($sheetShort !== $sheet) ? (($sheetStatusMap ?? [])[$stShortKey] ?? null) : null;
                                         $isReady = (bool) ($st?->is_ready || $stShort?->is_ready);
-                                        $workedName = $st?->workedByUser?->name ?? $stShort?->workedByUser?->name;
+                                        $workedPeople = ($sheetWorkerLabels ?? [])[$stKey] ?? ($sheetWorkerLabels ?? [])[$stShortKey] ?? [];
+                                        if ($workedPeople === []) {
+                                            $fallbackWorker = $st?->workedByUser?->name ?? $stShort?->workedByUser?->name;
+                                            $workedPeople = $fallbackWorker ? [$fallbackWorker] : [];
+                                        }
+                                        $workedName = $workedPeople !== [] ? implode(', ', $workedPeople) : '—';
                                         $readyName = $st?->readyByUser?->name ?? $stShort?->readyByUser?->name;
                                         $readyAt = $st?->ready_at ?? $stShort?->ready_at;
                                         $popKeys = $fillStats['popunjeno'] ?? [];
@@ -951,7 +958,7 @@
                                         <span class="text-muted js-oc-worked" style="font-size:0.75rem;"
                                               data-worked-file="{{ $fileOpt }}"
                                               data-worked-sheet="{{ $sheetShort }}"
-                                              data-worked-raw="{{ $sheet }}">Obrađuje: {{ $workedName ?: '—' }}</span>
+                                              data-worked-raw="{{ $sheet }}">Obrađuju: {{ $workedName }} · nije zaključano</span>
                                         <form method="POST" action="{{ $sheetReadyUrl ?? route('offer-comparison.sheet-ready', $comparison) }}" class="ms-auto">
                                             @csrf
                                             <input type="hidden" name="source" value="predmer">
@@ -985,6 +992,7 @@
                     <span class="form-check-label d-inline-flex flex-wrap align-items-center gap-1">
                         <span>Ostalo / bez fajla</span>
                         <span class="badge {{ $ffOtherBadge }} js-oc-file-fill" data-file-key="__other__">Popunjeno {{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
+                        <span class="badge text-bg-dark js-oc-file-sum" data-file-key="__other__" title="Zbir izabranih pozicija">{{ $fmt(($selectedValue['by_file']['__other__'] ?? 0)) }}</span>
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
@@ -1847,9 +1855,21 @@
                             el.hidden = !hit;
                         });
                     }
-                    if (data.worked_by_name) {
+                    if (data.selected_total !== undefined) {
+                        const sumEl = document.getElementById('oc-tender-docs-sum');
+                        if (sumEl) sumEl.textContent = fmt(data.selected_total);
+                        const byFile = data.selected_by_file || {};
+                        document.querySelectorAll('.js-oc-file-sum').forEach((el) => {
+                            const key = el.getAttribute('data-file-key') || '';
+                            el.textContent = fmt(byFile[key] || 0);
+                        });
+                    }
+                    if (data.worked_by_name || (Array.isArray(data.worked_names) && data.worked_names.length)) {
                         const sheet = data.worked_sheet || '';
                         const file = data.worked_file || '';
+                        const names = Array.isArray(data.worked_names) && data.worked_names.length
+                            ? data.worked_names.join(', ')
+                            : data.worked_by_name;
                         document.querySelectorAll('.js-oc-worked').forEach((el) => {
                             const elSheet = el.getAttribute('data-worked-sheet') || '';
                             const elRaw = el.getAttribute('data-worked-raw') || '';
@@ -1857,7 +1877,7 @@
                             const sheetHit = sheet !== '' && (elSheet === sheet || elRaw === sheet);
                             const fileHit = file === '' || elFile === '' || elFile === file;
                             if (sheetHit && fileHit) {
-                                el.textContent = 'Obrađuje: ' + data.worked_by_name;
+                                el.textContent = 'Obrađuju: ' + names + ' · nije zaključano';
                             }
                         });
                         if (data.worked_bid_id) {

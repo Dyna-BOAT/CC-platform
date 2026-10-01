@@ -114,10 +114,46 @@ class PonudaOdobravanjeAccess
         return self::isAdmin($user) || self::isDirector($user);
     }
 
+    /**
+     * Korisnici koji odobravaju ponude i kad nemaju direktorsku ulogu.
+     *
+     * @return list<string>
+     */
+    public static function extraApproverNames(): array
+    {
+        return [
+            'Jelica Rađen',
+        ];
+    }
+
+    public static function isNamedApprover(?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        $needle = self::foldPersonName((string) $user->name);
+        if ($needle === '') {
+            return false;
+        }
+
+        foreach (self::extraApproverNames() as $name) {
+            if (self::foldPersonName($name) === $needle) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function canApproveAny(?User $user): bool
     {
         if (! $user) {
             return false;
+        }
+
+        if (self::isNamedApprover($user)) {
+            return true;
         }
 
         if (self::isAdmin($user) || UserRoleAccess::canUseDocumentFaksimil($user)) {
@@ -203,14 +239,57 @@ class PonudaOdobravanjeAccess
     public static function selectableApprovers()
     {
         $roles = self::existingApproverRoles();
-        if ($roles === []) {
+        $byRole = $roles === []
+            ? collect()
+            : User::query()
+                ->role($roles)
+                ->get(['id', 'name', 'email']);
+
+        return $byRole
+            ->concat(self::namedApproverUsers())
+            ->unique('id')
+            ->sortBy(fn (User $user) => mb_strtolower((string) $user->name))
+            ->values();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    private static function namedApproverUsers()
+    {
+        $names = self::extraApproverNames();
+        if ($names === []) {
             return collect();
         }
 
         return User::query()
-            ->role($roles)
+            ->where(function ($query) use ($names) {
+                foreach ($names as $name) {
+                    $parts = preg_split('/\s+/u', trim($name)) ?: [];
+                    $first = (string) ($parts[0] ?? '');
+                    if ($first === '') {
+                        continue;
+                    }
+                    $query->orWhere('name', 'like', '%'.$first.'%');
+                }
+            })
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->get(['id', 'name', 'email'])
+            ->filter(fn (User $user) => self::isNamedApprover($user))
+            ->values();
+    }
+
+    private static function foldPersonName(string $name): string
+    {
+        $name = mb_strtolower(trim((string) (preg_replace('/\s+/u', ' ', $name) ?? '')));
+
+        return strtr($name, [
+            'đ' => 'dj',
+            'ž' => 'z',
+            'č' => 'c',
+            'ć' => 'c',
+            'š' => 's',
+        ]);
     }
 
     public static function isSelectableApprover(?User $user): bool

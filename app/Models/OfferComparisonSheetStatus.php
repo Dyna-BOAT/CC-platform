@@ -17,12 +17,14 @@ class OfferComparisonSheetStatus extends Model
         'ready_at',
         'worked_by',
         'worked_at',
+        'worker_ids',
     ];
 
     protected $casts = [
         'is_ready' => 'boolean',
         'ready_at' => 'datetime',
         'worked_at' => 'datetime',
+        'worker_ids' => 'array',
     ];
 
     public function comparison(): BelongsTo
