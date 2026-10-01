@@ -639,10 +639,22 @@
                                 @endphp
                                 <tr>
                                     <td>
-                                        <div class="fw-semibold">{{ $bid->displayLabel() }}</div>
-                                        @if($bid->file_name)
-                                            <div class="small text-muted">{{ $bid->file_name }}</div>
-                                        @endif
+                                        <div class="d-flex align-items-start gap-2">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-link text-dark p-0 js-oc-bid-eye"
+                                                    data-bid-id="{{ $bid->id }}"
+                                                    data-hidden="0"
+                                                    title="Sakrij u predmeru"
+                                                    aria-label="Sakrij u predmeru">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                            <div>
+                                                <div class="fw-semibold">{{ $bid->displayLabel() }}</div>
+                                                @if($bid->file_name)
+                                                    <div class="small text-muted">{{ $bid->file_name }}</div>
+                                                @endif
+                                            </div>
+                                        </div>
                                     </td>
                                     <td>
                                         @if($bid->file_url)
@@ -1362,19 +1374,49 @@
             });
         }
 
-        function applyBidColumns() {
+        function hiddenBidIds() {
+            const hidden = new Set();
+            document.querySelectorAll('.js-oc-bid-eye[data-hidden="1"]').forEach((btn) => {
+                hidden.add(String(btn.getAttribute('data-bid-id')));
+            });
+            return hidden;
+        }
+
+        function bidColumnVisible(id) {
             const bidId = bidView ? (bidView.value || '') : '';
+            const dropdownOk = !bidId || String(id) === String(bidId);
+            return dropdownOk && !hiddenBidIds().has(String(id));
+        }
+
+        function applyBidColumns() {
+            let visible = 0;
             table.querySelectorAll('[data-bid-col]').forEach((el) => {
-                const match = !bidId || el.getAttribute('data-bid-col') === bidId;
-                el.style.display = match ? '' : 'none';
+                const show = bidColumnVisible(el.getAttribute('data-bid-col'));
+                el.style.display = show ? '' : 'none';
+            });
+            table.querySelectorAll('thead tr:first-child th[data-bid-col]').forEach((el) => {
+                if (bidColumnVisible(el.getAttribute('data-bid-col'))) visible++;
             });
             const foot = table.querySelector('tfoot td[colspan]');
             if (foot) {
-                const headers = table.querySelectorAll('thead tr:first-child th[data-bid-col]');
-                const visible = bidId ? 1 : headers.length;
                 foot.colSpan = Math.max(1, visible) * 5;
             }
         }
+
+        document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const hidden = btn.getAttribute('data-hidden') === '1';
+                const icon = btn.querySelector('i');
+                btn.setAttribute('data-hidden', hidden ? '0' : '1');
+                btn.title = hidden ? 'Sakrij u predmeru' : 'Prikaži u predmeru';
+                btn.setAttribute('aria-label', btn.title);
+                if (icon) {
+                    icon.classList.toggle('bi-eye', hidden);
+                    icon.classList.toggle('bi-eye-slash', !hidden);
+                }
+                applyBidColumns();
+            });
+        });
 
         function applyRowVisibility() {
             const files = allowedFiles();
