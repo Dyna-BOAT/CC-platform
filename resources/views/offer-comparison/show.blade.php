@@ -1043,6 +1043,7 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-cmp-filter="qty">Δ količina ({{ (int) ($counts['qty_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
@@ -1160,6 +1161,9 @@
                                 @if(! empty($row['isporuka_diff']) && $kind !== 'isporuka_diff')
                                     <div><span class="badge bg-info text-dark">isporuka</span></div>
                                 @endif
+                                @if(! empty($row['qty_diff']) && $kind !== 'qty_diff')
+                                    <div><span class="badge text-bg-warning">Δ količina</span></div>
+                                @endif
                             </td>
                             <td class="oc-sticky">
                                 <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
@@ -1215,11 +1219,20 @@
                                             <span class="text-muted">isto</span>
                                         @endif
                                     </td>
-                                    <td class="{{ $v['css'] }} {{ ! empty($v['qty_diff']) ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
+                                    @php
+                                        $qtyChanged = ! empty($v['qty_diff']);
+                                        $qtyTip = $qtyChanged
+                                            ? ('Izmenjena količina na istoj poziciji. Predmer: '.$fmt($row['predmer_kolicina'] ?? null).' · Ponuda: '.$fmt($v['kolicina'] ?? null).' · '.$pickTitle)
+                                            : $pickTitle;
+                                    @endphp
+                                    <td class="{{ $v['css'] }} {{ $qtyChanged ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
-                                        title="{{ $pickTitle }}">
+                                        data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $qtyTip }}"
+                                        title="{{ $qtyTip }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
+                                        @if($qtyChanged)
+                                            <span class="badge text-bg-warning ms-1">Δ kol.</span>
+                                        @endif
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
@@ -1651,11 +1664,12 @@
                         && !b.classList.contains('btn-outline-secondary')
                         && !b.classList.contains('btn-outline-danger')
                         && !b.classList.contains('btn-outline-warning')
-                        && !b.classList.contains('btn-outline-info')) {
+                        && !b.classList.contains('btn-outline-info')
+                        && !b.classList.contains('btn-outline-primary')) {
                         b.classList.add('btn-outline-dark');
                     }
                 });
-                btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info');
+                btn.classList.remove('btn-outline-dark', 'btn-outline-success', 'btn-outline-secondary', 'btn-outline-danger', 'btn-outline-warning', 'btn-outline-info', 'btn-outline-primary');
                 btn.classList.add('btn-dark');
                 applyRowVisibility();
                 scheduleSaveViewPrefs();

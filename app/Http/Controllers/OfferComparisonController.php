@@ -613,7 +613,7 @@ class OfferComparisonController extends Controller
             array_map('intval', $data['hidden_bid_ids'] ?? []),
             $validBidIds
         )));
-        $kinds = ['all', 'unique_b', 'unique_a', 'opis', 'cena', 'isporuka', 'fali_materijal', 'naknadni'];
+        $kinds = ['all', 'unique_b', 'unique_a', 'opis', 'cena', 'qty', 'isporuka', 'fali_materijal', 'naknadni'];
         $kind = in_array($data['kind'] ?? 'all', $kinds, true) ? (string) $data['kind'] : 'all';
         $bid = (string) ($data['bid'] ?? '');
         if ($bid !== '' && ! in_array((int) $bid, $validBidIds, true)) {
