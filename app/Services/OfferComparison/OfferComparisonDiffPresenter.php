@@ -57,7 +57,7 @@ class OfferComparisonDiffPresenter
 
         $missingMaterijalCount = 0;
         foreach ($rows as $row) {
-            if (! empty($row['fali_materijal'])) {
+            if (! empty($row['fali_materijal']) || ! empty($row['fali_izvodjenje'])) {
                 $missingMaterijalCount++;
             }
         }
@@ -126,11 +126,12 @@ class OfferComparisonDiffPresenter
             ? '<span class="text-success fw-semibold">'.e((string) ($line->opis ?: '—')).'</span>'
             : e((string) ($line->opis ?: '—'));
 
-        $selectedBidId = $line->selected_bid_id ? (int) $line->selected_bid_id : null;
-        $faliMaterijal = false;
-        if ($selectedBidId) {
-            $selectedBid = $bids->firstWhere('id', $selectedBidId);
-            $faliMaterijal = $selectedBid ? $selectedBid->isRadOnly() : false;
+        $coverage = $line->priceCoverage($bids);
+        $selectedBidId = $coverage['combined'];
+        $faliMaterijal = $coverage['fali_materijal'];
+        $faliIzvodjenje = $coverage['fali_izvodjenje'];
+        if ($faliMaterijal || $faliIzvodjenje) {
+            $filters[] = 'fali_materijal';
         }
 
         $naknadniRadovi = $line->isNaknadniRadovi();
@@ -158,7 +159,10 @@ class OfferComparisonDiffPresenter
             'qty_diff' => $qtyDiff,
             'line_id' => (int) $line->id,
             'selected_bid_id' => $selectedBidId,
+            'selected_rad_bid_id' => $coverage['rad'],
+            'selected_materijal_bid_id' => $coverage['materijal'],
             'fali_materijal' => $faliMaterijal,
+            'fali_izvodjenje' => $faliIzvodjenje,
             'naknadni_radovi' => $naknadniRadovi,
             'sifra' => $line->sifra,
             'redni_broj' => $line->redni_broj,

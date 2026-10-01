@@ -1079,9 +1079,12 @@ class OfferComparisonController extends Controller
 
         $data = $request->validate([
             'bid_id' => 'nullable|integer',
+            'slot' => 'nullable|in:rad,materijal,puna,all',
         ]);
 
         $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
+        $slot = $data['slot'] ?? 'all';
+        $bid = null;
 
         if ($bidId !== null) {
             $bid = $comparison->bids()->whereKey($bidId)->first();
@@ -1093,29 +1096,25 @@ class OfferComparisonController extends Controller
             if (! $value || $value->status === 'missing') {
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
+            if ($slot === 'all' || $slot === null) {
+                $slot = match ($bid->tipAngazovanja()) {
+                    ListaPonuda::TIP_RAD => 'rad',
+                    ListaPonuda::TIP_MATERIJAL => 'materijal',
+                    default => 'puna',
+                };
+            }
         }
 
-        $line->update(['selected_bid_id' => $bidId]);
+        $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
         $line->refresh();
         $this->markWorked($comparison, $line, $bidId);
 
         $comparison->load(['bids.partner:id,naziv', 'lines.values']);
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
-
-        $faliMaterijal = false;
-        if ($bidId !== null) {
-            $picked = $comparison->bids->firstWhere('id', $bidId);
-            $faliMaterijal = $picked ? $picked->isRadOnly() : false;
-        }
-        $missingMaterijalCount = $comparison->lines->filter(function (OfferComparisonLine $l) use ($comparison) {
-            if (! $l->selected_bid_id) {
-                return false;
-            }
-            $b = $comparison->bids->firstWhere('id', (int) $l->selected_bid_id);
-
-            return $b && $b->isRadOnly();
-        })->count();
+        $coverage = $line->priceCoverage($comparison->bids);
+        $gaps = $this->priceGapRows($comparison);
+        $missingMaterijalCount = count($gaps);
 
         $fillStats = $this->fillStats($comparison->fresh(['lines']));
         $workerName = Auth::user()?->name;
@@ -1123,8 +1122,12 @@ class OfferComparisonController extends Controller
         return response()->json([
             'success' => true,
             'line_id' => (int) $line->id,
-            'selected_bid_id' => $bidId,
-            'fali_materijal' => $faliMaterijal,
+            'selected_bid_id' => $coverage['combined'],
+            'selected_rad_bid_id' => $coverage['rad'],
+            'selected_materijal_bid_id' => $coverage['materijal'],
+            'fali_materijal' => $coverage['fali_materijal'],
+            'fali_izvodjenje' => $coverage['fali_izvodjenje'],
+            'gaps' => $gaps,
             'worked_by_name' => $workerName,
             'worked_sheet' => trim((string) ($line->source_sheet ?? '')),
             'worked_file' => trim((string) ($line->source_file ?? '')),
@@ -1644,6 +1647,78 @@ class OfferComparisonController extends Controller
             ->with('success', 'PDF tabela potvrđena ('.count($items).' stavki).');
     }
 
+    private function applyPriceSlot(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId, string $slot): void
+    {
+        $hasSplit = Schema::hasColumn('offer_comparison_lines', 'selected_rad_bid_id')
+            && Schema::hasColumn('offer_comparison_lines', 'selected_materijal_bid_id');
+
+        if ($slot === 'all' || ! $hasSplit) {
+            $payload = ['selected_bid_id' => $slot === 'all' ? null : $bidId];
+            if ($hasSplit) {
+                $payload['selected_rad_bid_id'] = null;
+                $payload['selected_materijal_bid_id'] = null;
+            }
+            $line->update($payload);
+
+            return;
+        }
+
+        $bids = $comparison->relationLoaded('bids') ? $comparison->bids : $comparison->bids()->get();
+        $current = $line->priceCoverage($bids);
+        $combined = $current['combined'];
+        $rad = $current['rad'];
+        $mat = $current['materijal'];
+
+        if ($slot === 'puna') {
+            $combined = $bidId;
+            $rad = null;
+            $mat = null;
+        } elseif ($slot === 'rad') {
+            $combined = null;
+            $rad = $bidId;
+        } elseif ($slot === 'materijal') {
+            $combined = null;
+            $mat = $bidId;
+        }
+
+        $line->update([
+            'selected_bid_id' => $combined,
+            'selected_rad_bid_id' => $rad,
+            'selected_materijal_bid_id' => $mat,
+        ]);
+    }
+
+    /**
+     * @return list<array{file: string, sheet: string, label: string, reason: string}>
+     */
+    private function priceGapRows(OfferComparison $comparison): array
+    {
+        $bids = $comparison->relationLoaded('bids') ? $comparison->bids : $comparison->bids()->get();
+        $lines = $comparison->relationLoaded('lines') ? $comparison->lines : $comparison->lines()->get();
+        $out = [];
+        foreach ($lines as $line) {
+            $coverage = $line->priceCoverage($bids);
+            if (! $coverage['fali_materijal'] && ! $coverage['fali_izvodjenje']) {
+                continue;
+            }
+            $label = trim((string) ($line->sifra ?: ''));
+            if ($line->redni_broj) {
+                $label = $label !== '' ? $label.' / rb '.$line->redni_broj : 'rb '.$line->redni_broj;
+            }
+            if ($label === '') {
+                $label = 'pozicija #'.$line->id;
+            }
+            $out[] = [
+                'file' => trim((string) ($line->source_file ?: 'Bez fajla')),
+                'sheet' => trim((string) ($line->source_sheet ?: '')),
+                'label' => $label,
+                'reason' => $coverage['fali_materijal'] ? 'fali materijal' : 'fali izvođenje',
+            ];
+        }
+
+        return $out;
+    }
+
     private function canEditObrada(OfferComparison $comparison): bool
     {
         $user = Auth::user();
@@ -1676,12 +1751,16 @@ class OfferComparisonController extends Controller
             ? $comparison->lines
             : $comparison->lines()->get();
         $total = $lines->count();
-        $filled = $lines->filter(fn ($l) => (bool) $l->selected_bid_id)->count();
+        $filled = $lines->filter(fn ($l) => $l->hasChosenPrice())->count();
         $groups = [];
         $bidCounts = [];
         foreach ($lines as $line) {
-            if ($line->selected_bid_id) {
-                $bidId = (int) $line->selected_bid_id;
+            $chosenIds = array_filter([
+                $line->selected_bid_id ? (int) $line->selected_bid_id : null,
+                $line->selected_rad_bid_id ? (int) $line->selected_rad_bid_id : null,
+                $line->selected_materijal_bid_id ? (int) $line->selected_materijal_bid_id : null,
+            ]);
+            foreach (array_unique($chosenIds) as $bidId) {
                 $bidCounts[$bidId] = ($bidCounts[$bidId] ?? 0) + 1;
             }
             if (! $line->in_predmer) {
@@ -1697,7 +1776,7 @@ class OfferComparisonController extends Controller
                 $groups[$key] = ['total' => 0, 'filled' => 0];
             }
             $groups[$key]['total']++;
-            if ($line->selected_bid_id) {
+            if ($line->hasChosenPrice()) {
                 $groups[$key]['filled']++;
             }
         }

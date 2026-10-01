@@ -14,7 +14,7 @@
     $partners = $partners ?? collect();
     $predmerLines = $predmerLines ?? $comparison->lines->where('in_predmer', true)->values();
     $manualBids = $bids->filter(fn ($b) => $b->isManualEntry());
-    $bidTipMap = $bids->mapWithKeys(fn ($b) => [(int) $b->id => $b->isRadOnly()])->all();
+    $bidTipMap = $bids->mapWithKeys(fn ($b) => [(string) $b->id => ($b->tipAngazovanja() ?: 'radimaterijal')])->all();
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
@@ -50,6 +50,16 @@
         outline: 2px dashed #6c757d;
         outline-offset: -2px;
         background: #f1f3f5 !important;
+    }
+    .oc-picked-rad {
+        outline: 2px solid #fd7e14;
+        outline-offset: -2px;
+        background: #fff1e6 !important;
+    }
+    .oc-picked-mat {
+        outline: 2px solid #0dcaf0;
+        outline-offset: -2px;
+        background: #e7f8fb !important;
     }
     tr.js-cmp-row.oc-fali-materijal {
         box-shadow: inset 3px 0 0 #fd7e14;
@@ -217,7 +227,7 @@
         <strong>Napomena:</strong>
         Predmer investitora je osnova za poređenje (na tenderu obavezan).
         Tip ponude (Materijal / Rad / Rad i materijal) vidiš pored svake kolone.
-        Ako izabereš ponudu tipa <em>samo rad</em>, pozicija dobija oznaku „Fali materijal”.
+        Cena <em>samo rad</em> ili <em>samo materijal</em> ostaje narandžasta dok se ne izabere i druga strana. Ponuda <em>rad i materijal</em> pokriva obe.
         Kooperant bez Excela: dodaj <strong>ručni unos</strong> JC na predmer linijama.
         Možeš i <strong>ručno dodati poziciju</strong> u predmer — ulazi u draft predmer + predračun.
         Ponude već u analizi sa neobjavljenim izlaznim draftom ne pojavljuju se u pretrazi pri novoj analizi.
@@ -752,12 +762,36 @@
         </div>
         @endif
 
+        @php
+            $gapRows = collect($rows)->filter(fn ($r) => ! empty($r['fali_materijal']) || ! empty($r['fali_izvodjenje']));
+            $gapsByFile = $gapRows->groupBy(fn ($r) => trim((string) ($r['source_file'] ?? '')) !== '' ? $r['source_file'] : 'Bez fajla');
+        @endphp
         <div id="oc-fali-materijal-summary"
              class="alert alert-warning py-2 mb-3 {{ $missingMaterijalCount > 0 ? '' : 'd-none' }}">
-            <i class="bi bi-exclamation-triangle"></i>
-            Izabran je tip <strong>samo rad</strong> na
-            <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
-            pozicija — <strong>fali materijal</strong>.
+            <div>
+                <i class="bi bi-exclamation-triangle"></i>
+                Izabrana je cena <strong>samo rad</strong> ili <strong>samo materijal</strong> na
+                <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
+                pozicija. Narandžasto je dok se ne izabere i druga strana, ili ponuda koja ima i rad i materijal.
+            </div>
+            <ul class="mb-0 mt-2 small" id="oc-fali-materijal-files">
+                @foreach($gapsByFile as $fileName => $fileRows)
+                    <li>
+                        <span class="fw-semibold">{{ $fileName }}</span>
+                        @foreach($fileRows as $gr)
+                            @php
+                                $gapLabel = trim((string) ($gr['sifra'] ?? ''));
+                                if (! empty($gr['redni_broj'])) {
+                                    $gapLabel = $gapLabel !== '' ? $gapLabel.' / rb '.$gr['redni_broj'] : 'rb '.$gr['redni_broj'];
+                                }
+                                $gapReason = ! empty($gr['fali_materijal']) ? 'fali materijal' : 'fali izvođenje';
+                                $gapSheet = trim((string) ($gr['source_sheet'] ?? ''));
+                            @endphp
+                            <span class="badge text-bg-warning ms-1">{{ $gapLabel !== '' ? $gapLabel : 'pozicija' }}{{ $gapSheet !== '' ? ' · '.$gapSheet : '' }} · {{ $gapReason }}</span>
+                        @endforeach
+                    </li>
+                @endforeach
+            </ul>
         </div>
 
         @if($manualBids->isNotEmpty())
@@ -806,7 +840,7 @@
                     $fileFillCounts[$key] = ['total' => 0, 'filled' => 0];
                 }
                 $fileFillCounts[$key]['total']++;
-                if (! empty($r['selected_bid_id'])) {
+                if (! empty($r['selected_bid_id']) || ! empty($r['selected_rad_bid_id']) || ! empty($r['selected_materijal_bid_id'])) {
                     $fileFillCounts[$key]['filled']++;
                 }
             }
@@ -885,7 +919,7 @@
             <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali materijal ({{ $missingMaterijalCount }})</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadni radovi</button>
         </div>
         <div class="oc-table-scroll-wrap">
@@ -959,8 +993,12 @@
                             };
                             $lineId = (int) ($row['line_id'] ?? 0);
                             $selectedBid = $row['selected_bid_id'] ?? null;
-                            $predmerPicked = $selectedBid === null;
+                            $selectedRad = $row['selected_rad_bid_id'] ?? null;
+                            $selectedMat = $row['selected_materijal_bid_id'] ?? null;
+                            $predmerPicked = $selectedBid === null && $selectedRad === null && $selectedMat === null;
                             $faliMaterijal = ! empty($row['fali_materijal']);
+                            $faliIzvodjenje = ! empty($row['fali_izvodjenje']);
+                            $faliPokrice = $faliMaterijal || $faliIzvodjenje;
                             $naknadniRadovi = ! empty($row['naknadni_radovi']);
                             $sourceFile = trim((string) ($row['source_file'] ?? ''));
                             $sourceSheet = trim((string) ($row['source_sheet'] ?? ''));
@@ -968,17 +1006,19 @@
                                 ? ('Fajl: '.$sourceFile.($sourceSheet !== '' ? ' · Sheet: '.$sourceSheet : ''))
                                 : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
                         @endphp
-                        <tr class="js-cmp-row {{ $faliMaterijal ? 'oc-fali-materijal' : '' }}"
-                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliMaterijal ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
+                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }}"
+                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
                             data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"
                             data-source-sheet="{{ $sourceSheet }}"
                             data-selected-bid="{{ $selectedBid ?? '' }}"
-                            data-fali-materijal="{{ $faliMaterijal ? '1' : '0' }}">
+                            data-selected-rad="{{ $selectedRad ?? '' }}"
+                            data-selected-mat="{{ $selectedMat ?? '' }}"
+                            data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}">
                             <td>
                                 <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
-                                <div class="js-oc-fali-badge {{ $faliMaterijal ? '' : 'd-none' }}">
-                                    <span class="badge text-bg-warning">Fali materijal</span>
+                                <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
+                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
                                 </div>
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Potencijalno naknadni radovi</span></div>
@@ -1024,9 +1064,12 @@
                                 @else
                                     @php
                                         $canPick = empty($v['missing']);
-                                        $picked = $canPick && (int) $selectedBid === (int) $bid->id;
+                                        $pickedCombined = $canPick && $selectedBid && (int) $selectedBid === (int) $bid->id;
+                                        $pickedRad = $canPick && $selectedRad && (int) $selectedRad === (int) $bid->id;
+                                        $pickedMat = $canPick && $selectedMat && (int) $selectedMat === (int) $bid->id;
+                                        $picked = $pickedCombined || $pickedRad || $pickedMat;
                                         $pickClass = $canPick ? 'js-oc-pick' : '';
-                                        $pickedClass = $picked ? 'oc-picked' : '';
+                                        $pickedClass = $pickedCombined ? 'oc-picked' : ($pickedRad ? 'oc-picked-rad' : ($pickedMat ? 'oc-picked-mat' : ''));
                                         $bidHover = $bid->hoverTitle();
                                         $pickTitle = $canPick
                                             ? ($picked ? 'Deselektuj · ' : 'Izaberi · ').$bidHover
@@ -1302,7 +1345,10 @@
                 const key = tr.getAttribute('data-predmer-file') || '__other__';
                 if (!stats[key]) stats[key] = { total: 0, filled: 0 };
                 stats[key].total++;
-                if ((tr.getAttribute('data-selected-bid') || '') !== '') stats[key].filled++;
+                const chosen = (tr.getAttribute('data-selected-bid') || '') !== ''
+                    || (tr.getAttribute('data-selected-rad') || '') !== ''
+                    || (tr.getAttribute('data-selected-mat') || '') !== '';
+                if (chosen) stats[key].filled++;
             });
             document.querySelectorAll('.js-oc-file-fill').forEach((el) => {
                 const key = el.getAttribute('data-file-key') || '';
@@ -1382,8 +1428,9 @@
             return Number(n).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
-        function setFaliMaterijal(tr, on) {
+        function setFaliMaterijal(tr, on, reason) {
             const badge = tr.querySelector('.js-oc-fali-badge');
+            const text = tr.querySelector('.js-oc-fali-badge-text');
             tr.classList.toggle('oc-fali-materijal', !!on);
             tr.setAttribute('data-fali-materijal', on ? '1' : '0');
             let kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/).filter(Boolean);
@@ -1391,6 +1438,38 @@
             if (on) kinds.push('fali_materijal');
             tr.setAttribute('data-cmp-kinds', kinds.join(' '));
             if (badge) badge.classList.toggle('d-none', !on);
+            if (text) {
+                text.textContent = reason === 'izvodjenje'
+                    ? 'Samo materijal — fali izvođenje'
+                    : 'Samo rad — fali materijal';
+            }
+        }
+
+        function renderGapList(gaps) {
+            const list = document.getElementById('oc-fali-materijal-files');
+            if (!list) return;
+            const groups = {};
+            (gaps || []).forEach((g) => {
+                const file = g.file || 'Bez fajla';
+                if (!groups[file]) groups[file] = [];
+                groups[file].push(g);
+            });
+            list.innerHTML = '';
+            Object.keys(groups).forEach((file) => {
+                const li = document.createElement('li');
+                const name = document.createElement('span');
+                name.className = 'fw-semibold';
+                name.textContent = file;
+                li.appendChild(name);
+                groups[file].forEach((g) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge text-bg-warning ms-1';
+                    const sheet = g.sheet ? ' · ' + g.sheet : '';
+                    badge.textContent = (g.label || 'pozicija') + sheet + ' · ' + (g.reason || '');
+                    li.appendChild(badge);
+                });
+                list.appendChild(li);
+            });
         }
 
         function recountFali() {
@@ -1402,26 +1481,30 @@
             if (faliSummary) faliSummary.classList.toggle('d-none', n === 0);
             const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
             if (filterBtn) {
-                filterBtn.textContent = 'Fali materijal (' + n + ')';
+                filterBtn.textContent = 'Fali rad ili materijal (' + n + ')';
             }
         }
 
-        function paintRow(tr, selectedBidId) {
-            const selected = selectedBidId === null || selectedBidId === '' || selectedBidId === undefined
-                ? ''
-                : String(selectedBidId);
-            tr.setAttribute('data-selected-bid', selected);
+        function paintRow(tr, slots) {
+            const combined = slots && slots.combined ? String(slots.combined) : '';
+            const rad = slots && slots.rad ? String(slots.rad) : '';
+            const mat = slots && slots.materijal ? String(slots.materijal) : '';
+            tr.setAttribute('data-selected-bid', combined);
+            tr.setAttribute('data-selected-rad', rad);
+            tr.setAttribute('data-selected-mat', mat);
             tr.querySelectorAll('.js-oc-pick').forEach((td) => {
-                td.classList.remove('oc-picked', 'oc-picked-predmer');
+                td.classList.remove('oc-picked', 'oc-picked-predmer', 'oc-picked-rad', 'oc-picked-mat');
                 const bid = td.getAttribute('data-bid-id') ?? '';
-                if (selected === '' && bid === '') {
+                if (combined === '' && rad === '' && mat === '' && bid === '') {
                     td.classList.add('oc-picked-predmer');
-                } else if (selected !== '' && bid === selected) {
+                } else if (combined !== '' && bid === combined) {
                     td.classList.add('oc-picked');
+                } else if (rad !== '' && bid === rad) {
+                    td.classList.add('oc-picked-rad');
+                } else if (mat !== '' && bid === mat) {
+                    td.classList.add('oc-picked-mat');
                 }
             });
-            const fali = selected !== '' && !!bidTipMap[selected];
-            setFaliMaterijal(tr, fali);
         }
 
         table.addEventListener('click', function (e) {
@@ -1433,18 +1516,26 @@
             if (!lineId) return;
             const rawBid = cell.getAttribute('data-bid-id');
             const clickedBid = rawBid === null || rawBid === '' ? '' : String(parseInt(rawBid, 10));
-            const currentSelected = tr.getAttribute('data-selected-bid') || '';
+            const currentCombined = tr.getAttribute('data-selected-bid') || '';
+            const currentRad = tr.getAttribute('data-selected-rad') || '';
+            const currentMat = tr.getAttribute('data-selected-mat') || '';
+            const tip = clickedBid !== '' ? (bidTipMap[clickedBid] || 'radimaterijal') : '';
 
-            // Toggle: klik na već selektovanu ponudu → deselektuj (vraća se predmer)
-            // Klik na drugu ponudu → zamenjuje prethodni izbor
             let bidId = null;
-            if (clickedBid !== '') {
-                bidId = (currentSelected === clickedBid) ? null : parseInt(clickedBid, 10);
-            } else if (currentSelected === '') {
-                // već je predmer — nema šta da šaljemo
-                return;
+            let slot = 'all';
+            if (clickedBid === '') {
+                if (currentCombined === '' && currentRad === '' && currentMat === '') return;
+                slot = 'all';
+            } else if (tip === 'rad') {
+                slot = 'rad';
+                bidId = currentRad === clickedBid ? null : parseInt(clickedBid, 10);
+            } else if (tip === 'materijal') {
+                slot = 'materijal';
+                bidId = currentMat === clickedBid ? null : parseInt(clickedBid, 10);
+            } else {
+                slot = 'puna';
+                bidId = currentCombined === clickedBid ? null : parseInt(clickedBid, 10);
             }
-            // clickedBid === '' && currentSelected !== '' → bidId ostaje null (deselektuj ponudu)
 
             const url = urlTpl.replace('__LINE__', lineId);
             tr.classList.add('is-picking');
@@ -1457,17 +1548,23 @@
                     'X-CSRF-TOKEN': csrf,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ bid_id: bidId })
+                body: JSON.stringify({ bid_id: bidId, slot: slot })
             }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
                 .then(({ ok, data }) => {
                     if (!ok) {
                         alert(data.message || 'Izbor nije sačuvan.');
                         return;
                     }
-                    paintRow(tr, data.selected_bid_id);
+                    paintRow(tr, {
+                        combined: data.selected_bid_id,
+                        rad: data.selected_rad_bid_id,
+                        materijal: data.selected_materijal_bid_id
+                    });
                     recountFileFill();
-                    if (typeof data.fali_materijal === 'boolean') {
-                        setFaliMaterijal(tr, data.fali_materijal);
+                    const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje;
+                    setFaliMaterijal(tr, gapOn, data.fali_izvodjenje ? 'izvodjenje' : 'materijal');
+                    if (Array.isArray(data.gaps)) {
+                        renderGapList(data.gaps);
                     }
                     if (totalEl && data.totals) {
                         totalEl.textContent = fmt(data.totals.ukupno);
@@ -1526,7 +1623,7 @@
                         if (faliSummary) faliSummary.classList.toggle('d-none', !data.totals.missing_materijal_count);
                         const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
                         if (filterBtn) {
-                            filterBtn.textContent = 'Fali materijal (' + data.totals.missing_materijal_count + ')';
+                            filterBtn.textContent = 'Fali rad ili materijal (' + data.totals.missing_materijal_count + ')';
                         }
                     } else {
                         recountFali();

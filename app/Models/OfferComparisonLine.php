@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class OfferComparisonLine extends Model
 {
@@ -23,6 +24,8 @@ class OfferComparisonLine extends Model
         'predmer_isporuka',
         'in_predmer',
         'selected_bid_id',
+        'selected_rad_bid_id',
+        'selected_materijal_bid_id',
         'sort_order',
     ];
 
@@ -32,6 +35,8 @@ class OfferComparisonLine extends Model
         'predmer_ukupno' => 'float',
         'in_predmer' => 'boolean',
         'selected_bid_id' => 'integer',
+        'selected_rad_bid_id' => 'integer',
+        'selected_materijal_bid_id' => 'integer',
     ];
 
     public function comparison(): BelongsTo
@@ -42,6 +47,49 @@ class OfferComparisonLine extends Model
     public function selectedBid(): BelongsTo
     {
         return $this->belongsTo(OfferComparisonBid::class, 'selected_bid_id');
+    }
+
+    public function hasChosenPrice(): bool
+    {
+        return (bool) $this->selected_bid_id
+            || (bool) $this->selected_rad_bid_id
+            || (bool) $this->selected_materijal_bid_id;
+    }
+
+    /**
+     * Pokriće cene: puna ponuda (rad i materijal) ili posebno izvođenje i materijal.
+     *
+     * @param  Collection<int, OfferComparisonBid>  $bids
+     * @return array{combined: ?int, rad: ?int, materijal: ?int, fali_materijal: bool, fali_izvodjenje: bool}
+     */
+    public function priceCoverage(Collection $bids): array
+    {
+        $combined = $this->selected_bid_id ? (int) $this->selected_bid_id : null;
+        $rad = $this->selected_rad_bid_id ? (int) $this->selected_rad_bid_id : null;
+        $mat = $this->selected_materijal_bid_id ? (int) $this->selected_materijal_bid_id : null;
+
+        if ($combined) {
+            $tip = $bids->firstWhere('id', $combined)?->tipAngazovanja();
+            if ($tip === ListaPonuda::TIP_RAD) {
+                $rad = $rad ?: $combined;
+                $combined = null;
+            } elseif ($tip === ListaPonuda::TIP_MATERIJAL) {
+                $mat = $mat ?: $combined;
+                $combined = null;
+            }
+        }
+
+        $hasQty = $this->predmer_kolicina !== null;
+        $faliMaterijal = $hasQty && $combined === null && $rad !== null && $mat === null;
+        $faliIzvodjenje = $hasQty && $combined === null && $mat !== null && $rad === null;
+
+        return [
+            'combined' => $combined,
+            'rad' => $rad,
+            'materijal' => $mat,
+            'fali_materijal' => $faliMaterijal,
+            'fali_izvodjenje' => $faliIzvodjenje,
+        ];
     }
 
     public function values(): HasMany

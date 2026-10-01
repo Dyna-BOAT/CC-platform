@@ -31,7 +31,7 @@ class OfferComparisonComposer
 
         foreach ($comparison->lines as $line) {
             $composed = $this->composeLine($line, $bids);
-            if ($line->selected_bid_id) {
+            if ($line->hasChosenPrice()) {
                 $selectedCount++;
             }
             if ($composed['included']) {
@@ -58,7 +58,8 @@ class OfferComparisonComposer
      */
     public function composeLine(OfferComparisonLine $line, Collection $bids): array
     {
-        $selectedBidId = $line->selected_bid_id ? (int) $line->selected_bid_id : null;
+        $coverage = $line->priceCoverage($bids);
+        $selectedBidId = $coverage['combined'];
         $source = 'Predmer investitora';
         $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
         $kolicina = $line->in_predmer && $line->predmer_kolicina !== null
@@ -92,6 +93,36 @@ class OfferComparisonComposer
                 );
             } else {
                 $selectedBidId = null;
+                $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
+            }
+        } elseif ($coverage['rad'] || $coverage['materijal']) {
+            $parts = [];
+            $cena = 0.0;
+            $hasCena = false;
+            foreach (['rad' => 'Izvođenje', 'materijal' => 'Materijal'] as $slot => $label) {
+                $slotId = $coverage[$slot];
+                if (! $slotId) {
+                    continue;
+                }
+                $v = $line->valueForBid($slotId);
+                if (! $v || $this->isMissing($v) || $v->cena === null) {
+                    continue;
+                }
+                $hasCena = true;
+                $cena += (float) $v->cena;
+                $bid = $bids->firstWhere('id', $slotId);
+                $parts[] = $label.': '.($bid ? $bid->displayLabel() : ('Ponuda #'.$slotId));
+                $bidIsporuka = $this->trimOrNull($v->isporuka ?? null);
+                if ($bidIsporuka !== null) {
+                    $isporuka = $bidIsporuka;
+                }
+            }
+            if ($hasCena) {
+                $source = implode(' + ', $parts);
+                $ukupno = $this->multiplyOrFallback($kolicina, $cena, null);
+                $selectedBidId = $coverage['rad'] ?: $coverage['materijal'];
+            } else {
+                $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
                 $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
             }
         } else {

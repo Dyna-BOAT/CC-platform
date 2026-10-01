@@ -93,6 +93,11 @@ class OfferComparisonBid extends Model
         return $this->tipAngazovanja() === ListaPonuda::TIP_RAD;
     }
 
+    public function isMaterijalOnly(): bool
+    {
+        return $this->tipAngazovanja() === ListaPonuda::TIP_MATERIJAL;
+    }
+
     public function isManualEntry(): bool
     {
         return (bool) (($this->meta ?? [])['manual_entry'] ?? false);

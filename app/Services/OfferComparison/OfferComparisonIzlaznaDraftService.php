@@ -51,7 +51,7 @@ class OfferComparisonIzlaznaDraftService
         @unlink($predracunPath);
 
         $lineCount = $comparison->lines->count();
-        $filledCount = $comparison->lines->filter(fn ($l) => $l->selected_bid_id)->count();
+        $filledCount = $comparison->lines->filter(fn ($l) => $l->hasChosenPrice())->count();
 
         $snapshot = [
             'lines' => collect($composed['lines'])->map(fn ($l) => [

@@ -203,8 +203,12 @@ class OfferComparisonRunner
             if ($preserveSelections) {
                 $comparison->loadMissing('lines');
                 foreach ($comparison->lines as $existingLine) {
-                    if ($existingLine->selected_bid_id) {
-                        $selectionByKey[(string) $existingLine->match_key] = (int) $existingLine->selected_bid_id;
+                    if ($existingLine->hasChosenPrice()) {
+                        $selectionByKey[(string) $existingLine->match_key] = [
+                            'selected_bid_id' => $existingLine->selected_bid_id ? (int) $existingLine->selected_bid_id : null,
+                            'selected_rad_bid_id' => $existingLine->selected_rad_bid_id ? (int) $existingLine->selected_rad_bid_id : null,
+                            'selected_materijal_bid_id' => $existingLine->selected_materijal_bid_id ? (int) $existingLine->selected_materijal_bid_id : null,
+                        ];
                     }
                 }
             }
@@ -421,9 +425,22 @@ class OfferComparisonRunner
                 if ($selectionByKey !== []) {
                     $validBidIds = $bids->pluck('id')->map(fn ($id) => (int) $id)->all();
                     foreach ($linesByKey as $key => $line) {
-                        $bidId = $selectionByKey[(string) $key] ?? null;
-                        if ($bidId && in_array($bidId, $validBidIds, true)) {
-                            $line->update(['selected_bid_id' => $bidId]);
+                        $snap = $selectionByKey[(string) $key] ?? null;
+                        if (is_int($snap)) {
+                            $snap = ['selected_bid_id' => $snap];
+                        }
+                        if (! is_array($snap)) {
+                            continue;
+                        }
+                        $update = [];
+                        foreach (['selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id'] as $col) {
+                            $id = isset($snap[$col]) ? (int) $snap[$col] : 0;
+                            if ($id > 0 && in_array($id, $validBidIds, true) && Schema::hasColumn('offer_comparison_lines', $col)) {
+                                $update[$col] = $id;
+                            }
+                        }
+                        if ($update !== []) {
+                            $line->update($update);
                         }
                     }
                 }
