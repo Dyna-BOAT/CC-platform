@@ -415,16 +415,22 @@
             $predmerSelected = $comparison->predmerSheets() ?? $predmerAvail;
             $sheetStatusMap = $sheetStatusMap ?? [];
             $sheetReadyUrl = route('offer-comparison.sheet-ready', $comparison);
+            $hasBidSheets = collect($bidAvail)->flatten()->isNotEmpty();
         @endphp
-        @if(!empty($predmerAvail) || collect($bidAvail)->flatten()->isNotEmpty())
+        @if(!empty($predmerAvail) || $hasBidSheets)
+            <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" id="oc-sheet-filter-form" class="d-none">
+                @csrf
+            </form>
+        @endif
+        @if($hasBidSheets)
         <div class="card mb-3 border-secondary">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-sheet-panel-toggle" data-bs-toggle="collapse" data-bs-target="#oc-sheet-panel" aria-expanded="false" aria-controls="oc-sheet-panel">
-                    Sheet filter + spremnost (svako označi svoj sheet)
+                    Sheetovi ponuda
                     <i class="bi bi-chevron-down"></i>
                 </button>
                 @php
-                    $allSheetKeys = collect($predmerAvail)->map(fn ($s) => \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $s));
+                    $allSheetKeys = collect();
                     foreach ($comparison->bids as $b) {
                         foreach ($bidAvail[(string) $b->id] ?? [] as $s) {
                             $allSheetKeys->push(\App\Models\OfferComparisonSheetStatus::lookupKey(\App\Models\OfferComparisonSheetStatus::bidKey($b->id), $s));
@@ -439,83 +445,7 @@
             </div>
             <div class="collapse" id="oc-sheet-panel">
             <div class="card-body py-2 small">
-                <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" id="oc-sheet-filter-form">
-                    @csrf
-                </form>
-
-                @if(!empty($predmerAvail))
-                    <div class="mb-3">
-                        <div class="fw-semibold mb-2">Predmer — sheet-ovi po Excel fajlu</div>
-                        @foreach($predmerByFile as $fileGroup)
-                            @php
-                                $fileSheets = is_array($fileGroup['sheets'] ?? null) ? $fileGroup['sheets'] : [];
-                                $fileLabel = (string) ($fileGroup['file_name'] ?? ('Fajl '.($fileGroup['index'] ?? '?')));
-                                $fileIndex = (int) ($fileGroup['index'] ?? 1);
-                            @endphp
-                            @continue($fileSheets === [])
-                            <div class="mb-2 {{ ! $loop->last ? 'pb-2 border-bottom' : '' }}">
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                                    <span class="badge text-bg-dark">F{{ $fileIndex }}</span>
-                                    <span class="fw-semibold text-break" title="{{ $fileLabel }}">{{ $fileLabel }}</span>
-                                </div>
-                                <div class="d-flex flex-column gap-2">
-                                    @foreach($fileSheets as $sheet)
-                                        @php
-                                            $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
-                                            $sheetShort = preg_match('/^F\d+:\s*(.+)$/u', (string) $sheet, $m) ? $m[1] : $sheet;
-                                            $stShortKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheetShort);
-                                            $st = $sheetStatusMap[$stKey] ?? null;
-                                            $stShort = ($sheetShort !== $sheet) ? ($sheetStatusMap[$stShortKey] ?? null) : null;
-                                            $isReady = (bool) ($st?->is_ready || $stShort?->is_ready);
-                                            $workedName = $st?->workedByUser?->name ?? $stShort?->workedByUser?->name;
-                                            $readyName = $st?->readyByUser?->name ?? $stShort?->readyByUser?->name;
-                                            $readyAt = $st?->ready_at ?? $stShort?->ready_at;
-                                            $popKeys = $fillStats['popunjeno'] ?? [];
-                                            $isPopunjeno = in_array($fileLabel.'|'.$sheetShort, $popKeys, true)
-                                                || in_array($fileLabel.'|'.$sheet, $popKeys, true)
-                                                || in_array('|'.$sheetShort, $popKeys, true)
-                                                || in_array('|'.$sheet, $popKeys, true);
-                                        @endphp
-                                        <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
-                                            <label class="form-check mb-0">
-                                                <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
-                                                       @checked(in_array($sheet, $predmerSelected, true))>
-                                                <span class="form-check-label">
-                                                    {{ $sheetShort }}
-                                                    <span class="text-muted">· {{ $fileLabel }}</span>
-                                                </span>
-                                            </label>
-                                            <span class="badge text-bg-success js-oc-popunjeno"
-                                                  data-popunjeno-file="{{ $fileLabel }}"
-                                                  data-popunjeno-sheet="{{ $sheetShort }}"
-                                                  data-popunjeno-raw="{{ $sheet }}"
-                                                  @if(! $isPopunjeno) hidden @endif>POPUNJENO</span>
-                                            <span class="text-muted js-oc-worked" style="font-size:0.75rem;"
-                                                  data-worked-file="{{ $fileLabel }}"
-                                                  data-worked-sheet="{{ $sheetShort }}"
-                                                  data-worked-raw="{{ $sheet }}">Obrađuje: {{ $workedName ?: '—' }}</span>
-                                            <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
-                                                @csrf
-                                                <input type="hidden" name="source" value="predmer">
-                                                <input type="hidden" name="sheet_name" value="{{ $sheet }}">
-                                                <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
-                                                <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
-                                                    {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
-                                                </button>
-                                            </form>
-                                            @if($isReady)
-                                                <span class="text-muted" style="font-size:0.75rem;">
-                                                    Spremno: {{ $readyName ?: '—' }}
-                                                    @if($readyAt) · {{ $readyAt->format('d.m. H:i') }}@endif
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
+                <p class="text-muted mb-2">Sheetovi Excel ponuda. Podrazumevano su svi uključeni. Sheetovi predmera investitora su u Tenderskoj dokumentaciji, po fajlu.</p>
 
                 @foreach($comparison->bids as $bid)
                     @php
@@ -545,14 +475,8 @@
                                 @endphp
                                 <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                     <label class="form-check mb-0">
-                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}"
-                                               @checked(is_array($bid->selected_sheets) ? in_array($sheet, $bid->selected_sheets, true) : true)>
-                                        <span class="form-check-label">
-                                            {{ $sheet }}
-                                            @if($bidFileName !== '')
-                                                <span class="text-muted">· {{ $bidFileName }}</span>
-                                            @endif
-                                        </span>
+                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}" checked>
+                                        <span class="form-check-label">{{ $sheet }}</span>
                                     </label>
                                     <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
                                         @csrf
@@ -847,6 +771,7 @@
             }
             $predmerFileFilterOptions = array_values($predmerFileFilterOptions);
             $fileFillCounts = [];
+            $sheetFillCounts = [];
             foreach ($rows as $r) {
                 $fn = trim((string) ($r['source_file'] ?? ''));
                 $key = $fn !== '' ? $fn : '__other__';
@@ -854,9 +779,29 @@
                     $fileFillCounts[$key] = ['total' => 0, 'filled' => 0];
                 }
                 $fileFillCounts[$key]['total']++;
-                if (! empty($r['selected_bid_id']) || ! empty($r['selected_rad_bid_id']) || ! empty($r['selected_materijal_bid_id'])) {
+                $rowFilled = ! empty($r['selected_bid_id']) || ! empty($r['selected_rad_bid_id']) || ! empty($r['selected_materijal_bid_id']);
+                if ($rowFilled) {
                     $fileFillCounts[$key]['filled']++;
                 }
+                $sheetName = trim((string) ($r['source_sheet'] ?? ''));
+                if ($sheetName !== '') {
+                    $sheetKey = $fn.'|'.$sheetName;
+                    if (! isset($sheetFillCounts[$sheetKey])) {
+                        $sheetFillCounts[$sheetKey] = ['total' => 0, 'filled' => 0];
+                    }
+                    $sheetFillCounts[$sheetKey]['total']++;
+                    if ($rowFilled) {
+                        $sheetFillCounts[$sheetKey]['filled']++;
+                    }
+                }
+            }
+            $sheetsByPredmerFile = [];
+            foreach (($predmerByFile ?? []) as $fg) {
+                $fgName = trim((string) ($fg['file_name'] ?? ''));
+                if ($fgName === '') {
+                    continue;
+                }
+                $sheetsByPredmerFile[$fgName] = is_array($fg['sheets'] ?? null) ? $fg['sheets'] : [];
             }
             $showFileVisibilityFilter = count($predmerFileFilterOptions) > 1
                 || (count($predmerFileFilterOptions) === 1 && collect($rows)->contains(fn ($r) => trim((string) ($r['source_file'] ?? '')) === ''));
@@ -875,7 +820,7 @@
                 }
                 $tdPct = $tdTotal > 0 ? (int) round(100 * $tdFilled / $tdTotal) : 0;
                 $tdBadge = ($tdTotal > 0 && $tdFilled === $tdTotal) ? 'text-bg-success' : ($tdFilled > 0 ? 'text-bg-primary' : 'text-bg-secondary');
-                $tdFileCount = count($predmerFileFilterOptions) + 1;
+                $tdFileCount = count($predmerFileFilterOptions) + ((($fileFillCounts['__other__']['total'] ?? 0) > 0) ? 1 : 0);
             @endphp
             <div class="card mb-3" id="oc-tender-docs">
                 <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -952,8 +897,8 @@
                 </div>
                 <div class="collapse" id="oc-tender-docs-files">
                     <div class="card-body py-2">
-                        <div class="small text-muted mb-2">Označeni fajlovi su uključeni u prikaz predmera.</div>
-            <div class="d-flex flex-wrap align-items-center gap-2 small" id="cmp-file-filters">
+                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje.</div>
+            <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
                         $ff = $fileFillCounts[$fileOpt] ?? ['total' => 0, 'filled' => 0];
@@ -962,18 +907,76 @@
                         $ffBadge = $ffDone ? 'text-bg-success' : ($ff['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                         $aiFileKey = mb_strtolower((string) (preg_replace('/\.[^.]+$/', '', basename($fileOpt)) ?? $fileOpt));
                         $aiFileDone = $aiStatus === 'done' && isset($aiAnalyzedFiles[$aiFileKey]);
+                        $fileSheets = $sheetsByPredmerFile[$fileOpt] ?? [];
                     @endphp
-                    <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-white">
-                        <input class="form-check-input js-oc-file-filter" type="checkbox" value="{{ $fileOpt }}" checked>
-                        <span class="form-check-label text-break d-inline-flex flex-wrap align-items-center gap-1" title="{{ $fileOpt }}">
-                            <span>{{ $fileOpt }}</span>
+                    <div class="border rounded p-2 bg-white">
+                        <label class="form-check mb-0 d-flex flex-wrap align-items-center gap-2">
+                            <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
+                            <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
                             <span class="badge {{ $ffBadge }} js-oc-file-fill" data-file-key="{{ $fileOpt }}">Popunjeno {{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
                             @if(! $aiFileDone)
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
                             @endif
-                        </span>
-                    </label>
+                        </label>
+                        @if($fileSheets !== [])
+                            <div class="d-flex flex-column gap-1 mt-2 ms-4">
+                                @foreach($fileSheets as $sheet)
+                                    @php
+                                        $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheet);
+                                        $sheetShort = preg_match('/^F\d+:\s*(.+)$/u', (string) $sheet, $m) ? $m[1] : $sheet;
+                                        $stShortKey = \App\Models\OfferComparisonSheetStatus::lookupKey('predmer', $sheetShort);
+                                        $st = ($sheetStatusMap ?? [])[$stKey] ?? null;
+                                        $stShort = ($sheetShort !== $sheet) ? (($sheetStatusMap ?? [])[$stShortKey] ?? null) : null;
+                                        $isReady = (bool) ($st?->is_ready || $stShort?->is_ready);
+                                        $workedName = $st?->workedByUser?->name ?? $stShort?->workedByUser?->name;
+                                        $readyName = $st?->readyByUser?->name ?? $stShort?->readyByUser?->name;
+                                        $readyAt = $st?->ready_at ?? $stShort?->ready_at;
+                                        $popKeys = $fillStats['popunjeno'] ?? [];
+                                        $isPopunjeno = in_array($fileOpt.'|'.$sheetShort, $popKeys, true)
+                                            || in_array($fileOpt.'|'.$sheet, $popKeys, true)
+                                            || in_array('|'.$sheetShort, $popKeys, true)
+                                            || in_array('|'.$sheet, $popKeys, true);
+                                        $sf = $sheetFillCounts[$fileOpt.'|'.$sheetShort] ?? $sheetFillCounts[$fileOpt.'|'.$sheet] ?? ['total' => 0, 'filled' => 0];
+                                        $sfPct = $sf['total'] > 0 ? (int) round(100 * $sf['filled'] / $sf['total']) : 0;
+                                        $sfBadge = ($sf['total'] > 0 && $sf['filled'] === $sf['total']) ? 'text-bg-success' : ($sf['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
+                                    @endphp
+                                    <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
+                                        <label class="form-check mb-0">
+                                            <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="predmer_sheets[]" value="{{ $sheet }}"
+                                                   @checked(in_array($sheet, $predmerSelected ?? [], true))>
+                                            <span class="form-check-label">{{ $sheetShort }}</span>
+                                        </label>
+                                        <span class="badge {{ $sfBadge }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
+                                        <span class="badge text-bg-success js-oc-popunjeno"
+                                              data-popunjeno-file="{{ $fileOpt }}"
+                                              data-popunjeno-sheet="{{ $sheetShort }}"
+                                              data-popunjeno-raw="{{ $sheet }}"
+                                              @if(! $isPopunjeno) hidden @endif>POPUNJENO</span>
+                                        <span class="text-muted js-oc-worked" style="font-size:0.75rem;"
+                                              data-worked-file="{{ $fileOpt }}"
+                                              data-worked-sheet="{{ $sheetShort }}"
+                                              data-worked-raw="{{ $sheet }}">Obrađuje: {{ $workedName ?: '—' }}</span>
+                                        <form method="POST" action="{{ $sheetReadyUrl ?? route('offer-comparison.sheet-ready', $comparison) }}" class="ms-auto">
+                                            @csrf
+                                            <input type="hidden" name="source" value="predmer">
+                                            <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                            <input type="hidden" name="is_ready" value="{{ $isReady ? 0 : 1 }}">
+                                            <button type="submit" class="btn btn-sm {{ $isReady ? 'btn-outline-success' : 'btn-outline-secondary' }}">
+                                                {{ $isReady ? 'Spreman ✓' : 'Označi spreman' }}
+                                            </button>
+                                        </form>
+                                        @if($isReady)
+                                            <span class="text-muted" style="font-size:0.75rem;">
+                                                Spremno: {{ $readyName ?: '—' }}
+                                                @if($readyAt) · {{ $readyAt->format('d.m. H:i') }}@endif
+                                            </span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
                 @endforeach
                 @php
                     $ffOther = $fileFillCounts['__other__'] ?? ['total' => 0, 'filled' => 0];
@@ -981,15 +984,23 @@
                     $ffOtherDone = $ffOther['total'] > 0 && $ffOther['filled'] === $ffOther['total'];
                     $ffOtherBadge = $ffOtherDone ? 'text-bg-success' : ($ffOther['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                 @endphp
-                <label class="form-check form-check-inline mb-0 border rounded px-2 py-1 bg-light">
-                    <input class="form-check-input js-oc-file-filter" type="checkbox" value="__other__" checked>
+                @if(($ffOther['total'] ?? 0) > 0)
+                <label class="form-check mb-0 border rounded px-2 py-1 bg-light d-flex flex-wrap align-items-center gap-2">
+                    <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="__other__" checked>
                     <span class="form-check-label d-inline-flex flex-wrap align-items-center gap-1">
                         <span>Ostalo / bez fajla</span>
                         <span class="badge {{ $ffOtherBadge }} js-oc-file-fill" data-file-key="__other__">Popunjeno {{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
+                @endif
             </div>
+                        @if(!empty($predmerAvail))
+                            <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark mt-2"
+                                    onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
+                                Primeni sheet-ove i ponovo uporedi
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -999,6 +1010,7 @@
             @php
                 $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();
             @endphp
+            <span class="oc-tip d-inline-flex align-items-center gap-1" data-oc-tip="Ostaje samo filter redova koji su već u gridu. Taj filter se ne čuva pri ponovnom otvaranju obrade ponude.">
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
             <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:220px;">
                 <option value="">Svi sheet-ovi</option>
@@ -1006,6 +1018,7 @@
                     <option value="{{ $sheetOpt }}">{{ $sheetOpt }}</option>
                 @endforeach
             </select>
+            </span>
             <label class="small text-muted mb-0" for="oc-bid-view">Ponuda</label>
             <select id="oc-bid-view" class="form-select form-select-sm" style="max-width:220px;">
                 <option value="">Sve ponude</option>
@@ -1542,7 +1555,6 @@
             return {
                 hidden_bid_ids: hiddenBids,
                 hidden_files: hiddenFiles,
-                sheet: sheetView ? (sheetView.value || '') : '',
                 bid: bidView ? (bidView.value || '') : '',
                 kind: activeKindFilter || 'all',
             };
@@ -1576,9 +1588,6 @@
             document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
                 if (hiddenFiles.has(box.value)) box.checked = false;
             });
-            if (sheetView && viewPrefs.sheet && [...sheetView.options].some((o) => o.value === viewPrefs.sheet)) {
-                sheetView.value = viewPrefs.sheet;
-            }
             if (bidView && viewPrefs.bid && [...bidView.options].some((o) => o.value === String(viewPrefs.bid))) {
                 bidView.value = String(viewPrefs.bid);
             }
