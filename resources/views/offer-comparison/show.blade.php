@@ -199,7 +199,7 @@
                             {{ $pf['name'] }}
                         @endif
                     @endforeach
-                    · klikni na cenu da je izabereš za izlaznu / osnovni predmer
+                    · klikni na cenu da je izabereš za izlaznu ponudu
                 </div>
             @endif
         </div>
@@ -368,20 +368,19 @@
                             Sačuvaj draft predmer + predračun
                         </button>
                     </form>
-                    @if($comparison->tender_id)
-                        <form method="POST" action="{{ route('offer-comparison.form-izlazna', $comparison) }}">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-primary"
-                                    onclick="return confirm('Formirati novu izlaznu ponudu odmah (bez drafta)?');">
-                                Formiraj izlaznu odmah
-                            </button>
-                        </form>
-                    @endif
-                    <form method="POST" action="{{ route('offer-comparison.form-osnovni-predmer', $comparison) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-outline-primary">
-                            Formiraj osnovni predmer
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <label for="oc-margin-percent" class="small text-muted mb-0">Marža %</label>
+                        <input type="number" id="oc-margin-percent" class="form-control form-control-sm" style="width:6.5rem;"
+                               min="0" max="1000" step="0.01" value="0" inputmode="decimal"
+                               title="Procenat koji se dodaje na cenu svake vidljive pozicije">
+                        <button type="button" class="btn btn-outline-dark" id="oc-download-obrada">
+                            Preuzmi dokument obrade
                         </button>
+                    </div>
+                    <form method="POST" action="{{ route('offer-comparison.obrada-dokument', $comparison) }}" id="oc-obrada-download-form" class="d-none">
+                        @csrf
+                        <input type="hidden" name="margin_percent" id="oc-margin-percent-field" value="0">
+                        <div id="oc-obrada-line-ids"></div>
                     </form>
                 </div>
             </div>
@@ -1681,6 +1680,38 @@
             });
         }
         applySavedViewPrefs();
+
+        const obradaBtn = document.getElementById('oc-download-obrada');
+        const obradaForm = document.getElementById('oc-obrada-download-form');
+        if (obradaBtn && obradaForm) {
+            obradaBtn.addEventListener('click', () => {
+                const idsHost = document.getElementById('oc-obrada-line-ids');
+                const marginField = document.getElementById('oc-margin-percent-field');
+                const marginInput = document.getElementById('oc-margin-percent');
+                if (!idsHost || !marginField) return;
+                idsHost.innerHTML = '';
+                const ids = [];
+                table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                    if (tr.style.display === 'none') return;
+                    const id = tr.getAttribute('data-line-id');
+                    if (id) ids.push(id);
+                });
+                if (ids.length === 0) {
+                    alert('Nema vidljivih pozicija za preuzimanje.');
+                    return;
+                }
+                ids.forEach((id) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'line_ids[]';
+                    input.value = id;
+                    idsHost.appendChild(input);
+                });
+                const raw = marginInput ? String(marginInput.value).trim().replace(',', '.') : '0';
+                marginField.value = raw === '' ? '0' : raw;
+                obradaForm.submit();
+            });
+        }
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const urlTpl = table.getAttribute('data-select-url') || '';

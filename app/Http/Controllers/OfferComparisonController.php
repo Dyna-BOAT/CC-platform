@@ -1223,6 +1223,67 @@ class OfferComparisonController extends Controller
         ]);
     }
 
+    public function downloadObradaDokument(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonComposer $composer,
+        OfferComparisonExcelWriter $writer
+    ) {
+        $this->ensureTables();
+
+        $data = $request->validate([
+            'margin_percent' => 'nullable|numeric|min:0|max:1000',
+            'line_ids' => 'required|array|min:1|max:5000',
+            'line_ids.*' => 'integer',
+        ]);
+
+        $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+        $allowed = $comparison->lines->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $ids = [];
+        foreach ($data['line_ids'] as $id) {
+            $id = (int) $id;
+            if ($id > 0 && $allowed->has($id) && ! in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+        if ($ids === []) {
+            return back()->with('error', 'Nema vidljivih pozicija za preuzimanje.');
+        }
+
+        $margin = round((float) ($data['margin_percent'] ?? 0), 4);
+        $factor = 1 + ($margin / 100);
+        $byId = collect($composer->compose($comparison)['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+        $lines = [];
+        $total = 0.0;
+        foreach ($ids as $id) {
+            $line = $byId->get($id);
+            if (! is_array($line)) {
+                continue;
+            }
+            $line['included'] = true;
+            $base = $line['cena'] !== null && $line['cena'] !== '' ? (float) $line['cena'] : null;
+            $priced = $base !== null ? round($base * $factor, 4) : null;
+            $qty = $line['kolicina'] !== null && $line['kolicina'] !== '' ? (float) $line['kolicina'] : null;
+            if ($qty !== null && $priced !== null) {
+                $line['ukupno'] = round($qty * $priced, 4);
+                $total += $line['ukupno'];
+            } elseif ($line['ukupno'] !== null && $line['ukupno'] !== '') {
+                $line['ukupno'] = round((float) $line['ukupno'] * $factor, 4);
+                $total += $line['ukupno'];
+            }
+            $lines[] = $line;
+        }
+
+        $path = $writer->write($comparison, [
+            'lines' => $lines,
+            'total' => round($total, 2),
+            'margin_percent' => $margin,
+        ], 'Obrada');
+        $filename = $this->exportFilename($comparison, 'dokument-obrade');
+
+        return response()->download($path, $filename)->deleteFileAfterSend(true);
+    }
+
     public function downloadStyledIzlazna(
         OfferComparison $comparison,
         OfferComparisonStyledIzlaznaExporter $exporter
