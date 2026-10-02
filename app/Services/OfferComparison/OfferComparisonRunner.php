@@ -359,11 +359,12 @@ class OfferComparisonRunner
                 }
 
                 $predmerAliases = $this->predmerKeyAliases($linesByKey);
+                $predmerOpisIndex = $this->predmerOpisIndex($linesByKey);
 
                 foreach ($bids as $bid) {
                     $usedKeys = [];
                     foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys, $predmerAliases);
+                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys, $predmerAliases, $predmerOpisIndex);
                         $usedKeys[$key] = true;
 
                         if (! isset($linesByKey[$key])) {
@@ -484,19 +485,44 @@ class OfferComparisonRunner
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<string, true>  $usedKeys
      * @param  array<string, string>  $aliases  šifra/rb/opis → ključ predmer linije
+     * @param  array<string, list<string>>  $opisIndex  normalizovan opis → ključevi predmer linija
      */
-    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = [], array $aliases = []): string
+    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = [], array $aliases = [], array $opisIndex = []): string
     {
+        $normalizedOpis = PredmerPositionKey::normalizeOpis($item['opis'] ?? null);
+        if ($normalizedOpis !== null && isset($opisIndex[$normalizedOpis])) {
+            foreach ($opisIndex[$normalizedOpis] as $lineKey) {
+                if (isset($linesByKey[$lineKey]) && ! isset($usedKeys[$lineKey])) {
+                    return $lineKey;
+                }
+            }
+        }
+
         $bestKey = null;
         $bestScore = 0.0;
+        $offerLen = $normalizedOpis !== null ? mb_strlen($normalizedOpis) : 0;
         foreach ($linesByKey as $lineKey => $line) {
             if (isset($usedKeys[$lineKey]) || ! $line->in_predmer) {
                 continue;
+            }
+            $lineNorm = PredmerPositionKey::normalizeOpis($line->opis);
+            if ($normalizedOpis !== null && $lineNorm === $normalizedOpis) {
+                return $lineKey;
+            }
+            if ($offerLen > 0 && $lineNorm !== null) {
+                $lineLen = mb_strlen($lineNorm);
+                $lenRatio = min($offerLen, $lineLen) / max($offerLen, $lineLen);
+                if ($lenRatio < 0.82) {
+                    continue;
+                }
             }
             $score = PredmerPositionKey::opisSimilarity($item['opis'] ?? null, $line->opis);
             if ($score > $bestScore) {
                 $bestScore = $score;
                 $bestKey = $lineKey;
+            }
+            if ($bestScore >= 1.0) {
+                break;
             }
         }
         if ($bestKey !== null && $bestScore >= 0.90) {
@@ -569,6 +595,27 @@ class OfferComparisonRunner
         }
 
         return $aliases;
+    }
+
+    /**
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     * @return array<string, list<string>>
+     */
+    private function predmerOpisIndex(array $linesByKey): array
+    {
+        $index = [];
+        foreach ($linesByKey as $lineKey => $line) {
+            if (! $line->in_predmer) {
+                continue;
+            }
+            $normalized = PredmerPositionKey::normalizeOpis($line->opis);
+            if ($normalized === null) {
+                continue;
+            }
+            $index[$normalized][] = (string) $lineKey;
+        }
+
+        return $index;
     }
 
     /**

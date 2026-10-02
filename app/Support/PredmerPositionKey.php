@@ -64,6 +64,13 @@ class PredmerPositionKey
             return null;
         }
         $s = mb_strtolower(trim($opis));
+        if (class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($s, \Normalizer::FORM_C);
+            if (is_string($normalized) && $normalized !== '') {
+                $s = $normalized;
+            }
+        }
+        $s = str_replace(["\u{00A0}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}", "\u{00AD}"], ' ', $s);
         $s = strtr($s, [
             'š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z',
             'Š' => 's', 'Đ' => 'dj', 'Č' => 'c', 'Ć' => 'c', 'Ž' => 'z',
