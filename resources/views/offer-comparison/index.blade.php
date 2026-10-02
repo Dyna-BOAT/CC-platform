@@ -65,7 +65,7 @@
             <div class="card border-primary mt-3 mb-0">
                 <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <div>
-                        <div class="fw-semibold">Priprema predmera</div>
+                        <div class="fw-semibold">Priprema predmera za plan izvođenja</div>
                         <div class="small text-muted">Pregled, upload i predlog dinamike za projekat {{ $project->name }}</div>
                     </div>
                     <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
