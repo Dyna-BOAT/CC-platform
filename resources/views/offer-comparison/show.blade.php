@@ -635,7 +635,29 @@
 
         @if(($izlaznaDrafts ?? collect())->isNotEmpty())
         <div class="card mb-3">
-            <div class="card-header py-2 small fw-semibold">Sačuvane verzije obrade</div>
+            <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center gap-2">
+                <span>Sačuvane verzije obrade</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#oc-draft-comments-all" aria-expanded="false">
+                    Vidi sve komentare
+                </button>
+            </div>
+            <div class="collapse" id="oc-draft-comments-all">
+                <div class="border-bottom px-3 py-2">
+                    @php
+                        $draftComments = $izlaznaDrafts->filter(fn ($d) => filled($d->comment));
+                    @endphp
+                    @if($draftComments->isEmpty())
+                        <div class="small text-muted">Nema komentara na sačuvanim verzijama.</div>
+                    @else
+                        @foreach($draftComments as $draft)
+                            <div class="small mb-2">
+                                <div class="text-muted">v{{ $draft->version_no }} · {{ optional($draft->created_at)->format('d.m.Y H:i') }}</div>
+                                <div style="white-space: pre-wrap;">{{ $draft->comment }}</div>
+                            </div>
+                        @endforeach
+                    @endif
+                </div>
+            </div>
             <div class="card-body py-2">
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
@@ -645,10 +667,9 @@
                                 <th>Status</th>
                                 <th>Popunjeno</th>
                                 <th>Marža</th>
-                                <th>Komentar pripreme</th>
+                                <th>Komentar</th>
                                 <th>Ukupno</th>
                                 <th>Datum</th>
-                                <th></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -664,35 +685,26 @@
                                     <td>{{ $draftPercent === null ? '—' : $draftPercent.'%' }}</td>
                                     <td>{{ $draftMargin === null ? '—' : $draftMargin.'%' }}</td>
                                     <td style="min-width:220px;">
+                                        @if(filled($draft->comment))
+                                            <div class="small mb-1" style="white-space: pre-wrap;">{{ $draft->comment }}</div>
+                                        @endif
                                         @if(($canEditObrada ?? false) && ! $draft->isPublished())
-                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.comment', [$comparison, $draft]) }}">
-                                                @csrf
-                                                <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $draft->comment }}</textarea>
-                                                <button type="submit" class="btn btn-sm btn-outline-dark">Sačuvaj</button>
-                                            </form>
-                                        @else
-                                            <span class="small">{{ $draft->comment ?: '—' }}</span>
+                                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="collapse" data-bs-target="#oc-draft-comment-{{ $draft->id }}">
+                                                {{ filled($draft->comment) ? 'Izmeni komentar' : 'Dodaj komentar' }}
+                                            </button>
+                                            <div class="collapse mt-1" id="oc-draft-comment-{{ $draft->id }}">
+                                                <form method="POST" action="{{ route('offer-comparison.izlazna-draft.comment', [$comparison, $draft]) }}">
+                                                    @csrf
+                                                    <textarea name="comment" class="form-control form-control-sm mb-1" rows="2" maxlength="5000">{{ $draft->comment }}</textarea>
+                                                    <button type="submit" class="btn btn-sm btn-dark">Sačuvaj</button>
+                                                </form>
+                                            </div>
+                                        @elseif(! filled($draft->comment))
+                                            <span class="small text-muted">—</span>
                                         @endif
                                     </td>
                                     <td>{{ $fmt($draft->total) }}</td>
                                     <td class="small">{{ optional($draft->created_at)->format('d.m.Y H:i') }}</td>
-                                    <td class="text-end">
-                                        @if($draft->predmer_disk_path)
-                                            <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predmer']) }}">Predmer</a>
-                                        @endif
-                                        @if($draft->predracun_disk_path)
-                                            <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predracun']) }}">Predračun</a>
-                                        @endif
-                                        @if($comparison->tender_id && ! $draft->isPublished() && $draft->predmer_disk_path)
-                                            <form method="POST" class="d-inline" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $draft]) }}">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-primary"
-                                                        onclick="return confirm('Objaviti draft v{{ $draft->version_no }} kao izlaznu ponudu?');">
-                                                    Objavi
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
