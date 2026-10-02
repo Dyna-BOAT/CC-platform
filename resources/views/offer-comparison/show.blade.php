@@ -998,6 +998,7 @@
                                 'headers' => is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [],
                                 'cena_index' => $gridMeta['cena_index'] ?? null,
                                 'ukupno_index' => $gridMeta['ukupno_index'] ?? null,
+                                'header_height_px' => $gridMeta['header_height_px'] ?? null,
                                 'rows' => [],
                             ];
                         }
@@ -1030,7 +1031,7 @@
                     <tr>
                         @if($useExcelGrid)
                             @foreach($excelHeaders as $headerLabel)
-                                <th rowspan="2">{{ $headerLabel }}</th>
+                                <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>{{ $headerLabel }}</th>
                             @endforeach
                         @else
                         <th>Oznaka</th>
@@ -1106,6 +1107,7 @@
                                 : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }}"
+                            @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
                             data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"

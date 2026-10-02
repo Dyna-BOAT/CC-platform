@@ -33,6 +33,7 @@ class PredmerExcelReader
             $headers = $this->headers($headerRow);
             $gridHeaders = $this->gridHeaders($headerRow);
             $gridCount = count($gridHeaders);
+            $headerHeightPx = $this->rowHeightPx($sheet, $hi + 1);
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $assoc = $this->assoc($headers, $headerRow, $row);
@@ -47,6 +48,8 @@ class PredmerExcelReader
                     'cells' => $assoc,
                     'grid_headers' => $gridHeaders,
                     'grid_values' => $gridValues,
+                    'grid_row_height_px' => $this->rowHeightPx($sheet, $i + 1),
+                    'grid_header_height_px' => $headerHeightPx,
                     'grid_cena_index' => $columnMap['cena'] ?? null,
                     'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
                 ];
@@ -445,6 +448,26 @@ class PredmerExcelReader
         $s = str_replace(',', '.', $s);
 
         return $s !== '' && is_numeric($s);
+    }
+
+    /**
+     * Visina reda u px. Excel je u poenima (1 pt = 96/72 px). -1 znači podrazumevanih 15 pt.
+     */
+    private function rowHeightPx(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, int $excelRow): int
+    {
+        $dimension = $sheet->getRowDimension($excelRow);
+        if ($dimension->getZeroHeight()) {
+            return 0;
+        }
+        $points = $dimension->getRowHeight();
+        if ($points === null || $points < 0) {
+            $points = $sheet->getDefaultRowDimension()->getRowHeight();
+        }
+        if ($points === null || $points < 0) {
+            $points = 15.0;
+        }
+
+        return max(0, min(600, (int) round($points * 96 / 72)));
     }
 
     /**

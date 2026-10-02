@@ -305,11 +305,13 @@ class OfferComparisonRunner
                         'headers' => $headers,
                         'cena_index' => $item['grid_cena_index'] ?? null,
                         'ukupno_index' => $item['grid_ukupno_index'] ?? null,
+                        'header_height_px' => $item['grid_header_height_px'] ?? null,
                     ];
                 }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
                     'row' => $item['row_number'] ?? null,
+                    'height_px' => $item['grid_row_height_px'] ?? null,
                 ];
             }
 
@@ -716,6 +718,8 @@ class OfferComparisonRunner
                 'row_number' => $rowNo > 0 ? $rowNo : null,
                 'grid_headers' => $gridHeaders,
                 'grid_values' => $gridValues,
+                'grid_row_height_px' => $raw['grid_row_height_px'] ?? null,
+                'grid_header_height_px' => $raw['grid_header_height_px'] ?? null,
                 'grid_cena_index' => isset($raw['grid_cena_index']) ? $raw['grid_cena_index'] : null,
                 'grid_ukupno_index' => isset($raw['grid_ukupno_index']) ? $raw['grid_ukupno_index'] : null,
             ];
