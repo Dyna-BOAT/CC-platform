@@ -31,14 +31,25 @@ class PredmerExcelReader
             $headerRow = $rows[$hi] ?? [];
             $columnMap = $this->buildColumnMap($headerRow);
             $headers = $this->headers($headerRow);
+            $gridHeaders = $this->gridHeaders($headerRow);
+            $gridCount = count($gridHeaders);
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $assoc = $this->assoc($headers, $headerRow, $row);
                 $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
-                if ($this->empty($assoc)) {
+                $gridValues = $this->gridValues($row, $gridCount);
+                if ($this->empty($assoc) && ! $this->gridHasText($gridValues)) {
                     continue;
                 }
-                $out[] = ['sheet' => $sheet->getTitle(), 'row_number' => $i + 1, 'cells' => $assoc];
+                $out[] = [
+                    'sheet' => $sheet->getTitle(),
+                    'row_number' => $i + 1,
+                    'cells' => $assoc,
+                    'grid_headers' => $gridHeaders,
+                    'grid_values' => $gridValues,
+                    'grid_cena_index' => $columnMap['cena'] ?? null,
+                    'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
+                ];
             }
         }
 
@@ -124,14 +135,26 @@ class PredmerExcelReader
         $headerRow = $rows[$hi] ?? [];
         $columnMap = $this->buildColumnMap($headerRow);
         $headers = $this->headers($headerRow);
+        $gridHeaders = $this->gridHeaders($headerRow);
+        $gridCount = count($gridHeaders);
         $out = [];
         for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
             $row = $rows[$i] ?? [];
             $assoc = $this->assoc($headers, $headerRow, $row);
             $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
-            if (! $this->empty($assoc)) {
-                $out[] = ['sheet' => 'CSV', 'row_number' => $i + 1, 'cells' => $assoc];
+            $gridValues = $this->gridValues($row, $gridCount);
+            if ($this->empty($assoc) && ! $this->gridHasText($gridValues)) {
+                continue;
             }
+            $out[] = [
+                'sheet' => 'CSV',
+                'row_number' => $i + 1,
+                'cells' => $assoc,
+                'grid_headers' => $gridHeaders,
+                'grid_values' => $gridValues,
+                'grid_cena_index' => $columnMap['cena'] ?? null,
+                'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
+            ];
         }
 
         return $out;
@@ -422,6 +445,67 @@ class PredmerExcelReader
         $s = str_replace(',', '.', $s);
 
         return $s !== '' && is_numeric($s);
+    }
+
+    /**
+     * Zaglavlje sheeta onako kako piše u Excelu, do poslednje popunjene kolone.
+     *
+     * @param  list<mixed>  $headerRow
+     * @return list<string>
+     */
+    private function gridHeaders(array $headerRow): array
+    {
+        $labels = [];
+        $last = -1;
+        foreach ($headerRow as $i => $cell) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $cell)));
+            if ($text !== '') {
+                $last = (int) $i;
+            }
+            $labels[(int) $i] = $text;
+        }
+        if ($last < 0) {
+            return [];
+        }
+        $out = [];
+        for ($i = 0; $i <= $last; $i++) {
+            $out[] = ($labels[$i] ?? '') !== '' ? $labels[$i] : ('Kolona '.($i + 1));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<mixed>  $row
+     * @return list<string>
+     */
+    private function gridValues(array $row, int $count): array
+    {
+        $vals = [];
+        for ($i = 0; $i < $count; $i++) {
+            $v = $row[$i] ?? '';
+            if (is_int($v) || is_float($v)) {
+                $vals[] = rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+                continue;
+            }
+            $vals[] = trim((string) preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $v)));
+        }
+
+        return $vals;
+    }
+
+    /**
+     * @param  list<string>  $values
+     */
+    private function gridHasText(array $values): bool
+    {
+        foreach ($values as $value) {
+            if (trim($value) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<mixed> $row */

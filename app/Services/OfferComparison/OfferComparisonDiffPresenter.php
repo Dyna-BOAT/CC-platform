@@ -31,12 +31,27 @@ class OfferComparisonDiffPresenter
     public function present(OfferComparison $comparison): array
     {
         $bids = $comparison->bids;
+        $gridRows = is_array($comparison->meta['excel_grid_rows'] ?? null) ? $comparison->meta['excel_grid_rows'] : [];
         $rows = [];
         foreach ($comparison->lines as $line) {
-            $rows[] = $this->presentLine($line, $bids);
+            $rows[] = $this->presentLine($line, $bids, $gridRows[(string) $line->match_key] ?? null);
         }
 
         usort($rows, function ($x, $y) {
+            $rx = $x['excel_row'] ?? null;
+            $ry = $y['excel_row'] ?? null;
+            if ($rx !== null && $ry !== null) {
+                $file = strcmp((string) ($x['source_file'] ?? ''), (string) ($y['source_file'] ?? ''));
+                if ($file !== 0) {
+                    return $file;
+                }
+                $sheet = strcmp((string) ($x['source_sheet'] ?? ''), (string) ($y['source_sheet'] ?? ''));
+                if ($sheet !== 0) {
+                    return $sheet;
+                }
+
+                return ((int) $rx) <=> ((int) $ry);
+            }
             $order = [
                 'unique_b' => 0,
                 'unique_a' => 1,
@@ -76,7 +91,7 @@ class OfferComparisonDiffPresenter
      * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
      * @return array<string, mixed>
      */
-    public function presentLine(OfferComparisonLine $line, Collection $bids): array
+    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null): array
     {
         $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
         $bidCells = [];
@@ -175,6 +190,8 @@ class OfferComparisonDiffPresenter
             'predmer_isporuka' => $predmerIsporuka,
             'source_sheet' => $line->source_sheet ?? null,
             'source_file' => $line->source_file ?? null,
+            'excel_row' => is_array($gridRow) ? ($gridRow['row'] ?? null) : null,
+            'grid_cells' => is_array($gridRow) && is_array($gridRow['cells'] ?? null) ? array_values($gridRow['cells']) : null,
             'bids' => $bidCells,
         ];
     }

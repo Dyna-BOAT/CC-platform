@@ -32,17 +32,17 @@
     .oc-cell-opis { background: #ffebee; }
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
-    #cmp-table thead th {
+    .js-cmp-table thead th {
         position: sticky;
         z-index: 4;
         background-color: #f8f9fa;
         background-clip: padding-box;
         box-shadow: inset 0 -1px 0 #dee2e6;
     }
-    #cmp-table thead tr:first-child th { top: 0; }
-    #cmp-table thead tr:nth-child(2) th { top: var(--oc-th1-h, 2.75rem); }
-    #cmp-table thead th.oc-sticky { z-index: 5; }
-    #cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
+    .js-cmp-table thead tr:first-child th { top: 0; }
+    .js-cmp-table thead tr:nth-child(2) th { top: var(--oc-th1-h, 2.75rem); }
+    .js-cmp-table thead th.oc-sticky { z-index: 5; }
+    .js-cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.96); }
@@ -980,14 +980,59 @@
             <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">
                 <i class="bi bi-chevron-right"></i>
             </button>
-            <div class="table-responsive border rounded" id="oc-cmp-scroll">
+            <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}">
             <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
                 @csrf
             </form>
-            <table class="table table-bordered table-sm oc-table mb-0" id="cmp-table"
+            @php
+                $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+                $sheetBlocks = [];
+                if ($excelGrids !== []) {
+                    foreach ($rows as $gridRow) {
+                        $gridKey = trim((string) ($gridRow['source_file'] ?? '')).'||'.trim((string) ($gridRow['source_sheet'] ?? ''));
+                        if (! isset($sheetBlocks[$gridKey])) {
+                            $gridMeta = $excelGrids[$gridKey] ?? null;
+                            $sheetBlocks[$gridKey] = [
+                                'file' => (string) ($gridRow['source_file'] ?? ''),
+                                'sheet' => (string) ($gridRow['source_sheet'] ?? ''),
+                                'headers' => is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [],
+                                'cena_index' => $gridMeta['cena_index'] ?? null,
+                                'ukupno_index' => $gridMeta['ukupno_index'] ?? null,
+                                'rows' => [],
+                            ];
+                        }
+                        $sheetBlocks[$gridKey]['rows'][] = $gridRow;
+                    }
+                }
+                if ($sheetBlocks === []) {
+                    $sheetBlocks['__legacy__'] = [
+                        'file' => '',
+                        'sheet' => '',
+                        'headers' => [],
+                        'cena_index' => null,
+                        'ukupno_index' => null,
+                        'rows' => $rows,
+                    ];
+                }
+            @endphp
+            @foreach($sheetBlocks as $block)
+            @php $excelHeaders = $block['headers']; $useExcelGrid = $excelHeaders !== []; @endphp
+            <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}">
+            @if($useExcelGrid)
+                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
+                    {{ $block['file'] }} · {{ $block['sheet'] }}
+                </div>
+            @endif
+            <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
+                   @if($loop->first) id="cmp-table" @endif
                    data-select-url="{{ $selectUrlTpl }}">
                 <thead class="table-light">
                     <tr>
+                        @if($useExcelGrid)
+                            @foreach($excelHeaders as $headerLabel)
+                                <th rowspan="2">{{ $headerLabel }}</th>
+                            @endforeach
+                        @else
                         <th>Oznaka</th>
                         <th class="oc-sticky">Šifra / rb</th>
                         <th>Opis predmer</th>
@@ -996,6 +1041,7 @@
                         <th>Predmer jc</th>
                         <th>Predmer uk.</th>
                         <th>Isporuka predmer</th>
+                        @endif
                         @foreach($bids as $bid)
                             <th colspan="5" class="text-center" data-bid-col="{{ $bid->id }}">
                                 {{ $bid->displayLabel() }}
@@ -1012,6 +1058,7 @@
                         @endforeach
                     </tr>
                     <tr>
+                        @unless($useExcelGrid)
                         <th></th>
                         <th class="oc-sticky"></th>
                         <th></th>
@@ -1020,6 +1067,7 @@
                         <th></th>
                         <th></th>
                         <th></th>
+                        @endunless
                         @foreach($bids as $bid)
                             <th data-bid-col="{{ $bid->id }}">opis</th>
                             <th data-bid-col="{{ $bid->id }}">kol.</th>
@@ -1030,7 +1078,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($rows as $row)
+                    @foreach($block['rows'] as $row)
                         @php
                             $kind = $row['kind'] ?? 'ok';
                             $badge = match ($kind) {
@@ -1066,6 +1114,30 @@
                             data-selected-rad="{{ $selectedRad ?? '' }}"
                             data-selected-mat="{{ $selectedMat ?? '' }}"
                             data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}">
+                            @if($useExcelGrid)
+                                @foreach($excelHeaders as $cellIndex => $headerLabel)
+                                    @php
+                                        $gridCell = $row['grid_cells'][$cellIndex] ?? '';
+                                        $isPriceCell = (int) ($block['cena_index'] ?? -1) === (int) $cellIndex
+                                            || (int) ($block['ukupno_index'] ?? -1) === (int) $cellIndex;
+                                    @endphp
+                                    <td class="{{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
+                                        @if($isPriceCell) data-bid-id="" title="Zadrži cenu iz predmera investitora" @endif>
+                                        @if((int) $cellIndex === 0)
+                                            <div class="mb-1">
+                                                <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
+                                                <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
+                                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                                </div>
+                                                @if($naknadniRadovi)
+                                                    <div><span class="badge text-bg-dark">Naknadna pozicija</span></div>
+                                                @endif
+                                            </div>
+                                        @endif
+                                        {{ $gridCell !== '' && $gridCell !== null ? $gridCell : '—' }}
+                                    </td>
+                                @endforeach
+                            @else
                             <td>
                                 <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
                                 <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
@@ -1111,6 +1183,7 @@
                                 {{ $fmt($row['predmer_ukupno'] ?? null) }}
                             </td>
                             <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</td>
+                            @endif
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
@@ -1193,7 +1266,29 @@
                         </tr>
                     @endforeach
                 </tbody>
+                @if($loop->first)
                 <tfoot>
+                    @if($useExcelGrid)
+                    <tr id="oc-manual-line-row">
+                        <td colspan="{{ count($excelHeaders) + ($bids->isNotEmpty() ? $bids->count() * 5 : 1) }}">
+                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                <span class="badge text-bg-dark">Novi red</span>
+                                <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
+                                <input class="form-check-input" type="checkbox" form="oc-manual-line-form" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
+                                <label class="form-check-label small" for="oc-naknadni-check">Naknadna pozicija</label>
+                                <input type="text" form="oc-manual-line-form" name="sifra" class="form-control form-control-sm" placeholder="Šifra" maxlength="128" style="width:7rem;">
+                                <input type="text" form="oc-manual-line-form" name="redni_broj" class="form-control form-control-sm" placeholder="rb" maxlength="64" style="width:5rem;">
+                                <textarea form="oc-manual-line-form" name="opis" class="form-control form-control-sm" rows="1" required maxlength="5000" placeholder="Opis pozicije *" style="width:16rem;"></textarea>
+                                <input type="text" form="oc-manual-line-form" name="jm" class="form-control form-control-sm" placeholder="JM" maxlength="64" style="width:4.5rem;">
+                                <input type="number" step="any" form="oc-manual-line-form" name="kolicina" id="oc-ml-kolicina" class="form-control form-control-sm" placeholder="kol." style="width:5.5rem;">
+                                <input type="number" step="any" form="oc-manual-line-form" name="cena" id="oc-ml-cena" class="form-control form-control-sm" placeholder="jc" style="width:5.5rem;">
+                                <span class="small text-muted" id="oc-ml-ukupno">—</span>
+                                <input type="text" form="oc-manual-line-form" name="isporuka" class="form-control form-control-sm" placeholder="isporuka" maxlength="255" style="width:8rem;">
+                                <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
+                            </div>
+                        </td>
+                    </tr>
+                    @else
                     <tr id="oc-manual-line-row">
                         <td>
                             <span class="badge text-bg-dark">Novi red</span>
@@ -1241,8 +1336,12 @@
                             </td>
                         @endif
                     </tr>
+                    @endif
                 </tfoot>
+                @endif
             </table>
+            </div>
+            @endforeach
             </div>
         </div>
         <div class="small text-muted mt-2">
@@ -1407,7 +1506,7 @@
 
         function recountFileFill() {
             const stats = {};
-            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+            document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                 const key = tr.getAttribute('data-predmer-file') || '__other__';
                 if (!stats[key]) stats[key] = { total: 0, filled: 0 };
                 stats[key].total++;
@@ -1466,17 +1565,13 @@
 
         function applyBidColumns() {
             let visible = 0;
-            table.querySelectorAll('[data-bid-col]').forEach((el) => {
+            document.querySelectorAll('#oc-cmp-scroll [data-bid-col]').forEach((el) => {
                 const show = bidColumnVisible(el.getAttribute('data-bid-col'));
                 el.style.display = show ? '' : 'none';
             });
-            table.querySelectorAll('thead tr:first-child th[data-bid-col]').forEach((el) => {
+            document.querySelectorAll('#oc-cmp-scroll thead tr:first-child th[data-bid-col]').forEach((el) => {
                 if (bidColumnVisible(el.getAttribute('data-bid-col'))) visible++;
             });
-            const foot = table.querySelector('tfoot td[colspan]');
-            if (foot) {
-                foot.colSpan = Math.max(1, visible) * 5;
-            }
             const visEl = document.getElementById('oc-bid-docs-visible');
             if (visEl) {
                 const total = document.querySelectorAll('.js-oc-bid-eye').length;
@@ -1568,7 +1663,7 @@
         function applyRowVisibility() {
             const files = allowedFiles();
             const sheet = sheetView ? (sheetView.value || '') : '';
-            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+            document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                 const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
                 const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
                 const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
@@ -1576,6 +1671,12 @@
                 const rowSheet = tr.getAttribute('data-source-sheet') || '';
                 const sheetOk = !sheet || rowSheet === sheet;
                 tr.style.display = (kindOk && fileOk && sheetOk) ? '' : 'none';
+            });
+            document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
+                const blockSheet = block.getAttribute('data-sheet') || '';
+                const sheetOk = !sheet || blockSheet === sheet;
+                const hasRow = Array.from(block.querySelectorAll('.js-cmp-row')).some((tr) => tr.style.display !== 'none');
+                block.style.display = (sheetOk && hasRow) ? '' : 'none';
             });
         }
 
@@ -1637,7 +1738,7 @@
                 if (!idsHost || !marginField) return;
                 idsHost.innerHTML = '';
                 const ids = [];
-                table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+                document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                     if (tr.style.display === 'none') return;
                     const id = tr.getAttribute('data-line-id');
                     if (id) ids.push(id);
@@ -1717,7 +1818,7 @@
 
         function recountFali() {
             let n = 0;
-            table.querySelectorAll('.js-cmp-row').forEach((tr) => {
+            document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                 if (tr.getAttribute('data-fali-materijal') === '1') n++;
             });
             if (faliCountEl) faliCountEl.textContent = String(n);
@@ -1750,9 +1851,10 @@
             });
         }
 
-        table.addEventListener('click', function (e) {
+        const gridRoot = document.getElementById('oc-cmp-scroll') || table;
+        gridRoot.addEventListener('click', function (e) {
             const cell = e.target.closest('.js-oc-pick');
-            if (!cell || !table.contains(cell)) return;
+            if (!cell || !gridRoot.contains(cell)) return;
             const tr = cell.closest('.js-cmp-row');
             if (!tr) return;
             const lineId = tr.getAttribute('data-line-id');
@@ -2002,7 +2104,8 @@
         const step = () => Math.max(280, Math.floor(scrollEl.clientWidth * 0.7));
 
         function syncTheadMetrics() {
-            const thead = document.querySelector('#cmp-table thead');
+            const thead = document.querySelector('.js-oc-sheet-block:not([style*="display: none"]) .js-cmp-table thead')
+                || document.querySelector('.js-cmp-table thead');
             const row1 = thead && thead.rows[0] ? thead.rows[0] : null;
             const h1 = row1 ? Math.ceil(row1.getBoundingClientRect().height) : 44;
             const hAll = thead ? Math.ceil(thead.getBoundingClientRect().height) : h1 * 2;

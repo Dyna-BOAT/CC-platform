@@ -290,7 +290,32 @@ class OfferComparisonRunner
                 }
             }
 
+            $excelGrids = [];
+            $excelGridRows = [];
+            foreach ($predmerItems as $item) {
+                $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
+                if ($headers === []) {
+                    continue;
+                }
+                $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
+                if (! isset($excelGrids[$gridKey])) {
+                    $excelGrids[$gridKey] = [
+                        'file' => (string) ($item['source_file'] ?? ''),
+                        'sheet' => (string) ($item['source_sheet'] ?? ''),
+                        'headers' => $headers,
+                        'cena_index' => $item['grid_cena_index'] ?? null,
+                        'ukupno_index' => $item['grid_ukupno_index'] ?? null,
+                    ];
+                }
+                $excelGridRows[(string) $item['match_key']] = [
+                    'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
+                    'row' => $item['row_number'] ?? null,
+                ];
+            }
+
             $meta = $comparison->meta ?? [];
+            $meta['excel_grids'] = $excelGrids;
+            $meta['excel_grid_rows'] = $excelGridRows;
             $meta['available_sheets'] = [
                 'predmer' => $predmerAvailable,
                 'bids' => $bidAvailableSheets,
@@ -639,7 +664,6 @@ class OfferComparisonRunner
     {
         $rawRows = $this->reader->readFile($path, $onlySheets);
         $out = [];
-        $seen = [];
 
         foreach ($rawRows as $raw) {
             $norm = $this->normalizer->normalize($raw['cells'] ?? [], [
@@ -649,28 +673,26 @@ class OfferComparisonRunner
             if ($norm === null) {
                 continue;
             }
-            // Preskoči grupne/naslovne redove bez količine
-            $rowType = $norm['row_type'] ?? null;
-            if ($rowType === 'grupa' && ($norm['kolicina'] ?? null) === null) {
-                continue;
-            }
-
             $sifra = $norm['sifra'] ?? null;
             $rb = $norm['redni_broj_pozicije'] ?? null;
             $poz = $norm['pozicija_predmera'] ?? null;
             $opis = $norm['opis_aktivnosti'] ?? null;
             $cells = is_array($raw['cells'] ?? null) ? $raw['cells'] : [];
-            $key = PredmerPositionKey::opisKey($opis)
-                ?? PredmerPositionKey::sifraKey($sifra)
-                ?? (PredmerSifra::isHierarchical($poz) ? PredmerPositionKey::sifraKey($poz) : PredmerPositionKey::rbKey($poz))
-                ?? PredmerPositionKey::rbKey($rb);
-            if ($key === null) {
+            $gridValues = is_array($raw['grid_values'] ?? null) ? array_values($raw['grid_values']) : [];
+            $gridHeaders = is_array($raw['grid_headers'] ?? null) ? array_values($raw['grid_headers']) : [];
+            $sheetName = isset($raw['sheet']) ? (string) $raw['sheet'] : '';
+            $rowNo = isset($raw['row_number']) ? (int) $raw['row_number'] : 0;
+            $hasGridText = false;
+            foreach ($gridValues as $gridValue) {
+                if (trim((string) $gridValue) !== '') {
+                    $hasGridText = true;
+                    break;
+                }
+            }
+            if (! $hasGridText && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
                 continue;
             }
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
+            $key = 'xl:'.md5(($sourceFile ?? '').'|'.$sheetName.'|'.$rowNo);
 
             $kolicina = isset($norm['kolicina']) ? (float) $norm['kolicina'] : null;
             $cena = isset($norm['cena']) ? (float) $norm['cena'] : null;
@@ -689,13 +711,23 @@ class OfferComparisonRunner
                 'cena' => $cena,
                 'ukupno' => $ukupno,
                 'isporuka' => $this->positionComparer->pickIsporuka($cells, (string) $opis),
-                'source_sheet' => isset($raw['sheet']) ? (string) $raw['sheet'] : null,
+                'source_sheet' => $sheetName !== '' ? $sheetName : null,
                 'source_file' => $sourceFile !== null && $sourceFile !== '' ? $sourceFile : null,
-                'row_number' => isset($raw['row_number']) ? (int) $raw['row_number'] : null,
+                'row_number' => $rowNo > 0 ? $rowNo : null,
+                'grid_headers' => $gridHeaders,
+                'grid_values' => $gridValues,
+                'grid_cena_index' => isset($raw['grid_cena_index']) ? $raw['grid_cena_index'] : null,
+                'grid_ukupno_index' => isset($raw['grid_ukupno_index']) ? $raw['grid_ukupno_index'] : null,
             ];
         }
 
         usort($out, function ($a, $b) {
+            $ra = (int) ($a['row_number'] ?? 0);
+            $rb = (int) ($b['row_number'] ?? 0);
+            if ($ra !== $rb) {
+                return $ra <=> $rb;
+            }
+
             return PredmerSifra::compare($a['sifra'] ?? $a['redni_broj'], $b['sifra'] ?? $b['redni_broj']);
         });
 
@@ -761,7 +793,7 @@ class OfferComparisonRunner
     }
 
     /**
-     * Kolona jm je text. Skraćuje se samo ako je tekst ekstremno dugačak.
+     * Kolona jm u bazi je varchar(64). Pun tekst ćelije ostaje u gridu sheeta.
      */
     private function fitUnit(?string $jm, ?string &$opis): ?string
     {
@@ -769,18 +801,11 @@ class OfferComparisonRunner
         if ($jm === '') {
             return null;
         }
-        if (mb_strlen($jm) <= 4000) {
+        if (mb_strlen($jm) <= 64) {
             return $jm;
         }
 
-        $note = $jm;
-        if ($opis === null || trim($opis) === '') {
-            $opis = $note;
-        } elseif (! str_contains($opis, $note)) {
-            $opis = rtrim($opis)."\n".$note;
-        }
-
-        return mb_substr($jm, 0, 4000);
+        return mb_substr($jm, 0, 64);
     }
 
     private function clipText(?string $value, int $max): ?string
