@@ -761,7 +761,7 @@ class OfferComparisonRunner
     }
 
     /**
-     * JM kolona je varchar(64). Duži tekst (npr. dimenzije nameštaja) ide u opis.
+     * Kolona jm je text. Skraćuje se samo ako je tekst ekstremno dugačak.
      */
     private function fitUnit(?string $jm, ?string &$opis): ?string
     {
@@ -769,7 +769,7 @@ class OfferComparisonRunner
         if ($jm === '') {
             return null;
         }
-        if (mb_strlen($jm) <= 64) {
+        if (mb_strlen($jm) <= 4000) {
             return $jm;
         }
 
@@ -780,13 +780,7 @@ class OfferComparisonRunner
             $opis = rtrim($opis)."\n".$note;
         }
 
-        if (preg_match('/\b(komad|komada|kom|pcs|pc|ea|each|set)\b/ui', $note.' '.($opis ?? ''), $m)) {
-            $token = mb_strtolower($m[1]);
-
-            return in_array($token, ['komad', 'komada', 'kom'], true) ? 'kom' : mb_substr($m[1], 0, 16);
-        }
-
-        return mb_substr($jm, 0, 64);
+        return mb_substr($jm, 0, 4000);
     }
 
     private function clipText(?string $value, int $max): ?string
