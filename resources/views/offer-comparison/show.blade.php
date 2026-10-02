@@ -362,16 +362,17 @@
                        title="{{ ($izlaznaZipReady ?? false) ? 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
                         Preuzmi izlaznu (ZIP)
                     </a>
-                    <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
+                    <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
-                        <button type="submit" class="btn btn-success">
-                            Sačuvaj draft predmer + predračun
+                        <input type="hidden" name="margin_percent" id="oc-save-margin" value="{{ $comparison->meta['margin_percent'] ?? 0 }}">
+                        <button type="submit" class="btn btn-success" title="Čuva izabrane cene i maržu na ovoj obradi.">
+                            Sačuvaj obradu
                         </button>
                     </form>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <label for="oc-margin-percent" class="small text-muted mb-0">Marža %</label>
                         <input type="number" id="oc-margin-percent" class="form-control form-control-sm" style="width:6.5rem;"
-                               min="0" max="1000" step="0.01" value="0" inputmode="decimal"
+                               min="0" max="1000" step="0.01" value="{{ $comparison->meta['margin_percent'] ?? 0 }}" inputmode="decimal"
                                title="Procenat koji se dodaje na cenu svake vidljive pozicije">
                         <button type="button" class="btn btn-outline-dark" id="oc-download-obrada">
                             Preuzmi dokument obrade
@@ -641,7 +642,7 @@
 
         @if(($izlaznaDrafts ?? collect())->isNotEmpty())
         <div class="card mb-3">
-            <div class="card-header py-2 small fw-semibold">Draft verzije izlazne (predmer + predračun)</div>
+            <div class="card-header py-2 small fw-semibold">Sačuvane verzije obrade</div>
             <div class="card-body py-2">
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
@@ -650,6 +651,7 @@
                                 <th>Verzija</th>
                                 <th>Status</th>
                                 <th>Popunjeno</th>
+                                <th>Marža</th>
                                 <th>Komentar pripreme</th>
                                 <th>Ukupno</th>
                                 <th>Datum</th>
@@ -661,11 +663,13 @@
                                 @php
                                     $snap = is_array($draft->snapshot_json) ? $draft->snapshot_json : [];
                                     $draftPercent = array_key_exists('fill_percent', $snap) ? (int) $snap['fill_percent'] : null;
+                                    $draftMargin = array_key_exists('margin_percent', $snap) ? $snap['margin_percent'] : null;
                                 @endphp
                                 <tr>
                                     <td>v{{ $draft->version_no }}</td>
                                     <td><span class="badge text-bg-secondary">{{ $draft->status }}</span></td>
                                     <td>{{ $draftPercent === null ? '—' : $draftPercent.'%' }}</td>
+                                    <td>{{ $draftMargin === null ? '—' : $draftMargin.'%' }}</td>
                                     <td style="min-width:220px;">
                                         @if(($canEditObrada ?? false) && ! $draft->isPublished())
                                             <form method="POST" action="{{ route('offer-comparison.izlazna-draft.comment', [$comparison, $draft]) }}">
@@ -680,9 +684,13 @@
                                     <td>{{ $fmt($draft->total) }}</td>
                                     <td class="small">{{ optional($draft->created_at)->format('d.m.Y H:i') }}</td>
                                     <td class="text-end">
-                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predmer']) }}">Predmer</a>
-                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predracun']) }}">Predračun</a>
-                                        @if($comparison->tender_id && ! $draft->isPublished())
+                                        @if($draft->predmer_disk_path)
+                                            <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predmer']) }}">Predmer</a>
+                                        @endif
+                                        @if($draft->predracun_disk_path)
+                                            <a class="btn btn-sm btn-outline-secondary" href="{{ route('offer-comparison.izlazna-draft.download', [$comparison, $draft, 'predracun']) }}">Predračun</a>
+                                        @endif
+                                        @if($comparison->tender_id && ! $draft->isPublished() && $draft->predmer_disk_path)
                                             <form method="POST" class="d-inline" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $draft]) }}">
                                                 @csrf
                                                 <button type="submit" class="btn btn-sm btn-primary"
@@ -1680,6 +1688,17 @@
             });
         }
         applySavedViewPrefs();
+
+        const saveObradaForm = document.getElementById('oc-save-obrada-form');
+        if (saveObradaForm) {
+            saveObradaForm.addEventListener('submit', () => {
+                const marginInput = document.getElementById('oc-margin-percent');
+                const marginField = document.getElementById('oc-save-margin');
+                if (!marginInput || !marginField) return;
+                const raw = String(marginInput.value).trim().replace(',', '.');
+                marginField.value = raw === '' ? '0' : raw;
+            });
+        }
 
         const obradaBtn = document.getElementById('oc-download-obrada');
         const obradaForm = document.getElementById('oc-obrada-download-form');

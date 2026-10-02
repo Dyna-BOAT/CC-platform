@@ -1067,18 +1067,28 @@ class OfferComparisonController extends Controller
     }
 
     public function saveIzlaznaDraft(
+        Request $request,
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraftService $drafts
     ) {
         $this->ensureTables();
         $this->ensureDraftTable();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'margin_percent' => 'nullable|numeric|min:0|max:1000',
+        ]);
 
         try {
-            $draft = $drafts->saveDraft($comparison->fresh(['bids.partner', 'lines.values']));
+            $draft = $drafts->saveDraft(
+                $comparison->fresh(['bids.partner', 'lines.values']),
+                (float) ($data['margin_percent'] ?? 0)
+            );
 
-            return back()->with('success', 'Sačuvan draft izlazne v'.$draft->version_no.' (predmer + predračun).');
+            return back()->with('success', 'Obrada je sačuvana, verzija v'.$draft->version_no.'.');
         } catch (\Throwable $e) {
-            return back()->with('error', 'Draft nije sačuvan: '.$e->getMessage());
+            return back()->with('error', 'Obrada nije sačuvana: '.$e->getMessage());
         }
     }
 

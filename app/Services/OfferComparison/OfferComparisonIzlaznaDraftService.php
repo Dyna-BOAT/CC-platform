@@ -16,7 +16,6 @@ class OfferComparisonIzlaznaDraftService
 {
     public function __construct(
         private readonly OfferComparisonComposer $composer,
-        private readonly OfferComparisonExcelWriter $writer,
     ) {}
 
     public function tablesReady(): bool
@@ -24,7 +23,7 @@ class OfferComparisonIzlaznaDraftService
         return Schema::hasTable('offer_comparison_izlazna_drafts');
     }
 
-    public function saveDraft(OfferComparison $comparison): OfferComparisonIzlaznaDraft
+    public function saveDraft(OfferComparison $comparison, float $marginPercent = 0): OfferComparisonIzlaznaDraft
     {
         if (! $this->tablesReady()) {
             throw new \RuntimeException('Tabela draftova nije migrirana.');
@@ -32,58 +31,44 @@ class OfferComparisonIzlaznaDraftService
 
         $comparison->load(['bids.partner:id,naziv', 'lines.values']);
         $composed = $this->composer->compose($comparison);
+        $marginPercent = round($marginPercent, 4);
 
         $nextVersion = (int) ($comparison->izlaznaDrafts()->max('version_no') ?? 0) + 1;
-        $dir = 'offer-comparison-drafts/'.$comparison->id;
-        Storage::disk('local')->makeDirectory($dir);
-
-        $predmerPath = $this->writer->write($comparison, $composed, 'Predmer');
-        $predracunPath = $this->writer->write($comparison, $composed, 'Predracun');
-
-        $predmerName = 'izlazna-v'.$nextVersion.'-predmer.xlsx';
-        $predracunName = 'izlazna-v'.$nextVersion.'-predracun.xlsx';
-        $predmerRel = $dir.'/'.$predmerName;
-        $predracunRel = $dir.'/'.$predracunName;
-
-        Storage::disk('local')->put($predmerRel, file_get_contents($predmerPath));
-        Storage::disk('local')->put($predracunRel, file_get_contents($predracunPath));
-        @unlink($predmerPath);
-        @unlink($predracunPath);
-
         $lineCount = $comparison->lines->count();
-        $filledCount = $comparison->lines->filter(fn ($l) => $l->hasChosenPrice())->count();
+        $filledCount = $comparison->lines->filter(fn ($l) => $l->isFullyCovered($comparison->bids))->count();
 
         $snapshot = [
-            'lines' => collect($composed['lines'])->map(fn ($l) => [
-                'line_id' => $l['line_id'] ?? null,
-                'sifra' => $l['sifra'] ?? null,
-                'opis' => $l['opis'] ?? null,
-                'kolicina' => $l['kolicina'] ?? null,
-                'cena' => $l['cena'] ?? null,
-                'ukupno' => $l['ukupno'] ?? null,
-                'source' => $l['source'] ?? null,
-                'source_bid_id' => $l['source_bid_id'] ?? null,
-                'included' => $l['included'] ?? false,
+            'lines' => $comparison->lines->map(fn ($line) => [
+                'line_id' => (int) $line->id,
+                'match_key' => $line->match_key,
+                'sifra' => $line->sifra,
+                'opis' => $line->opis,
+                'kolicina' => $line->predmer_kolicina,
+                'selected_bid_id' => $line->selected_bid_id ? (int) $line->selected_bid_id : null,
+                'selected_rad_bid_id' => $line->selected_rad_bid_id ? (int) $line->selected_rad_bid_id : null,
+                'selected_materijal_bid_id' => $line->selected_materijal_bid_id ? (int) $line->selected_materijal_bid_id : null,
             ])->values()->all(),
             'selected_count' => $composed['selected_count'] ?? 0,
             'total_lines' => $lineCount,
             'filled_lines' => $filledCount,
             'fill_percent' => $lineCount > 0 ? (int) round(100 * $filledCount / $lineCount) : 0,
+            'margin_percent' => $marginPercent,
             'predmer_sheets' => $comparison->predmerSheets(),
             'bid_sheets' => $comparison->bids->mapWithKeys(
                 fn ($b) => [(string) $b->id => $b->selected_sheets]
             )->all(),
         ];
 
+        $meta = $comparison->meta ?? [];
+        $meta['margin_percent'] = $marginPercent;
+        $meta['obrada_saved_at'] = now()->toIso8601String();
+        $comparison->update(['meta' => $meta]);
+
         return OfferComparisonIzlaznaDraft::create([
             'offer_comparison_id' => $comparison->id,
             'version_no' => $nextVersion,
             'status' => 'draft',
             'snapshot_json' => $snapshot,
-            'predmer_disk_path' => $predmerRel,
-            'predracun_disk_path' => $predracunRel,
-            'predmer_original_name' => $predmerName,
-            'predracun_original_name' => $predracunName,
             'total' => $composed['total'] ?? null,
             'created_by' => Auth::id(),
         ]);
