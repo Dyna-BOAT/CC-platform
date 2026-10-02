@@ -43,6 +43,8 @@ class TenderController extends Controller
         'Izvrsni direktor',
         'Operativni',
         'Rukovodilac službe tehnicke pripreme',
+        'Referent tehnicke pripreme',
+        'Referent tehničke pripreme',
         'Rukovodilac službe nabavke',
         'Rukovodilac projektnog biroa',
         'Rukovodilac sektora projektovanja',

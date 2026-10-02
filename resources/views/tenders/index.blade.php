@@ -135,7 +135,7 @@
                         'admin','superadmin',
                         'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
                         'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
-                        'Referent tehnicke pripreme',
+                        'Referent tehnicke pripreme','Referent tehničke pripreme',
                         'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
                         'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
                         'Koordinator projekta',
@@ -173,7 +173,7 @@
                 'admin','superadmin',
                 'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
                 'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
-                'Referent tehnicke pripreme',
+                'Referent tehnicke pripreme','Referent tehničke pripreme',
                 'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
                 'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
                 'Istraživanje i razvoj'
