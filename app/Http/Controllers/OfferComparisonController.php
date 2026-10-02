@@ -1131,19 +1131,6 @@ class OfferComparisonController extends Controller
         }
     }
 
-    public function rerun(OfferComparison $comparison, OfferComparisonRunner $runner)
-    {
-        $this->ensureTables();
-
-        try {
-            $runner->run($comparison->fresh(['bids']));
-
-            return back()->with('success', 'Poređenje je ponovo izračunato.');
-        } catch (\Throwable $e) {
-            return back()->with('error', 'Greška: '.$e->getMessage());
-        }
-    }
-
     public function selectLine(
         Request $request,
         OfferComparison $comparison,

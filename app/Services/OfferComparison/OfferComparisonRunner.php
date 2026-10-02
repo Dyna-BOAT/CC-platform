@@ -358,10 +358,12 @@ class OfferComparisonRunner
                     }
                 }
 
+                $predmerAliases = $this->predmerKeyAliases($linesByKey);
+
                 foreach ($bids as $bid) {
                     $usedKeys = [];
                     foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys);
+                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys, $predmerAliases);
                         $usedKeys[$key] = true;
 
                         if (! isset($linesByKey[$key])) {
@@ -476,13 +478,14 @@ class OfferComparisonRunner
     }
 
     /**
-     * Upari stavku ponude sa predmerom: prvo po opisu (≥0.78), pa šifra/rb.
+     * Upari stavku ponude sa predmerom: prvo sličan opis (≥90%), pa šifra ili redni broj.
      *
      * @param  array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka?: ?string}  $item
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<string, true>  $usedKeys
+     * @param  array<string, string>  $aliases  šifra/rb/opis → ključ predmer linije
      */
-    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = []): string
+    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = [], array $aliases = []): string
     {
         $bestKey = null;
         $bestScore = 0.0;
@@ -496,7 +499,7 @@ class OfferComparisonRunner
                 $bestKey = $lineKey;
             }
         }
-        if ($bestKey !== null && $bestScore >= TenderDokumentacijaPositionComparer::MATCH_THRESHOLD) {
+        if ($bestKey !== null && $bestScore >= 0.90) {
             return $bestKey;
         }
 
@@ -508,11 +511,21 @@ class OfferComparisonRunner
             PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
                 ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
                 : null,
+            PredmerPositionKey::sifraKey($item['redni_broj'] ?? null),
             PredmerPositionKey::rbKey($item['sifra'] ?? null),
         ], fn ($k) => is_string($k) && $k !== '');
         foreach ($candidates as $candidate) {
-            if (isset($linesByKey[$candidate]) && ! isset($usedKeys[$candidate])) {
-                return $candidate;
+            $primary = null;
+            if (isset($linesByKey[$candidate]) && $linesByKey[$candidate]->in_predmer && ! isset($usedKeys[$candidate])) {
+                $primary = $candidate;
+            } elseif (isset($aliases[$candidate])) {
+                $mapped = $aliases[$candidate];
+                if (isset($linesByKey[$mapped]) && ! isset($usedKeys[$mapped])) {
+                    $primary = $mapped;
+                }
+            }
+            if ($primary !== null) {
+                return $primary;
             }
         }
 
@@ -522,6 +535,40 @@ class OfferComparisonRunner
         }
 
         return $key;
+    }
+
+    /**
+     * Predmer linija je sačuvana pod ključem opisa. Šifra i redni broj moraju da vode na istu liniju.
+     *
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     * @return array<string, string>
+     */
+    private function predmerKeyAliases(array $linesByKey): array
+    {
+        $aliases = [];
+        foreach ($linesByKey as $lineKey => $line) {
+            if (! $line->in_predmer) {
+                continue;
+            }
+            $keys = array_filter([
+                PredmerPositionKey::opisKey($line->opis),
+                PredmerPositionKey::sifraKey($line->sifra),
+                PredmerPositionKey::rbKey($line->redni_broj),
+                PredmerSifra::isHierarchical($line->redni_broj ?? null)
+                    ? PredmerPositionKey::sifraKey($line->redni_broj)
+                    : null,
+                PredmerPositionKey::sifraKey($line->redni_broj),
+                PredmerPositionKey::rbKey($line->sifra),
+            ], fn ($k) => is_string($k) && $k !== '' && $k !== $lineKey);
+
+            foreach ($keys as $alias) {
+                if (! isset($aliases[$alias]) && ! isset($linesByKey[$alias])) {
+                    $aliases[$alias] = (string) $lineKey;
+                }
+            }
+        }
+
+        return $aliases;
     }
 
     /**

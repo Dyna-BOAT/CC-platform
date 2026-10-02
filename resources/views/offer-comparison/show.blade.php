@@ -209,13 +209,6 @@
             @if($comparison->tender_id)
                 <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Saglasnosti na ponude</a>
             @endif
-            <form method="POST" action="{{ route('offer-comparison.rerun', $comparison) }}">
-                @csrf
-                <button type="submit" class="btn btn-outline-primary btn-sm"
-                        onclick="return confirm('Ponovo izračunati poređenje (isti fajlovi sa Drive)? Izbor cena se resetuje.');">
-                    Ponovo izračunaj
-                </button>
-            </form>
         </div>
     </div>
 
