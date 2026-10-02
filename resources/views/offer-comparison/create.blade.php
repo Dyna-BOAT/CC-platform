@@ -47,7 +47,28 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer investitora (Excel/PDF) @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
+                <h6 class="fw-semibold">Predmer investitora @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
+                @if($tender ?? null)
+                    @if($tenderPredmerError)
+                        <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
+                    @elseif(($tenderPredmerFiles ?? []) === [])
+                        <div class="alert alert-warning py-2 small mb-0">
+                            U tenderskoj dokumentaciji nema Excel predmera. Dodaj predmer u folder tendera, pa ponovo otvori analizu.
+                        </div>
+                    @else
+                        <ul class="small mb-2">
+                            @foreach($tenderPredmerFiles as $doc)
+                                <li>
+                                    <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <div class="small text-muted">
+                            Predmer se uzima iz tenderske dokumentacije ovog tendera
+                            ({{ count($tenderPredmerFiles) }} Excel fajl(ova), pozicije se spajaju).
+                        </div>
+                    @endif
+                @else
                 <div class="row g-2 mb-2">
                     <div class="col-md-7">
                         <label class="form-label small">Drive link ili file ID</label>
@@ -62,16 +83,10 @@
                     </div>
                 </div>
                 <div class="small text-muted">
-                    @if($tender ?? null)
-                        <strong class="text-dark">Obavezan</strong> — upload ili Drive link predmera od investitora.
-                        Možeš odabrati <strong>više Excel/PDF fajlova</strong> (pozicije se spajaju).
-                        Količine ostaju iz predmera, cene biraš na rezultatu. Bez predmera analiza nije moguća.
-                        Fajlovi se čuvaju u <code>Tenderi/…/Analiza ponuda/Predmer investitora</code>.
-                    @else
-                        Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
-                        Možeš uploadovati više fajlova — pozicije se spajaju.
-                    @endif
+                    Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
+                    Možeš uploadovati više fajlova — pozicije se spajaju.
                 </div>
+                @endif
             </div>
         </div>
 
@@ -173,7 +188,7 @@
             </div>
             <div class="modal-body">
                 @if($tender ?? null)
-                    <p class="mb-0">Za tender moraš dodati <strong>predmer investitora</strong> (Drive link ili Excel upload). Bez predmera nije moguće uporediti pristigle ponude.</p>
+                    <p class="mb-0">U tenderskoj dokumentaciji nema Excel predmera. Dodaj predmer u folder tendera, pa ponovo otvori analizu.</p>
                 @else
                     <p class="mb-2">Nisi dodao/la predmer (Drive link ili Excel upload).</p>
                     <p class="mb-0 text-muted small">
@@ -247,6 +262,7 @@
 (function () {
     const hasContext = @json((bool) ($hasContext ?? false));
     const hasTender = @json((bool) ($tender ?? null));
+    const tenderPredmerCount = @json(count($tenderPredmerFiles ?? []));
     const allDocs = @json(($listaDocs ?? collect())->values());
     const preselectedIds = @json(array_map('strval', $preselectedDokumentIds ?? []));
     const $kat = $('#oc-kategorija');
@@ -356,6 +372,9 @@
     let predmerModal = null;
 
     function hasPredmer() {
+        if (hasTender) {
+            return tenderPredmerCount > 0;
+        }
         const url = (predmerUrl && predmerUrl.value || '').trim();
         const hasFile = predmerFile && predmerFile.files && predmerFile.files.length > 0;
         return url !== '' || hasFile;
@@ -397,6 +416,10 @@
                 return;
             }
             e.preventDefault();
+            if (hasTender) {
+                alert('U tenderskoj dokumentaciji nema Excel predmera. Dodaj predmer u folder tendera, pa ponovo otvori analizu.');
+                return;
+            }
             if (continueInput) continueInput.value = '0';
             predmerModal.show();
         });

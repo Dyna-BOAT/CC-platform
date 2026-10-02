@@ -132,6 +132,20 @@ class OfferComparisonController extends Controller
             ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
             ->values();
 
+        $tenderPredmerFiles = [];
+        $tenderPredmerError = null;
+        if ($tender) {
+            try {
+                $tenderPredmerFiles = $this->predmerFilesFromTenderDokumentacija($tender);
+            } catch (\Throwable $e) {
+                $tenderPredmerError = 'Tenderska dokumentacija trenutno nije dostupna.';
+                \Log::warning('Predmer iz tenderske dokumentacije nije učitan', [
+                    'tender_id' => $tender->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $fromOld = old('selected_dokument_ids');
         if (is_array($fromOld)) {
             $preselectedDokumentIds = array_values(array_unique(array_map('intval', $fromOld)));
@@ -156,7 +170,9 @@ class OfferComparisonController extends Controller
             'grupaId',
             'listaDocs',
             'hasContext',
-            'preselectedDokumentIds'
+            'preselectedDokumentIds',
+            'tenderPredmerFiles',
+            'tenderPredmerError'
         ));
     }
 
@@ -235,6 +251,8 @@ class OfferComparisonController extends Controller
         $predmerNameFromOffer = null;
         $predmerUrlFromOffer = null;
         $baselineBidLocalIndex = null;
+        $fromTenderDocs = false;
+        $tenderPredmerDocs = [];
 
         $bidRows = [];
         $seenFids = [];
@@ -341,11 +359,22 @@ class OfferComparisonController extends Controller
 
         if (! $predmerFileId && ! $hasPredmerUpload) {
             if ($hasTender) {
-                return back()->withInput()->with(
-                    'error',
-                    'Za tender je obavezan predmer investitora (upload ili Drive link). Poređenje bez predmera nije dozvoljeno.'
-                );
-            }
+                $tenderForPredmer = Tender::find($data['tender_id']);
+                $tenderPredmerDocs = $tenderForPredmer
+                    ? $this->predmerFilesFromTenderDokumentacija($tenderForPredmer)
+                    : [];
+                if ($tenderPredmerDocs === []) {
+                    return back()->withInput()->with(
+                        'error',
+                        'U tenderskoj dokumentaciji nema Excel predmera za ovaj tender.'
+                    );
+                }
+                $fromTenderDocs = true;
+                $predmerFileId = $tenderPredmerDocs[0]['file_id'];
+                $predmerUrlFromOffer = $tenderPredmerDocs[0]['url'];
+                $predmerNameFromOffer = $tenderPredmerDocs[0]['name']
+                    .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
+            } else {
 
             if (! $continueWithoutPredmer) {
                 return back()->withInput()->with('error', 'Dodaj predmer ili potvrdi nastavak sa priloženim ponudama.');
@@ -366,6 +395,7 @@ class OfferComparisonController extends Controller
             } else {
                 return back()->withInput()->with('error', 'Prva izabrana ponuda nema fajl koji može biti osnovni predmer.');
             }
+            }
         }
 
         $tenderId = $data['tender_id'] ?? null;
@@ -385,6 +415,15 @@ class OfferComparisonController extends Controller
         $predmerDriveDocs = [];
         $predmerUrl = $data['predmer_drive_url'] ?? $predmerUrlFromOffer;
         $predmerName = $predmerNameFromOffer;
+        if ($fromTenderDocs) {
+            $predmerDriveDocs = $tenderPredmerDocs;
+            $predmerExtraFileIds = array_values(array_filter(array_map(
+                static fn (array $doc) => (string) ($doc['file_id'] ?? ''),
+                array_slice($tenderPredmerDocs, 1)
+            )));
+            $predmerName = $predmerNameFromOffer;
+            $predmerUrl = $predmerUrlFromOffer;
+        }
         if ($hasPredmerUpload) {
             $predmerName = $predmerUploads[0]->getClientOriginalName()
                 .(count($predmerUploads) > 1 ? ' (+'.(count($predmerUploads) - 1).')' : '');
@@ -452,7 +491,9 @@ class OfferComparisonController extends Controller
                 'predmer_drive_docs' => $predmerDriveDocs !== [] ? $predmerDriveDocs : null,
                 'predmer_file_names' => $hasPredmerUpload
                     ? array_values(array_map(static fn ($u) => $u->getClientOriginalName(), $predmerUploads))
-                    : null,
+                    : ($fromTenderDocs
+                        ? array_values(array_map(static fn (array $doc) => (string) $doc['name'], $tenderPredmerDocs))
+                        : null),
                 'predmer_upload_count' => $hasPredmerUpload ? count($predmerUploads) : null,
             ]),
         ]);
@@ -1655,6 +1696,100 @@ class OfferComparisonController extends Controller
     private function looksLikePdf(string $filename): bool
     {
         return strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    /**
+     * Excel predmer iz tenderske dokumentacije tendera (bez izlaznih ponuda, ulaznih ponuda i analize).
+     *
+     * @return list<array{file_id: string, name: string, path: string, url: string}>
+     */
+    private function predmerFilesFromTenderDokumentacija(Tender $tender): array
+    {
+        $storage = new TenderStorage;
+        $files = [];
+        $this->walkTenderPredmerFiles(
+            $storage,
+            'Tenderi/'.$tender->name,
+            [
+                'tenderske ponude',
+                'tenderskeponude',
+                'zapisnicisastanaka',
+                'analiza ponuda',
+                'ulazne ponude',
+            ],
+            $files
+        );
+        usort($files, static fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+
+        return array_slice($files, 0, 20);
+    }
+
+    /**
+     * @param  list<string>  $excludeDirs
+     * @param  list<array{file_id: string, name: string, path: string, url: string}>  $files
+     */
+    private function walkTenderPredmerFiles(TenderStorage $storage, string $folder, array $excludeDirs, array &$files): void
+    {
+        if (count($files) >= 20) {
+            return;
+        }
+
+        try {
+            $items = $storage->listContentsReliable($folder, false);
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            if (! is_object($item) || ! method_exists($item, 'type') || ! method_exists($item, 'path')) {
+                continue;
+            }
+            if ($item->type() === 'dir') {
+                $dirName = mb_strtolower(basename((string) $item->path()));
+                if (in_array($dirName, $excludeDirs, true)) {
+                    continue;
+                }
+                $this->walkTenderPredmerFiles($storage, (string) $item->path(), $excludeDirs, $files);
+                continue;
+            }
+            if ($item->type() !== 'file') {
+                continue;
+            }
+
+            $path = (string) $item->path();
+            $name = basename($path);
+            if ($name === '' || str_starts_with($name, '~$') || ! $this->looksLikeExcel($name)) {
+                continue;
+            }
+            $fileId = $this->driveItemFileId($item);
+            if ($fileId === null) {
+                continue;
+            }
+            $files[] = [
+                'file_id' => $fileId,
+                'name' => $name,
+                'path' => $path,
+                'url' => 'https://drive.google.com/file/d/'.$fileId.'/view',
+            ];
+            if (count($files) >= 20) {
+                return;
+            }
+        }
+    }
+
+    private function driveItemFileId(object $item): ?string
+    {
+        if ($item instanceof \App\Support\DriveListItem && is_string($item->id) && $item->id !== '') {
+            return $item->id;
+        }
+        if (method_exists($item, 'extraMetadata')) {
+            $id = $item->extraMetadata()['id'] ?? null;
+            if (is_string($id) && $id !== '') {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**
