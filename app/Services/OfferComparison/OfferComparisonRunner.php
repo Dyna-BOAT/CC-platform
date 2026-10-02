@@ -610,6 +610,7 @@ class OfferComparisonRunner
                 'isporuka' => $this->positionComparer->pickIsporuka($cells, (string) $opis),
                 'source_sheet' => isset($raw['sheet']) ? (string) $raw['sheet'] : null,
                 'source_file' => $sourceFile !== null && $sourceFile !== '' ? $sourceFile : null,
+                'row_number' => isset($raw['row_number']) ? (int) $raw['row_number'] : null,
             ];
         }
 
@@ -746,6 +747,65 @@ class OfferComparisonRunner
         }
 
         return $out;
+    }
+
+    /**
+     * Originalni Excel predmera investitora, sa istim nazivima fajlova kao pri ubacivanju.
+     *
+     * @return list<array{label: string, path: string, name: string}>
+     */
+    public function downloadPredmerFiles(OfferComparison $comparison): array
+    {
+        $project = $this->resolveProject($comparison);
+        if (! $comparison->predmer_drive_file_id) {
+            throw new \RuntimeException('Nedostaje predmer investitora na Drive-u.');
+        }
+
+        $dl = $this->downloadOfferFile($project, $comparison->predmer_drive_file_id);
+        $predmerDocs = is_array($comparison->meta['predmer_drive_docs'] ?? null)
+            ? array_values($comparison->meta['predmer_drive_docs'])
+            : [];
+        $predmerFileNames = is_array($comparison->meta['predmer_file_names'] ?? null)
+            ? array_values(array_map('strval', $comparison->meta['predmer_file_names']))
+            : [];
+        $file1Label = (string) ($predmerDocs[0]['name'] ?? $predmerFileNames[0] ?? $comparison->predmer_name ?? $dl['name']);
+        if ($predmerFileNames === [] && $predmerDocs === [] && is_string($comparison->predmer_name)) {
+            $file1Label = preg_replace('/\s*\(\+\d+\)\s*$/', '', $comparison->predmer_name) ?: $file1Label;
+        }
+
+        $files = [[
+            'label' => $file1Label,
+            'path' => $dl['path'],
+            'name' => (string) ($dl['name'] ?: $file1Label),
+        ]];
+
+        $extraIds = $comparison->meta['predmer_extra_file_ids'] ?? [];
+        if (! is_array($extraIds)) {
+            return $files;
+        }
+
+        $ei = 0;
+        foreach ($extraIds as $extraId) {
+            $fid = trim((string) $extraId);
+            if ($fid === '') {
+                continue;
+            }
+            $extra = $this->downloadOfferFile($project, $fid);
+            $fileIndex = $ei + 2;
+            $label = (string) (
+                $predmerDocs[$ei + 1]['name']
+                ?? $predmerFileNames[$ei + 1]
+                ?? ($extra['name'] ?? ('Fajl '.$fileIndex))
+            );
+            $files[] = [
+                'label' => $label,
+                'path' => $extra['path'],
+                'name' => (string) ($extra['name'] ?: $label),
+            ];
+            $ei++;
+        }
+
+        return $files;
     }
 
     public function downloadOfferFilePublic(?Project $project, string $fileId): array

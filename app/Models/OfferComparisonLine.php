@@ -92,6 +92,20 @@ class OfferComparisonLine extends Model
         ];
     }
 
+    /**
+     * Pozicija je popunjena kada je izabrana ponuda za rad i za materijal,
+     * ili jedna ponuda koja pokriva rad i materijal.
+     *
+     * @param  Collection<int, OfferComparisonBid>  $bids
+     */
+    public function isFullyCovered(Collection $bids): bool
+    {
+        $coverage = $this->priceCoverage($bids);
+
+        return $coverage['combined'] !== null
+            || ($coverage['rad'] !== null && $coverage['materijal'] !== null);
+    }
+
     public function values(): HasMany
     {
         return $this->hasMany(OfferComparisonLineValue::class, 'offer_comparison_line_id');

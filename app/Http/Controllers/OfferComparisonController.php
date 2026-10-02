@@ -23,6 +23,7 @@ use App\Models\TenderPonuda;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
+use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
@@ -574,6 +575,8 @@ class OfferComparisonController extends Controller
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
         $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
+        $izlaznaZipReady = $comparison->lines->isNotEmpty()
+            && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -593,7 +596,8 @@ class OfferComparisonController extends Controller
             'bidTeamComments',
             'selectedValue',
             'sheetWorkerLabels',
-            'viewPrefs'
+            'viewPrefs',
+            'izlaznaZipReady'
         ));
     }
 
@@ -1207,6 +1211,8 @@ class OfferComparisonController extends Controller
             'composed' => $composedLine,
             'selected_total' => $selectedNow['total'],
             'selected_by_file' => $selectedNow['by_file'],
+            'izlazna_zip_ready' => $comparison->lines->isNotEmpty()
+                && $comparison->lines->every(fn ($l) => $l->isFullyCovered($comparison->bids)),
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $composed['selected_count'],
@@ -1215,6 +1221,24 @@ class OfferComparisonController extends Controller
                 'missing_materijal_count' => $missingMaterijalCount,
             ],
         ]);
+    }
+
+    public function downloadStyledIzlazna(
+        OfferComparison $comparison,
+        OfferComparisonStyledIzlaznaExporter $exporter
+    ) {
+        $this->ensureTables();
+
+        try {
+            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']));
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-ponuda'))
+            ?: 'izlazna-ponuda.zip';
+
+        return response()->download($path, $name)->deleteFileAfterSend(true);
     }
 
     public function formIzlazna(

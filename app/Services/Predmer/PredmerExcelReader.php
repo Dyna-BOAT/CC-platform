@@ -46,6 +46,38 @@ class PredmerExcelReader
     }
 
     /**
+     * Kolone jedinične cene i ukupno, po sheetu, kako su prepoznate pri čitanju predmera.
+     *
+     * @return array<string, array{cena: ?int, ukupno: ?int}>
+     */
+    public function priceColumnsBySheet(string $path): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if (in_array($ext, ['csv', 'pdf'], true)) {
+            return [];
+        }
+
+        $ss = IOFactory::load($path);
+        $out = [];
+        foreach ($ss->getAllSheets() as $sheet) {
+            $rows = $sheet->toArray(null, true, true, false);
+            $hi = $this->headerIndex($rows);
+            if ($hi === null) {
+                continue;
+            }
+            $map = $this->buildColumnMap($rows[$hi] ?? []);
+            $out[$sheet->getTitle()] = [
+                'cena' => $map['cena'] ?? null,
+                'ukupno' => $map['ukupno'] ?? null,
+            ];
+        }
+        $ss->disconnectWorksheets();
+        unset($ss);
+
+        return $out;
+    }
+
+    /**
      * @return list<string>
      */
     public function listSheetNames(string $path): array

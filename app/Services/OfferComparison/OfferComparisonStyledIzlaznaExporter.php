@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services\OfferComparison;
+
+use App\Models\OfferComparison;
+use App\Models\OfferComparisonLine;
+use App\Services\Predmer\PredmerExcelReader;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use ZipArchive;
+
+/**
+ * Izlazna ponuda kao ZIP originalnih Excel fajlova predmera investitora.
+ * Sheetovi i stil ostaju, a u kolone cene upisuju se izabrane jedinične cene i ukupno.
+ */
+class OfferComparisonStyledIzlaznaExporter
+{
+    public function __construct(
+        private readonly OfferComparisonRunner $runner,
+        private readonly OfferComparisonComposer $composer,
+        private readonly PredmerExcelReader $reader,
+    ) {}
+
+    public function isReady(OfferComparison $comparison): bool
+    {
+        $comparison->loadMissing(['lines', 'bids']);
+        if ($comparison->lines->isEmpty()) {
+            return false;
+        }
+
+        return $comparison->lines->every(
+            fn (OfferComparisonLine $line) => $line->isFullyCovered($comparison->bids)
+        );
+    }
+
+    public function buildZip(OfferComparison $comparison): string
+    {
+        if (! class_exists(ZipArchive::class)) {
+            throw new \RuntimeException('PHP nema ZipArchive, ZIP izlazne ponude nije moguć.');
+        }
+        if (! $this->isReady($comparison)) {
+            throw new \RuntimeException('Izlazna ponuda se preuzima kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
+        }
+
+        $sources = $this->runner->downloadPredmerFiles($comparison);
+        $temps = array_map(fn (array $file) => $file['path'], $sources);
+
+        try {
+            $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+            $composed = $this->composer->compose($comparison);
+            $priceByLine = [];
+            foreach ($composed['lines'] ?? [] as $row) {
+                $priceByLine[(int) ($row['line_id'] ?? 0)] = $row;
+            }
+            $linesByKey = [];
+            foreach ($comparison->lines as $line) {
+                $linesByKey[(string) $line->match_key] = $line;
+            }
+
+            $zipPath = sys_get_temp_dir().'/izlazna_'.uniqid('', true).'.zip';
+            $zip = new ZipArchive;
+            if ($zip->open($zipPath, ZipArchive::CREATE) !== true) {
+                throw new \RuntimeException('ZIP izlazne ponude nije otvoren.');
+            }
+
+            $usedNames = [];
+            $writtenFiles = 0;
+            foreach ($sources as $source) {
+                $ext = strtolower(pathinfo($source['path'], PATHINFO_EXTENSION) ?: '');
+                if (! in_array($ext, ['xlsx', 'xls', 'xlsm'], true)) {
+                    continue;
+                }
+
+                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine);
+                $entry = $this->uniqueZipName((string) ($source['name'] ?: $source['label']), $usedNames);
+                $zip->addFile($filled, $entry);
+                $temps[] = $filled;
+                $writtenFiles++;
+            }
+
+            $zip->close();
+
+            if ($writtenFiles === 0) {
+                @unlink($zipPath);
+                throw new \RuntimeException('Predmer investitora nema Excel fajl čiji stil može da se preuzme.');
+            }
+
+            return $zipPath;
+        } finally {
+            foreach ($temps as $path) {
+                if (is_string($path) && is_file($path) && ! str_ends_with($path, '.zip')) {
+                    @unlink($path);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     * @param  array<int, array<string, mixed>>  $priceByLine
+     */
+    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine): string
+    {
+        $columns = $this->reader->priceColumnsBySheet($path);
+        $items = $this->runner->parseOfferItems($path, null, $fileLabel);
+        $spreadsheet = IOFactory::load($path);
+
+        foreach ($items as $item) {
+            $line = $linesByKey[(string) ($item['match_key'] ?? '')] ?? null;
+            $rowNumber = (int) ($item['row_number'] ?? 0);
+            $sheetName = trim((string) ($item['source_sheet'] ?? ''));
+            if (! $line || $rowNumber < 1 || $sheetName === '') {
+                continue;
+            }
+            $lineFile = trim((string) ($line->source_file ?? ''));
+            if ($lineFile !== '' && $lineFile !== $fileLabel) {
+                continue;
+            }
+            $lineSheet = trim((string) ($line->source_sheet ?? ''));
+            if ($lineSheet !== '' && $lineSheet !== $sheetName) {
+                continue;
+            }
+
+            $sheet = $spreadsheet->getSheetByName($sheetName);
+            $map = $columns[$sheetName] ?? null;
+            $price = $priceByLine[(int) $line->id] ?? null;
+            if (! $sheet || ! is_array($map) || ! is_array($price)) {
+                continue;
+            }
+
+            $this->writePrice($sheet, $map['cena'] ?? null, $rowNumber, $price['cena'] ?? null);
+            $this->writeTotal($sheet, $map['ukupno'] ?? null, $rowNumber, $price['ukupno'] ?? null);
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'xlsx');
+        $out = sys_get_temp_dir().'/izlazna_xlsx_'.uniqid('', true).'.'.$ext;
+        $writerType = match ($ext) {
+            'xls' => 'Xls',
+            'xlsm' => 'Xlsx',
+            default => 'Xlsx',
+        };
+        IOFactory::createWriter($spreadsheet, $writerType)->save($out);
+        $spreadsheet->disconnectWorksheets();
+
+        return $out;
+    }
+
+    private function writePrice(Worksheet $sheet, ?int $column, int $row, mixed $value): void
+    {
+        if ($column === null || $value === null || $value === '') {
+            return;
+        }
+        $cell = $sheet->getCell([$column + 1, $row]);
+        $cell->setValue((float) $value);
+    }
+
+    private function writeTotal(Worksheet $sheet, ?int $column, int $row, mixed $value): void
+    {
+        if ($column === null || $value === null || $value === '') {
+            return;
+        }
+        $cell = $sheet->getCell([$column + 1, $row]);
+        if ($this->isFormula($cell)) {
+            return;
+        }
+        $cell->setValue((float) $value);
+    }
+
+    private function isFormula(Cell $cell): bool
+    {
+        $raw = $cell->getValue();
+
+        return is_string($raw) && str_starts_with(trim($raw), '=');
+    }
+
+    /**
+     * @param  array<string, true>  $used
+     */
+    private function uniqueZipName(string $name, array &$used): string
+    {
+        $name = trim(str_replace(['\\', '/'], '-', $name));
+        if ($name === '') {
+            $name = 'predmer.xlsx';
+        }
+        if (! preg_match('/\.(xlsx|xls|xlsm)$/i', $name)) {
+            $name .= '.xlsx';
+        }
+        $candidate = $name;
+        $i = 2;
+        while (isset($used[$candidate])) {
+            $candidate = preg_replace('/(\.[^.]+)$/', '-'.$i.'$1', $name) ?: ($name.'-'.$i);
+            $i++;
+        }
+        $used[$candidate] = true;
+
+        return $candidate;
+    }
+}

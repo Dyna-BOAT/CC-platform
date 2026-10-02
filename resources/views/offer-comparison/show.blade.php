@@ -355,6 +355,13 @@
                     <a href="#oc-manual-line-row" class="btn btn-outline-secondary" id="oc-focus-manual-line">
                         + Ručna pozicija (novi red)
                     </a>
+                    <a id="oc-izlazna-zip" class="btn btn-success {{ ($izlaznaZipReady ?? false) ? '' : 'disabled' }}"
+                       data-href="{{ route('offer-comparison.izlazna-zip', $comparison) }}"
+                       @if($izlaznaZipReady ?? false) href="{{ route('offer-comparison.izlazna-zip', $comparison) }}" @endif
+                       aria-disabled="{{ ($izlaznaZipReady ?? false) ? 'false' : 'true' }}"
+                       title="{{ ($izlaznaZipReady ?? false) ? 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
+                        Preuzmi izlaznu (ZIP)
+                    </a>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}">
                         @csrf
                         <button type="submit" class="btn btn-success">
@@ -1854,6 +1861,19 @@
                                 || key === ('|' + raw));
                             el.hidden = !hit;
                         });
+                    }
+                    const zipBtn = document.getElementById('oc-izlazna-zip');
+                    if (zipBtn && data.izlazna_zip_ready !== undefined) {
+                        const zipReady = !!data.izlazna_zip_ready;
+                        zipBtn.classList.toggle('disabled', !zipReady);
+                        zipBtn.setAttribute('aria-disabled', zipReady ? 'false' : 'true');
+                        if (zipReady) {
+                            zipBtn.setAttribute('href', zipBtn.getAttribute('data-href') || '#');
+                            zipBtn.setAttribute('title', 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.');
+                        } else {
+                            zipBtn.removeAttribute('href');
+                            zipBtn.setAttribute('title', 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
+                        }
                     }
                     if (data.selected_total !== undefined) {
                         const sumEl = document.getElementById('oc-tender-docs-sum');
