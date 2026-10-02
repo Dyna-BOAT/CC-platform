@@ -161,17 +161,18 @@
             </div>
             <div class="card-body" id="oc-bids"></div>
             <div class="card-footer small text-muted">
-                Obavezno bar jedan dokument: Excel/PDF upload ili Google Drive link
-                @if($hasContext ?? false)
-                    (ili izbor sa liste gore).
+                @if($tender ?? null)
+                    Ponude nisu obavezne. Predmer investitora se otvara u gridu i pre pristiglih ponuda.
+                @elseif($hasContext ?? false)
+                    Bar jedan dokument: izbor sa liste, Excel upload ili Google Drive link.
                 @else
-                    .
+                    Obavezno bar jedan dokument: Excel upload ili Google Drive link.
                 @endif
             </div>
         </div>
 
         <div class="d-flex gap-2 justify-content-end">
-            <button type="submit" class="btn btn-primary" id="oc-submit-btn">Uporedi sada</button>
+            <button type="submit" class="btn btn-primary" id="oc-submit-btn">{{ (($tender ?? null) && count($preselectedDokumentIds ?? []) === 0) ? 'Otvori predmer' : 'Uporedi sada' }}</button>
         </div>
     </form>
 </div>
@@ -354,8 +355,7 @@
         btn.addEventListener('click', function () {
             addBidRow();
         });
-        // Bez konteksta: odmah jedna prazna stavka za ručni unos
-        if (!hasContext || !allDocs.length) {
+        if (!hasContext) {
             addBidRow('Ponuda A');
             addBidRow('Ponuda B');
         }
@@ -405,7 +405,7 @@
                 allowSubmit = false;
                 return;
             }
-            if (!hasAnyOffers()) {
+            if (!hasAnyOffers() && !(hasTender && tenderPredmerCount > 0)) {
                 e.preventDefault();
                 alert('Dodaj bar jedan dokument ponude (upload ili Drive link)' + (hasContext ? ', ili izaberi sa liste.' : '.'));
                 const bidsCard = wrap && wrap.closest('.card');

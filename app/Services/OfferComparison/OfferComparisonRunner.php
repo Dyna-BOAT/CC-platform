@@ -165,9 +165,6 @@ class OfferComparisonRunner
             }
 
             $bids = $comparison->bids()->orderBy('sort_order')->orderBy('id')->get();
-            if ($bids->isEmpty()) {
-                throw new \RuntimeException('Dodaj bar jednu ponudu.');
-            }
 
             $bidItems = [];
             $bidAvailableSheets = [];

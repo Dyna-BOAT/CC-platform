@@ -337,7 +337,7 @@ class OfferComparisonController extends Controller
             ];
         }
 
-        if ($bidRows === []) {
+        if ($bidRows === [] && empty($data['tender_id'])) {
             return back()->withInput()->with(
                 'error',
                 ($skippedPdf ?? 0) > 0
@@ -556,7 +556,9 @@ class OfferComparisonController extends Controller
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
-                ->with('success', 'Poređenje je spremno.');
+                ->with('success', $bidRows === []
+                    ? 'Predmer investitora je otvoren u gridu.'
+                    : 'Poređenje je spremno.');
         } catch (\Throwable $e) {
             $this->cleanupLocalPaths($localPaths);
             $comparison->update([
