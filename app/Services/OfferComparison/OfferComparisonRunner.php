@@ -265,23 +265,13 @@ class OfferComparisonRunner
                     }
                 }
                 try {
-                    $confirmedPdf = ($bid->meta ?? [])['pdf_boq'] ?? null;
                     $isPdfFile = str_ends_with(strtolower((string) ($bid->file_name ?? $path)), '.pdf')
                         || strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '') === 'pdf';
 
-                    if ($isPdfFile && is_array($confirmedPdf) && ($confirmedPdf['status'] ?? '') === 'confirmed'
-                        && is_array($confirmedPdf['items'] ?? null) && $confirmedPdf['items'] !== []) {
-                        $bidAvailableSheets[(string) $bid->id] = ['PDF'];
-                        $bidSheetsByFile[(string) $bid->id] = [
-                            'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
-                            'sheets' => ['PDF'],
-                        ];
-                        $bidItems[$bid->id] = $this->itemsFromPdfBoq($confirmedPdf['items'], $bid->file_name);
-                    } elseif ($isPdfFile && (! is_array($confirmedPdf) || ($confirmedPdf['status'] ?? '') !== 'confirmed')) {
-                        throw new \RuntimeException(
-                            'PDF ponuda zahteva potvrđenu tabelu pozicija. '
-                            .'Na stranici poređenja klikni „Napravi tabelu pozicija”, pregledaj i potvrdi — ili uploaduj Excel.'
-                        );
+                    if ($isPdfFile) {
+                        $bidItems[$bid->id] = [];
+                        $bidAvailableSheets[(string) $bid->id] = [];
+                        continue;
                     } else {
                         $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
                             ? array_values(array_map('strval', $bid->selected_sheets))

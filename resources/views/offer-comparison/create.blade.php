@@ -114,17 +114,13 @@
                     </select>
                     <div class="form-text" id="oc-ponude-hint">
                         @php
-                            $excelCount = $listaDocs->where('is_excel', true)->count();
                             $allCount = $listaDocs->count();
                             $preCount = count($preselectedDokumentIds ?? []);
                         @endphp
                         @if($allCount === 0)
                             Nema okačenih dokumenata na listi upita — dodaj ponude ručno ispod.
                         @else
-                            Sa liste upita: {{ $allCount }} dokument(a)
-                            @if($excelCount < $allCount)
-                                (Excel: {{ $excelCount }} · PDF i ostalo takođe mogu u poređenje).
-                            @endif
+                            Sa liste upita: {{ $allCount }} dokument(a). PDF ponuda se ne unosi.
                             @if($preCount > 0)
                                 · unapred izabrano {{ $preCount }} (maks. 15).
                             @else
@@ -227,7 +223,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label small">Excel upload</label>
-                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
+                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv">
             </div>
             <div class="col-12">
                 <label class="form-label small">Drive link</label>

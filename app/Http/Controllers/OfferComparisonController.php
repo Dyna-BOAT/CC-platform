@@ -238,6 +238,7 @@ class OfferComparisonController extends Controller
 
         $bidRows = [];
         $seenFids = [];
+        $skippedPdf = 0;
 
         // Izbor iz padajuće liste već okačenih dokumenata
         $selectedDocIds = array_values(array_unique(array_map('intval', $data['selected_dokument_ids'] ?? [])));
@@ -254,6 +255,10 @@ class OfferComparisonController extends Controller
                 ->values();
 
             foreach ($docs as $doc) {
+                if ($this->looksLikePdf((string) ($doc->filename ?: ''))) {
+                    $skippedPdf++;
+                    continue;
+                }
                 $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
                 if ($fid === '' || isset($seenFids[$fid])) {
                     continue;
@@ -284,6 +289,12 @@ class OfferComparisonController extends Controller
             $fid = OfferComparisonRunner::extractDriveFileId($bid['drive_url'] ?? null)
                 ?: (trim((string) ($bid['drive_file_id'] ?? '')) ?: null);
             $hasFile = $request->hasFile("bids.$i.file");
+            $uploadName = $hasFile ? (string) $request->file("bids.$i.file")->getClientOriginalName() : '';
+            $namedFile = $uploadName !== '' ? $uploadName : (string) ($bid['file_name'] ?? '');
+            if ($this->looksLikePdf($namedFile)) {
+                $skippedPdf++;
+                continue;
+            }
             if ((! $fid && ! $hasFile) || ($fid && isset($seenFids[$fid]))) {
                 continue;
             }
@@ -311,7 +322,9 @@ class OfferComparisonController extends Controller
         if ($bidRows === []) {
             return back()->withInput()->with(
                 'error',
-                'Dodaj bar jedan dokument ponude (upload ili Drive link). Tender/projekat nije obavezan.'
+                ($skippedPdf ?? 0) > 0
+                    ? 'PDF ponuda se ne unosi u poređenje. Dodaj Excel.'
+                    : 'Dodaj bar jedan dokument ponude (upload ili Drive link). Tender/projekat nije obavezan.'
             );
         }
 
@@ -687,7 +700,12 @@ class OfferComparisonController extends Controller
 
         $maxOrder = (int) $comparison->bids()->max('sort_order');
         $created = 0;
+        $skippedPdf = 0;
         foreach ($docs as $doc) {
+            if ($this->looksLikePdf((string) ($doc->filename ?: ''))) {
+                $skippedPdf++;
+                continue;
+            }
             $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
             $lista = $doc->ponuda;
             if ($fid === '' || isset($existingFids[$fid])) {
@@ -718,7 +736,9 @@ class OfferComparisonController extends Controller
         }
 
         if ($created === 0) {
-            return back()->with('error', 'Izabrani dokumenti su već u ovoj obradi.');
+            return back()->with('error', $skippedPdf > 0
+                ? 'PDF ponuda se ne unosi u poređenje.'
+                : 'Izabrani dokumenti su već u ovoj obradi.');
         }
 
         try {
@@ -1495,6 +1515,9 @@ class OfferComparisonController extends Controller
                 }
 
                 $filename = (string) ($doc->filename ?: '');
+                if ($this->looksLikePdf($filename)) {
+                    continue;
+                }
                 $isExcel = $this->looksLikeExcel($filename);
                 if ($excelOnly && ! $isExcel) {
                     continue;
