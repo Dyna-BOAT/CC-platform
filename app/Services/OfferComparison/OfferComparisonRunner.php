@@ -726,13 +726,15 @@ class OfferComparisonRunner
      */
     private function lineAttributes(int $comparisonId, array $item, bool $inPredmer, int $sort, string $matchKey): array
     {
+        $opis = isset($item['opis']) ? (string) $item['opis'] : null;
+        $jm = $this->fitUnit(isset($item['jm']) ? (string) $item['jm'] : null, $opis);
         $payload = [
             'offer_comparison_id' => $comparisonId,
-            'match_key' => $matchKey,
-            'sifra' => $item['sifra'] ?? null,
-            'redni_broj' => $item['redni_broj'] ?? null,
-            'opis' => $item['opis'] ?? null,
-            'jm' => $item['jm'] ?? null,
+            'match_key' => $this->clipText($matchKey, 191) ?? $matchKey,
+            'sifra' => $this->clipText(isset($item['sifra']) ? (string) $item['sifra'] : null, 128),
+            'redni_broj' => $this->clipText(isset($item['redni_broj']) ? (string) $item['redni_broj'] : null, 64),
+            'opis' => $opis,
+            'jm' => $jm,
             'predmer_kolicina' => $inPredmer ? ($item['kolicina'] ?? null) : null,
             'predmer_cena' => $inPredmer ? ($item['cena'] ?? null) : null,
             'predmer_ukupno' => $inPredmer ? ($item['ukupno'] ?? null) : null,
@@ -740,16 +742,67 @@ class OfferComparisonRunner
             'sort_order' => $sort,
         ];
         if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
-            $payload['predmer_isporuka'] = $inPredmer ? ($item['isporuka'] ?? null) : null;
+            $payload['predmer_isporuka'] = $inPredmer
+                ? $this->clipText(isset($item['isporuka']) ? (string) $item['isporuka'] : null, 255)
+                : null;
         }
         if (Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
-            $payload['source_sheet'] = $inPredmer ? ($item['source_sheet'] ?? null) : null;
+            $payload['source_sheet'] = $inPredmer
+                ? $this->clipText(isset($item['source_sheet']) ? (string) $item['source_sheet'] : null, 191)
+                : null;
         }
         if (Schema::hasColumn('offer_comparison_lines', 'source_file')) {
-            $payload['source_file'] = $inPredmer ? ($item['source_file'] ?? null) : null;
+            $payload['source_file'] = $inPredmer
+                ? $this->clipText(isset($item['source_file']) ? (string) $item['source_file'] : null, 255)
+                : null;
         }
 
         return $payload;
+    }
+
+    /**
+     * JM kolona je varchar(64). Duži tekst (npr. dimenzije nameštaja) ide u opis.
+     */
+    private function fitUnit(?string $jm, ?string &$opis): ?string
+    {
+        $jm = trim((string) $jm);
+        if ($jm === '') {
+            return null;
+        }
+        if (mb_strlen($jm) <= 64) {
+            return $jm;
+        }
+
+        $note = $jm;
+        if ($opis === null || trim($opis) === '') {
+            $opis = $note;
+        } elseif (! str_contains($opis, $note)) {
+            $opis = rtrim($opis)."\n".$note;
+        }
+
+        if (preg_match('/\b(komad|komada|kom|pcs|pc|ea|each|set)\b/ui', $note.' '.($opis ?? ''), $m)) {
+            $token = mb_strtolower($m[1]);
+
+            return in_array($token, ['komad', 'komada', 'kom'], true) ? 'kom' : mb_substr($m[1], 0, 16);
+        }
+
+        return mb_substr($jm, 0, 64);
+    }
+
+    private function clipText(?string $value, int $max): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        if (mb_strlen($value) <= $max) {
+            return $value;
+        }
+
+        return mb_substr($value, 0, $max);
     }
 
     /**
@@ -766,7 +819,7 @@ class OfferComparisonRunner
             'opis' => $item['opis'] ?? null,
         ];
         if (Schema::hasColumn('offer_comparison_line_values', 'isporuka')) {
-            $payload['isporuka'] = $item['isporuka'] ?? null;
+            $payload['isporuka'] = $this->clipText(isset($item['isporuka']) ? (string) $item['isporuka'] : null, 255);
         }
 
         return $payload;
