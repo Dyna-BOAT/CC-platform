@@ -48,6 +48,7 @@ class OfferComparisonStyledIzlaznaExporter
 
         try {
             $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+            $columnChoices = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
             $composed = $this->composer->compose($comparison);
             $priceByLine = [];
             foreach ($composed['lines'] ?? [] as $row) {
@@ -72,7 +73,7 @@ class OfferComparisonStyledIzlaznaExporter
                     continue;
                 }
 
-                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine);
+                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine, $columnChoices);
                 $entry = $this->uniqueZipName((string) ($source['name'] ?: $source['label']), $usedNames);
                 $zip->addFile($filled, $entry);
                 $temps[] = $filled;
@@ -99,8 +100,9 @@ class OfferComparisonStyledIzlaznaExporter
     /**
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<int, array<string, mixed>>  $priceByLine
+     * @param  array<string, array<string, mixed>>  $columnChoices
      */
-    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine): string
+    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine, array $columnChoices = []): string
     {
         $columns = $this->reader->priceColumnsBySheet($path);
         $items = $this->runner->parseOfferItems($path, null, $fileLabel);
@@ -123,9 +125,19 @@ class OfferComparisonStyledIzlaznaExporter
             }
 
             $sheet = $spreadsheet->getSheetByName($sheetName);
-            $map = $columns[$sheetName] ?? null;
+            $map = $columns[$sheetName] ?? ['cena' => null, 'ukupno' => null];
+            $choiceKey = trim((string) ($line->source_file ?? $fileLabel)).'||'.$sheetName;
+            $choice = $columnChoices[$choiceKey] ?? $columnChoices[$fileLabel.'||'.$sheetName] ?? null;
+            if (is_array($choice)) {
+                if (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
+                    $map['cena'] = (int) $choice['cena'];
+                }
+                if (array_key_exists('ukupno', $choice) && $choice['ukupno'] !== null && $choice['ukupno'] !== '') {
+                    $map['ukupno'] = (int) $choice['ukupno'];
+                }
+            }
             $price = $priceByLine[(int) $line->id] ?? null;
-            if (! $sheet || ! is_array($map) || ! is_array($price)) {
+            if (! $sheet || ! is_array($price)) {
                 continue;
             }
 

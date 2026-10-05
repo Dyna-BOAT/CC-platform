@@ -12,6 +12,12 @@ use Illuminate\Support\Collection;
  */
 class OfferComparisonComposer
 {
+    /** @var array<string, array<string, mixed>> */
+    private array $valueColumns = [];
+
+    /** @var array<string, array<string, mixed>> */
+    private array $gridRows = [];
+
     /**
      * @return array{
      *   lines: list<array<string, mixed>>,
@@ -29,8 +35,10 @@ class OfferComparisonComposer
         $selectedCount = 0;
         $includedCount = 0;
 
+        $this->bindValueColumns($comparison);
+
         foreach ($comparison->lines as $line) {
-            $composed = $this->composeLine($line, $bids);
+            $composed = $this->applyValueColumns($line, $this->composeLine($line, $bids));
             if ($line->hasChosenPrice()) {
                 $selectedCount++;
             }
@@ -149,6 +157,73 @@ class OfferComparisonComposer
             'naknadni_radovi' => $naknadni,
             'oznaka' => $naknadni ? 'Naknadna pozicija' : '',
         ];
+    }
+
+    private function bindValueColumns(OfferComparison $comparison): void
+    {
+        $choices = $comparison->meta['value_columns'] ?? [];
+        $rows = $comparison->meta['excel_grid_rows'] ?? [];
+        $this->valueColumns = is_array($choices) ? $choices : [];
+        $this->gridRows = is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $composed
+     * @return array<string, mixed>
+     */
+    private function applyValueColumns(OfferComparisonLine $line, array $composed): array
+    {
+        $key = trim((string) ($line->source_file ?? '')).'||'.trim((string) ($line->source_sheet ?? ''));
+        $choice = $this->valueColumns[$key] ?? null;
+        if (! is_array($choice) || $choice === []) {
+            return $composed;
+        }
+        $cells = $this->gridRows[(string) $line->match_key]['cells'] ?? null;
+        $cells = is_array($cells) ? array_values($cells) : null;
+        $qty = $this->cellAmount($cells, $choice['kolicina'] ?? null);
+        $sheetCena = $this->cellAmount($cells, $choice['cena'] ?? null);
+        if ($qty !== null) {
+            $composed['kolicina'] = $qty;
+        }
+        if (empty($composed['source_bid_id']) && $sheetCena !== null) {
+            $composed['cena'] = $sheetCena;
+        }
+        $kolicina = $composed['kolicina'] !== null && $composed['kolicina'] !== '' ? (float) $composed['kolicina'] : null;
+        $cena = $composed['cena'] !== null && $composed['cena'] !== '' ? (float) $composed['cena'] : null;
+        if ($kolicina !== null && $cena !== null) {
+            $composed['ukupno'] = round($kolicina * $cena, 4);
+        }
+
+        return $composed;
+    }
+
+    private function cellAmount(?array $cells, mixed $index): ?float
+    {
+        if ($cells === null || $index === null || $index === '' || ! array_key_exists((int) $index, $cells)) {
+            return null;
+        }
+        $raw = $cells[(int) $index];
+        if (is_int($raw) || is_float($raw)) {
+            return (float) $raw;
+        }
+        $s = str_replace([' ', "\xc2\xa0"], '', trim((string) $raw));
+        if ($s === '') {
+            return null;
+        }
+        $comma = strrpos($s, ',');
+        $dot = strrpos($s, '.');
+        if ($comma !== false && $dot !== false) {
+            if ($comma > $dot) {
+                $s = str_replace('.', '', $s);
+                $s = str_replace(',', '.', $s);
+            } else {
+                $s = str_replace(',', '', $s);
+            }
+        } else {
+            $s = str_replace(',', '.', $s);
+        }
+
+        return is_numeric($s) ? (float) $s : null;
     }
 
     private function isMissing(OfferComparisonLineValue $v): bool

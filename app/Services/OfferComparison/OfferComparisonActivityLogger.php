@@ -30,6 +30,7 @@ class OfferComparisonActivityLogger
         'varijanta_kopija' => 'Kopirana varijanta',
         'varijanta_obrisana' => 'Obrisana varijanta',
         'objava' => 'Objavljena izlazna ponuda',
+        'kolone_vrednosti' => 'Kolone za vrednost',
     ];
 
     private static ?bool $ready = null;

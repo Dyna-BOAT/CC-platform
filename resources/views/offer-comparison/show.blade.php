@@ -329,7 +329,39 @@
                         <div id="oc-obrada-line-ids"></div>
                     </form>
                 </div>
-            </div>
+            @if(($valueColumnSheets ?? []) !== [])
+                <form method="POST" action="{{ route('offer-comparison.value-columns', $comparison) }}" class="border-top px-3 pb-3 pt-3">
+                    @csrf
+                    <div class="small fw-semibold mb-2">Kolone predmera za količinu, jediničnu cenu i ukupno. Na njih idu izabrane cene i marža.</div>
+                    <div class="d-flex flex-column gap-2">
+                        @foreach($valueColumnSheets as $sheetIndex => $sheetCols)
+                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                <div class="small text-break fw-semibold" style="min-width:12rem;">
+                                    {{ $sheetCols['file'] !== '' ? $sheetCols['file'].' · ' : '' }}{{ $sheetCols['sheet'] !== '' ? $sheetCols['sheet'] : 'Sheet' }}
+                                </div>
+                                <input type="hidden" name="columns[{{ $sheetIndex }}][key]" value="{{ $sheetCols['key'] }}">
+                                @foreach(['kolicina' => 'Količina', 'cena' => 'Jedinična cena', 'ukupno' => 'Ukupno'] as $field => $fieldLabel)
+                                    <label class="small text-muted mb-0">
+                                        {{ $fieldLabel }}
+                                        <select name="columns[{{ $sheetIndex }}][{{ $field }}]" class="form-select form-select-sm" style="min-width:9rem;"
+                                                @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                            <option value="">—</option>
+                                            @foreach($sheetCols['headers'] as $headerIndex => $headerLabel)
+                                                <option value="{{ $headerIndex }}" @selected((string) ($sheetCols[$field] ?? '') === (string) $headerIndex && ($sheetCols[$field] ?? null) !== null)>
+                                                    {{ trim((string) $headerLabel) !== '' ? $headerLabel : 'Kolona '.($headerIndex + 1) }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
+                    @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                        <button type="submit" class="btn btn-sm btn-outline-dark mt-2">Sačuvaj kolone</button>
+                    @endif
+                </form>
+            @endif
         </div>
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
@@ -976,12 +1008,13 @@
                         $gridKey = trim((string) ($gridRow['source_file'] ?? '')).'||'.trim((string) ($gridRow['source_sheet'] ?? ''));
                         if (! isset($sheetBlocks[$gridKey])) {
                             $gridMeta = $excelGrids[$gridKey] ?? null;
+                            $savedCols = is_array($comparison->meta['value_columns'][$gridKey] ?? null) ? $comparison->meta['value_columns'][$gridKey] : null;
                             $sheetBlocks[$gridKey] = [
                                 'file' => (string) ($gridRow['source_file'] ?? ''),
                                 'sheet' => (string) ($gridRow['source_sheet'] ?? ''),
                                 'headers' => is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [],
-                                'cena_index' => $gridMeta['cena_index'] ?? null,
-                                'ukupno_index' => $gridMeta['ukupno_index'] ?? null,
+                                'cena_index' => is_array($savedCols) && array_key_exists('cena', $savedCols) ? $savedCols['cena'] : ($gridMeta['cena_index'] ?? null),
+                                'ukupno_index' => is_array($savedCols) && array_key_exists('ukupno', $savedCols) ? $savedCols['ukupno'] : ($gridMeta['ukupno_index'] ?? null),
                                 'header_height_px' => $gridMeta['header_height_px'] ?? null,
                                 'rows' => [],
                             ];

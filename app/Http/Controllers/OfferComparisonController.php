@@ -717,6 +717,7 @@ class OfferComparisonController extends Controller
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
+        $valueColumnSheets = $this->valueColumnSheets($comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -746,8 +747,55 @@ class OfferComparisonController extends Controller
             'gridPreview',
             'gridAll',
             'gridPreviewCount',
-            'lineTotal'
+            'lineTotal',
+            'valueColumnSheets'
         ));
+    }
+
+    public function saveValueColumns(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless($this->canEditObrada($comparison) && ! $comparison->izlaznaPublished(), 403);
+
+        $data = $request->validate([
+            'columns' => 'required|array|min:1|max:80',
+            'columns.*.key' => 'required|string|max:500',
+            'columns.*.kolicina' => 'nullable|integer|min:0|max:80',
+            'columns.*.cena' => 'nullable|integer|min:0|max:80',
+            'columns.*.ukupno' => 'nullable|integer|min:0|max:80',
+        ]);
+
+        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $stored = [];
+        $labels = [];
+        foreach ($data['columns'] as $row) {
+            $key = (string) $row['key'];
+            $grid = $grids[$key] ?? null;
+            if (! is_array($grid)) {
+                continue;
+            }
+            $headerCount = count(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+            $pick = [];
+            foreach (['kolicina', 'cena', 'ukupno'] as $field) {
+                $index = $row[$field] ?? null;
+                $index = ($index === null || $index === '') ? null : (int) $index;
+                if ($index !== null && ($headerCount === 0 || $index >= $headerCount)) {
+                    $index = null;
+                }
+                $pick[$field] = $index;
+            }
+            $stored[$key] = $pick;
+            $name = trim((string) ($grid['sheet'] ?? ''));
+            $file = trim((string) ($grid['file'] ?? ''));
+            $labels[] = ($file !== '' ? $file.' · ' : '').($name !== '' ? $name : 'sheet');
+        }
+
+        $meta = $comparison->meta ?? [];
+        $meta['value_columns'] = $stored;
+        $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
+
+        return back()->with('success', 'Sačuvane kolone za količinu, jediničnu cenu i ukupno.');
     }
 
     public function saveViewPrefs(Request $request, OfferComparison $comparison)
@@ -2833,6 +2881,71 @@ class OfferComparisonController extends Controller
         }
 
         return $ordered;
+    }
+
+    /**
+     * @return list<array{key: string, file: string, sheet: string, headers: list<mixed>, kolicina: ?int, cena: ?int, ukupno: ?int}>
+     */
+    private function valueColumnSheets(OfferComparison $comparison): array
+    {
+        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+        $sheets = [];
+        foreach ($grids as $key => $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+            if ($headers === []) {
+                continue;
+            }
+            $choice = is_array($saved[$key] ?? null) ? $saved[$key] : [];
+            $sheets[] = [
+                'key' => (string) $key,
+                'file' => (string) ($grid['file'] ?? ''),
+                'sheet' => (string) ($grid['sheet'] ?? ''),
+                'headers' => $headers,
+                'kolicina' => $this->chosenColumnIndex($choice, 'kolicina', $this->guessHeaderIndex($headers, 'kolicina')),
+                'cena' => $this->chosenColumnIndex($choice, 'cena', isset($grid['cena_index']) ? (int) $grid['cena_index'] : null),
+                'ukupno' => $this->chosenColumnIndex($choice, 'ukupno', isset($grid['ukupno_index']) ? (int) $grid['ukupno_index'] : null),
+            ];
+        }
+
+        return $sheets;
+    }
+
+    /**
+     * @param  array<string, mixed>  $choice
+     */
+    private function chosenColumnIndex(array $choice, string $field, ?int $fallback): ?int
+    {
+        if (array_key_exists($field, $choice)) {
+            return $choice[$field] === null || $choice[$field] === '' ? null : (int) $choice[$field];
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * @param  list<mixed>  $headers
+     */
+    private function guessHeaderIndex(array $headers, string $kind): ?int
+    {
+        foreach ($headers as $index => $label) {
+            $name = mb_strtolower(trim((string) $label));
+            $slug = \Illuminate\Support\Str::slug($name, '_');
+            $match = match ($kind) {
+                'kolicina' => str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($name, 'količ'),
+                'cena' => str_contains($slug, 'cena') || str_contains($slug, 'jc'),
+                'ukupno' => str_contains($name, 'ukupno') || in_array($slug, ['vrednost', 'iznos'], true),
+                default => false,
+            };
+            if ($match) {
+                return (int) $index;
+            }
+        }
+
+        return null;
     }
 
     /**
