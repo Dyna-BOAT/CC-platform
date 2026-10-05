@@ -60,6 +60,7 @@
         white-space: pre-wrap;
         font-size: 0.75rem;
     }
+    .js-oc-grid-image { cursor: zoom-in; display: block; }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.96); }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
@@ -1150,6 +1151,8 @@
                                             <div>
                                                 <img src="{{ route('offer-comparison.grid-image', [$comparison, $gridImage['file']]) }}"
                                                      alt=""
+                                                     class="js-oc-grid-image"
+                                                     title="Klikni za uvećanje"
                                                      style="max-width:100%;height:auto;max-height:{{ max(24, (int) ($gridImage['height'] ?? 24)) }}px;">
                                             </div>
                                         @endforeach
@@ -1521,9 +1524,35 @@
         </form>
     </div>
 </div>
+
+<div class="modal fade" id="ocImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content bg-dark border-0">
+            <div class="modal-header border-0 py-2">
+                <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body pt-0 text-center">
+                <img id="oc-image-modal-img" alt="" style="max-width:100%;max-height:82vh;width:auto;height:auto;">
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
+<script>
+document.addEventListener('click', function (e) {
+    const thumb = e.target.closest('.js-oc-grid-image');
+    if (!thumb) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const modalEl = document.getElementById('ocImageModal');
+    const modalImg = document.getElementById('oc-image-modal-img');
+    if (!modalEl || !modalImg || !window.bootstrap) return;
+    modalImg.src = thumb.currentSrc || thumb.src;
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+});
+</script>
 <script>
 (function () {
     const table = document.getElementById('cmp-table');
@@ -2016,7 +2045,7 @@
                 .finally(() => { saveBtn.disabled = false; });
         });
         gridRoot.addEventListener('click', function (e) {
-            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after')) return;
+            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image')) return;
             const cell = e.target.closest('.js-oc-pick');
             if (!cell || !gridRoot.contains(cell)) return;
             const tr = cell.closest('.js-cmp-row');
