@@ -49,7 +49,7 @@ class OfferComparisonController extends Controller
             ->latest();
 
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
-            $query->with('izlaznaDrafts');
+            $query->with(['izlaznaDrafts' => fn ($q) => $q->forList()]);
             $query->withCount([
                 'izlaznaDrafts as open_izlazna_drafts_count' => fn ($q) => $q->where('status', '!=', 'published'),
                 'izlaznaDrafts as published_izlazna_drafts_count' => fn ($q) => $q->where('status', 'published'),
@@ -643,7 +643,6 @@ class OfferComparisonController extends Controller
             'bids.listaPonuda.grupaRadova:id,sifra,naziv',
             'bids.listaPonuda.grupeRadova:id,sifra,naziv',
             'lines.values',
-            'izlaznaDrafts',
             'sheetStatuses.readyByUser:id,name',
         ];
         if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
@@ -653,6 +652,9 @@ class OfferComparisonController extends Controller
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
+        if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
+        }
 
         $diff = $diffPresenter->present($comparison);
         $composed = $composer->compose($comparison);

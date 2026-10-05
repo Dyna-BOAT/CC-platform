@@ -49,4 +49,20 @@ class OfferComparisonIzlaznaDraft extends Model
     {
         return $this->status === 'published';
     }
+
+    /**
+     * Lista i bedževi. Bez snapshot_json, da ORDER BY ne sortira ceo snimak obrade.
+     */
+    public function scopeForList($query)
+    {
+        return $query->select([
+            'id',
+            'offer_comparison_id',
+            'version_no',
+            'status',
+            'tender_ponuda_id',
+            'total',
+            'created_at',
+        ]);
+    }
 }
