@@ -750,16 +750,8 @@ class PredmerExcelReader
         if ($drawing instanceof MemoryDrawing) {
             $resource = $drawing->getImageResource();
             if ($resource) {
-                ob_start();
-                $render = $drawing->getRenderingFunction();
-                if ($render === 'imagejpeg') {
-                    imagejpeg($resource);
-                } elseif ($render === 'imagegif') {
-                    imagegif($resource);
-                } else {
-                    imagepng($resource);
-                }
-                $bytes = ob_get_clean();
+                $encoded = $this->encodeGdImage($resource);
+                $bytes = $encoded['bytes'] ?? null;
             }
         } elseif ($drawing instanceof Drawing) {
             $path = $drawing->getPath();
@@ -807,15 +799,36 @@ class PredmerExcelReader
             imagedestroy($src);
             $src = $dst;
         }
-        ob_start();
-        imagejpeg($src, null, 75);
-        $out = ob_get_clean();
+        $encoded = $this->encodeGdImage($src);
         imagedestroy($src);
-        if (! is_string($out) || $out === '') {
+
+        return $encoded;
+    }
+
+    /**
+     * JPEG ako ga GD ima, inače PNG. Bez toga imagejpeg() puca kad PHP nema JPEG podršku.
+     *
+     * @param  \GdImage|resource  $image
+     * @return array{bytes: string, mime: string}|null
+     */
+    private function encodeGdImage($image): ?array
+    {
+        ob_start();
+        $mime = null;
+        $ok = false;
+        if (function_exists('imagejpeg')) {
+            $ok = @\imagejpeg($image, null, 75);
+            $mime = 'image/jpeg';
+        } elseif (function_exists('imagepng')) {
+            $ok = @\imagepng($image);
+            $mime = 'image/png';
+        }
+        $out = ob_get_clean();
+        if (! $ok || ! is_string($out) || $out === '') {
             return null;
         }
 
-        return ['bytes' => $out, 'mime' => 'image/jpeg'];
+        return ['bytes' => $out, 'mime' => $mime];
     }
 
     /**
