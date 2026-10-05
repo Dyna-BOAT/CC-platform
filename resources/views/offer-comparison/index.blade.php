@@ -166,13 +166,21 @@
                                             <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Draft v{{ $draft->version_no }}</span>
                                         @endif
                                         @if($canCopyComparison[$c->id] ?? false)
-                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}" class="mb-0"
-                                                  onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
-                                                    <i class="bi bi-copy"></i> Kopiraj
-                                                </button>
-                                            </form>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                <form method="POST" action="{{ route('offer-comparison.izlazna-draft.open', [$c, $draft]) }}" class="mb-0">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                                                        <i class="bi bi-box-arrow-up-right"></i> Otvori
+                                                    </button>
+                                                </form>
+                                                <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}" class="mb-0"
+                                                      onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                                                        <i class="bi bi-copy"></i> Kopiraj
+                                                    </button>
+                                                </form>
+                                            </div>
                                         @endif
                                     </div>
                                 @endforeach

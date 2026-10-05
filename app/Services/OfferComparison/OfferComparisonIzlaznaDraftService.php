@@ -106,6 +106,56 @@ class OfferComparisonIzlaznaDraftService
         return OfferComparisonIzlaznaDraft::create($payload);
     }
 
+    public function openDraft(OfferComparison $comparison, OfferComparisonIzlaznaDraft $source): void
+    {
+        if ((int) $source->offer_comparison_id !== (int) $comparison->id) {
+            throw new \RuntimeException('Draft ne pripada ovoj analizi.');
+        }
+
+        $comparison->load(['bids', 'lines']);
+        $bidIds = $comparison->bids->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $snapshot = is_array($source->snapshot_json) ? $source->snapshot_json : [];
+        $linesByKey = $comparison->lines->keyBy(fn ($line) => (string) $line->match_key);
+        $linesById = $comparison->lines->keyBy(fn ($line) => (int) $line->id);
+        $keepBid = function ($id) use ($bidIds): ?int {
+            $id = $id ? (int) $id : 0;
+
+            return $id > 0 && $bidIds->has($id) ? $id : null;
+        };
+
+        $comparison->lines()->update([
+            'selected_bid_id' => null,
+            'selected_rad_bid_id' => null,
+            'selected_materijal_bid_id' => null,
+        ]);
+
+        foreach ($snapshot['lines'] ?? [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $line = null;
+            $key = trim((string) ($row['match_key'] ?? ''));
+            if ($key !== '' && $linesByKey->has($key)) {
+                $line = $linesByKey->get($key);
+            } elseif (! empty($row['line_id']) && $linesById->has((int) $row['line_id'])) {
+                $line = $linesById->get((int) $row['line_id']);
+            }
+            if (! $line) {
+                continue;
+            }
+            $line->update([
+                'selected_bid_id' => $keepBid($row['selected_bid_id'] ?? null),
+                'selected_rad_bid_id' => $keepBid($row['selected_rad_bid_id'] ?? null),
+                'selected_materijal_bid_id' => $keepBid($row['selected_materijal_bid_id'] ?? null),
+            ]);
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $meta['margin_percent'] = round((float) ($snapshot['margin_percent'] ?? ($meta['margin_percent'] ?? 0)), 4);
+        $meta['opened_draft_id'] = (int) $source->id;
+        $comparison->update(['meta' => $meta]);
+    }
+
     private function duplicateStoredFile(?string $relative, int $comparisonId, int $version, string $kind): ?string
     {
         if (! is_string($relative) || $relative === '' || ! Storage::disk('local')->exists($relative)) {

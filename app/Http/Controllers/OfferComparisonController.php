@@ -1228,6 +1228,27 @@ class OfferComparisonController extends Controller
         }
     }
 
+    public function openIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft,
+        OfferComparisonIzlaznaDraftService $drafts
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+
+        try {
+            $drafts->openDraft($comparison, $draft);
+
+            return redirect()
+                ->route('offer-comparison.show', $comparison)
+                ->with('success', 'Otvorena je varijanta v'.$draft->version_no.'.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Varijanta nije otvorena: '.$e->getMessage());
+        }
+    }
+
     public function copyIzlaznaDraft(
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraft $draft,
