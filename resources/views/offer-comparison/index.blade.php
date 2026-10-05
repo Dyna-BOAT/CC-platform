@@ -163,7 +163,7 @@
                                         @if($draft->isPublished())
                                             <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata {{ $sentLabel }}</span>
                                         @else
-                                            <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Draft v{{ $draft->version_no }}</span>
+                                            <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Radno v{{ $draft->version_no }}</span>
                                         @endif
                                         @if($canCopyComparison[$c->id] ?? false)
                                             <div class="d-flex flex-wrap gap-1">
@@ -195,9 +195,11 @@
                             <td class="small">{{ $c->user?->name }}</td>
                             <td class="small">{{ optional($c->created_at)->format('d.m.Y H:i') }}</td>
                             <td class="text-end">
-                                <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
-                                    <i class="bi bi-box-arrow-up-right"></i> Otvori
-                                </a>
+                                @if($draftRows->count() < 2)
+                                    <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
+                                        <i class="bi bi-box-arrow-up-right"></i> Otvori
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                     @empty
