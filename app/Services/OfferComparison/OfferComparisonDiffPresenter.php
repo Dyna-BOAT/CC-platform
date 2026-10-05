@@ -52,22 +52,7 @@ class OfferComparisonDiffPresenter
 
                 return ((int) $rx) <=> ((int) $ry);
             }
-            $order = [
-                'unique_b' => 0,
-                'unique_a' => 1,
-                'opis_changed' => 2,
-                'cena_diff' => 3,
-                'isporuka_diff' => 4,
-                'qty_diff' => 5,
-                'ok' => 6,
-            ];
-            $sx = $order[$x['kind'] ?? 'ok'] ?? 9;
-            $sy = $order[$y['kind'] ?? 'ok'] ?? 9;
-            if ($sx !== $sy) {
-                return $sx <=> $sy;
-            }
-
-            return strcmp((string) ($x['sifra'] ?? ''), (string) ($y['sifra'] ?? ''));
+            return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
         });
 
         $missingMaterijalCount = 0;
@@ -173,6 +158,7 @@ class OfferComparisonDiffPresenter
             'isporuka_diff' => $isporukaDiff,
             'qty_diff' => $qtyDiff,
             'line_id' => (int) $line->id,
+            'sort_order' => (int) $line->sort_order,
             'match_key' => (string) $line->match_key,
             'selected_bid_id' => $selectedBidId,
             'selected_rad_bid_id' => $coverage['rad'],

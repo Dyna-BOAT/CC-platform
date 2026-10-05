@@ -1183,6 +1183,7 @@ class OfferComparisonController extends Controller
             'cena' => 'nullable|numeric',
             'isporuka' => 'nullable|string|max:255',
             'naknadni_radovi' => 'nullable|boolean',
+            'after_line_id' => 'nullable|integer',
         ]);
 
         $opis = trim($data['opis']);
@@ -1200,7 +1201,10 @@ class OfferComparisonController extends Controller
 
         $prefix = $naknadni ? 'manual:naknadni:' : 'manual:plain:';
         $matchKey = $prefix.md5(mb_strtolower($opis).'|'.($sifra ?? '').'|'.($rb ?? '').'|'.uniqid('', true));
-        $maxSort = (int) $comparison->lines()->max('sort_order');
+        $after = $this->manualInsertAnchor($comparison, isset($data['after_line_id']) ? (int) $data['after_line_id'] : 0);
+        $sortOrder = $after
+            ? $this->openSortSlotAfter($comparison, $after)
+            : ((int) $comparison->lines()->max('sort_order') + 1);
 
         $payload = [
             'offer_comparison_id' => $comparison->id,
@@ -1213,13 +1217,28 @@ class OfferComparisonController extends Controller
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
             'in_predmer' => true,
-            'sort_order' => $maxSort + 1,
+            'sort_order' => $sortOrder,
         ];
+        if ($after && Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
+            $payload['source_sheet'] = $after->source_sheet;
+        }
+        if ($after && Schema::hasColumn('offer_comparison_lines', 'source_file')) {
+            $payload['source_file'] = $after->source_file;
+        }
         if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
             $payload['predmer_isporuka'] = $isporuka;
         }
 
         $line = OfferComparisonLine::create($payload);
+        $this->rememberManualInsert($comparison, $line, $after, [
+            'sifra' => $sifra,
+            'redni_broj' => $rb,
+            'opis' => $opis,
+            'jm' => $payload['jm'] ?? null,
+            'kolicina' => $kolicina,
+            'cena' => $cena,
+            'ukupno' => $ukupno,
+        ]);
 
         foreach ($comparison->bids as $bid) {
             OfferComparisonLineValue::updateOrCreate(
@@ -1239,9 +1258,109 @@ class OfferComparisonController extends Controller
 
         $this->logPrep($comparison, 'rucna_pozicija', $opis, [
             'sifra' => $sifra,
+            'ispod' => $after?->sifra ?: ($after ? '#'.$after->id : null),
         ]);
 
-        return back()->with('success', 'Dodata ručna pozicija u predmer (ulazi i u predračun pri čuvanju drafta).');
+        $message = $after
+            ? 'Dodata naknadna pozicija odmah ispod izabranog reda.'
+            : 'Dodata ručna pozicija na kraj predmera (ulazi i u predračun pri čuvanju drafta).';
+
+        return back()->with('success', $message);
+    }
+
+    private function manualInsertAnchor(OfferComparison $comparison, int $lineId): ?OfferComparisonLine
+    {
+        if ($lineId <= 0) {
+            return null;
+        }
+
+        return $comparison->lines()->whereKey($lineId)->first();
+    }
+
+    private function openSortSlotAfter(OfferComparison $comparison, OfferComparisonLine $after): int
+    {
+        $afterSort = (int) $after->sort_order;
+        $afterId = (int) $after->id;
+        OfferComparisonLine::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->where(function ($q) use ($afterSort, $afterId) {
+                $q->where('sort_order', '>', $afterSort)
+                    ->orWhere(function ($q2) use ($afterSort, $afterId) {
+                        $q2->where('sort_order', $afterSort)->where('id', '>', $afterId);
+                    });
+            })
+            ->increment('sort_order', 2);
+
+        return $afterSort + 1;
+    }
+
+    /**
+     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $fields
+     */
+    private function rememberManualInsert(OfferComparison $comparison, OfferComparisonLine $line, ?OfferComparisonLine $after, array $fields): void
+    {
+        $meta = $comparison->meta ?? [];
+        $places = is_array($meta['manual_insert_after'] ?? null) ? $meta['manual_insert_after'] : [];
+        $places[(string) $line->match_key] = $after ? (string) $after->match_key : null;
+        $meta['manual_insert_after'] = $places;
+
+        $grids = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
+        $anchorGrid = $after ? ($grids[(string) $after->match_key] ?? null) : null;
+        $file = trim((string) ($line->source_file ?? ''));
+        $sheet = trim((string) ($line->source_sheet ?? ''));
+        $sheetMeta = is_array($meta['excel_grids'][$file.'||'.$sheet] ?? null) ? $meta['excel_grids'][$file.'||'.$sheet] : [];
+        $headers = is_array($sheetMeta['headers'] ?? null) ? array_values($sheetMeta['headers']) : [];
+        $grids[(string) $line->match_key] = [
+            'cells' => $this->manualGridCells($headers, $fields, $sheetMeta['cena_index'] ?? null, $sheetMeta['ukupno_index'] ?? null),
+            'images' => [],
+            'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? null) : null,
+            'height_px' => null,
+        ];
+        $meta['excel_grid_rows'] = $grids;
+        $comparison->update(['meta' => $meta]);
+    }
+
+    /**
+     * @param  list<mixed>  $headers
+     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $fields
+     * @return list<string>
+     */
+    private function manualGridCells(array $headers, array $fields, mixed $cenaIndex, mixed $ukupnoIndex): array
+    {
+        $cells = array_fill(0, max(1, count($headers)), '');
+        $opisCol = null;
+        foreach ($headers as $index => $label) {
+            $name = mb_strtolower(trim((string) $label));
+            if ($name === '') {
+                continue;
+            }
+            if (str_contains($name, 'opis') || str_contains($name, 'naziv')) {
+                $opisCol = (int) $index;
+            }
+            if ($name === 'jm' || str_contains($name, 'jedinic') || $name === 'j.m.' || $name === 'j.m') {
+                $cells[(int) $index] = (string) ($fields['jm'] ?? '');
+            }
+            if (str_contains($name, 'šifr') || str_contains($name, 'sifr') || $name === 'rb' || str_contains($name, 'redni')) {
+                $cells[(int) $index] = trim((string) ($fields['sifra'] ?? '').' '.(string) ($fields['redni_broj'] ?? ''));
+            }
+            if (str_contains($name, 'koli')) {
+                $cells[(int) $index] = $fields['kolicina'] === null ? '' : (string) $fields['kolicina'];
+            }
+        }
+        if ($cenaIndex !== null && $cenaIndex !== '' && isset($cells[(int) $cenaIndex])) {
+            $cells[(int) $cenaIndex] = $fields['cena'] === null ? '' : (string) $fields['cena'];
+        }
+        if ($ukupnoIndex !== null && $ukupnoIndex !== '' && isset($cells[(int) $ukupnoIndex])) {
+            $cells[(int) $ukupnoIndex] = $fields['ukupno'] === null ? '' : (string) $fields['ukupno'];
+        }
+        $opis = (string) ($fields['opis'] ?? '');
+        if ($opisCol !== null && isset($cells[$opisCol])) {
+            $cells[$opisCol] = $opis;
+        } elseif ($cells !== []) {
+            $cells[0] = trim($cells[0].' '.$opis);
+        }
+
+        return array_map(fn ($value) => trim((string) $value), $cells);
     }
 
     public function toggleSheetReady(Request $request, OfferComparison $comparison)

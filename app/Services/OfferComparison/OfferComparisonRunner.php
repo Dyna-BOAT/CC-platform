@@ -212,6 +212,12 @@ class OfferComparisonRunner
 
             // Ručno dodate predmer pozicije (match_key = manual:…) — sačuvaj pre brisanja
             $comparison->loadMissing(['lines.values']);
+            $manualPlaces = is_array(($comparison->meta ?? [])['manual_insert_after'] ?? null)
+                ? $comparison->meta['manual_insert_after']
+                : [];
+            $manualGrids = is_array(($comparison->meta ?? [])['excel_grid_rows'] ?? null)
+                ? $comparison->meta['excel_grid_rows']
+                : [];
             $manualLineSnapshots = [];
             foreach ($comparison->lines as $existingLine) {
                 if (! str_starts_with((string) $existingLine->match_key, 'manual:')) {
@@ -228,8 +234,9 @@ class OfferComparisonRunner
                         'isporuka' => $ev->isporuka ?? null,
                     ];
                 }
+                $manualKey = (string) $existingLine->match_key;
                 $manualLineSnapshots[] = [
-                    'match_key' => (string) $existingLine->match_key,
+                    'match_key' => $manualKey,
                     'sifra' => $existingLine->sifra,
                     'redni_broj' => $existingLine->redni_broj,
                     'opis' => $existingLine->opis,
@@ -238,6 +245,10 @@ class OfferComparisonRunner
                     'cena' => $existingLine->predmer_cena,
                     'ukupno' => $existingLine->predmer_ukupno,
                     'isporuka' => $existingLine->predmer_isporuka ?? null,
+                    'source_file' => $existingLine->source_file ?? null,
+                    'source_sheet' => $existingLine->source_sheet ?? null,
+                    'after_match_key' => isset($manualPlaces[$manualKey]) ? (string) $manualPlaces[$manualKey] : null,
+                    'grid' => is_array($manualGrids[$manualKey] ?? null) ? $manualGrids[$manualKey] : null,
                     'values' => $valuesByBid,
                 ];
             }
@@ -316,6 +327,18 @@ class OfferComparisonRunner
                     'height_px' => $item['grid_row_height_px'] ?? null,
                 ];
             }
+            foreach ($manualLineSnapshots as $snap) {
+                $manualKey = (string) $snap['match_key'];
+                $afterKey = (string) ($snap['after_match_key'] ?? '');
+                $anchorGrid = $afterKey !== '' && is_array($excelGridRows[$afterKey] ?? null) ? $excelGridRows[$afterKey] : null;
+                $kept = is_array($snap['grid'] ?? null) ? $snap['grid'] : [];
+                $excelGridRows[$manualKey] = [
+                    'cells' => is_array($kept['cells'] ?? null) ? array_values($kept['cells']) : [],
+                    'images' => [],
+                    'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? ($kept['row'] ?? null)) : ($kept['row'] ?? null),
+                    'height_px' => null,
+                ];
+            }
 
             $meta = $comparison->meta ?? [];
             $meta['excel_grids'] = $excelGrids;
@@ -353,7 +376,12 @@ class OfferComparisonRunner
                     if (isset($linesByKey[$key])) {
                         continue;
                     }
-                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $snap, true, $sort++, $key));
+                    $afterKey = (string) ($snap['after_match_key'] ?? '');
+                    $anchor = $afterKey !== '' ? ($linesByKey[$afterKey] ?? null) : null;
+                    $sortOrder = $anchor instanceof OfferComparisonLine
+                        ? $this->openSortSlotAfter($anchor, $linesByKey)
+                        : $sort++;
+                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $snap, true, $sortOrder, $key));
                     $linesByKey[$key] = $line;
                     foreach ($bids as $bid) {
                         $bidId = (int) $bid->id;
@@ -801,6 +829,34 @@ class OfferComparisonRunner
         }
 
         return $payload;
+    }
+
+    /**
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     */
+    private function openSortSlotAfter(OfferComparisonLine $after, array &$linesByKey): int
+    {
+        $afterSort = (int) $after->sort_order;
+        $afterId = (int) $after->id;
+        OfferComparisonLine::query()
+            ->where('offer_comparison_id', $after->offer_comparison_id)
+            ->where(function ($q) use ($afterSort, $afterId) {
+                $q->where('sort_order', '>', $afterSort)
+                    ->orWhere(function ($q2) use ($afterSort, $afterId) {
+                        $q2->where('sort_order', $afterSort)->where('id', '>', $afterId);
+                    });
+            })
+            ->increment('sort_order', 2);
+
+        foreach ($linesByKey as $line) {
+            $sort = (int) $line->sort_order;
+            $id = (int) $line->id;
+            if ($sort > $afterSort || ($sort === $afterSort && $id > $afterId)) {
+                $line->sort_order = $sort + 2;
+            }
+        }
+
+        return $afterSort + 1;
     }
 
     /**

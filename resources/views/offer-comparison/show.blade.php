@@ -966,6 +966,7 @@
             <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}" data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}">
             <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
                 @csrf
+                <input type="hidden" name="after_line_id" id="oc-after-line-id" value="">
             </form>
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
@@ -1126,6 +1127,9 @@
                                             @if($naknadniRadovi)
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
+                                            @if($canWriteCell)
+                                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
+                                            @endif
                                         @endif
                                         <span class="js-oc-cell-value">{{ $gridCell !== '' && $gridCell !== null ? $gridCell : '' }}</span>@if($gridCell === '' || $gridCell === null)<span class="text-muted">—</span>@endif
                                         @include('offer-comparison.partials.cell-note', [
@@ -1144,6 +1148,9 @@
                                 </div>
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
+                                @endif
+                                @if($canWriteCell)
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
@@ -1276,6 +1283,8 @@
                         <td colspan="{{ count($excelHeaders) + ($bids->isNotEmpty() ? $bids->count() * 5 : 1) }}">
                             <div class="d-flex flex-wrap align-items-end gap-2">
                                 <span class="badge text-bg-dark">Novi red</span>
+                                <span class="small text-muted" id="oc-after-line-label">Na kraj tabele</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
                                 <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
                                 <input class="form-check-input" type="checkbox" form="oc-manual-line-form" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
                                 <label class="form-check-label small" for="oc-naknadni-check">Naknadna pozicija</label>
@@ -1295,6 +1304,8 @@
                     <tr id="oc-manual-line-row">
                         <td>
                             <span class="badge text-bg-dark">Novi red</span>
+                            <div class="small text-muted" id="oc-after-line-label">Na kraj tabele</div>
+                            <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
                             <div class="form-check mt-1 mb-0">
                                 <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
                                 <input class="form-check-input" type="checkbox" form="oc-manual-line-form"
@@ -1353,7 +1364,7 @@
             Klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Klik na predmer jc/uk. vraća cenu investitora.
             Strelice levo/desno skroluju široku tabelu.
-            Poslednji red tabele: ručni unos nove pozicije (naknadna pozicija).
+            Ispod na redu ubacuje naknadnu poziciju odmah ispod njega. Bez toga novi red ide na kraj.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
     @elseif($comparison->status === 'processing')
@@ -1972,7 +1983,7 @@
                 .finally(() => { saveBtn.disabled = false; });
         });
         gridRoot.addEventListener('click', function (e) {
-            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note')) return;
+            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after')) return;
             const cell = e.target.closest('.js-oc-pick');
             if (!cell || !gridRoot.contains(cell)) return;
             const tr = cell.closest('.js-cmp-row');
@@ -2198,6 +2209,34 @@
     }
     if (mlKol) mlKol.addEventListener('input', refreshMlUkupno);
     if (mlCena) mlCena.addEventListener('input', refreshMlUkupno);
+
+    const afterLineInput = document.getElementById('oc-after-line-id');
+    const afterLineLabel = document.getElementById('oc-after-line-label');
+    function setInsertAnchor(lineId) {
+        if (!afterLineInput) return;
+        afterLineInput.value = lineId || '';
+        if (afterLineLabel) {
+            afterLineLabel.textContent = lineId ? 'Odmah ispod izabranog reda' : 'Na kraj tabele';
+        }
+    }
+    document.querySelectorAll('.js-oc-insert-after').forEach((btn) => {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            setInsertAnchor(btn.getAttribute('data-line-id') || '');
+            const row = document.getElementById('oc-manual-line-row');
+            if (!row) return;
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const opis = row.querySelector('[name="opis"]');
+            if (opis) opis.focus();
+        });
+    });
+    document.querySelectorAll('.js-oc-insert-end').forEach((btn) => {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            setInsertAnchor('');
+        });
+    });
 
     const focusBtn = document.getElementById('oc-focus-manual-line');
     if (focusBtn) {
