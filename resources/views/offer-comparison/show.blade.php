@@ -44,6 +44,22 @@
     .js-cmp-table thead th.oc-sticky { z-index: 5; }
     .js-cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
+    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; height: 0; overflow: hidden; }
+    .oc-cell-tools .btn { line-height: 1; }
+    td:hover .oc-cell-tools,
+    td:focus-within .oc-cell-tools,
+    td .oc-cell-tools:has(.js-oc-cell-eye:not(.d-none)) { height: auto; overflow: visible; }
+    td .js-oc-cell-pencil { opacity: 0; }
+    td:hover .js-oc-cell-pencil,
+    td:focus-within .js-oc-cell-pencil { opacity: 1; }
+    .oc-cell-note {
+        margin-top: 0.25rem;
+        padding: 0.2rem 0.4rem;
+        background: #fff8e1;
+        border-left: 3px solid #f0ad4e;
+        white-space: pre-wrap;
+        font-size: 0.75rem;
+    }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.96); }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
@@ -210,6 +226,13 @@
                 <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Saglasnosti na ponude</a>
             @endif
         </div>
+    </div>
+
+    <div class="mb-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="oc-log-toggle" data-url="{{ route('offer-comparison.log', $comparison) }}">
+            <i class="bi bi-clock-history"></i> Log pripreme
+        </button>
+        <div id="oc-log-panel" class="border rounded mt-2 p-2 d-none bg-white" style="max-height:280px;overflow:auto;"></div>
     </div>
 
     @if(session('success'))
@@ -924,7 +947,7 @@
             <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">
                 <i class="bi bi-chevron-right"></i>
             </button>
-            <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}">
+            <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}" data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}">
             <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
                 @csrf
             </form>
@@ -1040,6 +1063,9 @@
                             $opisFileTip = $sourceFile !== ''
                                 ? ('Fajl: '.$sourceFile.($sourceSheet !== '' ? ' · Sheet: '.$sourceSheet : ''))
                                 : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
+                            $matchKey = (string) ($row['match_key'] ?? '');
+                            $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
+                            $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }}"
                             @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
@@ -1076,6 +1102,12 @@
                                             @endif
                                         @endif
                                         {{ $gridCell !== '' && $gridCell !== null ? $gridCell : '—' }}
+                                        @include('offer-comparison.partials.cell-note', [
+                                            'matchKey' => $matchKey,
+                                            'cellKey' => 'g:'.$cellIndex,
+                                            'note' => $rowNotes['g:'.$cellIndex] ?? null,
+                                            'canWrite' => $canWriteCell,
+                                        ])
                                     </td>
                                 @endforeach
                             @else
@@ -1086,33 +1118,47 @@
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
                                 @endif
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td class="oc-sticky">
                                 <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
                                 @if(! empty($row['redni_broj']))
                                     <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
                                 @endif
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td style="min-width:180px;max-width:320px;"
-                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif>{!! $row['opis_html'] !!}</td>
-                            <td>{{ $row['jm'] ?: '—' }}</td>
-                            <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}</td>
+                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif>{!! $row['opis_html'] !!}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td>{{ $row['jm'] ?: '—' }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:jm', 'note' => $rowNotes['p:jm'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-bid-id=""
                                 title="Zadrži cenu iz predmera investitora">
                                 {{ $fmt($row['predmer_cena'] ?? null) }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-bid-id=""
                                 title="Zadrži cenu iz predmera investitora">
                                 {{ $fmt($row['predmer_ukupno'] ?? null) }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</td>
+                            <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
                             @endif
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
-                                    <td class="oc-cell-missing oc-tip" colspan="5" data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—</td>
+                                    <td class="oc-cell-missing oc-tip" colspan="5" data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':nema', 'note' => $rowNotes['b:'.$bid->id.':nema'] ?? null, 'canWrite' => $canWriteCell])
+                                    </td>
                                 @else
                                     @php
                                         $canPick = empty($v['missing']);
@@ -1141,6 +1187,7 @@
                                         @else
                                             <span class="text-muted">isto</span>
                                         @endif
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':opis', 'note' => $rowNotes['b:'.$bid->id.':opis'] ?? null, 'canWrite' => $canWriteCell])
                                     </td>
                                     @php
                                         $qtyChanged = ! empty($v['qty_diff']);
@@ -1153,6 +1200,7 @@
                                         data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $qtyTip }}"
                                         title="{{ $qtyTip }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
@@ -1161,6 +1209,7 @@
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['cena'] ?? null) }}
                                         </span>
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jc', 'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null, 'canWrite' => $canWriteCell])
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
@@ -1169,6 +1218,7 @@
                                         <span class="{{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $fmt($v['ukupno'] ?? null) }}
                                         </span>
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
                                     </td>
                                     <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif
@@ -1182,6 +1232,7 @@
                                         @else
                                             {{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}
                                         @endif
+                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':isp', 'note' => $rowNotes['b:'.$bid->id.':isp'] ?? null, 'canWrite' => $canWriteCell])
                                     </td>
                                 @endif
                             @endforeach
@@ -1774,7 +1825,82 @@
         }
 
         const gridRoot = document.getElementById('oc-cmp-scroll') || table;
+        const cellNoteUrl = gridRoot.getAttribute('data-cell-note-url') || '';
         gridRoot.addEventListener('click', function (e) {
+            const pencil = e.target.closest('.js-oc-cell-pencil');
+            const eye = e.target.closest('.js-oc-cell-eye');
+            const saveBtn = e.target.closest('.js-oc-cell-save');
+            const cancelBtn = e.target.closest('.js-oc-cell-cancel');
+            if (!pencil && !eye && !saveBtn && !cancelBtn) return;
+            e.stopPropagation();
+            const host = (pencil || eye || saveBtn || cancelBtn).closest('td');
+            if (!host) return;
+            const tools = host.querySelector('.js-oc-cell-tools');
+            const note = host.querySelector('.js-oc-cell-note');
+            const editor = host.querySelector('.js-oc-cell-editor');
+            const eyeBtn = host.querySelector('.js-oc-cell-eye');
+            if (pencil && editor) {
+                editor.classList.remove('d-none');
+                const input = editor.querySelector('.js-oc-cell-input');
+                if (input) {
+                    input.value = note ? note.textContent : '';
+                    input.focus();
+                }
+                return;
+            }
+            if (eye && note && eyeBtn) {
+                const open = note.classList.contains('d-none');
+                note.classList.toggle('d-none', !open);
+                const icon = eyeBtn.querySelector('i');
+                if (icon) icon.className = open ? 'bi bi-eye-slash' : 'bi bi-eye';
+                eyeBtn.title = open ? 'Sakrij izmenu' : 'Prikaži izmenu';
+                return;
+            }
+            if (cancelBtn && editor) {
+                editor.classList.add('d-none');
+                return;
+            }
+            if (!saveBtn || !tools || !note || !editor || cellNoteUrl === '') return;
+            const input = editor.querySelector('.js-oc-cell-input');
+            const text = input ? input.value.trim() : '';
+            saveBtn.disabled = true;
+            fetch(cellNoteUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    match_key: tools.getAttribute('data-match-key') || '',
+                    cell_key: tools.getAttribute('data-cell-key') || '',
+                    text: text
+                })
+            }).then((res) => res.json().then((data) => ({ ok: res.ok, data })).catch(() => ({ ok: false, data: {} })))
+                .then(({ ok, data }) => {
+                    if (!ok) {
+                        alert(data.message || 'Izmena nije sačuvana.');
+                        return;
+                    }
+                    const saved = String(data.text || '').trim();
+                    note.textContent = saved;
+                    const who = [data.name, data.at].filter(Boolean).join(' · ');
+                    if (who) note.setAttribute('title', who);
+                    editor.classList.add('d-none');
+                    if (eyeBtn) {
+                        eyeBtn.classList.toggle('d-none', saved === '');
+                        note.classList.toggle('d-none', saved === '');
+                        const icon = eyeBtn.querySelector('i');
+                        if (icon) icon.className = saved === '' ? 'bi bi-eye' : 'bi bi-eye-slash';
+                        eyeBtn.title = saved === '' ? 'Prikaži izmenu' : 'Sakrij izmenu';
+                    }
+                })
+                .catch(() => alert('Izmena nije sačuvana.'))
+                .finally(() => { saveBtn.disabled = false; });
+        });
+        gridRoot.addEventListener('click', function (e) {
+            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note')) return;
             const cell = e.target.closest('.js-oc-pick');
             if (!cell || !gridRoot.contains(cell)) return;
             const tr = cell.closest('.js-cmp-row');
@@ -2057,6 +2183,85 @@
         updateScrollBtns();
         setTimeout(updateScrollBtns, 300);
     }
+})();
+(function () {
+    const btn = document.getElementById('oc-log-toggle');
+    const panel = document.getElementById('oc-log-panel');
+    if (!btn || !panel) return;
+    let before = null;
+    let loading = false;
+
+    function row(entry) {
+        const div = document.createElement('div');
+        div.className = 'border-bottom py-1';
+        const who = document.createElement('div');
+        who.className = 'small';
+        const strong = document.createElement('strong');
+        strong.textContent = entry.user || 'Nepoznato';
+        who.appendChild(strong);
+        who.appendChild(document.createTextNode(' · ' + (entry.action_label || '') + ' · ' + (entry.at || '')));
+        div.appendChild(who);
+        if (entry.where) {
+            const where = document.createElement('div');
+            where.className = 'small text-muted';
+            where.textContent = entry.where;
+            div.appendChild(where);
+        }
+        if (entry.comment) {
+            const comment = document.createElement('div');
+            comment.className = 'small';
+            comment.style.whiteSpace = 'pre-wrap';
+            comment.textContent = entry.comment;
+            div.appendChild(comment);
+        }
+        return div;
+    }
+
+    function load(reset) {
+        if (loading) return;
+        loading = true;
+        if (reset) {
+            panel.textContent = 'Učitavanje…';
+            before = null;
+        }
+        const url = new URL(btn.getAttribute('data-url'), window.location.origin);
+        if (before) url.searchParams.set('before', String(before));
+        fetch(url.toString(), { headers: { 'Accept': 'application/json' } })
+            .then((res) => res.json())
+            .then((data) => {
+                if (reset) panel.textContent = '';
+                const older = panel.querySelector('.js-oc-log-more');
+                if (older) older.remove();
+                const entries = data.entries || [];
+                if (entries.length === 0 && reset) {
+                    panel.textContent = data.message || 'Nema zapisa.';
+                    return;
+                }
+                entries.forEach((entry) => panel.appendChild(row(entry)));
+                before = data.next_before || null;
+                if (before) {
+                    const more = document.createElement('button');
+                    more.type = 'button';
+                    more.className = 'btn btn-link btn-sm js-oc-log-more p-0 mt-1';
+                    more.textContent = 'Starije';
+                    more.addEventListener('click', () => load(false));
+                    panel.appendChild(more);
+                }
+            })
+            .catch(() => {
+                if (reset) panel.textContent = 'Log nije učitan.';
+            })
+            .finally(() => { loading = false; });
+    }
+
+    btn.addEventListener('click', () => {
+        const closed = panel.classList.contains('d-none');
+        panel.classList.toggle('d-none');
+        if (closed && panel.dataset.loaded !== '1') {
+            panel.dataset.loaded = '1';
+            load(true);
+        }
+    });
 })();
 </script>
 @endpush

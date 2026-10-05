@@ -173,6 +173,7 @@ class OfferComparisonDiffPresenter
             'isporuka_diff' => $isporukaDiff,
             'qty_diff' => $qtyDiff,
             'line_id' => (int) $line->id,
+            'match_key' => (string) $line->match_key,
             'selected_bid_id' => $selectedBidId,
             'selected_rad_bid_id' => $coverage['rad'],
             'selected_materijal_bid_id' => $coverage['materijal'],

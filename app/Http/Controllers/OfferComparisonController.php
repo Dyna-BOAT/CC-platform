@@ -20,6 +20,7 @@ use App\Models\OfferComparisonLineValue;
 use App\Models\OfferComparisonSheetStatus;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
+use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
@@ -613,6 +614,13 @@ class OfferComparisonController extends Controller
         return response()->file($path, ['Content-Type' => 'image/jpeg']);
     }
 
+    public function activities(Request $request, OfferComparison $comparison, OfferComparisonActivityLogger $logger)
+    {
+        $before = $request->integer('before') ?: null;
+
+        return response()->json($logger->page($comparison, $before));
+    }
+
     public function show(
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,
@@ -672,6 +680,7 @@ class OfferComparisonController extends Controller
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
         $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
         $sheetComments = $this->sheetComments($comparison);
+        $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
         $izlaznaZipReady = $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
@@ -695,6 +704,7 @@ class OfferComparisonController extends Controller
             'selectedValue',
             'sheetWorkerLabels',
             'sheetComments',
+            'cellNotes',
             'viewPrefs',
             'izlaznaZipReady'
         ));
@@ -787,6 +797,7 @@ class OfferComparisonController extends Controller
         $maxOrder = (int) $comparison->bids()->max('sort_order');
         $created = 0;
         $skippedPdf = 0;
+        $addedLabels = [];
         foreach ($docs as $doc) {
             if ($this->looksLikePdf((string) ($doc->filename ?: ''))) {
                 $skippedPdf++;
@@ -819,6 +830,7 @@ class OfferComparisonController extends Controller
                 $existingLista[(int) $lista->id] = true;
             }
             $created++;
+            $addedLabels[] = $partnerName;
         }
 
         if ($created === 0) {
@@ -826,6 +838,10 @@ class OfferComparisonController extends Controller
                 ? 'PDF ponuda se ne unosi u poređenje.'
                 : 'Izabrani dokumenti su već u ovoj obradi.');
         }
+
+        $this->logPrep($comparison, 'ponuda_dodata', implode(', ', $addedLabels), [
+            'broj' => $created,
+        ]);
 
         try {
             $runner->run($comparison->fresh(['bids']), [], true);
@@ -849,6 +865,9 @@ class OfferComparisonController extends Controller
         ]);
 
         $bid->update(['comment' => $data['comment'] ?? null]);
+        $this->logPrep($comparison, 'komentar_ponude', $data['comment'] ?? null, [
+            'ponuda' => $bid->displayLabel(),
+        ]);
 
         return back()->with('success', 'Komentar dokumenta je sačuvan.');
     }
@@ -882,8 +901,70 @@ class OfferComparisonController extends Controller
         ];
         $meta['sheet_comments'][$key] = $list;
         $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, 'sheet_komentar', $text, [
+            'file' => $file,
+            'sheet' => $sheet,
+        ]);
 
         return back()->with('success', 'Komentar sheeta je sačuvan. Vidi ga ceo tenderski tim.');
+    }
+
+    public function storeCellNote(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'match_key' => 'required|string|max:191',
+            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,3}|p:[a-z]{2,12}|b:\d{1,10}:[a-z]{2,12})$/'],
+            'text' => 'nullable|string|max:2000',
+        ]);
+
+        $matchKey = trim($data['match_key']);
+        $cellKey = $data['cell_key'];
+        $text = trim((string) ($data['text'] ?? ''));
+        $line = $comparison->lines()->where('match_key', $matchKey)->first(['id', 'sifra', 'source_sheet', 'source_file']);
+        abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
+        if (preg_match('/^b:(\d+):/', $cellKey, $bidMatch)) {
+            abort_unless($comparison->bids()->whereKey((int) $bidMatch[1])->exists(), 422, 'Ponuda nije deo ovog poređenja.');
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $previous = is_array($rowNotes[$cellKey] ?? null) ? trim((string) ($rowNotes[$cellKey]['text'] ?? '')) : '';
+        if ($text === '') {
+            unset($rowNotes[$cellKey]);
+        } else {
+            $rowNotes[$cellKey] = [
+                'user_id' => (int) Auth::id(),
+                'name' => (string) (Auth::user()?->name ?: 'Korisnik'),
+                'text' => $text,
+                'at' => now()->format('d.m.Y H:i'),
+            ];
+        }
+        if ($rowNotes === []) {
+            unset($notes[$matchKey]);
+        } else {
+            $notes[$matchKey] = $rowNotes;
+        }
+        $meta['cell_notes'] = $notes;
+        $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, $text === '' ? 'celija_obrisana' : 'celija_izmena', $text !== '' ? $text : $previous, [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'mesto' => $this->cellPlaceLabel($cellKey),
+        ]);
+
+        $saved = $rowNotes[$cellKey] ?? null;
+
+        return response()->json([
+            'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
+            'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
+            'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
+        ]);
     }
 
     public function updateDraftComment(
@@ -903,6 +984,9 @@ class OfferComparisonController extends Controller
         ]);
 
         $draft->update(['comment' => $data['comment'] ?? null]);
+        $this->logPrep($comparison, 'komentar_pripreme', $data['comment'] ?? null, [
+            'verzija' => (string) $draft->version_no,
+        ]);
 
         return back()->with('success', 'Komentar pripreme je sačuvan.');
     }
@@ -947,6 +1031,10 @@ class OfferComparisonController extends Controller
                 ]
             );
         }
+
+        $this->logPrep($comparison, 'rucna_ponuda', $bid->displayLabel(), [
+            'ponuda' => $bid->displayLabel(),
+        ]);
 
         return redirect()
             ->route('offer-comparison.show', $comparison)
@@ -1034,6 +1122,11 @@ class OfferComparisonController extends Controller
             $saved++;
         }
 
+        $this->logPrep($comparison, 'rucne_stavke', $bid->displayLabel().' · '.$saved.' pozicija', [
+            'ponuda' => $bid->displayLabel(),
+            'broj' => $saved,
+        ]);
+
         return back()->with('success', 'Sačuvan ručni unos za „'.$bid->displayLabel().'” ('.$saved.' pozicija).');
     }
 
@@ -1104,6 +1197,10 @@ class OfferComparisonController extends Controller
             );
         }
 
+        $this->logPrep($comparison, 'rucna_pozicija', $opis, [
+            'sifra' => $sifra,
+        ]);
+
         return back()->with('success', 'Dodata ručna pozicija u predmer (ulazi i u predračun pri čuvanju drafta).');
     }
 
@@ -1149,6 +1246,11 @@ class OfferComparisonController extends Controller
                 'ready_at' => $ready ? now() : null,
             ]
         );
+
+        $this->logPrep($comparison, 'sheet_spreman', $sheetName, [
+            'sheet' => $sheetName,
+            'mesto' => $ready ? 'spreman' : 'nije spreman',
+        ]);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -1196,6 +1298,9 @@ class OfferComparisonController extends Controller
             $bid->update(['selected_sheets' => $sheets]);
         }
 
+        $sheetNames = array_slice($predmerSheets ?? [], 0, 12);
+        $this->logPrep($comparison, 'sheetovi', $sheetNames !== [] ? implode(', ', $sheetNames) : 'Svi sheetovi predmera');
+
         try {
             $runner->run($comparison->fresh(['bids']));
 
@@ -1224,6 +1329,9 @@ class OfferComparisonController extends Controller
                 $comparison->fresh(['bids.partner', 'lines.values']),
                 (float) ($data['margin_percent'] ?? 0)
             );
+            $this->logPrep($comparison, 'obrada_sacuvana', 'v'.$draft->version_no, [
+                'verzija' => (string) $draft->version_no,
+            ]);
 
             return back()->with('success', 'Obrada je sačuvana, verzija v'.$draft->version_no.'.');
         } catch (\Throwable $e) {
@@ -1243,6 +1351,9 @@ class OfferComparisonController extends Controller
 
         try {
             $drafts->openDraft($comparison, $draft);
+            $this->logPrep($comparison, 'varijanta_otvorena', 'v'.$draft->version_no, [
+                'verzija' => (string) $draft->version_no,
+            ]);
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
@@ -1264,6 +1375,9 @@ class OfferComparisonController extends Controller
 
         try {
             $copy = $drafts->copyDraft($comparison, $draft);
+            $this->logPrep($comparison, 'varijanta_kopija', 'v'.$draft->version_no.' → v'.$copy->version_no, [
+                'verzija' => (string) $copy->version_no,
+            ]);
 
             return back()->with('success', 'Novi draft v'.$copy->version_no.' je kopija v'.$draft->version_no.'.');
         } catch (\Throwable $e) {
@@ -1288,6 +1402,9 @@ class OfferComparisonController extends Controller
         $version = (int) $draft->version_no;
         try {
             $drafts->deleteDraft($comparison, $draft);
+            $this->logPrep($comparison, 'varijanta_obrisana', 'v'.$version, [
+                'verzija' => (string) $version,
+            ]);
 
             return back()->with('success', 'Varijanta v'.$version.' je obrisana.');
         } catch (\Throwable $e) {
@@ -1325,6 +1442,9 @@ class OfferComparisonController extends Controller
 
         try {
             $ponuda = $drafts->publish($comparison, $draft);
+            $this->logPrep($comparison, 'objava', 'v'.$ponuda->verzija_br, [
+                'verzija' => (string) $draft->version_no,
+            ]);
 
             return redirect()
                 ->route('tender-ponuda', $comparison->tender_id)
@@ -1376,6 +1496,15 @@ class OfferComparisonController extends Controller
         }
 
         $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
+        $this->logPrep($comparison, 'izbor_cene', $bid
+            ? 'Izabrana '.($bid->displayLabel())
+            : 'Vraćena cena predmera', [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'ponuda' => $bid?->displayLabel(),
+            'mesto' => (string) $slot,
+        ]);
         $line->refresh();
         $workedNames = $this->markWorked($comparison, $line, $bidId);
 
@@ -2198,6 +2327,34 @@ class OfferComparisonController extends Controller
         return array_merge($empty, $row->prefs);
     }
 
+    private function logPrep(OfferComparison $comparison, string $action, ?string $comment = null, array $meta = []): void
+    {
+        app(OfferComparisonActivityLogger::class)->log($comparison, $action, $comment, $meta);
+    }
+
+    private function cellPlaceLabel(string $cellKey): string
+    {
+        if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            return 'kolona '.((int) $match[1] + 1);
+        }
+        if (preg_match('/^p:([a-z]+)$/', $cellKey, $match)) {
+            return $match[1];
+        }
+        if (preg_match('/^b:\d+:([a-z]+)$/', $cellKey, $match)) {
+            return match ($match[1]) {
+                'opis' => 'opis ponude',
+                'kol' => 'količina ponude',
+                'jc' => 'jc ponude',
+                'uk' => 'ukupno ponude',
+                'isp' => 'isporuka ponude',
+                'nema' => 'ponuda nema stavku',
+                default => $match[1],
+            };
+        }
+
+        return $cellKey;
+    }
+
     private function canEditObrada(OfferComparison $comparison): bool
     {
         $user = Auth::user();
@@ -2384,8 +2541,15 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @return array<string, list<array{user_id: int, name: string, text: string, at: string}>>
+     * @return array<string, array<string, array{user_id?: int, name?: string, text?: string, at?: string}>>
      */
+    private function cellNotes(OfferComparison $comparison): array
+    {
+        $raw = $comparison->meta['cell_notes'] ?? [];
+
+        return is_array($raw) ? $raw : [];
+    }
+
     private function sheetComments(OfferComparison $comparison): array
     {
         $raw = $comparison->meta['sheet_comments'] ?? [];

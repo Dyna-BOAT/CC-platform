@@ -1034,6 +1034,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.store');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
         ->name('offer-comparison.show');
+    Route::get('/poredjenje-ponuda/{comparison}/log', [\App\Http\Controllers\OfferComparisonController::class, 'activities'])
+        ->name('offer-comparison.log');
     Route::get('/poredjenje-ponuda/{comparison}/slika/{file}', [\App\Http\Controllers\OfferComparisonController::class, 'gridImage'])
         ->where('file', '[a-f0-9]{16}\.jpg')
         ->name('offer-comparison.grid-image');
@@ -1045,6 +1047,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.bids.comment');
     Route::post('/poredjenje-ponuda/{comparison}/sheet-komentar', [\App\Http\Controllers\OfferComparisonController::class, 'storeSheetComment'])
         ->name('offer-comparison.sheet-comment');
+    Route::post('/poredjenje-ponuda/{comparison}/celija-izmena', [\App\Http\Controllers\OfferComparisonController::class, 'storeCellNote'])
+        ->name('offer-comparison.cell-note');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateDraftComment'])
         ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
