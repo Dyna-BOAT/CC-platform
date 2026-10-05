@@ -664,9 +664,11 @@ class OfferComparisonController extends Controller
         }
         $comparison->load($with);
         $allSheetCount = count($sheetCatalog);
+        $gridPreview = $pick['sheets'] === [];
+        $lineTotal = (int) $comparison->lines()->count();
         $comparison->setRelation(
             'lines',
-            $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
+            $gridPreview ? $this->firstLines($comparison, 300) : $this->linesForPick($comparison, $pick)
         );
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
@@ -708,12 +710,12 @@ class OfferComparisonController extends Controller
         $sheetComments = $this->sheetComments($comparison);
         $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
-        $gridAwaiting = $pick['sheets'] === [];
-        $wholeGrid = ! $gridAwaiting && count($pick['sheets']) === $allSheetCount;
+        $wholeGrid = ! $gridPreview && count($pick['sheets']) === $allSheetCount;
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
-        $gridPickLabel = $gridAwaiting ? null : $this->gridPickLabel($pick, $comparison);
+        $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
+        $gridPreviewCount = $comparison->lines->count();
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -740,7 +742,9 @@ class OfferComparisonController extends Controller
             'viewPrefs',
             'izlaznaZipReady',
             'gridPickLabel',
-            'gridAwaiting',
+            'gridPreview',
+            'gridPreviewCount',
+            'lineTotal',
             'sheetCatalog'
         ));
     }
@@ -2447,6 +2451,11 @@ class OfferComparisonController extends Controller
         });
 
         return $query->get();
+    }
+
+    private function firstLines(OfferComparison $comparison, int $limit)
+    {
+        return $comparison->lines()->with('values')->limit($limit)->get();
     }
 
     private function packSheet(string $file, string $sheet): string

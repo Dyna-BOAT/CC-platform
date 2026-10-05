@@ -220,8 +220,8 @@
             @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            @unless($gridAwaiting ?? false)
-                <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-outline-secondary btn-sm">Prazan grid</a>
+            @unless($gridPreview ?? false)
+                <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-outline-secondary btn-sm">Prvih 300</a>
             @endunless
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
                class="btn btn-outline-secondary btn-sm">← Lista</a>
@@ -236,7 +236,9 @@
         </div>
     </div>
 
-    @if(! empty($gridPickLabel))
+    @if($gridPreview ?? false)
+        <div class="alert alert-light border small py-2">Učitano prvih {{ (int) ($gridPreviewCount ?? 0) }} od {{ (int) ($lineTotal ?? 0) }} redova. Vrednost ispod važi za ove redove.</div>
+    @elseif(! empty($gridPickLabel))
         <div class="alert alert-light border small py-2">Učitani sheetovi: {{ $gridPickLabel }}. Ponude i dokumenti su svi. Vrednost ispod važi za učitane redove.</div>
     @endif
 
@@ -923,19 +925,19 @@
             </div>
         @endif
 
-        @if($gridAwaiting ?? false)
-            @php
-                $awaitGroups = [];
-                foreach (($sheetCatalog ?? []) as $catalogRow) {
-                    $awaitLabel = $catalogRow['file'] !== '' ? $catalogRow['file'] : 'Bez fajla';
-                    $awaitGroups[$awaitLabel][] = $catalogRow;
-                }
-            @endphp
+        @php
+            $awaitGroups = [];
+            foreach (($sheetCatalog ?? []) as $catalogRow) {
+                $awaitLabel = $catalogRow['file'] !== '' ? $catalogRow['file'] : 'Bez fajla';
+                $awaitGroups[$awaitLabel][] = $catalogRow;
+            }
+        @endphp
+        @if($awaitGroups !== [])
             <form method="GET" action="{{ route('offer-comparison.show', $comparison) }}" class="card mb-3">
                 <div class="card-body py-3">
-                    <div class="fw-semibold mb-2">Grid je prazan. Dokumenti, sheetovi i ponude su učitani. Izaberi sheetove čije redove želiš da vidiš.</div>
+                    <div class="fw-semibold mb-2">Drugi sheetovi. Označi ih da u grid uđu samo njihovi redovi.</div>
                     <div class="d-flex flex-column gap-2 mb-3">
-                        @forelse($awaitGroups as $awaitFile => $awaitRows)
+                        @foreach($awaitGroups as $awaitFile => $awaitRows)
                             <div>
                                 <div class="small fw-semibold text-break">{{ $awaitFile }}</div>
                                 <div class="d-flex flex-wrap gap-2 mt-1">
@@ -950,33 +952,13 @@
                                     @endforeach
                                 </div>
                             </div>
-                        @empty
-                            <div class="text-muted small">Nema redova u pripremi.</div>
-                        @endforelse
+                        @endforeach
                     </div>
                     <input type="hidden" name="prikaz" value="1">
-                    <button type="submit" class="btn btn-primary btn-sm">Učitaj redove</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Učitaj sheetove</button>
                 </div>
             </form>
-            <div class="table-responsive border rounded mb-3">
-                <table class="table table-bordered table-sm mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Predmer</th>
-                            @foreach($bids as $bid)
-                                <th>{{ $bid->displayLabel() }}</th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td colspan="{{ 1 + $bids->count() }}" class="text-muted">Nema učitanih redova.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
         @endif
-        @unless($gridAwaiting ?? false)
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             @php
                 $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();
@@ -1400,7 +1382,6 @@
             Poslednji red tabele: ručni unos nove pozicije (naknadna pozicija).
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
-        @endunless
     @elseif($comparison->status === 'processing')
         <div class="alert alert-warning">Obrada u toku — osveži stranicu za trenutak.</div>
     @else
