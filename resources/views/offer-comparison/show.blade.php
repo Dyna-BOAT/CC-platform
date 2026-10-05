@@ -995,18 +995,27 @@
                 <thead class="table-light">
                     <tr>
                         @if($useExcelGrid)
-                            @foreach($excelHeaders as $headerLabel)
-                                <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>{{ $headerLabel }}</th>
+                            @foreach($excelHeaders as $headerIndex => $headerLabel)
+                                <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
+                                    <span class="d-inline-flex align-items-start gap-1">
+                                        <span>{{ $headerLabel }}</span>
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </span>
+                                </th>
                             @endforeach
                         @else
-                        <th>Oznaka</th>
-                        <th class="oc-sticky">Šifra / rb</th>
-                        <th>Opis predmer</th>
-                        <th>JM</th>
-                        <th>Predmer kol.</th>
-                        <th>Predmer jc</th>
-                        <th>Predmer uk.</th>
-                        <th>Isporuka predmer</th>
+                        @foreach(['Oznaka', 'Šifra / rb', 'Opis predmer', 'JM', 'Predmer kol.', 'Predmer jc', 'Predmer uk.', 'Isporuka predmer'] as $legacyIndex => $legacyLabel)
+                        <th @if($legacyIndex === 1) class="oc-sticky" @endif>
+                            <span class="d-inline-flex align-items-start gap-1">
+                                <span>{{ $legacyLabel }}</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </span>
+                        </th>
+                        @endforeach
                         @endif
                         @foreach($bids as $bid)
                             <th colspan="5" class="text-center" data-bid-col="{{ $bid->id }}">
@@ -1083,6 +1092,7 @@
                                             || (int) ($block['ukupno_index'] ?? -1) === (int) $cellIndex;
                                     @endphp
                                     <td class="{{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
+                                        data-oc-col="g-{{ $cellIndex }}"
                                         @if($isPriceCell) data-bid-id="" title="Zadrži cenu iz predmera investitora" @endif>
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
                                             <div>
@@ -1099,7 +1109,7 @@
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
                                         @endif
-                                        {{ $gridCell !== '' && $gridCell !== null ? $gridCell : '—' }}
+                                        <span class="js-oc-cell-value">{{ $gridCell !== '' && $gridCell !== null ? $gridCell : '' }}</span>@if($gridCell === '' || $gridCell === null)<span class="text-muted">—</span>@endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,
                                             'cellKey' => 'g:'.$cellIndex,
@@ -1109,7 +1119,8 @@
                                     </td>
                                 @endforeach
                             @else
-                            <td>
+                            <td data-oc-col="p-0">
+                                <span class="js-oc-cell-value d-none"></span>
                                 <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
                                     <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
                                 </div>
@@ -1118,36 +1129,39 @@
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td class="oc-sticky">
+                            <td class="oc-sticky" data-oc-col="p-1">
+                                <span class="js-oc-cell-value d-none">{{ trim(($row['sifra'] ?: '').((! empty($row['redni_broj'])) ? ' '.$row['redni_broj'] : '')) }}</span>
                                 <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
                                 @if(! empty($row['redni_broj']))
                                     <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td style="min-width:180px;max-width:320px;"
-                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif>{!! $row['opis_html'] !!}
+                            <td style="min-width:180px;max-width:320px;" data-oc-col="p-2"
+                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif><span class="js-oc-cell-value">{!! $row['opis_html'] !!}</span>
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td>{{ $row['jm'] ?: '—' }}
+                            <td data-oc-col="p-3"><span class="js-oc-cell-value">{{ $row['jm'] ?: '' }}</span>{{ ($row['jm'] ?? '') !== '' && $row['jm'] !== null ? '' : '—' }}
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:jm', 'note' => $rowNotes['p:jm'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td>{{ $fmt($row['predmer_kolicina'] ?? null) }}
+                            <td data-oc-col="p-4"><span class="js-oc-cell-value">{{ $row['predmer_kolicina'] === null || $row['predmer_kolicina'] === '' ? '' : $fmt($row['predmer_kolicina']) }}</span>{{ $row['predmer_kolicina'] === null || $row['predmer_kolicina'] === '' ? '—' : '' }}
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-oc-col="p-5"
                                 data-bid-id=""
                                 title="Zadrži cenu iz predmera investitora">
-                                {{ $fmt($row['predmer_cena'] ?? null) }}
+                                <span class="js-oc-cell-value">{{ $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '' : $fmt($row['predmer_cena']) }}</span>{{ $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '—' : '' }}
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-oc-col="p-6"
                                 data-bid-id=""
                                 title="Zadrži cenu iz predmera investitora">
-                                {{ $fmt($row['predmer_ukupno'] ?? null) }}
+                                <span class="js-oc-cell-value">{{ $row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '' : $fmt($row['predmer_ukupno']) }}</span>{{ $row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : '' }}
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}
+                            <td data-oc-col="p-7"><span class="js-oc-cell-value">{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '' }}</span>{{ ($row['predmer_isporuka'] ?? '') !== '' ? '' : '—' }}
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @endif
@@ -1824,6 +1838,48 @@
 
         const gridRoot = document.getElementById('oc-cmp-scroll') || table;
         const cellNoteUrl = gridRoot.getAttribute('data-cell-note-url') || '';
+        gridRoot.addEventListener('click', function (e) {
+            const btn = e.target.closest('.js-oc-copy-col');
+            if (!btn || !gridRoot.contains(btn)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const col = btn.getAttribute('data-oc-col');
+            const tableEl = btn.closest('table');
+            if (!col || !tableEl) return;
+            const header = btn.parentElement?.querySelector('span')?.textContent?.trim() || '';
+            const lines = header ? [header] : [];
+            tableEl.querySelectorAll('tbody tr.js-cmp-row').forEach((tr) => {
+                const cell = tr.querySelector('[data-oc-col="' + CSS.escape(col) + '"] .js-oc-cell-value');
+                let text = cell ? cell.textContent : '';
+                text = text.replace(/\s+/g, ' ').trim();
+                if (text === '—') text = '';
+                lines.push(text);
+            });
+            const payload = lines.join('\n');
+            const mark = function () {
+                const icon = btn.querySelector('i');
+                if (!icon) return;
+                icon.className = 'bi bi-check2';
+                setTimeout(function () { icon.className = 'bi bi-clipboard'; }, 1200);
+            };
+            const fallback = function () {
+                const area = document.createElement('textarea');
+                area.value = payload;
+                area.setAttribute('readonly', 'readonly');
+                area.style.position = 'fixed';
+                area.style.left = '-9999px';
+                document.body.appendChild(area);
+                area.select();
+                document.execCommand('copy');
+                area.remove();
+                mark();
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(payload).then(mark).catch(fallback);
+            } else {
+                fallback();
+            }
+        });
         gridRoot.addEventListener('click', function (e) {
             const pencil = e.target.closest('.js-oc-cell-pencil');
             const eye = e.target.closest('.js-oc-cell-eye');
