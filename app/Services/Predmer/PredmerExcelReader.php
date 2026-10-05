@@ -752,10 +752,13 @@ class PredmerExcelReader
             if ($resource) {
                 ob_start();
                 $render = $drawing->getRenderingFunction();
-                if (! in_array($render, ['imagepng', 'imagejpeg', 'imagegif'], true)) {
-                    $render = 'imagepng';
+                if ($render === 'imagejpeg') {
+                    imagejpeg($resource);
+                } elseif ($render === 'imagegif') {
+                    imagegif($resource);
+                } else {
+                    imagepng($resource);
                 }
-                $render($resource);
                 $bytes = ob_get_clean();
             }
         } elseif ($drawing instanceof Drawing) {
