@@ -23,6 +23,7 @@ class PredmerExcelReader
         }
         $out = [];
         $ss = IOFactory::load($path);
+        $inCellImages = $this->inCellImagesBySheet($path);
         foreach ($ss->getAllSheets() as $sheet) {
             $title = (string) $sheet->getTitle();
             if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
@@ -38,6 +39,7 @@ class PredmerExcelReader
             $headers = $this->headers($headerRow);
             $gridHeaders = $this->gridHeaders($headerRow);
             $imagesByRow = $this->imagesByRow($sheet);
+            $this->mergeRowImages($imagesByRow, $inCellImages[$title] ?? []);
             $gridCount = max(count($gridHeaders), $this->maxImageColumn($imagesByRow) + 1);
             for ($c = count($gridHeaders); $c < $gridCount; $c++) {
                 $gridHeaders[] = 'Kolona '.($c + 1);
@@ -487,6 +489,241 @@ class PredmerExcelReader
         }
 
         return $byRow;
+    }
+
+    /**
+     * Slike ubačene u ćeliju (noviji Excel i DISPIMG). Ključ je naziv sheeta.
+     *
+     * @return array<string, array<int, array<int, list<array{bytes: string, mime: string, width: int, height: int}>>>>
+     */
+    private function inCellImagesBySheet(string $path): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if (! in_array($ext, ['xlsx', 'xlsm'], true) || ! class_exists(\ZipArchive::class)) {
+            return [];
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true) {
+            return [];
+        }
+
+        $bySheet = [];
+        $richImages = $this->zipImageMap($zip, 'xl/richData/_rels/richValueRel.xml.rels', 'xl/richData');
+        $dispimgImages = $this->dispimgImageMap($zip);
+        $sheets = $this->zipSheetPaths($zip);
+        foreach ($sheets as $title => $sheetPath) {
+            $xml = $zip->getFromName($sheetPath);
+            if (! is_string($xml) || $xml === '') {
+                continue;
+            }
+            if (preg_match_all('/<c\b([^>]*)>/', $xml, $cells, PREG_SET_ORDER)) {
+                foreach ($cells as $cell) {
+                    $attrs = $cell[1];
+                    if (! preg_match('/\br="([A-Z]+)(\d+)"/i', $attrs, $ref) || ! preg_match('/\bvm="(\d+)"/', $attrs, $vm)) {
+                        continue;
+                    }
+                    $media = $richImages[(int) $vm[1]] ?? null;
+                    $image = $media ? $this->zipCellImage($zip, $media) : null;
+                    if ($image === null) {
+                        continue;
+                    }
+                    $col = Coordinate::columnIndexFromString(strtoupper($ref[1])) - 1;
+                    $bySheet[$title][(int) $ref[2]][$col][] = $image;
+                }
+            }
+            if ($dispimgImages !== [] && preg_match_all('/<c\b[^>]*\br="([A-Z]+)(\d+)"[^>]*>(?:(?!<\/c>)[\s\S])*?DISPIMG\(\s*(?:&quot;|")([^"&]+)/i', $xml, $disp, PREG_SET_ORDER)) {
+                foreach ($disp as $hit) {
+                    $media = $dispimgImages[$hit[3]] ?? null;
+                    $image = $media ? $this->zipCellImage($zip, $media) : null;
+                    if ($image === null) {
+                        continue;
+                    }
+                    $col = Coordinate::columnIndexFromString(strtoupper($hit[1])) - 1;
+                    $bySheet[$title][(int) $hit[2]][$col][] = $image;
+                }
+            }
+        }
+        $zip->close();
+
+        return $bySheet;
+    }
+
+    /**
+     * @param  array<int, array<int, list<array{bytes: string, mime: string, width: int, height: int}>>>  $into
+     * @param  array<int, array<int, list<array{bytes: string, mime: string, width: int, height: int}>>>  $extra
+     */
+    private function mergeRowImages(array &$into, array $extra): void
+    {
+        foreach ($extra as $row => $cols) {
+            foreach ($cols as $col => $images) {
+                if (($into[$row][$col] ?? []) !== []) {
+                    continue;
+                }
+                $into[$row][$col] = $images;
+            }
+        }
+    }
+
+    /**
+     * @return array<int, string> 1-based redosled i broj iz rId
+     */
+    private function zipImageMap(\ZipArchive $zip, string $relsPath, string $baseDir): array
+    {
+        $xml = $zip->getFromName($relsPath);
+        if (! is_string($xml) || $xml === '') {
+            return [];
+        }
+        $map = [];
+        $order = 0;
+        if (! preg_match_all('/<Relationship\b([^>]*)\/?>/', $xml, $rels, PREG_SET_ORDER)) {
+            return [];
+        }
+        foreach ($rels as $rel) {
+            $attrs = $rel[1];
+            if (! str_contains($attrs, 'image')) {
+                continue;
+            }
+            if (! preg_match('/\bId="([^"]+)"/', $attrs, $id) || ! preg_match('/\bTarget="([^"]+)"/', $attrs, $target)) {
+                continue;
+            }
+            $media = $this->zipResolve($baseDir, $target[1]);
+            $order++;
+            $map[$order] = $media;
+            if (preg_match('/(\d+)$/', $id[1], $num)) {
+                $map[(int) $num[1]] = $media;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function dispimgImageMap(\ZipArchive $zip): array
+    {
+        $xml = $zip->getFromName('xl/cellimages.xml');
+        if (! is_string($xml) || $xml === '') {
+            return [];
+        }
+        $mediaByRel = $this->zipImageMap($zip, 'xl/_rels/cellimages.xml.rels', 'xl');
+        $relsXml = $zip->getFromName('xl/_rels/cellimages.xml.rels');
+        $relToMedia = [];
+        if (is_string($relsXml) && preg_match_all('/<Relationship\b([^>]*)\/?>/', $relsXml, $rels, PREG_SET_ORDER)) {
+            $order = 0;
+            foreach ($rels as $rel) {
+                $attrs = $rel[1];
+                if (! preg_match('/\bId="([^"]+)"/', $attrs, $id) || ! preg_match('/\bTarget="([^"]+)"/', $attrs, $target)) {
+                    continue;
+                }
+                $order++;
+                $relToMedia[$id[1]] = $this->zipResolve('xl', $target[1]);
+                $relToMedia[(string) $order] = $relToMedia[$id[1]];
+            }
+        }
+        $map = [];
+        if (! preg_match_all('/name="(ID_[^"]+)"[\s\S]{0,800}?r:embed="([^"]+)"/', $xml, $pics, PREG_SET_ORDER)) {
+            return [];
+        }
+        foreach ($pics as $pic) {
+            $media = $relToMedia[$pic[2]] ?? null;
+            if ($media === null && preg_match('/(\d+)$/', $pic[2], $num)) {
+                $media = $mediaByRel[(int) $num[1]] ?? null;
+            }
+            if (is_string($media) && $media !== '') {
+                $map[$pic[1]] = $media;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function zipSheetPaths(\ZipArchive $zip): array
+    {
+        $workbook = $zip->getFromName('xl/workbook.xml');
+        $rels = $zip->getFromName('xl/_rels/workbook.xml.rels');
+        if (! is_string($workbook) || ! is_string($rels)) {
+            return [];
+        }
+        $targets = [];
+        if (preg_match_all('/<Relationship\b([^>]*)\/?>/', $rels, $items, PREG_SET_ORDER)) {
+            foreach ($items as $item) {
+                if (! preg_match('/\bId="([^"]+)"/', $item[1], $id) || ! preg_match('/\bTarget="([^"]+)"/', $item[1], $target)) {
+                    continue;
+                }
+                if (! str_contains($target[1], 'worksheet')) {
+                    continue;
+                }
+                $targets[$id[1]] = $this->zipResolve('xl', $target[1]);
+            }
+        }
+        $sheets = [];
+        if (preg_match_all('/<sheet\b([^>]*)\/?>/', $workbook, $items, PREG_SET_ORDER)) {
+            foreach ($items as $item) {
+                if (! preg_match('/\bname="([^"]+)"/', $item[1], $name) || ! preg_match('/r:id="([^"]+)"/', $item[1], $id)) {
+                    continue;
+                }
+                $path = $targets[$id[1]] ?? null;
+                if (is_string($path)) {
+                    $sheets[html_entity_decode($name[1], ENT_QUOTES | ENT_XML1)] = $path;
+                }
+            }
+        }
+
+        return $sheets;
+    }
+
+    private function zipResolve(string $baseDir, string $target): string
+    {
+        $target = str_replace('\\', '/', $target);
+        if (str_starts_with($target, '/')) {
+            return ltrim($target, '/');
+        }
+        $parts = [];
+        foreach (explode('/', trim($baseDir, '/').'/'.$target) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..') {
+                array_pop($parts);
+                continue;
+            }
+            $parts[] = $part;
+        }
+
+        return implode('/', $parts);
+    }
+
+    /**
+     * @return array{bytes: string, mime: string, width: int, height: int}|null
+     */
+    private function zipCellImage(\ZipArchive $zip, string $mediaPath): ?array
+    {
+        $bytes = $zip->getFromName($mediaPath);
+        if (! is_string($bytes) || $bytes === '') {
+            return null;
+        }
+        $shrunk = $this->shrinkImage($bytes);
+        if ($shrunk === null) {
+            return null;
+        }
+        $info = @getimagesizefromstring($shrunk['bytes']);
+        $width = is_array($info) ? (int) ($info[0] ?? 120) : 120;
+        $height = is_array($info) ? (int) ($info[1] ?? 80) : 80;
+        if ($width > 220 && $width > 0) {
+            $height = max(1, (int) round($height * 220 / $width));
+            $width = 220;
+        }
+
+        return [
+            'bytes' => $shrunk['bytes'],
+            'mime' => $shrunk['mime'],
+            'width' => max(1, $width),
+            'height' => max(1, $height),
+        ];
     }
 
     /**

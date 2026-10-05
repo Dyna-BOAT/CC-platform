@@ -106,6 +106,33 @@ class OfferComparisonIzlaznaDraftService
         return OfferComparisonIzlaznaDraft::create($payload);
     }
 
+    public function deleteDraft(OfferComparison $comparison, OfferComparisonIzlaznaDraft $draft): void
+    {
+        if ((int) $draft->offer_comparison_id !== (int) $comparison->id) {
+            throw new \RuntimeException('Draft ne pripada ovoj analizi.');
+        }
+
+        foreach ([$draft->predmer_disk_path, $draft->predracun_disk_path] as $relative) {
+            if (is_string($relative) && $relative !== '' && Storage::disk('local')->exists($relative)) {
+                Storage::disk('local')->delete($relative);
+            }
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $changed = false;
+        foreach (['opened_draft_id', 'izlazna_draft_id'] as $key) {
+            if ((int) ($meta[$key] ?? 0) === (int) $draft->id) {
+                unset($meta[$key]);
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $comparison->update(['meta' => $meta]);
+        }
+
+        $draft->delete();
+    }
+
     public function openDraft(OfferComparison $comparison, OfferComparisonIzlaznaDraft $source): void
     {
         if ((int) $source->offer_comparison_id !== (int) $comparison->id) {

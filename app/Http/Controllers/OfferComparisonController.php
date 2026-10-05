@@ -106,6 +106,8 @@ class OfferComparisonController extends Controller
         foreach ($comparisons as $comparisonRow) {
             $canCopyComparison[(int) $comparisonRow->id] = $this->canEditObrada($comparisonRow);
         }
+        $user = Auth::user();
+        $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -117,7 +119,8 @@ class OfferComparisonController extends Controller
             'projects',
             'izlaznaInProgressCount',
             'sentPonude',
-            'canCopyComparison'
+            'canCopyComparison',
+            'canDeleteVariant'
         ));
     }
 
@@ -1265,6 +1268,30 @@ class OfferComparisonController extends Controller
             return back()->with('success', 'Novi draft v'.$copy->version_no.' je kopija v'.$draft->version_no.'.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Kopija drafta nije sačuvana: '.$e->getMessage());
+        }
+    }
+
+    public function destroyIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft,
+        OfferComparisonIzlaznaDraftService $drafts
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+        $user = Auth::user();
+        abort_unless(
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']),
+            403
+        );
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+
+        $version = (int) $draft->version_no;
+        try {
+            $drafts->deleteDraft($comparison, $draft);
+
+            return back()->with('success', 'Varijanta v'.$version.' je obrisana.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Varijanta nije obrisana: '.$e->getMessage());
         }
     }
 
