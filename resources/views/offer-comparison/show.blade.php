@@ -834,7 +834,7 @@
                 </div>
                 <div class="collapse" id="oc-tender-docs-files">
                     <div class="card-body py-2">
-                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Sheet nije zaključan — može ga obrađivati više osoba.</div>
+                        <div class="small text-muted mb-2">Jedan Excel fajl, ispod njega njegovi sheetovi. Čekboks fajla ga uključuje u prikaz predmera. Čekboks sheeta određuje da li taj sheet ulazi u poređenje. Komentar sheeta vidi ceo tenderski tim. Ko na sheetu poveže poziciju sa ponudom ulazi na listu Obrađuju.</div>
             <div class="d-flex flex-column gap-2 small" id="cmp-file-filters">
                 @foreach($predmerFileFilterOptions as $fileOpt)
                     @php
@@ -915,6 +915,31 @@
                                                 @if($readyAt) · {{ $readyAt->format('d.m. H:i') }}@endif
                                             </span>
                                         @endif
+                                        @php
+                                            $sheetNotes = ($sheetComments ?? [])[$fileOpt.'||'.$sheet]
+                                                ?? ($sheetComments ?? [])[$fileOpt.'||'.$sheetShort]
+                                                ?? [];
+                                        @endphp
+                                        <div class="w-100">
+                                            @foreach($sheetNotes as $note)
+                                                <div class="small mt-1">
+                                                    <span class="fw-semibold">{{ $note['name'] ?? '' }}</span>
+                                                    @if(! empty($note['at']))
+                                                        <span class="text-muted">{{ $note['at'] }}</span>
+                                                    @endif
+                                                    <div style="white-space:pre-wrap;">{{ $note['text'] ?? '' }}</div>
+                                                </div>
+                                            @endforeach
+                                            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                                <form method="POST" action="{{ route('offer-comparison.sheet-comment', $comparison) }}" class="d-flex flex-wrap gap-1 mt-1">
+                                                    @csrf
+                                                    <input type="hidden" name="file_name" value="{{ $fileOpt }}">
+                                                    <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                                    <input type="text" name="comment" class="form-control form-control-sm" maxlength="2000" placeholder="Komentar sheeta" required style="min-width:12rem;flex:1;">
+                                                    <button type="submit" class="btn btn-sm btn-outline-dark">Dodaj komentar</button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>
@@ -1941,12 +1966,10 @@
                             el.textContent = fmt(byFile[key] || 0);
                         });
                     }
-                    if (data.worked_by_name || (Array.isArray(data.worked_names) && data.worked_names.length)) {
+                    if (Array.isArray(data.worked_names) && data.worked_names.length) {
                         const sheet = data.worked_sheet || '';
                         const file = data.worked_file || '';
-                        const names = Array.isArray(data.worked_names) && data.worked_names.length
-                            ? data.worked_names.join(', ')
-                            : data.worked_by_name;
+                        const names = data.worked_names.join(', ');
                         document.querySelectorAll('.js-oc-worked').forEach((el) => {
                             const elSheet = el.getAttribute('data-worked-sheet') || '';
                             const elRaw = el.getAttribute('data-worked-raw') || '';

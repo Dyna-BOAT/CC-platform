@@ -644,6 +644,7 @@ class OfferComparisonController extends Controller
         $bidTeamComments = $this->bidTeamComments($comparison);
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
         $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
+        $sheetComments = $this->sheetComments($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
         $izlaznaZipReady = $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
@@ -666,6 +667,7 @@ class OfferComparisonController extends Controller
             'bidTeamComments',
             'selectedValue',
             'sheetWorkerLabels',
+            'sheetComments',
             'viewPrefs',
             'izlaznaZipReady'
         ));
@@ -822,6 +824,39 @@ class OfferComparisonController extends Controller
         $bid->update(['comment' => $data['comment'] ?? null]);
 
         return back()->with('success', 'Komentar dokumenta je sačuvan.');
+    }
+
+    public function storeSheetComment(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'file_name' => 'required|string|max:255',
+            'sheet_name' => 'required|string|max:191',
+            'comment' => 'required|string|max:2000',
+        ]);
+
+        $file = trim($data['file_name']);
+        $sheet = trim($data['sheet_name']);
+        $text = trim($data['comment']);
+        abort_if($file === '' || $sheet === '' || $text === '', 422);
+        abort_unless($this->predmerSheetExists($comparison, $file, $sheet), 422, 'Sheet nije deo tenderske dokumentacije.');
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $key = $file.'||'.$sheet;
+        $list = is_array($meta['sheet_comments'][$key] ?? null) ? $meta['sheet_comments'][$key] : [];
+        $list[] = [
+            'user_id' => (int) Auth::id(),
+            'name' => (string) (Auth::user()?->name ?: 'Korisnik'),
+            'text' => $text,
+            'at' => now()->format('d.m.Y H:i'),
+        ];
+        $meta['sheet_comments'][$key] = $list;
+        $comparison->update(['meta' => $meta]);
+
+        return back()->with('success', 'Komentar sheeta je sačuvan. Vidi ga ceo tenderski tim.');
     }
 
     public function updateDraftComment(
@@ -2160,8 +2195,9 @@ class OfferComparisonController extends Controller
         }
         $now = now();
         $sheet = trim((string) ($line->source_sheet ?? ''));
-        $workerIds = [(int) $userId];
-        if ($sheet !== '' && Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+        $workerIds = [];
+        if ($bidId && $sheet !== '' && Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+            $workerIds = [(int) $userId];
             $hasWorkers = Schema::hasColumn('offer_comparison_sheet_statuses', 'worker_ids');
             $matches = OfferComparisonSheetStatus::query()
                 ->where('offer_comparison_id', $comparison->id)
@@ -2254,6 +2290,37 @@ class OfferComparisonController extends Controller
             'total' => round($total, 2),
             'by_file' => $byFile,
         ];
+    }
+
+    /**
+     * @return array<string, list<array{user_id: int, name: string, text: string, at: string}>>
+     */
+    private function sheetComments(OfferComparison $comparison): array
+    {
+        $raw = $comparison->meta['sheet_comments'] ?? [];
+
+        return is_array($raw) ? $raw : [];
+    }
+
+    private function predmerSheetExists(OfferComparison $comparison, string $file, string $sheet): bool
+    {
+        $groups = $comparison->meta['available_sheets_by_file']['predmer'] ?? null;
+        if (! is_array($groups) || $groups === []) {
+            $available = $comparison->meta['available_sheets']['predmer'] ?? [];
+
+            return is_array($available) && in_array($sheet, $available, true);
+        }
+        foreach ($groups as $group) {
+            $name = trim((string) ($group['file_name'] ?? ''));
+            if ($name !== $file) {
+                continue;
+            }
+            $sheets = is_array($group['sheets'] ?? null) ? $group['sheets'] : [];
+
+            return in_array($sheet, $sheets, true);
+        }
+
+        return false;
     }
 
     /**

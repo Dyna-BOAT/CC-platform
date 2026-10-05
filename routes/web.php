@@ -1043,6 +1043,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.add-bids');
     Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateBidComment'])
         ->name('offer-comparison.bids.comment');
+    Route::post('/poredjenje-ponuda/{comparison}/sheet-komentar', [\App\Http\Controllers\OfferComparisonController::class, 'storeSheetComment'])
+        ->name('offer-comparison.sheet-comment');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateDraftComment'])
         ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
