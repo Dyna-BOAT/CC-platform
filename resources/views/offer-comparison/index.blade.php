@@ -140,35 +140,56 @@
                                 <span class="badge text-bg-{{ $badge }}">{{ $c->status }}</span>
                             </td>
                             <td>
-                                @if($c->izlaznaPublished())
-                                    <span class="badge text-bg-success">Objavljena</span>
-                                @elseif($c->izlaznaInProgress())
-                                    <span class="badge text-bg-warning text-dark">U toku</span>
-                                    @if(($c->open_izlazna_drafts_count ?? 0) > 0)
-                                        <div class="small text-muted">draft: {{ $c->open_izlazna_drafts_count }}</div>
-                                    @elseif(($c->ready_sheets_count ?? 0) > 0)
+                                @php
+                                    $draftRows = $c->relationLoaded('izlaznaDrafts') ? $c->izlaznaDrafts : collect();
+                                    $linkedSentIds = $draftRows->pluck('tender_ponuda_id')->filter()->map(fn ($id) => (int) $id)->all();
+                                    $metaPonudaId = (int) ($c->meta['izlazna_ponuda_id'] ?? 0);
+                                @endphp
+                                @if($draftRows->isEmpty() && $metaPonudaId === 0)
+                                    @if($c->izlaznaInProgress() && ($c->ready_sheets_count ?? 0) > 0)
+                                        <span class="badge text-bg-warning text-dark">U toku</span>
                                         <div class="small text-muted">sheet: {{ $c->ready_sheets_count }} spremno</div>
+                                    @else
+                                        <span class="text-muted small">—</span>
                                     @endif
-                                @elseif(($c->izlaznaDrafts ?? collect())->isEmpty())
-                                    <span class="text-muted small">—</span>
                                 @endif
-                                @foreach($c->relationLoaded('izlaznaDrafts') ? $c->izlaznaDrafts : [] as $draft)
-                                    <div class="d-flex align-items-center gap-1 mt-1">
-                                        <span class="small">v{{ $draft->version_no }}</span>
+                                <div class="d-flex flex-column gap-1">
+                                @foreach($draftRows as $draft)
+                                    @php
+                                        $sentPonuda = ($sentPonude ?? collect())[(int) $draft->tender_ponuda_id] ?? null;
+                                        $sentLabel = $sentPonuda ? 'v'.$sentPonuda->verzija_br : 'v'.$draft->version_no;
+                                    @endphp
+                                    <div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1 bg-white">
+                                        @if($draft->isPublished())
+                                            <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata {{ $sentLabel }}</span>
+                                        @else
+                                            <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Draft v{{ $draft->version_no }}</span>
+                                        @endif
                                         @if($canCopyComparison[$c->id] ?? false)
-                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}"
-                                                  onsubmit="return confirm('Napraviti novi draft kao kopiju v{{ $draft->version_no }}? Izbor cena na gridu prelazi na tu verziju.');">
+                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}" class="mb-0"
+                                                  onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-dark">Kopiraj</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-dark text-nowrap">
+                                                    <i class="bi bi-copy"></i> Kopiraj
+                                                </button>
                                             </form>
                                         @endif
                                     </div>
                                 @endforeach
+                                @if($metaPonudaId > 0 && ! in_array($metaPonudaId, $linkedSentIds, true))
+                                    @php $sentPonuda = ($sentPonude ?? collect())[$metaPonudaId] ?? null; @endphp
+                                    <div class="border rounded px-2 py-1 bg-white">
+                                        <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata {{ $sentPonuda ? 'v'.$sentPonuda->verzija_br : '' }}</span>
+                                    </div>
+                                @endif
+                                </div>
                             </td>
                             <td class="small">{{ $c->user?->name }}</td>
                             <td class="small">{{ optional($c->created_at)->format('d.m.Y H:i') }}</td>
                             <td class="text-end">
-                                <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm">Otvori</a>
+                                <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
+                                    <i class="bi bi-box-arrow-up-right"></i> Otvori
+                                </a>
                             </td>
                         </tr>
                     @empty

@@ -85,6 +85,23 @@ class OfferComparisonController extends Controller
         $izlaznaInProgressCount = $comparisons->getCollection()->filter(
             fn (OfferComparison $c) => $c->izlaznaInProgress()
         )->count();
+        $sentPonudaIds = [];
+        foreach ($comparisons as $comparisonRow) {
+            $metaPonudaId = (int) ($comparisonRow->meta['izlazna_ponuda_id'] ?? 0);
+            if ($metaPonudaId > 0) {
+                $sentPonudaIds[] = $metaPonudaId;
+            }
+            if ($comparisonRow->relationLoaded('izlaznaDrafts')) {
+                foreach ($comparisonRow->izlaznaDrafts as $draftRow) {
+                    if ($draftRow->tender_ponuda_id) {
+                        $sentPonudaIds[] = (int) $draftRow->tender_ponuda_id;
+                    }
+                }
+            }
+        }
+        $sentPonude = $sentPonudaIds === []
+            ? collect()
+            : TenderPonuda::query()->whereIn('id', array_values(array_unique($sentPonudaIds)))->get()->keyBy('id');
         $canCopyComparison = [];
         foreach ($comparisons as $comparisonRow) {
             $canCopyComparison[(int) $comparisonRow->id] = $this->canEditObrada($comparisonRow);
@@ -99,6 +116,7 @@ class OfferComparisonController extends Controller
             'tenders',
             'projects',
             'izlaznaInProgressCount',
+            'sentPonude',
             'canCopyComparison'
         ));
     }

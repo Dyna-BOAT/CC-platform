@@ -605,14 +605,22 @@
                                     <td>
                                         <div>v{{ $draft->version_no }}</div>
                                         @if($canEditObrada ?? false)
-                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$comparison, $draft]) }}" class="mt-1"
-                                                  onsubmit="return confirm('Napraviti novi draft kao kopiju v{{ $draft->version_no }}? Izbor cena na gridu prelazi na tu verziju.');">
+                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$comparison, $draft]) }}" class="mt-1 mb-0"
+                                                  onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-dark">Kopiraj</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-dark text-nowrap">
+                                                    <i class="bi bi-copy"></i> Kopiraj
+                                                </button>
                                             </form>
                                         @endif
                                     </td>
-                                    <td><span class="badge text-bg-secondary">{{ $draft->status }}</span></td>
+                                    <td>
+                                        @if($draft->isPublished())
+                                            <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata</span>
+                                        @else
+                                            <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Draft</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $draftPercent === null ? '—' : $draftPercent.'%' }}</td>
                                     <td>{{ $draftMargin === null ? '—' : $draftMargin.'%' }}</td>
                                     <td style="min-width:220px;">
