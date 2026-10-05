@@ -30,6 +30,7 @@ use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TenderTeamAccess;
+use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -635,11 +636,11 @@ class OfferComparisonController extends Controller
     ) {
         $this->ensureTables();
 
-        if ($request->input('prikaz') !== '1') {
-            return $this->chooseView($comparison);
-        }
-        $pick = $this->gridPick($request, $comparison);
-        if ($pick['sheets'] === []) {
+        $sheetCatalog = $this->sheetCatalog($comparison);
+        $pick = $request->input('prikaz') === '1'
+            ? $this->gridPick($request, $comparison)
+            : ['sheets' => [], 'bid_ids' => []];
+        if ($request->input('prikaz') === '1' && $pick['sheets'] === []) {
             return redirect()
                 ->route('offer-comparison.show', $comparison)
                 ->with('error', 'Izaberi bar jedan sheet.');
@@ -649,30 +650,24 @@ class OfferComparisonController extends Controller
             'user:id,name',
             'tender:id,name',
             'project:id,name',
+            'bids.partner:id,naziv',
+            'bids.listaPonuda.poslovniPartner:id,naziv',
+            'bids.listaPonuda.grupaRadova:id,sifra,naziv',
+            'bids.listaPonuda.grupeRadova:id,sifra,naziv',
             'sheetStatuses.readyByUser:id,name',
         ];
+        if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
+            $with[] = 'bids.workedByUser:id,name';
+        }
         if (Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        $allSheetCount = count($this->sheetCatalog($comparison));
-        $allBidCount = (int) $comparison->bids()->count();
-        $comparison->setRelation('lines', $this->linesForPick($comparison, $pick));
-        if ($pick['bid_ids'] === []) {
-            $comparison->setRelation('bids', collect());
-        } else {
-            $bidWith = [
-                'bids' => fn ($q) => $q->whereIn('id', $pick['bid_ids']),
-                'bids.partner:id,naziv',
-                'bids.listaPonuda.poslovniPartner:id,naziv',
-                'bids.listaPonuda.grupaRadova:id,sifra,naziv',
-                'bids.listaPonuda.grupeRadova:id,sifra,naziv',
-            ];
-            if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
-                $bidWith[] = 'bids.workedByUser:id,name';
-            }
-            $comparison->load($bidWith);
-        }
+        $allSheetCount = count($sheetCatalog);
+        $comparison->setRelation(
+            'lines',
+            $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
+        );
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
@@ -693,6 +688,7 @@ class OfferComparisonController extends Controller
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canEditObrada = $this->canEditObrada($comparison);
         $canViewLog = $this->canViewPreparationLog($comparison);
+        $canSetMargin = $this->canSetMargin();
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
@@ -712,11 +708,12 @@ class OfferComparisonController extends Controller
         $sheetComments = $this->sheetComments($comparison);
         $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
-        $wholeGrid = count($pick['sheets']) === $allSheetCount && count($pick['bid_ids']) === $allBidCount;
+        $gridAwaiting = $pick['sheets'] === [];
+        $wholeGrid = ! $gridAwaiting && count($pick['sheets']) === $allSheetCount;
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
-        $gridPickLabel = $this->gridPickLabel($pick, $comparison);
+        $gridPickLabel = $gridAwaiting ? null : $this->gridPickLabel($pick, $comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -730,6 +727,7 @@ class OfferComparisonController extends Controller
             'tipOptions',
             'canEditObrada',
             'canViewLog',
+            'canSetMargin',
             'izlaznaLocked',
             'fillStats',
             'availableListaDocs',
@@ -741,7 +739,9 @@ class OfferComparisonController extends Controller
             'cellNotes',
             'viewPrefs',
             'izlaznaZipReady',
-            'gridPickLabel'
+            'gridPickLabel',
+            'gridAwaiting',
+            'sheetCatalog'
         ));
     }
 
@@ -1362,7 +1362,7 @@ class OfferComparisonController extends Controller
         try {
             $draft = $drafts->saveDraft(
                 $comparison->fresh(['bids.partner', 'lines.values']),
-                (float) ($data['margin_percent'] ?? 0)
+                $this->marginForSave($comparison, isset($data['margin_percent']) ? (float) $data['margin_percent'] : null)
             );
             $this->logPrep($comparison, 'obrada_sacuvana', 'v'.$draft->version_no, [
                 'verzija' => (string) $draft->version_no,
@@ -1614,7 +1614,7 @@ class OfferComparisonController extends Controller
             return back()->with('error', 'Nema vidljivih pozicija za preuzimanje.');
         }
 
-        $margin = round((float) ($data['margin_percent'] ?? 0), 4);
+        $margin = $this->marginForSave($comparison, isset($data['margin_percent']) ? (float) $data['margin_percent'] : null);
         $factor = 1 + ($margin / 100);
         $byId = collect($composer->compose($comparison)['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
         $lines = [];
@@ -2362,15 +2362,6 @@ class OfferComparisonController extends Controller
         return array_merge($empty, $row->prefs);
     }
 
-    private function chooseView(OfferComparison $comparison)
-    {
-        $comparison->loadMissing(['tender:id,name', 'project:id,name', 'bids.partner:id,naziv']);
-        $catalog = $this->sheetCatalog($comparison);
-        $canViewLog = $this->canViewPreparationLog($comparison);
-
-        return view('offer-comparison.choose', compact('comparison', 'catalog', 'canViewLog'));
-    }
-
     /**
      * @return array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}
      */
@@ -2428,14 +2419,7 @@ class OfferComparisonController extends Controller
      */
     private function linesForPick(OfferComparison $comparison, array $pick)
     {
-        $query = $comparison->lines()->with(['values' => function ($q) use ($pick) {
-            if ($pick['bid_ids'] === []) {
-                $q->whereRaw('0 = 1');
-
-                return;
-            }
-            $q->whereIn('offer_comparison_bid_id', $pick['bid_ids']);
-        }]);
+        $query = $comparison->lines()->with('values');
         if (! Schema::hasColumn('offer_comparison_lines', 'source_file')) {
             return $query->get();
         }
@@ -2484,12 +2468,8 @@ class OfferComparisonController extends Controller
         if ($sheetLabels->count() > 6) {
             $sheets .= ' i još '.($sheetLabels->count() - 6);
         }
-        $bids = $comparison->bids->map(fn ($bid) => $bid->displayLabel())->implode(', ');
-        if ($bids === '') {
-            return $sheets.' · bez ponuda';
-        }
 
-        return $sheets.' · '.$bids;
+        return $sheets;
     }
 
     private function logPrep(OfferComparison $comparison, string $action, ?string $comment = null, array $meta = []): void
@@ -2518,6 +2498,34 @@ class OfferComparisonController extends Controller
         }
 
         return $cellKey;
+    }
+
+    private function canSetMargin(): bool
+    {
+        $user = Auth::user();
+        if (! $user || ! method_exists($user, 'hasAnyRole')) {
+            return false;
+        }
+
+        return $user->hasAnyRole(array_merge(
+            ['admin', 'superadmin'],
+            UserRoleAccess::DIRECTOR_ROLES,
+            [
+                'Rukovodilac službe tehnicke pripreme',
+                'Rukovodilac sluzbe tehnicke pripreme',
+                'Rukovodilac službe tehničke pripreme',
+                'Rukovodilac sluzbe tehničke pripreme',
+            ]
+        ));
+    }
+
+    private function marginForSave(OfferComparison $comparison, ?float $posted): float
+    {
+        if ($this->canSetMargin()) {
+            return round((float) ($posted ?? 0), 4);
+        }
+
+        return round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
     }
 
     private function canViewPreparationLog(OfferComparison $comparison): bool
