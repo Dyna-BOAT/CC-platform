@@ -220,9 +220,6 @@
             @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            @unless($gridPreview ?? false)
-                <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-outline-secondary btn-sm">Prvih 300</a>
-            @endunless
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
                class="btn btn-outline-secondary btn-sm">← Lista</a>
             @if($canViewLog ?? false)
@@ -236,7 +233,9 @@
         </div>
     </div>
 
-    @if($gridPreview ?? false)
+    @if($gridAll ?? false)
+        <div class="alert alert-light border small py-2">Učitani svi redovi ({{ (int) ($lineTotal ?? 0) }}). Vrednost ispod važi za ceo predmer.</div>
+    @elseif($gridPreview ?? false)
         <div class="alert alert-light border small py-2">Učitano prvih {{ (int) ($gridPreviewCount ?? 0) }} od {{ (int) ($lineTotal ?? 0) }} redova. Vrednost ispod važi za ove redove.</div>
     @elseif(! empty($gridPickLabel))
         <div class="alert alert-light border small py-2">Učitani sheetovi: {{ $gridPickLabel }}. Ponude i dokumenti su svi. Vrednost ispod važi za učitane redove.</div>
@@ -926,39 +925,14 @@
         @endif
 
         @php
-            $awaitGroups = [];
-            foreach (($sheetCatalog ?? []) as $catalogRow) {
-                $awaitLabel = $catalogRow['file'] !== '' ? $catalogRow['file'] : 'Bez fajla';
-                $awaitGroups[$awaitLabel][] = $catalogRow;
-            }
+            $loadedRowCount = min(300, (int) ($lineTotal ?? 0));
         @endphp
-        @if($awaitGroups !== [])
-            <form method="GET" action="{{ route('offer-comparison.show', $comparison) }}" class="card mb-3">
-                <div class="card-body py-3">
-                    <div class="fw-semibold mb-2">Drugi sheetovi. Označi ih da u grid uđu samo njihovi redovi.</div>
-                    <div class="d-flex flex-column gap-2 mb-3">
-                        @foreach($awaitGroups as $awaitFile => $awaitRows)
-                            <div>
-                                <div class="small fw-semibold text-break">{{ $awaitFile }}</div>
-                                <div class="d-flex flex-wrap gap-2 mt-1">
-                                    @foreach($awaitRows as $catalogRow)
-                                        <label class="form-check mb-0">
-                                            <input class="form-check-input" type="checkbox" name="sheets[]" value="{{ $catalogRow['key'] }}">
-                                            <span class="form-check-label small">
-                                                {{ $catalogRow['sheet'] !== '' ? $catalogRow['sheet'] : 'Bez sheeta' }}
-                                                <span class="text-muted">({{ $catalogRow['rows'] }})</span>
-                                            </span>
-                                        </label>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                    <input type="hidden" name="prikaz" value="1">
-                    <button type="submit" class="btn btn-primary btn-sm">Učitaj sheetove</button>
-                </div>
-            </form>
-        @endif
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a href="{{ route('offer-comparison.show', ['comparison' => $comparison, 'prikaz' => 'sve']) }}"
+               class="btn btn-sm {{ ($gridAll ?? false) ? 'btn-dark' : 'btn-outline-dark' }}">Sve ({{ (int) ($lineTotal ?? 0) }})</a>
+            <a href="{{ route('offer-comparison.show', $comparison) }}"
+               class="btn btn-sm {{ ($gridPreview ?? false) ? 'btn-dark' : 'btn-outline-secondary' }}">Učitano redova ({{ $loadedRowCount }})</a>
+        </div>
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             @php
                 $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();

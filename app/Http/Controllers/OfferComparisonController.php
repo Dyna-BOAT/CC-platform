@@ -636,7 +636,6 @@ class OfferComparisonController extends Controller
     ) {
         $this->ensureTables();
 
-        $sheetCatalog = $this->sheetCatalog($comparison);
         $pick = $request->input('prikaz') === '1'
             ? $this->gridPick($request, $comparison)
             : ['sheets' => [], 'bid_ids' => []];
@@ -663,12 +662,14 @@ class OfferComparisonController extends Controller
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        $allSheetCount = count($sheetCatalog);
-        $gridPreview = $pick['sheets'] === [];
+        $gridAll = $request->input('prikaz') === 'sve';
+        $gridPreview = ! $gridAll && $pick['sheets'] === [];
         $lineTotal = (int) $comparison->lines()->count();
         $comparison->setRelation(
             'lines',
-            $gridPreview ? $this->firstLines($comparison, 300) : $this->linesForPick($comparison, $pick)
+            $gridAll
+                ? $comparison->lines()->with('values')->get()
+                : ($gridPreview ? $this->firstLines($comparison, 300) : $this->linesForPick($comparison, $pick))
         );
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
@@ -710,7 +711,7 @@ class OfferComparisonController extends Controller
         $sheetComments = $this->sheetComments($comparison);
         $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
-        $wholeGrid = ! $gridPreview && count($pick['sheets']) === $allSheetCount;
+        $wholeGrid = $lineTotal > 0 && $comparison->lines->count() === $lineTotal;
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
@@ -743,9 +744,9 @@ class OfferComparisonController extends Controller
             'izlaznaZipReady',
             'gridPickLabel',
             'gridPreview',
+            'gridAll',
             'gridPreviewCount',
-            'lineTotal',
-            'sheetCatalog'
+            'lineTotal'
         ));
     }
 
