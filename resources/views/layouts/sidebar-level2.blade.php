@@ -104,9 +104,9 @@
     .ui-menu-items{padding:2px 0 8px 12px}
     .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
     .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
-    .ui-notif-badge{margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:#dc3545;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700;line-height:1.35;white-space:nowrap;flex-shrink:0}
+    .ui-notif-badge{margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:#6b1212;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700;line-height:1.35;white-space:nowrap;flex-shrink:0}
     .ui-menu-top-link .ui-notif-badge,.ui-menu-section summary .ui-notif-badge{margin-left:auto}
-    .ui-menu-items a:hover .ui-notif-badge,.ui-menu-items a.active .ui-notif-badge,.ui-menu-top-link:hover .ui-notif-badge,.ui-menu-top-link.active .ui-notif-badge,.ui-menu-section summary:hover .ui-notif-badge{background:#13243a;color:#fff}
+    .ui-menu-items a:hover .ui-notif-badge,.ui-menu-items a.active .ui-notif-badge,.ui-menu-top-link:hover .ui-notif-badge,.ui-menu-top-link.active .ui-notif-badge,.ui-menu-section summary:hover .ui-notif-badge{background:#4e0d0d;color:#fff}
     .ui-menu-section[open] > summary .ui-notif-badge{display:none}
     .ui-sidebar-account{border-top:1px solid #ffffff24;padding:10px}
     .ui-sidebar-account a span,.ui-sidebar-account button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
