@@ -1212,7 +1212,6 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
         $this->ensureDraftTable();
         $this->abortUnlessCanEditObrada($comparison);
-        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
         abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
 
         try {
