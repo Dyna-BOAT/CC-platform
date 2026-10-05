@@ -87,18 +87,8 @@
     tr.js-cmp-row.oc-fali-materijal {
         box-shadow: inset 3px 0 0 #fd7e14;
     }
-    #oc-manual-line-row td {
-        background: #f8f9fa;
-        vertical-align: middle;
-    }
-    #oc-manual-line-row .form-control,
-    #oc-manual-line-row .form-control-sm {
-        font-size: 0.82rem;
-        min-width: 0;
-    }
-    #oc-manual-line-row textarea.form-control {
-        min-height: 2.4rem;
-        resize: vertical;
+    .js-cmp-table tbody tr.oc-naknadni-row > td {
+        background: #d5e0ea !important;
     }
     .oc-table-scroll-wrap {
         position: relative;
@@ -297,9 +287,9 @@
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                         + Ručni unos (bez Excela)
                     </button>
-                    <a href="#oc-manual-line-row" class="btn btn-outline-secondary" id="oc-focus-manual-line">
+                    <button type="button" class="btn btn-outline-secondary" id="oc-focus-manual-line">
                         + Ručna pozicija (novi red)
-                    </a>
+                    </button>
                     <a id="oc-izlazna-zip" class="btn btn-success {{ ($izlaznaZipReady ?? false) ? '' : 'disabled' }}"
                        data-href="{{ route('offer-comparison.izlazna-zip', $comparison) }}"
                        @if($izlaznaZipReady ?? false) href="{{ route('offer-comparison.izlazna-zip', $comparison) }}" @endif
@@ -997,10 +987,6 @@
                 <i class="bi bi-chevron-right"></i>
             </button>
             <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}" data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}">
-            <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form">
-                @csrf
-                <input type="hidden" name="after_line_id" id="oc-after-line-id" value="">
-            </form>
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $sheetBlocks = [];
@@ -1127,7 +1113,7 @@
                             $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
                             $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                         @endphp
-                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }}"
+                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
                             @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
@@ -1312,83 +1298,6 @@
                         </tr>
                     @endforeach
                 </tbody>
-                @if($loop->first)
-                <tfoot>
-                    @if($useExcelGrid)
-                    <tr id="oc-manual-line-row">
-                        <td colspan="{{ count($excelHeaders) + ($bids->isNotEmpty() ? $bids->count() * 5 : 1) }}">
-                            <div class="d-flex flex-wrap align-items-end gap-2">
-                                <span class="badge text-bg-dark">Novi red</span>
-                                <span class="small text-muted" id="oc-after-line-label">Na kraj tabele</span>
-                                <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
-                                <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
-                                <input class="form-check-input" type="checkbox" form="oc-manual-line-form" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
-                                <label class="form-check-label small" for="oc-naknadni-check">Naknadna pozicija</label>
-                                <input type="text" form="oc-manual-line-form" name="sifra" class="form-control form-control-sm" placeholder="Šifra" maxlength="128" style="width:7rem;">
-                                <input type="text" form="oc-manual-line-form" name="redni_broj" class="form-control form-control-sm" placeholder="rb" maxlength="64" style="width:5rem;">
-                                <textarea form="oc-manual-line-form" name="opis" class="form-control form-control-sm" rows="1" required maxlength="5000" placeholder="Opis pozicije *" style="width:16rem;"></textarea>
-                                <input type="text" form="oc-manual-line-form" name="jm" class="form-control form-control-sm" placeholder="JM" maxlength="64" style="width:4.5rem;">
-                                <input type="number" step="any" form="oc-manual-line-form" name="kolicina" id="oc-ml-kolicina" class="form-control form-control-sm" placeholder="kol." style="width:5.5rem;">
-                                <input type="number" step="any" form="oc-manual-line-form" name="cena" id="oc-ml-cena" class="form-control form-control-sm" placeholder="jc" style="width:5.5rem;">
-                                <span class="small text-muted" id="oc-ml-ukupno">—</span>
-                                <input type="text" form="oc-manual-line-form" name="isporuka" class="form-control form-control-sm" placeholder="isporuka" maxlength="255" style="width:8rem;">
-                                <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
-                            </div>
-                        </td>
-                    </tr>
-                    @else
-                    <tr id="oc-manual-line-row">
-                        <td>
-                            <span class="badge text-bg-dark">Novi red</span>
-                            <div class="small text-muted" id="oc-after-line-label">Na kraj tabele</div>
-                            <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
-                            <div class="form-check mt-1 mb-0">
-                                <input type="hidden" form="oc-manual-line-form" name="naknadni_radovi" value="0">
-                                <input class="form-check-input" type="checkbox" form="oc-manual-line-form"
-                                       name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
-                                <label class="form-check-label small" for="oc-naknadni-check" title="Naknadna pozicija">
-                                    Naknadna pozicija
-                                </label>
-                            </div>
-                        </td>
-                        <td class="oc-sticky">
-                            <input type="text" form="oc-manual-line-form" name="sifra" class="form-control form-control-sm mb-1" placeholder="Šifra" maxlength="128">
-                            <input type="text" form="oc-manual-line-form" name="redni_broj" class="form-control form-control-sm" placeholder="rb" maxlength="64">
-                        </td>
-                        <td style="min-width:180px;max-width:320px;">
-                            <textarea form="oc-manual-line-form" name="opis" class="form-control form-control-sm" rows="2" required maxlength="5000" placeholder="Opis pozicije *"></textarea>
-                        </td>
-                        <td>
-                            <input type="text" form="oc-manual-line-form" name="jm" class="form-control form-control-sm" placeholder="JM" maxlength="64" style="width:4.5rem;">
-                        </td>
-                        <td>
-                            <input type="number" step="any" form="oc-manual-line-form" name="kolicina" id="oc-ml-kolicina" class="form-control form-control-sm" placeholder="kol." style="width:5.5rem;">
-                        </td>
-                        <td>
-                            <input type="number" step="any" form="oc-manual-line-form" name="cena" id="oc-ml-cena" class="form-control form-control-sm" placeholder="jc" style="width:5.5rem;">
-                        </td>
-                        <td>
-                            <span class="small text-muted" id="oc-ml-ukupno">—</span>
-                        </td>
-                        <td>
-                            <input type="text" form="oc-manual-line-form" name="isporuka" class="form-control form-control-sm" placeholder="isporuka" maxlength="255" style="min-width:5rem;">
-                        </td>
-                        @if($bids->isNotEmpty())
-                            <td colspan="{{ $bids->count() * 5 }}" class="align-middle">
-                                <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <span class="small text-muted">Nova pozicija ide u predmer / predračun. Cene kooperanata unosiš posle snimanja.</span>
-                                    <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
-                                </div>
-                            </td>
-                        @else
-                            <td class="align-middle">
-                                <button type="submit" form="oc-manual-line-form" class="btn btn-sm btn-primary">Dodaj red</button>
-                            </td>
-                        @endif
-                    </tr>
-                    @endif
-                </tfoot>
-                @endif
             </table>
             </div>
             @endforeach
@@ -1400,7 +1309,7 @@
             Klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Klik na predmer jc/uk. vraća cenu investitora.
             Strelice levo/desno skroluju široku tabelu.
-            Ispod na redu ubacuje naknadnu poziciju odmah ispod njega. Bez toga novi red ide na kraj.
+            Plus na redu otvara unos naknadne pozicije odmah ispod tog reda. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
     @elseif($comparison->status === 'processing')
@@ -1520,6 +1429,66 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
                 <button type="submit" class="btn btn-primary" @disabled($predmerLines->isEmpty())>Sačuvaj cene</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="ocManualLineModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="POST" action="{{ route('offer-comparison.lines.manual', $comparison) }}" id="oc-manual-line-form" class="modal-content">
+            @csrf
+            <input type="hidden" name="after_line_id" id="oc-after-line-id" value="">
+            <div class="modal-header">
+                <h5 class="modal-title">Nova pozicija</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <span class="badge text-bg-dark">Naknadna pozicija</span>
+                    <span class="small text-muted" id="oc-after-line-label">Na kraj tabele</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
+                </div>
+                <input type="hidden" name="naknadni_radovi" value="0">
+                <input class="form-check-input d-none" type="checkbox" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label small">Šifra</label>
+                        <input type="text" name="sifra" class="form-control form-control-sm" maxlength="128">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Redni broj</label>
+                        <input type="text" name="redni_broj" class="form-control form-control-sm" maxlength="64">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">JM</label>
+                        <input type="text" name="jm" class="form-control form-control-sm" maxlength="64">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Opis</label>
+                        <textarea name="opis" class="form-control form-control-sm" rows="3" required maxlength="5000"></textarea>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Količina</label>
+                        <input type="number" step="any" name="kolicina" id="oc-ml-kolicina" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Jedinična cena</label>
+                        <input type="number" step="any" name="cena" id="oc-ml-cena" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Ukupno</label>
+                        <div class="form-control form-control-sm bg-light" id="oc-ml-ukupno">—</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Isporuka</label>
+                        <input type="text" name="isporuka" class="form-control form-control-sm" maxlength="255">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Sačuvaj red</button>
             </div>
         </form>
     </div>
@@ -2274,6 +2243,7 @@ document.addEventListener('click', function (e) {
 
     const afterLineInput = document.getElementById('oc-after-line-id');
     const afterLineLabel = document.getElementById('oc-after-line-label');
+    const manualLineModalEl = document.getElementById('ocManualLineModal');
     function setInsertAnchor(lineId) {
         if (!afterLineInput) return;
         afterLineInput.value = lineId || '';
@@ -2281,16 +2251,20 @@ document.addEventListener('click', function (e) {
             afterLineLabel.textContent = lineId ? 'Odmah ispod izabranog reda' : 'Na kraj tabele';
         }
     }
+    function openManualLineModal(lineId) {
+        setInsertAnchor(lineId);
+        if (!manualLineModalEl || !window.bootstrap) return;
+        bootstrap.Modal.getOrCreateInstance(manualLineModalEl).show();
+        setTimeout(function () {
+            const opis = manualLineModalEl.querySelector('[name="opis"]');
+            if (opis) opis.focus();
+        }, 200);
+    }
     document.querySelectorAll('.js-oc-insert-after').forEach((btn) => {
         btn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            setInsertAnchor(btn.getAttribute('data-line-id') || '');
-            const row = document.getElementById('oc-manual-line-row');
-            if (!row) return;
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const opis = row.querySelector('[name="opis"]');
-            if (opis) opis.focus();
+            openManualLineModal(btn.getAttribute('data-line-id') || '');
         });
     });
     document.querySelectorAll('.js-oc-insert-end').forEach((btn) => {
@@ -2304,13 +2278,7 @@ document.addEventListener('click', function (e) {
     if (focusBtn) {
         focusBtn.addEventListener('click', function (e) {
             e.preventDefault();
-            const row = document.getElementById('oc-manual-line-row');
-            if (!row) return;
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            row.classList.add('table-warning');
-            const opis = row.querySelector('textarea[name="opis"]');
-            if (opis) opis.focus();
-            setTimeout(() => row.classList.remove('table-warning'), 1800);
+            openManualLineModal('');
         });
     }
 
