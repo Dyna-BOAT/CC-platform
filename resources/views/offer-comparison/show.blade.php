@@ -592,6 +592,9 @@
                                 <th>Komentar</th>
                                 <th>Ukupno</th>
                                 <th>Datum</th>
+                                @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                    <th></th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
@@ -627,6 +630,15 @@
                                     </td>
                                     <td>{{ $fmt($draft->total) }}</td>
                                     <td class="small">{{ optional($draft->created_at)->format('d.m.Y H:i') }}</td>
+                                    @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                        <td>
+                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$comparison, $draft]) }}"
+                                                  onsubmit="return confirm('Napraviti novi draft kao kopiju v{{ $draft->version_no }}? Izbor cena na gridu prelazi na tu verziju.');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-outline-dark">Kopiraj u novi draft</button>
+                                            </form>
+                                        </td>
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>

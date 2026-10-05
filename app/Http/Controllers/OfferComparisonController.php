@@ -1204,6 +1204,26 @@ class OfferComparisonController extends Controller
         }
     }
 
+    public function copyIzlaznaDraft(
+        OfferComparison $comparison,
+        OfferComparisonIzlaznaDraft $draft,
+        OfferComparisonIzlaznaDraftService $drafts
+    ) {
+        $this->ensureTables();
+        $this->ensureDraftTable();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+
+        try {
+            $copy = $drafts->copyDraft($comparison, $draft);
+
+            return back()->with('success', 'Novi draft v'.$copy->version_no.' je kopija v'.$draft->version_no.'.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Kopija drafta nije sačuvana: '.$e->getMessage());
+        }
+    }
+
     public function downloadIzlaznaDraft(
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraft $draft,

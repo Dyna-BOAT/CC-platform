@@ -74,6 +74,83 @@ class OfferComparisonIzlaznaDraftService
         ]);
     }
 
+    public function copyDraft(OfferComparison $comparison, OfferComparisonIzlaznaDraft $source): OfferComparisonIzlaznaDraft
+    {
+        if ((int) $source->offer_comparison_id !== (int) $comparison->id) {
+            throw new \RuntimeException('Draft ne pripada ovoj analizi.');
+        }
+
+        $comparison->load(['bids', 'lines']);
+        $bidIds = $comparison->bids->pluck('id')->map(fn ($id) => (int) $id)->flip();
+        $snapshot = is_array($source->snapshot_json) ? $source->snapshot_json : [];
+        $linesByKey = $comparison->lines->keyBy(fn ($line) => (string) $line->match_key);
+        $linesById = $comparison->lines->keyBy(fn ($line) => (int) $line->id);
+        $keepBid = function ($id) use ($bidIds): ?int {
+            $id = $id ? (int) $id : 0;
+
+            return $id > 0 && $bidIds->has($id) ? $id : null;
+        };
+
+        $comparison->lines()->update([
+            'selected_bid_id' => null,
+            'selected_rad_bid_id' => null,
+            'selected_materijal_bid_id' => null,
+        ]);
+
+        foreach ($snapshot['lines'] ?? [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $line = null;
+            $key = trim((string) ($row['match_key'] ?? ''));
+            if ($key !== '' && $linesByKey->has($key)) {
+                $line = $linesByKey->get($key);
+            } elseif (! empty($row['line_id']) && $linesById->has((int) $row['line_id'])) {
+                $line = $linesById->get((int) $row['line_id']);
+            }
+            if (! $line) {
+                continue;
+            }
+            $line->update([
+                'selected_bid_id' => $keepBid($row['selected_bid_id'] ?? null),
+                'selected_rad_bid_id' => $keepBid($row['selected_rad_bid_id'] ?? null),
+                'selected_materijal_bid_id' => $keepBid($row['selected_materijal_bid_id'] ?? null),
+            ]);
+        }
+
+        $margin = round((float) ($snapshot['margin_percent'] ?? ($comparison->meta['margin_percent'] ?? 0)), 4);
+        $draft = $this->saveDraft($comparison->fresh(['bids.partner', 'lines.values']), $margin);
+        $copied = [];
+        if (Schema::hasColumn('offer_comparison_izlazna_drafts', 'comment')) {
+            $copied['comment'] = $source->comment;
+        }
+        $predmerPath = $this->duplicateStoredFile($source->predmer_disk_path, (int) $comparison->id, (int) $draft->version_no, 'predmer');
+        $predracunPath = $this->duplicateStoredFile($source->predracun_disk_path, (int) $comparison->id, (int) $draft->version_no, 'predracun');
+        if ($predmerPath) {
+            $copied['predmer_disk_path'] = $predmerPath;
+            $copied['predmer_original_name'] = $source->predmer_original_name;
+        }
+        if ($predracunPath) {
+            $copied['predracun_disk_path'] = $predracunPath;
+            $copied['predracun_original_name'] = $source->predracun_original_name;
+        }
+        $draft->update($copied);
+
+        return $draft->fresh();
+    }
+
+    private function duplicateStoredFile(?string $relative, int $comparisonId, int $version, string $kind): ?string
+    {
+        if (! is_string($relative) || $relative === '' || ! Storage::disk('local')->exists($relative)) {
+            return null;
+        }
+        $ext = pathinfo($relative, PATHINFO_EXTENSION) ?: 'xlsx';
+        $dest = 'offer-comparisons/'.$comparisonId.'/drafts/v'.$version.'-'.$kind.'.'.$ext;
+        Storage::disk('local')->copy($relative, $dest);
+
+        return $dest;
+    }
+
     public function absolutePath(OfferComparisonIzlaznaDraft $draft, string $kind): ?string
     {
         $rel = $kind === 'predracun' ? $draft->predracun_disk_path : $draft->predmer_disk_path;

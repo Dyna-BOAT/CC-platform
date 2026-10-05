@@ -1073,6 +1073,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.lines.manual');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft', [\App\Http\Controllers\OfferComparisonController::class, 'saveIzlaznaDraft'])
         ->name('offer-comparison.izlazna-draft.save');
+    Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/kopija', [\App\Http\Controllers\OfferComparisonController::class, 'copyIzlaznaDraft'])
+        ->name('offer-comparison.izlazna-draft.copy');
     Route::get('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/{kind}', [\App\Http\Controllers\OfferComparisonController::class, 'downloadIzlaznaDraft'])
         ->where('kind', 'predmer|predracun')
         ->name('offer-comparison.izlazna-draft.download');
