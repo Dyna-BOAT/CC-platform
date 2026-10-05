@@ -960,15 +960,25 @@
             @php
                 $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();
             @endphp
-            <span class="oc-tip d-inline-flex align-items-center gap-1" data-oc-tip="Ostaje samo filter redova koji su već u gridu. Taj filter se ne čuva pri ponovnom otvaranju obrade ponude.">
+            @php
+                $sheetViewAllUrl = route('offer-comparison.show', ($gridAll ?? false)
+                    ? ['comparison' => $comparison, 'prikaz' => 'sve']
+                    : $comparison);
+                $sheetViewBaseUrl = route('offer-comparison.show', $comparison);
+            @endphp
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
-            <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:220px;">
-                <option value="">Svi sheet-ovi</option>
-                @foreach($sheetFilterOptions as $sheetOpt)
-                    <option value="{{ $sheetOpt }}">{{ $sheetOpt }}</option>
+            <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:280px;"
+                    data-all-url="{{ $sheetViewAllUrl }}"
+                    data-base-url="{{ $sheetViewBaseUrl }}">
+                <option value="">Svi sheetovi</option>
+                @foreach(($sheetFilterOptions ?? []) as $sheetOpt)
+                    @continue(($sheetOpt['sheet'] ?? '') === '' && ($sheetOpt['file'] ?? '') === '')
+                    <option value="{{ $sheetOpt['key'] }}" @selected(($sheetFilterSelected ?? '') === $sheetOpt['key'])>
+                        {{ ($sheetOpt['file'] ?? '') !== '' ? $sheetOpt['file'].' · ' : '' }}{{ ($sheetOpt['sheet'] ?? '') !== '' ? $sheetOpt['sheet'] : 'Bez sheeta' }}
+                        ({{ (int) ($sheetOpt['rows'] ?? 0) }})
+                    </option>
                 @endforeach
             </select>
-            </span>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
@@ -1707,21 +1717,16 @@ document.addEventListener('click', function (e) {
 
         function applyRowVisibility() {
             const files = allowedFiles();
-            const sheet = sheetView ? (sheetView.value || '') : '';
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                 const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
                 const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
                 const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
                 const fileOk = !files || files.has(fileKey);
-                const rowSheet = tr.getAttribute('data-source-sheet') || '';
-                const sheetOk = !sheet || rowSheet === sheet;
-                tr.style.display = (kindOk && fileOk && sheetOk) ? '' : 'none';
+                tr.style.display = (kindOk && fileOk) ? '' : 'none';
             });
             document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
-                const blockSheet = block.getAttribute('data-sheet') || '';
-                const sheetOk = !sheet || blockSheet === sheet;
                 const hasRow = Array.from(block.querySelectorAll('.js-cmp-row')).some((tr) => tr.style.display !== 'none');
-                block.style.display = (sheetOk && hasRow) ? '' : 'none';
+                block.style.display = hasRow ? '' : 'none';
             });
         }
 
@@ -1756,8 +1761,16 @@ document.addEventListener('click', function (e) {
         });
         if (sheetView) {
             sheetView.addEventListener('change', () => {
-                applyRowVisibility();
-                scheduleSaveViewPrefs();
+                const value = sheetView.value || '';
+                if (value === '') {
+                    window.location = sheetView.getAttribute('data-all-url') || window.location.pathname;
+                    return;
+                }
+                const base = sheetView.getAttribute('data-base-url') || window.location.pathname;
+                const url = new URL(base, window.location.origin);
+                url.searchParams.set('prikaz', '1');
+                url.searchParams.append('sheets[]', value);
+                window.location = url.toString();
             });
         }
         applySavedViewPrefs();

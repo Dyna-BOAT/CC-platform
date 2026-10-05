@@ -718,6 +718,10 @@ class OfferComparisonController extends Controller
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
+        $sheetFilterOptions = $this->sheetCatalog($comparison);
+        $sheetFilterSelected = count($pick['sheets']) === 1
+            ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
+            : '';
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -748,7 +752,9 @@ class OfferComparisonController extends Controller
             'gridAll',
             'gridPreviewCount',
             'lineTotal',
-            'valueColumnSheets'
+            'valueColumnSheets',
+            'sheetFilterOptions',
+            'sheetFilterSelected'
         ));
     }
 
