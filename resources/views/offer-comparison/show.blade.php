@@ -224,12 +224,8 @@
         </div>
     </div>
 
-    @if($gridAll ?? false)
-        <div class="alert alert-light border small py-2">Učitani svi redovi ({{ (int) ($lineTotal ?? 0) }}). Vrednost ispod važi za ceo predmer.</div>
-    @elseif($gridPreview ?? false)
-        <div class="alert alert-light border small py-2">Učitano prvih {{ (int) ($gridPreviewCount ?? 0) }} od {{ (int) ($lineTotal ?? 0) }} redova. Vrednost ispod važi za ove redove.</div>
-    @elseif(! empty($gridPickLabel))
-        <div class="alert alert-light border small py-2">Učitani sheetovi: {{ $gridPickLabel }}. Ponude i dokumenti su svi. Vrednost ispod važi za učitane redove.</div>
+    @if(! empty($gridPickLabel))
+        <div class="alert alert-light border small py-2">Učitan sheet: {{ $gridPickLabel }}. Vrednost ispod važi za ovaj sheet.</div>
     @endif
 
     @if(session('success'))
@@ -947,37 +943,18 @@
             </div>
         @endif
 
-        @php
-            $loadedRowCount = min(300, (int) ($lineTotal ?? 0));
-        @endphp
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            <a href="{{ route('offer-comparison.show', ['comparison' => $comparison, 'prikaz' => 'sve']) }}"
-               class="btn btn-sm {{ ($gridAll ?? false) ? 'btn-dark' : 'btn-outline-dark' }}">Sve ({{ (int) ($lineTotal ?? 0) }})</a>
-            <a href="{{ route('offer-comparison.show', $comparison) }}"
-               class="btn btn-sm {{ ($gridPreview ?? false) ? 'btn-dark' : 'btn-outline-secondary' }}">Učitano redova ({{ $loadedRowCount }})</a>
-        </div>
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
-            @php
-                $sheetFilterOptions = collect($rows)->pluck('source_sheet')->map(fn ($s) => trim((string) $s))->filter()->unique()->sort()->values();
-            @endphp
-            @php
-                $sheetViewAllUrl = route('offer-comparison.show', ($gridAll ?? false)
-                    ? ['comparison' => $comparison, 'prikaz' => 'sve']
-                    : $comparison);
-                $sheetViewBaseUrl = route('offer-comparison.show', $comparison);
-            @endphp
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
             <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:280px;"
-                    data-all-url="{{ $sheetViewAllUrl }}"
-                    data-base-url="{{ $sheetViewBaseUrl }}">
-                <option value="">Svi sheetovi</option>
-                @foreach(($sheetFilterOptions ?? []) as $sheetOpt)
-                    @continue(($sheetOpt['sheet'] ?? '') === '' && ($sheetOpt['file'] ?? '') === '')
+                    data-base-url="{{ route('offer-comparison.show', $comparison) }}">
+                @forelse(($sheetFilterOptions ?? []) as $sheetOpt)
                     <option value="{{ $sheetOpt['key'] }}" @selected(($sheetFilterSelected ?? '') === $sheetOpt['key'])>
                         {{ ($sheetOpt['file'] ?? '') !== '' ? $sheetOpt['file'].' · ' : '' }}{{ ($sheetOpt['sheet'] ?? '') !== '' ? $sheetOpt['sheet'] : 'Bez sheeta' }}
                         ({{ (int) ($sheetOpt['rows'] ?? 0) }})
                     </option>
-                @endforeach
+                @empty
+                    <option value="">Nema sheetova</option>
+                @endforelse
             </select>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
@@ -1762,10 +1739,7 @@ document.addEventListener('click', function (e) {
         if (sheetView) {
             sheetView.addEventListener('change', () => {
                 const value = sheetView.value || '';
-                if (value === '') {
-                    window.location = sheetView.getAttribute('data-all-url') || window.location.pathname;
-                    return;
-                }
+                if (value === '') return;
                 const base = sheetView.getAttribute('data-base-url') || window.location.pathname;
                 const url = new URL(base, window.location.origin);
                 url.searchParams.set('prikaz', '1');

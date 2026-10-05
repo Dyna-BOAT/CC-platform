@@ -636,13 +636,27 @@ class OfferComparisonController extends Controller
     ) {
         $this->ensureTables();
 
+        $sheetFilterOptions = array_values(array_filter(
+            $this->sheetCatalog($comparison),
+            fn (array $row) => ($row['sheet'] ?? '') !== '' || ($row['file'] ?? '') !== ''
+        ));
+        $firstSheet = $sheetFilterOptions[0] ?? null;
+        if ($request->input('prikaz') === 'sve' && $firstSheet) {
+            return redirect()->route('offer-comparison.show', [
+                'comparison' => $comparison,
+                'prikaz' => '1',
+                'sheets' => [$firstSheet['key']],
+            ]);
+        }
         $pick = $request->input('prikaz') === '1'
             ? $this->gridPick($request, $comparison)
             : ['sheets' => [], 'bid_ids' => []];
-        if ($request->input('prikaz') === '1' && $pick['sheets'] === []) {
-            return redirect()
-                ->route('offer-comparison.show', $comparison)
-                ->with('error', 'Izaberi bar jedan sheet.');
+        if ($pick['sheets'] === [] && $firstSheet) {
+            $pick['sheets'] = [[
+                'file' => $firstSheet['file'],
+                'sheet' => $firstSheet['sheet'],
+                'rows' => $firstSheet['rows'],
+            ]];
         }
 
         $with = [
@@ -662,14 +676,12 @@ class OfferComparisonController extends Controller
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        $gridAll = $request->input('prikaz') === 'sve';
-        $gridPreview = ! $gridAll && $pick['sheets'] === [];
+        $gridAll = false;
+        $gridPreview = false;
         $lineTotal = (int) $comparison->lines()->count();
         $comparison->setRelation(
             'lines',
-            $gridAll
-                ? $comparison->lines()->with('values')->get()
-                : ($gridPreview ? $this->firstLines($comparison, 300) : $this->linesForPick($comparison, $pick))
+            $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
         );
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
@@ -718,7 +730,6 @@ class OfferComparisonController extends Controller
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
-        $sheetFilterOptions = $this->sheetCatalog($comparison);
         $sheetFilterSelected = count($pick['sheets']) === 1
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
@@ -2576,12 +2587,10 @@ class OfferComparisonController extends Controller
             return $count > 0 ? [['file' => '', 'sheet' => '', 'rows' => $count, 'key' => $this->packSheet('', '')]] : [];
         }
 
-        return $comparison->lines()
+        $rows = $comparison->lines()
             ->reorder()
             ->selectRaw('source_file, source_sheet, COUNT(*) as row_count')
             ->groupBy('source_file', 'source_sheet')
-            ->orderBy('source_file')
-            ->orderBy('source_sheet')
             ->get()
             ->map(fn ($row) => [
                 'file' => $file = trim((string) ($row->source_file ?? '')),
@@ -2590,6 +2599,42 @@ class OfferComparisonController extends Controller
                 'key' => $this->packSheet($file, $sheet),
             ])
             ->all();
+
+        $known = [];
+        foreach ($rows as $row) {
+            $known[$row['file'].'||'.$row['sheet']] = true;
+        }
+        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $order = [];
+        $index = 0;
+        foreach ($grids as $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $file = trim((string) ($grid['file'] ?? ''));
+            $sheet = trim((string) ($grid['sheet'] ?? ''));
+            $lookup = $file.'||'.$sheet;
+            $order[$lookup] = $index++;
+            if (! isset($known[$lookup]) && ($file !== '' || $sheet !== '')) {
+                $rows[] = [
+                    'file' => $file,
+                    'sheet' => $sheet,
+                    'rows' => 0,
+                    'key' => $this->packSheet($file, $sheet),
+                ];
+            }
+        }
+        usort($rows, function (array $a, array $b) use ($order) {
+            $ia = $order[$a['file'].'||'.$a['sheet']] ?? 100000;
+            $ib = $order[$b['file'].'||'.$b['sheet']] ?? 100000;
+            if ($ia !== $ib) {
+                return $ia <=> $ib;
+            }
+
+            return strcmp($a['file'].$a['sheet'], $b['file'].$b['sheet']);
+        });
+
+        return $rows;
     }
 
     /**
@@ -2625,11 +2670,6 @@ class OfferComparisonController extends Controller
         });
 
         return $query->get();
-    }
-
-    private function firstLines(OfferComparison $comparison, int $limit)
-    {
-        return $comparison->lines()->with('values')->limit($limit)->get();
     }
 
     private function packSheet(string $file, string $sheet): string
