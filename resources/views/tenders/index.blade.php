@@ -403,6 +403,11 @@
                                         <i class="bi bi-send-check"></i><span>Izlazne ponude</span>
                                     </a>
                                 @endif
+                                @if(\App\Support\TenderTeamAccess::userInTenderTeam(auth()->user(), $tender) && ! \App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
+                                    <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary">
+                                        <i class="bi bi-clock-history"></i><span>Log pripreme</span>
+                                    </a>
+                                @endif
                                 @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender))
                                     <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-outline-success">
                                         <i class="bi bi-envelope-plus"></i><span>Pošalji upite</span>

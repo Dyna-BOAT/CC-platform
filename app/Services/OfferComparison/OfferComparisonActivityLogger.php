@@ -4,6 +4,8 @@ namespace App\Services\OfferComparison;
 
 use App\Models\OfferComparison;
 use App\Models\OfferComparisonActivity;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -76,38 +78,21 @@ class OfferComparisonActivityLogger
         }
     }
 
-    /**
-     * @return array{entries: list<array<string, mixed>>, next_before: ?int, message: ?string}
-     */
-    public function page(OfferComparison $comparison, ?int $beforeId = null, int $limit = 40): array
+    public function timeline(OfferComparison $comparison, int $perPage = 100): LengthAwarePaginator
     {
+        $perPage = max(1, min(200, $perPage));
         if (! $this->ready()) {
-            return [
-                'entries' => [],
-                'next_before' => null,
-                'message' => 'Log još nije uključen. Pokreni migracije.',
-            ];
+            return new Paginator([], 0, $perPage, Paginator::resolveCurrentPage(), [
+                'path' => Paginator::resolveCurrentPath(),
+            ]);
         }
 
-        $limit = max(1, min(80, $limit));
-        $query = OfferComparisonActivity::query()
+        return OfferComparisonActivity::query()
             ->where('offer_comparison_id', $comparison->id)
             ->with('user:id,name')
-            ->orderByDesc('id');
-        if ($beforeId) {
-            $query->where('id', '<', $beforeId);
-        }
-
-        $rows = $query->limit($limit + 1)->get();
-        $hasMore = $rows->count() > $limit;
-        $rows = $rows->take($limit);
-        $last = $rows->last();
-
-        return [
-            'entries' => $rows->map(fn (OfferComparisonActivity $row) => $this->format($row))->values()->all(),
-            'next_before' => $hasMore && $last ? (int) $last->id : null,
-            'message' => null,
-        ];
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->through(fn (OfferComparisonActivity $row) => $this->format($row));
     }
 
     /**

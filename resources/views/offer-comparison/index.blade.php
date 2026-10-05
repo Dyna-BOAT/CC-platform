@@ -206,11 +206,18 @@
                             <td class="small">{{ $c->user?->name }}</td>
                             <td class="small">{{ optional($c->created_at)->format('d.m.Y H:i') }}</td>
                             <td class="text-end">
-                                @if($draftRows->count() < 2)
-                                    <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
-                                        <i class="bi bi-box-arrow-up-right"></i> Otvori
-                                    </a>
-                                @endif
+                                <div class="d-flex flex-wrap justify-content-end gap-1">
+                                    @if($canViewLog[(int) $c->id] ?? false)
+                                        <a href="{{ route('offer-comparison.log', $c) }}" class="btn btn-outline-secondary btn-sm text-nowrap">
+                                            <i class="bi bi-clock-history"></i> Log
+                                        </a>
+                                    @endif
+                                    @if($draftRows->count() < 2)
+                                        <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
+                                            <i class="bi bi-box-arrow-up-right"></i> Otvori
+                                        </a>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

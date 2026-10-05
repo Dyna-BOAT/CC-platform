@@ -222,17 +222,15 @@
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
                class="btn btn-outline-secondary btn-sm">← Lista</a>
+            @if($canViewLog ?? false)
+                <a href="{{ route('offer-comparison.log', $comparison) }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-clock-history"></i> Log pripreme
+                </a>
+            @endif
             @if($comparison->tender_id)
                 <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Saglasnosti na ponude</a>
             @endif
         </div>
-    </div>
-
-    <div class="mb-3">
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="oc-log-toggle" data-url="{{ route('offer-comparison.log', $comparison) }}">
-            <i class="bi bi-clock-history"></i> Log pripreme
-        </button>
-        <div id="oc-log-panel" class="border rounded mt-2 p-2 d-none bg-white" style="max-height:280px;overflow:auto;"></div>
     </div>
 
     @if(session('success'))
@@ -2183,85 +2181,6 @@
         updateScrollBtns();
         setTimeout(updateScrollBtns, 300);
     }
-})();
-(function () {
-    const btn = document.getElementById('oc-log-toggle');
-    const panel = document.getElementById('oc-log-panel');
-    if (!btn || !panel) return;
-    let before = null;
-    let loading = false;
-
-    function row(entry) {
-        const div = document.createElement('div');
-        div.className = 'border-bottom py-1';
-        const who = document.createElement('div');
-        who.className = 'small';
-        const strong = document.createElement('strong');
-        strong.textContent = entry.user || 'Nepoznato';
-        who.appendChild(strong);
-        who.appendChild(document.createTextNode(' · ' + (entry.action_label || '') + ' · ' + (entry.at || '')));
-        div.appendChild(who);
-        if (entry.where) {
-            const where = document.createElement('div');
-            where.className = 'small text-muted';
-            where.textContent = entry.where;
-            div.appendChild(where);
-        }
-        if (entry.comment) {
-            const comment = document.createElement('div');
-            comment.className = 'small';
-            comment.style.whiteSpace = 'pre-wrap';
-            comment.textContent = entry.comment;
-            div.appendChild(comment);
-        }
-        return div;
-    }
-
-    function load(reset) {
-        if (loading) return;
-        loading = true;
-        if (reset) {
-            panel.textContent = 'Učitavanje…';
-            before = null;
-        }
-        const url = new URL(btn.getAttribute('data-url'), window.location.origin);
-        if (before) url.searchParams.set('before', String(before));
-        fetch(url.toString(), { headers: { 'Accept': 'application/json' } })
-            .then((res) => res.json())
-            .then((data) => {
-                if (reset) panel.textContent = '';
-                const older = panel.querySelector('.js-oc-log-more');
-                if (older) older.remove();
-                const entries = data.entries || [];
-                if (entries.length === 0 && reset) {
-                    panel.textContent = data.message || 'Nema zapisa.';
-                    return;
-                }
-                entries.forEach((entry) => panel.appendChild(row(entry)));
-                before = data.next_before || null;
-                if (before) {
-                    const more = document.createElement('button');
-                    more.type = 'button';
-                    more.className = 'btn btn-link btn-sm js-oc-log-more p-0 mt-1';
-                    more.textContent = 'Starije';
-                    more.addEventListener('click', () => load(false));
-                    panel.appendChild(more);
-                }
-            })
-            .catch(() => {
-                if (reset) panel.textContent = 'Log nije učitan.';
-            })
-            .finally(() => { loading = false; });
-    }
-
-    btn.addEventListener('click', () => {
-        const closed = panel.classList.contains('d-none');
-        panel.classList.toggle('d-none');
-        if (closed && panel.dataset.loaded !== '1') {
-            panel.dataset.loaded = '1';
-            load(true);
-        }
-    });
 })();
 </script>
 @endpush

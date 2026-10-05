@@ -104,8 +104,10 @@ class OfferComparisonController extends Controller
             ? collect()
             : TenderPonuda::query()->whereIn('id', array_values(array_unique($sentPonudaIds)))->get()->keyBy('id');
         $canCopyComparison = [];
+        $canViewLog = [];
         foreach ($comparisons as $comparisonRow) {
             $canCopyComparison[(int) $comparisonRow->id] = $this->canEditObrada($comparisonRow);
+            $canViewLog[(int) $comparisonRow->id] = $this->canViewPreparationLog($comparisonRow);
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
@@ -121,6 +123,7 @@ class OfferComparisonController extends Controller
             'izlaznaInProgressCount',
             'sentPonude',
             'canCopyComparison',
+            'canViewLog',
             'canDeleteVariant'
         ));
     }
@@ -614,11 +617,14 @@ class OfferComparisonController extends Controller
         return response()->file($path, ['Content-Type' => 'image/jpeg']);
     }
 
-    public function activities(Request $request, OfferComparison $comparison, OfferComparisonActivityLogger $logger)
+    public function activities(OfferComparison $comparison, OfferComparisonActivityLogger $logger)
     {
-        $before = $request->integer('before') ?: null;
+        $comparison->loadMissing(['tender:id,name', 'project:id,name']);
+        abort_unless($this->canViewPreparationLog($comparison), 403);
+        $entries = $logger->timeline($comparison);
+        $logReady = $logger->ready();
 
-        return response()->json($logger->page($comparison, $before));
+        return view('offer-comparison.log', compact('comparison', 'entries', 'logReady'));
     }
 
     public function show(
@@ -663,6 +669,7 @@ class OfferComparisonController extends Controller
             ->values();
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canEditObrada = $this->canEditObrada($comparison);
+        $canViewLog = $this->canViewPreparationLog($comparison);
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
@@ -696,6 +703,7 @@ class OfferComparisonController extends Controller
             'predmerLines',
             'tipOptions',
             'canEditObrada',
+            'canViewLog',
             'izlaznaLocked',
             'fillStats',
             'availableListaDocs',
@@ -2353,6 +2361,27 @@ class OfferComparisonController extends Controller
         }
 
         return $cellKey;
+    }
+
+    private function canViewPreparationLog(OfferComparison $comparison): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+        if ((int) $comparison->user_id === (int) $user->id) {
+            return true;
+        }
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : $comparison->tender()->first();
+        if ($tender instanceof Tender) {
+            return TenderTeamAccess::userInTenderTeam($user, $tender)
+                || TenderTeamAccess::canManageDocsAndOffersUi($user, $tender);
+        }
+
+        return false;
     }
 
     private function canEditObrada(OfferComparison $comparison): bool
