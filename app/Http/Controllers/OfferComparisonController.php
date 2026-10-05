@@ -48,6 +48,7 @@ class OfferComparisonController extends Controller
             ->latest();
 
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            $query->with('izlaznaDrafts');
             $query->withCount([
                 'izlaznaDrafts as open_izlazna_drafts_count' => fn ($q) => $q->where('status', '!=', 'published'),
                 'izlaznaDrafts as published_izlazna_drafts_count' => fn ($q) => $q->where('status', 'published'),
@@ -84,6 +85,10 @@ class OfferComparisonController extends Controller
         $izlaznaInProgressCount = $comparisons->getCollection()->filter(
             fn (OfferComparison $c) => $c->izlaznaInProgress()
         )->count();
+        $canCopyComparison = [];
+        foreach ($comparisons as $comparisonRow) {
+            $canCopyComparison[(int) $comparisonRow->id] = $this->canEditObrada($comparisonRow);
+        }
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -93,7 +98,8 @@ class OfferComparisonController extends Controller
             'projectId',
             'tenders',
             'projects',
-            'izlaznaInProgressCount'
+            'izlaznaInProgressCount',
+            'canCopyComparison'
         ));
     }
 

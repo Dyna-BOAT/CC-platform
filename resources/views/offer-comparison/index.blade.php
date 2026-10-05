@@ -149,9 +149,21 @@
                                     @elseif(($c->ready_sheets_count ?? 0) > 0)
                                         <div class="small text-muted">sheet: {{ $c->ready_sheets_count }} spremno</div>
                                     @endif
-                                @else
+                                @elseif(($c->izlaznaDrafts ?? collect())->isEmpty())
                                     <span class="text-muted small">—</span>
                                 @endif
+                                @foreach($c->relationLoaded('izlaznaDrafts') ? $c->izlaznaDrafts : [] as $draft)
+                                    <div class="d-flex align-items-center gap-1 mt-1">
+                                        <span class="small">v{{ $draft->version_no }}</span>
+                                        @if($canCopyComparison[$c->id] ?? false)
+                                            <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}"
+                                                  onsubmit="return confirm('Napraviti novi draft kao kopiju v{{ $draft->version_no }}? Izbor cena na gridu prelazi na tu verziju.');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-sm btn-dark">Kopiraj</button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                @endforeach
                             </td>
                             <td class="small">{{ $c->user?->name }}</td>
                             <td class="small">{{ optional($c->created_at)->format('d.m.Y H:i') }}</td>
