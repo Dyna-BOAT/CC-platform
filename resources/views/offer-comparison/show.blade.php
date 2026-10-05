@@ -220,6 +220,7 @@
             @endif
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-outline-secondary btn-sm">Promeni prikaz</a>
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
                class="btn btn-outline-secondary btn-sm">← Lista</a>
             @if($canViewLog ?? false)
@@ -232,6 +233,10 @@
             @endif
         </div>
     </div>
+
+    @if(! empty($gridPickLabel))
+        <div class="alert alert-light border small py-2">Prikazano: {{ $gridPickLabel }}. Vrednost ispod važi za ovaj izbor.</div>
+    @endif
 
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>

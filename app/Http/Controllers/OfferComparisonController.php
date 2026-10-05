@@ -628,30 +628,51 @@ class OfferComparisonController extends Controller
     }
 
     public function show(
+        Request $request,
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
 
+        if ($request->input('prikaz') !== '1') {
+            return $this->chooseView($comparison);
+        }
+        $pick = $this->gridPick($request, $comparison);
+        if ($pick['sheets'] === []) {
+            return redirect()
+                ->route('offer-comparison.show', $comparison)
+                ->with('error', 'Izaberi bar jedan sheet.');
+        }
+
         $with = [
             'user:id,name',
             'tender:id,name',
             'project:id,name',
-            'bids.partner:id,naziv',
-            'bids.listaPonuda.poslovniPartner:id,naziv',
-            'bids.listaPonuda.grupaRadova:id,sifra,naziv',
-            'bids.listaPonuda.grupeRadova:id,sifra,naziv',
-            'lines.values',
             'sheetStatuses.readyByUser:id,name',
         ];
-        if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
-            $with[] = 'bids.workedByUser:id,name';
-        }
         if (Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
+        $allSheetCount = count($this->sheetCatalog($comparison));
+        $allBidCount = (int) $comparison->bids()->count();
+        $comparison->setRelation('lines', $this->linesForPick($comparison, $pick));
+        if ($pick['bid_ids'] === []) {
+            $comparison->setRelation('bids', collect());
+        } else {
+            $bidWith = [
+                'bids' => fn ($q) => $q->whereIn('id', $pick['bid_ids']),
+                'bids.partner:id,naziv',
+                'bids.listaPonuda.poslovniPartner:id,naziv',
+                'bids.listaPonuda.grupaRadova:id,sifra,naziv',
+                'bids.listaPonuda.grupeRadova:id,sifra,naziv',
+            ];
+            if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
+                $bidWith[] = 'bids.workedByUser:id,name';
+            }
+            $comparison->load($bidWith);
+        }
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
@@ -691,8 +712,11 @@ class OfferComparisonController extends Controller
         $sheetComments = $this->sheetComments($comparison);
         $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
-        $izlaznaZipReady = $comparison->lines->isNotEmpty()
+        $wholeGrid = count($pick['sheets']) === $allSheetCount && count($pick['bid_ids']) === $allBidCount;
+        $izlaznaZipReady = $wholeGrid
+            && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
+        $gridPickLabel = $this->gridPickLabel($pick, $comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -716,7 +740,8 @@ class OfferComparisonController extends Controller
             'sheetComments',
             'cellNotes',
             'viewPrefs',
-            'izlaznaZipReady'
+            'izlaznaZipReady',
+            'gridPickLabel'
         ));
     }
 
@@ -2335,6 +2360,136 @@ class OfferComparisonController extends Controller
         }
 
         return array_merge($empty, $row->prefs);
+    }
+
+    private function chooseView(OfferComparison $comparison)
+    {
+        $comparison->loadMissing(['tender:id,name', 'project:id,name', 'bids.partner:id,naziv']);
+        $catalog = $this->sheetCatalog($comparison);
+        $canViewLog = $this->canViewPreparationLog($comparison);
+
+        return view('offer-comparison.choose', compact('comparison', 'catalog', 'canViewLog'));
+    }
+
+    /**
+     * @return array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}
+     */
+    private function gridPick(Request $request, OfferComparison $comparison): array
+    {
+        $allowed = [];
+        foreach ($this->sheetCatalog($comparison) as $row) {
+            $allowed[$row['key']] = $row;
+        }
+        $sheets = [];
+        foreach ((array) $request->input('sheets', []) as $key) {
+            $key = (string) $key;
+            if (isset($allowed[$key])) {
+                $sheets[] = $allowed[$key];
+            }
+        }
+        $validBids = $comparison->bids()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $bidIds = array_values(array_intersect(
+            array_map('intval', (array) $request->input('bid_ids', [])),
+            $validBids
+        ));
+
+        return ['sheets' => $sheets, 'bid_ids' => $bidIds];
+    }
+
+    /**
+     * @return list<array{file: string, sheet: string, rows: int, key: string}>
+     */
+    private function sheetCatalog(OfferComparison $comparison): array
+    {
+        if (! Schema::hasColumn('offer_comparison_lines', 'source_file') || ! Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
+            $count = (int) $comparison->lines()->count();
+
+            return $count > 0 ? [['file' => '', 'sheet' => '', 'rows' => $count, 'key' => $this->packSheet('', '')]] : [];
+        }
+
+        return $comparison->lines()
+            ->reorder()
+            ->selectRaw('source_file, source_sheet, COUNT(*) as row_count')
+            ->groupBy('source_file', 'source_sheet')
+            ->orderBy('source_file')
+            ->orderBy('source_sheet')
+            ->get()
+            ->map(fn ($row) => [
+                'file' => $file = trim((string) ($row->source_file ?? '')),
+                'sheet' => $sheet = trim((string) ($row->source_sheet ?? '')),
+                'rows' => (int) $row->row_count,
+                'key' => $this->packSheet($file, $sheet),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}  $pick
+     */
+    private function linesForPick(OfferComparison $comparison, array $pick)
+    {
+        $query = $comparison->lines()->with(['values' => function ($q) use ($pick) {
+            if ($pick['bid_ids'] === []) {
+                $q->whereRaw('0 = 1');
+
+                return;
+            }
+            $q->whereIn('offer_comparison_bid_id', $pick['bid_ids']);
+        }]);
+        if (! Schema::hasColumn('offer_comparison_lines', 'source_file')) {
+            return $query->get();
+        }
+        $query->where(function ($outer) use ($pick) {
+            foreach ($pick['sheets'] as $sheet) {
+                $outer->orWhere(function ($q) use ($sheet) {
+                    $file = $sheet['file'];
+                    $name = $sheet['sheet'];
+                    if ($file === '') {
+                        $q->where(function ($w) {
+                            $w->whereNull('source_file')->orWhere('source_file', '');
+                        });
+                    } else {
+                        $q->where('source_file', $file);
+                    }
+                    if ($name === '') {
+                        $q->where(function ($w) {
+                            $w->whereNull('source_sheet')->orWhere('source_sheet', '');
+                        });
+                    } else {
+                        $q->where('source_sheet', $name);
+                    }
+                });
+            }
+        });
+
+        return $query->get();
+    }
+
+    private function packSheet(string $file, string $sheet): string
+    {
+        return rawurlencode($file)."\t".rawurlencode($sheet);
+    }
+
+    /**
+     * @param  array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}  $pick
+     */
+    private function gridPickLabel(array $pick, OfferComparison $comparison): string
+    {
+        $sheetLabels = collect($pick['sheets'])->map(function (array $row) {
+            $name = $row['sheet'] !== '' ? $row['sheet'] : 'bez sheeta';
+
+            return $row['file'] !== '' ? $row['file'].' · '.$name : $name;
+        });
+        $sheets = $sheetLabels->take(6)->implode(', ');
+        if ($sheetLabels->count() > 6) {
+            $sheets .= ' i još '.($sheetLabels->count() - 6);
+        }
+        $bids = $comparison->bids->map(fn ($bid) => $bid->displayLabel())->implode(', ');
+        if ($bids === '') {
+            return $sheets.' · bez ponuda';
+        }
+
+        return $sheets.' · '.$bids;
     }
 
     private function logPrep(OfferComparison $comparison, string $action, ?string $comment = null, array $meta = []): void
