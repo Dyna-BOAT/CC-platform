@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\RoleAwareMenuService;
 use App\Services\UiMenuTemplateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -118,6 +119,36 @@ class UiMenuTemplateTest extends TestCase
             ->assertSee('id="uiSidebarToggle"', false)
             ->assertSee('class="active"', false)
             ->assertDontSee('id="templateOneNavigation"', false);
+    }
+
+    public function test_sidebar_shows_unread_notification_count(): void
+    {
+        Role::create(['name' => 'admin']);
+        $user = User::factory()->create(['menu_template_code' => null]);
+        $user->assignRole('admin');
+        UiMenuTemplate::where('code', 'level_2')->update(['is_enabled' => true]);
+        app(UiMenuTemplateService::class)->clearCache();
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\ProjectCommReminderNotification',
+            'data' => ['message' => 'Novo'],
+        ]);
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\ProjectCommReminderNotification',
+            'data' => ['message' => 'Novo 2'],
+        ]);
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'App\\Notifications\\ProjectCommReminderNotification',
+            'data' => ['message' => 'Procitano'],
+            'read_at' => now(),
+        ]);
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('ui-notif-badge', false)
+            ->assertSee('Novih</span> 2', false);
     }
 
     private function itemKeys(array $sections): array

@@ -1082,15 +1082,6 @@
                     @foreach($block['rows'] as $row)
                         @php
                             $kind = $row['kind'] ?? 'ok';
-                            $badge = match ($kind) {
-                                'unique_b' => 'bg-success',
-                                'unique_a' => 'bg-secondary',
-                                'opis_changed' => 'bg-danger',
-                                'cena_diff' => 'bg-warning text-dark',
-                                'isporuka_diff' => 'bg-info text-dark',
-                                'qty_diff' => 'bg-warning text-dark',
-                                default => 'bg-light text-dark',
-                            };
                             $lineId = (int) ($row['line_id'] ?? 0);
                             $selectedBid = $row['selected_bid_id'] ?? null;
                             $selectedRad = $row['selected_rad_bid_id'] ?? null;
@@ -1125,43 +1116,31 @@
                                     @endphp
                                     <td class="{{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
                                         @if($isPriceCell) data-bid-id="" title="Zadrži cenu iz predmera investitora" @endif>
-                                        @if((int) $cellIndex === 0)
-                                            <div class="mb-1">
-                                                <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
-                                                <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
-                                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
-                                                </div>
-                                                @if($naknadniRadovi)
-                                                    <div><span class="badge text-bg-dark">Naknadna pozicija</span></div>
-                                                @endif
+                                        @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
+                                            <div>
+                                                <img src="{{ route('offer-comparison.grid-image', [$comparison, $gridImage['file']]) }}"
+                                                     alt=""
+                                                     style="max-width:100%;height:auto;max-height:{{ max(24, (int) ($gridImage['height'] ?? 24)) }}px;">
                                             </div>
+                                        @endforeach
+                                        @if((int) $cellIndex === 0)
+                                            <div class="js-oc-fali-badge {{ $faliPokrice ? 'mb-1' : 'd-none' }}">
+                                                <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                            </div>
+                                            @if($naknadniRadovi)
+                                                <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
+                                            @endif
                                         @endif
                                         {{ $gridCell !== '' && $gridCell !== null ? $gridCell : '—' }}
                                     </td>
                                 @endforeach
                             @else
                             <td>
-                                <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
                                 <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
                                     <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
                                 </div>
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
-                                @endif
-                                @if(! empty($row['unique_b']) && $kind !== 'unique_b')
-                                    <div><span class="badge bg-success">novo</span></div>
-                                @endif
-                                @if(! empty($row['opis_changed']) && $kind !== 'opis_changed')
-                                    <div><span class="badge bg-danger">opis</span></div>
-                                @endif
-                                @if(! empty($row['cena_diff']) && $kind !== 'cena_diff')
-                                    <div><span class="badge bg-warning text-dark">cena</span></div>
-                                @endif
-                                @if(! empty($row['isporuka_diff']) && $kind !== 'isporuka_diff')
-                                    <div><span class="badge bg-info text-dark">isporuka</span></div>
-                                @endif
-                                @if(! empty($row['qty_diff']) && $kind !== 'qty_diff')
-                                    <div><span class="badge text-bg-warning">Δ količina</span></div>
                                 @endif
                             </td>
                             <td class="oc-sticky">
@@ -1230,9 +1209,6 @@
                                         data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $qtyTip }}"
                                         title="{{ $qtyTip }}">
                                         {{ $fmt($v['kolicina'] ?? null) }}
-                                        @if($qtyChanged)
-                                            <span class="badge text-bg-warning ms-1">Δ kol.</span>
-                                        @endif
                                     </td>
                                     <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
                                         @if($canPick) data-bid-id="{{ $bid->id }}" @endif

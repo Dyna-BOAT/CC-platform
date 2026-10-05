@@ -193,6 +193,7 @@ class OfferComparisonDiffPresenter
             'excel_row' => is_array($gridRow) ? ($gridRow['row'] ?? null) : null,
             'row_height_px' => is_array($gridRow) && isset($gridRow['height_px']) ? (int) $gridRow['height_px'] : null,
             'grid_cells' => is_array($gridRow) && is_array($gridRow['cells'] ?? null) ? array_values($gridRow['cells']) : null,
+            'grid_images' => is_array($gridRow) && is_array($gridRow['images'] ?? null) ? $gridRow['images'] : [],
             'bids' => $bidCells,
         ];
     }

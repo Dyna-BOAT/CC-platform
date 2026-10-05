@@ -572,6 +572,20 @@ class OfferComparisonController extends Controller
         }
     }
 
+    public function gridImage(OfferComparison $comparison, string $file)
+    {
+        $file = basename($file);
+        if (! preg_match('/^[a-f0-9]{16}\.jpg$/', $file)) {
+            abort(404);
+        }
+        $path = storage_path('app/offer-comparisons/'.$comparison->id.'/grid/'.$file);
+        if (! is_file($path)) {
+            abort(404);
+        }
+
+        return response()->file($path, ['Content-Type' => 'image/jpeg']);
+    }
+
     public function show(
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,

@@ -3,7 +3,12 @@
 namespace App\Services\Predmer;
 
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\BaseDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class PredmerExcelReader
 {
@@ -32,14 +37,19 @@ class PredmerExcelReader
             $columnMap = $this->buildColumnMap($headerRow);
             $headers = $this->headers($headerRow);
             $gridHeaders = $this->gridHeaders($headerRow);
-            $gridCount = count($gridHeaders);
+            $imagesByRow = $this->imagesByRow($sheet);
+            $gridCount = max(count($gridHeaders), $this->maxImageColumn($imagesByRow) + 1);
+            for ($c = count($gridHeaders); $c < $gridCount; $c++) {
+                $gridHeaders[] = 'Kolona '.($c + 1);
+            }
             $headerHeightPx = $this->rowHeightPx($sheet, $hi + 1);
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $assoc = $this->assoc($headers, $headerRow, $row);
                 $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
                 $gridValues = $this->gridValues($row, $gridCount);
-                if ($this->empty($assoc) && ! $this->gridHasText($gridValues)) {
+                $rowImages = $imagesByRow[$i + 1] ?? [];
+                if ($this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
                     continue;
                 }
                 $out[] = [
@@ -48,6 +58,7 @@ class PredmerExcelReader
                     'cells' => $assoc,
                     'grid_headers' => $gridHeaders,
                     'grid_values' => $gridValues,
+                    'grid_images' => $rowImages,
                     'grid_row_height_px' => $this->rowHeightPx($sheet, $i + 1),
                     'grid_header_height_px' => $headerHeightPx,
                     'grid_cena_index' => $columnMap['cena'] ?? null,
@@ -448,6 +459,123 @@ class PredmerExcelReader
         $s = str_replace(',', '.', $s);
 
         return $s !== '' && is_numeric($s);
+    }
+
+    /**
+     * Slike usidrene na ćeliju. Ključ je Excel red, unutra indeks kolone od 0.
+     *
+     * @return array<int, array<int, list<array{bytes: string, mime: string, width: int, height: int}>>>
+     */
+    private function imagesByRow(Worksheet $sheet): array
+    {
+        $byRow = [];
+        foreach ($sheet->getDrawingCollection() as $drawing) {
+            if (! $drawing instanceof BaseDrawing) {
+                continue;
+            }
+            $coord = strtoupper(trim($drawing->getCoordinates()));
+            if (! preg_match('/^([A-Z]+)(\d+)$/', $coord, $match)) {
+                continue;
+            }
+            $image = $this->drawingImage($drawing);
+            if ($image === null) {
+                continue;
+            }
+            $col = Coordinate::columnIndexFromString($match[1]) - 1;
+            $row = (int) $match[2];
+            $byRow[$row][$col][] = $image;
+        }
+
+        return $byRow;
+    }
+
+    /**
+     * @param  array<int, array<int, list<array{bytes: string, mime: string, width: int, height: int}>>>  $imagesByRow
+     */
+    private function maxImageColumn(array $imagesByRow): int
+    {
+        $max = -1;
+        foreach ($imagesByRow as $cols) {
+            foreach (array_keys($cols) as $col) {
+                $max = max($max, (int) $col);
+            }
+        }
+
+        return $max;
+    }
+
+    /**
+     * @return array{bytes: string, mime: string, width: int, height: int}|null
+     */
+    private function drawingImage(BaseDrawing $drawing): ?array
+    {
+        $bytes = null;
+        if ($drawing instanceof MemoryDrawing) {
+            $resource = $drawing->getImageResource();
+            if ($resource) {
+                ob_start();
+                $render = $drawing->getRenderingFunction();
+                if (! in_array($render, ['imagepng', 'imagejpeg', 'imagegif'], true)) {
+                    $render = 'imagepng';
+                }
+                $render($resource);
+                $bytes = ob_get_clean();
+            }
+        } elseif ($drawing instanceof Drawing) {
+            $path = $drawing->getPath();
+            if ($path !== '') {
+                $bytes = @file_get_contents($path);
+            }
+        }
+        if (! is_string($bytes) || $bytes === '') {
+            return null;
+        }
+        $shrunk = $this->shrinkImage($bytes);
+        if ($shrunk === null) {
+            return null;
+        }
+
+        return [
+            'bytes' => $shrunk['bytes'],
+            'mime' => $shrunk['mime'],
+            'width' => max(1, (int) $drawing->getWidth()),
+            'height' => max(1, (int) $drawing->getHeight()),
+        ];
+    }
+
+    /**
+     * @return array{bytes: string, mime: string}|null
+     */
+    private function shrinkImage(string $bytes): ?array
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            $info = @getimagesizefromstring($bytes);
+
+            return is_array($info) ? ['bytes' => $bytes, 'mime' => (string) ($info['mime'] ?? 'image/png')] : null;
+        }
+        $src = @imagecreatefromstring($bytes);
+        if ($src === false) {
+            return null;
+        }
+        $width = imagesx($src);
+        $height = imagesy($src);
+        $max = 640;
+        if ($width > $max && $height > 0) {
+            $newHeight = max(1, (int) round($height * $max / $width));
+            $dst = imagecreatetruecolor($max, $newHeight);
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $max, $newHeight, $width, $height);
+            imagedestroy($src);
+            $src = $dst;
+        }
+        ob_start();
+        imagejpeg($src, null, 75);
+        $out = ob_get_clean();
+        imagedestroy($src);
+        if (! is_string($out) || $out === '') {
+            return null;
+        }
+
+        return ['bytes' => $out, 'mime' => 'image/jpeg'];
     }
 
     /**

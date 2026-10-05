@@ -4,6 +4,9 @@
     <i class="bi bi-list"></i>
 </button>
 <div class="ui-sidebar-overlay" id="uiSidebarOverlay"></div>
+@php
+    $uiUnreadNotifications = (int) (auth()->user()?->unreadNotifications()->count() ?? 0);
+@endphp
 <aside class="ui-sidebar" id="uiSidebar" aria-label="{{ __('menu.main_navigation') }}">
     <a href="{{ route('dashboard') }}" class="ui-sidebar-logo">
         <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Structura Concept">
@@ -25,18 +28,25 @@
                 $sectionActive = collect($section['items'])
                     ->contains(fn ($item) => ! empty($item['active']) && request()->routeIs($item['active']));
                 $flatItem = (! empty($section['flat']) && count($section['items']) === 1) ? $section['items'][0] : null;
+                $sectionHasNotifications = collect($section['items'])->contains(fn ($item) => ($item['key'] ?? '') === 'notifications');
             @endphp
             @if($flatItem && ! isset($flatItem['modal']) && ($flatItem['method'] ?? 'get') !== 'post')
                 <a href="{{ $flatItem['url'] }}"
                    class="ui-menu-top-link {{ $sectionActive ? 'active' : '' }}">
                     <span class="ui-menu-top-icon"><i class="bi {{ $section['icon'] }}"></i></span>
                     <span>{{ __($section['label']) }}</span>
+                    @if(($flatItem['key'] ?? '') === 'notifications')
+                        @include('layouts.partials.unread-notifications-badge')
+                    @endif
                 </a>
             @else
             <details class="ui-menu-section" @if($sectionActive || $loop->first || $section['key'] === 'project_context') open @endif>
                 <summary @class(['is-active' => $sectionActive])>
                     <span class="ui-menu-top-icon"><i class="bi {{ $section['icon'] }}"></i></span>
                     <span>{{ __($section['label']) }}</span>
+                    @if($sectionHasNotifications)
+                        @include('layouts.partials.unread-notifications-badge')
+                    @endif
                 </summary>
                 <div class="ui-menu-items">
                     @foreach($section['items'] as $item)
@@ -53,6 +63,9 @@
                         @else
                             <a href="{{ $item['url'] }}" class="{{ !empty($item['active']) && request()->routeIs($item['active']) ? 'active' : '' }}">
                                 <i class="bi {{ $item['icon'] }}"></i><span>{{ ($item['literal'] ?? false) ? $item['label'] : __($item['label']) }}</span>
+                                @if(($item['key'] ?? '') === 'notifications')
+                                    @include('layouts.partials.unread-notifications-badge')
+                                @endif
                             </a>
                         @endif
                     @endforeach
@@ -91,6 +104,10 @@
     .ui-menu-items{padding:2px 0 8px 12px}
     .ui-menu-items a,.ui-menu-items button,.ui-sidebar-account a,.ui-sidebar-account button{width:100%;display:flex;gap:10px;align-items:center;padding:8px 10px;color:#dfe8f2;background:none;border:0;border-radius:6px;text-decoration:none;text-align:left;font-size:.9rem}
     .ui-menu-items a:hover,.ui-menu-items button:hover,.ui-menu-items a.active,.ui-sidebar-account a:hover,.ui-sidebar-account button:hover{background:#ffd400;color:#17202a}
+    .ui-notif-badge{margin-left:auto;display:inline-flex;align-items:center;gap:4px;background:#dc3545;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700;line-height:1.35;white-space:nowrap;flex-shrink:0}
+    .ui-menu-top-link .ui-notif-badge,.ui-menu-section summary .ui-notif-badge{margin-left:auto}
+    .ui-menu-items a:hover .ui-notif-badge,.ui-menu-items a.active .ui-notif-badge,.ui-menu-top-link:hover .ui-notif-badge,.ui-menu-top-link.active .ui-notif-badge,.ui-menu-section summary:hover .ui-notif-badge{background:#13243a;color:#fff}
+    .ui-menu-section[open] > summary .ui-notif-badge{display:none}
     .ui-sidebar-account{border-top:1px solid #ffffff24;padding:10px}
     .ui-sidebar-account a span,.ui-sidebar-account button span{min-width:0;white-space:normal;overflow-wrap:anywhere}
     .ui-sidebar-account form{margin:0}
@@ -115,9 +132,9 @@
         .ui-sidebar.is-collapsed{width:76px}
         .ui-sidebar.is-collapsed .ui-sidebar-logo img{width:54px;height:54px;object-fit:contain}
         .ui-sidebar.is-collapsed .ui-project-context,
-        .ui-sidebar.is-collapsed summary > span:not(.ui-menu-top-icon),
-        .ui-sidebar.is-collapsed .ui-menu-top-link > span:not(.ui-menu-top-icon),
-        .ui-sidebar.is-collapsed .ui-menu-items span,
+        .ui-sidebar.is-collapsed summary > span:not(.ui-menu-top-icon):not(.ui-notif-badge),
+        .ui-sidebar.is-collapsed .ui-menu-top-link > span:not(.ui-menu-top-icon):not(.ui-notif-badge),
+        .ui-sidebar.is-collapsed .ui-menu-items span:not(.ui-notif-badge),
         .ui-sidebar.is-collapsed .ui-sidebar-account span{display:none}
         .ui-sidebar.is-collapsed .ui-sidebar-nav{padding:10px 8px}
         .ui-sidebar.is-collapsed .ui-menu-section summary,
@@ -127,6 +144,11 @@
         .ui-sidebar.is-collapsed .ui-menu-items button,
         .ui-sidebar.is-collapsed .ui-sidebar-account a,
         .ui-sidebar.is-collapsed .ui-sidebar-account button{justify-content:center;padding:10px 5px}
+        .ui-sidebar.is-collapsed .ui-menu-section summary,
+        .ui-sidebar.is-collapsed .ui-menu-top-link,
+        .ui-sidebar.is-collapsed .ui-menu-items a{position:relative}
+        .ui-sidebar.is-collapsed .ui-notif-badge{position:absolute;top:2px;right:2px;margin:0;padding:0 4px;min-width:16px;justify-content:center}
+        .ui-sidebar.is-collapsed .ui-notif-word{display:none}
     }
     @media(max-width:991.98px){
         .ui-sidebar{transform:translateX(-102%);transition:transform .2s ease}

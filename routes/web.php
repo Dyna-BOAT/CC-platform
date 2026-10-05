@@ -1034,6 +1034,9 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.store');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
         ->name('offer-comparison.show');
+    Route::get('/poredjenje-ponuda/{comparison}/slika/{file}', [\App\Http\Controllers\OfferComparisonController::class, 'gridImage'])
+        ->where('file', '[a-f0-9]{16}\.jpg')
+        ->name('offer-comparison.grid-image');
     Route::post('/poredjenje-ponuda/{comparison}/prikaz', [\App\Http\Controllers\OfferComparisonController::class, 'saveViewPrefs'])
         ->name('offer-comparison.view-prefs');
     Route::post('/poredjenje-ponuda/{comparison}/dodaj-ponudu', [\App\Http\Controllers\OfferComparisonController::class, 'addBidsFromLista'])

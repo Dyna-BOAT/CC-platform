@@ -292,6 +292,7 @@ class OfferComparisonRunner
 
             $excelGrids = [];
             $excelGridRows = [];
+            $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
                 if ($headers === []) {
@@ -310,6 +311,7 @@ class OfferComparisonRunner
                 }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
+                    'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
                     'row' => $item['row_number'] ?? null,
                     'height_px' => $item['grid_row_height_px'] ?? null,
                 ];
@@ -672,8 +674,12 @@ class OfferComparisonRunner
                 'source_sheet' => $raw['sheet'] ?? null,
                 'row_number' => $raw['row_number'] ?? null,
             ]);
-            if ($norm === null) {
+            $gridImages = is_array($raw['grid_images'] ?? null) ? $raw['grid_images'] : [];
+            if ($norm === null && $gridImages === []) {
                 continue;
+            }
+            if ($norm === null) {
+                $norm = [];
             }
             $sifra = $norm['sifra'] ?? null;
             $rb = $norm['redni_broj_pozicije'] ?? null;
@@ -691,7 +697,7 @@ class OfferComparisonRunner
                     break;
                 }
             }
-            if (! $hasGridText && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
+            if (! $hasGridText && $gridImages === [] && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
                 continue;
             }
             $key = 'xl:'.md5(($sourceFile ?? '').'|'.$sheetName.'|'.$rowNo);
@@ -718,6 +724,7 @@ class OfferComparisonRunner
                 'row_number' => $rowNo > 0 ? $rowNo : null,
                 'grid_headers' => $gridHeaders,
                 'grid_values' => $gridValues,
+                'grid_images' => $gridImages,
                 'grid_row_height_px' => $raw['grid_row_height_px'] ?? null,
                 'grid_header_height_px' => $raw['grid_header_height_px'] ?? null,
                 'grid_cena_index' => isset($raw['grid_cena_index']) ? $raw['grid_cena_index'] : null,
@@ -810,6 +817,59 @@ class OfferComparisonRunner
         }
 
         return mb_substr($jm, 0, 64);
+    }
+
+    private function gridImageDir(OfferComparison $comparison): string
+    {
+        return storage_path('app/offer-comparisons/'.$comparison->id.'/grid');
+    }
+
+    private function clearGridImages(OfferComparison $comparison): void
+    {
+        $dir = $this->gridImageDir($comparison);
+        if (! is_dir($dir)) {
+            return;
+        }
+        foreach (glob($dir.'/*') ?: [] as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+    }
+
+    /**
+     * @param  array<int|string, list<array{bytes?: string, width?: int, height?: int}>>  $imagesByCol
+     * @return array<string, list<array{file: string, width: int, height: int}>>
+     */
+    private function storeGridImages(OfferComparison $comparison, array $imagesByCol): array
+    {
+        $stored = [];
+        $dir = $this->gridImageDir($comparison);
+        foreach ($imagesByCol as $col => $images) {
+            if (! is_array($images)) {
+                continue;
+            }
+            foreach ($images as $image) {
+                $bytes = $image['bytes'] ?? null;
+                if (! is_string($bytes) || $bytes === '') {
+                    continue;
+                }
+                if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+                    continue;
+                }
+                $name = substr(sha1($bytes), 0, 16).'.jpg';
+                if (! is_file($dir.'/'.$name)) {
+                    file_put_contents($dir.'/'.$name, $bytes);
+                }
+                $stored[(string) $col][] = [
+                    'file' => $name,
+                    'width' => max(1, (int) ($image['width'] ?? 1)),
+                    'height' => max(1, (int) ($image['height'] ?? 1)),
+                ];
+            }
+        }
+
+        return $stored;
     }
 
     private function clipText(?string $value, int $max): ?string
