@@ -91,6 +91,9 @@
                             </button>
                             <ul class="dropdown-menu shadow">
                                 <li><a class="dropdown-item" href="{{ route('projects.communication-plan', $project->id) }}"><i class="bi bi-people"></i> Matrica komunikacije</a></li>
+                                @if(\App\Support\ProjectFotodokumentacijaAccess::canView($u, $project))
+                                    <li><a class="dropdown-item" href="{{ route('projects.fotodokumentacija', $project) }}"><i class="bi bi-images"></i> Fotodokumentacija</a></li>
+                                @endif
                                 <li><a class="dropdown-item" href="{{ route('projects.show', $project) }}"><i class="bi bi-folder"></i> Dokumentacija</a></li>
                                 @if($canModel)<li><a class="dropdown-item" href="{{ route('model.ifc-models.index', $project->id) }}"><i class="bi bi-building"></i> 3D model</a></li>@endif
                                 @if($project->tender_id)

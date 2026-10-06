@@ -17,12 +17,14 @@ class ReportPhotoAttachment extends Model
         'week_start',
         'is_report_attachment',
         'picked_at',
+        'taken_at',
     ];
 
     protected $casts = [
         'week_start' => 'date',
         'is_report_attachment' => 'boolean',
         'picked_at' => 'datetime',
+        'taken_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

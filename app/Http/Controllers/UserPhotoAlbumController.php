@@ -8,6 +8,7 @@ use App\Models\UserPhoto;
 use App\Models\UserPhotoAlbum;
 use App\Services\GooglePhotos\GooglePhotosPicker;
 use App\Support\ProjectAccess;
+use App\Support\ProjectFotodokumentacijaAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -138,6 +139,7 @@ class UserPhotoAlbumController extends Controller
         abort_unless((int) $photo->user_id === (int) $request->user()->id, 403);
         $project = $this->openedProject($request);
         abort_unless($project, 422, 'Album nije otvoren iz projekta.');
+        abort_unless(ProjectFotodokumentacijaAccess::canAdd($request->user(), $project), 403, 'Slike dodaju verifikovani korisnici projekta.');
         abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Prilozi još nisu uključeni. Pokrenite migraciju.');
         abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
 

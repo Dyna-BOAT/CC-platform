@@ -779,6 +779,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/izvestaji/nedeljni/archive-drive', [ProjectWeeklyReportController::class, 'archiveToDrive'])
         ->name('projects.nedeljni-izvestaj.archive-drive');
 
+    Route::get('/projects/{project}/fotodokumentacija', [\App\Http\Controllers\ProjectFotodokumentacijaController::class, 'show'])
+        ->name('projects.fotodokumentacija');
+
     Route::get('/projects/{project}/foto-izvestaj', [\App\Http\Controllers\ReportPhotoController::class, 'index'])
         ->name('projects.foto-izvestaj');
     Route::post('/projects/{project}/foto-izvestaj', [\App\Http\Controllers\ReportPhotoController::class, 'start'])

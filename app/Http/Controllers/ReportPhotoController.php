@@ -112,7 +112,9 @@ class ReportPhotoController extends Controller
         abort_unless($request->user(), 403);
         abort_unless((int) $photo->project_id === (int) $project->id, 404);
         $owner = (int) $photo->user_id === (int) $request->user()->id;
-        abort_unless($owner || $photo->is_report_attachment || $request->user()->hasAnyRole(['admin', 'superadmin']), 403);
+        $reviewer = $photo->is_report_attachment
+            && \App\Support\ProjectFotodokumentacijaAccess::canView($request->user(), $project);
+        abort_unless($owner || $reviewer || $request->user()->hasAnyRole(['admin', 'superadmin']), 403);
         abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
 
         return Storage::disk('local')->response($photo->disk_path);

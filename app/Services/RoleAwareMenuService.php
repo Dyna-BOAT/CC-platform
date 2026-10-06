@@ -194,14 +194,26 @@ class RoleAwareMenuService
     private function projectItems(User $user, Project $project): array
     {
         $items = [];
-        $items[] = $this->link(
-            'my_albums_project',
-            'Moji albumi',
-            'bi-images',
-            route('user-photos.index', ['project_id' => $project->id]),
-            'user-photos.*',
-            true
-        );
+        if (\App\Support\ProjectFotodokumentacijaAccess::canView($user, $project)) {
+            $items[] = $this->link(
+                'photo_docs',
+                'Fotodokumentacija',
+                'bi-images',
+                route('projects.fotodokumentacija', $project),
+                'projects.fotodokumentacija',
+                true
+            );
+        }
+        if (\App\Support\ProjectFotodokumentacijaAccess::canAdd($user, $project)) {
+            $items[] = $this->link(
+                'my_albums_project',
+                'Moji albumi',
+                'bi-images',
+                route('user-photos.index', ['project_id' => $project->id]),
+                'user-photos.*',
+                true
+            );
+        }
         if ($user->hasAnyRole(array_merge(['admin', 'superadmin'], \App\Support\PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES))) {
             $items[] = $this->link(
                 'site_photos',
