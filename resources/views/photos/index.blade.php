@@ -56,20 +56,29 @@
         <div class="row g-3">
             @foreach($albums as $album)
                 <div class="col-6 col-md-4 col-lg-3">
-                    <a href="{{ route('user-photos.show', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
-                        @if($album->cover)
-                            <img src="{{ route('user-photos.image', [$album, $album->cover]) }}"
-                                 alt="{{ $album->title }}"
-                                 class="card-img-top"
-                                 style="height: 160px; object-fit: cover;">
-                        @else
-                            <div class="bg-light d-flex align-items-center justify-content-center" style="height: 160px;">Nema slika</div>
-                        @endif
-                        <div class="card-body p-2">
-                            <div class="fw-semibold text-truncate">{{ $album->title }}</div>
-                            <div class="small text-muted">{{ $album->photos_count }} slika</div>
+                    <div class="card h-100 border-0 shadow-sm">
+                        <a href="{{ route('user-photos.show', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" class="text-decoration-none text-dark">
+                            @if($album->cover)
+                                <img src="{{ route('user-photos.image', [$album, $album->cover]) }}"
+                                     alt="{{ $album->title }}"
+                                     class="card-img-top"
+                                     style="height: 160px; object-fit: cover;">
+                            @else
+                                <div class="bg-light d-flex align-items-center justify-content-center" style="height: 160px;">Nema slika</div>
+                            @endif
+                            <div class="card-body p-2 pb-1">
+                                <div class="fw-semibold text-truncate">{{ $album->title }}</div>
+                                <div class="small text-muted">{{ $album->photos_count }} slika</div>
+                            </div>
+                        </a>
+                        <div class="card-body p-2 pt-1">
+                            <form method="POST" action="{{ route('user-photos.destroy', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" onsubmit="return confirm(@json('Obrisati album „'.$album->title.'“ i slike u njemu?'));">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-sm btn-outline-danger w-100" type="submit">Obriši album</button>
+                            </form>
                         </div>
-                    </a>
+                    </div>
                 </div>
             @endforeach
         </div>

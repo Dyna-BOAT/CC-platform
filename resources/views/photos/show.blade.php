@@ -13,7 +13,22 @@
                 @endif
             </p>
         </div>
-        <a href="{{ route('user-photos.index', !empty($project) ? ['project_id' => $project->id] : []) }}" class="btn btn-outline-secondary btn-sm">Svi albumi</a>
+        <div class="d-flex flex-wrap gap-2">
+            @if(!empty($googleConnected))
+                <form method="POST" action="{{ route('user-photos.add', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}">
+                    @csrf
+                    <button class="btn btn-primary btn-sm" type="submit">Dodaj slike</button>
+                </form>
+            @else
+                <a href="{{ route('google.user') }}" class="btn btn-dark btn-sm">Poveži Google i odobri slike</a>
+            @endif
+            <form method="POST" action="{{ route('user-photos.destroy', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" onsubmit="return confirm(@json('Obrisati album „'.$album->title.'“ i slike u njemu?'));">
+                @csrf
+                @method('DELETE')
+                <button class="btn btn-outline-danger btn-sm" type="submit">Obriši album</button>
+            </form>
+            <a href="{{ route('user-photos.index', !empty($project) ? ['project_id' => $project->id] : []) }}" class="btn btn-outline-secondary btn-sm">Svi albumi</a>
+        </div>
     </div>
 
     @if(session('error'))
@@ -21,6 +36,13 @@
     @endif
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+
+    @if(!empty($pickerPending))
+        <div class="alert alert-info" id="photos-wait">
+            Čekam izbor za album „{{ $album->title }}“. Nove slike ulaze u ovaj album.
+            <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori prozor ponovo</a>
+        </div>
     @endif
 
     @if($album->photos->isEmpty())
@@ -60,3 +82,38 @@
     @endif
 </div>
 @endsection
+
+@if(!empty($pickerPending))
+@push('scripts')
+<script>
+(function () {
+    const uri = @json($pickerUri);
+    if (uri) {
+        window.open(uri, 'googleUserPhotos');
+    }
+    const url = @json(route('user-photos.poll'));
+    let tries = 0;
+    function poll() {
+        if (tries++ > 40) return;
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+            .then(function (payload) {
+                const data = payload.data || {};
+                if (data.done && data.url) {
+                    window.location.href = data.url;
+                    return;
+                }
+                if (data.error) {
+                    const box = document.getElementById('photos-wait');
+                    if (box) box.textContent = data.error;
+                    return;
+                }
+                if (data.pending) setTimeout(poll, 4000);
+            })
+            .catch(function () { setTimeout(poll, 5000); });
+    }
+    setTimeout(poll, 4000);
+})();
+</script>
+@endpush
+@endif

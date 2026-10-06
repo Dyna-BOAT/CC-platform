@@ -36,7 +36,8 @@ class UserPhotoAlbumController extends Controller
             'tableReady' => $ready,
             'googleConnected' => filled($user->google_refresh_token),
             'pickerUri' => session('google_user_photos.uri'),
-            'pickerPending' => filled(session('google_user_photos.id')),
+            'pickerPending' => filled(session('google_user_photos.id'))
+                && ! filled(session('google_user_photos.album_id')),
             'pendingTitle' => (string) session('google_user_photos.title', ''),
         ]);
     }
@@ -61,7 +62,73 @@ class UserPhotoAlbumController extends Controller
             'project' => $project,
             'attachedMediaIds' => $attached,
             'weekStart' => $this->weekStart(),
+            'googleConnected' => filled($request->user()->google_refresh_token),
+            'pickerUri' => session('google_user_photos.uri'),
+            'pickerPending' => (int) session('google_user_photos.album_id') === (int) $album->id
+                && filled(session('google_user_photos.id')),
         ]);
+    }
+
+    public function add(Request $request, UserPhotoAlbum $album, GooglePhotosPicker $picker)
+    {
+        abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
+        abort_unless(Schema::hasTable('user_photo_albums'), 503, 'Albumi još nisu uključeni. Pokrenite migraciju.');
+
+        try {
+            $session = $picker->createSession($request->user());
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $project = $this->openedProject($request);
+        session([
+            'google_user_photos' => [
+                'id' => $session['id'],
+                'uri' => $session['pickerUri'],
+                'title' => $album->title,
+                'album_id' => $album->id,
+                'project_id' => $project?->id,
+            ],
+        ]);
+
+        return redirect()
+            ->route('user-photos.show', array_filter([
+                'album' => $album,
+                'project_id' => $project?->id,
+            ]))
+            ->with('success', 'Google Photos je spreman. Izabrane slike ulaze u album „'.$album->title.'“.');
+    }
+
+    public function destroy(Request $request, UserPhotoAlbum $album)
+    {
+        abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
+        $project = $this->openedProject($request);
+        $photos = $album->photos()->get();
+        $keep = [];
+        if (Schema::hasTable('report_photo_attachments')) {
+            $paths = $photos->pluck('disk_path')->filter()->values()->all();
+            if ($paths !== []) {
+                $keep = ReportPhotoAttachment::query()
+                    ->where('is_report_attachment', true)
+                    ->whereIn('disk_path', $paths)
+                    ->pluck('disk_path')
+                    ->all();
+            }
+        }
+        foreach ($photos as $photo) {
+            if (! $photo->disk_path || in_array($photo->disk_path, $keep, true)) {
+                continue;
+            }
+            if (Storage::disk('local')->exists($photo->disk_path)) {
+                Storage::disk('local')->delete($photo->disk_path);
+            }
+        }
+        $title = $album->title;
+        $album->delete();
+
+        return redirect()
+            ->route('user-photos.index', $project ? ['project_id' => $project->id] : [])
+            ->with('success', 'Album „'.$title.'“ je obrisan.');
     }
 
     public function attach(Request $request, UserPhotoAlbum $album, UserPhoto $photo)
@@ -138,32 +205,55 @@ class UserPhotoAlbumController extends Controller
         $stored = session('google_user_photos');
         $sessionId = is_array($stored) ? (string) ($stored['id'] ?? '') : '';
         $title = is_array($stored) ? trim((string) ($stored['title'] ?? '')) : '';
-        if ($sessionId === '' || $title === '') {
+        $albumId = is_array($stored) && is_numeric($stored['album_id'] ?? null) ? (int) $stored['album_id'] : 0;
+        if ($sessionId === '' || ($title === '' && $albumId === 0)) {
             return response()->json(['pending' => false, 'done' => false]);
         }
 
         $album = null;
+        $createdNow = false;
         try {
             if (! $picker->mediaItemsReady($request->user(), $sessionId)) {
                 return response()->json(['pending' => true, 'done' => false]);
             }
-            $album = UserPhotoAlbum::query()->create([
-                'user_id' => $request->user()->id,
-                'title' => $title,
-            ]);
+            if ($albumId > 0) {
+                $album = UserPhotoAlbum::query()
+                    ->where('id', $albumId)
+                    ->where('user_id', $request->user()->id)
+                    ->first();
+                if (! $album) {
+                    session()->forget('google_user_photos');
+
+                    return response()->json([
+                        'pending' => false,
+                        'done' => false,
+                        'error' => 'Album više ne postoji.',
+                    ], 422);
+                }
+            } else {
+                $album = UserPhotoAlbum::query()->create([
+                    'user_id' => $request->user()->id,
+                    'title' => $title,
+                ]);
+                $createdNow = true;
+            }
             $count = $picker->importAlbum($request->user(), $album, $sessionId);
             if ($count === 0) {
-                $album->delete();
+                if ($createdNow) {
+                    $album->delete();
+                }
                 session()->forget('google_user_photos');
 
                 return response()->json([
                     'pending' => false,
                     'done' => false,
-                    'error' => 'U izboru nema slika. Album nije sačuvan.',
+                    'error' => $createdNow
+                        ? 'U izboru nema slika. Album nije sačuvan.'
+                        : 'U izboru nema novih slika za ovaj album.',
                 ], 422);
             }
         } catch (\Throwable $e) {
-            if ($album && $album->photos()->count() === 0) {
+            if ($createdNow && $album && $album->photos()->count() === 0) {
                 $album->delete();
             }
             session()->forget('google_user_photos');

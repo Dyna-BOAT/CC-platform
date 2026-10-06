@@ -539,6 +539,10 @@ Route::middleware('auth')->group(function () {
         ->name('user-photos.poll');
     Route::get('/moji-albumi/{album}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'show'])
         ->name('user-photos.show');
+    Route::post('/moji-albumi/{album}/dodaj', [\App\Http\Controllers\UserPhotoAlbumController::class, 'add'])
+        ->name('user-photos.add');
+    Route::delete('/moji-albumi/{album}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'destroy'])
+        ->name('user-photos.destroy');
     Route::get('/moji-albumi/{album}/slike/{photo}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'image'])
         ->name('user-photos.image');
     Route::post('/moji-albumi/{album}/slike/{photo}/prilog', [\App\Http\Controllers\UserPhotoAlbumController::class, 'attach'])
