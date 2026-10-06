@@ -336,6 +336,10 @@ Route::get('/uputstva', function () {
     return view('uputstvo.index');
 })->middleware(['auth'])->name('uputstvo.index');
 
+Route::get('/uputstvo/cuvanje-slika-albuma', function () {
+    return view('uputstvo.cuvanje-slika-albuma');
+})->middleware(['auth', 'verified', 'role:admin|superadmin'])->name('uputstvo.cuvanje-slika-albuma');
+
 Route::redirect('/uputstvo', '/uputstva');
 
 // Serve templates with forced download headers from storage/public/sabloniIzvodjenje
