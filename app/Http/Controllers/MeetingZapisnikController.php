@@ -190,6 +190,11 @@ class MeetingZapisnikController extends Controller
     {
         $this->authorizeView($zapisnik);
         $zapisnik->load(['project:id,name', 'grupaRadova:id,sifra,naziv', 'user:id,name', 'readyForSendBy:id,name']);
+        $canEdit = $this->canEdit($zapisnik);
+
+        if (filled($zapisnik->manual_docx_path)) {
+            return view('meeting.zapisnik-manual', compact('zapisnik', 'canEdit'));
+        }
 
         $projects = Project::query()
             ->where('status', 'aktivan')
@@ -201,7 +206,6 @@ class MeetingZapisnikController extends Controller
         $whisperJobError = $this->whisperErrorOf($zapisnik);
         $aiServiceBusy = $this->aiServiceBusy($zapisnik->id);
         $grupeRadova = $this->grupeRadovaOptions();
-        $canEdit = $this->canEdit($zapisnik);
         $recordMode = in_array($request->query('rec'), ['mic', 'tab'], true)
             ? $request->query('rec')
             : null;

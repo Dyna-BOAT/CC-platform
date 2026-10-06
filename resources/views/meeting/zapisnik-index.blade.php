@@ -6,7 +6,7 @@
     <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
             <h2 class="fw-bold mb-1">Zapisnik Sastanka</h2>
-            <p class="text-muted mb-0">Audio → transkript → format → označi spreman → obaveštenja učesnicima</p>
+            <p class="text-muted mb-0">Gotov Word: označi gotov, pa pošalji mejl. Snimak i AI su posebno, na dnu stranice.</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('uputstvo.zapisnik-sastanka-aplikacija') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
@@ -14,34 +14,9 @@
         </div>
     </div>
 
-    @php
-        $whOk = ($whisperHealth['status'] ?? '') === 'OK';
-        $whQueued = (int) ($whisperHealth['queue_size'] ?? 0);
-        $whBusy = $whOk && (!empty($whisperHealth['busy']) || $whQueued > 0);
-        $aiBusyGlobal = !empty($aiServiceBusy);
-    @endphp
-    <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
-        <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
-            Whisper {{ $whOk ? 'Online' : 'Offline / proveri' }}
-        </span>
-        @if($whBusy)
-            <span class="badge bg-warning text-dark">Whisper zauzet{{ $whQueued > 0 ? ' · u redu: '.$whQueued : '' }}</span>
-        @endif
-        @if($aiBusyGlobal)
-            <span class="badge bg-warning text-dark">AI obrada zauzeta</span>
-        @endif
-        @if($project)
+    @if($project)
+        <div class="mb-3">
             <span class="badge bg-primary">Projekat: {{ $project->name }}</span>
-        @endif
-    </div>
-    @if($whBusy)
-        <div class="alert alert-info py-2">
-            Whisper je zauzet. Novi snimci ulaze u red — ili pokušaj kasnije.
-        </div>
-    @endif
-    @if($aiBusyGlobal)
-        <div class="alert alert-warning py-2">
-            AI obrada je zauzeta drugim zapisnikom. Pokušaj ponovo za nekoliko minuta.
         </div>
     @endif
 
@@ -142,9 +117,32 @@
         </div>
     </div>
 
-    <div class="card mb-3 border-primary">
-        <div class="card-header bg-primary text-white fw-semibold">Novi zapisnik iz audio-snimka i AI obrade</div>
-        <div class="card-body">
+    <details class="card mb-3">
+        <summary class="card-header fw-semibold" style="cursor:pointer;">Novi zapisnik iz audio-snimka i AI obrade</summary>
+        <div class="card-body border-top">
+            @php
+                $whOk = ($whisperHealth['status'] ?? '') === 'OK';
+                $whQueued = (int) ($whisperHealth['queue_size'] ?? 0);
+                $whBusy = $whOk && (!empty($whisperHealth['busy']) || $whQueued > 0);
+                $aiBusyGlobal = !empty($aiServiceBusy);
+            @endphp
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                <span class="badge {{ $whOk ? 'bg-success' : 'bg-warning text-dark' }}">
+                    Whisper {{ $whOk ? 'Online' : 'Offline / proveri' }}
+                </span>
+                @if($whBusy)
+                    <span class="badge bg-warning text-dark">Whisper zauzet{{ $whQueued > 0 ? ' · u redu: '.$whQueued : '' }}</span>
+                @endif
+                @if($aiBusyGlobal)
+                    <span class="badge bg-warning text-dark">AI obrada zauzeta</span>
+                @endif
+            </div>
+            @if($whBusy)
+                <div class="alert alert-info py-2">Whisper je zauzet. Novi snimci ulaze u red — ili pokušaj kasnije.</div>
+            @endif
+            @if($aiBusyGlobal)
+                <div class="alert alert-warning py-2">AI obrada je zauzeta drugim zapisnikom. Pokušaj ponovo za nekoliko minuta.</div>
+            @endif
             <form method="POST" action="{{ route('meeting.zapisnik.create') }}" class="row g-2 align-items-end" id="zapisnik-create-form">
                 @csrf
                 @if($project)
@@ -189,7 +187,7 @@
             })();
             </script>
         </div>
-    </div>
+    </details>
 
     <div class="table-responsive">
         <table class="table table-sm align-middle">
