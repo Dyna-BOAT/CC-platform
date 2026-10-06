@@ -3,7 +3,8 @@
     $alreadySent = $zapisnik->emailWasSent();
     $readyToSend = $zapisnik->isReadyForSend();
     $isLarge = str_contains((string) ($btnClass ?? ''), 'btn-lg');
-    $btnClass = 'btn '.($isLarge ? 'btn-lg' : 'btn-sm').' '.($alreadySent ? 'btn-secondary' : 'btn-outline-dark');
+    $readyClass = $mailButtonClass ?? 'btn-outline-dark';
+    $btnClass = 'btn '.($isLarge ? 'btn-lg' : 'btn-sm').' '.($alreadySent ? 'btn-secondary' : $readyClass);
     if (! $readyToSend) {
         $btnLabel = $isLarge ? 'Prvo označi spreman' : 'Nije spreman';
         $btnTitle = 'Prvo označite dokument spremnim — tada se šalju obaveštenja učesnicima.';

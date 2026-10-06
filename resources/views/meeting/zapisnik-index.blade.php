@@ -96,7 +96,7 @@
         <div class="card-body">
             <p class="small text-muted">
                 Ako je zapisnik napravljen ručno, dodajte postojeći <strong>.docx</strong> fajl.
-                Biće sačuvan u aplikaciji. U redu tabele označite ga gotovim, pa pošaljite mejl.
+                U tabeli ispod su dva koraka: <strong>1. Označi gotov</strong>, zatim <strong>2. Pošalji mejl</strong>.
             </p>
             <form method="POST" action="{{ route('meeting.zapisnik.manual-word.store') }}"
                   enctype="multipart/form-data" class="row g-2 align-items-end">
@@ -222,31 +222,20 @@
                         </td>
                         <td>{{ $item->created_at?->format('d.m.Y H:i') }}</td>
                         <td class="text-nowrap">
-                            @if($canEditRow)
-                                <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
+                            @unless($item->manual_docx_path)
+                                @if($canEditRow)
+                                    <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
+                                @else
+                                    <a href="{{ route('meeting.zapisnik.document', $item) }}" class="btn btn-sm btn-outline-secondary">Dokument</a>
+                                @endif
+                                @if($canEditRow)
+                                    @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $item])
+                                @endif
+                                <a href="{{ route('meeting.zapisnik.export', $item) }}" class="btn btn-sm btn-outline-success">Word</a>
                             @else
-                                <a href="{{ route('meeting.zapisnik.document', $item) }}" class="btn btn-sm btn-outline-secondary">Dokument</a>
-                            @endif
-                            @if($canEditRow && $item->manual_docx_path && ! $item->isReadyForSend())
-                                <form method="POST"
-                                      action="{{ route('meeting.zapisnik.ready', $item) }}"
-                                      class="d-inline"
-                                      onsubmit="return confirm('Označiti ovaj Word zapisnik kao gotov? Posle toga može mejl.');">
-                                    @csrf
-                                    <input type="hidden" name="confirmed" value="1">
-                                    <button type="submit" class="btn btn-sm btn-dark">Označi gotov</button>
-                                </form>
-                            @endif
-                            @if($canEditRow)
-                                @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $item])
-                            @endif
-                            @if($item->manual_docx_path)
-                                <a href="{{ route('meeting.zapisnik.manual-word.download', $item) }}"
-                                   class="btn btn-sm btn-success">Preuzmi Word</a>
-                            @else
-                                <a href="{{ route('meeting.zapisnik.export', $item) }}"
-                                   class="btn btn-sm btn-outline-success">Word</a>
-                            @endif
+                                <a href="{{ $canEditRow ? route('meeting.zapisnik.show', $item) : route('meeting.zapisnik.document', $item) }}"
+                                   class="btn btn-sm btn-outline-secondary">Otvori</a>
+                            @endunless
                             @if($canDelete)
                                 <form method="POST"
                                       action="{{ route('meeting.zapisnik.destroy', $item) }}"
@@ -259,6 +248,13 @@
                             @endif
                         </td>
                     </tr>
+                    @if($item->manual_docx_path)
+                        <tr>
+                            <td colspan="8" class="pt-0 pb-3 border-0" style="background:#f4f7fb;">
+                                @include('meeting.partials.manual-word-send', ['zapisnik' => $item, 'canEdit' => $canEditRow, 'size' => 'sm'])
+                            </td>
+                        </tr>
+                    @endif
                 @empty
                     <tr><td colspan="8" class="text-muted">Nema zapisnika. Izaberi tip sastanka i klikni „Novi zapisnik“.</td></tr>
                 @endforelse

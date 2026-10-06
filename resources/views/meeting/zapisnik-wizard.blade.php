@@ -19,7 +19,7 @@
             </p>
         </div>
         <div class="d-flex gap-2">
-            @if($canEdit ?? false)
+            @if(($canEdit ?? false) && ! $zapisnik->manual_docx_path)
                 @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $zapisnik])
             @endif
             <a href="{{ route('meeting.zapisnik.index', ['project_id' => $zapisnik->project_id]) }}" class="btn btn-outline-secondary btn-sm">← Lista</a>
@@ -46,31 +46,14 @@
     @endif
 
     @if($zapisnik->manual_docx_path)
-        <div class="card mb-3 border-success">
-            <div class="card-header bg-success text-white fw-semibold">Ručno izrađen Word zapisnik</div>
-            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                    <div class="fw-semibold">{{ $zapisnik->manual_docx_original_name ?: 'Zapisnik_sastanka.docx' }}</div>
-                    <div class="small text-muted">
-                        Dodat {{ $zapisnik->manual_docx_uploaded_at?->format('d.m.Y H:i') ?: $zapisnik->created_at?->format('d.m.Y H:i') }}
-                    </div>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('meeting.zapisnik.manual-word.download', $zapisnik) }}"
-                       class="btn btn-success">Preuzmi Word</a>
-                    @if(($canEdit ?? false) && ! $zapisnik->isReadyForSend())
-                        <form method="POST" action="{{ route('meeting.zapisnik.ready', $zapisnik) }}" class="d-inline"
-                              onsubmit="return confirm('Označiti ovaj Word zapisnik kao gotov? Posle toga može mejl.');">
-                            @csrf
-                            <input type="hidden" name="confirmed" value="1">
-                            <button type="submit" class="btn btn-dark">Označi gotov</button>
-                        </form>
-                    @endif
-                </div>
+        <div class="card mb-3 border-0 shadow-sm">
+            <div class="card-body">
+                @include('meeting.partials.manual-word-send', ['zapisnik' => $zapisnik, 'canEdit' => $canEdit ?? false, 'size' => 'lg'])
             </div>
         </div>
     @endif
 
+    @unless($zapisnik->manual_docx_path)
     @php
         $whOk = ($whisperHealth['status'] ?? '') === 'OK';
         $panelUrl = rtrim((string) config('whisper.panel_url', config('whisper.base_url')), '/');
@@ -679,6 +662,7 @@
             ])
         @endif
     </div>
+    @endunless
 </div>
 @if($canEdit ?? false)
     @include('notifications.partials.send-email-modal')
