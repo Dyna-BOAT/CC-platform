@@ -39,8 +39,8 @@
             @endif
             @if($pickerPending)
                 <div class="alert alert-info mt-3 mb-0" id="photos-wait">
-                    Čekam izbor u Google Photos. Kad završite izbor albuma i slika, ostanite na ovoj stranici.
-                    <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori prozor ponovo</a>
+                    Ako se otvori prijava na Google, ulogujte se istim nalogom koji ste povezali u profilu. Tek tada se vide slike. Kad završite izbor, ostanite na ovoj stranici.
+                    <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori Google Photos</a>
                 </div>
             @endif
         </div>

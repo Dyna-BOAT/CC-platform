@@ -40,8 +40,8 @@
 
     @if(!empty($pickerPending))
         <div class="alert alert-info" id="photos-wait">
-            Čekam izbor za album „{{ $album->title }}“. Nove slike ulaze u ovaj album.
-            <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori prozor ponovo</a>
+            Ako se otvori prijava na Google, ulogujte se istim nalogom koji ste povezali u profilu. Tek tada slike ulaze u album „{{ $album->title }}“.
+            <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori Google Photos</a>
         </div>
     @endif
 
