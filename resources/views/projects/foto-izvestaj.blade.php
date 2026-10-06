@@ -63,7 +63,10 @@
                                  style="height: 180px; object-fit: cover;">
                         </a>
                         <div class="card-body p-2">
-                            <div class="small text-truncate mb-2" title="{{ $photo->filename }}">{{ $photo->filename ?: 'Slika' }}</div>
+                            <div class="small text-truncate mb-1" title="{{ $photo->filename }}">{{ $photo->filename ?: 'Slika' }}</div>
+                            @if($photo->taken_at)
+                                <div class="small text-muted mb-2">{{ $photo->taken_at->format('d.m.Y') }}</div>
+                            @endif
                             @if($onThisWeek)
                                 <div class="badge bg-success mb-2">Prilog ove nedelje</div>
                             @endif

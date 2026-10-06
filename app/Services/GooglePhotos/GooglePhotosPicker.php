@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Models\UserPhoto;
 use App\Models\UserPhotoAlbum;
 use Google\Client as GoogleClient;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -237,6 +239,8 @@ class GooglePhotosPicker
             ->where('google_media_id', $mediaId)
             ->first();
         if ($existing && $existing->disk_path && Storage::disk('local')->exists($existing->disk_path)) {
+            $this->storeTakenAt($existing, $this->resolveTakenAt($item, $existing->disk_path));
+
             return false;
         }
 
@@ -256,12 +260,12 @@ class GooglePhotosPicker
                 'project_id' => $project->id,
                 'google_media_id' => $mediaId,
             ],
-            [
+            $this->withTakenAt([
                 'filename' => mb_substr((string) ($file['filename'] ?? 'slika.'.$ext), 0, 255),
                 'mime' => mb_substr($mime, 0, 120),
                 'disk_path' => $path,
                 'picked_at' => now(),
-            ]
+            ], $this->resolveTakenAt($item, $path), 'report_photo_attachments')
         );
 
         return true;
@@ -289,6 +293,8 @@ class GooglePhotosPicker
             ->where('google_media_id', $mediaId)
             ->first();
         if ($existing && $existing->disk_path && Storage::disk('local')->exists($existing->disk_path)) {
+            $this->storeTakenAt($existing, $this->resolveTakenAt($item, $existing->disk_path));
+
             return false;
         }
 
@@ -307,16 +313,89 @@ class GooglePhotosPicker
                 'album_id' => $album->id,
                 'google_media_id' => $mediaId,
             ],
-            [
+            $this->withTakenAt([
                 'user_id' => $user->id,
                 'filename' => mb_substr((string) ($file['filename'] ?? 'slika.'.$ext), 0, 255),
                 'mime' => mb_substr($mime, 0, 120),
                 'disk_path' => $path,
                 'picked_at' => now(),
-            ]
+            ], $this->resolveTakenAt($item, $path), 'user_photos')
         );
 
         return true;
+    }
+
+    public function takenAtFromDisk(?string $diskPath): ?Carbon
+    {
+        $raw = $this->exifTakenAt($diskPath);
+
+        return $raw ? Carbon::parse($raw) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function resolveTakenAt(array $item, ?string $diskPath): ?string
+    {
+        $exif = $this->exifTakenAt($diskPath);
+        if ($exif) {
+            return $exif;
+        }
+        $raw = (string) ($item['createTime'] ?? '');
+        if ($raw === '') {
+            return null;
+        }
+        try {
+            return Carbon::parse($raw)->toDateTimeString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function exifTakenAt(?string $diskPath): ?string
+    {
+        if (! $diskPath || ! function_exists('exif_read_data') || ! Storage::disk('local')->exists($diskPath)) {
+            return null;
+        }
+        $absolute = Storage::disk('local')->path($diskPath);
+        $exif = @exif_read_data($absolute, 'EXIF');
+        if (! is_array($exif)) {
+            return null;
+        }
+        $raw = $exif['DateTimeOriginal'] ?? $exif['DateTimeDigitized'] ?? null;
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+        try {
+            return Carbon::createFromFormat('Y:m:d H:i:s', trim($raw))->toDateTimeString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function withTakenAt(array $attributes, ?string $takenAt, string $table): array
+    {
+        if ($takenAt && Schema::hasColumn($table, 'taken_at')) {
+            $attributes['taken_at'] = $takenAt;
+        }
+
+        return $attributes;
+    }
+
+    private function storeTakenAt(ReportPhotoAttachment|UserPhoto $photo, ?string $takenAt): void
+    {
+        if (! $takenAt || $photo->taken_at) {
+            return;
+        }
+        $table = $photo->getTable();
+        if (! Schema::hasColumn($table, 'taken_at')) {
+            return;
+        }
+        $photo->forceFill(['taken_at' => $takenAt])->save();
     }
 
     private function apiError(mixed $json, string $body): string

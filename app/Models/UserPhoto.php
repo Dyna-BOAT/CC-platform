@@ -15,10 +15,12 @@ class UserPhoto extends Model
         'mime',
         'disk_path',
         'picked_at',
+        'taken_at',
     ];
 
     protected $casts = [
         'picked_at' => 'datetime',
+        'taken_at' => 'datetime',
     ];
 
     public function album(): BelongsTo

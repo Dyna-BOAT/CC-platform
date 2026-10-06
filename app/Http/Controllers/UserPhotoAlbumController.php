@@ -43,11 +43,22 @@ class UserPhotoAlbumController extends Controller
         ]);
     }
 
-    public function show(Request $request, UserPhotoAlbum $album)
+    public function show(Request $request, UserPhotoAlbum $album, GooglePhotosPicker $picker)
     {
         abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
         $project = $this->openedProject($request);
         $album->load(['photos' => fn ($query) => $query->oldest()]);
+        if (Schema::hasColumn('user_photos', 'taken_at')) {
+            foreach ($album->photos as $photo) {
+                if ($photo->taken_at) {
+                    continue;
+                }
+                $taken = $picker->takenAtFromDisk($photo->disk_path);
+                if ($taken) {
+                    $photo->forceFill(['taken_at' => $taken])->save();
+                }
+            }
+        }
         $attached = collect();
         if ($project && Schema::hasTable('report_photo_attachments')) {
             $attached = ReportPhotoAttachment::query()
@@ -143,6 +154,13 @@ class UserPhotoAlbumController extends Controller
         abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Prilozi još nisu uključeni. Pokrenite migraciju.');
         abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
 
+        if (Schema::hasColumn('user_photos', 'taken_at') && ! $photo->taken_at) {
+            $taken = app(GooglePhotosPicker::class)->takenAtFromDisk($photo->disk_path);
+            if ($taken) {
+                $photo->forceFill(['taken_at' => $taken])->save();
+            }
+        }
+
         $weekStart = $this->weekStart();
         $existing = ReportPhotoAttachment::query()
             ->where('user_id', $request->user()->id)
@@ -153,20 +171,25 @@ class UserPhotoAlbumController extends Controller
             || ! $existing->is_report_attachment
             || $existing->week_start?->toDateString() !== $weekStart;
 
+        $fields = [
+            'filename' => $photo->filename,
+            'mime' => $photo->mime,
+            'disk_path' => $photo->disk_path,
+            'week_start' => $on ? $weekStart : $existing?->week_start,
+            'is_report_attachment' => $on,
+            'picked_at' => now(),
+        ];
+        if (Schema::hasColumn('report_photo_attachments', 'taken_at')) {
+            $fields['taken_at'] = $photo->taken_at;
+        }
+
         ReportPhotoAttachment::query()->updateOrCreate(
             [
                 'user_id' => $request->user()->id,
                 'project_id' => $project->id,
                 'google_media_id' => $photo->google_media_id,
             ],
-            [
-                'filename' => $photo->filename,
-                'mime' => $photo->mime,
-                'disk_path' => $photo->disk_path,
-                'week_start' => $on ? $weekStart : $existing?->week_start,
-                'is_report_attachment' => $on,
-                'picked_at' => now(),
-            ]
+            $fields
         );
 
         return back()->with('success', $on

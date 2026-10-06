@@ -30,6 +30,9 @@
                                  style="width: 120px; height: 90px; object-fit: cover;"
                                  class="rounded border d-block">
                             <span class="small text-muted d-block text-truncate" style="max-width: 120px;">{{ $photo->user?->name }}</span>
+                            @if($photo->taken_at)
+                                <span class="small text-muted d-block">{{ $photo->taken_at->format('d.m.Y') }}</span>
+                            @endif
                         </a>
                     @endforeach
                 </div>
