@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Services\GooglePhotos\GooglePhotosPicker;
 use Google\Client;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Request;
 
 /**
@@ -29,6 +31,7 @@ class GoogleOAuthController extends Controller
         $client->addScope('email');
         $client->addScope('profile');
         $client->setAccessType('offline');
+        $client->setIncludeGrantedScopes(true);
         $client->setPrompt('consent');
 
         // set state to session id to help mitigate CSRF/session loss
@@ -39,8 +42,24 @@ class GoogleOAuthController extends Controller
         return $client;
     }
 
-    public function redirect()
+    public function redirect(GooglePhotosPicker $picker)
     {
+        $user = Auth::user();
+        if ($user && $picker->photosGrantState($user) === 'no' && filled($user->google_refresh_token)) {
+            try {
+                Http::asForm()->timeout(10)->post('https://oauth2.googleapis.com/revoke', [
+                    'token' => $user->google_refresh_token,
+                ]);
+            } catch (\Throwable $e) {
+                \Log::warning('google.redirect: revoke failed', ['exception' => $e->getMessage()]);
+            }
+            $user->forceFill([
+                'google_access_token' => null,
+                'google_refresh_token' => null,
+                'google_token_expires_at' => null,
+            ])->save();
+        }
+
         $client = $this->createClient();
         $url = $client->createAuthUrl();
         return redirect()->away($url);
@@ -85,15 +104,34 @@ class GoogleOAuthController extends Controller
             return redirect()->route('login')->with('error', 'Korisnik nije prijavljen.');
         }
 
-        // Save token fields returned by Google
+        $scope = (string) ($token['scope'] ?? '');
+        if ($scope === '' && ! empty($token['access_token'])) {
+            try {
+                $info = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
+                    'access_token' => $token['access_token'],
+                ]);
+                $scope = (string) $info->json('scope');
+            } catch (\Throwable $e) {
+                \Log::warning('google.callback: tokeninfo failed', ['exception' => $e->getMessage()]);
+            }
+        }
+        \Log::info('google.callback granted scopes', ['has_photos' => str_contains($scope, 'photospicker')]);
+
+        if ($scope !== '' && ! str_contains($scope, 'photospicker')) {
+            return redirect()->route('profile.edit')->with('error', 'Google nije odobrio pregled slika. Pri povezivanju uključite dozvolu za Google Photos. Ako je nema na ekranu, na Google Cloud projektu uključite Photos Picker API i dodajte taj scope na OAuth consent screen.');
+        }
+        if (empty($token['refresh_token'])) {
+            return redirect()->route('profile.edit')->with('error', 'Google nije izdao novi token. Povežite nalog još jednom i odobrite pregled slika.');
+        }
+
         $user->google_access_token = $token['access_token'] ?? $user->google_access_token;
-        $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
+        $user->google_refresh_token = $token['refresh_token'];
         if (isset($token['expires_in'])) {
             $user->google_token_expires_at = now()->addSeconds($token['expires_in']);
         }
         $user->save();
 
-        return redirect()->back()->with('success', 'Google nalog povezan. Možete slati mejlove, pregledati odgovore na upite i birati slike iz Google Photos.');
+        return redirect()->route('profile.edit')->with('success', 'Google nalog povezan. Dozvoljeni su mejl i pregled slika iz Google Photos.');
     }
     // public function callback(Request $request)
     // {

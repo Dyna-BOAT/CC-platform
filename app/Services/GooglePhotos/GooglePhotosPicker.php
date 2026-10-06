@@ -27,13 +27,15 @@ class GooglePhotosPicker
         $client->setClientSecret(config('services.google.client_secret'));
         $client->setRedirectUri(config('services.google.redirect'));
         $client->setAccessType('offline');
-        $client->addScope(self::SCOPE);
-        $client->refreshToken($user->google_refresh_token);
-
-        $token = $client->getAccessToken();
+        $token = $client->fetchAccessTokenWithRefreshToken($user->google_refresh_token);
         $access = is_array($token) ? ($token['access_token'] ?? null) : null;
         if (! is_string($access) || $access === '') {
             throw new RuntimeException('Google nalog treba ponovo povezati i odobriti pregled slika.');
+        }
+
+        $scope = (string) ($token['scope'] ?? $this->scopesForAccessToken($access));
+        if (! str_contains($scope, 'photospicker')) {
+            throw new RuntimeException('Povezani nalog ima samo Gmail. Kliknite Poveži Google nalog i na Google ekranu odobrite pregled slika.');
         }
 
         if (! empty($token['expires_in'])) {
@@ -47,14 +49,66 @@ class GooglePhotosPicker
     }
 
     /**
+     * yes = token već ima Photos, no = nema ili je nevažeći, unknown = provera nije uspela.
+     */
+    public function photosGrantState(User $user): string
+    {
+        if (! filled($user->google_refresh_token)) {
+            return 'no';
+        }
+
+        try {
+            $client = new GoogleClient();
+            $client->setClientId(config('services.google.client_id'));
+            $client->setClientSecret(config('services.google.client_secret'));
+            $token = $client->fetchAccessTokenWithRefreshToken($user->google_refresh_token);
+        } catch (\Throwable) {
+            return 'unknown';
+        }
+
+        $access = is_array($token) ? ($token['access_token'] ?? null) : null;
+        if (! is_string($access) || $access === '') {
+            return 'no';
+        }
+
+        $scope = (string) ($token['scope'] ?? '');
+        if ($scope === '') {
+            $scope = $this->scopesForAccessToken($access);
+        }
+        if ($scope === '') {
+            return 'unknown';
+        }
+
+        return str_contains($scope, 'photospicker') ? 'yes' : 'no';
+    }
+
+    private function scopesForAccessToken(string $access): string
+    {
+        try {
+            $info = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', [
+                'access_token' => $access,
+            ]);
+        } catch (\Throwable) {
+            return '';
+        }
+
+        if ($info->failed()) {
+            return '';
+        }
+
+        return (string) $info->json('scope');
+    }
+
+    /**
      * @return array{id:string,pickerUri:string}
      */
     public function createSession(User $user): array
     {
         $response = Http::withToken($this->accessToken($user))
             ->acceptJson()
+            ->withBody('{}', 'application/json')
             ->timeout(20)
-            ->post('https://photospicker.googleapis.com/v1/sessions', []);
+            ->post('https://photospicker.googleapis.com/v1/sessions');
 
         if ($response->failed()) {
             throw new RuntimeException($this->apiError($response->json(), $response->body()));
@@ -244,11 +298,16 @@ class GooglePhotosPicker
     {
         $message = is_array($json) ? (string) ($json['error']['message'] ?? '') : '';
         $text = mb_strtolower($message.' '.$body);
-        if (str_contains($text, 'insufficient') || str_contains($text, 'scope') || str_contains($text, 'permission')) {
-            return 'Google nalog nema dozvolu za Photos. U profilu ponovo povežite nalog i odobrite pregled slika.';
+        if (
+            str_contains($text, 'has not been used')
+            || str_contains($text, 'is disabled')
+            || str_contains($text, 'enable it by visiting')
+            || str_contains($text, 'photospicker.googleapis.com')
+        ) {
+            return 'Photos Picker API nije uključen na Google Cloud projektu aplikacije. Uključite ga, sačekajte par minuta, pa ponovo povežite nalog.';
         }
-        if (str_contains($text, 'has not been used') || str_contains($text, 'photos picker api')) {
-            return 'Na Google nalogu aplikacije nije uključen Photos Picker API.';
+        if (str_contains($text, 'insufficient') || str_contains($text, 'scope')) {
+            return 'Povezani nalog ima samo Gmail. Kliknite Poveži Google nalog i na Google ekranu odobrite pregled slika.';
         }
         if ($message !== '') {
             return $message;

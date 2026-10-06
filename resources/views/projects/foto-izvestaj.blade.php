@@ -30,7 +30,7 @@
             <p class="mb-2">U Google Photos izaberite album kome imate pristup, pa slike. Ovde ostaju samo izabrane slike.</p>
             <p class="small text-muted mb-3">Svaku sliku možete označiti kao prilog nedeljnog izveštaja. Ako Google traži dozvolu, u profilu ponovo povežite nalog.</p>
             @if(! $googleConnected)
-                <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google nalog</a>
+                <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google i odobri slike</a>
             @elseif($tableReady)
                 <form method="POST" action="{{ route('projects.foto-izvestaj.start', ['project' => $project, 'week' => $weekStart]) }}" class="d-inline">
                     @csrf

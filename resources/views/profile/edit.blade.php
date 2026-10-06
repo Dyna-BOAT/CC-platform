@@ -10,7 +10,7 @@
             @if(auth()->check() && auth()->user()->google_refresh_token)
                 <span class="badge bg-success me-2">Google nalog povezan</span>
                 <a href="{{ route('google.user') }}" class="btn btn-sm btn-outline-secondary">
-                    Poveži drugi nalog
+                    Poveži ponovo i odobri slike
                 </a>
             @else
                 <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">

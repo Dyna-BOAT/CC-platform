@@ -27,7 +27,7 @@
         <div class="card-body">
             <p class="mb-2">Google ne šalje celu biblioteku. Upišite naziv albuma, otvorite Google Photos i izaberite album kome imate pristup. Izabrane slike ostaju ovde, pod tim nazivom.</p>
             @if(! $googleConnected)
-                <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google nalog</a>
+                <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google i odobri slike</a>
             @elseif($tableReady)
                 <form method="POST" action="{{ route('user-photos.start', !empty($project) ? ['project_id' => $project->id] : []) }}" class="row g-2 align-items-end">
                     @csrf
