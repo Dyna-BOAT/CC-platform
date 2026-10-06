@@ -25,7 +25,7 @@
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <p class="mb-2">U Google prozoru nema liste Shared albums. U pretragu ukucajte tačan naziv deljenog albuma, pa izaberite slike. One ostaju ovde pod nazivom koji upišete ispod.</p>
+            <p class="mb-2">Izbor slika ne vidi Shared albums. Na photos.google.com otvorite deljeni album i kliknite <strong>Sačuvaj</strong>, da slike uđu u vašu biblioteku. Zatim ovde otvorite Google Photos i u pretrazi nađite taj naziv. „Prikaži u albumima“ nije dovoljno, slike i dalje nisu u biblioteci.</p>
             @if(! $googleConnected)
                 <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google i odobri slike</a>
             @elseif($tableReady)
