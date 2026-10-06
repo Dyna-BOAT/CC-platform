@@ -22,6 +22,7 @@ class RoleAwareMenuService
         $sections = [
             $this->section('home', 'menu.group.home', 'bi-house', [
                 $this->link('dashboard', 'ui.dashboard', 'bi-speedometer2', route('dashboard'), 'dashboard'),
+                $this->link('my_albums', 'Moji albumi', 'bi-images', route('user-photos.index'), 'user-photos.*', true),
                 $this->link('notifications', 'ui.notifications', 'bi-bell', route('notifications.index'), 'notifications.*'),
             ]),
             $this->section('projects', 'menu.group.projects', 'bi-buildings', $this->projectAndTenderItems($user)),
@@ -193,6 +194,16 @@ class RoleAwareMenuService
     private function projectItems(User $user, Project $project): array
     {
         $items = [];
+        if ($user->hasAnyRole(array_merge(['admin', 'superadmin'], \App\Support\PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES))) {
+            $items[] = $this->link(
+                'site_photos',
+                'Foto za izveštaj',
+                'bi-images',
+                route('projects.foto-izvestaj', $project),
+                'projects.foto-izvestaj',
+                true
+            );
+        }
         if ($this->canSeeProjectPlanning($user)) {
             $items[] = $this->link('contracting_plan', 'nav.contracting_plan', 'bi-calendar2-week', route('plan-ugovaranja-projekta', $project), 'plan-ugovaranja-projekta');
             $items[] = $this->link('execution_schedule', 'nav.execution_schedule', 'bi-calendar-check', route('dinamika.manage', $project), 'dinamika.*');

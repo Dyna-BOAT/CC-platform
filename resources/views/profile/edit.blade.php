@@ -8,15 +8,16 @@
             </h2>
              <!-- Proveri da li je korisnik već povezao Google nalog i prikaži odgovarajuću poruku -->
             @if(auth()->check() && auth()->user()->google_refresh_token)
-                <span class="badge bg-success me-2">Gmail nalog povezan</span>
+                <span class="badge bg-success me-2">Google nalog povezan</span>
                 <a href="{{ route('google.user') }}" class="btn btn-sm btn-outline-secondary">
-                    Poveži drugi Gmail nalog
+                    Poveži drugi nalog
                 </a>
             @else
                 <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">
-                    Poveži Gmail nalog
+                    Poveži Google nalog
                 </a>
             @endif
+            <a href="{{ route('user-photos.index') }}" class="btn btn-sm btn-outline-dark ms-1">Moji albumi</a>
             <!-- Prikaz statusa nakon povratka -->
             @if(session()->has('success'))
             <div class="mt-2 p-2 bg-green-100 text-green-800 rounded">

@@ -1,0 +1,109 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container py-4" style="max-width: 1100px;">
+    <div class="mb-3">
+        <h1 class="h4 mb-1">Moji albumi</h1>
+        <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Nisu vezani za nalog projekta.</p>
+    </div>
+
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+
+    @unless($tableReady)
+        <div class="alert alert-warning">Albumi još nisu uključeni. Na serveru pokrenite migraciju za tabele user_photo_albums i user_photos.</div>
+    @endunless
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <p class="mb-2">Google ne šalje celu biblioteku. Upišite naziv albuma, otvorite Google Photos i izaberite album kome imate pristup. Izabrane slike ostaju ovde, pod tim nazivom.</p>
+            @if(! $googleConnected)
+                <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google nalog</a>
+            @elseif($tableReady)
+                <form method="POST" action="{{ route('user-photos.start') }}" class="row g-2 align-items-end">
+                    @csrf
+                    <div class="col-md-6">
+                        <label class="form-label small mb-1" for="album-title">Naziv albuma</label>
+                        <input id="album-title" name="title" class="form-control" maxlength="120" required
+                               value="{{ old('title', $pendingTitle) }}" placeholder="npr. Gradilište, oktobar">
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-primary" type="submit">Otvori Google Photos</button>
+                    </div>
+                </form>
+            @endif
+            @if($pickerPending)
+                <div class="alert alert-info mt-3 mb-0" id="photos-wait">
+                    Čekam izbor za album „{{ $pendingTitle }}“. Kad završite izbor, ostanite na ovoj stranici.
+                    <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori prozor ponovo</a>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    @if($albums->isEmpty())
+        <div class="alert alert-light border">Još nemate albume.</div>
+    @else
+        <div class="row g-3">
+            @foreach($albums as $album)
+                <div class="col-6 col-md-4 col-lg-3">
+                    <a href="{{ route('user-photos.show', $album) }}" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
+                        @if($album->cover)
+                            <img src="{{ route('user-photos.image', [$album, $album->cover]) }}"
+                                 alt="{{ $album->title }}"
+                                 class="card-img-top"
+                                 style="height: 160px; object-fit: cover;">
+                        @else
+                            <div class="bg-light d-flex align-items-center justify-content-center" style="height: 160px;">Nema slika</div>
+                        @endif
+                        <div class="card-body p-2">
+                            <div class="fw-semibold text-truncate">{{ $album->title }}</div>
+                            <div class="small text-muted">{{ $album->photos_count }} slika</div>
+                        </div>
+                    </a>
+                </div>
+            @endforeach
+        </div>
+    @endif
+</div>
+@endsection
+
+@if($pickerPending)
+@push('scripts')
+<script>
+(function () {
+    const uri = @json($pickerUri);
+    if (uri) {
+        window.open(uri, 'googleUserPhotos');
+    }
+    const url = @json(route('user-photos.poll'));
+    let tries = 0;
+    function poll() {
+        if (tries++ > 40) return;
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+            .then(function (payload) {
+                const data = payload.data || {};
+                if (data.done && data.url) {
+                    window.location.href = data.url;
+                    return;
+                }
+                if (data.error) {
+                    const box = document.getElementById('photos-wait');
+                    if (box) box.textContent = data.error;
+                    return;
+                }
+                if (data.pending) setTimeout(poll, 4000);
+            })
+            .catch(function () { setTimeout(poll, 5000); });
+    }
+    setTimeout(poll, 4000);
+})();
+</script>
+@endpush
+@endif

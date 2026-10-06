@@ -75,6 +75,8 @@
         </div>
     @endif
 
+    @include('projects.partials.nedeljni-foto-prilozi', ['project' => $project, 'weekStart' => $weekStart])
+
     <div class="card mb-3">
         <div class="card-header bg-light"><strong>Podaci o projektu (automatski)</strong></div>
         <div class="card-body small row g-2">

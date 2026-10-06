@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Project;
+use App\Models\ReportPhotoAttachment;
+use App\Models\User;
+use App\Services\GooglePhotos\GooglePhotosPicker;
+use App\Support\PodizvodjacKontaktDirectoryAccess;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+
+class ReportPhotoController extends Controller
+{
+    public function index(Request $request, Project $project)
+    {
+        $this->authorizePhotos($request->user());
+        $weekStart = $this->weekStart($request);
+        $ready = Schema::hasTable('report_photo_attachments');
+        $photos = collect();
+        if ($ready) {
+            $photos = ReportPhotoAttachment::query()
+                ->where('project_id', $project->id)
+                ->where('user_id', $request->user()->id)
+                ->latest('picked_at')
+                ->get();
+        }
+
+        return view('projects.foto-izvestaj', [
+            'project' => $project,
+            'photos' => $photos,
+            'weekStart' => $weekStart,
+            'tableReady' => $ready,
+            'googleConnected' => filled($request->user()->google_refresh_token),
+            'pickerUri' => session('google_photos_picker.uri'),
+            'pickerPending' => (int) session('google_photos_picker.project_id') === (int) $project->id
+                && filled(session('google_photos_picker.id')),
+        ]);
+    }
+
+    public function start(Request $request, Project $project, GooglePhotosPicker $picker)
+    {
+        $this->authorizePhotos($request->user());
+        abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Tabela za slike još nije uključena. Pokrenite migraciju.');
+
+        try {
+            $session = $picker->createSession($request->user());
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        session([
+            'google_photos_picker' => [
+                'id' => $session['id'],
+                'uri' => $session['pickerUri'],
+                'project_id' => $project->id,
+            ],
+        ]);
+
+        return redirect()
+            ->route('projects.foto-izvestaj', ['project' => $project, 'week' => $this->weekStart($request)])
+            ->with('success', 'Google Photos je spreman. U prozoru izaberite album i slike.');
+    }
+
+    public function poll(Request $request, Project $project, GooglePhotosPicker $picker)
+    {
+        $this->authorizePhotos($request->user());
+        $stored = session('google_photos_picker');
+        $sessionId = is_array($stored) ? (string) ($stored['id'] ?? '') : '';
+        if ($sessionId === '' || (int) ($stored['project_id'] ?? 0) !== (int) $project->id) {
+            return response()->json(['pending' => false, 'done' => false]);
+        }
+
+        try {
+            if (! $picker->mediaItemsReady($request->user(), $sessionId)) {
+                return response()->json(['pending' => true, 'done' => false]);
+            }
+            $count = $picker->importPicked($request->user(), $project, $sessionId);
+        } catch (\Throwable $e) {
+            session()->forget('google_photos_picker');
+
+            return response()->json(['pending' => false, 'done' => false, 'error' => $e->getMessage()], 422);
+        }
+
+        session()->forget('google_photos_picker');
+
+        return response()->json(['pending' => false, 'done' => true, 'count' => $count]);
+    }
+
+    public function toggle(Request $request, Project $project, ReportPhotoAttachment $photo)
+    {
+        $this->authorizePhotos($request->user());
+        abort_unless((int) $photo->project_id === (int) $project->id, 404);
+        abort_unless((int) $photo->user_id === (int) $request->user()->id, 403);
+
+        $weekStart = $this->weekStart($request);
+        $on = ! $photo->is_report_attachment || $photo->week_start?->toDateString() !== $weekStart;
+        $photo->update([
+            'is_report_attachment' => $on,
+            'week_start' => $on ? $weekStart : $photo->week_start,
+        ]);
+
+        return back()->with('success', $on
+            ? 'Slika je prilog izveštaja za nedelju od '.$weekStart.'.'
+            : 'Slika je skinuta sa izveštaja.');
+    }
+
+    public function image(Request $request, Project $project, ReportPhotoAttachment $photo)
+    {
+        abort_unless($request->user(), 403);
+        abort_unless((int) $photo->project_id === (int) $project->id, 404);
+        $owner = (int) $photo->user_id === (int) $request->user()->id;
+        abort_unless($owner || $photo->is_report_attachment || $request->user()->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
+
+        return Storage::disk('local')->response($photo->disk_path);
+    }
+
+    private function authorizePhotos(?User $user): void
+    {
+        abort_unless($user, 403);
+        $roles = array_merge(
+            ['admin', 'superadmin'],
+            PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES
+        );
+        abort_unless($user->hasAnyRole($roles), 403, 'Pregled albuma je za rukovodioca radova na gradilištu.');
+    }
+
+    private function weekStart(Request $request): string
+    {
+        $raw = (string) $request->input('week', Carbon::now()->toDateString());
+        try {
+            return Carbon::parse($raw)->startOfWeek(Carbon::MONDAY)->toDateString();
+        } catch (\Throwable) {
+            return Carbon::now()->startOfWeek(Carbon::MONDAY)->toDateString();
+        }
+    }
+}

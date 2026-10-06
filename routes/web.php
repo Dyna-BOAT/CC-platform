@@ -531,6 +531,17 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
 
+    Route::get('/moji-albumi', [\App\Http\Controllers\UserPhotoAlbumController::class, 'index'])
+        ->name('user-photos.index');
+    Route::post('/moji-albumi', [\App\Http\Controllers\UserPhotoAlbumController::class, 'start'])
+        ->name('user-photos.start');
+    Route::get('/moji-albumi/sesija', [\App\Http\Controllers\UserPhotoAlbumController::class, 'poll'])
+        ->name('user-photos.poll');
+    Route::get('/moji-albumi/{album}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'show'])
+        ->name('user-photos.show');
+    Route::get('/moji-albumi/{album}/slike/{photo}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'image'])
+        ->name('user-photos.image');
+
     Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
 
     // Plan Ugovaranja Timeline History
@@ -761,6 +772,17 @@ Route::middleware('auth')->group(function () {
         ->name('projects.nedeljni-izvestaj.export-docx');
     Route::post('/projects/{project}/izvestaji/nedeljni/archive-drive', [ProjectWeeklyReportController::class, 'archiveToDrive'])
         ->name('projects.nedeljni-izvestaj.archive-drive');
+
+    Route::get('/projects/{project}/foto-izvestaj', [\App\Http\Controllers\ReportPhotoController::class, 'index'])
+        ->name('projects.foto-izvestaj');
+    Route::post('/projects/{project}/foto-izvestaj', [\App\Http\Controllers\ReportPhotoController::class, 'start'])
+        ->name('projects.foto-izvestaj.start');
+    Route::get('/projects/{project}/foto-izvestaj/sesija', [\App\Http\Controllers\ReportPhotoController::class, 'poll'])
+        ->name('projects.foto-izvestaj.poll');
+    Route::post('/projects/{project}/foto-izvestaj/{photo}/prilog', [\App\Http\Controllers\ReportPhotoController::class, 'toggle'])
+        ->name('projects.foto-izvestaj.prilog');
+    Route::get('/projects/{project}/foto-izvestaj/{photo}/slika', [\App\Http\Controllers\ReportPhotoController::class, 'image'])
+        ->name('projects.foto-izvestaj.image');
 
     Route::get('/projects/{project}/cash-flow', [\App\Http\Controllers\ProjectCashFlowController::class, 'show'])
         ->name('projects.cash-flow');

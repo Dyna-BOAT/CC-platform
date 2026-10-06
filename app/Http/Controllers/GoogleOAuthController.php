@@ -23,6 +23,7 @@ class GoogleOAuthController extends Controller
         $client->setRedirectUri($redirect);
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
         $client->addScope('https://www.googleapis.com/auth/gmail.readonly');
+        $client->addScope(\App\Services\GooglePhotos\GooglePhotosPicker::SCOPE);
         // also request basic profile info in case we need email/subject verification later
         $client->addScope('openid');
         $client->addScope('email');
@@ -92,7 +93,7 @@ class GoogleOAuthController extends Controller
         }
         $user->save();
 
-        return redirect()->back()->with('success', 'Google nalog povezan. Možete slati mejlove i pregledati odgovore na upite.');
+        return redirect()->back()->with('success', 'Google nalog povezan. Možete slati mejlove, pregledati odgovore na upite i birati slike iz Google Photos.');
     }
     // public function callback(Request $request)
     // {
