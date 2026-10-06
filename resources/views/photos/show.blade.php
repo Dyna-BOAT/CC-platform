@@ -40,7 +40,7 @@
 
     @if(!empty($pickerPending))
         <div class="alert alert-info" id="photos-wait">
-            Ako se otvori prijava na Google, ulogujte se istim nalogom koji ste povezali u profilu. Tek tada slike ulaze u album „{{ $album->title }}“.
+            Ako piše Couldn't open Google Photos, u pregledaču je drugi nalog. Zatvorite taj prozor i kliknite link ispod. Stari link ne otvarajte ponovo.
             <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori Google Photos</a>
         </div>
     @endif

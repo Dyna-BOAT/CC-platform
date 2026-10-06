@@ -104,7 +104,8 @@ class GooglePhotosPicker
      */
     public function createSession(User $user): array
     {
-        $response = Http::withToken($this->accessToken($user))
+        $token = $this->accessToken($user);
+        $response = Http::withToken($token)
             ->acceptJson()
             ->withBody('{}', 'application/json')
             ->timeout(20)
@@ -120,7 +121,31 @@ class GooglePhotosPicker
             throw new RuntimeException('Google Photos nije vratio sesiju za izbor slika.');
         }
 
+        $email = $this->googleAccountEmail($token);
+        if ($email) {
+            $uri = 'https://accounts.google.com/AccountChooser?Email='.rawurlencode($email)
+                .'&continue='.rawurlencode($uri);
+        }
+
         return ['id' => $id, 'pickerUri' => $uri];
+    }
+
+    private function googleAccountEmail(string $accessToken): ?string
+    {
+        try {
+            $info = Http::withToken($accessToken)
+                ->acceptJson()
+                ->timeout(10)
+                ->get('https://www.googleapis.com/oauth2/v2/userinfo');
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($info->failed()) {
+            return null;
+        }
+        $email = $info->json('email');
+
+        return is_string($email) && $email !== '' ? $email : null;
     }
 
     public function mediaItemsReady(User $user, string $sessionId): bool
