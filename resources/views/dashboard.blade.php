@@ -160,6 +160,9 @@
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.manage_notifications') }}
                 </a><br />
+                <a href="{{ route('admin.notifications.overview') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-bell"></i> Obaveštenja drugih
+                </a><br />
                 <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.import_partners') }}
                 </a><br />
@@ -187,6 +190,9 @@
                 </a><br />
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.manage_notifications') }}
+                </a><br />
+                <a href="{{ route('admin.notifications.overview') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-bell"></i> Obaveštenja drugih
                 </a><br />
                 <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.import_partners') }}

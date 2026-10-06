@@ -172,7 +172,8 @@ class RoleAwareMenuService
         }
         if ($user->hasAnyRole($this->adminRoles())) {
             $items[] = $this->link('languages', 'language.admin_title', 'bi-translate', route('admin.languages.index'), 'admin.languages.*');
-            $items[] = $this->link('notifications_admin', 'dashboard.manage_notifications', 'bi-bell-fill', route('admin.notifications.subscriptions'), 'admin.notifications.*');
+            $items[] = $this->link('notifications_admin', 'dashboard.manage_notifications', 'bi-bell-fill', route('admin.notifications.subscriptions'), 'admin.notifications.subscriptions*');
+            $items[] = $this->link('notifications_others', 'Obaveštenja drugih', 'bi-bell', route('admin.notifications.overview'), 'admin.notifications.overview', true);
             $items[] = $this->link('import_partners', 'dashboard.import_partners', 'bi-person-down', route('partners.import.form'), 'partners.import.*');
             $items[] = $this->link('ai', 'AI', 'bi-robot', route('ai.dashboard'), 'ai.*', true);
         }

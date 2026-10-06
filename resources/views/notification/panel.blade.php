@@ -9,6 +9,9 @@
             <a href="{{ route('uputstvo.obavestenja') }}" class="btn btn-outline-primary btn-sm" title="Uputstvo za obaveštenja">
                 <i class="bi bi-question-circle"></i> Uputstvo
             </a>
+            @if(Auth::user()?->hasAnyRole(['admin', 'superadmin']))
+            <a href="{{ route('admin.notifications.overview') }}" class="btn btn-outline-dark btn-sm">Obaveštenja drugih</a>
+            @endif
         </div>
         <form method="POST" action="{{ route('notifications.markAllRead') }}">
             @csrf

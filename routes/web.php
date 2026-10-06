@@ -136,6 +136,10 @@ Route::get('/admin/access-rules', [\App\Http\Controllers\Admin\AccessRulesContro
     ->middleware(['auth', 'verified'])
     ->name('admin.access-rules.index');
 
+Route::get('/admin/notifications/pregled', [NotificationController::class, 'others'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('admin.notifications.overview');
+
 Route::get('/admin/notifications/subscriptions', [NotificationSubscriptionController::class, 'index'])
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('admin.notifications.subscriptions');
