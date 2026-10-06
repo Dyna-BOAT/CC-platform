@@ -96,7 +96,7 @@
         <div class="card-body">
             <p class="small text-muted">
                 Ako je zapisnik napravljen ručno, dodajte postojeći <strong>.docx</strong> fajl.
-                Biće sačuvan u aplikaciji i dostupan svim prijavljenim korisnicima za preuzimanje.
+                Biće sačuvan u aplikaciji. U redu tabele označite ga gotovim, pa pošaljite mejl.
             </p>
             <form method="POST" action="{{ route('meeting.zapisnik.manual-word.store') }}"
                   enctype="multipart/form-data" class="row g-2 align-items-end">
@@ -226,6 +226,16 @@
                                 <a href="{{ route('meeting.zapisnik.show', $item) }}" class="btn btn-sm btn-outline-primary">Otvori</a>
                             @else
                                 <a href="{{ route('meeting.zapisnik.document', $item) }}" class="btn btn-sm btn-outline-secondary">Dokument</a>
+                            @endif
+                            @if($canEditRow && $item->manual_docx_path && ! $item->isReadyForSend())
+                                <form method="POST"
+                                      action="{{ route('meeting.zapisnik.ready', $item) }}"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Označiti ovaj Word zapisnik kao gotov? Posle toga može mejl.');">
+                                    @csrf
+                                    <input type="hidden" name="confirmed" value="1">
+                                    <button type="submit" class="btn btn-sm btn-dark">Označi gotov</button>
+                                </form>
                             @endif
                             @if($canEditRow)
                                 @include('notifications.partials.zapisnik-send-email-button', ['zapisnik' => $item])

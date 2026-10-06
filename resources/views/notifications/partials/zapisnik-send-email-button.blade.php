@@ -11,8 +11,8 @@
         $btnLabel = $isLarge ? 'Obaveštenje poslato — pošalji ponovo' : 'Pošalji ponovo';
         $btnTitle = 'Poslato '.$zapisnik->email_sent_at->format('d.m.Y H:i').' — možete poslati ponovo ili dodati adrese';
     } else {
-        $btnLabel = $btnLabel ?? ($isLarge ? 'Pošalji obaveštenje ponovo' : 'Pošalji ponovo');
-        $btnTitle = 'Pošalji email obaveštenje učesnicima (ako nije otišlo pri označavanju)';
+        $btnLabel = $btnLabel ?? 'Pošalji mejl';
+        $btnTitle = 'Pošalji email obaveštenje učesnicima';
     }
 @endphp
 @if(! $readyToSend)

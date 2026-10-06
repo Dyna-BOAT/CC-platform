@@ -595,7 +595,7 @@ class MeetingZapisnikController extends Controller
         $notify = $this->notificationSender->send($zapisnik, $request->user());
 
         return redirect()
-            ->route('meeting.zapisnik.show', $zapisnik)
+            ->back(fallback: route('meeting.zapisnik.show', $zapisnik))
             ->with('success', trim($result['message'].' '.$notify['message']));
     }
 

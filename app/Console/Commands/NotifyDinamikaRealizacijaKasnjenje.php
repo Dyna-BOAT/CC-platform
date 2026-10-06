@@ -9,7 +9,7 @@ class NotifyDinamikaRealizacijaKasnjenje extends Command
 {
     protected $signature = 'notify:dinamika-realizacija-kasnjenje';
 
-    protected $description = 'Obaveštenje Koordinatoru projekta i direktorima kad završetak radova kasni 10+ dana od ugovorenog roka';
+    protected $description = 'Obaveštenje koordinatoru projekta, direktoru, izvršnom i tehničkom direktoru kad završetak radova kasni 10+ dana od ugovorenog roka';
 
     public function handle(DinamikaRealizacijaKasnjenjeNotifier $notifier): int
     {

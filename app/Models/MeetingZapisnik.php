@@ -233,6 +233,9 @@ class MeetingZapisnik extends Model
         if ($this->emailWasSent()) {
             return 'Mail poslat';
         }
+        if ($this->isReadyForSend() && $this->manual_docx_path) {
+            return 'Gotov';
+        }
         if ($this->isReadyForSend()) {
             return 'Spreman za slanje';
         }

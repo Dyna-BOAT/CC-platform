@@ -55,8 +55,18 @@
                         Dodat {{ $zapisnik->manual_docx_uploaded_at?->format('d.m.Y H:i') ?: $zapisnik->created_at?->format('d.m.Y H:i') }}
                     </div>
                 </div>
-                <a href="{{ route('meeting.zapisnik.manual-word.download', $zapisnik) }}"
-                   class="btn btn-success">Preuzmi gotov Word</a>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('meeting.zapisnik.manual-word.download', $zapisnik) }}"
+                       class="btn btn-success">Preuzmi Word</a>
+                    @if(($canEdit ?? false) && ! $zapisnik->isReadyForSend())
+                        <form method="POST" action="{{ route('meeting.zapisnik.ready', $zapisnik) }}" class="d-inline"
+                              onsubmit="return confirm('Označiti ovaj Word zapisnik kao gotov? Posle toga može mejl.');">
+                            @csrf
+                            <input type="hidden" name="confirmed" value="1">
+                            <button type="submit" class="btn btn-dark">Označi gotov</button>
+                        </form>
+                    @endif
+                </div>
             </div>
         </div>
     @endif

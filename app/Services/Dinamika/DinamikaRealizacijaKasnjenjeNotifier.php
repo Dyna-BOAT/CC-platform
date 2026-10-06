@@ -11,6 +11,7 @@ use App\Notifications\DinamikaRealizacijaKasnjenjeNotification;
 use App\Support\DinamikaCascadeShiftNotice;
 use App\Support\DinamikaRealizacijaSlip;
 use App\Support\NotificationSubscriptions;
+use App\Support\TechnicalDirectorRoles;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -105,9 +106,6 @@ class DinamikaRealizacijaKasnjenjeNotifier
         }
 
         $fp = DinamikaRealizacijaSlip::fingerprint((int) $project->id, $slip);
-        if ($this->fingerprintAlreadySent((int) $project->id, $fp)) {
-            return 0;
-        }
 
         $izmene = [[
             'dinamika_id' => $anchorId,
@@ -143,9 +141,6 @@ class DinamikaRealizacijaKasnjenjeNotifier
         }
 
         $fp = DinamikaCascadeShiftNotice::fingerprint((int) $project->id, (int) $stavka->id, $delayImpact);
-        if ($this->fingerprintAlreadySent((int) $project->id, $fp)) {
-            return 0;
-        }
 
         $ver = (int) ($stavka->verzija_br ?? 0);
 
@@ -171,6 +166,9 @@ class DinamikaRealizacijaKasnjenjeNotifier
 
         $sent = 0;
         foreach ($recipients as $user) {
+            if ($this->userAlreadyReceived((int) $user->id, (int) $project->id, $fingerprints)) {
+                continue;
+            }
             try {
                 $user->notify(new DinamikaRealizacijaKasnjenjeNotification(
                     $project,
@@ -194,7 +192,7 @@ class DinamikaRealizacijaKasnjenjeNotifier
     }
 
     /**
-     * Koordinator projekta (matrica komunikacije) + sve uloge koje u nazivu imaju „Direktor”.
+     * Koordinator projekta sa matrice tog projekta, plus Direktor, Izvršni direktor i Tehnički direktor.
      *
      * @return Collection<int, User>
      */
@@ -209,7 +207,12 @@ class DinamikaRealizacijaKasnjenjeNotifier
             })
             ->where(function ($q) {
                 $q->where('position', 'like', '%Koordinator projekta%')
-                    ->orWhere('contributor_role', 'like', '%Koordinator projekta%');
+                    ->orWhere('contributor_role', 'like', '%Koordinator projekta%')
+                    ->orWhereHas('user', function ($user) {
+                        $user->whereHas('roles', function ($role) {
+                            $role->where('name', 'Koordinator projekta');
+                        });
+                    });
             })
             ->whereHas('user')
             ->with('user')
@@ -219,7 +222,7 @@ class DinamikaRealizacijaKasnjenjeNotifier
         $users = $users->concat($koordinatori);
 
         $directorRoleNames = Role::query()
-            ->whereRaw('LOWER(name) LIKE ?', ['%direktor%'])
+            ->whereIn('name', $this->directorRoleNames())
             ->pluck('name')
             ->all();
         if ($directorRoleNames !== []) {
@@ -232,6 +235,22 @@ class DinamikaRealizacijaKasnjenjeNotifier
             $users,
             DinamikaRealizacijaKasnjenjeNotification::class
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function directorRoleNames(): array
+    {
+        return [
+            'Direktor',
+            'direktor',
+            'Izvršni direktor',
+            'Izvrsni direktor',
+            'izvrsni direktor',
+            'izvrsni',
+            ...TechnicalDirectorRoles::NAMES,
+        ];
     }
 
     private function ugovoreniRokZavrsetka(Project $project): ?Carbon
@@ -257,15 +276,29 @@ class DinamikaRealizacijaKasnjenjeNotifier
         return $kraj;
     }
 
-    private function fingerprintAlreadySent(int $projectId, string $fingerprint): bool
+    /**
+     * @param  list<string>  $fingerprints
+     */
+    private function userAlreadyReceived(int $userId, int $projectId, array $fingerprints): bool
     {
-        $needle = '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $fingerprint).'"';
+        foreach ($fingerprints as $fingerprint) {
+            if ($fingerprint === '') {
+                continue;
+            }
+            $needle = '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $fingerprint).'"';
+            $already = DB::table('notifications')
+                ->where('type', DinamikaRealizacijaKasnjenjeNotification::class)
+                ->where('notifiable_type', User::class)
+                ->where('notifiable_id', $userId)
+                ->where('data', 'like', '%"project_id":'.$projectId.'%')
+                ->where('data', 'like', '%'.$needle.'%')
+                ->exists();
+            if ($already) {
+                return true;
+            }
+        }
 
-        return DB::table('notifications')
-            ->where('type', DinamikaRealizacijaKasnjenjeNotification::class)
-            ->where('data', 'like', '%"project_id":'.$projectId.'%')
-            ->where('data', 'like', '%'.$needle.'%')
-            ->exists();
+        return false;
     }
 
     /**
