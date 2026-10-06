@@ -541,6 +541,8 @@ Route::middleware('auth')->group(function () {
         ->name('user-photos.show');
     Route::get('/moji-albumi/{album}/slike/{photo}', [\App\Http\Controllers\UserPhotoAlbumController::class, 'image'])
         ->name('user-photos.image');
+    Route::post('/moji-albumi/{album}/slike/{photo}/prilog', [\App\Http\Controllers\UserPhotoAlbumController::class, 'attach'])
+        ->name('user-photos.prilog');
 
     Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
 

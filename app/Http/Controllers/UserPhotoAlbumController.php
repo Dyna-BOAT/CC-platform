@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Project;
+use App\Models\ReportPhotoAttachment;
 use App\Models\UserPhoto;
 use App\Models\UserPhotoAlbum;
 use App\Services\GooglePhotos\GooglePhotosPicker;
+use App\Support\ProjectAccess;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +18,7 @@ class UserPhotoAlbumController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $project = $this->openedProject($request);
         $ready = Schema::hasTable('user_photo_albums');
         $albums = collect();
         if ($ready) {
@@ -27,6 +32,7 @@ class UserPhotoAlbumController extends Controller
 
         return view('photos.index', [
             'albums' => $albums,
+            'project' => $project,
             'tableReady' => $ready,
             'googleConnected' => filled($user->google_refresh_token),
             'pickerUri' => session('google_user_photos.uri'),
@@ -38,11 +44,65 @@ class UserPhotoAlbumController extends Controller
     public function show(Request $request, UserPhotoAlbum $album)
     {
         abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
+        $project = $this->openedProject($request);
         $album->load(['photos' => fn ($query) => $query->oldest()]);
+        $attached = collect();
+        if ($project && Schema::hasTable('report_photo_attachments')) {
+            $attached = ReportPhotoAttachment::query()
+                ->where('project_id', $project->id)
+                ->where('user_id', $request->user()->id)
+                ->where('is_report_attachment', true)
+                ->whereDate('week_start', $this->weekStart())
+                ->pluck('google_media_id');
+        }
 
         return view('photos.show', [
             'album' => $album,
+            'project' => $project,
+            'attachedMediaIds' => $attached,
+            'weekStart' => $this->weekStart(),
         ]);
+    }
+
+    public function attach(Request $request, UserPhotoAlbum $album, UserPhoto $photo)
+    {
+        abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
+        abort_unless((int) $photo->album_id === (int) $album->id, 404);
+        abort_unless((int) $photo->user_id === (int) $request->user()->id, 403);
+        $project = $this->openedProject($request);
+        abort_unless($project, 422, 'Album nije otvoren iz projekta.');
+        abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Prilozi još nisu uključeni. Pokrenite migraciju.');
+        abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
+
+        $weekStart = $this->weekStart();
+        $existing = ReportPhotoAttachment::query()
+            ->where('user_id', $request->user()->id)
+            ->where('project_id', $project->id)
+            ->where('google_media_id', $photo->google_media_id)
+            ->first();
+        $on = ! $existing
+            || ! $existing->is_report_attachment
+            || $existing->week_start?->toDateString() !== $weekStart;
+
+        ReportPhotoAttachment::query()->updateOrCreate(
+            [
+                'user_id' => $request->user()->id,
+                'project_id' => $project->id,
+                'google_media_id' => $photo->google_media_id,
+            ],
+            [
+                'filename' => $photo->filename,
+                'mime' => $photo->mime,
+                'disk_path' => $photo->disk_path,
+                'week_start' => $on ? $weekStart : $existing?->week_start,
+                'is_report_attachment' => $on,
+                'picked_at' => now(),
+            ]
+        );
+
+        return back()->with('success', $on
+            ? 'Slika je prilog projekta '.$project->name.' za nedelju od '.$weekStart.'.'
+            : 'Slika je skinuta sa priloga projekta.');
     }
 
     public function start(Request $request, GooglePhotosPicker $picker)
@@ -58,16 +118,18 @@ class UserPhotoAlbumController extends Controller
             return back()->with('error', $e->getMessage())->withInput();
         }
 
+        $project = $this->openedProject($request);
         session([
             'google_user_photos' => [
                 'id' => $session['id'],
                 'uri' => $session['pickerUri'],
                 'title' => trim($data['title']),
+                'project_id' => $project?->id,
             ],
         ]);
 
         return redirect()
-            ->route('user-photos.index')
+            ->route('user-photos.index', $project ? ['project_id' => $project->id] : [])
             ->with('success', 'Google Photos je spreman. U prozoru izaberite album i slike.');
     }
 
@@ -109,14 +171,38 @@ class UserPhotoAlbumController extends Controller
             return response()->json(['pending' => false, 'done' => false, 'error' => $e->getMessage()], 422);
         }
 
+        $projectId = is_array($stored) ? ($stored['project_id'] ?? null) : null;
         session()->forget('google_user_photos');
 
         return response()->json([
             'pending' => false,
             'done' => true,
             'count' => $count,
-            'url' => route('user-photos.show', $album),
+            'url' => route('user-photos.show', array_filter([
+                'album' => $album,
+                'project_id' => is_numeric($projectId) ? (int) $projectId : null,
+            ])),
         ]);
+    }
+
+    private function openedProject(Request $request): ?Project
+    {
+        $id = $request->input('project_id');
+        if (! is_numeric($id) || (int) $id <= 0) {
+            return null;
+        }
+        $project = Project::query()->find((int) $id);
+        if (! $project) {
+            return null;
+        }
+        ProjectAccess::authorize($request->user(), $project);
+
+        return $project;
+    }
+
+    private function weekStart(): string
+    {
+        return Carbon::now()->startOfWeek(Carbon::MONDAY)->toDateString();
     }
 
     public function image(Request $request, UserPhotoAlbum $album, UserPhoto $photo)

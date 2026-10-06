@@ -5,7 +5,11 @@
 <div class="container py-4" style="max-width: 1100px;">
     <div class="mb-3">
         <h1 class="h4 mb-1">Moji albumi</h1>
-        <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Nisu vezani za nalog projekta.</p>
+        @if(!empty($project))
+            <p class="text-muted mb-0">Projekat {{ $project->name }}. Svaku sliku u albumu možete dodati kao prilog nedeljnog izveštaja.</p>
+        @else
+            <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Otvorite ih iz projekta da sliku dodate kao prilog.</p>
+        @endif
     </div>
 
     @if(session('error'))
@@ -25,7 +29,7 @@
             @if(! $googleConnected)
                 <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google nalog</a>
             @elseif($tableReady)
-                <form method="POST" action="{{ route('user-photos.start') }}" class="row g-2 align-items-end">
+                <form method="POST" action="{{ route('user-photos.start', !empty($project) ? ['project_id' => $project->id] : []) }}" class="row g-2 align-items-end">
                     @csrf
                     <div class="col-md-6">
                         <label class="form-label small mb-1" for="album-title">Naziv albuma</label>
@@ -52,7 +56,7 @@
         <div class="row g-3">
             @foreach($albums as $album)
                 <div class="col-6 col-md-4 col-lg-3">
-                    <a href="{{ route('user-photos.show', $album) }}" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
+                    <a href="{{ route('user-photos.show', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
                         @if($album->cover)
                             <img src="{{ route('user-photos.image', [$album, $album->cover]) }}"
                                  alt="{{ $album->title }}"

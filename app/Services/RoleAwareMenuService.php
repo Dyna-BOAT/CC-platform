@@ -22,7 +22,7 @@ class RoleAwareMenuService
         $sections = [
             $this->section('home', 'menu.group.home', 'bi-house', [
                 $this->link('dashboard', 'ui.dashboard', 'bi-speedometer2', route('dashboard'), 'dashboard'),
-                $this->link('my_albums', 'Moji albumi', 'bi-images', route('user-photos.index'), 'user-photos.*', true),
+                $this->link('my_albums', 'Moji albumi', 'bi-images', route('user-photos.index', $project ? ['project_id' => $project->id] : []), 'user-photos.*', true),
                 $this->link('notifications', 'ui.notifications', 'bi-bell', route('notifications.index'), 'notifications.*'),
             ]),
             $this->section('projects', 'menu.group.projects', 'bi-buildings', $this->projectAndTenderItems($user)),
@@ -194,6 +194,14 @@ class RoleAwareMenuService
     private function projectItems(User $user, Project $project): array
     {
         $items = [];
+        $items[] = $this->link(
+            'my_albums_project',
+            'Moji albumi',
+            'bi-images',
+            route('user-photos.index', ['project_id' => $project->id]),
+            'user-photos.*',
+            true
+        );
         if ($user->hasAnyRole(array_merge(['admin', 'superadmin'], \App\Support\PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES))) {
             $items[] = $this->link(
                 'site_photos',
