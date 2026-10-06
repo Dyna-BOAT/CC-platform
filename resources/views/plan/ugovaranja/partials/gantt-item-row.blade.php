@@ -356,6 +356,19 @@
                                                         Otvori ugovor
                                                     </a>
                                                 @endif
+                                                @php
+                                                    $ostaloNaplataPct = ($ugovorPodizvodjac && isset($ganttOstaloNaplataPctByUgovorId[$ugovorPodizvodjac->id]))
+                                                        ? (float) $ganttOstaloNaplataPctByUgovorId[$ugovorPodizvodjac->id]
+                                                        : null;
+                                                @endphp
+                                                @if($ostaloNaplataPct !== null && ($canEnterGk ?? $canSeeMoney ?? false))
+                                                    <div class="mt-1">
+                                                        <span class="badge {{ $ostaloNaplataPct <= 10 ? 'text-bg-danger' : ($ostaloNaplataPct <= 30 ? 'text-bg-warning' : 'text-bg-primary') }}"
+                                                              title="Koliko od ugovorene sume podizvođaču još ostaje da naplati. Računa se od izdatih situacija, a ako ih nema od već isplaćenog.">
+                                                            Ostalo za naplatu {{ number_format($ostaloNaplataPct, 1, ',', '.') }}%
+                                                        </span>
+                                                    </div>
+                                                @endif
                                             </small>
                                         </td>
                                         <td>

@@ -2432,6 +2432,11 @@ class PlanUgovaranjaController extends Controller
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
         $ganttSituacijeByUgovorId = $this->buildGanttSituacijeByUgovorId($project);
+        $ganttOstaloNaplataPctByUgovorId = $this->buildGanttOstaloNaplataPctByUgovorId(
+            $project,
+            $ganttSituacijeByUgovorId,
+            $ganttIsplDetailRows
+        );
         $ganttGkKolicinaByUgovorId = $this->buildGanttGkKolicinaByUgovorId($project);
         $ganttGkMeseci = $this->buildGanttGkMeseci($minDate, $maxDate);
         $ganttOdobrenaPonudaByUgovorId = $this->buildGanttOdobrenaPonudaByUgovorId($project);
@@ -2508,6 +2513,7 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaNeugovorenePct',
             'ganttSaldoByUgovorId',
             'ganttSituacijeByUgovorId',
+            'ganttOstaloNaplataPctByUgovorId',
             'ganttGkKolicinaByUgovorId',
             'ganttGkMeseci',
             'ganttOdobrenaPonudaByUgovorId',
@@ -3671,6 +3677,7 @@ class PlanUgovaranjaController extends Controller
                     'id' => $s->id,
                     'tip' => (string) ($s->tip ?? ''),
                     'naziv' => (string) ($s->naziv ?? ''),
+                    'bar' => trim((string) ($s->bar ?? '')),
                     'datum' => $datum ? $datum->format('d.m.Y') : null,
                     'datum_naplate' => $s->datum_naplate ? $s->datum_naplate->format('d.m.Y') : null,
                     'vrednost' => $vrednost,
@@ -3696,6 +3703,71 @@ class PlanUgovaranjaController extends Controller
                 'suma_placeno_fmt' => SrAmountFormat::format($sumaPlaceno),
                 'stavke' => $stavke,
             ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Koliko od ugovorene sume podizvođaču još ostaje da naplati, u procentima.
+     * Prvo izdate situacije, a ako ih nema — već isplaćeno (PSIT).
+     *
+     * @param  array<int, array<string, mixed>>  $situacijeByUgovor
+     * @param  list<array<string, mixed>>  $isplDetailRows
+     * @return array<int, float>
+     */
+    private function buildGanttOstaloNaplataPctByUgovorId(Project $project, array $situacijeByUgovor, array $isplDetailRows): array
+    {
+        $ugovori = UgovorPodizvodjac::query()
+            ->with('partner:id,naziv')
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->get();
+
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 117.5);
+        if ($eurRate <= 0) {
+            $eurRate = 117.5;
+        }
+
+        $norm = static function (string $s): string {
+            return str_replace('.', '', mb_strtolower(trim($s)));
+        };
+
+        $map = [];
+        foreach ($ugovori as $ugovor) {
+            $ugovorIznos = (float) ($ugovor->vrednost ?? 0);
+            if ($ugovorIznos <= 0) {
+                continue;
+            }
+
+            $sit = $situacijeByUgovor[(int) $ugovor->id] ?? null;
+            $fakturisano = (float) ($sit['suma_sve'] ?? 0);
+
+            $consumed = $fakturisano;
+            if ($consumed <= 0) {
+                $aliases = array_values(array_unique(array_filter([
+                    $norm((string) ($ugovor->partner?->naziv ?? '')),
+                ])));
+                $paidRsd = 0.0;
+                foreach ($isplDetailRows as $row) {
+                    $partner = $norm((string) ($row['partner'] ?? ''));
+                    if ($partner === '' || $aliases === []) {
+                        continue;
+                    }
+                    foreach ($aliases as $alias) {
+                        if ($alias !== '' && ($partner === $alias || str_contains($partner, $alias) || str_contains($alias, $partner))) {
+                            $paidRsd += (float) ($row['iznos_rsd'] ?? 0);
+                            break;
+                        }
+                    }
+                }
+                if ($paidRsd > 0) {
+                    $valuta = strtoupper(trim((string) ($ugovor->valuta ?? 'RSD')));
+                    $isEur = in_array($valuta, ['EUR', '€', 'EVRO', 'EURO'], true);
+                    $consumed = $isEur ? round($paidRsd / $eurRate, 2) : round($paidRsd, 2);
+                }
+            }
+
+            $map[(int) $ugovor->id] = round(max(0, ($ugovorIznos - $consumed) / $ugovorIznos * 100), 1);
         }
 
         return $map;

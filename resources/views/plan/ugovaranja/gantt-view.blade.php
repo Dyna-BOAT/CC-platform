@@ -58,7 +58,31 @@
             window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
             window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
             window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
-            window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
+            @php
+                $ganttSitJs = $ganttSituacijeByUgovorId ?? [];
+                if (! $canSeeMoney) {
+                    $ganttSitJs = collect($ganttSitJs)->map(function ($pack) {
+                        $stavke = collect($pack['stavke'] ?? [])->map(function ($s) {
+                            return [
+                                'id' => $s['id'] ?? null,
+                                'tip' => $s['tip'] ?? '',
+                                'naziv' => $s['naziv'] ?? '',
+                                'bar' => $s['bar'] ?? '',
+                                'datum' => $s['datum'] ?? null,
+                                'placeno' => (bool) ($s['placeno'] ?? false),
+                            ];
+                        })->values()->all();
+
+                        return [
+                            'ugovor_id' => $pack['ugovor_id'] ?? null,
+                            'broj' => count($stavke),
+                            'broj_placenih' => (int) collect($stavke)->where('placeno', true)->count(),
+                            'stavke' => $stavke,
+                        ];
+                    })->all();
+                }
+            @endphp
+            window.__ganttSituacijeByUgovorId = @json(($canSeeMoney || $canEnterGk) ? $ganttSitJs : []);
             window.__ganttGkKolicinaByUgovorId = @json($canOpenPartnerModal ? ($ganttGkKolicinaByUgovorId ?? []) : []);
             window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project, false));
             window.__ganttGkPdfBoqExtractUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.extract', $project, false));
@@ -492,32 +516,41 @@
                                     </div>
 
                                     <hr>
-                                    <h6 class="mb-2">Situacije / fakture na portalu</h6>
+                                    @endif
+                                    <h6 class="mb-2">Situacije kooperanta</h6>
                                     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
                                         <div class="btn-group btn-group-sm" role="group" aria-label="Filter situacija">
                                             <button type="button" class="btn btn-outline-secondary active js-gantt-sit-filter" data-filter="all">Sve</button>
                                             <button type="button" class="btn btn-outline-secondary js-gantt-sit-filter" data-filter="paid">Samo plaćene</button>
                                         </div>
+                                        @if($canSeeMoney)
                                         <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" id="ganttSitListaLink">Otvori listu ulaznih</a>
+                                        @endif
                                     </div>
                                     <div class="table-responsive mb-4">
                                         <table class="table table-sm table-hover align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
+                                                    <th>Broj</th>
                                                     <th>Tip</th>
+                                                    @if($canSeeMoney)
                                                     <th>Naziv</th>
                                                     <th>Datum</th>
                                                     <th>Datum plaćanja</th>
                                                     <th class="text-end">Iznos</th>
-                                                    <th>Status</th>
+                                                    @else
+                                                    <th>Datum</th>
+                                                    @endif
+                                                    <th>Isplaćena</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="ganttSitModalBody">
-                                                <tr><td colspan="6" class="text-muted">—</td></tr>
+                                                <tr><td colspan="{{ $canSeeMoney ? 7 : 4 }}" class="text-muted">—</td></tr>
                                             </tbody>
                                         </table>
                                     </div>
 
+                                    @if($canSeeMoney)
                                     <hr>
                                     </div>
                                     @endif
@@ -2511,22 +2544,34 @@
             function renderSituacije() {
                 const tbody = document.getElementById('ganttSitModalBody');
                 if (!tbody) return;
+                const canMoney = !!window.__ganttCanSeeMoney;
+                const colSpan = canMoney ? 7 : 4;
                 const rows = currentFilter === 'paid'
                     ? currentStavke.filter(function (s) { return !!s.placeno; })
                     : currentStavke;
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Nema situacija na portalu za ovaj ugovor.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="' + colSpan + '" class="text-muted">Nema situacija na portalu za ovaj ugovor.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = rows.map(function (s) {
                     const status = s.placeno
-                        ? '<span class="badge bg-success">Plaćeno</span>'
-                        : '<span class="badge bg-secondary">Nije plaćeno</span>';
+                        ? '<span class="badge bg-success">Isplaćena</span>'
+                        : '<span class="badge bg-secondary">Nije isplaćena</span>';
                     const tip = esc(s.tip || '—');
+                    const broj = esc((s.bar && String(s.bar).trim()) ? s.bar : (s.naziv || ('#' + s.id)));
+                    if (!canMoney) {
+                        return '<tr>'
+                            + '<td>' + broj + '</td>'
+                            + '<td>' + tip + '</td>'
+                            + '<td>' + esc(s.datum || '—') + '</td>'
+                            + '<td>' + status + '</td>'
+                            + '</tr>';
+                    }
                     const naziv = s.url
                         ? ('<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.naziv || ('#' + s.id)) + '</a>')
                         : esc(s.naziv || ('#' + s.id));
                     return '<tr>'
+                        + '<td>' + broj + '</td>'
                         + '<td>' + tip + '</td>'
                         + '<td>' + naziv + '</td>'
                         + '<td>' + esc(s.datum || '—') + '</td>'
@@ -2576,7 +2621,7 @@
                 const val = Number(n);
                 if (Number.isNaN(val)) return '—';
                 try {
-                    return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: 3 }).format(val);
+                    return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(val);
                 } catch (e) {
                     return String(val);
                 }
@@ -2855,12 +2900,13 @@
                 }
                 tbody.innerHTML = cols.map(function (c) {
                     const q = realQty(row, c.value);
+                    const shown = (q === '' || q === null || q === undefined) ? '' : fmtQty(q);
                     const disabled = row.zatvorena ? ' disabled' : '';
                     const qtyCell = canEnterGk
                         ? ('<input type="text" inputmode="decimal" class="form-control form-control-sm text-end js-gk-sit-qty"'
                             + ' data-gk-id="' + esc(row.id) + '" data-mesec="' + esc(c.value) + '"'
-                            + ' value="' + esc(q === '' ? '' : q) + '" placeholder="—"' + disabled + '>')
-                        : esc(q === '' ? '—' : fmtQty(q));
+                            + ' value="' + esc(shown) + '" placeholder="0,000"' + disabled + '>')
+                        : esc(shown === '' ? '—' : shown);
                     return '<tr>'
                         + '<td>' + esc(c.label || monthLabel(c.value)) + '</td>'
                         + '<td class="text-end p-1">' + qtyCell + '</td>'
@@ -2898,6 +2944,9 @@
                         throw new Error(httpErrorMessage(res, data));
                     }
                     input.classList.add('is-valid');
+                    const savedMap = data.row && data.row.realizacije ? data.row.realizacije : {};
+                    const savedQty = savedMap[mesec] ?? savedMap[String(mesec)];
+                    input.value = (savedQty === null || savedQty === undefined || savedQty === '') ? '' : fmtQty(savedQty);
                     const row = data.row;
                     if (row) {
                         applyGkRowToMap(row);
