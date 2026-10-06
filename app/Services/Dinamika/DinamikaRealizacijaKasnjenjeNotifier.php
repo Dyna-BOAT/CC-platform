@@ -11,6 +11,7 @@ use App\Notifications\DinamikaRealizacijaKasnjenjeNotification;
 use App\Support\DinamikaCascadeShiftNotice;
 use App\Support\DinamikaRealizacijaSlip;
 use App\Support\NotificationSubscriptions;
+use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\TechnicalDirectorRoles;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -154,7 +155,9 @@ class DinamikaRealizacijaKasnjenjeNotifier
      */
     private function deliver(Project $project, array $izmene, array $fingerprints, ?int $ver, string $kind): int
     {
-        $recipients = $this->recipients((int) $project->id);
+        $recipients = $kind === 'cascade'
+            ? $this->cascadeRecipients((int) $project->id)
+            : $this->recipients((int) $project->id);
         if ($recipients->isEmpty()) {
             Log::warning('Dinamika pomeranje: nema primalaca', [
                 'project_id' => $project->id,
@@ -233,6 +236,57 @@ class DinamikaRealizacijaKasnjenjeNotifier
 
         return NotificationSubscriptions::filterUsers(
             $users,
+            DinamikaRealizacijaKasnjenjeNotification::class
+        );
+    }
+
+    /**
+     * Pomerene stavke: koordinator tog projekta, Plan i analiza i rukovodioci radova na projektu.
+     *
+     * @return Collection<int, User>
+     */
+    public function cascadeRecipients(int $projectId): Collection
+    {
+        $planRoles = ['Plan i analiza', 'Plan i anlaiza'];
+        $siteRoles = PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES;
+        $matrixRoles = array_values(array_unique(array_merge(
+            ['Koordinator projekta'],
+            $planRoles,
+            $siteRoles
+        )));
+
+        $fromMatrix = CommunicationPlan::query()
+            ->where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
+            })
+            ->where(function ($q) use ($matrixRoles) {
+                $q->where('position', 'like', '%Koordinator projekta%')
+                    ->orWhere('contributor_role', 'like', '%Koordinator projekta%')
+                    ->orWhere('position', 'like', '%Plan i analiza%')
+                    ->orWhere('contributor_role', 'like', '%Plan i analiza%')
+                    ->orWhere('position', 'like', '%Rukovodilac radova%')
+                    ->orWhere('contributor_role', 'like', '%Rukovodilac radova%')
+                    ->orWhereHas('user', function ($user) use ($matrixRoles) {
+                        $user->whereHas('roles', function ($role) use ($matrixRoles) {
+                            $role->whereIn('name', $matrixRoles);
+                        });
+                    });
+            })
+            ->whereHas('user')
+            ->with('user')
+            ->get()
+            ->pluck('user')
+            ->filter();
+
+        $users = $fromMatrix;
+        $existingPlanRoles = Role::query()->whereIn('name', $planRoles)->pluck('name')->all();
+        if ($existingPlanRoles !== []) {
+            $users = $users->concat(User::role($existingPlanRoles)->get());
+        }
+
+        return NotificationSubscriptions::filterUsers(
+            $users->unique('id')->filter()->values(),
             DinamikaRealizacijaKasnjenjeNotification::class
         );
     }
