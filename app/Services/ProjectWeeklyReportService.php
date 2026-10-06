@@ -9,10 +9,12 @@ use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectCommMailDopunskePonude;
 use App\Models\ProjectCommMailMs;
 use App\Models\ProjectWeeklyReport;
+use App\Models\ReportPhotoAttachment;
 use App\Models\UgovorInvestitor;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class ProjectWeeklyReportService
 {
@@ -120,6 +122,7 @@ class ProjectWeeklyReportService
             'summary' => $this->summarizeDinamika($rows),
             'available_versions' => $this->availableVersions($project),
             'percent_table' => $percentTable,
+            'report_photos' => $this->reportPhotos($project, $weekStart, $weekEnd),
         ];
     }
 

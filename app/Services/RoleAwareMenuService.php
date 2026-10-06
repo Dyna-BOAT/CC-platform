@@ -22,7 +22,6 @@ class RoleAwareMenuService
         $sections = [
             $this->section('home', 'menu.group.home', 'bi-house', [
                 $this->link('dashboard', 'ui.dashboard', 'bi-speedometer2', route('dashboard'), 'dashboard'),
-                $this->link('my_albums', 'Moji albumi', 'bi-images', route('user-photos.index', $project ? ['project_id' => $project->id] : []), 'user-photos.*', true),
                 $this->link('notifications', 'ui.notifications', 'bi-bell', route('notifications.index'), 'notifications.*'),
             ]),
             $this->section('projects', 'menu.group.projects', 'bi-buildings', $this->projectAndTenderItems($user)),
