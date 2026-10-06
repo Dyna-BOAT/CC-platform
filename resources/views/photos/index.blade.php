@@ -25,7 +25,7 @@
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <p class="mb-2">Google ne šalje celu biblioteku. Upišite naziv albuma, otvorite Google Photos i izaberite album kome imate pristup. Izabrane slike ostaju ovde, pod tim nazivom.</p>
+            <p class="mb-2">U Google prozoru nema liste Shared albums. U pretragu ukucajte tačan naziv deljenog albuma, pa izaberite slike. One ostaju ovde pod nazivom koji upišete ispod.</p>
             @if(! $googleConnected)
                 <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google i odobri slike</a>
             @elseif($tableReady)
