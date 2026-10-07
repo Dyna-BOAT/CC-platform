@@ -110,7 +110,11 @@ return [
     | provider=http → SITE_VISION_BASE_URL/v1/describe
     */
     'site_vision' => [
-        'enabled' => filter_var(env('SITE_VISION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        // true/1/yes/on — i ako je env string; default false dok se eksplicitno ne uključi.
+        'enabled' => filter_var(
+            env('SITE_VISION_ENABLED', env('SITE_VISION', false)),
+            FILTER_VALIDATE_BOOLEAN
+        ),
         'provider' => env('SITE_VISION_PROVIDER', 'http'),
         'base_url' => rtrim((string) env('SITE_VISION_BASE_URL', 'http://host.docker.internal:8094'), '/'),
         'api_key' => env('SITE_VISION_API_KEY'),

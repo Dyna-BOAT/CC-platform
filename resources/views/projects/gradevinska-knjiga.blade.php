@@ -21,9 +21,15 @@
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
-    @unless($visionEnabled ?? false)
-        <div class="alert alert-warning small">Vision AI nije uključen (<code>SITE_VISION_ENABLED</code>). Opisi ispod su već sačuvani zapisi.</div>
-    @endunless
+    @if(($canManageSiteVision ?? false) && ! ($visionEnabled ?? false))
+        <div class="alert alert-warning small mb-3">
+            Vision AI trenutno nije uključen na ovom okruženju.
+            U server <code>.env</code> dodaj <code>SITE_VISION_ENABLED=true</code> i
+            <code>SITE_VISION_BASE_URL=…</code>, pa pokreni
+            <code>php artisan config:clear</code>.
+            Sačuvani unosi ispod ostaju vidljivi.
+        </div>
+    @endif
 
     @if($entries->isEmpty())
         <div class="alert alert-light border">
