@@ -37,19 +37,21 @@ class SitePhotoDiaryService
                 $previous
             );
 
-            $sequence = $photo->ai_sequence;
-            if ($sequence === null) {
-                $sequence = (int) ReportPhotoAttachment::query()
-                    ->where('project_id', $photo->project_id)
-                    ->whereNotNull('ai_sequence')
-                    ->max('ai_sequence');
-                $sequence = $sequence + 1;
-            }
+            $photo->update([
+                'ai_status' => 'done',
+                'ai_description' => $result['description'],
+                'ai_diary_entry' => $result['diary_entry'],
+                'ai_processed_at' => now(),
+            ]);
+
+            // Redni broj = mesto u hronologiji po datumu sa slike.
+            $sequence = $this->resequenceByTakenAt((int) $photo->project_id);
+            $sequence = $sequence[(int) $photo->id] ?? 1;
 
             $pointId = $this->pointId((int) $photo->id);
             $qdrantOk = $this->indexInQdrant(
                 $project,
-                $photo,
+                $photo->fresh(),
                 $sequence,
                 $result['description'],
                 $result['diary_entry'],
@@ -59,11 +61,7 @@ class SitePhotoDiaryService
             );
 
             $photo->update([
-                'ai_status' => 'done',
                 'ai_sequence' => $sequence,
-                'ai_description' => $result['description'],
-                'ai_diary_entry' => $result['diary_entry'],
-                'ai_processed_at' => now(),
                 'ai_error' => $qdrantOk ? null : 'Opis sačuvan, Qdrant indeks nije uspeo (embeddings?).',
                 'qdrant_point_id' => $qdrantOk ? $pointId : $photo->qdrant_point_id,
             ]);
@@ -83,34 +81,13 @@ class SitePhotoDiaryService
     }
 
     /**
-     * Prethodna slika hronološki (taken_at, pa id) — za vizuelno poređenje + tekst prethodnog izveštaja.
+     * Prethodna slika po datumu sa slike (taken_at) — isto kao redosled dnevnika.
      *
      * @return array{previous_path?: string, previous_description?: string, previous_taken_at?: string}
      */
     private function resolvePreviousContext(ReportPhotoAttachment $photo): array
     {
-        $query = ReportPhotoAttachment::query()
-            ->where('project_id', $photo->project_id)
-            ->where('id', '!=', $photo->id);
-
-        if ($photo->taken_at) {
-            $query->where(function ($q) use ($photo) {
-                $q->where('taken_at', '<', $photo->taken_at)
-                    ->orWhere(function ($q2) use ($photo) {
-                        $q2->where('taken_at', $photo->taken_at)
-                            ->where('id', '<', $photo->id);
-                    });
-            });
-        } else {
-            $query->where('id', '<', $photo->id);
-        }
-
-        $prev = $query
-            ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
-            ->orderByDesc('taken_at')
-            ->orderByDesc('id')
-            ->first();
-
+        $prev = $this->previousByTakenAt($photo);
         if (! $prev) {
             return [];
         }
@@ -130,6 +107,75 @@ class SitePhotoDiaryService
         }
 
         return $out;
+    }
+
+    /**
+     * Najbliža starija slika po taken_at (pa id). Preferira onu koja već ima AI opis.
+     */
+    private function previousByTakenAt(ReportPhotoAttachment $photo): ?ReportPhotoAttachment
+    {
+        $applyOlderThan = function ($query) use ($photo) {
+            $query->where('project_id', $photo->project_id)
+                ->where('id', '!=', $photo->id);
+
+            if ($photo->taken_at) {
+                $query->where(function ($q) use ($photo) {
+                    $q->where('taken_at', '<', $photo->taken_at)
+                        ->orWhere(function ($q2) use ($photo) {
+                            $q2->where('taken_at', $photo->taken_at)
+                                ->where('id', '<', $photo->id);
+                        });
+                });
+            } else {
+                $query->where('id', '<', $photo->id);
+            }
+
+            return $query
+                ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
+                ->orderByDesc('taken_at')
+                ->orderByDesc('id');
+        };
+
+        // Poređenje kao u dnevniku: prethodni unos po datumu snimka (sa AI ako postoji).
+        $withDiary = $applyOlderThan(ReportPhotoAttachment::query())
+            ->where('ai_status', 'done')
+            ->whereNotNull('ai_diary_entry')
+            ->first();
+
+        if ($withDiary) {
+            return $withDiary;
+        }
+
+        return $applyOlderThan(ReportPhotoAttachment::query())->first();
+    }
+
+    /**
+     * Dodeli ai_sequence 1..n po taken_at (starije → manji broj).
+     *
+     * @return array<int, int> photo_id => sequence
+     */
+    private function resequenceByTakenAt(int $projectId): array
+    {
+        $photos = ReportPhotoAttachment::query()
+            ->where('project_id', $projectId)
+            ->where('ai_status', 'done')
+            ->whereNotNull('ai_diary_entry')
+            ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('taken_at')
+            ->orderBy('id')
+            ->get(['id']);
+
+        $map = [];
+        $seq = 1;
+        foreach ($photos as $row) {
+            $map[(int) $row->id] = $seq;
+            ReportPhotoAttachment::query()
+                ->where('id', $row->id)
+                ->update(['ai_sequence' => $seq]);
+            $seq++;
+        }
+
+        return $map;
     }
 
     /**

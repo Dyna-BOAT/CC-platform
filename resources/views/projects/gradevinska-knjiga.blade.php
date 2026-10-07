@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
             <h1 class="h4 mb-1">Građevinska knjiga</h1>
-            <p class="text-muted mb-0">{{ $project->name }} · opisi sa AI obrade fotografija (redosled u Qdrant)</p>
+            <p class="text-muted mb-0">{{ $project->name }} · redosled i poređenje po datumu sa slike</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a href="{{ route('projects.foto-izvestaj', $project) }}" class="btn btn-outline-dark btn-sm">Foto za izveštaj</a>
@@ -43,9 +43,11 @@
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                             <div>
-                                <span class="badge text-bg-dark">#{{ $entry->ai_sequence }}</span>
+                                <span class="badge text-bg-dark">#{{ $loop->iteration }}</span>
                                 @if($entry->taken_at)
-                                    <span class="small text-muted ms-1">{{ $entry->taken_at->format('d.m.Y H:i') }}</span>
+                                    <strong class="ms-1">{{ $entry->taken_at->format('d.m.Y H:i') }}</strong>
+                                @else
+                                    <span class="small text-muted ms-1">bez datuma snimka</span>
                                 @endif
                                 @if($entry->week_start)
                                     <span class="small text-muted ms-1">· nedelja {{ $entry->week_start->format('d.m.Y') }}</span>

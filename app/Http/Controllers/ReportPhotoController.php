@@ -49,11 +49,12 @@ class ReportPhotoController extends Controller
         $this->authorizeSiteVisionAdmin($request->user());
         abort_unless(Schema::hasTable('report_photo_attachments'), 503);
 
+        // Dnevnik i poređenje idu hronološki po datumu sa slike (taken_at).
         $entries = ReportPhotoAttachment::query()
             ->where('project_id', $project->id)
             ->whereNotNull('ai_diary_entry')
             ->where('ai_status', 'done')
-            ->orderBy('ai_sequence')
+            ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
             ->orderBy('taken_at')
             ->orderBy('id')
             ->get();
