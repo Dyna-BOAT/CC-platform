@@ -316,36 +316,74 @@
                         <div id="oc-obrada-line-ids"></div>
                     </form>
                 </div>
-            @if(($valueColumnSheets ?? []) !== [])
+            @php
+                $pricePicker = $priceColumnPicker ?? ['unique_headers' => [], 'recap_sheets' => []];
+                $priceHeaders = collect($pricePicker['unique_headers'] ?? []);
+                $priceLikeHeaders = $priceHeaders->where('is_price', true)->values();
+                $otherHeaders = $priceHeaders->where('is_price', false)->values();
+                $recapSheets = $pricePicker['recap_sheets'] ?? [];
+            @endphp
+            @if($priceHeaders->isNotEmpty() || $recapSheets !== [])
                 <form method="POST" action="{{ route('offer-comparison.value-columns', $comparison) }}" class="border-top px-3 pb-3 pt-3">
                     @csrf
-                    <div class="small fw-semibold mb-2">Kolone predmera za količinu, jediničnu cenu i ukupno. Na njih idu izabrane cene i marža.</div>
-                    <div class="d-flex flex-column gap-2">
-                        @foreach($valueColumnSheets as $sheetIndex => $sheetCols)
-                            <div class="d-flex flex-wrap align-items-end gap-2">
-                                <div class="small text-break fw-semibold" style="min-width:12rem;">
-                                    {{ $sheetCols['file'] !== '' ? $sheetCols['file'].' · ' : '' }}{{ $sheetCols['sheet'] !== '' ? $sheetCols['sheet'] : 'Sheet' }}
+                    <div class="small fw-semibold mb-2">Kolone predmera za cenu na koje dodajemo procenat sačuvan u polju za marža.</div>
+                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Posebno su izdvojene kolone cena / price. Sheetovi rekapitulacije su ispod, po sheetu.</p>
+
+                    @if($priceLikeHeaders->isNotEmpty())
+                        <div class="small fw-semibold mb-1">Cena / price</div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach($priceLikeHeaders as $header)
+                                <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1 bg-light">
+                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $header['label'] }}"
+                                           @checked(!empty($header['checked']))
+                                           @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                    <span class="form-check-label">{{ $header['label'] }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if($otherHeaders->isNotEmpty())
+                        <div class="small fw-semibold mb-1">Ostale kolone</div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach($otherHeaders as $header)
+                                <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1">
+                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $header['label'] }}"
+                                           @checked(!empty($header['checked']))
+                                           @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                    <span class="form-check-label">{{ $header['label'] }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if($recapSheets !== [])
+                        <div class="small fw-semibold mb-1">Sheetovi rekapitulacije</div>
+                        <div class="d-flex flex-column gap-2 mb-2">
+                            @foreach($recapSheets as $recapIndex => $recapSheet)
+                                <div class="border rounded p-2">
+                                    <div class="small fw-semibold mb-1">
+                                        {{ $recapSheet['file'] !== '' ? $recapSheet['file'].' · ' : '' }}{{ $recapSheet['sheet'] !== '' ? $recapSheet['sheet'] : 'Sheet' }}
+                                    </div>
+                                    <input type="hidden" name="recap[{{ $recapIndex }}][key]" value="{{ $recapSheet['key'] }}">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach($recapSheet['headers'] as $header)
+                                            <label class="form-check form-check-inline small mb-0">
+                                                <input type="checkbox" class="form-check-input"
+                                                       name="recap[{{ $recapIndex }}][indexes][]" value="{{ $header['index'] }}"
+                                                       @checked(!empty($header['checked']))
+                                                       @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                                <span class="form-check-label">{{ $header['label'] }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
                                 </div>
-                                <input type="hidden" name="columns[{{ $sheetIndex }}][key]" value="{{ $sheetCols['key'] }}">
-                                @foreach(['kolicina' => 'Količina', 'cena' => 'Jedinična cena', 'ukupno' => 'Ukupno'] as $field => $fieldLabel)
-                                    <label class="small text-muted mb-0">
-                                        {{ $fieldLabel }}
-                                        <select name="columns[{{ $sheetIndex }}][{{ $field }}]" class="form-select form-select-sm" style="min-width:9rem;"
-                                                @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                            <option value="">—</option>
-                                            @foreach($sheetCols['headers'] as $headerIndex => $headerLabel)
-                                                <option value="{{ $headerIndex }}" @selected((string) ($sheetCols[$field] ?? '') === (string) $headerIndex && ($sheetCols[$field] ?? null) !== null)>
-                                                    {{ trim((string) $headerLabel) !== '' ? $headerLabel : 'Kolona '.($headerIndex + 1) }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </label>
-                                @endforeach
-                            </div>
-                        @endforeach
-                    </div>
+                            @endforeach
+                        </div>
+                    @endif
+
                     @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                        <button type="submit" class="btn btn-sm btn-outline-dark mt-2">Sačuvaj kolone</button>
+                        <button type="submit" class="btn btn-sm btn-outline-dark mt-1">Sačuvaj kolone</button>
                     @endif
                 </form>
             @endif

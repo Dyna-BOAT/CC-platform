@@ -12,7 +12,7 @@ use ZipArchive;
 
 /**
  * Izlazna ponuda kao ZIP originalnih Excel fajlova predmera investitora.
- * Sheetovi i stil ostaju, a u kolone cene upisuju se izabrane jedinične cene i ukupno.
+ * Sheetovi i stil ostaju, a u izabrane kolone cene upisuju se cene sa procentom marže.
  */
 class OfferComparisonStyledIzlaznaExporter
 {
@@ -49,10 +49,24 @@ class OfferComparisonStyledIzlaznaExporter
         try {
             $comparison->load(['bids.partner:id,naziv', 'lines.values']);
             $columnChoices = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+            $margin = round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
+            $factor = 1 + ($margin / 100);
             $composed = $this->composer->compose($comparison);
             $priceByLine = [];
             foreach ($composed['lines'] ?? [] as $row) {
-                $priceByLine[(int) ($row['line_id'] ?? 0)] = $row;
+                $lineId = (int) ($row['line_id'] ?? 0);
+                $base = $row['cena'] !== null && $row['cena'] !== '' ? (float) $row['cena'] : null;
+                $priced = $base !== null ? round($base * $factor, 4) : null;
+                $qty = $row['kolicina'] !== null && $row['kolicina'] !== '' ? (float) $row['kolicina'] : null;
+                $total = null;
+                if ($qty !== null && $priced !== null) {
+                    $total = round($qty * $priced, 4);
+                } elseif ($row['ukupno'] !== null && $row['ukupno'] !== '') {
+                    $total = round((float) $row['ukupno'] * $factor, 4);
+                }
+                $row['cena'] = $priced;
+                $row['ukupno'] = $total;
+                $priceByLine[$lineId] = $row;
             }
             $linesByKey = [];
             foreach ($comparison->lines as $line) {
@@ -128,20 +142,33 @@ class OfferComparisonStyledIzlaznaExporter
             $map = $columns[$sheetName] ?? ['cena' => null, 'ukupno' => null];
             $choiceKey = trim((string) ($line->source_file ?? $fileLabel)).'||'.$sheetName;
             $choice = $columnChoices[$choiceKey] ?? $columnChoices[$fileLabel.'||'.$sheetName] ?? null;
+            $cenaIndexes = [];
             if (is_array($choice)) {
+                if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
+                    foreach ($choice['cena_indexes'] as $index) {
+                        $cenaIndexes[] = (int) $index;
+                    }
+                }
                 if (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
                     $map['cena'] = (int) $choice['cena'];
+                    $cenaIndexes[] = (int) $choice['cena'];
                 }
                 if (array_key_exists('ukupno', $choice) && $choice['ukupno'] !== null && $choice['ukupno'] !== '') {
                     $map['ukupno'] = (int) $choice['ukupno'];
                 }
             }
+            if ($cenaIndexes === [] && ($map['cena'] ?? null) !== null) {
+                $cenaIndexes[] = (int) $map['cena'];
+            }
+            $cenaIndexes = array_values(array_unique($cenaIndexes));
             $price = $priceByLine[(int) $line->id] ?? null;
             if (! $sheet || ! is_array($price)) {
                 continue;
             }
 
-            $this->writePrice($sheet, $map['cena'] ?? null, $rowNumber, $price['cena'] ?? null);
+            foreach ($cenaIndexes as $cenaIndex) {
+                $this->writePrice($sheet, $cenaIndex, $rowNumber, $price['cena'] ?? null);
+            }
             $this->writeTotal($sheet, $map['ukupno'] ?? null, $rowNumber, $price['ukupno'] ?? null);
         }
 

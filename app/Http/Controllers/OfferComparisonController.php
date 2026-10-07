@@ -730,6 +730,7 @@ class OfferComparisonController extends Controller
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
+        $priceColumnPicker = $this->priceColumnPicker($comparison);
         $sheetFilterSelected = count($pick['sheets']) === 1
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
@@ -764,6 +765,7 @@ class OfferComparisonController extends Controller
             'gridPreviewCount',
             'lineTotal',
             'valueColumnSheets',
+            'priceColumnPicker',
             'sheetFilterOptions',
             'sheetFilterSelected'
         ));
@@ -775,44 +777,83 @@ class OfferComparisonController extends Controller
         abort_unless($this->canEditObrada($comparison) && ! $comparison->izlaznaPublished(), 403);
 
         $data = $request->validate([
-            'columns' => 'required|array|min:1|max:80',
-            'columns.*.key' => 'required|string|max:500',
-            'columns.*.kolicina' => 'nullable|integer|min:0|max:80',
-            'columns.*.cena' => 'nullable|integer|min:0|max:80',
-            'columns.*.ukupno' => 'nullable|integer|min:0|max:80',
+            'price_headers' => 'nullable|array|max:120',
+            'price_headers.*' => 'string|max:200',
+            'recap' => 'nullable|array|max:80',
+            'recap.*.key' => 'required|string|max:500',
+            'recap.*.indexes' => 'nullable|array|max:80',
+            'recap.*.indexes.*' => 'integer|min:0|max:80',
         ]);
 
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $selectedNorms = [];
+        foreach ($data['price_headers'] ?? [] as $label) {
+            $norm = $this->normalizeHeaderLabel((string) $label);
+            if ($norm !== '') {
+                $selectedNorms[$norm] = true;
+            }
+        }
+        $recapPicks = [];
+        foreach ($data['recap'] ?? [] as $row) {
+            $key = (string) ($row['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $indexes = [];
+            foreach ($row['indexes'] ?? [] as $index) {
+                $indexes[] = (int) $index;
+            }
+            $recapPicks[$key] = array_values(array_unique($indexes));
+        }
+
         $stored = [];
         $labels = [];
-        foreach ($data['columns'] as $row) {
-            $key = (string) $row['key'];
-            $grid = $grids[$key] ?? null;
+        foreach ($grids as $key => $grid) {
             if (! is_array($grid)) {
                 continue;
             }
-            $headerCount = count(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
-            $pick = [];
-            foreach (['kolicina', 'cena', 'ukupno'] as $field) {
-                $index = $row[$field] ?? null;
-                $index = ($index === null || $index === '') ? null : (int) $index;
-                if ($index !== null && ($headerCount === 0 || $index >= $headerCount)) {
-                    $index = null;
-                }
-                $pick[$field] = $index;
+            $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+            if ($headers === []) {
+                continue;
             }
-            $stored[$key] = $pick;
-            $name = trim((string) ($grid['sheet'] ?? ''));
+            $sheetName = (string) ($grid['sheet'] ?? '');
+            $isRecap = \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName);
+            $cenaIndexes = [];
+            if ($isRecap) {
+                foreach ($recapPicks[(string) $key] ?? [] as $index) {
+                    if ($index >= 0 && $index < count($headers)) {
+                        $cenaIndexes[] = $index;
+                    }
+                }
+            } else {
+                foreach ($headers as $index => $headerLabel) {
+                    $norm = $this->normalizeHeaderLabel((string) $headerLabel);
+                    if ($norm !== '' && isset($selectedNorms[$norm]) && ! $this->headerLooksLikeQuantity((string) $headerLabel)) {
+                        $cenaIndexes[] = (int) $index;
+                    }
+                }
+            }
+            $cenaIndexes = array_values(array_unique($cenaIndexes));
+            $stored[(string) $key] = [
+                'kolicina' => $this->guessHeaderIndex($headers, 'kolicina'),
+                'cena' => $cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena'),
+                'cena_indexes' => $cenaIndexes,
+                'ukupno' => $this->guessHeaderIndex($headers, 'ukupno'),
+            ];
             $file = trim((string) ($grid['file'] ?? ''));
-            $labels[] = ($file !== '' ? $file.' · ' : '').($name !== '' ? $name : 'sheet');
+            $labels[] = ($file !== '' ? $file.' · ' : '').($sheetName !== '' ? $sheetName : 'sheet');
         }
 
         $meta = $comparison->meta ?? [];
         $meta['value_columns'] = $stored;
+        $meta['price_column_headers'] = array_values(array_unique(array_map(
+            static fn ($label) => trim((string) $label),
+            $data['price_headers'] ?? []
+        )));
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
 
-        return back()->with('success', 'Sačuvane kolone za količinu, jediničnu cenu i ukupno.');
+        return back()->with('success', 'Sačuvane kolone predmera za cenu. Na njih ide procenat iz polja marža.');
     }
 
     public function saveViewPrefs(Request $request, OfferComparison $comparison)
@@ -2958,6 +2999,172 @@ class OfferComparisonController extends Controller
         }
 
         return $sheets;
+    }
+
+    /**
+     * @return array{
+     *   unique_headers: list<array{label: string, is_price: bool, checked: bool}>,
+     *   recap_sheets: list<array{key: string, file: string, sheet: string, headers: list<array{index: int, label: string, checked: bool}}>
+     * }
+     */
+    private function priceColumnPicker(OfferComparison $comparison): array
+    {
+        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+        $savedHeaders = is_array($comparison->meta['price_column_headers'] ?? null)
+            ? $comparison->meta['price_column_headers']
+            : null;
+        $checkedNorms = [];
+        if (is_array($savedHeaders)) {
+            foreach ($savedHeaders as $label) {
+                $norm = $this->normalizeHeaderLabel((string) $label);
+                if ($norm !== '') {
+                    $checkedNorms[$norm] = true;
+                }
+            }
+        } else {
+            foreach ($grids as $key => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $sheetName = (string) ($grid['sheet'] ?? '');
+                if (\App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName)) {
+                    continue;
+                }
+                $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+                $choice = is_array($saved[(string) $key] ?? null) ? $saved[(string) $key] : [];
+                $indexes = [];
+                if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
+                    $indexes = array_map('intval', $choice['cena_indexes']);
+                } elseif (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
+                    $indexes = [(int) $choice['cena']];
+                }
+                foreach ($indexes as $index) {
+                    if (! isset($headers[$index])) {
+                        continue;
+                    }
+                    $norm = $this->normalizeHeaderLabel((string) $headers[$index]);
+                    if ($norm !== '') {
+                        $checkedNorms[$norm] = true;
+                    }
+                }
+            }
+        }
+        $hasSavedChoice = is_array($savedHeaders) || $checkedNorms !== [];
+
+        $unique = [];
+        $recapSheets = [];
+        foreach ($grids as $key => $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+            if ($headers === []) {
+                continue;
+            }
+            $sheetName = (string) ($grid['sheet'] ?? '');
+            $isRecap = \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName);
+            $choice = is_array($saved[(string) $key] ?? null) ? $saved[(string) $key] : [];
+            $selectedIndexes = [];
+            if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
+                $selectedIndexes = array_map('intval', $choice['cena_indexes']);
+            } elseif (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
+                $selectedIndexes = [(int) $choice['cena']];
+            }
+
+            if ($isRecap) {
+                $recapHeaders = [];
+                foreach ($headers as $index => $headerLabel) {
+                    $label = trim((string) $headerLabel);
+                    $display = $label !== '' ? $label : 'Kolona '.((int) $index + 1);
+                    $checked = $selectedIndexes !== []
+                        ? in_array((int) $index, $selectedIndexes, true)
+                        : $this->headerLooksLikePrice($display);
+                    $recapHeaders[] = [
+                        'index' => (int) $index,
+                        'label' => $display,
+                        'checked' => $checked,
+                    ];
+                }
+                $recapSheets[] = [
+                    'key' => (string) $key,
+                    'file' => (string) ($grid['file'] ?? ''),
+                    'sheet' => $sheetName,
+                    'headers' => $recapHeaders,
+                ];
+                continue;
+            }
+
+            foreach ($headers as $headerLabel) {
+                $label = trim((string) $headerLabel);
+                if ($label === '') {
+                    continue;
+                }
+                $norm = $this->normalizeHeaderLabel($label);
+                if ($norm === '' || isset($unique[$norm])) {
+                    continue;
+                }
+                $isPrice = $this->headerLooksLikePrice($label);
+                $unique[$norm] = [
+                    'label' => $label,
+                    'is_price' => $isPrice,
+                    'checked' => $hasSavedChoice ? isset($checkedNorms[$norm]) : $isPrice,
+                ];
+            }
+        }
+
+        $uniqueHeaders = array_values($unique);
+        usort($uniqueHeaders, static function (array $a, array $b): int {
+            if ($a['is_price'] !== $b['is_price']) {
+                return $a['is_price'] ? -1 : 1;
+            }
+
+            return strcmp((string) $a['label'], (string) $b['label']);
+        });
+
+        return [
+            'unique_headers' => $uniqueHeaders,
+            'recap_sheets' => $recapSheets,
+        ];
+    }
+
+    private function normalizeHeaderLabel(string $label): string
+    {
+        $name = mb_strtolower(trim($label));
+        if ($name === '') {
+            return '';
+        }
+
+        return \Illuminate\Support\Str::slug($name, '_');
+    }
+
+    private function headerLooksLikePrice(string $label): bool
+    {
+        $name = mb_strtolower(trim($label));
+        $slug = $this->normalizeHeaderLabel($label);
+        if ($slug === '') {
+            return false;
+        }
+        if ($this->headerLooksLikeQuantity($label)) {
+            return false;
+        }
+
+        return str_contains($slug, 'cena')
+            || str_contains($slug, 'price')
+            || str_contains($slug, 'jc')
+            || str_contains($name, 'jedinič')
+            || str_contains($name, 'jedinic');
+    }
+
+    private function headerLooksLikeQuantity(string $label): bool
+    {
+        $name = mb_strtolower(trim($label));
+        $slug = $this->normalizeHeaderLabel($label);
+
+        return str_contains($slug, 'kolicina')
+            || $slug === 'kol'
+            || str_contains($name, 'količ')
+            || str_contains($name, 'kolic');
     }
 
     /**
