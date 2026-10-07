@@ -43,6 +43,12 @@
                         <label class="form-label small mb-0">Definisani opšti trošak gradilišta (% od ugovorene vrednosti)</label>
                         <textarea name="tep0_opsti_trosak_gradilista" class="form-control form-control-sm" rows="2">{{ old('tep0_opsti_trosak_gradilista', $tender->tep0_opsti_trosak_gradilista ?? '') }}</textarea>
                     </div>
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Marža % (dodaje se na cene u obradi / izlaznoj ponudi)</label>
+                        <input type="number" name="tep0_marza_percent" class="form-control form-control-sm"
+                               min="0" max="1000" step="0.01" inputmode="decimal"
+                               value="{{ old('tep0_marza_percent', $tender->tep0_marza_percent ?? '') }}">
+                    </div>
                     <div class="col-md-6 d-flex align-items-end">
                         <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
                             <i class="bi bi-save"></i> Sačuvaj TEP 0
@@ -62,6 +68,8 @@
                 <dd class="col-sm-8">{{ $tender->tep0_planirani_pokazatelji ?: '—' }}</dd>
                 <dt class="col-sm-4">Opšti trošak gradilišta (%)</dt>
                 <dd class="col-sm-8">{{ $tender->tep0_opsti_trosak_gradilista ?: '—' }}</dd>
+                <dt class="col-sm-4">Marža %</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_marza_percent !== null && $tender->tep0_marza_percent !== '' ? rtrim(rtrim(number_format((float) $tender->tep0_marza_percent, 4, ',', ''), '0'), ',').' %' : '—' }}</dd>
             </dl>
             @endif
             @include('tenders.partials.tep0-audit', ['tender' => $tender])

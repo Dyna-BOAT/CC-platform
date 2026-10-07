@@ -47,9 +47,12 @@ class OfferComparisonStyledIzlaznaExporter
         $temps = array_map(fn (array $file) => $file['path'], $sources);
 
         try {
-            $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+            $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
             $columnChoices = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
-            $margin = round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
+            $tenderMargin = $comparison->tender?->tep0_marza_percent;
+            $margin = $tenderMargin !== null && $tenderMargin !== ''
+                ? round((float) $tenderMargin, 4)
+                : round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
             $factor = 1 + ($margin / 100);
             $composed = $this->composer->compose($comparison);
             $priceByLine = [];

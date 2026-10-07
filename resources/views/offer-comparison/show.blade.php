@@ -303,24 +303,23 @@
                     </a>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
-                        <input type="hidden" name="margin_percent" id="oc-save-margin" value="{{ $comparison->meta['margin_percent'] ?? 0 }}">
-                        <button type="submit" class="btn btn-success" title="Čuva izabrane cene i maržu na ovoj obradi.">
-                            Sačuvaj obradu
+                        <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; marža dolazi iz TEP 0.">
+                            Sačuvaj verziju
                         </button>
                     </form>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <label for="oc-margin-percent" class="small text-muted mb-0">Marža %</label>
-                        <input type="number" id="oc-margin-percent" class="form-control form-control-sm" style="width:6.5rem;"
-                               min="0" max="1000" step="0.01" value="{{ $comparison->meta['margin_percent'] ?? 0 }}" inputmode="decimal"
-                               @unless($canSetMargin ?? false) readonly @endunless
-                               title="{{ ($canSetMargin ?? false) ? 'Procenat koji se dodaje na cenu svake vidljive pozicije' : 'Maržu postavljaju rukovodilac tehničke pripreme, direktor ili admin.' }}">
+                        <span class="small text-muted mb-0">Marža % (TEP 0)</span>
+                        <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Marža se unosi na TEP 0 formi tendera">{{ number_format((float) ($marginPercent ?? 0), 2, ',', '.') }}</span>
+                        @if($comparison->tender_id)
+                            <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi Marža % u TEP 0">Izmena na TEP 0</a>
+                        @endif
+                        <span class="small text-muted" id="oc-autosave-hint" title="Izbori cena i izmene ćelija">Čuva se odmah</span>
                         <button type="button" class="btn btn-outline-dark" id="oc-download-obrada">
                             Preuzmi dokument obrade
                         </button>
                     </div>
                     <form method="POST" action="{{ route('offer-comparison.obrada-dokument', $comparison) }}" id="oc-obrada-download-form" class="d-none">
                         @csrf
-                        <input type="hidden" name="margin_percent" id="oc-margin-percent-field" value="0">
                         <div id="oc-obrada-line-ids"></div>
                     </form>
                 </div>
@@ -334,7 +333,7 @@
             @if($priceHeaders->isNotEmpty() || $recapSheets !== [])
                 <form method="POST" action="{{ route('offer-comparison.value-columns', $comparison) }}" class="border-top px-3 pb-3 pt-3">
                     @csrf
-                    <div class="small fw-semibold mb-2">Kolone predmera za cenu na koje dodajemo procenat sačuvan u polju za marža.</div>
+                    <div class="small fw-semibold mb-2">Kolone predmera za cenu na koje dodajemo procenat marže iz TEP 0.</div>
                     <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Posebno su izdvojene kolone cena / price. Sheetovi rekapitulacije su ispod, po sheetu.</p>
 
                     @if($priceLikeHeaders->isNotEmpty())
@@ -1905,15 +1904,18 @@ document.addEventListener('click', function (e) {
         }
         applySavedViewPrefs();
 
-        const saveObradaForm = document.getElementById('oc-save-obrada-form');
-        if (saveObradaForm) {
-            saveObradaForm.addEventListener('submit', () => {
-                const marginInput = document.getElementById('oc-margin-percent');
-                const marginField = document.getElementById('oc-save-margin');
-                if (!marginInput || !marginField) return;
-                const raw = String(marginInput.value).trim().replace(',', '.');
-                marginField.value = raw === '' ? '0' : raw;
-            });
+        const autosaveHint = document.getElementById('oc-autosave-hint');
+        function flashAutosave(text) {
+            if (!autosaveHint) return;
+            const prev = autosaveHint.textContent;
+            autosaveHint.textContent = text;
+            autosaveHint.classList.add('text-success');
+            autosaveHint.classList.remove('text-muted');
+            setTimeout(() => {
+                autosaveHint.textContent = prev || 'Čuva se odmah';
+                autosaveHint.classList.add('text-muted');
+                autosaveHint.classList.remove('text-success');
+            }, 1600);
         }
 
         const obradaBtn = document.getElementById('oc-download-obrada');
@@ -1921,9 +1923,7 @@ document.addEventListener('click', function (e) {
         if (obradaBtn && obradaForm) {
             obradaBtn.addEventListener('click', () => {
                 const idsHost = document.getElementById('oc-obrada-line-ids');
-                const marginField = document.getElementById('oc-margin-percent-field');
-                const marginInput = document.getElementById('oc-margin-percent');
-                if (!idsHost || !marginField) return;
+                if (!idsHost) return;
                 idsHost.innerHTML = '';
                 const ids = [];
                 document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
@@ -1942,8 +1942,6 @@ document.addEventListener('click', function (e) {
                     input.value = id;
                     idsHost.appendChild(input);
                 });
-                const raw = marginInput ? String(marginInput.value).trim().replace(',', '.') : '0';
-                marginField.value = raw === '' ? '0' : raw;
                 obradaForm.submit();
             });
         }
@@ -2235,6 +2233,7 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
+                    flashAutosave('Izbor sačuvan');
                     recountFileFill();
                     const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje;
                     setFaliMaterijal(tr, gapOn, data.fali_izvodjenje ? 'izvodjenje' : 'materijal');

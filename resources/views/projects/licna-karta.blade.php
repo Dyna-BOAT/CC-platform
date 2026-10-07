@@ -197,6 +197,14 @@
                             <textarea name="tep0_opsti_trosak_gradilista" class="form-control form-control-sm" rows="2">{{ old('tep0_opsti_trosak_gradilista', $licnaKarta->tep0_opsti_trosak_gradilista ?? '') }}</textarea>
                         </td>
                     </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Marža % (obrada / izlazna ponuda)</td>
+                        <td>
+                            <input type="number" name="tep0_marza_percent" class="form-control form-control-sm"
+                                   min="0" max="1000" step="0.01" inputmode="decimal"
+                                   value="{{ old('tep0_marza_percent', $licnaKarta->tep0_marza_percent ?? '') }}">
+                        </td>
+                    </tr>
                     @endif
 
                     <tr class="table-info">

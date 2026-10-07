@@ -703,7 +703,8 @@ class OfferComparisonController extends Controller
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canEditObrada = $this->canEditObrada($comparison);
         $canViewLog = $this->canViewPreparationLog($comparison);
-        $canSetMargin = $this->canSetMargin();
+        $comparison->loadMissing('tender');
+        $marginPercent = $this->marginPercent($comparison);
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
@@ -747,7 +748,7 @@ class OfferComparisonController extends Controller
             'tipOptions',
             'canEditObrada',
             'canViewLog',
-            'canSetMargin',
+            'marginPercent',
             'izlaznaLocked',
             'fillStats',
             'availableListaDocs',
@@ -1586,22 +1587,19 @@ class OfferComparisonController extends Controller
         $this->abortUnlessCanEditObrada($comparison);
         abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
 
-        $data = $request->validate([
-            'margin_percent' => 'nullable|numeric|min:0|max:1000',
-        ]);
-
         try {
+            $margin = $this->marginPercent($comparison->fresh(['tender']));
             $draft = $drafts->saveDraft(
-                $comparison->fresh(['bids.partner', 'lines.values']),
-                $this->marginForSave($comparison, isset($data['margin_percent']) ? (float) $data['margin_percent'] : null)
+                $comparison->fresh(['bids.partner', 'lines.values', 'tender']),
+                $margin
             );
             $this->logPrep($comparison, 'obrada_sacuvana', 'v'.$draft->version_no, [
                 'verzija' => (string) $draft->version_no,
             ]);
 
-            return back()->with('success', 'Obrada je sačuvana, verzija v'.$draft->version_no.'.');
+            return back()->with('success', 'Verzija obrade v'.$draft->version_no.' je sačuvana. Izbori cena se čuvaju odmah; marža dolazi iz TEP 0.');
         } catch (\Throwable $e) {
-            return back()->with('error', 'Obrada nije sačuvana: '.$e->getMessage());
+            return back()->with('error', 'Verzija nije sačuvana: '.$e->getMessage());
         }
     }
 
@@ -1827,12 +1825,11 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
 
         $data = $request->validate([
-            'margin_percent' => 'nullable|numeric|min:0|max:1000',
             'line_ids' => 'required|array|min:1|max:5000',
             'line_ids.*' => 'integer',
         ]);
 
-        $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
         $allowed = $comparison->lines->pluck('id')->map(fn ($id) => (int) $id)->flip();
         $ids = [];
         foreach ($data['line_ids'] as $id) {
@@ -1845,7 +1842,7 @@ class OfferComparisonController extends Controller
             return back()->with('error', 'Nema vidljivih pozicija za preuzimanje.');
         }
 
-        $margin = $this->marginForSave($comparison, isset($data['margin_percent']) ? (float) $data['margin_percent'] : null);
+        $margin = $this->marginPercent($comparison);
         $factor = 1 + ($margin / 100);
         $byId = collect($composer->compose($comparison)['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
         $lines = [];
@@ -2765,29 +2762,15 @@ class OfferComparisonController extends Controller
         return $cellKey;
     }
 
-    private function canSetMargin(): bool
+    /**
+     * Marža za obradu / izlaznu: uvek iz TEP 0 na tenderu (ne sa forme obrade).
+     */
+    private function marginPercent(OfferComparison $comparison): float
     {
-        $user = Auth::user();
-        if (! $user || ! method_exists($user, 'hasAnyRole')) {
-            return false;
-        }
-
-        return $user->hasAnyRole(array_merge(
-            ['admin', 'superadmin'],
-            UserRoleAccess::DIRECTOR_ROLES,
-            [
-                'Rukovodilac službe tehnicke pripreme',
-                'Rukovodilac sluzbe tehnicke pripreme',
-                'Rukovodilac službe tehničke pripreme',
-                'Rukovodilac sluzbe tehničke pripreme',
-            ]
-        ));
-    }
-
-    private function marginForSave(OfferComparison $comparison, ?float $posted): float
-    {
-        if ($this->canSetMargin()) {
-            return round((float) ($posted ?? 0), 4);
+        $comparison->loadMissing('tender');
+        $tender = $comparison->tender;
+        if ($tender && $tender->tep0_marza_percent !== null && $tender->tep0_marza_percent !== '') {
+            return round((float) $tender->tep0_marza_percent, 4);
         }
 
         return round((float) ($comparison->meta['margin_percent'] ?? 0), 4);

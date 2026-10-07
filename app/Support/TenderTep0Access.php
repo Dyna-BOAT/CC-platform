@@ -36,6 +36,7 @@ class TenderTep0Access
         'tep0_ocekivani_trosak',
         'tep0_planirani_pokazatelji',
         'tep0_opsti_trosak_gradilista',
+        'tep0_marza_percent',
     ];
 
     public static function canEdit(?User $user): bool

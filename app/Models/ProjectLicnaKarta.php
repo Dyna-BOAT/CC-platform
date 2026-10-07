@@ -29,6 +29,7 @@ class ProjectLicnaKarta extends Model
         'tep0_ocekivani_trosak',
         'tep0_planirani_pokazatelji',
         'tep0_opsti_trosak_gradilista',
+        'tep0_marza_percent',
         'kor_dinamika_i_rokovi',
         'kor_rizici_i_korektivne',
         'kor_plan_realizacija_i_troskova',
@@ -45,6 +46,7 @@ class ProjectLicnaKarta extends Model
     protected $casts = [
         'ud_datum_potpisivanja' => 'date',
         'ud_garancije' => 'array',
+        'tep0_marza_percent' => 'float',
     ];
 
     public function project()

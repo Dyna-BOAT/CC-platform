@@ -46,6 +46,7 @@ class Tender extends Model
         'tep0_ocekivani_trosak',
         'tep0_planirani_pokazatelji',
         'tep0_opsti_trosak_gradilista',
+        'tep0_marza_percent',
         'tep0_updated_by',
         'tep0_updated_at',
     ];
@@ -69,6 +70,7 @@ class Tender extends Model
     protected $casts = [
         'sektori' => 'array',
         'rok_za_predaju' => 'datetime',
+        'tep0_marza_percent' => 'float',
         'tep0_updated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
