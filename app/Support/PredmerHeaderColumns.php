@@ -13,7 +13,7 @@ class PredmerHeaderColumns
     public static function opisIndex(array $headers): ?int
     {
         foreach ($headers as $index => $label) {
-            if (self::kind((string) $label) === 'opis') {
+            if (self::kind(self::scalarLabel($label)) === 'opis') {
                 return (int) $index;
             }
         }
@@ -42,15 +42,37 @@ class PredmerHeaderColumns
 
         $out = [];
         for ($i = $start; $i < count($headers); $i++) {
-            $label = trim((string) $headers[$i]);
+            $label = self::scalarLabel($headers[$i]);
             $out[] = [
                 'index' => $i,
                 'label' => $label !== '' ? $label : 'Kolona '.($i + 1),
-                'kind' => self::kind($label !== '' ? $label : ''),
+                'kind' => self::kind($label),
             ];
         }
 
         return $out !== [] ? $out : self::legacyBidColumns();
+    }
+
+    public static function scalarLabel(mixed $value): string
+    {
+        if (is_string($value) || is_numeric($value)) {
+            return trim(preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $value)) ?? '');
+        }
+        if (is_array($value)) {
+            $parts = [];
+            array_walk_recursive($value, function ($item) use (&$parts) {
+                if (is_string($item) || is_numeric($item)) {
+                    $text = trim((string) $item);
+                    if ($text !== '') {
+                        $parts[] = $text;
+                    }
+                }
+            });
+
+            return trim(implode(' ', $parts));
+        }
+
+        return '';
     }
 
     /**
