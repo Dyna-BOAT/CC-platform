@@ -44,8 +44,8 @@
     .js-cmp-table thead th.oc-sticky { z-index: 5; }
     .js-cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
-    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; height: 0; overflow: hidden; }
-    .oc-cell-tools .btn { line-height: 1; }
+    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; height: 0; overflow: hidden; pointer-events: none; }
+    .oc-cell-tools .btn { line-height: 1; pointer-events: auto; }
     td:hover .oc-cell-tools,
     td:focus-within .oc-cell-tools,
     td .oc-cell-tools:has(.js-oc-cell-eye:not(.d-none)) { height: auto; overflow: visible; }
@@ -61,10 +61,14 @@
         font-size: 0.75rem;
     }
     .js-oc-grid-image { cursor: zoom-in; display: block; }
+    .js-oc-pick { cursor: pointer; }
+    .js-oc-pick:hover { filter: brightness(0.98); }
     .js-oc-pick-value {
         cursor: pointer;
         display: inline-block;
         max-width: 100%;
+        user-select: none;
+        -webkit-user-select: none;
     }
     .js-oc-pick-value:hover {
         text-decoration: underline;
@@ -1064,6 +1068,23 @@
                                 $cenaIndexes[] = (int) $cenaIndex;
                             }
                             $cenaIndexes = array_values(array_unique($cenaIndexes));
+                            // Ako picker još nije sačuvan i meta nema cena_index — auto-detektuj
+                            // kolone cena/ukupno iz headera (isti kriterijum kao checkbox UI).
+                            if ($cenaIndexes === [] && ! is_array($savedCols)) {
+                                foreach ($flatHeaders as $hi => $hLabel) {
+                                    $hKind = \App\Support\PredmerHeaderColumns::kind((string) $hLabel);
+                                    if ($hKind === 'cena') {
+                                        $cenaIndexes[] = (int) $hi;
+                                    }
+                                    if ($hKind === 'ukupno' && ($ukupnoIndex === null || $ukupnoIndex === '')) {
+                                        $ukupnoIndex = (int) $hi;
+                                    }
+                                }
+                                $cenaIndexes = array_values(array_unique($cenaIndexes));
+                                if ($cenaIndexes !== [] && ($cenaIndex === null || $cenaIndex === '')) {
+                                    $cenaIndex = $cenaIndexes[0];
+                                }
+                            }
                             $sheetBlocks[$gridKey] = [
                                 'file' => (string) ($gridRow['source_file'] ?? ''),
                                 'sheet' => (string) ($gridRow['source_sheet'] ?? ''),
@@ -1684,13 +1705,14 @@ document.addEventListener('click', function (e) {
 (function () {
     const table = document.getElementById('cmp-table');
     const filters = document.getElementById('cmp-filters');
+    const gridRootBoot = document.getElementById('oc-cmp-scroll') || table;
     const bidTipMap = @json($bidTipMap);
     const viewPrefs = @json($viewPrefs ?? []);
     const viewPrefsUrl = @json(route('offer-comparison.view-prefs', $comparison));
     const openManualBidId = @json(session('open_manual_bid_id'));
     const manualLinesUrlTpl = @json(url('/poredjenje-ponuda/'.$comparison->id.'/bids/__BID__/manual-lines'));
 
-    if (table && filters) {
+    if (gridRootBoot && filters) {
         let activeKindFilter = 'all';
         let restoringView = false;
         let viewPrefTimer = null;
@@ -1963,7 +1985,9 @@ document.addEventListener('click', function (e) {
         }
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        const urlTpl = table.getAttribute('data-select-url') || '';
+        const urlTpl = gridRootBoot.getAttribute('data-select-url')
+            || (table ? table.getAttribute('data-select-url') : '')
+            || '';
         const totalEl = document.getElementById('oc-total');
         const selectedEl = document.getElementById('oc-selected-count');
         const faliSummary = document.getElementById('oc-fali-materijal-summary');
@@ -2071,7 +2095,7 @@ document.addEventListener('click', function (e) {
             });
         }
 
-        const gridRoot = document.getElementById('oc-cmp-scroll') || table;
+        const gridRoot = gridRootBoot;
         const cellNoteUrl = gridRoot.getAttribute('data-cell-note-url') || '';
         const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
         gridRoot.addEventListener('click', function (e) {
@@ -2190,12 +2214,16 @@ document.addEventListener('click', function (e) {
                 .finally(() => { saveBtn.disabled = false; });
         });
         gridRoot.addEventListener('dblclick', function (e) {
-            if (e.target.closest('.js-oc-cell-tools, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image')) return;
-            const valueEl = e.target.closest('.js-oc-pick-value');
-            if (!valueEl || !gridRoot.contains(valueEl)) return;
-            const cell = valueEl.closest('.js-oc-pick');
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-save, .js-oc-cell-cancel, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
+            // Cela pick ćelija (ne samo span vrednosti) — lakše pogoditi dupli klik.
+            const cell = e.target.closest('.js-oc-pick');
             if (!cell || !gridRoot.contains(cell)) return;
             e.preventDefault();
+            e.stopPropagation();
+            if (!urlTpl) {
+                alert('URL za izbor cene nije podešen. Osveži stranicu.');
+                return;
+            }
             const tr = cell.closest('.js-cmp-row');
             if (!tr) return;
             const lineId = tr.getAttribute('data-line-id');
