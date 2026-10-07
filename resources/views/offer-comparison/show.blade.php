@@ -1021,10 +1021,28 @@
                         if (! isset($sheetBlocks[$gridKey])) {
                             $gridMeta = $excelGrids[$gridKey] ?? null;
                             $savedCols = is_array($comparison->meta['value_columns'][$gridKey] ?? null) ? $comparison->meta['value_columns'][$gridKey] : null;
+                            $rawHeaders = is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [];
+                            $flatHeaders = [];
+                            foreach ($rawHeaders as $rawHeader) {
+                                if (is_array($rawHeader)) {
+                                    $parts = [];
+                                    array_walk_recursive($rawHeader, function ($item) use (&$parts) {
+                                        if (is_string($item) || is_numeric($item)) {
+                                            $text = trim((string) $item);
+                                            if ($text !== '') {
+                                                $parts[] = $text;
+                                            }
+                                        }
+                                    });
+                                    $flatHeaders[] = trim(implode(' ', $parts));
+                                } else {
+                                    $flatHeaders[] = is_string($rawHeader) || is_numeric($rawHeader) ? trim((string) $rawHeader) : '';
+                                }
+                            }
                             $sheetBlocks[$gridKey] = [
                                 'file' => (string) ($gridRow['source_file'] ?? ''),
                                 'sheet' => (string) ($gridRow['source_sheet'] ?? ''),
-                                'headers' => is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [],
+                                'headers' => $flatHeaders,
                                 'cena_index' => is_array($savedCols) && array_key_exists('cena', $savedCols) ? $savedCols['cena'] : ($gridMeta['cena_index'] ?? null),
                                 'ukupno_index' => is_array($savedCols) && array_key_exists('ukupno', $savedCols) ? $savedCols['ukupno'] : ($gridMeta['ukupno_index'] ?? null),
                                 'header_height_px' => $gridMeta['header_height_px'] ?? null,
@@ -1062,7 +1080,7 @@
                             @foreach($excelHeaders as $headerIndex => $headerLabel)
                                 <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
                                     <span class="d-inline-flex align-items-start gap-1">
-                                        <span>{{ $headerLabel }}</span>
+                                        <span>{{ is_scalar($headerLabel) ? $headerLabel : '' }}</span>
                                         <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
@@ -1151,7 +1169,23 @@
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
-                                        $gridCell = $row['grid_cells'][$cellIndex] ?? '';
+                                        $gridCellRaw = $row['grid_cells'][$cellIndex] ?? '';
+                                        if (is_array($gridCellRaw)) {
+                                            $parts = [];
+                                            array_walk_recursive($gridCellRaw, function ($item) use (&$parts) {
+                                                if (is_string($item) || is_numeric($item)) {
+                                                    $text = trim((string) $item);
+                                                    if ($text !== '') {
+                                                        $parts[] = $text;
+                                                    }
+                                                }
+                                            });
+                                            $gridCell = trim(implode(' ', $parts));
+                                        } elseif (is_string($gridCellRaw) || is_numeric($gridCellRaw)) {
+                                            $gridCell = trim((string) $gridCellRaw);
+                                        } else {
+                                            $gridCell = '';
+                                        }
                                         $isPriceCell = (int) ($block['cena_index'] ?? -1) === (int) $cellIndex
                                             || (int) ($block['ukupno_index'] ?? -1) === (int) $cellIndex;
                                     @endphp
@@ -1178,7 +1212,7 @@
                                                 <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
                                             @endif
                                         @endif
-                                        <span class="js-oc-cell-value">{{ $gridCell !== '' && $gridCell !== null ? $gridCell : '' }}</span>@if($gridCell === '' || $gridCell === null)<span class="text-muted">—</span>@endif
+                                        <span class="js-oc-cell-value">{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted">—</span>@endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,
                                             'cellKey' => 'g:'.$cellIndex,

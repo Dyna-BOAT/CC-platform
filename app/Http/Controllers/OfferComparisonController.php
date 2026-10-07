@@ -788,7 +788,7 @@ class OfferComparisonController extends Controller
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
         $selectedNorms = [];
         foreach ($data['price_headers'] ?? [] as $label) {
-            $norm = $this->normalizeHeaderLabel((string) $label);
+            $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
             if ($norm !== '') {
                 $selectedNorms[$norm] = true;
             }
@@ -827,8 +827,9 @@ class OfferComparisonController extends Controller
                 }
             } else {
                 foreach ($headers as $index => $headerLabel) {
-                    $norm = $this->normalizeHeaderLabel((string) $headerLabel);
-                    if ($norm !== '' && isset($selectedNorms[$norm]) && ! $this->headerLooksLikeQuantity((string) $headerLabel)) {
+                    $headerText = $this->scalarHeaderLabel($headerLabel);
+                    $norm = $this->normalizeHeaderLabel($headerText);
+                    if ($norm !== '' && isset($selectedNorms[$norm]) && ! $this->headerLooksLikeQuantity($headerText)) {
                         $cenaIndexes[] = (int) $index;
                     }
                 }
@@ -846,10 +847,10 @@ class OfferComparisonController extends Controller
 
         $meta = $comparison->meta ?? [];
         $meta['value_columns'] = $stored;
-        $meta['price_column_headers'] = array_values(array_unique(array_map(
-            static fn ($label) => trim((string) $label),
+        $meta['price_column_headers'] = array_values(array_unique(array_filter(array_map(
+            fn ($label) => $this->scalarHeaderLabel($label),
             $data['price_headers'] ?? []
-        )));
+        ), static fn ($label) => $label !== '')));
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
 
@@ -3017,7 +3018,7 @@ class OfferComparisonController extends Controller
         $checkedNorms = [];
         if (is_array($savedHeaders)) {
             foreach ($savedHeaders as $label) {
-                $norm = $this->normalizeHeaderLabel((string) $label);
+                $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
                 if ($norm !== '') {
                     $checkedNorms[$norm] = true;
                 }
@@ -3043,7 +3044,7 @@ class OfferComparisonController extends Controller
                     if (! isset($headers[$index])) {
                         continue;
                     }
-                    $norm = $this->normalizeHeaderLabel((string) $headers[$index]);
+                    $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($headers[$index]));
                     if ($norm !== '') {
                         $checkedNorms[$norm] = true;
                     }
@@ -3075,7 +3076,7 @@ class OfferComparisonController extends Controller
             if ($isRecap) {
                 $recapHeaders = [];
                 foreach ($headers as $index => $headerLabel) {
-                    $label = trim((string) $headerLabel);
+                    $label = $this->scalarHeaderLabel($headerLabel);
                     $display = $label !== '' ? $label : 'Kolona '.((int) $index + 1);
                     $checked = $selectedIndexes !== []
                         ? in_array((int) $index, $selectedIndexes, true)
@@ -3096,7 +3097,7 @@ class OfferComparisonController extends Controller
             }
 
             foreach ($headers as $headerLabel) {
-                $label = trim((string) $headerLabel);
+                $label = $this->scalarHeaderLabel($headerLabel);
                 if ($label === '') {
                     continue;
                 }
@@ -3126,6 +3127,31 @@ class OfferComparisonController extends Controller
             'unique_headers' => $uniqueHeaders,
             'recap_sheets' => $recapSheets,
         ];
+    }
+
+    private function scalarHeaderLabel(mixed $value): string
+    {
+        if (is_string($value) || is_numeric($value)) {
+            return trim(preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $value)) ?? '');
+        }
+        if (is_array($value)) {
+            $parts = [];
+            array_walk_recursive($value, function ($item) use (&$parts) {
+                if (is_string($item) || is_numeric($item)) {
+                    $text = trim(preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $item)) ?? '');
+                    if ($text !== '') {
+                        $parts[] = $text;
+                    }
+                }
+            });
+
+            return trim(implode(' ', $parts));
+        }
+        if (is_object($value) && method_exists($value, '__toString')) {
+            return trim(preg_replace('/\s+/u', ' ', str_replace(["\r", "\n"], ' ', (string) $value)) ?? '');
+        }
+
+        return '';
     }
 
     private function normalizeHeaderLabel(string $label): string
