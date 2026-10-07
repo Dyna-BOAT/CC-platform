@@ -40,12 +40,13 @@ class ReportPhotoController extends Controller
             'pickerPending' => (int) session('google_photos_picker.project_id') === (int) $project->id
                 && filled(session('google_photos_picker.id')),
             'visionEnabled' => app(SitePhotoVisionClient::class)->enabled(),
+            'canManageSiteVision' => $this->canManageSiteVision($request->user()),
         ]);
     }
 
     public function diary(Request $request, Project $project)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizeSiteVisionAdmin($request->user());
         abort_unless(Schema::hasTable('report_photo_attachments'), 503);
 
         $entries = ReportPhotoAttachment::query()
@@ -61,15 +62,14 @@ class ReportPhotoController extends Controller
             'project' => $project,
             'entries' => $entries,
             'visionEnabled' => app(SitePhotoVisionClient::class)->enabled(),
+            'canManageSiteVision' => true,
         ]);
     }
 
     public function processAi(Request $request, Project $project, ReportPhotoAttachment $photo, SitePhotoDiaryService $diary)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizeSiteVisionAdmin($request->user());
         abort_unless((int) $photo->project_id === (int) $project->id, 404);
-        abort_unless((int) $photo->user_id === (int) $request->user()->id
-            || $request->user()->hasAnyRole(['admin', 'superadmin']), 403);
         abort_unless(app(SitePhotoVisionClient::class)->enabled(), 503, 'SITE_VISION nije uključen.');
 
         try {
@@ -83,7 +83,7 @@ class ReportPhotoController extends Controller
 
     public function processAiBatch(Request $request, Project $project, SitePhotoDiaryService $diary)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizeSiteVisionAdmin($request->user());
         abort_unless(app(SitePhotoVisionClient::class)->enabled(), 503, 'SITE_VISION nije uključen.');
 
         $weekStart = $this->weekStart($request);
@@ -214,6 +214,17 @@ class ReportPhotoController extends Controller
             PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES
         );
         abort_unless($user->hasAnyRole($roles), 403, 'Pregled albuma je za rukovodioca radova na gradilištu.');
+    }
+
+    /** AI obrada i građevinska knjiga — za sada samo admin. */
+    private function canManageSiteVision(?User $user): bool
+    {
+        return (bool) ($user && $user->hasAnyRole(['admin', 'superadmin']));
+    }
+
+    private function authorizeSiteVisionAdmin(?User $user): void
+    {
+        abort_unless($this->canManageSiteVision($user), 403, 'AI / građevinska knjiga je za sada samo za admin.');
     }
 
     private function weekStart(Request $request): string

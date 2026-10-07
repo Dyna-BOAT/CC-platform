@@ -223,6 +223,8 @@ class RoleAwareMenuService
                 'projects.foto-izvestaj',
                 true
             );
+        }
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
             $items[] = $this->link(
                 'construction_diary',
                 'Građevinska knjiga',

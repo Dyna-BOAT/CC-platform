@@ -12,7 +12,9 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('projects.gradevinska-knjiga', $project) }}" class="btn btn-outline-dark btn-sm">Građevinska knjiga</a>
+            @if($canManageSiteVision ?? false)
+                <a href="{{ route('projects.gradevinska-knjiga', $project) }}" class="btn btn-outline-dark btn-sm">Građevinska knjiga</a>
+            @endif
             <a href="{{ route('projects.nedeljni-izvestaj', ['project' => $project, 'week' => $weekStart]) }}" class="btn btn-outline-secondary btn-sm">Nedeljni izveštaj</a>
         </div>
     </div>
@@ -52,20 +54,22 @@
     @if($photos->isEmpty())
         <div class="alert alert-light border">Još nema uvezenih slika za ovaj projekat.</div>
     @else
-        @if($visionEnabled ?? false)
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <form method="POST" action="{{ route('projects.foto-izvestaj.ai-batch', ['project' => $project, 'week' => $weekStart]) }}">
-                    @csrf
-                    <input type="hidden" name="only_attachments" value="1">
-                    <button type="submit" class="btn btn-sm btn-primary"
-                            onclick="return confirm('AI obrađuje priloge ove nedelje sliku po sliku (lokalni vision model). Nastavi?')">
-                        AI: obradi priloge nedelje
-                    </button>
-                </form>
-                <span class="small text-muted">Opisi idu redom u Qdrant (<code>site_reports</code>) i u građevinsku knjigu.</span>
-            </div>
-        @else
-            <div class="alert alert-warning py-2 small">AI vision nije uključen. Pokreni lokalni <code>~/site-vision-api</code> (Moondream, bez clouda) i <code>SITE_VISION_ENABLED=true</code>.</div>
+        @if($canManageSiteVision ?? false)
+            @if($visionEnabled ?? false)
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <form method="POST" action="{{ route('projects.foto-izvestaj.ai-batch', ['project' => $project, 'week' => $weekStart]) }}">
+                        @csrf
+                        <input type="hidden" name="only_attachments" value="1">
+                        <button type="submit" class="btn btn-sm btn-primary"
+                                onclick="return confirm('AI obrađuje priloge ove nedelje sliku po sliku (lokalni vision model). Nastavi?')">
+                            AI: obradi priloge nedelje
+                        </button>
+                    </form>
+                    <span class="small text-muted">Opisi idu redom u Qdrant (<code>site_reports</code>) i u građevinsku knjigu. (samo admin)</span>
+                </div>
+            @else
+                <div class="alert alert-warning py-2 small">AI vision nije uključen. Pokreni lokalni <code>~/site-vision-api</code> (Moondream, bez clouda) i <code>SITE_VISION_ENABLED=true</code>.</div>
+            @endif
         @endif
         <div class="row g-3">
             @foreach($photos as $photo)
@@ -104,7 +108,7 @@
                                     {{ $onThisWeek ? 'Skini sa izveštaja' : 'Prilog izveštaja' }}
                                 </button>
                             </form>
-                            @if($visionEnabled ?? false)
+                            @if(($canManageSiteVision ?? false) && ($visionEnabled ?? false))
                                 <form method="POST" action="{{ route('projects.foto-izvestaj.ai', ['project' => $project, 'photo' => $photo]) }}">
                                     @csrf
                                     <button class="btn btn-sm btn-outline-primary w-100" type="submit">
