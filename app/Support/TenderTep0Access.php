@@ -6,8 +6,10 @@ use App\Models\User;
 
 class TenderTep0Access
 {
-    /** @var list<string> Unos i izmena TEP 0 na tenderu */
+    /** @var list<string> Unos i izmena TEP 0 na tenderu (uklj. marža %) */
     public const EDIT_ROLES = [
+        'admin',
+        'superadmin',
         'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac sluzbe tehnicke pripreme',
         'Rukovodilac službe tehničke pripreme',
@@ -19,8 +21,6 @@ class TenderTep0Access
      * Tehnički direktor namerno nije u listi — ne vidi TEP 0 na tenderu ni u ličnoj karti.
      */
     public const VIEW_ROLES = [
-        'admin',
-        'superadmin',
         'Direktor',
         'direktor',
         'Izvršni direktor',

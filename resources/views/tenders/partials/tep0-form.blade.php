@@ -11,7 +11,7 @@
                 <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
             </div>
             @if($canEditTep0)
-                <span class="badge bg-warning text-dark ms-auto">Unos: Rukovodilac službe tehničke pripreme</span>
+                <span class="badge bg-warning text-dark ms-auto">Unos: admin / Rukovodilac službe tehničke pripreme</span>
             @else
                 <span class="badge bg-secondary ms-auto">Samo pregled</span>
             @endif
