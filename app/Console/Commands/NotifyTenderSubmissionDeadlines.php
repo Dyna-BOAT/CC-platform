@@ -9,13 +9,14 @@ use App\Support\NotificationSubscriptions;
 use App\Support\TenderSektori;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class NotifyTenderSubmissionDeadlines extends Command
 {
     protected $signature = 'notify:tender-submission-deadlines';
 
-    protected $description = 'Obaveštenje RSP TP o roku za predaju tendera (rok_za_predaju) u narednih 7 dana';
+    protected $description = 'Svaki dan u narednih 7 dana do roka predaje: obaveštenje RSP TP i članovima tenderskog tima';
 
     public function handle(): int
     {
@@ -25,6 +26,9 @@ class NotifyTenderSubmissionDeadlines extends Command
         $tenders = Tender::query()
             ->whereNotNull('rok_za_predaju')
             ->whereIn('status', ['Aktivan', 'Zamrznut'])
+            ->with(['teamMembers' => function ($q) {
+                $q->where('inactive', false);
+            }])
             ->get();
 
         if ($tenders->isEmpty()) {
@@ -37,9 +41,6 @@ class NotifyTenderSubmissionDeadlines extends Command
         $rspUsers = User::role(TenderSektori::RSP_TP_ROLE_NAMES)->get();
         if ($rspUsers->isEmpty()) {
             Log::warning('⚠️ Nema korisnika sa ulogom Rukovodilac službe tehnicke pripreme.');
-            $this->warn('Nema RSP TP korisnika.');
-
-            return self::SUCCESS;
         }
 
         $sent = 0;
@@ -50,19 +51,14 @@ class NotifyTenderSubmissionDeadlines extends Command
 
             Log::info("📅 Tender #{$tender->id} „{$tender->name}“ — preostalo dana: {$daysLeft}");
 
+            // Od 7 dana pre (uključujući danas): daysLeft = 0..6
             if ($daysLeft < 0 || $daysLeft >= 7) {
                 continue;
             }
 
-            $tenderSektori = TenderSektori::listForTender($tender);
-            $recipients = $tenderSektori === []
-                ? $rspUsers
-                : $rspUsers->filter(
-                    fn (User $user) => TenderSektori::tenderMatchesUserSektor($tender, $user->sektor)
-                );
-
+            $recipients = $this->recipientsForTender($tender, $rspUsers);
             if ($recipients->isEmpty()) {
-                Log::warning("⚠️ Nema RSP TP za sektor tendera #{$tender->id} (sektori: ".implode(', ', $tenderSektori).').');
+                Log::warning("⚠️ Nema primalaca (RSP TP / tenderski tim) za tender #{$tender->id}.");
                 continue;
             }
 
@@ -73,7 +69,7 @@ class NotifyTenderSubmissionDeadlines extends Command
 
                 $user->notify(new TenderSubmissionDeadlineNotification($tender));
                 $sent++;
-                Log::info("✅ Poslata notifikacija RSP TP: {$user->email} (tender #{$tender->id})");
+                Log::info("✅ Poslata notifikacija: {$user->email} (tender #{$tender->id}, preostalo {$daysLeft} dana)");
             }
         }
 
@@ -81,5 +77,62 @@ class NotifyTenderSubmissionDeadlines extends Command
         $this->info("Provera završena. Poslato: {$sent}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * RSP TP (po sektoru) + aktivni članovi tenderskog tima, bez duplikata.
+     *
+     * @param  Collection<int, User>  $rspUsers
+     * @return Collection<int, User>
+     */
+    private function recipientsForTender(Tender $tender, Collection $rspUsers): Collection
+    {
+        $tenderSektori = TenderSektori::listForTender($tender);
+        $rsp = $tenderSektori === []
+            ? $rspUsers
+            : $rspUsers->filter(
+                fn (User $user) => TenderSektori::tenderMatchesUserSektor($tender, $user->sektor)
+            );
+
+        $byId = $rsp->keyBy(fn (User $user) => (int) $user->id);
+
+        $userIds = [];
+        $emails = [];
+        foreach ($tender->teamMembers as $member) {
+            if ((int) ($member->user_id ?? 0) > 0) {
+                $userIds[] = (int) $member->user_id;
+            }
+            $email = mb_strtolower(trim((string) ($member->email ?? '')));
+            if ($email !== '') {
+                $emails[] = $email;
+            }
+        }
+        $userIds = array_values(array_unique($userIds));
+        $emails = array_values(array_unique($emails));
+
+        if ($userIds === [] && $emails === []) {
+            return $byId->values();
+        }
+
+        $teamUsers = User::query()
+            ->where(function ($q) use ($userIds, $emails) {
+                if ($userIds !== []) {
+                    $q->whereIn('id', $userIds);
+                }
+                foreach ($emails as $i => $email) {
+                    if ($userIds === [] && $i === 0) {
+                        $q->whereRaw('LOWER(email) = ?', [$email]);
+                    } else {
+                        $q->orWhereRaw('LOWER(email) = ?', [$email]);
+                    }
+                }
+            })
+            ->get();
+
+        foreach ($teamUsers as $user) {
+            $byId[(int) $user->id] = $user;
+        }
+
+        return $byId->values();
     }
 }
