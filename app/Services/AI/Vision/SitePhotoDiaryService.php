@@ -29,10 +29,12 @@ class SitePhotoDiaryService
 
         try {
             $absolute = Storage::disk('local')->path($photo->disk_path);
+            $previous = $this->resolvePreviousContext($photo);
             $result = $this->vision->describe(
                 $absolute,
                 (string) $project->name,
-                $photo->taken_at?->format('d.m.Y H:i')
+                $photo->taken_at?->format('d.m.Y H:i'),
+                $previous
             );
 
             $sequence = $photo->ai_sequence;
@@ -51,6 +53,8 @@ class SitePhotoDiaryService
                 $sequence,
                 $result['description'],
                 $result['diary_entry'],
+                $result['progress_delta'] ?? '',
+                $result['elements'] ?? [],
                 $pointId
             );
 
@@ -79,6 +83,56 @@ class SitePhotoDiaryService
     }
 
     /**
+     * Prethodna slika hronološki (taken_at, pa id) — za vizuelno poređenje + tekst prethodnog izveštaja.
+     *
+     * @return array{previous_path?: string, previous_description?: string, previous_taken_at?: string}
+     */
+    private function resolvePreviousContext(ReportPhotoAttachment $photo): array
+    {
+        $query = ReportPhotoAttachment::query()
+            ->where('project_id', $photo->project_id)
+            ->where('id', '!=', $photo->id);
+
+        if ($photo->taken_at) {
+            $query->where(function ($q) use ($photo) {
+                $q->where('taken_at', '<', $photo->taken_at)
+                    ->orWhere(function ($q2) use ($photo) {
+                        $q2->where('taken_at', $photo->taken_at)
+                            ->where('id', '<', $photo->id);
+                    });
+            });
+        } else {
+            $query->where('id', '<', $photo->id);
+        }
+
+        $prev = $query
+            ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
+            ->orderByDesc('taken_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $prev) {
+            return [];
+        }
+
+        $out = [
+            'previous_description' => (string) ($prev->ai_description ?: $prev->ai_diary_entry ?: ''),
+            'previous_taken_at' => $prev->taken_at?->format('d.m.Y H:i') ?? '',
+        ];
+
+        try {
+            $path = Storage::disk('local')->path($prev->disk_path);
+            if (is_file($path) && is_readable($path)) {
+                $out['previous_path'] = $path;
+            }
+        } catch (Throwable) {
+            // samo tekstualni kontekst ako fajl nije dostupan
+        }
+
+        return $out;
+    }
+
+    /**
      * @return list<ReportPhotoAttachment>
      */
     public function processAttachmentsInOrder(Project $project, iterable $photos): array
@@ -94,12 +148,17 @@ class SitePhotoDiaryService
         return $out;
     }
 
+    /**
+     * @param  list<string>  $elements
+     */
     private function indexInQdrant(
         Project $project,
         ReportPhotoAttachment $photo,
         int $sequence,
         string $description,
         string $diaryEntry,
+        string $progressDelta,
+        array $elements,
         string $pointId
     ): bool {
         try {
@@ -113,7 +172,9 @@ class SitePhotoDiaryService
                 .'Projekat: '.$project->name."\n"
                 .($photo->taken_at ? 'Datum: '.$photo->taken_at->format('d.m.Y')."\n" : '')
                 .'Opis: '.$description."\n"
-                .'Dnevnik: '.$diaryEntry
+                .'Dnevnik: '.$diaryEntry."\n"
+                .($progressDelta !== '' ? 'Napredak: '.$progressDelta."\n" : '')
+                .($elements !== [] ? 'Elementi: '.implode('; ', $elements) : '')
             );
 
             $vector = $this->embeddings->embed($text);
@@ -136,6 +197,8 @@ class SitePhotoDiaryService
                     'text' => $text,
                     'description' => $description,
                     'diary_entry' => $diaryEntry,
+                    'progress_delta' => $progressDelta,
+                    'elements' => $elements,
                     'created_at' => now()->toIso8601String(),
                 ],
             ]]);

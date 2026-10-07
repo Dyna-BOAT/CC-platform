@@ -100,7 +100,7 @@
                                 <div class="badge bg-warning text-dark mb-1">AI radi…</div>
                             @endif
                             @if($photo->ai_description)
-                                <p class="small text-muted mb-2" style="max-height:4.5em;overflow:hidden;">{{ $photo->ai_description }}</p>
+                                <p class="small text-muted mb-2" style="max-height:6em;overflow:hidden;white-space:pre-line;">{{ $photo->ai_description }}</p>
                             @endif
                             <form method="POST" action="{{ route('projects.foto-izvestaj.prilog', ['project' => $project, 'photo' => $photo, 'week' => $weekStart]) }}" class="mb-1">
                                 @csrf

@@ -65,8 +65,8 @@
                             <div class="col-md-9">
                                 <h2 class="h6 mb-1">Unos za dnevnik</h2>
                                 <p class="mb-2">{{ $entry->ai_diary_entry }}</p>
-                                <h3 class="h6 text-muted mb-1">Detaljniji opis</h3>
-                                <p class="small text-muted mb-0">{{ $entry->ai_description }}</p>
+                                <h3 class="h6 text-muted mb-1">Elementi i napredak (vs prethodni snimak)</h3>
+                                <p class="small text-muted mb-0" style="white-space:pre-line;">{{ $entry->ai_description }}</p>
                                 @if($entry->qdrant_point_id)
                                     <div class="small text-success mt-2">Qdrant: indeksirano</div>
                                 @elseif($entry->ai_error)
