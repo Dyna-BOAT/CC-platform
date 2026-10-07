@@ -704,6 +704,7 @@ class OfferComparisonController extends Controller
         $canEditObrada = $this->canEditObrada($comparison);
         $canViewLog = $this->canViewPreparationLog($comparison);
         $comparison->loadMissing('tender');
+        $marginDefined = $this->marginIsDefined($comparison);
         $marginPercent = $this->marginPercent($comparison);
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
@@ -748,6 +749,7 @@ class OfferComparisonController extends Controller
             'tipOptions',
             'canEditObrada',
             'canViewLog',
+            'marginDefined',
             'marginPercent',
             'izlaznaLocked',
             'fillStats',
@@ -1741,6 +1743,9 @@ class OfferComparisonController extends Controller
         $bid = null;
 
         if ($bidId !== null) {
+            if (! $this->marginIsDefined($comparison)) {
+                return response()->json(['message' => 'Marža nije uneta. Unesi Marža % u TEP 0 na tenderu, pa ponovo izaberi cenu.'], 422);
+            }
             $bid = $comparison->bids()->whereKey($bidId)->first();
             if (! $bid) {
                 return response()->json(['message' => 'Ponuda nije deo ovog poređenja.'], 422);
@@ -1772,9 +1777,20 @@ class OfferComparisonController extends Controller
         $line->refresh();
         $workedNames = $this->markWorked($comparison, $line, $bidId);
 
-        $comparison->load(['bids.partner:id,naziv', 'lines.values']);
+        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+        $margin = $this->marginPercent($comparison);
+        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $this->marginIsDefined($comparison)) {
+            $factor = 1 + ($margin / 100);
+            if (($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '') {
+                $composedLine['cena'] = round((float) $composedLine['cena'] * $factor, 4);
+            }
+            if (($composedLine['ukupno'] ?? null) !== null && $composedLine['ukupno'] !== '') {
+                $composedLine['ukupno'] = round((float) $composedLine['ukupno'] * $factor, 4);
+            }
+            $composedLine['margin_percent'] = $margin;
+        }
         $coverage = $line->priceCoverage($comparison->bids);
         $gaps = $this->priceGapRows($comparison);
         $missingMaterijalCount = count($gaps);
@@ -2763,17 +2779,29 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Marža je uneta na TEP 0 (null/prazno = nije uneta; 0 je validan unos).
+     */
+    private function marginIsDefined(OfferComparison $comparison): bool
+    {
+        $comparison->loadMissing('tender');
+        $tender = $comparison->tender;
+        if (! $tender) {
+            return false;
+        }
+
+        return $tender->tep0_marza_percent !== null && $tender->tep0_marza_percent !== '';
+    }
+
+    /**
      * Marža za obradu / izlaznu: uvek iz TEP 0 na tenderu (ne sa forme obrade).
      */
     private function marginPercent(OfferComparison $comparison): float
     {
-        $comparison->loadMissing('tender');
-        $tender = $comparison->tender;
-        if ($tender && $tender->tep0_marza_percent !== null && $tender->tep0_marza_percent !== '') {
-            return round((float) $tender->tep0_marza_percent, 4);
+        if (! $this->marginIsDefined($comparison)) {
+            return round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
         }
 
-        return round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
+        return round((float) $comparison->tender->tep0_marza_percent, 4);
     }
 
     private function canViewPreparationLog(OfferComparison $comparison): bool

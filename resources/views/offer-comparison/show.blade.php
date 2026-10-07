@@ -309,7 +309,11 @@
                     </form>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="small text-muted mb-0">Marža % (TEP 0)</span>
-                        <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Marža se unosi na TEP 0 formi tendera">{{ number_format((float) ($marginPercent ?? 0), 2, ',', '.') }}</span>
+                        @if($marginDefined ?? false)
+                            <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Dodaje se na izabranu cenu pri upisu u predmer">{{ number_format((float) ($marginPercent ?? 0), 2, ',', '.') }}</span>
+                        @else
+                            <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="Bez marže nije moguć izbor cene u predmer">Nije uneta</span>
+                        @endif
                         @if($comparison->tender_id)
                             <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi Marža % u TEP 0">Izmena na TEP 0</a>
                         @endif
@@ -1018,7 +1022,11 @@
             <button type="button" class="oc-scroll-btn oc-scroll-right" id="oc-scroll-right" aria-label="Skrol predmera desno" title="Desno">
                 <i class="bi bi-chevron-right"></i>
             </button>
-            <div class="table-responsive border rounded" id="oc-cmp-scroll" data-select-url="{{ $selectUrlTpl }}" data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}">
+            <div class="table-responsive border rounded" id="oc-cmp-scroll"
+                 data-select-url="{{ $selectUrlTpl }}"
+                 data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
+                 data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
+                 data-margin-percent="{{ (float) ($marginPercent ?? 0) }}">
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $sheetBlocks = [];
@@ -1182,13 +1190,20 @@
                             $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
                             $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                             $composedRow = $composedByLine->get($lineId);
-                            $composedCena = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
-                                ? $fmt($composedRow['cena'])
+                            $marginFactor = ($marginDefined ?? false) ? (1 + ((float) ($marginPercent ?? 0) / 100)) : 1.0;
+                            $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
+                                ? (float) $composedRow['cena']
                                 : null;
-                            $composedUkupno = is_array($composedRow) && ($composedRow['ukupno'] ?? null) !== null && ($composedRow['ukupno'] ?? '') !== ''
-                                ? $fmt($composedRow['ukupno'])
+                            $composedUkupnoRaw = is_array($composedRow) && ($composedRow['ukupno'] ?? null) !== null && ($composedRow['ukupno'] ?? '') !== ''
+                                ? (float) $composedRow['ukupno']
                                 : null;
-                            $writeSelectedToPredmer = ! $predmerPicked;
+                            $writeSelectedToPredmer = ! $predmerPicked && ($marginDefined ?? false);
+                            $composedCena = ($writeSelectedToPredmer && $composedCenaRaw !== null)
+                                ? $fmt(round($composedCenaRaw * $marginFactor, 4))
+                                : null;
+                            $composedUkupno = ($writeSelectedToPredmer && $composedUkupnoRaw !== null)
+                                ? $fmt(round($composedUkupnoRaw * $marginFactor, 4))
+                                : null;
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
                             @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
@@ -1446,7 +1461,8 @@
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
-            Dupli klik na vrednost ponude bira tu cenu i odmah je upisuje u istu kolonu predmera; ponovni dupli klik deselektuje (vraća predmer).
+            Dupli klik na vrednost ponude bira tu cenu, dodaje maržu iz TEP 0 i upisuje je u istu kolonu predmera; bez unete marže izbor nije moguć.
+            Ponovni dupli klik deselektuje (vraća predmer).
             Dupli klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
             Jedan klik na olovku upisuje izmenu ćelije.
@@ -2044,6 +2060,7 @@ document.addEventListener('click', function (e) {
                 const original = el.getAttribute('data-oc-original');
                 let text = original !== null ? original : '—';
                 if (pickedOffer) {
+                    // Server već šalje cenu/ukupno sa uračunatom maržom u composed posle izbora.
                     if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                         text = fmt(composed.cena);
                     } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
@@ -2056,6 +2073,7 @@ document.addEventListener('click', function (e) {
 
         const gridRoot = document.getElementById('oc-cmp-scroll') || table;
         const cellNoteUrl = gridRoot.getAttribute('data-cell-note-url') || '';
+        const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
         gridRoot.addEventListener('click', function (e) {
             const btn = e.target.closest('.js-oc-copy-col');
             if (!btn || !gridRoot.contains(btn)) return;
@@ -2203,6 +2221,12 @@ document.addEventListener('click', function (e) {
             } else {
                 slot = 'puna';
                 bidId = currentCombined === clickedBid ? null : parseInt(clickedBid, 10);
+            }
+
+            // Izbor ponude zahteva unetu maržu (TEP 0); deselekcija / predmer prolazi uvek.
+            if (bidId !== null && !marginDefined) {
+                alert('Marža nije uneta. Unesi Marža % u TEP 0 na tenderu, pa ponovo izaberi cenu.');
+                return;
             }
 
             const url = urlTpl.replace('__LINE__', lineId);
