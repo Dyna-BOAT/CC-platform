@@ -332,12 +332,12 @@
                     @if($priceLikeHeaders->isNotEmpty())
                         <div class="small fw-semibold mb-1">Cena / price</div>
                         <div class="d-flex flex-wrap gap-2 mb-3">
-                            @foreach($priceLikeHeaders as $header)
+                            @foreach($priceLikeHeaders as $colHeader)
                                 <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1 bg-light">
-                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $header['label'] }}"
-                                           @checked(!empty($header['checked']))
+                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $colHeader['label'] }}"
+                                           @checked(!empty($colHeader['checked']))
                                            @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                    <span class="form-check-label">{{ $header['label'] }}</span>
+                                    <span class="form-check-label">{{ $colHeader['label'] }}</span>
                                 </label>
                             @endforeach
                         </div>
@@ -346,12 +346,12 @@
                     @if($otherHeaders->isNotEmpty())
                         <div class="small fw-semibold mb-1">Ostale kolone</div>
                         <div class="d-flex flex-wrap gap-2 mb-3">
-                            @foreach($otherHeaders as $header)
+                            @foreach($otherHeaders as $colHeader)
                                 <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1">
-                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $header['label'] }}"
-                                           @checked(!empty($header['checked']))
+                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $colHeader['label'] }}"
+                                           @checked(!empty($colHeader['checked']))
                                            @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                    <span class="form-check-label">{{ $header['label'] }}</span>
+                                    <span class="form-check-label">{{ $colHeader['label'] }}</span>
                                 </label>
                             @endforeach
                         </div>
@@ -367,13 +367,13 @@
                                     </div>
                                     <input type="hidden" name="recap[{{ $recapIndex }}][key]" value="{{ $recapSheet['key'] }}">
                                     <div class="d-flex flex-wrap gap-2">
-                                        @foreach($recapSheet['headers'] as $header)
+                                        @foreach($recapSheet['headers'] as $colHeader)
                                             <label class="form-check form-check-inline small mb-0">
                                                 <input type="checkbox" class="form-check-input"
-                                                       name="recap[{{ $recapIndex }}][indexes][]" value="{{ $header['index'] }}"
-                                                       @checked(!empty($header['checked']))
+                                                       name="recap[{{ $recapIndex }}][indexes][]" value="{{ $colHeader['index'] }}"
+                                                       @checked(!empty($colHeader['checked']))
                                                        @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                                <span class="form-check-label">{{ $header['label'] }}</span>
+                                                <span class="form-check-label">{{ $colHeader['label'] }}</span>
                                             </label>
                                         @endforeach
                                     </div>
