@@ -166,14 +166,14 @@ class SitePhotoVisionClient
 Ti si građevinski nadzornik. Analiziraj fotografiju sa gradilišta.
 {$meta}
 {$prevBlock}
-Odgovori ISKLJUČIVO na srpskom, u JSON formatu bez markdown ograde:
+Odgovori ISKLJUČIVO na srpskom (latinica), u JSON formatu bez markdown ograde:
 {
-  "description": "Detaljan opis: građevinski elementi (zidovi, stubovi, ploče, armatura, oplata, instalacije…), materijal, oprema, zona",
-  "diary_entry": "1 kratak pasus za građevinski dnevnik (formalni ton)",
-  "elements": ["lista prepoznatih elemenata"],
-  "progress_delta": "Šta je NOVO / ODRADJENO u odnosu na prethodni snimak/izveštaj (ako nema prethodnog, reci da je referentni unos)"
+  "description": "Detaljan opis na srpskom: pozicija (sprat/fasada/temelj…), elementi sa BROJEM gde je vidljivo (npr. 4× stub, 2× zid), materijal, oprema",
+  "diary_entry": "1 kratak pasus za građevinski dnevnik (formalni ton, srpski)",
+  "elements": ["npr. 4× stubovi", "armatura", "oplata"],
+  "progress_delta": "Iste pozicije u odnosu na prethodni snimak + šta je novo/odrađeno + promena broja elemenata. Ako nema prethodnog: referentni unos."
 }
-Ne izmišljaj brojke koje nisu vidljive. Fokus: elementi + delta napretka.
+Obavezno: jezik srpski; broji elemente kad je moguće; upari iste pozicije sa prethodnim snimkom. Ne izmišljaj brojke koje nisu vidljive.
 TXT;
     }
 
