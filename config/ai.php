@@ -104,6 +104,21 @@ return [
         'timeout' => (int) env('MISTRAL_OCR_TIMEOUT', 300),
     ],
 
+    /*
+    | Vision za fotodokumentaciju / građevinsku knjigu (lokalno, NIJE Ollama, NIJE cloud).
+    | Servis: ~/site-vision-api (port 8094) — Moondream / Florence / Qwen2-VL, kasnije Docker.
+    | provider=http → SITE_VISION_BASE_URL/v1/describe
+    */
+    'site_vision' => [
+        'enabled' => filter_var(env('SITE_VISION_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'provider' => env('SITE_VISION_PROVIDER', 'http'),
+        'base_url' => rtrim((string) env('SITE_VISION_BASE_URL', 'http://host.docker.internal:8094'), '/'),
+        'api_key' => env('SITE_VISION_API_KEY'),
+        'model' => env('SITE_VISION_MODEL', 'vikhyatk/moondream2'),
+        'timeout' => (int) env('SITE_VISION_TIMEOUT', 300),
+        'connect_timeout' => (int) env('SITE_VISION_CONNECT_TIMEOUT', 15),
+    ],
+
     'embedding' => [
         'dimensions' => (int) env('AI_EMBEDDING_DIMENSIONS', 768),
         'distance' => env('AI_EMBEDDING_DISTANCE', 'Cosine'),

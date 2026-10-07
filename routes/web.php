@@ -794,6 +794,12 @@ Route::middleware('auth')->group(function () {
         ->name('projects.foto-izvestaj.poll');
     Route::post('/projects/{project}/foto-izvestaj/{photo}/prilog', [\App\Http\Controllers\ReportPhotoController::class, 'toggle'])
         ->name('projects.foto-izvestaj.prilog');
+    Route::post('/projects/{project}/foto-izvestaj/{photo}/ai', [\App\Http\Controllers\ReportPhotoController::class, 'processAi'])
+        ->name('projects.foto-izvestaj.ai');
+    Route::post('/projects/{project}/foto-izvestaj/ai-batch', [\App\Http\Controllers\ReportPhotoController::class, 'processAiBatch'])
+        ->name('projects.foto-izvestaj.ai-batch');
+    Route::get('/projects/{project}/gradevinska-knjiga', [\App\Http\Controllers\ReportPhotoController::class, 'diary'])
+        ->name('projects.gradevinska-knjiga');
     Route::get('/projects/{project}/foto-izvestaj/{photo}/slika', [\App\Http\Controllers\ReportPhotoController::class, 'image'])
         ->name('projects.foto-izvestaj.image');
 

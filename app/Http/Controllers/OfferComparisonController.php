@@ -857,7 +857,17 @@ class OfferComparisonController extends Controller
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
 
-        return back()->with('success', 'Sačuvane kolone predmera za cenu. Na njih ide procenat iz polja marža.');
+        $message = 'Sačuvane kolone predmera za cenu. Na njih ide procenat iz polja marža.';
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'value_columns' => $stored,
+                'price_column_headers' => $meta['price_column_headers'],
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function saveViewPrefs(Request $request, OfferComparison $comparison)
@@ -1067,7 +1077,7 @@ class OfferComparisonController extends Controller
 
         $data = $request->validate([
             'match_key' => 'required|string|max:191',
-            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,3}|p:[a-z]{2,12}|b:\d{1,10}:[a-z]{2,12})$/'],
+            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
             'text' => 'nullable|string|max:2000',
         ]);
 

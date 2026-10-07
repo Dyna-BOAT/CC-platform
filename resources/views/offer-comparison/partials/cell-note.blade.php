@@ -18,10 +18,10 @@
     <div class="js-oc-cell-note oc-cell-note d-none" @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>{{ $noteText }}</div>
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
-            <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena">{{ $noteText }}</textarea>
-            <div class="d-flex gap-1 mt-1">
-                <button type="button" class="btn btn-sm btn-primary py-0 js-oc-cell-save">Sačuvaj</button>
+            <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — čuva se odmah">{{ $noteText }}</textarea>
+            <div class="d-flex gap-1 mt-1 align-items-center">
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 js-oc-cell-cancel">Otkaži</button>
+                <span class="small text-muted">Čuva se automatski</span>
             </div>
         </div>
     @endif

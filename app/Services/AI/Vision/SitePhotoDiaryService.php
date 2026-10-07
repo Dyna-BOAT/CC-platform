@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Services\AI\Vision;
+
+use App\Models\Project;
+use App\Models\ReportPhotoAttachment;
+use App\Services\AI\Embeddings\EmbeddingProviderInterface;
+use App\Services\AI\Qdrant\QdrantCollectionManager;
+use App\Services\AI\Qdrant\QdrantService;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
+
+class SitePhotoDiaryService
+{
+    public function __construct(
+        private readonly SitePhotoVisionClient $vision,
+        private readonly EmbeddingProviderInterface $embeddings,
+        private readonly QdrantService $qdrant,
+        private readonly QdrantCollectionManager $collections,
+    ) {}
+
+    public function process(ReportPhotoAttachment $photo, Project $project): ReportPhotoAttachment
+    {
+        $photo->update([
+            'ai_status' => 'processing',
+            'ai_error' => null,
+        ]);
+
+        try {
+            $absolute = Storage::disk('local')->path($photo->disk_path);
+            $result = $this->vision->describe(
+                $absolute,
+                (string) $project->name,
+                $photo->taken_at?->format('d.m.Y H:i')
+            );
+
+            $sequence = $photo->ai_sequence;
+            if ($sequence === null) {
+                $sequence = (int) ReportPhotoAttachment::query()
+                    ->where('project_id', $photo->project_id)
+                    ->whereNotNull('ai_sequence')
+                    ->max('ai_sequence');
+                $sequence = $sequence + 1;
+            }
+
+            $pointId = $this->pointId((int) $photo->id);
+            $qdrantOk = $this->indexInQdrant(
+                $project,
+                $photo,
+                $sequence,
+                $result['description'],
+                $result['diary_entry'],
+                $pointId
+            );
+
+            $photo->update([
+                'ai_status' => 'done',
+                'ai_sequence' => $sequence,
+                'ai_description' => $result['description'],
+                'ai_diary_entry' => $result['diary_entry'],
+                'ai_processed_at' => now(),
+                'ai_error' => $qdrantOk ? null : 'Opis sačuvan, Qdrant indeks nije uspeo (embeddings?).',
+                'qdrant_point_id' => $qdrantOk ? $pointId : $photo->qdrant_point_id,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Site photo AI failed', [
+                'photo_id' => $photo->id,
+                'error' => $e->getMessage(),
+            ]);
+            $photo->update([
+                'ai_status' => 'failed',
+                'ai_error' => mb_substr($e->getMessage(), 0, 500),
+            ]);
+            throw $e;
+        }
+
+        return $photo->fresh();
+    }
+
+    /**
+     * @return list<ReportPhotoAttachment>
+     */
+    public function processAttachmentsInOrder(Project $project, iterable $photos): array
+    {
+        $out = [];
+        foreach ($photos as $photo) {
+            if (! $photo instanceof ReportPhotoAttachment) {
+                continue;
+            }
+            $out[] = $this->process($photo, $project);
+        }
+
+        return $out;
+    }
+
+    private function indexInQdrant(
+        Project $project,
+        ReportPhotoAttachment $photo,
+        int $sequence,
+        string $description,
+        string $diaryEntry,
+        string $pointId
+    ): bool {
+        try {
+            $collection = $this->collections->fullName('site_reports');
+            if (! $this->qdrant->collectionExists($collection)) {
+                $this->qdrant->createCollection($collection);
+            }
+
+            $text = trim(
+                'Građevinska knjiga #'.$sequence."\n"
+                .'Projekat: '.$project->name."\n"
+                .($photo->taken_at ? 'Datum: '.$photo->taken_at->format('d.m.Y')."\n" : '')
+                .'Opis: '.$description."\n"
+                .'Dnevnik: '.$diaryEntry
+            );
+
+            $vector = $this->embeddings->embed($text);
+            if ($vector === []) {
+                return false;
+            }
+
+            $this->qdrant->upsert($collection, [[
+                'id' => $pointId,
+                'vector' => $vector,
+                'payload' => [
+                    'project_id' => (int) $project->id,
+                    'document_type' => 'construction_diary_photo',
+                    'source' => 'site_photo_ai',
+                    'photo_id' => (int) $photo->id,
+                    'sequence' => $sequence,
+                    'taken_at' => $photo->taken_at?->toIso8601String(),
+                    'filename' => $photo->filename,
+                    'week_start' => $photo->week_start?->toDateString(),
+                    'text' => $text,
+                    'description' => $description,
+                    'diary_entry' => $diaryEntry,
+                    'created_at' => now()->toIso8601String(),
+                ],
+            ]]);
+
+            return true;
+        } catch (Throwable $e) {
+            Log::warning('Site photo Qdrant index failed', [
+                'photo_id' => $photo->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    public function pointId(int $photoId): string
+    {
+        $hex = substr(hash('sha256', 'site_photo_diary:'.$photoId), 0, 32);
+
+        return sprintf(
+            '%s-%s-%s-%s-%s',
+            substr($hex, 0, 8),
+            substr($hex, 8, 4),
+            substr($hex, 12, 4),
+            substr($hex, 16, 4),
+            substr($hex, 20, 12)
+        );
+    }
+}

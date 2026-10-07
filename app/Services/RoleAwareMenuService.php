@@ -223,6 +223,14 @@ class RoleAwareMenuService
                 'projects.foto-izvestaj',
                 true
             );
+            $items[] = $this->link(
+                'construction_diary',
+                'Građevinska knjiga',
+                'bi-journal-text',
+                route('projects.gradevinska-knjiga', $project),
+                'projects.gradevinska-knjiga',
+                true
+            );
         }
         if ($this->canSeeProjectPlanning($user)) {
             $items[] = $this->link('contracting_plan', 'nav.contracting_plan', 'bi-calendar2-week', route('plan-ugovaranja-projekta', $project), 'plan-ugovaranja-projekta');

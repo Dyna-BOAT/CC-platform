@@ -11,7 +11,10 @@
                 · nedelja od {{ \Carbon\Carbon::parse($weekStart)->format('d.m.Y') }}
             </p>
         </div>
-        <a href="{{ route('projects.nedeljni-izvestaj', ['project' => $project, 'week' => $weekStart]) }}" class="btn btn-outline-secondary btn-sm">Nedeljni izveštaj</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('projects.gradevinska-knjiga', $project) }}" class="btn btn-outline-dark btn-sm">Građevinska knjiga</a>
+            <a href="{{ route('projects.nedeljni-izvestaj', ['project' => $project, 'week' => $weekStart]) }}" class="btn btn-outline-secondary btn-sm">Nedeljni izveštaj</a>
+        </div>
     </div>
 
     @if(session('error'))
@@ -49,6 +52,21 @@
     @if($photos->isEmpty())
         <div class="alert alert-light border">Još nema uvezenih slika za ovaj projekat.</div>
     @else
+        @if($visionEnabled ?? false)
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <form method="POST" action="{{ route('projects.foto-izvestaj.ai-batch', ['project' => $project, 'week' => $weekStart]) }}">
+                    @csrf
+                    <input type="hidden" name="only_attachments" value="1">
+                    <button type="submit" class="btn btn-sm btn-primary"
+                            onclick="return confirm('AI obrađuje priloge ove nedelje sliku po sliku (lokalni vision model). Nastavi?')">
+                        AI: obradi priloge nedelje
+                    </button>
+                </form>
+                <span class="small text-muted">Opisi idu redom u Qdrant (<code>site_reports</code>) i u građevinsku knjigu.</span>
+            </div>
+        @else
+            <div class="alert alert-warning py-2 small">AI vision nije uključen. Pokreni lokalni <code>~/site-vision-api</code> (Moondream, bez clouda) i <code>SITE_VISION_ENABLED=true</code>.</div>
+        @endif
         <div class="row g-3">
             @foreach($photos as $photo)
                 @php
@@ -65,17 +83,35 @@
                         <div class="card-body p-2">
                             <div class="small text-truncate mb-1" title="{{ $photo->filename }}">{{ $photo->filename ?: 'Slika' }}</div>
                             @if($photo->taken_at)
-                                <div class="small text-muted mb-2">{{ $photo->taken_at->format('d.m.Y') }}</div>
+                                <div class="small text-muted mb-1">{{ $photo->taken_at->format('d.m.Y') }}</div>
                             @endif
                             @if($onThisWeek)
-                                <div class="badge bg-success mb-2">Prilog ove nedelje</div>
+                                <div class="badge bg-success mb-1">Prilog ove nedelje</div>
                             @endif
-                            <form method="POST" action="{{ route('projects.foto-izvestaj.prilog', ['project' => $project, 'photo' => $photo, 'week' => $weekStart]) }}">
+                            @if($photo->ai_status === 'done')
+                                <div class="badge bg-primary mb-1">AI #{{ $photo->ai_sequence }}</div>
+                            @elseif($photo->ai_status === 'failed')
+                                <div class="badge bg-danger mb-1" title="{{ $photo->ai_error }}">AI greška</div>
+                            @elseif($photo->ai_status === 'processing')
+                                <div class="badge bg-warning text-dark mb-1">AI radi…</div>
+                            @endif
+                            @if($photo->ai_description)
+                                <p class="small text-muted mb-2" style="max-height:4.5em;overflow:hidden;">{{ $photo->ai_description }}</p>
+                            @endif
+                            <form method="POST" action="{{ route('projects.foto-izvestaj.prilog', ['project' => $project, 'photo' => $photo, 'week' => $weekStart]) }}" class="mb-1">
                                 @csrf
                                 <button class="btn btn-sm {{ $onThisWeek ? 'btn-outline-secondary' : 'btn-dark' }} w-100" type="submit">
                                     {{ $onThisWeek ? 'Skini sa izveštaja' : 'Prilog izveštaja' }}
                                 </button>
                             </form>
+                            @if($visionEnabled ?? false)
+                                <form method="POST" action="{{ route('projects.foto-izvestaj.ai', ['project' => $project, 'photo' => $photo]) }}">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-primary w-100" type="submit">
+                                        {{ $photo->ai_status === 'done' ? 'AI ponovo' : 'AI obradi' }}
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     </div>
                 </div>

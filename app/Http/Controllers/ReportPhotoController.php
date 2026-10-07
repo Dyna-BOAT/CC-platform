@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\ReportPhotoAttachment;
 use App\Models\User;
+use App\Services\AI\Vision\SitePhotoDiaryService;
+use App\Services\AI\Vision\SitePhotoVisionClient;
 use App\Services\GooglePhotos\GooglePhotosPicker;
 use App\Support\PodizvodjacKontaktDirectoryAccess;
 use Carbon\Carbon;
@@ -37,7 +39,91 @@ class ReportPhotoController extends Controller
             'pickerUri' => session('google_photos_picker.uri'),
             'pickerPending' => (int) session('google_photos_picker.project_id') === (int) $project->id
                 && filled(session('google_photos_picker.id')),
+            'visionEnabled' => app(SitePhotoVisionClient::class)->enabled(),
         ]);
+    }
+
+    public function diary(Request $request, Project $project)
+    {
+        $this->authorizePhotos($request->user());
+        abort_unless(Schema::hasTable('report_photo_attachments'), 503);
+
+        $entries = ReportPhotoAttachment::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('ai_diary_entry')
+            ->where('ai_status', 'done')
+            ->orderBy('ai_sequence')
+            ->orderBy('taken_at')
+            ->orderBy('id')
+            ->get();
+
+        return view('projects.gradevinska-knjiga', [
+            'project' => $project,
+            'entries' => $entries,
+            'visionEnabled' => app(SitePhotoVisionClient::class)->enabled(),
+        ]);
+    }
+
+    public function processAi(Request $request, Project $project, ReportPhotoAttachment $photo, SitePhotoDiaryService $diary)
+    {
+        $this->authorizePhotos($request->user());
+        abort_unless((int) $photo->project_id === (int) $project->id, 404);
+        abort_unless((int) $photo->user_id === (int) $request->user()->id
+            || $request->user()->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless(app(SitePhotoVisionClient::class)->enabled(), 503, 'SITE_VISION nije uključen.');
+
+        try {
+            $diary->process($photo, $project);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'AI obrada nije uspela: '.$e->getMessage());
+        }
+
+        return back()->with('success', 'Slika #'.($photo->fresh()->ai_sequence).' obrađena i upisana u građevinsku knjigu / Qdrant.');
+    }
+
+    public function processAiBatch(Request $request, Project $project, SitePhotoDiaryService $diary)
+    {
+        $this->authorizePhotos($request->user());
+        abort_unless(app(SitePhotoVisionClient::class)->enabled(), 503, 'SITE_VISION nije uključen.');
+
+        $weekStart = $this->weekStart($request);
+        $onlyAttachments = $request->boolean('only_attachments', true);
+
+        $query = ReportPhotoAttachment::query()
+            ->where('project_id', $project->id)
+            ->where('user_id', $request->user()->id)
+            ->where(function ($q) {
+                $q->whereNull('ai_status')->orWhere('ai_status', 'failed');
+            })
+            ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('taken_at')
+            ->orderBy('id');
+
+        if ($onlyAttachments) {
+            $query->where('is_report_attachment', true)
+                ->whereDate('week_start', $weekStart);
+        }
+
+        $photos = $query->limit(30)->get();
+        if ($photos->isEmpty()) {
+            return back()->with('error', 'Nema slika za AI obradu (prilozi ove nedelje bez opisa).');
+        }
+
+        $ok = 0;
+        $fail = 0;
+        foreach ($photos as $photo) {
+            try {
+                $diary->process($photo, $project);
+                $ok++;
+            } catch (\Throwable) {
+                $fail++;
+            }
+        }
+
+        return back()->with(
+            $fail > 0 && $ok === 0 ? 'error' : 'success',
+            "AI obrada: {$ok} uspešno".($fail > 0 ? ", {$fail} neuspešno" : '').'.'
+        );
     }
 
     public function start(Request $request, Project $project, GooglePhotosPicker $picker)

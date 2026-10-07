@@ -18,6 +18,13 @@ class ReportPhotoAttachment extends Model
         'is_report_attachment',
         'picked_at',
         'taken_at',
+        'ai_status',
+        'ai_sequence',
+        'ai_description',
+        'ai_diary_entry',
+        'ai_processed_at',
+        'ai_error',
+        'qdrant_point_id',
     ];
 
     protected $casts = [
@@ -25,6 +32,8 @@ class ReportPhotoAttachment extends Model
         'is_report_attachment' => 'boolean',
         'picked_at' => 'datetime',
         'taken_at' => 'datetime',
+        'ai_processed_at' => 'datetime',
+        'ai_sequence' => 'integer',
     ];
 
     public function user(): BelongsTo
