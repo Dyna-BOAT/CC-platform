@@ -35,7 +35,7 @@ class OfferComparisonIzlaznaDraftService
 
         $nextVersion = (int) ($comparison->izlaznaDrafts()->max('version_no') ?? 0) + 1;
         $lineCount = $comparison->lines->count();
-        $filledCount = $comparison->lines->filter(fn ($l) => $l->isFullyCovered($comparison->bids))->count();
+        $filledCount = $comparison->lines->filter(fn ($l) => $comparison->lineIsFullyCovered($l))->count();
 
         $snapshot = [
             'lines' => $comparison->lines->map(fn ($line) => [

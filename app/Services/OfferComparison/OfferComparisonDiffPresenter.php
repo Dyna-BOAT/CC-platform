@@ -34,7 +34,12 @@ class OfferComparisonDiffPresenter
         $gridRows = is_array($comparison->meta['excel_grid_rows'] ?? null) ? $comparison->meta['excel_grid_rows'] : [];
         $rows = [];
         foreach ($comparison->lines as $line) {
-            $rows[] = $this->presentLine($line, $bids, $gridRows[(string) $line->match_key] ?? null);
+            $rows[] = $this->presentLine(
+                $line,
+                $bids,
+                $gridRows[(string) $line->match_key] ?? null,
+                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+            );
         }
 
         usort($rows, function ($x, $y) {
@@ -76,7 +81,7 @@ class OfferComparisonDiffPresenter
      * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
      * @return array<string, mixed>
      */
-    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null): array
+    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null, bool $materialOnlySheet = false): array
     {
         $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
         $bidCells = [];
@@ -126,7 +131,7 @@ class OfferComparisonDiffPresenter
             ? '<span class="text-success fw-semibold">'.e((string) ($line->opis ?: '—')).'</span>'
             : e((string) ($line->opis ?: '—'));
 
-        $coverage = $line->priceCoverage($bids);
+        $coverage = $line->priceCoverage($bids, $materialOnlySheet);
         $selectedBidId = $coverage['combined'];
         $faliMaterijal = $coverage['fali_materijal'];
         $faliIzvodjenje = $coverage['fali_izvodjenje'];

@@ -1092,6 +1092,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.bids.comment');
     Route::post('/poredjenje-ponuda/{comparison}/sheet-komentar', [\App\Http\Controllers\OfferComparisonController::class, 'storeSheetComment'])
         ->name('offer-comparison.sheet-comment');
+    Route::post('/poredjenje-ponuda/{comparison}/sheet-samo-materijal', [\App\Http\Controllers\OfferComparisonController::class, 'toggleSheetMaterialOnly'])
+        ->name('offer-comparison.sheet-material-only');
     Route::post('/poredjenje-ponuda/{comparison}/celija-izmena', [\App\Http\Controllers\OfferComparisonController::class, 'storeCellNote'])
         ->name('offer-comparison.cell-note');
     Route::post('/poredjenje-ponuda/{comparison}/kolone-vrednosti', [\App\Http\Controllers\OfferComparisonController::class, 'saveValueColumns'])

@@ -31,7 +31,7 @@ class OfferComparisonStyledIzlaznaExporter
         }
 
         return $comparison->lines->every(
-            fn (OfferComparisonLine $line) => $line->isFullyCovered($comparison->bids)
+            fn (OfferComparisonLine $line) => $comparison->lineIsFullyCovered($line)
         );
     }
 

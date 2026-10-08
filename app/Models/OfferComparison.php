@@ -151,4 +151,39 @@ class OfferComparison extends Model
 
         return false;
     }
+
+    public function lineIsFullyCovered(OfferComparisonLine $line): bool
+    {
+        $bids = $this->relationLoaded('bids') ? $this->bids : $this->bids()->get();
+
+        return $line->isFullyCovered($bids, $this->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
+    }
+
+    public function sheetIsMaterialOnly(?string $file, ?string $sheet): bool
+    {
+        $flags = $this->meta['material_only_sheets'] ?? [];
+        if (! is_array($flags) || $flags === []) {
+            return false;
+        }
+        $file = trim((string) $file);
+        $sheet = trim((string) $sheet);
+        $short = preg_match('/^F\d+:\s*(.+)$/u', $sheet, $m) ? $m[1] : $sheet;
+        foreach ($flags as $key => $on) {
+            if (! $on) {
+                continue;
+            }
+            $parts = explode('||', (string) $key, 2);
+            $storedFile = trim((string) ($parts[0] ?? ''));
+            $storedSheet = trim((string) ($parts[1] ?? ''));
+            if ($storedFile !== '' && $file !== '' && $storedFile !== $file) {
+                continue;
+            }
+            $storedShort = preg_match('/^F\d+:\s*(.+)$/u', $storedSheet, $sm) ? $sm[1] : $storedSheet;
+            if ($storedSheet === $sheet || $storedSheet === $short || $storedShort === $sheet || $storedShort === $short) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

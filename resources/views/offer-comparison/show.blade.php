@@ -958,6 +958,24 @@
                                                 ?? [];
                                         @endphp
                                         <div class="w-100">
+                                            @php
+                                                $sheetMaterialOnly = $comparison->sheetIsMaterialOnly($fileOpt, $sheet)
+                                                    || $comparison->sheetIsMaterialOnly($fileOpt, $sheetShort);
+                                            @endphp
+                                            @if($sheetMaterialOnly)
+                                                <span class="badge text-bg-info mt-1">Samo materijal</span>
+                                            @endif
+                                            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                                <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline">
+                                                    @csrf
+                                                    <input type="hidden" name="file_name" value="{{ $fileOpt }}">
+                                                    <input type="hidden" name="sheet_name" value="{{ $sheet }}">
+                                                    <input type="hidden" name="material_only" value="{{ $sheetMaterialOnly ? '0' : '1' }}">
+                                                    <button type="submit" class="btn btn-sm {{ $sheetMaterialOnly ? 'btn-info' : 'btn-outline-info' }} mt-1">
+                                                        {{ $sheetMaterialOnly ? 'Skini: samo materijal' : 'Označi: samo materijal' }}
+                                                    </button>
+                                                </form>
+                                            @endif
                                             @foreach($sheetNotes as $note)
                                                 <div class="small mt-1">
                                                     <span class="fw-semibold">{{ $note['name'] ?? '' }}</span>

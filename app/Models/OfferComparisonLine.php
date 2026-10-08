@@ -62,7 +62,7 @@ class OfferComparisonLine extends Model
      * @param  Collection<int, OfferComparisonBid>  $bids
      * @return array{combined: ?int, rad: ?int, materijal: ?int, fali_materijal: bool, fali_izvodjenje: bool}
      */
-    public function priceCoverage(Collection $bids): array
+    public function priceCoverage(Collection $bids, bool $materialOnlySheet = false): array
     {
         $combined = $this->selected_bid_id ? (int) $this->selected_bid_id : null;
         $rad = $this->selected_rad_bid_id ? (int) $this->selected_rad_bid_id : null;
@@ -81,7 +81,7 @@ class OfferComparisonLine extends Model
 
         $hasQty = $this->predmer_kolicina !== null;
         $faliMaterijal = $hasQty && $combined === null && $rad !== null && $mat === null;
-        $faliIzvodjenje = $hasQty && $combined === null && $mat !== null && $rad === null;
+        $faliIzvodjenje = ! $materialOnlySheet && $hasQty && $combined === null && $mat !== null && $rad === null;
 
         return [
             'combined' => $combined,
@@ -98,9 +98,12 @@ class OfferComparisonLine extends Model
      *
      * @param  Collection<int, OfferComparisonBid>  $bids
      */
-    public function isFullyCovered(Collection $bids): bool
+    public function isFullyCovered(Collection $bids, bool $materialOnlySheet = false): bool
     {
-        $coverage = $this->priceCoverage($bids);
+        $coverage = $this->priceCoverage($bids, $materialOnlySheet);
+        if ($materialOnlySheet) {
+            return $coverage['combined'] !== null || $coverage['materijal'] !== null;
+        }
 
         return $coverage['combined'] !== null
             || ($coverage['rad'] !== null && $coverage['materijal'] !== null);

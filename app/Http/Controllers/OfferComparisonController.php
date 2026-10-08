@@ -730,7 +730,7 @@ class OfferComparisonController extends Controller
         $wholeGrid = $lineTotal > 0 && $comparison->lines->count() === $lineTotal;
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
-            && $comparison->lines->every(fn ($line) => $line->isFullyCovered($comparison->bids));
+            && $comparison->lines->every(fn ($line) => $comparison->lineIsFullyCovered($line));
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
@@ -1088,6 +1088,41 @@ class OfferComparisonController extends Controller
         ]);
 
         return back()->with('success', 'Komentar sheeta je sačuvan. Vidi ga ceo tenderski tim.');
+    }
+
+    public function toggleSheetMaterialOnly(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'file_name' => 'required|string|max:255',
+            'sheet_name' => 'required|string|max:191',
+            'material_only' => 'required|in:0,1',
+        ]);
+        $file = trim($data['file_name']);
+        $sheet = trim($data['sheet_name']);
+        abort_unless($this->predmerSheetExists($comparison, $file, $sheet), 422, 'Sheet nije deo tenderske dokumentacije.');
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $flags = is_array($meta['material_only_sheets'] ?? null) ? $meta['material_only_sheets'] : [];
+        $key = $file.'||'.$sheet;
+        if ((string) $data['material_only'] === '1') {
+            $flags[$key] = true;
+        } else {
+            unset($flags[$key]);
+        }
+        $meta['material_only_sheets'] = $flags;
+        $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, 'sheet_samo_materijal', (string) $data['material_only'] === '1' ? 'samo materijal' : 'skidanje oznake', [
+            'file' => $file,
+            'sheet' => $sheet,
+        ]);
+
+        return back()->with('success', (string) $data['material_only'] === '1'
+            ? 'Sheet je označen kao samo materijal. „Fali izvođenje“ se na njemu ne traži.'
+            : 'Oznaka „samo materijal“ je skinuta sa sheeta.');
     }
 
     public function storeCellNote(Request $request, OfferComparison $comparison)
@@ -1823,7 +1858,10 @@ class OfferComparisonController extends Controller
             }
             $composedLine['margin_percent'] = $margin;
         }
-        $coverage = $line->priceCoverage($comparison->bids);
+        $coverage = $line->priceCoverage(
+            $comparison->bids,
+            $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+        );
         $gaps = $this->priceGapRows($comparison);
         $missingMaterijalCount = count($gaps);
 
@@ -1853,7 +1891,7 @@ class OfferComparisonController extends Controller
             'selected_total' => $selectedNow['total'],
             'selected_by_file' => $selectedNow['by_file'],
             'izlazna_zip_ready' => $comparison->lines->isNotEmpty()
-                && $comparison->lines->every(fn ($l) => $l->isFullyCovered($comparison->bids)),
+                && $comparison->lines->every(fn ($l) => $comparison->lineIsFullyCovered($l)),
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $composed['selected_count'],
@@ -2589,7 +2627,7 @@ class OfferComparisonController extends Controller
         $lines = $comparison->relationLoaded('lines') ? $comparison->lines : $comparison->lines()->get();
         $out = [];
         foreach ($lines as $line) {
-            $coverage = $line->priceCoverage($bids);
+            $coverage = $line->priceCoverage($bids, $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
             if (! $coverage['fali_materijal'] && ! $coverage['fali_izvodjenje']) {
                 continue;
             }
