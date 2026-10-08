@@ -819,6 +819,15 @@
                     $tdSheetValue[$tdSheetMapKey] = round(($tdSheetValue[$tdSheetMapKey] ?? 0) + $tdAmount, 4);
                 }
                 $readySheetRecap = [];
+                $activeSheetFile = '';
+                $activeSheetName = '';
+                foreach (($sheetFilterOptions ?? []) as $activeOpt) {
+                    if ((string) ($activeOpt['key'] ?? '') === (string) ($sheetFilterSelected ?? '')) {
+                        $activeSheetFile = trim((string) ($activeOpt['file'] ?? ''));
+                        $activeSheetName = trim((string) ($activeOpt['sheet'] ?? ''));
+                        break;
+                    }
+                }
             @endphp
             <div class="card mb-3" id="oc-tender-docs">
                 <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -963,7 +972,10 @@
                                                   data-sheet-short="{{ $sheetShort }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
                                         @endif
                                         @php
-                                            if ($isReady) {
+                                            $activeSheetHit = $activeSheetName !== ''
+                                                && ($activeSheetFile === '' || $fileOpt === $activeSheetFile)
+                                                && ($sheet === $activeSheetName || $sheetShort === $activeSheetName);
+                                            if ($isReady && $activeSheetHit) {
                                                 $readyAmount = $tdSheetValue[$fileOpt.'|'.$sheet] ?? $tdSheetValue[$fileOpt.'|'.$sheetShort] ?? 0;
                                                 $readySheetRecap[] = [
                                                     'file' => $fileOpt,
@@ -1068,9 +1080,9 @@
                 @endif
             </div>
                         <div class="mt-3" id="oc-sheet-recap">
-                            <div class="fw-semibold mb-1">Rekapitulacija spremnih sheetova</div>
+                            <div class="fw-semibold mb-1">Rekapitulacija aktivnog sheeta</div>
                             @if(($readySheetRecap ?? []) === [])
-                                <div class="text-muted">Nema sheetova označenih kao spremni.</div>
+                                <div class="text-muted">Aktivni sheet u prikazu nije označen kao spreman.</div>
                             @else
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered mb-0 bg-white">
@@ -1929,6 +1941,12 @@ document.addEventListener('click', function (e) {
                 summary.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
                 summary.classList.add(total > 0 && filled === total ? 'text-bg-success' : (filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
             }
+            const selectedCountEl = document.getElementById('oc-selected-count');
+            const lineCountEl = document.getElementById('oc-line-count');
+            const fillPercentEl = document.getElementById('oc-fill-percent');
+            if (selectedCountEl) selectedCountEl.textContent = String(filled);
+            if (lineCountEl) lineCountEl.textContent = String(total);
+            if (fillPercentEl) fillPercentEl.textContent = String(pct);
             const sumEl = document.getElementById('oc-tender-docs-sum');
             if (sumEl) sumEl.textContent = fmt(valueWithMargin);
             document.querySelectorAll('.js-oc-sheet-fill').forEach((el) => {
@@ -2738,17 +2756,6 @@ document.addEventListener('click', function (e) {
                     }
                     if (totalEl && data.totals) {
                         totalEl.textContent = fmt(data.totals.ukupno);
-                    }
-                    if (selectedEl && data.totals) {
-                        selectedEl.textContent = String(data.totals.selected_count ?? 0);
-                    }
-                    const lineCountEl = document.getElementById('oc-line-count');
-                    if (lineCountEl && data.totals && data.totals.line_count !== undefined) {
-                        lineCountEl.textContent = String(data.totals.line_count);
-                    }
-                    const fillEl = document.getElementById('oc-fill-percent');
-                    if (fillEl && data.fill_percent !== undefined) {
-                        fillEl.textContent = String(data.fill_percent);
                     }
                     if (data.bid_counts && data.line_total) {
                         document.querySelectorAll('.js-oc-bid-percent').forEach((el) => {
