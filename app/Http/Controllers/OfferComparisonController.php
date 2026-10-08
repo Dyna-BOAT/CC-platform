@@ -661,7 +661,7 @@ class OfferComparisonController extends Controller
 
         $with = [
             'user:id,name',
-            'tender:id,name',
+            'tender:id,name,tep0_marza_percent',
             'project:id,name',
             'bids.partner:id,naziv',
             'bids.listaPonuda.poslovniPartner:id,naziv',
@@ -2790,16 +2790,13 @@ class OfferComparisonController extends Controller
 
     /**
      * Marža je uneta na TEP 0 (null/prazno = nije uneta; 0 je validan unos).
+     * Relacija tender se često učitava samo sa id,name — tada se marža čita posebno.
      */
     private function marginIsDefined(OfferComparison $comparison): bool
     {
-        $comparison->loadMissing('tender');
-        $tender = $comparison->tender;
-        if (! $tender) {
-            return false;
-        }
+        $value = $this->tenderMarginRaw($comparison);
 
-        return $tender->tep0_marza_percent !== null && $tender->tep0_marza_percent !== '';
+        return $value !== null && $value !== '';
     }
 
     /**
@@ -2811,7 +2808,29 @@ class OfferComparisonController extends Controller
             return round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
         }
 
-        return round((float) $comparison->tender->tep0_marza_percent, 4);
+        return round((float) $this->tenderMarginRaw($comparison), 4);
+    }
+
+    private function tenderMarginRaw(OfferComparison $comparison): mixed
+    {
+        $tenderId = (int) ($comparison->tender_id ?? 0);
+        if ($tenderId <= 0 && $comparison->project_id) {
+            $tenderId = (int) (Project::query()->whereKey($comparison->project_id)->value('tender_id') ?? 0);
+        }
+        if ($tenderId <= 0) {
+            return null;
+        }
+
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : null;
+        if (
+            $tender
+            && (int) $tender->id === $tenderId
+            && array_key_exists('tep0_marza_percent', $tender->getAttributes())
+        ) {
+            return $tender->tep0_marza_percent;
+        }
+
+        return Tender::query()->whereKey($tenderId)->value('tep0_marza_percent');
     }
 
     private function canViewPreparationLog(OfferComparison $comparison): bool

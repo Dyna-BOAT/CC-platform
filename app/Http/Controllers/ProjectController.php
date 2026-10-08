@@ -1040,7 +1040,7 @@ class ProjectController extends Controller
         if (TenderTep0Access::canView(auth()->user())) {
             foreach (TenderTep0Access::TEP0_FIELDS as $field) {
                 $rules[$field] = $field === 'tep0_marza_percent'
-                    ? 'nullable|numeric|min:0|max:1000'
+                    ? 'nullable|integer|min:0|max:1000'
                     : 'nullable|string|max:20000';
             }
         }

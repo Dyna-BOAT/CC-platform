@@ -620,7 +620,7 @@
                     <input type="hidden" name="poslovni_partner_id" id="dodajPartnerId">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Vrednost radova</label>
+                    <label class="form-label">Vrednost ponude</label>
                     <input type="text" inputmode="decimal" name="vrednost_radova" class="form-control" placeholder="npr. 1.500.000,00">
                 </div>
                 <div class="mb-3">

@@ -314,7 +314,7 @@
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="small text-muted mb-0">Marža % (TEP 0)</span>
                         @if($marginDefined ?? false)
-                            <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Dodaje se na izabranu cenu pri upisu u predmer">{{ number_format((float) ($marginPercent ?? 0), 2, ',', '.') }}</span>
+                            <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Dodaje se na izabranu cenu pri upisu u predmer">{{ (int) round((float) ($marginPercent ?? 0)) }}</span>
                         @else
                             <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="Bez marže nije moguć izbor cene u predmer">Nije uneta</span>
                         @endif

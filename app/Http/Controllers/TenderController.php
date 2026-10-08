@@ -775,7 +775,7 @@ class TenderController extends Controller
             'tep0_ocekivani_trosak' => 'nullable|string|max:20000',
             'tep0_planirani_pokazatelji' => 'nullable|string|max:20000',
             'tep0_opsti_trosak_gradilista' => 'nullable|string|max:20000',
-            'tep0_marza_percent' => 'nullable|numeric|min:0|max:1000',
+            'tep0_marza_percent' => 'nullable|integer|min:0|max:1000',
         ]);
 
         $tender->update(array_merge($validated, [

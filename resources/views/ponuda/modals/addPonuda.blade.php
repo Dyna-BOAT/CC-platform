@@ -93,7 +93,7 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label for="vrednost_radova_new" class="form-label">Vrednost radova</label>
+                        <label for="vrednost_radova_new" class="form-label">Vrednost ponude</label>
                         <input type="text" inputmode="decimal" name="vrednost_radova" id="vrednost_radova_new" class="form-control" placeholder="npr. 1.500.000,00">
                     </div>
 
