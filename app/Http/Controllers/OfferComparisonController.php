@@ -1191,7 +1191,12 @@ class OfferComparisonController extends Controller
         ]);
 
         $saved = $rowNotes[$cellKey] ?? null;
-        $recalc = $this->recalcSelectedPriceAfterNote($comparison, $line, $cellKey, $text);
+        try {
+            $recalc = $this->recalcSelectedPriceAfterNote($comparison, $line, $cellKey, $text);
+        } catch (\Throwable $e) {
+            report($e);
+            $recalc = [];
+        }
 
         return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
@@ -1261,21 +1266,11 @@ class OfferComparisonController extends Controller
         }
 
         $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, $amount !== null, $amount);
-        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
-        $composer = app(OfferComparisonComposer::class);
-        $composed = $composer->compose($comparison);
-        $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
-        $margin = $this->marginPercent($comparison);
-        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $this->marginIsDefined($comparison)) {
-            $factor = 1 + ($margin / 100);
-            if (($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '') {
-                $composedLine['cena'] = OfferPriceFormat::round((float) $composedLine['cena'] * $factor, $priceFormat);
-            }
-            if (($composedLine['ukupno'] ?? null) !== null && $composedLine['ukupno'] !== '') {
-                $composedLine['ukupno'] = OfferPriceFormat::round((float) $composedLine['ukupno'] * $factor, $priceFormat);
-            }
-            $composedLine['margin_percent'] = $margin;
+        try {
+            $composedLine = $this->pricedLineForPredmer($comparison, $line);
+        } catch (\Throwable $e) {
+            report($e);
+            $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, $amount);
         }
 
         return [
@@ -1284,6 +1279,74 @@ class OfferComparisonController extends Controller
             'izmena_puna' => $izmenaPick['puna'] ?? null,
             'izmena_rad' => $izmenaPick['rad'] ?? null,
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
+        ];
+    }
+
+    /**
+     * Marža i ukupno samo za ovu poziciju, bez učitavanja celog predmera.
+     *
+     * @return array{source_bid_id: int|null, cena: float|null, ukupno: float|null, margin_percent: float}
+     */
+    private function pricedLineForPredmer(OfferComparison $comparison, OfferComparisonLine $line): array
+    {
+        $line->load('values');
+        $comparison->setRelation('lines', collect([$line]));
+        $comparison->loadMissing(['bids', 'tender']);
+        $composed = app(OfferComparisonComposer::class)->compose($comparison);
+        $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+        $rawCena = is_array($composedLine) && ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== ''
+            ? (float) $composedLine['cena']
+            : null;
+        $cena = $rawCena;
+        $ukupno = is_array($composedLine) && ($composedLine['ukupno'] ?? null) !== null && $composedLine['ukupno'] !== ''
+            ? (float) $composedLine['ukupno']
+            : null;
+        $sourceBidId = is_array($composedLine) && ! empty($composedLine['source_bid_id'])
+            ? (int) $composedLine['source_bid_id']
+            : null;
+        $margin = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        if ($sourceBidId !== null && $this->marginIsDefined($comparison)) {
+            $factor = 1 + ($margin / 100);
+            if ($cena !== null) {
+                $cena = OfferPriceFormat::round($cena * $factor, $priceFormat);
+            }
+            if ($ukupno !== null) {
+                $ukupno = OfferPriceFormat::round($ukupno * $factor, $priceFormat);
+            }
+        }
+
+        if ($ukupno === null && $rawCena !== null && $line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
+            $rawUkupno = round((float) $line->predmer_kolicina * $rawCena, 4);
+            $ukupno = $this->marginIsDefined($comparison) && $sourceBidId !== null
+                ? OfferPriceFormat::round($rawUkupno * (1 + ($margin / 100)), $priceFormat)
+                : $rawUkupno;
+        }
+
+        return [
+            'source_bid_id' => $sourceBidId,
+            'cena' => $cena,
+            'ukupno' => $ukupno,
+            'margin_percent' => $margin,
+        ];
+    }
+
+    /**
+     * @return array{source_bid_id: int, cena: float|null, ukupno: float|null, margin_percent: float}
+     */
+    private function fallbackPricedLine(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, ?float $amount): array
+    {
+        $margin = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $factor = $this->marginIsDefined($comparison) ? (1 + ($margin / 100)) : 1.0;
+        $qty = $line->predmer_kolicina !== null && $line->predmer_kolicina !== '' ? (float) $line->predmer_kolicina : null;
+        $ukupno = ($amount !== null && $qty !== null) ? round($amount * $qty, 4) : null;
+
+        return [
+            'source_bid_id' => $bidId,
+            'cena' => $amount !== null ? OfferPriceFormat::round($amount * $factor, $priceFormat) : null,
+            'ukupno' => $ukupno !== null ? OfferPriceFormat::round($ukupno * $factor, $priceFormat) : null,
+            'margin_percent' => $margin,
         ];
     }
 
