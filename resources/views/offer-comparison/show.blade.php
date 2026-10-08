@@ -477,6 +477,7 @@
                             × <strong class="js-oc-formula-kol">{{ $formulaKolicina !== '' ? $formulaKolicina : 'količina' }}</strong>,
                             upis u kolonu <strong class="js-oc-formula-uk">{{ $formulaUkupno !== '' ? $formulaUkupno : '—' }}</strong>
                         </div>
+                        <p class="small text-muted mb-0 mt-2">Iste tri kolone važe u predmeru tenderske dokumentacije u gridu: jedinična prima cenu sa maržom, količina se čita iz izabrane kolone, ukupno je njihov proizvod.</p>
                     </div>
 
                 </form>
@@ -1249,6 +1250,44 @@
                  data-price-format="{{ $priceFormat }}">
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+                $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+                $formulaJcLabel = trim((string) ($formulaForGrid['jedinicna'] ?? ''));
+                $formulaKolLabel = trim((string) ($formulaForGrid['kolicina'] ?? ''));
+                $formulaUkLabel = trim((string) ($formulaForGrid['ukupno'] ?? ''));
+                if ($formulaUkLabel === 'jedinicna_x_kolicina') {
+                    $formulaUkLabel = '';
+                }
+                $ocHeaderNorm = function ($label): string {
+                    if (is_array($label)) {
+                        $parts = [];
+                        array_walk_recursive($label, function ($item) use (&$parts) {
+                            if (is_string($item) || is_numeric($item)) {
+                                $text = trim((string) $item);
+                                if ($text !== '') {
+                                    $parts[] = $text;
+                                }
+                            }
+                        });
+                        $label = trim(implode(' ', $parts));
+                    }
+                    $text = is_string($label) || is_numeric($label) ? trim((string) $label) : '';
+                    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+
+                    return $text === '' ? '' : \Illuminate\Support\Str::slug(mb_strtolower($text), '_');
+                };
+                $ocIndexByLabel = function (array $headers, string $wanted) use ($ocHeaderNorm): ?int {
+                    $wantedNorm = $ocHeaderNorm($wanted);
+                    if ($wantedNorm === '') {
+                        return null;
+                    }
+                    foreach ($headers as $index => $header) {
+                        if ($ocHeaderNorm($header) === $wantedNorm) {
+                            return (int) $index;
+                        }
+                    }
+
+                    return null;
+                };
                 $sheetBlocks = [];
                 if ($excelGrids !== []) {
                     foreach ($rows as $gridRow) {
@@ -1285,6 +1324,27 @@
                                 $cenaIndexes[] = (int) $cenaIndex;
                             }
                             $cenaIndexes = array_values(array_unique($cenaIndexes));
+                            $formulaJcIndex = $ocIndexByLabel($flatHeaders, $formulaJcLabel);
+                            $formulaKolIndex = $ocIndexByLabel($flatHeaders, $formulaKolLabel);
+                            $formulaUkIndex = $ocIndexByLabel($flatHeaders, $formulaUkLabel);
+                            if ($formulaJcIndex !== null) {
+                                $cenaIndex = $formulaJcIndex;
+                            }
+                            if ($formulaKolIndex !== null) {
+                                $kolicinaIndex = $formulaKolIndex;
+                            }
+                            if ($formulaUkIndex !== null) {
+                                $ukupnoIndex = $formulaUkIndex;
+                            }
+                            if (($kolicinaIndex === null || $kolicinaIndex === '') && $formulaKolLabel === '') {
+                                foreach ($flatHeaders as $hi => $hLabel) {
+                                    $hName = mb_strtolower((string) $hLabel);
+                                    if (str_contains($hName, 'količ') || str_contains($hName, 'kolic') || str_contains($hName, 'quantity')) {
+                                        $kolicinaIndex = (int) $hi;
+                                        break;
+                                    }
+                                }
+                            }
                             // Ako picker još nije sačuvan i meta nema cena_index — auto-detektuj
                             // kolone cena/ukupno iz headera (isti kriterijum kao checkbox UI).
                             if ($cenaIndexes === [] && ! is_array($savedCols)) {
@@ -1339,8 +1399,18 @@
                 $bidColumns = $block['bid_columns'] ?? \App\Support\PredmerHeaderColumns::legacyBidColumns();
                 $bidColCount = max(1, count($bidColumns));
                 $blockCenaIndexes = array_map('intval', $block['cena_indexes'] ?? []);
-                $blockFormulaCena = $block['cena_index'] ?? null;
-                $blockFormulaKol = $block['kolicina_index'] ?? null;
+                $blockFormulaCena = ($block['cena_index'] ?? null) !== null && ($block['cena_index'] ?? '') !== '' ? (int) $block['cena_index'] : null;
+                $blockFormulaKol = ($block['kolicina_index'] ?? null) !== null && ($block['kolicina_index'] ?? '') !== '' ? (int) $block['kolicina_index'] : null;
+                $blockFormulaUk = ($block['ukupno_index'] ?? null) !== null && ($block['ukupno_index'] ?? '') !== '' ? (int) $block['ukupno_index'] : null;
+                if ($blockFormulaCena === null) {
+                    foreach ($blockCenaIndexes as $fallbackCena) {
+                        if ($fallbackCena === $blockFormulaKol || $fallbackCena === $blockFormulaUk) {
+                            continue;
+                        }
+                        $blockFormulaCena = $fallbackCena;
+                        break;
+                    }
+                }
                 $ocGridNumber = function ($raw) {
                     if (is_array($raw)) {
                         $parts = [];
@@ -1371,9 +1441,24 @@
                     <tr>
                         @if($useExcelGrid)
                             @foreach($excelHeaders as $headerIndex => $headerLabel)
+                                @php
+                                    $headerRole = null;
+                                    if ($blockFormulaUk !== null && (int) $headerIndex === $blockFormulaUk) {
+                                        $headerRole = 'Cena ukupno';
+                                    } elseif ($blockFormulaCena !== null && (int) $headerIndex === $blockFormulaCena) {
+                                        $headerRole = 'Jedinična cena';
+                                    } elseif ($blockFormulaKol !== null && (int) $headerIndex === $blockFormulaKol) {
+                                        $headerRole = 'Količina';
+                                    }
+                                @endphp
                                 <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
                                     <span class="d-inline-flex align-items-start gap-1">
-                                        <span>{{ is_scalar($headerLabel) ? $headerLabel : '' }}</span>
+                                        <span>
+                                            {{ is_scalar($headerLabel) ? $headerLabel : '' }}
+                                            @if($headerRole)
+                                                <span class="badge text-bg-light border fw-normal d-block mt-1">{{ $headerRole }}</span>
+                                            @endif
+                                        </span>
                                         <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu za Excel">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
@@ -1515,9 +1600,9 @@
                                         } else {
                                             $gridCell = '';
                                         }
-                                        $isCenaCell = in_array((int) $cellIndex, $blockCenaIndexes, true)
-                                            || (int) ($block['cena_index'] ?? -1) === (int) $cellIndex;
-                                        $isUkupnoCell = (int) ($block['ukupno_index'] ?? -1) === (int) $cellIndex;
+                                        $isUkupnoCell = $blockFormulaUk !== null && (int) $cellIndex === $blockFormulaUk;
+                                        $isKolicinaCell = $blockFormulaKol !== null && (int) $cellIndex === $blockFormulaKol;
+                                        $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && $blockFormulaCena !== null && (int) $cellIndex === $blockFormulaCena;
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : null);
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';

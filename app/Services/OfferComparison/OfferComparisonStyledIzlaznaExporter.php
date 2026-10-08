@@ -147,25 +147,23 @@ class OfferComparisonStyledIzlaznaExporter
             $map = $columns[$sheetName] ?? ['cena' => null, 'ukupno' => null];
             $choiceKey = trim((string) ($line->source_file ?? $fileLabel)).'||'.$sheetName;
             $choice = $columnChoices[$choiceKey] ?? $columnChoices[$fileLabel.'||'.$sheetName] ?? null;
-            $cenaIndexes = [];
+            $skipIndexes = [];
             if (is_array($choice)) {
-                if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
-                    foreach ($choice['cena_indexes'] as $index) {
-                        $cenaIndexes[] = (int) $index;
-                    }
+                if (array_key_exists('kolicina', $choice) && $choice['kolicina'] !== null && $choice['kolicina'] !== '') {
+                    $skipIndexes[] = (int) $choice['kolicina'];
                 }
                 if (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
                     $map['cena'] = (int) $choice['cena'];
-                    $cenaIndexes[] = (int) $choice['cena'];
                 }
                 if (array_key_exists('ukupno', $choice) && $choice['ukupno'] !== null && $choice['ukupno'] !== '') {
                     $map['ukupno'] = (int) $choice['ukupno'];
+                    $skipIndexes[] = (int) $choice['ukupno'];
                 }
             }
-            if ($cenaIndexes === [] && ($map['cena'] ?? null) !== null) {
+            $cenaIndexes = [];
+            if (($map['cena'] ?? null) !== null && ! in_array((int) $map['cena'], $skipIndexes, true)) {
                 $cenaIndexes[] = (int) $map['cena'];
             }
-            $cenaIndexes = array_values(array_unique($cenaIndexes));
             $price = $priceByLine[(int) $line->id] ?? null;
             if (! $sheet || ! is_array($price)) {
                 continue;
