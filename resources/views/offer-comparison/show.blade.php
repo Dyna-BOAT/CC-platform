@@ -46,12 +46,9 @@
     .js-cmp-table thead th.oc-sticky { z-index: 5; }
     .js-cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
-    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; height: 0; overflow: hidden; pointer-events: none; }
-    .oc-cell-tools .btn { line-height: 1; pointer-events: auto; }
-    td:hover .oc-cell-tools,
-    td:focus-within .oc-cell-tools,
-    td .oc-cell-tools:has(.js-oc-cell-eye:not(.d-none)) { height: auto; overflow: visible; }
-    td .js-oc-cell-pencil { opacity: 0; }
+    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; position: relative; z-index: 3; }
+    .oc-cell-tools .btn { line-height: 1; position: relative; z-index: 4; }
+    td .js-oc-cell-pencil { opacity: 0.45; }
     td:hover .js-oc-cell-pencil,
     td:focus-within .js-oc-cell-pencil { opacity: 1; }
     .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; user-select: none; -webkit-user-select: none; }
@@ -362,36 +359,33 @@
                         <div class="small fw-semibold mb-0">Kolone predmera za cenu na koje dodajemo procenat marže iz TEP 0.</div>
                         <span class="small text-muted js-oc-value-columns-hint">Čuva se odmah</span>
                     </div>
-                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Jedinična cena se bira iz padajuće liste. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
+                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Jedinična cena se bira iz padajuće liste: prvo cena / price, pa sve ostale kolone. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
 
-                    @if($priceLikeHeaders->isNotEmpty())
+                    @if($priceHeaders->isNotEmpty())
                         @php
-                            $selectedUnitHeader = (string) ($priceLikeHeaders->firstWhere('checked', true)['label'] ?? '');
+                            $selectedUnitHeader = (string) ($priceHeaders->firstWhere('checked', true)['label'] ?? '');
                         @endphp
                         <label class="small fw-semibold mb-3 d-block">
                             Jedinična cena
                             <select name="price_headers[]" class="form-select form-select-sm mt-1" style="max-width:24rem;"
                                     @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
                                 <option value="">— izaberi kolonu —</option>
-                                @foreach($priceLikeHeaders as $colHeader)
-                                    <option value="{{ $colHeader['label'] }}" @selected($selectedUnitHeader === (string) $colHeader['label'])>{{ $colHeader['label'] }}</option>
-                                @endforeach
+                                @if($priceLikeHeaders->isNotEmpty())
+                                    <optgroup label="Cena / price">
+                                        @foreach($priceLikeHeaders as $colHeader)
+                                            <option value="{{ $colHeader['label'] }}" @selected($selectedUnitHeader === (string) $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if($otherHeaders->isNotEmpty())
+                                    <optgroup label="Ostale kolone">
+                                        @foreach($otherHeaders as $colHeader)
+                                            <option value="{{ $colHeader['label'] }}" @selected($selectedUnitHeader === (string) $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
                             </select>
                         </label>
-                    @endif
-
-                    @if($otherHeaders->isNotEmpty())
-                        <div class="small fw-semibold mb-1">Ostale kolone</div>
-                        <div class="d-flex flex-wrap gap-2 mb-3">
-                            @foreach($otherHeaders as $colHeader)
-                                <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1">
-                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $colHeader['label'] }}"
-                                           @checked(!empty($colHeader['checked']))
-                                           @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                    <span class="form-check-label">{{ $colHeader['label'] }}</span>
-                                </label>
-                            @endforeach
-                        </div>
                     @endif
 
                     @if($recapSheets !== [])
@@ -1234,7 +1228,9 @@
             <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-primary" data-cmp-filter="qty">Δ količina ({{ (int) ($counts['qty_diff'] ?? 0) }})</button>
+            {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
+            --}}
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
         </div>
@@ -2007,6 +2003,264 @@ document.addEventListener('click', function (e) {
     modalImg.src = thumb.currentSrc || thumb.src;
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
 });
+(function () {
+    const sheetView = document.getElementById('oc-sheet-view');
+    if (!sheetView) return;
+    sheetView.addEventListener('change', function () {
+        const value = sheetView.value || '';
+        if (value === '') return;
+        const base = sheetView.getAttribute('data-base-url') || window.location.pathname;
+        const url = new URL(base, window.location.origin);
+        url.searchParams.set('prikaz', '1');
+        url.searchParams.append('sheets[]', value);
+        window.location.assign(url.toString());
+    });
+})();
+(function () {
+    const grid = document.getElementById('oc-cmp-scroll');
+    if (!grid) return;
+    const cellNoteUrl = grid.getAttribute('data-cell-note-url') || '';
+
+    function fmtPrice(n) {
+        const x = Number(n);
+        if (!Number.isFinite(x)) return '—';
+        return x.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function applySavedCellNote(host, data) {
+        const note = host.querySelector('.js-oc-cell-note');
+        const editor = host.querySelector('.js-oc-cell-editor');
+        const eyeBtn = host.querySelector('.js-oc-cell-eye');
+        if (!note) return;
+        const saved = String((data && data.text) || '').trim();
+        note.textContent = saved;
+        const who = [data && data.name, data && data.at].filter(Boolean).join(' · ');
+        if (who) note.setAttribute('title', who);
+        else note.removeAttribute('title');
+        if (editor) editor.classList.add('d-none');
+        const tools = host.querySelector('.js-oc-cell-tools');
+        const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
+        const jcBid = cellKey.match(/^b:(\d+):jc$/);
+        const priceLike = !!(jcBid && saved !== '' && /[0-9]/.test(saved));
+        note.classList.toggle('js-oc-izmena-pick', priceLike);
+        if (priceLike) {
+            note.setAttribute('data-bid-id', jcBid[1]);
+            note.setAttribute('title', 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu');
+            note.classList.remove('d-none');
+            host.classList.add('js-oc-pick');
+            if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
+            const row = host.closest('tr');
+            const ukTd = row ? row.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + jcBid[1] + '"]') : null;
+            const qty = ukTd ? parseFloat(ukTd.getAttribute('data-oc-qty') || '') : NaN;
+            const priceText = saved.replace(/\s/g, '');
+            let priceNum = priceText;
+            if (priceText.indexOf(',') !== -1 && priceText.indexOf('.') !== -1) {
+                priceNum = priceText.lastIndexOf(',') > priceText.lastIndexOf('.')
+                    ? priceText.replace(/\./g, '').replace(',', '.')
+                    : priceText.replace(/,/g, '');
+            } else if (priceText.indexOf(',') !== -1) {
+                priceNum = priceText.replace(/\./g, '').replace(',', '.');
+            }
+            const price = parseFloat(priceNum);
+            const ukSpan = ukTd ? ukTd.querySelector('.js-oc-bid-ukupno') : null;
+            if (ukSpan && !Number.isNaN(qty) && !Number.isNaN(price)) {
+                ukSpan.textContent = fmtPrice(qty * price);
+            }
+        } else {
+            note.removeAttribute('data-bid-id');
+            note.classList.remove('oc-izmena-picked');
+        }
+        if (eyeBtn) {
+            eyeBtn.classList.toggle('d-none', saved === '');
+            if (!priceLike) note.classList.toggle('d-none', saved === '');
+            const icon = eyeBtn.querySelector('i');
+            if (icon) icon.className = (saved === '' || note.classList.contains('d-none')) ? 'bi bi-eye' : 'bi bi-eye-slash';
+            eyeBtn.title = note.classList.contains('d-none') ? 'Prikaži izmenu' : 'Sakrij izmenu';
+        }
+        if (data && data.recalculated) {
+            const tr = host.closest('tr');
+            const composed = data.composed || {};
+            if (tr) {
+                if (typeof window.ocPaintIzmena === 'function') {
+                    window.ocPaintIzmena(tr, {
+                        puna: data.izmena_puna,
+                        rad: data.izmena_rad,
+                        materijal: data.izmena_materijal
+                    });
+                }
+                if (typeof window.ocSyncPredmer === 'function') {
+                    window.ocSyncPredmer(tr, composed);
+                } else {
+                    tr.querySelectorAll('.js-oc-pick-value[data-oc-predmer-kind]').forEach(function (el) {
+                        const kind = el.getAttribute('data-oc-predmer-kind');
+                        if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                            el.textContent = fmtPrice(composed.cena);
+                        } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                            el.textContent = fmtPrice(composed.ukupno);
+                        }
+                    });
+                }
+                const ukupno = composed.ukupno;
+                tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
+                if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
+            }
+        }
+    }
+
+    function saveCellNote(host, opts) {
+        const options = opts || {};
+        const tools = host.querySelector('.js-oc-cell-tools');
+        const note = host.querySelector('.js-oc-cell-note');
+        const editor = host.querySelector('.js-oc-cell-editor');
+        if (!tools || !note || !editor || cellNoteUrl === '') {
+            return Promise.resolve(false);
+        }
+        if (host.getAttribute('data-oc-note-cancel') === '1') {
+            host.removeAttribute('data-oc-note-cancel');
+            return Promise.resolve(false);
+        }
+        const input = editor.querySelector('.js-oc-cell-input');
+        const text = input ? input.value.trim() : '';
+        const previous = (note.textContent || '').trim();
+        if (!options.force && text === previous) {
+            if (options.close) editor.classList.add('d-none');
+            return Promise.resolve(true);
+        }
+        if (host.getAttribute('data-oc-note-saving') === '1') {
+            return Promise.resolve(false);
+        }
+        host.setAttribute('data-oc-note-saving', '1');
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        return fetch(cellNoteUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                match_key: tools.getAttribute('data-match-key') || '',
+                cell_key: tools.getAttribute('data-cell-key') || '',
+                text: text
+            })
+        }).then(function (res) {
+            return res.json().then(function (data) { return { ok: res.ok, data: data }; }).catch(function () { return { ok: false, data: {} }; });
+        }).then(function (result) {
+            if (!result.ok) {
+                alert((result.data && result.data.message) || 'Izmena nije sačuvana.');
+                return false;
+            }
+            applySavedCellNote(host, result.data);
+            const hint = document.getElementById('oc-autosave-hint');
+            if (hint) {
+                const prev = hint.textContent;
+                hint.textContent = 'Izmena sačuvana';
+                hint.classList.add('text-success');
+                hint.classList.remove('text-muted');
+                setTimeout(function () {
+                    hint.textContent = prev || 'Čuva se odmah';
+                    hint.classList.add('text-muted');
+                    hint.classList.remove('text-success');
+                }, 1600);
+            }
+            return true;
+        }).catch(function () {
+            alert('Izmena nije sačuvana.');
+            return false;
+        }).finally(function () {
+            host.removeAttribute('data-oc-note-saving');
+        });
+    }
+
+    window.ocSaveCellNote = saveCellNote;
+
+    grid.addEventListener('mousedown', function (e) {
+        const cancelBtn = e.target.closest('.js-oc-cell-cancel');
+        if (!cancelBtn || !grid.contains(cancelBtn)) return;
+        const host = cancelBtn.closest('td');
+        if (host) host.setAttribute('data-oc-note-cancel', '1');
+    }, true);
+
+    grid.addEventListener('click', function (e) {
+        const pencil = e.target.closest('.js-oc-cell-pencil');
+        const eye = e.target.closest('.js-oc-cell-eye');
+        const cancelBtn = e.target.closest('.js-oc-cell-cancel');
+        if (!pencil && !eye && !cancelBtn) return;
+        if (!grid.contains(pencil || eye || cancelBtn)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const host = (pencil || eye || cancelBtn).closest('td');
+        if (!host) return;
+        const note = host.querySelector('.js-oc-cell-note');
+        const editor = host.querySelector('.js-oc-cell-editor');
+        const eyeBtn = host.querySelector('.js-oc-cell-eye');
+        if (pencil && editor) {
+            host.removeAttribute('data-oc-note-cancel');
+            editor.classList.remove('d-none');
+            const input = editor.querySelector('.js-oc-cell-input');
+            if (input) {
+                input.value = note ? note.textContent : '';
+                input.setAttribute('data-oc-original', input.value);
+                input.focus();
+            }
+            return;
+        }
+        if (eye && note && eyeBtn) {
+            const open = note.classList.contains('d-none');
+            note.classList.toggle('d-none', !open);
+            const icon = eyeBtn.querySelector('i');
+            if (icon) icon.className = open ? 'bi bi-eye-slash' : 'bi bi-eye';
+            eyeBtn.title = open ? 'Sakrij izmenu' : 'Prikaži izmenu';
+            return;
+        }
+        if (cancelBtn && editor) {
+            const input = editor.querySelector('.js-oc-cell-input');
+            if (input) {
+                input.value = input.getAttribute('data-oc-original') || (note ? note.textContent : '');
+            }
+            editor.classList.add('d-none');
+            host.removeAttribute('data-oc-note-cancel');
+        }
+    }, true);
+
+    grid.addEventListener('focusout', function (e) {
+        const input = e.target.closest && e.target.closest('.js-oc-cell-input');
+        if (!input || !grid.contains(input)) return;
+        const editor = input.closest('.js-oc-cell-editor');
+        const host = input.closest('td');
+        if (!editor || !host || editor.classList.contains('d-none')) return;
+        const next = e.relatedTarget;
+        if (next && editor.contains(next)) return;
+        if (next && next.closest && next.closest('.js-oc-cell-cancel')) return;
+        setTimeout(function () {
+            if (host.getAttribute('data-oc-note-cancel') === '1') {
+                host.removeAttribute('data-oc-note-cancel');
+                return;
+            }
+            if (editor.classList.contains('d-none')) return;
+            saveCellNote(host, { close: true });
+        }, 0);
+    }, true);
+
+    grid.addEventListener('keydown', function (e) {
+        const input = e.target.closest && e.target.closest('.js-oc-cell-input');
+        if (!input || !grid.contains(input)) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            const host = input.closest('td');
+            const editor = input.closest('.js-oc-cell-editor');
+            const note = host ? host.querySelector('.js-oc-cell-note') : null;
+            input.value = input.getAttribute('data-oc-original') || (note ? note.textContent : '');
+            if (editor) editor.classList.add('d-none');
+            return;
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            input.blur();
+        }
+    }, true);
+})();
 </script>
 <script>
 (function () {
@@ -2033,8 +2287,6 @@ document.addEventListener('click', function (e) {
             });
             return set;
         }
-
-        const sheetView = document.getElementById('oc-sheet-view');
 
         function sheetStatKey(file, sheet) {
             return (file || '__other__') + '|' + (sheet || '');
@@ -2122,7 +2374,6 @@ document.addEventListener('click', function (e) {
             const recapTotal = document.getElementById('oc-sheet-recap-sum');
             if (recapTotal) recapTotal.textContent = fmt(recapSum);
         }
-        recountFileFill();
 
         function recountIncludedFiles() {
             const boxes = document.querySelectorAll('.js-oc-file-filter');
@@ -2288,17 +2539,6 @@ document.addEventListener('click', function (e) {
                 scheduleSaveViewPrefs();
             });
         });
-        if (sheetView) {
-            sheetView.addEventListener('change', () => {
-                const value = sheetView.value || '';
-                if (value === '') return;
-                const base = sheetView.getAttribute('data-base-url') || window.location.pathname;
-                const url = new URL(base, window.location.origin);
-                url.searchParams.set('prikaz', '1');
-                url.searchParams.append('sheets[]', value);
-                window.location = url.toString();
-            });
-        }
         applySavedViewPrefs();
 
         const autosaveHint = document.getElementById('oc-autosave-hint');
@@ -2541,7 +2781,6 @@ document.addEventListener('click', function (e) {
         }
 
         const gridRoot = gridRootBoot;
-        const cellNoteUrl = gridRoot.getAttribute('data-cell-note-url') || '';
         const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
         gridRoot.addEventListener('click', function (e) {
             const btn = e.target.closest('.js-oc-copy-col');
@@ -2612,213 +2851,6 @@ document.addEventListener('click', function (e) {
                 fallback();
             }
         });
-        function applySavedCellNote(host, data) {
-            const note = host.querySelector('.js-oc-cell-note');
-            const editor = host.querySelector('.js-oc-cell-editor');
-            const eyeBtn = host.querySelector('.js-oc-cell-eye');
-            if (!note) return;
-            const saved = String(data.text || '').trim();
-            note.textContent = saved;
-            const who = [data.name, data.at].filter(Boolean).join(' · ');
-            if (who) note.setAttribute('title', who);
-            else note.removeAttribute('title');
-            if (editor) editor.classList.add('d-none');
-            const tools = host.querySelector('.js-oc-cell-tools');
-            const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
-            const jcBid = cellKey.match(/^b:(\d+):jc$/);
-            const priceLike = !!(jcBid && saved !== '' && /[0-9]/.test(saved));
-            note.classList.toggle('js-oc-izmena-pick', priceLike);
-            if (priceLike) {
-                note.setAttribute('data-bid-id', jcBid[1]);
-                note.setAttribute('title', 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu');
-                note.classList.remove('d-none');
-                host.classList.add('js-oc-pick');
-                if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
-                const row = host.closest('tr');
-                const ukTd = row ? row.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + jcBid[1] + '"]') : null;
-                const qty = ukTd ? parseFloat(ukTd.getAttribute('data-oc-qty') || '') : NaN;
-                const priceText = saved.replace(/\s/g, '');
-                let priceNum = priceText;
-                if (priceText.indexOf(',') !== -1 && priceText.indexOf('.') !== -1) {
-                    priceNum = priceText.lastIndexOf(',') > priceText.lastIndexOf('.')
-                        ? priceText.replace(/\./g, '').replace(',', '.')
-                        : priceText.replace(/,/g, '');
-                } else if (priceText.indexOf(',') !== -1) {
-                    priceNum = priceText.replace(/\./g, '').replace(',', '.');
-                }
-                const price = parseFloat(priceNum);
-                const ukSpan = ukTd ? ukTd.querySelector('.js-oc-bid-ukupno') : null;
-                if (ukSpan && !Number.isNaN(qty) && !Number.isNaN(price)) {
-                    ukSpan.textContent = fmt(qty * price);
-                }
-            } else {
-                note.removeAttribute('data-bid-id');
-                note.classList.remove('oc-izmena-picked');
-            }
-            if (eyeBtn) {
-                eyeBtn.classList.toggle('d-none', saved === '');
-                if (!priceLike) note.classList.toggle('d-none', saved === '');
-                const icon = eyeBtn.querySelector('i');
-                if (icon) icon.className = (saved === '' || note.classList.contains('d-none')) ? 'bi bi-eye' : 'bi bi-eye-slash';
-                eyeBtn.title = note.classList.contains('d-none') ? 'Prikaži izmenu' : 'Sakrij izmenu';
-            }
-        }
-
-        function saveCellNote(host, opts) {
-            const options = opts || {};
-            const tools = host.querySelector('.js-oc-cell-tools');
-            const note = host.querySelector('.js-oc-cell-note');
-            const editor = host.querySelector('.js-oc-cell-editor');
-            if (!tools || !note || !editor || cellNoteUrl === '') {
-                return Promise.resolve(false);
-            }
-            if (host.getAttribute('data-oc-note-cancel') === '1') {
-                host.removeAttribute('data-oc-note-cancel');
-                return Promise.resolve(false);
-            }
-            const input = editor.querySelector('.js-oc-cell-input');
-            const text = input ? input.value.trim() : '';
-            const previous = (note.textContent || '').trim();
-            if (!options.force && text === previous) {
-                if (options.close) editor.classList.add('d-none');
-                return Promise.resolve(true);
-            }
-            if (host.getAttribute('data-oc-note-saving') === '1') {
-                return Promise.resolve(false);
-            }
-            host.setAttribute('data-oc-note-saving', '1');
-            return fetch(cellNoteUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
-                    match_key: tools.getAttribute('data-match-key') || '',
-                    cell_key: tools.getAttribute('data-cell-key') || '',
-                    text: text
-                })
-            }).then((res) => res.json().then((data) => ({ ok: res.ok, data })).catch(() => ({ ok: false, data: {} })))
-                .then(({ ok, data }) => {
-                    if (!ok) {
-                        alert(data.message || 'Izmena nije sačuvana.');
-                        return false;
-                    }
-                    applySavedCellNote(host, data);
-                    if (data.recalculated) {
-                        const tr = host.closest('tr');
-                        if (tr) {
-                            paintIzmena(tr, {
-                                puna: data.izmena_puna,
-                                rad: data.izmena_rad,
-                                materijal: data.izmena_materijal
-                            });
-                            syncPredmerFromComposed(tr, data.composed || {});
-                            const ukupno = data.composed && data.composed.ukupno;
-                            tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
-                            recountFileFill();
-                        }
-                    }
-                    flashAutosave('Izmena sačuvana');
-                    return true;
-                })
-                .catch(() => {
-                    alert('Izmena nije sačuvana.');
-                    return false;
-                })
-                .finally(() => host.removeAttribute('data-oc-note-saving'));
-        }
-
-        gridRoot.addEventListener('mousedown', function (e) {
-            const cancelBtn = e.target.closest('.js-oc-cell-cancel');
-            if (!cancelBtn || !gridRoot.contains(cancelBtn)) return;
-            const host = cancelBtn.closest('td');
-            if (host) host.setAttribute('data-oc-note-cancel', '1');
-        });
-
-        gridRoot.addEventListener('click', function (e) {
-            const pencil = e.target.closest('.js-oc-cell-pencil');
-            const eye = e.target.closest('.js-oc-cell-eye');
-            const cancelBtn = e.target.closest('.js-oc-cell-cancel');
-            if (!pencil && !eye && !cancelBtn) return;
-            e.stopPropagation();
-            const host = (pencil || eye || cancelBtn).closest('td');
-            if (!host) return;
-            const note = host.querySelector('.js-oc-cell-note');
-            const editor = host.querySelector('.js-oc-cell-editor');
-            const eyeBtn = host.querySelector('.js-oc-cell-eye');
-            if (pencil && editor) {
-                host.removeAttribute('data-oc-note-cancel');
-                editor.classList.remove('d-none');
-                const input = editor.querySelector('.js-oc-cell-input');
-                if (input) {
-                    input.value = note ? note.textContent : '';
-                    input.setAttribute('data-oc-original', input.value);
-                    input.focus();
-                }
-                return;
-            }
-            if (eye && note && eyeBtn) {
-                const open = note.classList.contains('d-none');
-                note.classList.toggle('d-none', !open);
-                const icon = eyeBtn.querySelector('i');
-                if (icon) icon.className = open ? 'bi bi-eye-slash' : 'bi bi-eye';
-                eyeBtn.title = open ? 'Sakrij izmenu' : 'Prikaži izmenu';
-                return;
-            }
-            if (cancelBtn && editor) {
-                const input = editor.querySelector('.js-oc-cell-input');
-                if (input) {
-                    input.value = input.getAttribute('data-oc-original') || (note ? note.textContent : '');
-                }
-                editor.classList.add('d-none');
-                host.removeAttribute('data-oc-note-cancel');
-            }
-        });
-
-        // Izmena ćelije (olovka) — čuva se odmah na blur / Enter (bez dugmeta Sačuvaj).
-        gridRoot.addEventListener('focusout', function (e) {
-            const input = e.target.closest('.js-oc-cell-input');
-            if (!input || !gridRoot.contains(input)) return;
-            const editor = input.closest('.js-oc-cell-editor');
-            const host = input.closest('td');
-            if (!editor || !host || editor.classList.contains('d-none')) return;
-            const next = e.relatedTarget;
-            if (next && editor.contains(next)) return;
-            if (next && next.closest && next.closest('.js-oc-cell-cancel')) return;
-            // Odloži malo da mousedown na Otkaži stigne da postavi flag.
-            setTimeout(function () {
-                if (host.getAttribute('data-oc-note-cancel') === '1') {
-                    host.removeAttribute('data-oc-note-cancel');
-                    return;
-                }
-                if (editor.classList.contains('d-none')) return;
-                saveCellNote(host, { close: true });
-            }, 0);
-        });
-        gridRoot.addEventListener('keydown', function (e) {
-            const input = e.target.closest('.js-oc-cell-input');
-            if (!input || !gridRoot.contains(input)) return;
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                const host = input.closest('td');
-                const editor = input.closest('.js-oc-cell-editor');
-                const note = host ? host.querySelector('.js-oc-cell-note') : null;
-                input.value = input.getAttribute('data-oc-original') || (note ? note.textContent : '');
-                if (editor) editor.classList.add('d-none');
-                return;
-            }
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                const host = input.closest('td');
-                if (host) {
-                    input.blur();
-                }
-            }
-        });
-
         function paintIzmena(tr, picks) {
             const puna = picks && picks.puna ? String(picks.puna) : '';
             const rad = picks && picks.rad ? String(picks.rad) : '';
@@ -2832,6 +2864,10 @@ document.addEventListener('click', function (e) {
             });
         }
 
+        window.ocPaintIzmena = paintIzmena;
+        window.ocSyncPredmer = syncPredmerFromComposed;
+        window.ocRecountFileFill = recountFileFill;
+
         gridRoot.addEventListener('dblclick', function (e) {
             if (e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
             const typing = e.target.closest('.js-oc-cell-input');
@@ -2839,7 +2875,9 @@ document.addEventListener('click', function (e) {
                 e.preventDefault();
                 const host = typing.closest('td');
                 if (!host) return;
-                saveCellNote(host, { close: true, force: true }).then(function (ok) {
+                const saveNote = window.ocSaveCellNote;
+                if (!saveNote) return;
+                saveNote(host, { close: true, force: true }).then(function (ok) {
                     if (!ok) return;
                     const note = host.querySelector('.js-oc-izmena-pick');
                     if (note) note.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
@@ -3035,6 +3073,7 @@ document.addEventListener('click', function (e) {
                 .catch(() => alert('Greška pri čuvanju izbora.'))
                 .finally(() => tr.classList.remove('is-picking'));
         });
+        recountFileFill();
     }
 
     // Ručni unos linija

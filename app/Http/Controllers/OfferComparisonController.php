@@ -839,7 +839,7 @@ class OfferComparisonController extends Controller
                 foreach ($headers as $index => $headerLabel) {
                     $headerText = $this->scalarHeaderLabel($headerLabel);
                     $norm = $this->normalizeHeaderLabel($headerText);
-                    if ($norm !== '' && isset($selectedNorms[$norm]) && ! $this->headerLooksLikeQuantity($headerText)) {
+                    if ($norm !== '' && isset($selectedNorms[$norm])) {
                         $cenaIndexes[] = (int) $index;
                     }
                 }
