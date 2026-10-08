@@ -1201,6 +1201,40 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Ručno uneta JC već izabrane ponude postaje cena u predmeru (sa maržom pri prikazu).
+     */
+    private function applyManualPriceToSelectedPredmer(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, float $cena): void
+    {
+        $slot = $this->selectedSlotForBid($line, $bidId);
+        if ($slot === null) {
+            return;
+        }
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $matchKey = (string) $line->match_key;
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $cellKey = 'b:'.$bidId.':jc';
+        if (is_array($rowNotes[$cellKey] ?? null) && trim((string) ($rowNotes[$cellKey]['text'] ?? '')) !== '') {
+            $rowNotes[$cellKey]['text'] = rtrim(rtrim(number_format($cena, 4, '.', ''), '0'), '.');
+            $rowNotes[$cellKey]['at'] = now()->format('d.m.Y H:i');
+            $notes[$matchKey] = $rowNotes;
+            $meta['cell_notes'] = $notes;
+            $comparison->meta = $meta;
+        }
+        $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $cena);
+    }
+
+    private function selectedSlotForBid(OfferComparisonLine $line, int $bidId): ?string
+    {
+        return match (true) {
+            (int) $line->selected_bid_id === $bidId => 'puna',
+            (int) $line->selected_rad_bid_id === $bidId => 'rad',
+            (int) $line->selected_materijal_bid_id === $bidId => 'materijal',
+            default => null,
+        };
+    }
+
+    /**
      * Izmena jedinične cene na već izabranoj ponudi: novi iznos, pa marža i ukupno.
      *
      * @return array<string, mixed>
@@ -1211,12 +1245,7 @@ class OfferComparisonController extends Controller
             return [];
         }
         $bidId = (int) $match[1];
-        $slot = match (true) {
-            (int) $line->selected_bid_id === $bidId => 'puna',
-            (int) $line->selected_rad_bid_id === $bidId => 'rad',
-            (int) $line->selected_materijal_bid_id === $bidId => 'materijal',
-            default => null,
-        };
+        $slot = $this->selectedSlotForBid($line, $bidId);
         if ($slot === null) {
             return [];
         }
@@ -1385,10 +1414,11 @@ class OfferComparisonController extends Controller
                 continue;
             }
 
-            if ($ukupno === null && $cena !== null && $kolicina !== null) {
+            if ($cena !== null && $kolicina !== null) {
                 $ukupno = round($cena * $kolicina, 4);
             } elseif ($cena === null && $ukupno !== null && $kolicina && abs($kolicina) > 0.0000001) {
                 $cena = round($ukupno / $kolicina, 4);
+                $ukupno = round($cena * $kolicina, 4);
             }
 
             $status = OfferComparisonLineValue::STATUS_OK;
@@ -1410,6 +1440,9 @@ class OfferComparisonController extends Controller
                     'opis' => $line->opis,
                 ]
             );
+            if ($cena !== null) {
+                $this->applyManualPriceToSelectedPredmer($comparison, $line, (int) $bid->id, $cena);
+            }
             $saved++;
         }
 

@@ -3027,11 +3027,11 @@ document.addEventListener('click', function (e) {
         input.addEventListener('input', function () {
             const tr = input.closest('tr');
             const uk = tr && tr.querySelector('.js-oc-manual-ukupno');
-            if (!uk || uk.value !== '') return;
+            if (!uk) return;
             const kol = parseFloat(input.getAttribute('data-kolicina'));
             const cena = parseFloat(input.value);
             if (!isNaN(kol) && !isNaN(cena)) {
-                uk.placeholder = String(Math.round(cena * kol * 10000) / 10000);
+                uk.value = String(Math.round(cena * kol * 10000) / 10000);
             }
         });
     });
