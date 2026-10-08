@@ -1416,19 +1416,29 @@
                             $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
                                 ? (float) $composedRow['cena']
                                 : null;
-                            $composedUkupnoRaw = is_array($composedRow) && ($composedRow['ukupno'] ?? null) !== null && ($composedRow['ukupno'] ?? '') !== ''
-                                ? (float) $composedRow['ukupno']
-                                : null;
                             $writeSelectedToPredmer = ! $predmerPicked && ($marginDefined ?? false);
-                            $composedCena = ($writeSelectedToPredmer && $composedCenaRaw !== null)
-                                ? $fmtPrice(\App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat))
+                            $formulaQty = null;
+                            if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
+                                $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
+                                $formulaQty = $ocGridNumber($formulaQtyCells[$blockFormulaKol] ?? $formulaQtyCells[(string) $blockFormulaKol] ?? null);
+                            }
+                            if ($formulaQty === null && is_array($composedRow) && ($composedRow['kolicina'] ?? null) !== null && $composedRow['kolicina'] !== '') {
+                                $formulaQty = (float) $composedRow['kolicina'];
+                            }
+                            if ($formulaQty === null && $row['predmer_kolicina'] !== null && $row['predmer_kolicina'] !== '') {
+                                $formulaQty = (float) $row['predmer_kolicina'];
+                            }
+                            $marginedUnit = ($writeSelectedToPredmer && $composedCenaRaw !== null)
+                                ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
                                 : null;
-                            $composedUkupno = ($writeSelectedToPredmer && $composedUkupnoRaw !== null)
-                                ? $fmtPrice(\App\Support\OfferPriceFormat::round($composedUkupnoRaw * $marginFactor, $priceFormat))
+                            $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
+                            $marginedTotal = ($marginedUnit !== null && $formulaQty !== null)
+                                ? round($formulaQty * $marginedUnit, 4)
                                 : null;
+                            $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
                             $rowUkupnoMarza = '';
-                            if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && is_array($composedRow) && ! empty($composedRow['source_bid_id']) && ($composedRow['ukupno'] ?? null) !== null && $composedRow['ukupno'] !== '') {
-                                $rowUkupnoMarza = (string) round((float) $composedRow['ukupno'] * $marginFactor, 4);
+                            if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && $marginedTotal !== null) {
+                                $rowUkupnoMarza = (string) $marginedTotal;
                             }
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
