@@ -868,6 +868,8 @@
                 $tdFileCount = count($predmerFileFilterOptions) + ((($fileFillCounts['__other__']['total'] ?? 0) > 0) ? 1 : 0);
                 $tdMarginFactor = ($marginDefined ?? false) ? (1 + ((float) ($marginPercent ?? 0) / 100)) : 1.0;
                 $tdComposedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+                $tdValueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+                $tdPriceFormat = $priceFormat ?? \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
                 $tdValueWithMargin = 0.0;
                 $tdSheetValue = [];
                 foreach ($rows as $tdRow) {
@@ -875,10 +877,27 @@
                         continue;
                     }
                     $tdLine = $tdComposedByLine->get((int) ($tdRow['line_id'] ?? 0));
-                    if (! is_array($tdLine) || empty($tdLine['source_bid_id']) || ($tdLine['ukupno'] ?? null) === null || $tdLine['ukupno'] === '') {
+                    if (! is_array($tdLine) || empty($tdLine['source_bid_id']) || ($tdLine['cena'] ?? null) === null || $tdLine['cena'] === '') {
                         continue;
                     }
-                    $tdAmount = round((float) $tdLine['ukupno'] * $tdMarginFactor, 4);
+                    $tdQty = null;
+                    $tdColKey = trim((string) ($tdRow['source_file'] ?? '')).'||'.trim((string) ($tdRow['source_sheet'] ?? ''));
+                    $tdQtyIndex = is_array($tdValueColumns[$tdColKey] ?? null) ? ($tdValueColumns[$tdColKey]['kolicina'] ?? null) : null;
+                    $tdCells = is_array($tdRow['grid_cells'] ?? null) ? $tdRow['grid_cells'] : [];
+                    if ($tdQtyIndex !== null && $tdQtyIndex !== '' && array_key_exists((int) $tdQtyIndex, $tdCells)) {
+                        $tdQty = \App\Support\LocalizedNumber::parse($tdCells[(int) $tdQtyIndex] ?? null);
+                    }
+                    if ($tdQty === null && ($tdLine['kolicina'] ?? null) !== null && $tdLine['kolicina'] !== '') {
+                        $tdQty = (float) $tdLine['kolicina'];
+                    }
+                    if ($tdQty === null && ($tdRow['predmer_kolicina'] ?? null) !== null && $tdRow['predmer_kolicina'] !== '') {
+                        $tdQty = (float) $tdRow['predmer_kolicina'];
+                    }
+                    if ($tdQty === null) {
+                        continue;
+                    }
+                    $tdUnit = \App\Support\OfferPriceFormat::round((float) $tdLine['cena'] * $tdMarginFactor, $tdPriceFormat);
+                    $tdAmount = round($tdQty * $tdUnit, 4);
                     $tdValueWithMargin += $tdAmount;
                     $tdFileKey = trim((string) ($tdRow['source_file'] ?? ''));
                     $tdFileKey = $tdFileKey !== '' ? $tdFileKey : '__other__';
@@ -2103,6 +2122,7 @@ document.addEventListener('click', function (e) {
             const recapTotal = document.getElementById('oc-sheet-recap-sum');
             if (recapTotal) recapTotal.textContent = fmt(recapSum);
         }
+        recountFileFill();
 
         function recountIncludedFiles() {
             const boxes = document.querySelectorAll('.js-oc-file-filter');
