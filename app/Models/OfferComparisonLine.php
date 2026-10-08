@@ -57,6 +57,18 @@ class OfferComparisonLine extends Model
     }
 
     /**
+     * Red je pozicija za obradu samo kada ima i količinu i jedinicu mere.
+     */
+    public function isObradaPosition(): bool
+    {
+        if ($this->predmer_kolicina === null || $this->predmer_kolicina === '') {
+            return false;
+        }
+
+        return trim((string) ($this->jm ?? '')) !== '';
+    }
+
+    /**
      * Pokriće cene: puna ponuda (rad i materijal) ili posebno izvođenje i materijal.
      *
      * @param  Collection<int, OfferComparisonBid>  $bids

@@ -166,7 +166,7 @@ class OfferComparison extends Model
 
     public function lineIsFullyCovered(OfferComparisonLine $line): bool
     {
-        if ($this->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+        if ($this->sheetExcludedFromObrada($line->source_file, $line->source_sheet) || ! $line->isObradaPosition()) {
             return true;
         }
         $bids = $this->relationLoaded('bids') ? $this->bids : $this->bids()->get();
@@ -197,6 +197,12 @@ class OfferComparison extends Model
     public function sheetExcludedFromObrada(?string $file, ?string $sheet): bool
     {
         return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_OBRADA, true);
+    }
+
+    public function lineCountsForObrada(OfferComparisonLine $line): bool
+    {
+        return ! $this->sheetExcludedFromObrada($line->source_file, $line->source_sheet)
+            && $line->isObradaPosition();
     }
 
     private function matchSheetFlag(array $flags, ?string $file, ?string $sheet): mixed

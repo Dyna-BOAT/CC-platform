@@ -745,7 +745,7 @@
             $fileFillCounts = [];
             $sheetFillCounts = [];
             foreach ($rows as $r) {
-                if (! empty($r['van_obrade'])) {
+                if (! empty($r['van_obrade']) || ! empty($r['nije_pozicija'])) {
                     continue;
                 }
                 $fn = trim((string) ($r['source_file'] ?? ''));
@@ -1280,7 +1280,8 @@
                             data-selected-rad="{{ $selectedRad ?? '' }}"
                             data-selected-mat="{{ $selectedMat ?? '' }}"
                             data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
-                            data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}">
+                            data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
+                            data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
@@ -1777,7 +1778,7 @@ document.addEventListener('click', function (e) {
         function recountFileFill() {
             const stats = {};
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
-                if (tr.getAttribute('data-van-obrade') === '1') return;
+                if (tr.getAttribute('data-van-obrade') === '1' || tr.getAttribute('data-nije-pozicija') === '1') return;
                 const key = tr.getAttribute('data-predmer-file') || '__other__';
                 if (!stats[key]) stats[key] = { total: 0, filled: 0 };
                 stats[key].total++;

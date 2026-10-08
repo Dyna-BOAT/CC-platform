@@ -2635,7 +2635,7 @@ class OfferComparisonController extends Controller
         $lines = $comparison->relationLoaded('lines') ? $comparison->lines : $comparison->lines()->get();
         $out = [];
         foreach ($lines as $line) {
-            if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+            if (! $comparison->lineCountsForObrada($line)) {
                 continue;
             }
             $coverage = $line->priceCoverage($bids, $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
@@ -2956,13 +2956,13 @@ class OfferComparisonController extends Controller
         $lines = $comparison->relationLoaded('lines')
             ? $comparison->lines
             : $comparison->lines()->get();
-        $workLines = $lines->reject(fn ($l) => $comparison->sheetExcludedFromObrada($l->source_file, $l->source_sheet));
+        $workLines = $lines->filter(fn ($l) => $comparison->lineCountsForObrada($l));
         $total = $workLines->count();
         $filled = $workLines->filter(fn ($l) => $l->hasChosenPrice())->count();
         $groups = [];
         $bidCounts = [];
         foreach ($lines as $line) {
-            if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+            if (! $comparison->lineCountsForObrada($line)) {
                 continue;
             }
             $chosenIds = array_filter([
