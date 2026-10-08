@@ -1259,7 +1259,7 @@
                                 <th rowspan="2" @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
                                     <span class="d-inline-flex align-items-start gap-1">
                                         <span>{{ is_scalar($headerLabel) ? $headerLabel : '' }}</span>
-                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu za Excel">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
                                     </span>
@@ -1270,7 +1270,7 @@
                         <th @if($legacyIndex === 1) class="oc-sticky" @endif>
                             <span class="d-inline-flex align-items-start gap-1">
                                 <span>{{ $legacyLabel }}</span>
-                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu">
+                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu za Excel">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
                             </span>
@@ -2361,18 +2361,33 @@ document.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
             const col = btn.getAttribute('data-oc-col');
-            const tableEl = btn.closest('table');
-            if (!col || !tableEl) return;
+            const scroll = document.getElementById('oc-cmp-scroll');
+            if (!col || !scroll) return;
             const header = btn.parentElement?.querySelector('span')?.textContent?.trim() || '';
             const lines = header ? [header] : [];
-            tableEl.querySelectorAll('tbody tr.js-cmp-row').forEach((tr) => {
-                const cell = tr.querySelector('[data-oc-col="' + CSS.escape(col) + '"] .js-oc-cell-value');
-                let text = cell ? cell.textContent : '';
-                text = text.replace(/\s+/g, ' ').trim();
+            scroll.querySelectorAll('tr.js-cmp-row').forEach((tr) => {
+                const td = tr.querySelector('[data-oc-col="' + CSS.escape(col) + '"]');
+                let text = '';
+                if (td) {
+                    const value = td.querySelector('.js-oc-cell-value');
+                    text = value ? value.textContent : '';
+                    if (!String(text).trim()) {
+                        const clone = td.cloneNode(true);
+                        clone.querySelectorAll('.oc-cell-tools, .js-oc-cell-note, .js-oc-cell-editor, .js-oc-fali-badge, .js-oc-insert-after, button, img').forEach((el) => el.remove());
+                        text = clone.textContent || '';
+                    }
+                }
+                text = String(text).replace(/\s+/g, ' ').trim();
                 if (text === '—') text = '';
                 lines.push(text);
             });
-            const payload = lines.join('\n');
+            const payload = lines.join('\r\n');
+            const html = '<table><tbody>' + lines.map(function (line) {
+                return '<tr><td>' + String(line)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;') + '</td></tr>';
+            }).join('') + '</tbody></table>';
             const mark = function () {
                 const icon = btn.querySelector('i');
                 if (!icon) return;
@@ -2391,7 +2406,19 @@ document.addEventListener('click', function (e) {
                 area.remove();
                 mark();
             };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
+            if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+                const item = new ClipboardItem({
+                    'text/plain': new Blob([payload], { type: 'text/plain' }),
+                    'text/html': new Blob([html], { type: 'text/html' })
+                });
+                navigator.clipboard.write([item]).then(mark).catch(function () {
+                    if (navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(payload).then(mark).catch(fallback);
+                    } else {
+                        fallback();
+                    }
+                });
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(payload).then(mark).catch(fallback);
             } else {
                 fallback();
