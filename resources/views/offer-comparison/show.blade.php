@@ -798,6 +798,27 @@
                 $tdPct = $tdTotal > 0 ? (int) round(100 * $tdFilled / $tdTotal) : 0;
                 $tdBadge = ($tdTotal > 0 && $tdFilled === $tdTotal) ? 'text-bg-success' : ($tdFilled > 0 ? 'text-bg-primary' : 'text-bg-secondary');
                 $tdFileCount = count($predmerFileFilterOptions) + ((($fileFillCounts['__other__']['total'] ?? 0) > 0) ? 1 : 0);
+                $tdMarginFactor = ($marginDefined ?? false) ? (1 + ((float) ($marginPercent ?? 0) / 100)) : 1.0;
+                $tdComposedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+                $tdValueWithMargin = 0.0;
+                $tdSheetValue = [];
+                foreach ($rows as $tdRow) {
+                    if (! empty($tdRow['van_obrade']) || ! empty($tdRow['nije_pozicija'])) {
+                        continue;
+                    }
+                    $tdLine = $tdComposedByLine->get((int) ($tdRow['line_id'] ?? 0));
+                    if (! is_array($tdLine) || empty($tdLine['source_bid_id']) || ($tdLine['ukupno'] ?? null) === null || $tdLine['ukupno'] === '') {
+                        continue;
+                    }
+                    $tdAmount = round((float) $tdLine['ukupno'] * $tdMarginFactor, 4);
+                    $tdValueWithMargin += $tdAmount;
+                    $tdFileKey = trim((string) ($tdRow['source_file'] ?? ''));
+                    $tdFileKey = $tdFileKey !== '' ? $tdFileKey : '__other__';
+                    $tdSheetKey = trim((string) ($tdRow['source_sheet'] ?? ''));
+                    $tdSheetMapKey = $tdFileKey.'|'.$tdSheetKey;
+                    $tdSheetValue[$tdSheetMapKey] = round(($tdSheetValue[$tdSheetMapKey] ?? 0) + $tdAmount, 4);
+                }
+                $readySheetRecap = [];
             @endphp
             <div class="card mb-3" id="oc-tender-docs">
                 <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -807,7 +828,7 @@
                     </button>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
-                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Zbir izabranih pozicija">{{ $fmtPrice($selectedValue['total'] ?? 0) }}</span>
+                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Ukupna vrednost izabranih pozicija sa maržom">{{ $fmtPrice($tdValueWithMargin) }}</span>
                         <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
                         @if($aiStatus !== 'done')
                             <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
@@ -936,8 +957,24 @@
                                         @if($sheetVanObrade)
                                             <span class="badge text-bg-secondary">van obrade</span>
                                         @else
-                                            <span class="badge {{ $sfBadge }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
+                                            <span class="badge {{ $sfBadge }} js-oc-sheet-fill"
+                                                  data-file-key="{{ $fileOpt }}"
+                                                  data-sheet-key="{{ $sheet }}"
+                                                  data-sheet-short="{{ $sheetShort }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
                                         @endif
+                                        @php
+                                            if ($isReady) {
+                                                $readyAmount = $tdSheetValue[$fileOpt.'|'.$sheet] ?? $tdSheetValue[$fileOpt.'|'.$sheetShort] ?? 0;
+                                                $readySheetRecap[] = [
+                                                    'file' => $fileOpt,
+                                                    'sheet' => $sheet,
+                                                    'short' => $sheetShort,
+                                                    'filled' => (int) $sf['filled'],
+                                                    'total' => (int) $sf['total'],
+                                                    'value' => $readyAmount,
+                                                ];
+                                            }
+                                        @endphp
                                         <span class="badge text-bg-success js-oc-popunjeno"
                                               data-popunjeno-file="{{ $fileOpt }}"
                                               data-popunjeno-sheet="{{ $sheetShort }}"
@@ -1030,6 +1067,44 @@
                 </label>
                 @endif
             </div>
+                        <div class="mt-3" id="oc-sheet-recap">
+                            <div class="fw-semibold mb-1">Rekapitulacija spremnih sheetova</div>
+                            @if(($readySheetRecap ?? []) === [])
+                                <div class="text-muted">Nema sheetova označenih kao spremni.</div>
+                            @else
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered mb-0 bg-white">
+                                        <thead>
+                                            <tr>
+                                                <th>Fajl</th>
+                                                <th>Sheet</th>
+                                                <th>Popunjeno</th>
+                                                <th class="text-end">Vrednost sa maržom</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($readySheetRecap as $recap)
+                                                <tr class="js-oc-sheet-recap"
+                                                    data-file-key="{{ $recap['file'] }}"
+                                                    data-sheet-key="{{ $recap['sheet'] }}"
+                                                    data-sheet-short="{{ $recap['short'] }}">
+                                                    <td class="text-break">{{ $recap['file'] }}</td>
+                                                    <td>{{ $recap['short'] }}</td>
+                                                    <td class="js-oc-recap-fill">{{ $recap['filled'] }}/{{ $recap['total'] }}</td>
+                                                    <td class="text-end js-oc-recap-value">{{ $fmtPrice($recap['value']) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <th colspan="3">Ukupno spremni sheetovi</th>
+                                                <th class="text-end" id="oc-sheet-recap-sum">{{ $fmtPrice(array_sum(array_column($readySheetRecap, 'value'))) }}</th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            @endif
+                        </div>
                         @if(!empty($predmerAvail))
                             <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark mt-2"
                                     onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
@@ -1274,6 +1349,10 @@
                             $composedUkupno = ($writeSelectedToPredmer && $composedUkupnoRaw !== null)
                                 ? $fmtPrice(\App\Support\OfferPriceFormat::round($composedUkupnoRaw * $marginFactor, $priceFormat))
                                 : null;
+                            $rowUkupnoMarza = '';
+                            if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && is_array($composedRow) && ! empty($composedRow['source_bid_id']) && ($composedRow['ukupno'] ?? null) !== null && $composedRow['ukupno'] !== '') {
+                                $rowUkupnoMarza = (string) round((float) $composedRow['ukupno'] * $marginFactor, 4);
+                            }
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
                             @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
@@ -1289,7 +1368,8 @@
                             data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
-                            data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}">
+                            data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
+                            data-ukupno-marza="{{ $rowUkupnoMarza }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
@@ -1796,17 +1876,35 @@ document.addEventListener('click', function (e) {
 
         const sheetView = document.getElementById('oc-sheet-view');
 
+        function sheetStatKey(file, sheet) {
+            return (file || '__other__') + '|' + (sheet || '');
+        }
+
         function recountFileFill() {
             const stats = {};
+            const sheetStats = {};
+            let valueWithMargin = 0;
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
                 if (tr.getAttribute('data-van-obrade') === '1' || tr.getAttribute('data-nije-pozicija') === '1') return;
                 const key = tr.getAttribute('data-predmer-file') || '__other__';
+                const sheet = tr.getAttribute('data-source-sheet') || '';
+                const skey = sheetStatKey(key, sheet);
                 if (!stats[key]) stats[key] = { total: 0, filled: 0 };
+                if (!sheetStats[skey]) sheetStats[skey] = { total: 0, filled: 0, value: 0, file: key, sheet: sheet };
                 stats[key].total++;
+                sheetStats[skey].total++;
                 const chosen = (tr.getAttribute('data-selected-bid') || '') !== ''
                     || (tr.getAttribute('data-selected-rad') || '') !== ''
                     || (tr.getAttribute('data-selected-mat') || '') !== '';
-                if (chosen) stats[key].filled++;
+                if (chosen) {
+                    stats[key].filled++;
+                    sheetStats[skey].filled++;
+                }
+                const uk = parseFloat(tr.getAttribute('data-ukupno-marza') || '');
+                if (!Number.isNaN(uk)) {
+                    valueWithMargin += uk;
+                    sheetStats[skey].value += uk;
+                }
             });
             document.querySelectorAll('.js-oc-file-fill').forEach((el) => {
                 const key = el.getAttribute('data-file-key') || '';
@@ -1831,6 +1929,32 @@ document.addEventListener('click', function (e) {
                 summary.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
                 summary.classList.add(total > 0 && filled === total ? 'text-bg-success' : (filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
             }
+            const sumEl = document.getElementById('oc-tender-docs-sum');
+            if (sumEl) sumEl.textContent = fmt(valueWithMargin);
+            document.querySelectorAll('.js-oc-sheet-fill').forEach((el) => {
+                const file = el.getAttribute('data-file-key') || '';
+                const raw = el.getAttribute('data-sheet-key') || '';
+                const shortName = el.getAttribute('data-sheet-short') || '';
+                const s = sheetStats[sheetStatKey(file, raw)] || sheetStats[sheetStatKey(file, shortName)] || { total: 0, filled: 0 };
+                const pct = s.total ? Math.round(100 * s.filled / s.total) : 0;
+                el.textContent = s.filled + '/' + s.total + ' · ' + pct + '%';
+                el.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
+                el.classList.add(s.total > 0 && s.filled === s.total ? 'text-bg-success' : (s.filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
+            });
+            let recapSum = 0;
+            document.querySelectorAll('.js-oc-sheet-recap').forEach((row) => {
+                const file = row.getAttribute('data-file-key') || '';
+                const raw = row.getAttribute('data-sheet-key') || '';
+                const shortName = row.getAttribute('data-sheet-short') || '';
+                const s = sheetStats[sheetStatKey(file, raw)] || sheetStats[sheetStatKey(file, shortName)] || { total: 0, filled: 0, value: 0 };
+                const fillCell = row.querySelector('.js-oc-recap-fill');
+                const valueCell = row.querySelector('.js-oc-recap-value');
+                if (fillCell) fillCell.textContent = s.filled + '/' + s.total;
+                if (valueCell) valueCell.textContent = fmt(s.value || 0);
+                recapSum += s.value || 0;
+            });
+            const recapTotal = document.getElementById('oc-sheet-recap-sum');
+            if (recapTotal) recapTotal.textContent = fmt(recapSum);
         }
 
         function recountIncludedFiles() {
@@ -2572,6 +2696,12 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
+                    const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {
+                        tr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
+                    } else {
+                        tr.setAttribute('data-ukupno-marza', '');
+                    }
                     flashAutosave('Izbor sačuvan');
                     recountFileFill();
                     const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje;
@@ -2627,8 +2757,6 @@ document.addEventListener('click', function (e) {
                         }
                     }
                     if (data.selected_total !== undefined) {
-                        const sumEl = document.getElementById('oc-tender-docs-sum');
-                        if (sumEl) sumEl.textContent = fmt(data.selected_total);
                         const byFile = data.selected_by_file || {};
                         document.querySelectorAll('.js-oc-file-sum').forEach((el) => {
                             const key = el.getAttribute('data-file-key') || '';
