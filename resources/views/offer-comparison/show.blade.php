@@ -2649,6 +2649,20 @@ document.addEventListener('click', function (e) {
                         return false;
                     }
                     applySavedCellNote(host, data);
+                    if (data.recalculated) {
+                        const tr = host.closest('tr');
+                        if (tr) {
+                            paintIzmena(tr, {
+                                puna: data.izmena_puna,
+                                rad: data.izmena_rad,
+                                materijal: data.izmena_materijal
+                            });
+                            syncPredmerFromComposed(tr, data.composed || {});
+                            const ukupno = data.composed && data.composed.ukupno;
+                            tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
+                            recountFileFill();
+                        }
+                    }
                     flashAutosave('Izmena sačuvana');
                     return true;
                 })

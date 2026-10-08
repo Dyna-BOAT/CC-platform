@@ -1156,7 +1156,7 @@ class OfferComparisonController extends Controller
         $matchKey = trim($data['match_key']);
         $cellKey = $data['cell_key'];
         $text = trim((string) ($data['text'] ?? ''));
-        $line = $comparison->lines()->where('match_key', $matchKey)->first(['id', 'sifra', 'source_sheet', 'source_file']);
+        $line = $comparison->lines()->where('match_key', $matchKey)->first();
         abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
         if (preg_match('/^b:(\d+):/', $cellKey, $bidMatch)) {
             abort_unless($comparison->bids()->whereKey((int) $bidMatch[1])->exists(), 422, 'Ponuda nije deo ovog poređenja.');
@@ -1191,12 +1191,71 @@ class OfferComparisonController extends Controller
         ]);
 
         $saved = $rowNotes[$cellKey] ?? null;
+        $recalc = $this->recalcSelectedPriceAfterNote($comparison, $line, $cellKey, $text);
 
-        return response()->json([
+        return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
-        ]);
+        ], $recalc));
+    }
+
+    /**
+     * Izmena jedinične cene na već izabranoj ponudi: novi iznos, pa marža i ukupno.
+     *
+     * @return array<string, mixed>
+     */
+    private function recalcSelectedPriceAfterNote(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text): array
+    {
+        if (! preg_match('/^b:(\d+):jc$/', $cellKey, $match)) {
+            return [];
+        }
+        $bidId = (int) $match[1];
+        $slot = match (true) {
+            (int) $line->selected_bid_id === $bidId => 'puna',
+            (int) $line->selected_rad_bid_id === $bidId => 'rad',
+            (int) $line->selected_materijal_bid_id === $bidId => 'materijal',
+            default => null,
+        };
+        if ($slot === null) {
+            return [];
+        }
+
+        $comparison->refresh();
+        $picks = is_array($comparison->meta['jc_izmena_pick'][(string) $line->id] ?? null)
+            ? $comparison->meta['jc_izmena_pick'][(string) $line->id]
+            : [];
+        $usingIzmena = (int) ($picks[$slot] ?? 0) === $bidId;
+        $amount = LocalizedNumber::parse($text);
+        if (! $usingIzmena && $amount === null) {
+            return [];
+        }
+
+        $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, $amount !== null, $amount);
+        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
+        $composer = app(OfferComparisonComposer::class);
+        $composed = $composer->compose($comparison);
+        $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+        $margin = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $this->marginIsDefined($comparison)) {
+            $factor = 1 + ($margin / 100);
+            if (($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '') {
+                $composedLine['cena'] = OfferPriceFormat::round((float) $composedLine['cena'] * $factor, $priceFormat);
+            }
+            if (($composedLine['ukupno'] ?? null) !== null && $composedLine['ukupno'] !== '') {
+                $composedLine['ukupno'] = OfferPriceFormat::round((float) $composedLine['ukupno'] * $factor, $priceFormat);
+            }
+            $composedLine['margin_percent'] = $margin;
+        }
+
+        return [
+            'recalculated' => true,
+            'composed' => $composedLine,
+            'izmena_puna' => $izmenaPick['puna'] ?? null,
+            'izmena_rad' => $izmenaPick['rad'] ?? null,
+            'izmena_materijal' => $izmenaPick['materijal'] ?? null,
+        ];
     }
 
     public function updateDraftComment(
