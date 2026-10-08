@@ -792,6 +792,7 @@ class OfferComparisonController extends Controller
             'recap.*.indexes.*' => 'integer|min:0|max:80',
             'formula_jedinicna' => 'nullable|string|max:200',
             'formula_kolicina' => 'nullable|string|max:200',
+            'formula_ukupno' => 'nullable|string|max:200',
         ]);
 
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
@@ -846,11 +847,12 @@ class OfferComparisonController extends Controller
             $cenaIndexes = array_values(array_unique($cenaIndexes));
             $formulaJc = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna'] ?? ''));
             $formulaKol = $this->headerIndexByLabel($headers, (string) ($data['formula_kolicina'] ?? ''));
+            $formulaUk = $this->headerIndexByLabel($headers, (string) ($data['formula_ukupno'] ?? ''));
             $stored[(string) $key] = [
                 'kolicina' => $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
                 'cena' => $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
                 'cena_indexes' => $cenaIndexes,
-                'ukupno' => $this->guessHeaderIndex($headers, 'ukupno'),
+                'ukupno' => $formulaUk ?? $this->guessHeaderIndex($headers, 'ukupno'),
             ];
             $file = trim((string) ($grid['file'] ?? ''));
             $labels[] = ($file !== '' ? $file.' · ' : '').($sheetName !== '' ? $sheetName : 'sheet');
@@ -865,7 +867,7 @@ class OfferComparisonController extends Controller
         $meta['price_formula'] = [
             'jedinicna' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna'] ?? '')),
             'kolicina' => $this->scalarHeaderLabel((string) ($data['formula_kolicina'] ?? '')),
-            'ukupno' => 'jedinicna_x_kolicina',
+            'ukupno' => $this->scalarHeaderLabel((string) ($data['formula_ukupno'] ?? '')),
         ];
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));

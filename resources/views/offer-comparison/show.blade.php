@@ -421,6 +421,10 @@
                         $formulaSaved = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
                         $formulaJedinicna = trim((string) ($formulaSaved['jedinicna'] ?? ''));
                         $formulaKolicina = trim((string) ($formulaSaved['kolicina'] ?? ''));
+                        $formulaUkupno = trim((string) ($formulaSaved['ukupno'] ?? ''));
+                        if ($formulaUkupno === 'jedinicna_x_kolicina') {
+                            $formulaUkupno = '';
+                        }
                         if ($formulaJedinicna === '') {
                             $formulaJedinicna = (string) ($priceLikeHeaders->firstWhere('checked', true)['label'] ?? $priceLikeHeaders->first()['label'] ?? '');
                         }
@@ -428,6 +432,12 @@
                             $formulaKolicina = (string) ($priceHeaders->first(function ($col) {
                                 $name = mb_strtolower((string) ($col['label'] ?? ''));
                                 return str_contains($name, 'količ') || str_contains($name, 'kolic');
+                            })['label'] ?? '');
+                        }
+                        if ($formulaUkupno === '') {
+                            $formulaUkupno = (string) ($priceHeaders->first(function ($col) {
+                                $name = mb_strtolower((string) ($col['label'] ?? ''));
+                                return str_contains($name, 'ukup');
                             })['label'] ?? '');
                         }
                     @endphp
@@ -454,11 +464,22 @@
                                     @endforeach
                                 </select>
                             </label>
+                            <label class="small mb-0">
+                                Cena ukupno
+                                <select name="formula_ukupno" class="form-select form-select-sm mt-1" style="min-width:14rem;"
+                                        @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                    <option value="">— kolona —</option>
+                                    @foreach($priceHeaders as $colHeader)
+                                        <option value="{{ $colHeader['label'] }}" @selected($formulaUkupno === $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
                         </div>
                         <div class="small mb-0" id="oc-price-formula">
                             Jedinična cena = <strong class="js-oc-formula-jc">{{ $formulaJedinicna !== '' ? $formulaJedinicna : '—' }}</strong><br>
-                            Ukupno = <strong class="js-oc-formula-jc">{{ $formulaJedinicna !== '' ? $formulaJedinicna : 'jedinična cena' }}</strong>
-                            × <strong class="js-oc-formula-kol">{{ $formulaKolicina !== '' ? $formulaKolicina : 'količina' }}</strong>
+                            Cena ukupno = <strong class="js-oc-formula-jc">{{ $formulaJedinicna !== '' ? $formulaJedinicna : 'jedinična cena' }}</strong>
+                            × <strong class="js-oc-formula-kol">{{ $formulaKolicina !== '' ? $formulaKolicina : 'količina' }}</strong>,
+                            upis u kolonu <strong class="js-oc-formula-uk">{{ $formulaUkupno !== '' ? $formulaUkupno : '—' }}</strong>
                         </div>
                     </div>
 
@@ -2315,18 +2336,23 @@ document.addEventListener('click', function (e) {
             function paintPriceFormula() {
                 const jc = valueColumnsForm.querySelector('[name="formula_jedinicna"]');
                 const kol = valueColumnsForm.querySelector('[name="formula_kolicina"]');
+                const uk = valueColumnsForm.querySelector('[name="formula_ukupno"]');
                 const jcLabel = jc && jc.selectedOptions[0] ? jc.selectedOptions[0].text : '—';
                 const kolLabel = kol && kol.selectedOptions[0] ? kol.selectedOptions[0].text : 'količina';
+                const ukLabel = uk && uk.selectedOptions[0] ? uk.selectedOptions[0].text : '—';
                 valueColumnsForm.querySelectorAll('.js-oc-formula-jc').forEach((el) => {
                     el.textContent = !jc || jc.value === '' ? '—' : jcLabel;
                 });
                 valueColumnsForm.querySelectorAll('.js-oc-formula-kol').forEach((el) => {
                     el.textContent = !kol || kol.value === '' ? 'količina' : kolLabel;
                 });
+                valueColumnsForm.querySelectorAll('.js-oc-formula-uk').forEach((el) => {
+                    el.textContent = !uk || uk.value === '' ? '—' : ukLabel;
+                });
             }
             valueColumnsForm.addEventListener('change', function (e) {
                 if (!e.target) return;
-                if (e.target.name === 'formula_jedinicna' || e.target.name === 'formula_kolicina') {
+                if (e.target.name === 'formula_jedinicna' || e.target.name === 'formula_kolicina' || e.target.name === 'formula_ukupno') {
                     paintPriceFormula();
                 }
                 if (e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') return;
