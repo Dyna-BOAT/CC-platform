@@ -76,6 +76,14 @@
         text-underline-offset: 0.15em;
         filter: brightness(0.92);
     }
+    #oc-cmp-scroll.oc-copy-mode td { cursor: cell; }
+    #oc-cmp-scroll.oc-copy-mode .oc-cell-tools,
+    #oc-cmp-scroll.oc-copy-mode .js-oc-insert-after,
+    #oc-cmp-scroll.oc-copy-mode .js-oc-copy-col { visibility: hidden; }
+    td.oc-copy-sel {
+        box-shadow: inset 0 0 0 2px #198754;
+        background: #e8f6ee !important;
+    }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
     .oc-picked {
         outline: 2px solid #0d6efd;
@@ -1234,6 +1242,7 @@
             --}}
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
+            <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Kopiraj ćelije</button>
         </div>
         <div class="oc-table-scroll-wrap">
             <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
@@ -2116,6 +2125,232 @@
 
 @push('scripts')
 <script>
+(function () {
+    const grid = document.getElementById('oc-cmp-scroll');
+    const btn = document.getElementById('oc-copy-cells');
+    if (!grid || !btn) return;
+    let on = false;
+    let anchor = null;
+
+    function rowTds(tr) {
+        return Array.from(tr.querySelectorAll(':scope > td'));
+    }
+
+    function visibleRows(table) {
+        return Array.from(table.querySelectorAll('tbody tr.js-cmp-row')).filter(function (tr) {
+            if (tr.style.display === 'none') return false;
+            const block = tr.closest('.js-oc-sheet-block');
+            return !block || block.style.display !== 'none';
+        });
+    }
+
+    function posOf(td) {
+        const tr = td.closest('tr');
+        const table = td.closest('table');
+        if (!tr || !table || !tr.classList.contains('js-cmp-row')) return null;
+        const rows = visibleRows(table);
+        const rowIndex = rows.indexOf(tr);
+        const colIndex = rowTds(tr).indexOf(td);
+        if (rowIndex < 0 || colIndex < 0) return null;
+        return { table: table, rows: rows, rowIndex: rowIndex, colIndex: colIndex, td: td };
+    }
+
+    function clearSel() {
+        grid.querySelectorAll('td.oc-copy-sel').forEach(function (td) {
+            td.classList.remove('oc-copy-sel');
+        });
+    }
+
+    function paintButton() {
+        const n = grid.querySelectorAll('td.oc-copy-sel').length;
+        btn.classList.toggle('btn-success', on);
+        btn.classList.toggle('btn-outline-success', !on);
+        if (!on) {
+            btn.textContent = 'Kopiraj ćelije';
+            return;
+        }
+        btn.textContent = n > 0 ? ('Kopiraj (' + n + ')') : 'Prekini kopiranje';
+    }
+
+    function setMode(next) {
+        on = next;
+        grid.classList.toggle('oc-copy-mode', on);
+        if (!on) {
+            clearSel();
+            anchor = null;
+        } else {
+            grid.querySelectorAll('.js-oc-cell-editor').forEach(function (editor) {
+                editor.classList.add('d-none');
+            });
+        }
+        paintButton();
+    }
+
+    function cellText(td) {
+        const value = td.querySelector('.js-oc-cell-value');
+        let text = value ? value.textContent : '';
+        if (!String(text).trim()) {
+            const clone = td.cloneNode(true);
+            clone.querySelectorAll('.oc-cell-tools, .js-oc-cell-note, .js-oc-cell-editor, .js-oc-fali-badge, .js-oc-insert-after, button, img, .badge').forEach(function (el) {
+                el.remove();
+            });
+            text = clone.textContent || '';
+        }
+        text = String(text).replace(/\s+/g, ' ').trim();
+        if (text === '—') text = '';
+        return text;
+    }
+
+    function selectedMatrix() {
+        const cells = Array.from(grid.querySelectorAll('td.oc-copy-sel'));
+        if (!cells.length) return [];
+        const table = cells[0].closest('table');
+        const rows = visibleRows(table);
+        let r1 = Infinity;
+        let r2 = -1;
+        let c1 = Infinity;
+        let c2 = -1;
+        const picked = new Set(cells);
+        cells.forEach(function (td) {
+            const pos = posOf(td);
+            if (!pos || pos.table !== table) return;
+            r1 = Math.min(r1, pos.rowIndex);
+            r2 = Math.max(r2, pos.rowIndex);
+            c1 = Math.min(c1, pos.colIndex);
+            c2 = Math.max(c2, pos.colIndex);
+        });
+        const matrix = [];
+        for (let r = r1; r <= r2; r++) {
+            const tds = rowTds(rows[r]);
+            const line = [];
+            for (let c = c1; c <= c2; c++) {
+                line.push(tds[c] && picked.has(tds[c]) ? cellText(tds[c]) : '');
+            }
+            matrix.push(line);
+        }
+        return matrix;
+    }
+
+    function copySelection() {
+        const matrix = selectedMatrix();
+        if (!matrix.length) return Promise.resolve(false);
+        const payload = matrix.map(function (line) { return line.join('\t'); }).join('\r\n');
+        const html = '<table><tbody>' + matrix.map(function (line) {
+            return '<tr>' + line.map(function (cell) {
+                return '<td>' + String(cell).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</td>';
+            }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+        const write = function () {
+            if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+                return navigator.clipboard.write([new ClipboardItem({
+                    'text/plain': new Blob([payload], { type: 'text/plain' }),
+                    'text/html': new Blob([html], { type: 'text/html' })
+                })]);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                return navigator.clipboard.writeText(payload);
+            }
+            const area = document.createElement('textarea');
+            area.value = payload;
+            area.setAttribute('readonly', 'readonly');
+            area.style.position = 'fixed';
+            area.style.left = '-9999px';
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            area.remove();
+            return Promise.resolve();
+        };
+        return write().then(function () {
+            btn.textContent = 'Kopirano';
+            setTimeout(function () { setMode(false); }, 700);
+        }).catch(function () {
+            btn.textContent = 'Nije kopirano';
+            setTimeout(paintButton, 1200);
+        });
+    }
+
+    function applyClick(td, e) {
+        const pos = posOf(td);
+        if (!pos) return;
+        if (anchor && anchor.table !== pos.table && !e.shiftKey) {
+            clearSel();
+            anchor = null;
+        }
+        if (e.shiftKey && anchor && anchor.table === pos.table) {
+            clearSel();
+            const r1 = Math.min(anchor.rowIndex, pos.rowIndex);
+            const r2 = Math.max(anchor.rowIndex, pos.rowIndex);
+            const c1 = Math.min(anchor.colIndex, pos.colIndex);
+            const c2 = Math.max(anchor.colIndex, pos.colIndex);
+            for (let r = r1; r <= r2; r++) {
+                const tds = rowTds(anchor.rows[r] || pos.rows[r]);
+                for (let c = c1; c <= c2 && c < tds.length; c++) {
+                    if (tds[c]) tds[c].classList.add('oc-copy-sel');
+                }
+            }
+        } else if (e.ctrlKey || e.metaKey) {
+            if (anchor && anchor.table !== pos.table) clearSel();
+            td.classList.toggle('oc-copy-sel');
+            anchor = pos;
+        } else {
+            clearSel();
+            td.classList.add('oc-copy-sel');
+            anchor = pos;
+        }
+        paintButton();
+    }
+
+    btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!on) {
+            setMode(true);
+            return;
+        }
+        const n = grid.querySelectorAll('td.oc-copy-sel').length;
+        if (n === 0) {
+            setMode(false);
+            return;
+        }
+        copySelection();
+    });
+
+    function blockGridEvent(e) {
+        if (!on || !grid.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('#oc-copy-cells')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+    }
+
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
+        grid.addEventListener(type, function (e) {
+            if (!on) return;
+            blockGridEvent(e);
+            if (type === 'mousedown') {
+                const td = e.target.closest('td');
+                if (td && grid.contains(td)) applyClick(td, e);
+            }
+        }, true);
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (!on) return;
+        const typing = e.target && (e.target.closest && e.target.closest('input, textarea, select'));
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            setMode(false);
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C') && !typing) {
+            if (grid.querySelector('td.oc-copy-sel')) {
+                e.preventDefault();
+                copySelection();
+            }
+        }
+    });
+})();
 document.addEventListener('click', function (e) {
     const thumb = e.target.closest('.js-oc-grid-image');
     if (!thumb) return;
