@@ -54,7 +54,7 @@
     td .js-oc-cell-pencil { opacity: 0; }
     td:hover .js-oc-cell-pencil,
     td:focus-within .js-oc-cell-pencil { opacity: 1; }
-    .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; }
+    .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; user-select: none; -webkit-user-select: none; }
     .oc-izmena-picked { outline: 2px solid #0d6efd; background: #e7f1ff; font-weight: 700; }
     .oc-cell-note {
         margin-top: 0.25rem;
@@ -2287,12 +2287,14 @@ document.addEventListener('click', function (e) {
             const tools = host.querySelector('.js-oc-cell-tools');
             const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
             const jcBid = cellKey.match(/^b:(\d+):jc$/);
-            const priceLike = jcBid && saved !== '' && /[0-9]/.test(saved) && !/[A-Za-zŠĐČĆŽšđčćž]/.test(saved);
-            note.classList.toggle('js-oc-izmena-pick', !!priceLike);
+            const priceLike = !!(jcBid && saved !== '' && /[0-9]/.test(saved));
+            note.classList.toggle('js-oc-izmena-pick', priceLike);
             if (priceLike) {
                 note.setAttribute('data-bid-id', jcBid[1]);
                 note.setAttribute('title', 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu');
                 note.classList.remove('d-none');
+                host.classList.add('js-oc-pick');
+                if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
             } else {
                 note.removeAttribute('data-bid-id');
                 note.classList.remove('oc-izmena-picked');
@@ -2461,10 +2463,29 @@ document.addEventListener('click', function (e) {
         }
 
         gridRoot.addEventListener('dblclick', function (e) {
-            const izmenaEl = e.target.closest('.js-oc-izmena-pick');
-            if (!izmenaEl && e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-cell-input')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
+            const typing = e.target.closest('.js-oc-cell-input');
+            if (typing) {
+                e.preventDefault();
+                const host = typing.closest('td');
+                if (!host) return;
+                saveCellNote(host, { close: true, force: true }).then(function (ok) {
+                    if (!ok) return;
+                    const note = host.querySelector('.js-oc-izmena-pick');
+                    if (note) note.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+                });
+                return;
+            }
+            let izmenaEl = e.target.closest('.js-oc-izmena-pick');
+            const noteEl = e.target.closest('.js-oc-cell-note');
+            if (!izmenaEl && noteEl && /[0-9]/.test(noteEl.textContent || '')) {
+                const tools = noteEl.parentElement && noteEl.parentElement.querySelector('.js-oc-cell-tools');
+                const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
+                if (/^b:\d+:jc$/.test(cellKey)) izmenaEl = noteEl;
+            }
+            if (!izmenaEl && e.target.closest('.js-oc-cell-editor, .js-oc-cell-note')) return;
             // Cela pick ćelija (ne samo span vrednosti) — lakše pogoditi dupli klik.
-            const cell = (izmenaEl && izmenaEl.closest('.js-oc-pick')) || e.target.closest('.js-oc-pick');
+            const cell = e.target.closest('.js-oc-pick') || (izmenaEl && izmenaEl.closest('td'));
             if (!cell || !gridRoot.contains(cell)) return;
             e.preventDefault();
             e.stopPropagation();
@@ -2476,7 +2497,8 @@ document.addEventListener('click', function (e) {
             if (!tr) return;
             const lineId = tr.getAttribute('data-line-id');
             if (!lineId) return;
-            const rawBid = cell.getAttribute('data-bid-id');
+            let rawBid = cell.getAttribute('data-bid-id');
+            if ((rawBid === null || rawBid === '') && izmenaEl) rawBid = izmenaEl.getAttribute('data-bid-id');
             const clickedBid = rawBid === null || rawBid === '' ? '' : String(parseInt(rawBid, 10));
             const currentCombined = tr.getAttribute('data-selected-bid') || '';
             const currentRad = tr.getAttribute('data-selected-rad') || '';
@@ -2523,7 +2545,12 @@ document.addEventListener('click', function (e) {
                     'X-CSRF-TOKEN': csrf,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ bid_id: bidId, slot: slot, use_izmena: useIzmena && bidId !== null })
+                body: JSON.stringify({
+                    bid_id: bidId,
+                    slot: slot,
+                    use_izmena: useIzmena && bidId !== null,
+                    izmena_text: (useIzmena && izmenaEl) ? (izmenaEl.textContent || '').trim() : null
+                })
             }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
                 .then(({ ok, data }) => {
                     if (!ok) {

@@ -182,6 +182,14 @@ class OfferComparisonComposer
         if (! is_array($picks) || ! in_array($bidId, array_map('intval', $picks), true)) {
             return null;
         }
+        $amounts = $this->comparison->meta['jc_izmena_amount'][(string) $line->id] ?? null;
+        if (is_array($amounts)) {
+            foreach ($picks as $slot => $pickedBid) {
+                if ((int) $pickedBid === $bidId && isset($amounts[$slot]) && is_numeric($amounts[$slot])) {
+                    return (float) $amounts[$slot];
+                }
+            }
+        }
         $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
 
         return LocalizedNumber::parse($note);

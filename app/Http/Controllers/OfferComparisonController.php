@@ -1810,6 +1810,7 @@ class OfferComparisonController extends Controller
             'bid_id' => 'nullable|integer',
             'slot' => 'nullable|in:rad,materijal,puna,all',
             'use_izmena' => 'nullable|boolean',
+            'izmena_text' => 'nullable|string|max:2000',
         ]);
 
         $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
@@ -1826,9 +1827,13 @@ class OfferComparisonController extends Controller
             }
             $line->loadMissing('values');
             $value = $line->valueForBid($bidId);
-            $izmenaCena = $request->boolean('use_izmena')
-                ? $this->jcIzmenaAmount($comparison, $line, $bidId)
-                : null;
+            $izmenaCena = null;
+            if ($request->boolean('use_izmena')) {
+                $izmenaCena = LocalizedNumber::parse($request->input('izmena_text'));
+                if ($izmenaCena === null) {
+                    $izmenaCena = $this->jcIzmenaAmount($comparison, $line, $bidId);
+                }
+            }
             if ($request->boolean('use_izmena') && $izmenaCena === null) {
                 return response()->json(['message' => 'Izmena jedinične cene nije broj. Upiši cenu u izmenu te kolone.'], 422);
             }
@@ -1845,7 +1850,14 @@ class OfferComparisonController extends Controller
         }
 
         $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
-        $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, (string) $slot, $request->boolean('use_izmena'));
+        $izmenaPick = $this->storeJcIzmenaPick(
+            $comparison,
+            $line,
+            $bidId,
+            (string) $slot,
+            $request->boolean('use_izmena'),
+            $request->boolean('use_izmena') ? LocalizedNumber::parse($request->input('izmena_text')) : null
+        );
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
             : 'Vraćena cena predmera', [
@@ -2648,43 +2660,60 @@ class OfferComparisonController extends Controller
     /**
      * @return array<string, int>
      */
-    private function storeJcIzmenaPick(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId, string $slot, bool $useIzmena): array
+    private function storeJcIzmenaPick(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId, string $slot, bool $useIzmena, ?float $amount = null): array
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $picks = is_array($meta['jc_izmena_pick'] ?? null) ? $meta['jc_izmena_pick'] : [];
+        $amounts = is_array($meta['jc_izmena_amount'] ?? null) ? $meta['jc_izmena_amount'] : [];
         $key = (string) $line->id;
         $row = is_array($picks[$key] ?? null) ? $picks[$key] : [];
+        $amountRow = is_array($amounts[$key] ?? null) ? $amounts[$key] : [];
 
         if ($bidId === null || $slot === 'all') {
-            if ($slot === 'all' || $bidId === null && $slot === 'all') {
+            if ($slot === 'all') {
                 $row = [];
+                $amountRow = [];
             } else {
-                unset($row[$slot]);
+                unset($row[$slot], $amountRow[$slot]);
             }
         } elseif ($useIzmena) {
             $row[$slot] = $bidId;
+            $parsed = $amount ?? $this->jcIzmenaAmount($comparison, $line, $bidId);
+            if ($parsed !== null) {
+                $amountRow[$slot] = $parsed;
+            }
         } else {
-            unset($row[$slot]);
+            unset($row[$slot], $amountRow[$slot]);
         }
 
         if ($slot === 'puna') {
-            unset($row['rad'], $row['materijal']);
+            unset($row['rad'], $row['materijal'], $amountRow['rad'], $amountRow['materijal']);
         } elseif ($slot === 'rad' || $slot === 'materijal') {
-            unset($row['puna']);
+            unset($row['puna'], $amountRow['puna']);
         }
 
         $clean = [];
+        $cleanAmounts = [];
         foreach (['puna', 'rad', 'materijal'] as $name) {
             if (isset($row[$name]) && (int) $row[$name] > 0) {
                 $clean[$name] = (int) $row[$name];
+                if (isset($amountRow[$name]) && is_numeric($amountRow[$name])) {
+                    $cleanAmounts[$name] = (float) $amountRow[$name];
+                }
             }
         }
         if ($clean === []) {
-            unset($picks[$key]);
+            unset($picks[$key], $amounts[$key]);
         } else {
             $picks[$key] = $clean;
+            if ($cleanAmounts === []) {
+                unset($amounts[$key]);
+            } else {
+                $amounts[$key] = $cleanAmounts;
+            }
         }
         $meta['jc_izmena_pick'] = $picks;
+        $meta['jc_izmena_amount'] = $amounts;
         $comparison->update(['meta' => $meta]);
 
         return $clean;
