@@ -2076,15 +2076,15 @@ document.addEventListener('click', function (e) {
                 const badge = el.parentElement?.querySelector('.js-oc-file-popunjeno[data-file-key="' + CSS.escape(key) + '"]');
                 if (badge) badge.hidden = !(s.total > 0 && s.filled === s.total);
             });
+            let total = 0;
+            let filled = 0;
+            Object.keys(stats).forEach((key) => {
+                total += stats[key].total;
+                filled += stats[key].filled;
+            });
+            const pct = total ? Math.round(100 * filled / total) : 0;
             const summary = document.getElementById('oc-tender-docs-fill');
             if (summary) {
-                let total = 0;
-                let filled = 0;
-                Object.keys(stats).forEach((key) => {
-                    total += stats[key].total;
-                    filled += stats[key].filled;
-                });
-                const pct = total ? Math.round(100 * filled / total) : 0;
                 summary.textContent = 'Popunjeno ' + filled + '/' + total + ' · ' + pct + '%';
                 summary.classList.remove('text-bg-success', 'text-bg-primary', 'text-bg-secondary');
                 summary.classList.add(total > 0 && filled === total ? 'text-bg-success' : (filled > 0 ? 'text-bg-primary' : 'text-bg-secondary'));
