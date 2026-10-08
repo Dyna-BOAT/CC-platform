@@ -95,12 +95,10 @@ class ZapisnikDocxExporter
             'Mesto čuvanja/Fajl' => $values['storage_location'],
             'Predmet sastanka' => $values['subject'],
             'Projekat' => $values['project'],
-            'Datum i vreme održavanja sastanka' => $values['meeting_date'],
+            'Datum održavanja sastanka' => $values['meeting_date'],
             'Mesto održavanja' => $values['location'],
             'Prisutni' => $values['participants'],
             'Odsutni' => $values['absent_participants'],
-            'Početak' => $values['start_time'],
-            'Završetak' => $values['end_time'],
             'Zapisnik vodio' => $values['prepared_by'],
             'Datum izrade' => $values['record_date'],
             'Dostavljeno' => $values['distribution_list'],
@@ -224,8 +222,6 @@ class ZapisnikDocxExporter
             'location' => $z->location ?: '—',
             'participants' => $this->multilineNames($z->participants),
             'absent_participants' => $this->multilineNames($z->absent_participants),
-            'start_time' => $this->timeValue($z->start_time),
-            'end_time' => $this->timeValue($z->end_time),
             'record_date' => $recordDate,
             'prepared_by' => $z->prepared_by ?: ($z->user?->name ?? '—'),
             'distribution_list' => $z->distribution_list ?: 'Učesnicima sastanka, Uprava kompanije',
@@ -430,13 +426,6 @@ class ZapisnikDocxExporter
         }
 
         return trim((string) preg_replace('/\s*;\s*/u', "\n", $value));
-    }
-
-    private function timeValue(?string $value): string
-    {
-        $value = trim((string) $value);
-
-        return $value !== '' ? substr($value, 0, 5) : '—';
     }
 
     private function sanitizeText(string $value): string

@@ -6,7 +6,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
             <h2 class="fw-bold text-blue mb-1">Obaveštenja drugih</h2>
-            <p class="text-muted mb-0">Poslata korisnicima u kojima ti nisi primalac. Otvaranje ovde ne menja tuđe pročitano.</p>
+            <p class="text-muted mb-0">Poslata drugim korisnicima, i kad si i ti među primaocima. Otvaranje ovde ne menja tuđe pročitano.</p>
         </div>
         <a href="{{ route('notifications.index') }}" class="btn btn-outline-dark btn-sm">Moja obaveštenja</a>
     </div>
@@ -67,7 +67,7 @@
     {{ $notifications->links('pagination.custom') }}
     @else
     <div class="alert alert-info text-center shadow-sm rounded-3 mb-0">
-        Nema obaveštenja u kojima nisi primalac.
+        Nema obaveštenja poslatih drugim korisnicima.
     </div>
     @endif
 </div>

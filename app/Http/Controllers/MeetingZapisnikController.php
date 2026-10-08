@@ -388,8 +388,6 @@ class MeetingZapisnikController extends Controller
             'record_date' => 'nullable|date',
             'location' => 'nullable|string|max:255',
             'storage_location' => 'nullable|string|max:255',
-            'start_time' => 'nullable|date_format:H:i',
-            'end_time' => 'nullable|date_format:H:i',
             'participants' => 'nullable|string|max:5000',
             'absent_participants' => 'nullable|string|max:5000',
             'agenda' => 'nullable|string|max:20000',
@@ -405,6 +403,8 @@ class MeetingZapisnikController extends Controller
         if ($data['meeting_type'] !== 'kooperanti') {
             $data['grupa_radova_id'] = null;
         }
+        $data['start_time'] = null;
+        $data['end_time'] = null;
         $zapisnik->fill($data);
         $wasReady = $zapisnik->isReadyForSend();
         $zapisnik->save();

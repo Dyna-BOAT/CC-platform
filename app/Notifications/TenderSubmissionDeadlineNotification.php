@@ -23,11 +23,11 @@ class TenderSubmissionDeadlineNotification extends Notification
     public function toDatabase(object $notifiable): array
     {
         $rok = $this->tender->rok_za_predaju
-            ? Carbon::parse($this->tender->rok_za_predaju)->format('d.m.Y. H:i')
+            ? Carbon::parse($this->tender->rok_za_predaju)->format('d.m.Y.')
             : '-';
 
         $daysLeft = $this->tender->rok_za_predaju
-            ? (int) Carbon::today()->diffInDays(Carbon::parse($this->tender->rok_za_predaju)->startOfDay(), false)
+            ? (int) round(Carbon::today()->diffInDays(Carbon::parse($this->tender->rok_za_predaju)->startOfDay(), false))
             : null;
 
         $daysLabel = match (true) {

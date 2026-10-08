@@ -19,8 +19,8 @@ class NotificationController extends Controller
     }
 
     /**
-     * Obaveštenja čiji primaoci ne uključuju ulogovanog admina.
-     * Isto slanje (isti sadržaj u istom minutu) prikazuje se jednom.
+     * Obaveštenja koja su stigla i drugim korisnicima.
+     * Isto slanje (isti sadržaj u istom minutu) prikazuje se jednom, uključujući slučaj kad je admin takođe primalac.
      */
     public function others(Request $request)
     {
@@ -142,7 +142,7 @@ class NotificationController extends Controller
             )
             ->where('notifiable_type', User::class)
             ->groupByRaw("type, data, {$bucket}")
-            ->havingRaw('SUM(CASE WHEN notifiable_id = ? THEN 1 ELSE 0 END) = 0', [$userId]);
+            ->havingRaw('SUM(CASE WHEN notifiable_id <> ? THEN 1 ELSE 0 END) > 0', [$userId]);
     }
 
     /**

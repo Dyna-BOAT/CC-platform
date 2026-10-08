@@ -47,12 +47,12 @@ class NotifyTenderSubmissionDeadlines extends Command
 
         foreach ($tenders as $tender) {
             $rok = Carbon::parse($tender->rok_za_predaju)->startOfDay();
-            $daysLeft = $today->diffInDays($rok, false);
+            $daysLeft = (int) round($today->copy()->startOfDay()->diffInDays($rok, false));
 
             Log::info("📅 Tender #{$tender->id} „{$tender->name}“ — preostalo dana: {$daysLeft}");
 
-            // Od 7 dana pre (uključujući danas): daysLeft = 0..6
-            if ($daysLeft < 0 || $daysLeft >= 7) {
+            // Dan roka i svih 7 dana pre njega (0..7).
+            if ($daysLeft < 0 || $daysLeft > 7) {
                 continue;
             }
 

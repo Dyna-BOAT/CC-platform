@@ -415,20 +415,6 @@
                         <input type="text" name="storage_location" class="form-control"
                                value="{{ old('storage_location', $zapisnik->storage_location ?: 'Server') }}">
                     </div>
-                    <div class="col-12 coordination-only mb-n2">
-                        <div class="fw-semibold">Trajanje koordinacionog sastanka</div>
-                        <div class="small text-muted">Unesite vreme početka i vreme završetka.</div>
-                    </div>
-                    <div class="col-md-2 coordination-only">
-                        <label class="form-label">Vreme početka</label>
-                        <input type="time" name="start_time" class="form-control"
-                               value="{{ old('start_time', $zapisnik->start_time ? substr($zapisnik->start_time, 0, 5) : '') }}">
-                    </div>
-                    <div class="col-md-2 coordination-only">
-                        <label class="form-label">Vreme završetka</label>
-                        <input type="time" name="end_time" class="form-control"
-                               value="{{ old('end_time', $zapisnik->end_time ? substr($zapisnik->end_time, 0, 5) : '') }}">
-                    </div>
                     <div class="col-md-4">
                         <label class="form-label">Izlazni format</label>
                         <select name="export_format" class="form-select">
