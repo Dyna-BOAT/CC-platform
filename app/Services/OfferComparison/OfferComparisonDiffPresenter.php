@@ -38,7 +38,8 @@ class OfferComparisonDiffPresenter
                 $line,
                 $bids,
                 $gridRows[(string) $line->match_key] ?? null,
-                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+                $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)
             );
         }
 
@@ -81,7 +82,7 @@ class OfferComparisonDiffPresenter
      * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
      * @return array<string, mixed>
      */
-    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null, bool $materialOnlySheet = false): array
+    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null, bool $materialOnlySheet = false, bool $excludedFromObrada = false): array
     {
         $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
         $bidCells = [];
@@ -133,8 +134,8 @@ class OfferComparisonDiffPresenter
 
         $coverage = $line->priceCoverage($bids, $materialOnlySheet);
         $selectedBidId = $coverage['combined'];
-        $faliMaterijal = $coverage['fali_materijal'];
-        $faliIzvodjenje = $coverage['fali_izvodjenje'];
+        $faliMaterijal = $excludedFromObrada ? false : $coverage['fali_materijal'];
+        $faliIzvodjenje = $excludedFromObrada ? false : $coverage['fali_izvodjenje'];
         if ($faliMaterijal || $faliIzvodjenje) {
             $filters[] = 'fali_materijal';
         }
@@ -170,6 +171,7 @@ class OfferComparisonDiffPresenter
             'selected_materijal_bid_id' => $coverage['materijal'],
             'fali_materijal' => $faliMaterijal,
             'fali_izvodjenje' => $faliIzvodjenje,
+            'van_obrade' => $excludedFromObrada,
             'naknadni_radovi' => $naknadniRadovi,
             'sifra' => $line->sifra,
             'redni_broj' => $line->redni_broj,

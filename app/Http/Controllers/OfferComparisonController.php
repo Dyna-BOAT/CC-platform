@@ -1099,30 +1099,36 @@ class OfferComparisonController extends Controller
         $data = $request->validate([
             'file_name' => 'required|string|max:255',
             'sheet_name' => 'required|string|max:191',
-            'material_only' => 'required|in:0,1',
+            'role' => 'nullable|in:materijal,opis,legenda,prilog,rekapitulacija',
         ]);
         $file = trim($data['file_name']);
         $sheet = trim($data['sheet_name']);
         abort_unless($this->predmerSheetExists($comparison, $file, $sheet), 422, 'Sheet nije deo tenderske dokumentacije.');
 
+        $role = trim((string) ($data['role'] ?? ''));
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        $flags = is_array($meta['material_only_sheets'] ?? null) ? $meta['material_only_sheets'] : [];
+        $roles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
         $key = $file.'||'.$sheet;
-        if ((string) $data['material_only'] === '1') {
-            $flags[$key] = true;
+        if ($role === '') {
+            unset($roles[$key]);
         } else {
-            unset($flags[$key]);
+            $roles[$key] = $role;
         }
-        $meta['material_only_sheets'] = $flags;
+        $meta['sheet_roles'] = $roles;
+        $legacy = is_array($meta['material_only_sheets'] ?? null) ? $meta['material_only_sheets'] : [];
+        unset($legacy[$key]);
+        $meta['material_only_sheets'] = $legacy;
         $comparison->update(['meta' => $meta]);
-        $this->logPrep($comparison, 'sheet_samo_materijal', (string) $data['material_only'] === '1' ? 'samo materijal' : 'skidanje oznake', [
+        $label = $role === '' ? 'skinuta oznaka' : (OfferComparison::SHEET_ROLES[$role] ?? $role);
+        $this->logPrep($comparison, 'sheet_oznaka', $label, [
             'file' => $file,
             'sheet' => $sheet,
+            'role' => $role,
         ]);
 
-        return back()->with('success', (string) $data['material_only'] === '1'
-            ? 'Sheet je označen kao samo materijal. „Fali izvođenje“ se na njemu ne traži.'
-            : 'Oznaka „samo materijal“ je skinuta sa sheeta.');
+        return back()->with('success', $role === ''
+            ? 'Oznaka sheeta je skinuta.'
+            : 'Sheet je označen: '.$label.'.');
     }
 
     public function storeCellNote(Request $request, OfferComparison $comparison)
@@ -1894,8 +1900,8 @@ class OfferComparisonController extends Controller
                 && $comparison->lines->every(fn ($l) => $comparison->lineIsFullyCovered($l)),
             'totals' => [
                 'ukupno' => $composed['total'],
-                'selected_count' => $composed['selected_count'],
-                'line_count' => $composed['line_count'],
+                'selected_count' => $fillStats['filled'],
+                'line_count' => $fillStats['total'],
                 'included_count' => $composed['included_count'],
                 'missing_materijal_count' => $missingMaterijalCount,
             ],
@@ -2629,6 +2635,9 @@ class OfferComparisonController extends Controller
         $lines = $comparison->relationLoaded('lines') ? $comparison->lines : $comparison->lines()->get();
         $out = [];
         foreach ($lines as $line) {
+            if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+                continue;
+            }
             $coverage = $line->priceCoverage($bids, $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
             if (! $coverage['fali_materijal'] && ! $coverage['fali_izvodjenje']) {
                 continue;
@@ -2947,11 +2956,15 @@ class OfferComparisonController extends Controller
         $lines = $comparison->relationLoaded('lines')
             ? $comparison->lines
             : $comparison->lines()->get();
-        $total = $lines->count();
-        $filled = $lines->filter(fn ($l) => $l->hasChosenPrice())->count();
+        $workLines = $lines->reject(fn ($l) => $comparison->sheetExcludedFromObrada($l->source_file, $l->source_sheet));
+        $total = $workLines->count();
+        $filled = $workLines->filter(fn ($l) => $l->hasChosenPrice())->count();
         $groups = [];
         $bidCounts = [];
         foreach ($lines as $line) {
+            if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+                continue;
+            }
             $chosenIds = array_filter([
                 $line->selected_bid_id ? (int) $line->selected_bid_id : null,
                 $line->selected_rad_bid_id ? (int) $line->selected_rad_bid_id : null,

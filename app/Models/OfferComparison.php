@@ -152,24 +152,63 @@ class OfferComparison extends Model
         return false;
     }
 
+    /** @var array<string, string> */
+    public const SHEET_ROLES = [
+        'materijal' => 'Samo materijal',
+        'opis' => 'OPIS',
+        'legenda' => 'LEGENDA',
+        'prilog' => 'Prilog',
+        'rekapitulacija' => 'Rekapitulacija',
+    ];
+
+    /** @var list<string> */
+    public const SHEET_ROLES_OUTSIDE_OBRADA = ['opis', 'legenda', 'prilog', 'rekapitulacija'];
+
     public function lineIsFullyCovered(OfferComparisonLine $line): bool
     {
+        if ($this->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+            return true;
+        }
         $bids = $this->relationLoaded('bids') ? $this->bids : $this->bids()->get();
 
         return $line->isFullyCovered($bids, $this->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
     }
 
+    public function sheetRole(?string $file, ?string $sheet): ?string
+    {
+        $roles = $this->meta['sheet_roles'] ?? [];
+        $role = is_array($roles) ? $this->matchSheetFlag($roles, $file, $sheet) : null;
+        if (is_string($role) && isset(self::SHEET_ROLES[$role])) {
+            return $role;
+        }
+        $legacy = $this->meta['material_only_sheets'] ?? [];
+        if (is_array($legacy) && $this->matchSheetFlag($legacy, $file, $sheet)) {
+            return 'materijal';
+        }
+
+        return null;
+    }
+
     public function sheetIsMaterialOnly(?string $file, ?string $sheet): bool
     {
-        $flags = $this->meta['material_only_sheets'] ?? [];
-        if (! is_array($flags) || $flags === []) {
-            return false;
+        return $this->sheetRole($file, $sheet) === 'materijal';
+    }
+
+    public function sheetExcludedFromObrada(?string $file, ?string $sheet): bool
+    {
+        return in_array($this->sheetRole($file, $sheet), self::SHEET_ROLES_OUTSIDE_OBRADA, true);
+    }
+
+    private function matchSheetFlag(array $flags, ?string $file, ?string $sheet): mixed
+    {
+        if ($flags === []) {
+            return null;
         }
         $file = trim((string) $file);
         $sheet = trim((string) $sheet);
         $short = preg_match('/^F\d+:\s*(.+)$/u', $sheet, $m) ? $m[1] : $sheet;
-        foreach ($flags as $key => $on) {
-            if (! $on) {
+        foreach ($flags as $key => $value) {
+            if ($value === false || $value === null || $value === '' || $value === 0 || $value === '0') {
                 continue;
             }
             $parts = explode('||', (string) $key, 2);
@@ -180,10 +219,10 @@ class OfferComparison extends Model
             }
             $storedShort = preg_match('/^F\d+:\s*(.+)$/u', $storedSheet, $sm) ? $sm[1] : $storedSheet;
             if ($storedSheet === $sheet || $storedSheet === $short || $storedShort === $sheet || $storedShort === $short) {
-                return true;
+                return $value === true ? true : $value;
             }
         }
 
-        return false;
+        return null;
     }
 }

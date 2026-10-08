@@ -287,8 +287,8 @@
                     <div class="text-muted small">Naša vrednost (količine investitora × izabrane jc)</div>
                     <div class="fs-4 fw-bold" id="oc-total">{{ $fmtPrice($composed['total'] ?? 0) }}</div>
                     <div class="small text-muted">
-                        Izabrano <span id="oc-selected-count">{{ (int) ($composed['selected_count'] ?? 0) }}</span>
-                        od <span id="oc-line-count">{{ (int) ($composed['line_count'] ?? count($rows)) }}</span> pozicija
+                        Izabrano <span id="oc-selected-count">{{ (int) ($fillStats['filled'] ?? 0) }}</span>
+                        od <span id="oc-line-count">{{ (int) ($fillStats['total'] ?? 0) }}</span> pozicija
                         · Popunjeno <span id="oc-fill-percent">{{ (int) ($fillStats['percent'] ?? 0) }}</span>%.
                         Bez klika ostaje cena iz predmera investitora.
                     </div>
@@ -745,6 +745,9 @@
             $fileFillCounts = [];
             $sheetFillCounts = [];
             foreach ($rows as $r) {
+                if (! empty($r['van_obrade'])) {
+                    continue;
+                }
                 $fn = trim((string) ($r['source_file'] ?? ''));
                 $key = $fn !== '' ? $fn : '__other__';
                 if (! isset($fileFillCounts[$key])) {
@@ -919,6 +922,8 @@
                                         $sf = $sheetFillCounts[$fileOpt.'|'.$sheetShort] ?? $sheetFillCounts[$fileOpt.'|'.$sheet] ?? ['total' => 0, 'filled' => 0];
                                         $sfPct = $sf['total'] > 0 ? (int) round(100 * $sf['filled'] / $sf['total']) : 0;
                                         $sfBadge = ($sf['total'] > 0 && $sf['filled'] === $sf['total']) ? 'text-bg-success' : ($sf['filled'] > 0 ? 'text-bg-primary' : 'text-bg-secondary');
+                                        $sheetRole = $comparison->sheetRole($fileOpt, $sheet) ?: $comparison->sheetRole($fileOpt, $sheetShort);
+                                        $sheetVanObrade = in_array($sheetRole, \App\Models\OfferComparison::SHEET_ROLES_OUTSIDE_OBRADA, true);
                                     @endphp
                                     <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                         <label class="form-check mb-0">
@@ -926,7 +931,11 @@
                                                    @checked(in_array($sheet, $predmerSelected ?? [], true))>
                                             <span class="form-check-label">{{ $sheetShort }}</span>
                                         </label>
-                                        <span class="badge {{ $sfBadge }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
+                                        @if($sheetVanObrade)
+                                            <span class="badge text-bg-secondary">van obrade</span>
+                                        @else
+                                            <span class="badge {{ $sfBadge }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
+                                        @endif
                                         <span class="badge text-bg-success js-oc-popunjeno"
                                               data-popunjeno-file="{{ $fileOpt }}"
                                               data-popunjeno-sheet="{{ $sheetShort }}"
@@ -956,24 +965,25 @@
                                                 ?? ($sheetComments ?? [])[$fileOpt.'||'.$sheetShort]
                                                 ?? [];
                                         @endphp
-                                        <div class="w-100">
+                                        <div class="w-100 mt-1">
                                             @php
-                                                $sheetMaterialOnly = $comparison->sheetIsMaterialOnly($fileOpt, $sheet)
-                                                    || $comparison->sheetIsMaterialOnly($fileOpt, $sheetShort);
+                                                $sheetRole = $sheetRole ?? ($comparison->sheetRole($fileOpt, $sheet) ?: $comparison->sheetRole($fileOpt, $sheetShort));
                                             @endphp
-                                            @if($sheetMaterialOnly)
-                                                <span class="badge text-bg-info mt-1">Samo materijal</span>
-                                            @endif
                                             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                                                <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline">
+                                                <form method="POST" action="{{ route('offer-comparison.sheet-material-only', $comparison) }}" class="d-inline-flex align-items-center gap-2">
                                                     @csrf
                                                     <input type="hidden" name="file_name" value="{{ $fileOpt }}">
                                                     <input type="hidden" name="sheet_name" value="{{ $sheet }}">
-                                                    <input type="hidden" name="material_only" value="{{ $sheetMaterialOnly ? '0' : '1' }}">
-                                                    <button type="submit" class="btn btn-sm {{ $sheetMaterialOnly ? 'btn-info' : 'btn-outline-info' }} mt-1">
-                                                        {{ $sheetMaterialOnly ? 'Skini: samo materijal' : 'Označi: samo materijal' }}
-                                                    </button>
+                                                    <label class="small text-muted mb-0">Oznaka</label>
+                                                    <select name="role" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                                                        <option value="">Bez oznake</option>
+                                                        @foreach(\App\Models\OfferComparison::SHEET_ROLES as $roleKey => $roleLabel)
+                                                            <option value="{{ $roleKey }}" @selected($sheetRole === $roleKey)>{{ $roleLabel }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </form>
+                                            @elseif($sheetRole)
+                                                <span class="badge text-bg-info">{{ \App\Models\OfferComparison::SHEET_ROLES[$sheetRole] }}</span>
                                             @endif
                                             @foreach($sheetNotes as $note)
                                                 <div class="small mt-1">
@@ -1269,7 +1279,8 @@
                             data-selected-bid="{{ $selectedBid ?? '' }}"
                             data-selected-rad="{{ $selectedRad ?? '' }}"
                             data-selected-mat="{{ $selectedMat ?? '' }}"
-                            data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}">
+                            data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
+                            data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
@@ -1766,6 +1777,7 @@ document.addEventListener('click', function (e) {
         function recountFileFill() {
             const stats = {};
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
+                if (tr.getAttribute('data-van-obrade') === '1') return;
                 const key = tr.getAttribute('data-predmer-file') || '__other__';
                 if (!stats[key]) stats[key] = { total: 0, filled: 0 };
                 stats[key].total++;
@@ -2484,6 +2496,10 @@ document.addEventListener('click', function (e) {
                     }
                     if (selectedEl && data.totals) {
                         selectedEl.textContent = String(data.totals.selected_count ?? 0);
+                    }
+                    const lineCountEl = document.getElementById('oc-line-count');
+                    if (lineCountEl && data.totals && data.totals.line_count !== undefined) {
+                        lineCountEl.textContent = String(data.totals.line_count);
                     }
                     const fillEl = document.getElementById('oc-fill-percent');
                     if (fillEl && data.fill_percent !== undefined) {
