@@ -28,6 +28,7 @@ use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
+use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TenderTeamAccess;
 use App\Support\UserRoleAccess;
@@ -706,6 +707,7 @@ class OfferComparisonController extends Controller
         $comparison->loadMissing('tender');
         $marginDefined = $this->marginIsDefined($comparison);
         $marginPercent = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
@@ -751,6 +753,7 @@ class OfferComparisonController extends Controller
             'canViewLog',
             'marginDefined',
             'marginPercent',
+            'priceFormat',
             'izlaznaLocked',
             'fillStats',
             'availableListaDocs',
@@ -868,6 +871,24 @@ class OfferComparisonController extends Controller
         }
 
         return back()->with('success', $message);
+    }
+
+    public function savePriceFormat(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        if (! $this->canEditObrada($comparison) || $comparison->izlaznaPublished()) {
+            return back()->with('error', 'Format cene se ne menja na ovoj obradi.');
+        }
+
+        $data = $request->validate([
+            'price_format' => 'required|string|max:32',
+        ]);
+        $format = OfferPriceFormat::normalize($data['price_format']);
+        $meta = $comparison->meta ?? [];
+        $meta['price_format'] = $format;
+        $comparison->update(['meta' => $meta]);
+
+        return back()->with('success', 'Format cene posle marže: '.OfferPriceFormat::option($format)['label']);
     }
 
     public function saveViewPrefs(Request $request, OfferComparison $comparison)
@@ -1791,13 +1812,14 @@ class OfferComparisonController extends Controller
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
         $margin = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $this->marginIsDefined($comparison)) {
             $factor = 1 + ($margin / 100);
             if (($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '') {
-                $composedLine['cena'] = round((float) $composedLine['cena'] * $factor, 4);
+                $composedLine['cena'] = OfferPriceFormat::round((float) $composedLine['cena'] * $factor, $priceFormat);
             }
             if (($composedLine['ukupno'] ?? null) !== null && $composedLine['ukupno'] !== '') {
-                $composedLine['ukupno'] = round((float) $composedLine['ukupno'] * $factor, 4);
+                $composedLine['ukupno'] = OfferPriceFormat::round((float) $composedLine['ukupno'] * $factor, $priceFormat);
             }
             $composedLine['margin_percent'] = $margin;
         }

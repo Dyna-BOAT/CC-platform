@@ -1096,6 +1096,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.cell-note');
     Route::post('/poredjenje-ponuda/{comparison}/kolone-vrednosti', [\App\Http\Controllers\OfferComparisonController::class, 'saveValueColumns'])
         ->name('offer-comparison.value-columns');
+    Route::post('/poredjenje-ponuda/{comparison}/format-cene', [\App\Http\Controllers\OfferComparisonController::class, 'savePriceFormat'])
+        ->name('offer-comparison.price-format');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateDraftComment'])
         ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])

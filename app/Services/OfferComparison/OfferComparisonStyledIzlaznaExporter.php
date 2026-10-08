@@ -4,6 +4,7 @@ namespace App\Services\OfferComparison;
 
 use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
+use App\Support\OfferPriceFormat;
 use App\Services\Predmer\PredmerExcelReader;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -54,18 +55,19 @@ class OfferComparisonStyledIzlaznaExporter
                 ? round((float) $tenderMargin, 4)
                 : round((float) ($comparison->meta['margin_percent'] ?? 0), 4);
             $factor = 1 + ($margin / 100);
+            $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
             $composed = $this->composer->compose($comparison);
             $priceByLine = [];
             foreach ($composed['lines'] ?? [] as $row) {
                 $lineId = (int) ($row['line_id'] ?? 0);
                 $base = $row['cena'] !== null && $row['cena'] !== '' ? (float) $row['cena'] : null;
-                $priced = $base !== null ? round($base * $factor, 4) : null;
+                $priced = $base !== null ? OfferPriceFormat::round($base * $factor, $priceFormat) : null;
                 $qty = $row['kolicina'] !== null && $row['kolicina'] !== '' ? (float) $row['kolicina'] : null;
                 $total = null;
                 if ($qty !== null && $priced !== null) {
-                    $total = round($qty * $priced, 4);
+                    $total = OfferPriceFormat::round($qty * $priced, $priceFormat);
                 } elseif ($row['ukupno'] !== null && $row['ukupno'] !== '') {
-                    $total = round((float) $row['ukupno'] * $factor, 4);
+                    $total = OfferPriceFormat::round((float) $row['ukupno'] * $factor, $priceFormat);
                 }
                 $row['cena'] = $priced;
                 $row['ukupno'] = $total;
@@ -90,7 +92,7 @@ class OfferComparisonStyledIzlaznaExporter
                     continue;
                 }
 
-                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine, $columnChoices);
+                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine, $columnChoices, $priceFormat);
                 $entry = $this->uniqueZipName((string) ($source['name'] ?: $source['label']), $usedNames);
                 $zip->addFile($filled, $entry);
                 $temps[] = $filled;
@@ -119,7 +121,7 @@ class OfferComparisonStyledIzlaznaExporter
      * @param  array<int, array<string, mixed>>  $priceByLine
      * @param  array<string, array<string, mixed>>  $columnChoices
      */
-    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine, array $columnChoices = []): string
+    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine, array $columnChoices = [], string $priceFormat = OfferPriceFormat::DEFAULT): string
     {
         $columns = $this->reader->priceColumnsBySheet($path);
         $items = $this->runner->parseOfferItems($path, null, $fileLabel);
@@ -170,9 +172,9 @@ class OfferComparisonStyledIzlaznaExporter
             }
 
             foreach ($cenaIndexes as $cenaIndex) {
-                $this->writePrice($sheet, $cenaIndex, $rowNumber, $price['cena'] ?? null);
+                $this->writePrice($sheet, $cenaIndex, $rowNumber, $price['cena'] ?? null, $priceFormat);
             }
-            $this->writeTotal($sheet, $map['ukupno'] ?? null, $rowNumber, $price['ukupno'] ?? null);
+            $this->writeTotal($sheet, $map['ukupno'] ?? null, $rowNumber, $price['ukupno'] ?? null, $priceFormat);
         }
 
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'xlsx');
@@ -188,16 +190,17 @@ class OfferComparisonStyledIzlaznaExporter
         return $out;
     }
 
-    private function writePrice(Worksheet $sheet, ?int $column, int $row, mixed $value): void
+    private function writePrice(Worksheet $sheet, ?int $column, int $row, mixed $value, string $priceFormat): void
     {
         if ($column === null || $value === null || $value === '') {
             return;
         }
         $cell = $sheet->getCell([$column + 1, $row]);
         $cell->setValue((float) $value);
+        $cell->getStyle()->getNumberFormat()->setFormatCode(OfferPriceFormat::excelCode($priceFormat));
     }
 
-    private function writeTotal(Worksheet $sheet, ?int $column, int $row, mixed $value): void
+    private function writeTotal(Worksheet $sheet, ?int $column, int $row, mixed $value, string $priceFormat): void
     {
         if ($column === null || $value === null || $value === '') {
             return;
@@ -207,6 +210,7 @@ class OfferComparisonStyledIzlaznaExporter
             return;
         }
         $cell->setValue((float) $value);
+        $cell->getStyle()->getNumberFormat()->setFormatCode(OfferPriceFormat::excelCode($priceFormat));
     }
 
     private function isFormula(Cell $cell): bool

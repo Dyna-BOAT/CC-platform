@@ -8,6 +8,8 @@
     $counts = $diff['counts'] ?? [];
     $missingMaterijalCount = (int) ($diff['missing_materijal_count'] ?? ($counts['fali_materijal'] ?? 0));
     $fmt = fn ($n) => $n === null || $n === '' ? '—' : number_format((float) $n, 2, ',', '.');
+    $priceFormat = \App\Support\OfferPriceFormat::normalize($priceFormat ?? ($comparison->meta['price_format'] ?? null));
+    $fmtPrice = fn ($n) => \App\Support\OfferPriceFormat::format($n, $priceFormat);
     $composed = $composed ?? ['total' => 0, 'selected_count' => 0, 'line_count' => count($rows), 'included_count' => 0];
     $selectUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/izbor');
     $tipOptions = $tipOptions ?? \App\Models\ListaPonuda::tipAngazovanjaOptions();
@@ -283,7 +285,7 @@
             <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
                 <div>
                     <div class="text-muted small">Naša vrednost (količine investitora × izabrane jc)</div>
-                    <div class="fs-4 fw-bold" id="oc-total">{{ $fmt($composed['total'] ?? 0) }}</div>
+                    <div class="fs-4 fw-bold" id="oc-total">{{ $fmtPrice($composed['total'] ?? 0) }}</div>
                     <div class="small text-muted">
                         Izabrano <span id="oc-selected-count">{{ (int) ($composed['selected_count'] ?? 0) }}</span>
                         od <span id="oc-line-count">{{ (int) ($composed['line_count'] ?? count($rows)) }}</span> pozicija
@@ -321,6 +323,18 @@
                         @if($comparison->tender_id)
                             <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi Marža % u TEP 0">Izmena na TEP 0</a>
                         @endif
+                        <form method="POST" action="{{ route('offer-comparison.price-format', $comparison) }}" class="d-flex align-items-center gap-1">
+                            @csrf
+                            <label for="oc-price-format" class="small text-muted mb-0">Format cene</label>
+                            <select name="price_format" id="oc-price-format" class="form-select form-select-sm" style="width:auto;max-width:22rem;"
+                                    title="Primenjuje se na cene i ukupno posle obračuna marže"
+                                    @if(!($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif
+                                    onchange="this.form.submit()">
+                                @foreach(\App\Support\OfferPriceFormat::options() as $formatKey => $formatOpt)
+                                    <option value="{{ $formatKey }}" @selected($priceFormat === $formatKey)>{{ $formatOpt['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </form>
                         <span class="small text-muted" id="oc-autosave-hint" title="Izbori cena i izmene ćelija">Čuva se odmah</span>
                         <button type="button" class="btn btn-outline-dark" id="oc-download-obrada">
                             Preuzmi dokument obrade
@@ -789,7 +803,7 @@
                     </button>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
-                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Zbir izabranih pozicija">{{ $fmt($selectedValue['total'] ?? 0) }}</span>
+                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Zbir izabranih pozicija">{{ $fmtPrice($selectedValue['total'] ?? 0) }}</span>
                         <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
                         @if($aiStatus !== 'done')
                             <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
@@ -874,7 +888,7 @@
                             <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
                             <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
                             <span class="badge {{ $ffBadge }} js-oc-file-fill" data-file-key="{{ $fileOpt }}">Popunjeno {{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
-                            <span class="badge text-bg-dark js-oc-file-sum" data-file-key="{{ $fileOpt }}" title="Zbir izabranih pozicija">{{ $fmt(($selectedValue['by_file'][$fileOpt] ?? 0)) }}</span>
+                            <span class="badge text-bg-dark js-oc-file-sum" data-file-key="{{ $fileOpt }}" title="Zbir izabranih pozicija">{{ $fmtPrice(($selectedValue['by_file'][$fileOpt] ?? 0)) }}</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
                             @if(! $aiFileDone)
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
@@ -981,7 +995,7 @@
                     <span class="form-check-label d-inline-flex flex-wrap align-items-center gap-1">
                         <span>Ostalo / bez fajla</span>
                         <span class="badge {{ $ffOtherBadge }} js-oc-file-fill" data-file-key="__other__">Popunjeno {{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
-                        <span class="badge text-bg-dark js-oc-file-sum" data-file-key="__other__" title="Zbir izabranih pozicija">{{ $fmt(($selectedValue['by_file']['__other__'] ?? 0)) }}</span>
+                        <span class="badge text-bg-dark js-oc-file-sum" data-file-key="__other__" title="Zbir izabranih pozicija">{{ $fmtPrice(($selectedValue['by_file']['__other__'] ?? 0)) }}</span>
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
@@ -1032,7 +1046,8 @@
                  data-select-url="{{ $selectUrlTpl }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
-                 data-margin-percent="{{ (float) ($marginPercent ?? 0) }}">
+                 data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
+                 data-price-format="{{ $priceFormat }}">
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $sheetBlocks = [];
@@ -1222,10 +1237,10 @@
                                 : null;
                             $writeSelectedToPredmer = ! $predmerPicked && ($marginDefined ?? false);
                             $composedCena = ($writeSelectedToPredmer && $composedCenaRaw !== null)
-                                ? $fmt(round($composedCenaRaw * $marginFactor, 4))
+                                ? $fmtPrice(\App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat))
                                 : null;
                             $composedUkupno = ($writeSelectedToPredmer && $composedUkupnoRaw !== null)
-                                ? $fmt(round($composedUkupnoRaw * $marginFactor, 4))
+                                ? $fmtPrice(\App\Support\OfferPriceFormat::round($composedUkupnoRaw * $marginFactor, $priceFormat))
                                 : null;
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
@@ -1343,8 +1358,8 @@
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @php
-                                $origCena = $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '—' : $fmt($row['predmer_cena']);
-                                $origUkupno = $row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmt($row['predmer_ukupno']);
+                                $origCena = $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '—' : $fmtPrice($row['predmer_cena']);
+                                $origUkupno = $row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']);
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
                                 $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
                             @endphp
@@ -1426,7 +1441,7 @@
                                                 @if($canPick) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    {{ $fmt($v['cena'] ?? null) }}
+                                                    {{ $fmtPrice($v['cena'] ?? null) }}
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jc', 'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
@@ -1435,7 +1450,7 @@
                                                 @if($canPick) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    {{ $fmt($v['ukupno'] ?? null) }}
+                                                    {{ $fmtPrice($v['ukupno'] ?? null) }}
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
@@ -2047,9 +2062,22 @@ document.addEventListener('click', function (e) {
         const faliSummary = document.getElementById('oc-fali-materijal-summary');
         const faliCountEl = document.getElementById('oc-fali-materijal-count');
 
+        const priceFormats = @json(\App\Support\OfferPriceFormat::forJs());
+        const priceFormatKey = (gridRootBoot && gridRootBoot.getAttribute('data-price-format')) || 'sr_2';
         function fmt(n) {
             if (n === null || n === undefined || n === '') return '—';
-            return Number(n).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const opt = priceFormats[priceFormatKey] || priceFormats.sr_2;
+            const decimals = opt.decimals;
+            const negative = Number(n) < 0;
+            const abs = Math.abs(Number(n));
+            const fixed = abs.toFixed(decimals);
+            const parts = fixed.split('.');
+            let whole = parts[0];
+            if (opt.thousands) {
+                whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, opt.thousands);
+            }
+            const text = decimals > 0 ? whole + opt.decimal + parts[1] : whole;
+            return negative ? '-' + text : text;
         }
 
         function setFaliMaterijal(tr, on, reason) {

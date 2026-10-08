@@ -3,6 +3,7 @@
 namespace App\Services\OfferComparison;
 
 use App\Models\OfferComparison;
+use App\Support\OfferPriceFormat;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -28,6 +29,7 @@ class OfferComparisonExcelWriter
         $withMargin = array_key_exists('margin_percent', $composed);
         $margin = $withMargin ? (float) $composed['margin_percent'] : 0.0;
         $factor = 1 + ($margin / 100);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $lastCol = $withMargin ? 'L' : 'J';
 
         $title = $comparison->title ?: 'Predmer';
@@ -66,11 +68,11 @@ class OfferComparisonExcelWriter
             $sheet->setCellValueByColumnAndRow(5, $row, $line['kolicina']);
             if ($withMargin) {
                 $base = $line['cena'] !== null && $line['cena'] !== '' ? (float) $line['cena'] : null;
-                $priced = $base !== null ? round($base * $factor, 4) : null;
+                $priced = $base !== null ? OfferPriceFormat::round($base * $factor, $priceFormat) : null;
                 $qty = $line['kolicina'] !== null && $line['kolicina'] !== '' ? (float) $line['kolicina'] : null;
                 $ukupno = ($qty !== null && $priced !== null)
-                    ? round($qty * $priced, 4)
-                    : ($line['ukupno'] !== null && $line['ukupno'] !== '' ? round((float) $line['ukupno'] * $factor, 4) : null);
+                    ? OfferPriceFormat::round($qty * $priced, $priceFormat)
+                    : ($line['ukupno'] !== null && $line['ukupno'] !== '' ? OfferPriceFormat::round((float) $line['ukupno'] * $factor, $priceFormat) : null);
                 $sheet->setCellValueByColumnAndRow(6, $row, $base);
                 $sheet->setCellValueByColumnAndRow(7, $row, $margin);
                 $sheet->setCellValueByColumnAndRow(8, $row, $priced);
@@ -93,7 +95,7 @@ class OfferComparisonExcelWriter
         foreach ($withMargin ? ['E3:F'.$lastData, 'H3:I'.$lastData] : ['E3:G'.$lastData] as $moneyRange) {
             $sheet->getStyle($moneyRange)
                 ->getNumberFormat()
-                ->setFormatCode(NumberFormat::FORMAT_NUMBER_COMMA_SEPARATED1);
+                ->setFormatCode(OfferPriceFormat::excelCode($priceFormat));
         }
         $sheet->getStyle('A2:'.$lastCol.max(2, $row - 1))
             ->getBorders()
