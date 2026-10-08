@@ -790,6 +790,8 @@ class OfferComparisonController extends Controller
             'recap.*.key' => 'required|string|max:500',
             'recap.*.indexes' => 'nullable|array|max:80',
             'recap.*.indexes.*' => 'integer|min:0|max:80',
+            'formula_jedinicna' => 'nullable|string|max:200',
+            'formula_kolicina' => 'nullable|string|max:200',
         ]);
 
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
@@ -842,9 +844,11 @@ class OfferComparisonController extends Controller
                 }
             }
             $cenaIndexes = array_values(array_unique($cenaIndexes));
+            $formulaJc = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna'] ?? ''));
+            $formulaKol = $this->headerIndexByLabel($headers, (string) ($data['formula_kolicina'] ?? ''));
             $stored[(string) $key] = [
-                'kolicina' => $this->guessHeaderIndex($headers, 'kolicina'),
-                'cena' => $cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena'),
+                'kolicina' => $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
+                'cena' => $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
                 'cena_indexes' => $cenaIndexes,
                 'ukupno' => $this->guessHeaderIndex($headers, 'ukupno'),
             ];
@@ -858,6 +862,11 @@ class OfferComparisonController extends Controller
             fn ($label) => $this->scalarHeaderLabel($label),
             $data['price_headers'] ?? []
         ), static fn ($label) => $label !== '')));
+        $meta['price_formula'] = [
+            'jedinicna' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna'] ?? '')),
+            'kolicina' => $this->scalarHeaderLabel((string) ($data['formula_kolicina'] ?? '')),
+            'ukupno' => 'jedinicna_x_kolicina',
+        ];
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
 
@@ -3428,6 +3437,24 @@ class OfferComparisonController extends Controller
                 default => false,
             };
             if ($match) {
+                return (int) $index;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<mixed>  $headers
+     */
+    private function headerIndexByLabel(array $headers, string $label): ?int
+    {
+        $wanted = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
+        if ($wanted === '') {
+            return null;
+        }
+        foreach ($headers as $index => $header) {
+            if ($this->normalizeHeaderLabel($this->scalarHeaderLabel($header)) === $wanted) {
                 return (int) $index;
             }
         }
