@@ -294,17 +294,16 @@
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
-                        + Ručni unos (bez Excela)
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary" id="oc-focus-manual-line">
-                        + Ručna pozicija (novi red)
-                    </button>
-                    <a id="oc-izlazna-zip" class="btn btn-success {{ ($izlaznaZipReady ?? false) ? '' : 'disabled' }}"
+                    @php
+                        $adminZipAlways = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
+                        $zipReadyNow = $adminZipAlways || ($izlaznaZipReady ?? false);
+                    @endphp
+                    <a id="oc-izlazna-zip" class="btn btn-success {{ $zipReadyNow ? '' : 'disabled' }}"
                        data-href="{{ route('offer-comparison.izlazna-zip', $comparison) }}"
-                       @if($izlaznaZipReady ?? false) href="{{ route('offer-comparison.izlazna-zip', $comparison) }}" @endif
-                       aria-disabled="{{ ($izlaznaZipReady ?? false) ? 'false' : 'true' }}"
-                       title="{{ ($izlaznaZipReady ?? false) ? 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
+                       data-admin-always="{{ $adminZipAlways ? '1' : '0' }}"
+                       @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', $comparison) }}" @endif
+                       aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
+                       title="{{ $zipReadyNow ? 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
                         Preuzmi izlaznu (ZIP)
                     </a>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
@@ -2511,7 +2510,7 @@ document.addEventListener('click', function (e) {
                         });
                     }
                     const zipBtn = document.getElementById('oc-izlazna-zip');
-                    if (zipBtn && data.izlazna_zip_ready !== undefined) {
+                    if (zipBtn && zipBtn.getAttribute('data-admin-always') !== '1' && data.izlazna_zip_ready !== undefined) {
                         const zipReady = !!data.izlazna_zip_ready;
                         zipBtn.classList.toggle('disabled', !zipReady);
                         zipBtn.setAttribute('aria-disabled', zipReady ? 'false' : 'true');

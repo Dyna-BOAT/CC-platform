@@ -1969,7 +1969,9 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
 
         try {
-            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']));
+            $user = Auth::user();
+            $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete);
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

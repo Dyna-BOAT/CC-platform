@@ -35,12 +35,12 @@ class OfferComparisonStyledIzlaznaExporter
         );
     }
 
-    public function buildZip(OfferComparison $comparison): string
+    public function buildZip(OfferComparison $comparison, bool $allowIncomplete = false): string
     {
         if (! class_exists(ZipArchive::class)) {
             throw new \RuntimeException('PHP nema ZipArchive, ZIP izlazne ponude nije moguć.');
         }
-        if (! $this->isReady($comparison)) {
+        if (! $allowIncomplete && ! $this->isReady($comparison)) {
             throw new \RuntimeException('Izlazna ponuda se preuzima kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
         }
 
