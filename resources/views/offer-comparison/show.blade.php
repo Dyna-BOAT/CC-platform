@@ -54,6 +54,8 @@
     td .js-oc-cell-pencil { opacity: 0; }
     td:hover .js-oc-cell-pencil,
     td:focus-within .js-oc-cell-pencil { opacity: 1; }
+    .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; }
+    .oc-izmena-picked { outline: 2px solid #0d6efd; background: #e7f1ff; font-weight: 700; }
     .oc-cell-note {
         margin-top: 0.25rem;
         padding: 0.2rem 0.4rem;
@@ -1252,6 +1254,9 @@
                                 ? ('Fajl: '.$sourceFile.($sourceSheet !== '' ? ' · Sheet: '.$sourceSheet : ''))
                                 : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
                             $matchKey = (string) ($row['match_key'] ?? '');
+                            $izmenaPicks = is_array($comparison->meta['jc_izmena_pick'][(string) $lineId] ?? null)
+                                ? $comparison->meta['jc_izmena_pick'][(string) $lineId]
+                                : [];
                             $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
                             $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                             $composedRow = $composedByLine->get($lineId);
@@ -1281,7 +1286,10 @@
                             data-selected-mat="{{ $selectedMat ?? '' }}"
                             data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
                             data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
-                            data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}">
+                            data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
+                            data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
+                            data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
+                            data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
@@ -1466,13 +1474,26 @@
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'cena')
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
+                                            @php
+                                                $jcNotePrice = \App\Support\LocalizedNumber::parse(is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null);
+                                                $jcPickable = $canPick || $jcNotePrice !== null;
+                                            @endphp
+                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} oc-tip"
+                                                @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
+                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $jcNotePrice !== null ? 'Dupli klik na izmenu bira tu jediničnu cenu i ovu ponudu. '.$pickTitle : $pickTitle }}">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
                                                 </span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jc', 'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null, 'canWrite' => $canWriteCell])
+                                                @include('offer-comparison.partials.cell-note', [
+                                                    'matchKey' => $matchKey,
+                                                    'cellKey' => 'b:'.$bid->id.':jc',
+                                                    'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null,
+                                                    'canWrite' => $canWriteCell,
+                                                    'pickBidId' => $bid->id,
+                                                    'izmenaActive' => (int) ($izmenaPicks['puna'] ?? 0) === (int) $bid->id
+                                                        || (int) ($izmenaPicks['rad'] ?? 0) === (int) $bid->id
+                                                        || (int) ($izmenaPicks['materijal'] ?? 0) === (int) $bid->id,
+                                                ])
                                             </td>
                                         @elseif($kind === 'ukupno')
                                             <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
@@ -2263,12 +2284,25 @@ document.addEventListener('click', function (e) {
             if (who) note.setAttribute('title', who);
             else note.removeAttribute('title');
             if (editor) editor.classList.add('d-none');
+            const tools = host.querySelector('.js-oc-cell-tools');
+            const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
+            const jcBid = cellKey.match(/^b:(\d+):jc$/);
+            const priceLike = jcBid && saved !== '' && /[0-9]/.test(saved) && !/[A-Za-zŠĐČĆŽšđčćž]/.test(saved);
+            note.classList.toggle('js-oc-izmena-pick', !!priceLike);
+            if (priceLike) {
+                note.setAttribute('data-bid-id', jcBid[1]);
+                note.setAttribute('title', 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu');
+                note.classList.remove('d-none');
+            } else {
+                note.removeAttribute('data-bid-id');
+                note.classList.remove('oc-izmena-picked');
+            }
             if (eyeBtn) {
                 eyeBtn.classList.toggle('d-none', saved === '');
-                note.classList.toggle('d-none', saved === '');
+                if (!priceLike) note.classList.toggle('d-none', saved === '');
                 const icon = eyeBtn.querySelector('i');
-                if (icon) icon.className = saved === '' ? 'bi bi-eye' : 'bi bi-eye-slash';
-                eyeBtn.title = saved === '' ? 'Prikaži izmenu' : 'Sakrij izmenu';
+                if (icon) icon.className = (saved === '' || note.classList.contains('d-none')) ? 'bi bi-eye' : 'bi bi-eye-slash';
+                eyeBtn.title = note.classList.contains('d-none') ? 'Prikaži izmenu' : 'Sakrij izmenu';
             }
         }
 
@@ -2413,10 +2447,24 @@ document.addEventListener('click', function (e) {
             }
         });
 
+        function paintIzmena(tr, picks) {
+            const puna = picks && picks.puna ? String(picks.puna) : '';
+            const rad = picks && picks.rad ? String(picks.rad) : '';
+            const mat = picks && picks.materijal ? String(picks.materijal) : '';
+            tr.setAttribute('data-izmena-puna', puna);
+            tr.setAttribute('data-izmena-rad', rad);
+            tr.setAttribute('data-izmena-materijal', mat);
+            tr.querySelectorAll('.js-oc-izmena-pick').forEach((el) => {
+                const bid = el.getAttribute('data-bid-id') || '';
+                el.classList.toggle('oc-izmena-picked', bid !== '' && (bid === puna || bid === rad || bid === mat));
+            });
+        }
+
         gridRoot.addEventListener('dblclick', function (e) {
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-cell-input')) return;
+            const izmenaEl = e.target.closest('.js-oc-izmena-pick');
+            if (!izmenaEl && e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-cell-editor, .js-oc-cell-note, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-cell-input')) return;
             // Cela pick ćelija (ne samo span vrednosti) — lakše pogoditi dupli klik.
-            const cell = e.target.closest('.js-oc-pick');
+            const cell = (izmenaEl && izmenaEl.closest('.js-oc-pick')) || e.target.closest('.js-oc-pick');
             if (!cell || !gridRoot.contains(cell)) return;
             e.preventDefault();
             e.stopPropagation();
@@ -2434,6 +2482,7 @@ document.addEventListener('click', function (e) {
             const currentRad = tr.getAttribute('data-selected-rad') || '';
             const currentMat = tr.getAttribute('data-selected-mat') || '';
             const tip = clickedBid !== '' ? (bidTipMap[clickedBid] || 'radimaterijal') : '';
+            const useIzmena = !!izmenaEl;
 
             let bidId = null;
             let slot = 'all';
@@ -2442,13 +2491,19 @@ document.addEventListener('click', function (e) {
                 slot = 'all';
             } else if (tip === 'rad') {
                 slot = 'rad';
-                bidId = currentRad === clickedBid ? null : parseInt(clickedBid, 10);
+                const on = currentRad === clickedBid;
+                const onIzmena = (tr.getAttribute('data-izmena-rad') || '') === clickedBid;
+                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
             } else if (tip === 'materijal') {
                 slot = 'materijal';
-                bidId = currentMat === clickedBid ? null : parseInt(clickedBid, 10);
+                const on = currentMat === clickedBid;
+                const onIzmena = (tr.getAttribute('data-izmena-materijal') || '') === clickedBid;
+                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
             } else {
                 slot = 'puna';
-                bidId = currentCombined === clickedBid ? null : parseInt(clickedBid, 10);
+                const on = currentCombined === clickedBid;
+                const onIzmena = (tr.getAttribute('data-izmena-puna') || '') === clickedBid;
+                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
             }
 
             // Izbor ponude zahteva unetu maržu (TEP 0); deselekcija / predmer prolazi uvek.
@@ -2468,7 +2523,7 @@ document.addEventListener('click', function (e) {
                     'X-CSRF-TOKEN': csrf,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ bid_id: bidId, slot: slot })
+                body: JSON.stringify({ bid_id: bidId, slot: slot, use_izmena: useIzmena && bidId !== null })
             }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
                 .then(({ ok, data }) => {
                     if (!ok) {
@@ -2479,6 +2534,11 @@ document.addEventListener('click', function (e) {
                         combined: data.selected_bid_id,
                         rad: data.selected_rad_bid_id,
                         materijal: data.selected_materijal_bid_id
+                    });
+                    paintIzmena(tr, {
+                        puna: data.izmena_puna,
+                        rad: data.izmena_rad,
+                        materijal: data.izmena_materijal
                     });
                     syncPredmerFromComposed(tr, data.composed || {
                         source_bid_id: data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id || null,

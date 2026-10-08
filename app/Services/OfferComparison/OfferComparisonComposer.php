@@ -5,6 +5,7 @@ namespace App\Services\OfferComparison;
 use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
+use App\Support\LocalizedNumber;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,6 +18,8 @@ class OfferComparisonComposer
 
     /** @var array<string, array<string, mixed>> */
     private array $gridRows = [];
+
+    private ?OfferComparison $comparison = null;
 
     /**
      * @return array{
@@ -35,6 +38,7 @@ class OfferComparisonComposer
         $selectedCount = 0;
         $includedCount = 0;
 
+        $this->comparison = $comparison;
         $this->bindValueColumns($comparison);
 
         foreach ($comparison->lines as $line) {
@@ -83,7 +87,8 @@ class OfferComparisonComposer
             if ($v && ! $this->isMissing($v)) {
                 $bid = $bids->firstWhere('id', $selectedBidId);
                 $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
-                $cena = $v->cena !== null ? (float) $v->cena : null;
+                $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
+                $cena = $izmena ?? ($v->cena !== null ? (float) $v->cena : null);
                 if (! $line->in_predmer) {
                     $kolicina = $v->kolicina !== null ? (float) $v->kolicina : $kolicina;
                     if (filled($v->opis)) {
@@ -97,11 +102,19 @@ class OfferComparisonComposer
                 $ukupno = $this->multiplyOrFallback(
                     $kolicina,
                     $cena,
-                    $v->ukupno !== null ? (float) $v->ukupno : null
+                    $izmena !== null ? null : ($v->ukupno !== null ? (float) $v->ukupno : null)
                 );
             } else {
-                $selectedBidId = null;
-                $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
+                $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
+                if ($izmena !== null) {
+                    $bid = $bids->firstWhere('id', $selectedBidId);
+                    $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
+                    $cena = $izmena;
+                    $ukupno = $this->multiplyOrFallback($kolicina, $cena, null);
+                } else {
+                    $selectedBidId = null;
+                    $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
+                }
             }
         } elseif ($coverage['rad'] || $coverage['materijal']) {
             $parts = [];
@@ -113,14 +126,15 @@ class OfferComparisonComposer
                     continue;
                 }
                 $v = $line->valueForBid($slotId);
-                if (! $v || $this->isMissing($v) || $v->cena === null) {
+                $izmena = $this->izmenaUnitPrice($line, (int) $slotId);
+                if ($izmena === null && (! $v || $this->isMissing($v) || $v->cena === null)) {
                     continue;
                 }
                 $hasCena = true;
-                $cena += (float) $v->cena;
+                $cena += $izmena ?? (float) $v->cena;
                 $bid = $bids->firstWhere('id', $slotId);
                 $parts[] = $label.': '.($bid ? $bid->displayLabel() : ('Ponuda #'.$slotId));
-                $bidIsporuka = $this->trimOrNull($v->isporuka ?? null);
+                $bidIsporuka = $v ? $this->trimOrNull($v->isporuka ?? null) : null;
                 if ($bidIsporuka !== null) {
                     $isporuka = $bidIsporuka;
                 }
@@ -157,6 +171,20 @@ class OfferComparisonComposer
             'naknadni_radovi' => $naknadni,
             'oznaka' => $naknadni ? 'Naknadna pozicija' : '',
         ];
+    }
+
+    private function izmenaUnitPrice(OfferComparisonLine $line, int $bidId): ?float
+    {
+        if ($this->comparison === null || $bidId <= 0) {
+            return null;
+        }
+        $picks = $this->comparison->meta['jc_izmena_pick'][(string) $line->id] ?? null;
+        if (! is_array($picks) || ! in_array($bidId, array_map('intval', $picks), true)) {
+            return null;
+        }
+        $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
+
+        return LocalizedNumber::parse($note);
     }
 
     private function bindValueColumns(OfferComparison $comparison): void

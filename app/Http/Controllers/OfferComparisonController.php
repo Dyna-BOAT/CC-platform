@@ -28,6 +28,7 @@ use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
+use App\Support\LocalizedNumber;
 use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TenderTeamAccess;
@@ -1808,6 +1809,7 @@ class OfferComparisonController extends Controller
         $data = $request->validate([
             'bid_id' => 'nullable|integer',
             'slot' => 'nullable|in:rad,materijal,puna,all',
+            'use_izmena' => 'nullable|boolean',
         ]);
 
         $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
@@ -1824,7 +1826,13 @@ class OfferComparisonController extends Controller
             }
             $line->loadMissing('values');
             $value = $line->valueForBid($bidId);
-            if (! $value || $value->status === 'missing') {
+            $izmenaCena = $request->boolean('use_izmena')
+                ? $this->jcIzmenaAmount($comparison, $line, $bidId)
+                : null;
+            if ($request->boolean('use_izmena') && $izmenaCena === null) {
+                return response()->json(['message' => 'Izmena jedinične cene nije broj. Upiši cenu u izmenu te kolone.'], 422);
+            }
+            if ((! $value || $value->status === 'missing') && $izmenaCena === null) {
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
             if ($slot === 'all' || $slot === null) {
@@ -1837,6 +1845,7 @@ class OfferComparisonController extends Controller
         }
 
         $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
+        $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, (string) $slot, $request->boolean('use_izmena'));
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
             : 'Vraćena cena predmera', [
@@ -1881,6 +1890,9 @@ class OfferComparisonController extends Controller
             'selected_bid_id' => $coverage['combined'],
             'selected_rad_bid_id' => $coverage['rad'],
             'selected_materijal_bid_id' => $coverage['materijal'],
+            'izmena_puna' => $izmenaPick['puna'] ?? null,
+            'izmena_rad' => $izmenaPick['rad'] ?? null,
+            'izmena_materijal' => $izmenaPick['materijal'] ?? null,
             'fali_materijal' => $coverage['fali_materijal'],
             'fali_izvodjenje' => $coverage['fali_izvodjenje'],
             'gaps' => $gaps,
@@ -2624,6 +2636,58 @@ class OfferComparisonController extends Controller
             'selected_rad_bid_id' => $rad,
             'selected_materijal_bid_id' => $mat,
         ]);
+    }
+
+    private function jcIzmenaAmount(OfferComparison $comparison, OfferComparisonLine $line, int $bidId): ?float
+    {
+        $note = $comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
+
+        return LocalizedNumber::parse($note);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function storeJcIzmenaPick(OfferComparison $comparison, OfferComparisonLine $line, ?int $bidId, string $slot, bool $useIzmena): array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $picks = is_array($meta['jc_izmena_pick'] ?? null) ? $meta['jc_izmena_pick'] : [];
+        $key = (string) $line->id;
+        $row = is_array($picks[$key] ?? null) ? $picks[$key] : [];
+
+        if ($bidId === null || $slot === 'all') {
+            if ($slot === 'all' || $bidId === null && $slot === 'all') {
+                $row = [];
+            } else {
+                unset($row[$slot]);
+            }
+        } elseif ($useIzmena) {
+            $row[$slot] = $bidId;
+        } else {
+            unset($row[$slot]);
+        }
+
+        if ($slot === 'puna') {
+            unset($row['rad'], $row['materijal']);
+        } elseif ($slot === 'rad' || $slot === 'materijal') {
+            unset($row['puna']);
+        }
+
+        $clean = [];
+        foreach (['puna', 'rad', 'materijal'] as $name) {
+            if (isset($row[$name]) && (int) $row[$name] > 0) {
+                $clean[$name] = (int) $row[$name];
+            }
+        }
+        if ($clean === []) {
+            unset($picks[$key]);
+        } else {
+            $picks[$key] = $clean;
+        }
+        $meta['jc_izmena_pick'] = $picks;
+        $comparison->update(['meta' => $meta]);
+
+        return $clean;
     }
 
     /**

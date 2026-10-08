@@ -3,6 +3,13 @@
     $noteBy = is_array($note ?? null) ? trim((string) ($note['name'] ?? '')) : '';
     $noteAt = is_array($note ?? null) ? trim((string) ($note['at'] ?? '')) : '';
     $noteTitle = trim($noteBy.($noteAt !== '' ? ' · '.$noteAt : ''));
+    $izmenaCena = ($pickBidId ?? null) && $noteText !== ''
+        ? \App\Support\LocalizedNumber::parse($noteText)
+        : null;
+    $isJcPick = $izmenaCena !== null;
+    if ($isJcPick) {
+        $noteTitle = 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu';
+    }
 @endphp
 @if(($matchKey ?? '') !== '' && ($cellKey ?? '') !== '')
     <div class="oc-cell-tools js-oc-cell-tools" data-match-key="{{ $matchKey }}" data-cell-key="{{ $cellKey }}">
@@ -15,7 +22,9 @@
             <i class="bi bi-eye"></i>
         </button>
     </div>
-    <div class="js-oc-cell-note oc-cell-note d-none" @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>{{ $noteText }}</div>
+    <div class="js-oc-cell-note oc-cell-note {{ $isJcPick ? 'js-oc-izmena-pick' : '' }} {{ ($izmenaActive ?? false) ? 'oc-izmena-picked' : '' }} {{ $noteText === '' || ! $isJcPick ? 'd-none' : '' }}"
+         @if($isJcPick) data-bid-id="{{ (int) $pickBidId }}" @endif
+         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>{{ $noteText }}</div>
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
             <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — čuva se odmah">{{ $noteText }}</textarea>
