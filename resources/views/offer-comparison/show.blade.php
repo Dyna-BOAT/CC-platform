@@ -1251,9 +1251,9 @@
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
-                $formulaJcLabel = trim((string) ($formulaForGrid['jedinicna'] ?? ''));
-                $formulaKolLabel = trim((string) ($formulaForGrid['kolicina'] ?? ''));
-                $formulaUkLabel = trim((string) ($formulaForGrid['ukupno'] ?? ''));
+                $formulaJcLabel = trim((string) ($formulaJedinicna ?? ($formulaForGrid['jedinicna'] ?? '')));
+                $formulaKolLabel = trim((string) ($formulaKolicina ?? ($formulaForGrid['kolicina'] ?? '')));
+                $formulaUkLabel = trim((string) ($formulaUkupno ?? ($formulaForGrid['ukupno'] ?? '')));
                 if ($formulaUkLabel === 'jedinicna_x_kolicina') {
                     $formulaUkLabel = '';
                 }
@@ -1336,14 +1336,23 @@
                             if ($formulaUkIndex !== null) {
                                 $ukupnoIndex = $formulaUkIndex;
                             }
-                            if (($kolicinaIndex === null || $kolicinaIndex === '') && $formulaKolLabel === '') {
-                                foreach ($flatHeaders as $hi => $hLabel) {
-                                    $hName = mb_strtolower((string) $hLabel);
-                                    if (str_contains($hName, 'količ') || str_contains($hName, 'kolic') || str_contains($hName, 'quantity')) {
-                                        $kolicinaIndex = (int) $hi;
-                                        break;
+                            $ocKindIndex = function (array $headers, string $kind): ?int {
+                                foreach ($headers as $hi => $hLabel) {
+                                    if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($hLabel)) === $kind) {
+                                        return (int) $hi;
                                     }
                                 }
+
+                                return null;
+                            };
+                            if ($cenaIndex === null || $cenaIndex === '') {
+                                $cenaIndex = $ocKindIndex($flatHeaders, 'cena');
+                            }
+                            if ($kolicinaIndex === null || $kolicinaIndex === '') {
+                                $kolicinaIndex = $ocKindIndex($flatHeaders, 'kolicina');
+                            }
+                            if ($ukupnoIndex === null || $ukupnoIndex === '') {
+                                $ukupnoIndex = $ocKindIndex($flatHeaders, 'ukupno');
                             }
                             // Ako picker još nije sačuvan i meta nema cena_index — auto-detektuj
                             // kolone cena/ukupno iz headera (isti kriterijum kao checkbox UI).
@@ -1442,12 +1451,13 @@
                         @if($useExcelGrid)
                             @foreach($excelHeaders as $headerIndex => $headerLabel)
                                 @php
+                                    $headerKindForRole = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
                                     $headerRole = null;
-                                    if ($blockFormulaUk !== null && (int) $headerIndex === $blockFormulaUk) {
+                                    if ($headerKindForRole === 'ukupno' || ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk)) {
                                         $headerRole = 'Cena ukupno';
                                     } elseif ($blockFormulaCena !== null && (int) $headerIndex === $blockFormulaCena) {
                                         $headerRole = 'Jedinična cena';
-                                    } elseif ($blockFormulaKol !== null && (int) $headerIndex === $blockFormulaKol) {
+                                    } elseif ($headerKindForRole === 'kolicina' || ($blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol)) {
                                         $headerRole = 'Količina';
                                     }
                                 @endphp
@@ -1541,9 +1551,21 @@
                                 : null;
                             $writeSelectedToPredmer = ! $predmerPicked && ($marginDefined ?? false);
                             $formulaQty = null;
+                            $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
                             if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
-                                $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
                                 $formulaQty = $ocGridNumber($formulaQtyCells[$blockFormulaKol] ?? $formulaQtyCells[(string) $blockFormulaKol] ?? null);
+                            }
+                            if ($formulaQty === null) {
+                                foreach ($excelHeaders as $qtyHeaderIndex => $qtyHeaderLabel) {
+                                    if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($qtyHeaderLabel)) !== 'kolicina') {
+                                        continue;
+                                    }
+                                    $parsedQty = $ocGridNumber($formulaQtyCells[$qtyHeaderIndex] ?? $formulaQtyCells[(string) $qtyHeaderIndex] ?? null);
+                                    if ($parsedQty !== null) {
+                                        $formulaQty = $parsedQty;
+                                        break;
+                                    }
+                                }
                             }
                             if ($formulaQty === null && is_array($composedRow) && ($composedRow['kolicina'] ?? null) !== null && $composedRow['kolicina'] !== '') {
                                 $formulaQty = (float) $composedRow['kolicina'];
@@ -1600,29 +1622,46 @@
                                         } else {
                                             $gridCell = '';
                                         }
-                                        $isUkupnoCell = $blockFormulaUk !== null && (int) $cellIndex === $blockFormulaUk;
-                                        $isKolicinaCell = $blockFormulaKol !== null && (int) $cellIndex === $blockFormulaKol;
-                                        $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && $blockFormulaCena !== null && (int) $cellIndex === $blockFormulaCena;
+                                        $headerKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
+                                        $isUkupnoCell = $headerKind === 'ukupno'
+                                            || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk && ! in_array($headerKind, ['kolicina', 'cena', 'opis', 'jm'], true));
+                                        $isKolicinaCell = $headerKind === 'kolicina'
+                                            || ($blockFormulaKol !== null && (int) $cellIndex === (int) $blockFormulaKol);
+                                        $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && (
+                                            $headerKind === 'cena'
+                                            || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena)
+                                        );
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : null);
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
-                                        if ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
+                                        if ($isUkupnoCell && ! $predmerPicked) {
+                                            $unitForPredmer = $marginedUnit;
+                                            if ($unitForPredmer === null && $composedCenaRaw !== null) {
+                                                $unitForPredmer = ($marginDefined ?? false)
+                                                    ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
+                                                    : $composedCenaRaw;
+                                            }
+                                            $qtyForPredmer = $formulaQty;
+                                            if ($qtyForPredmer === null && $blockFormulaKol !== null) {
+                                                $qtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
+                                                $qtyForPredmer = $ocGridNumber($qtyCells[$blockFormulaKol] ?? $qtyCells[(string) $blockFormulaKol] ?? null);
+                                            }
+                                            if ($unitForPredmer !== null && $qtyForPredmer !== null) {
+                                                $displayPrice = $fmtPrice(round($qtyForPredmer * $unitForPredmer, 4));
+                                            }
+                                        } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
                                             $displayPrice = $composedCena;
-                                        } elseif ($writeSelectedToPredmer && $predmerKind === 'ukupno' && $composedUkupno !== null) {
-                                            $displayPrice = $composedUkupno;
                                         } elseif ($isUkupnoCell) {
                                             $formulaCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
-                                            $formulaQty = ($blockFormulaKol !== null && $blockFormulaKol !== '')
+                                            $rawQty = ($blockFormulaKol !== null)
                                                 ? $ocGridNumber($formulaCells[$blockFormulaKol] ?? $formulaCells[(string) $blockFormulaKol] ?? null)
                                                 : null;
-                                            $formulaJc = ($blockFormulaCena !== null && $blockFormulaCena !== '')
+                                            $rawJc = ($blockFormulaCena !== null)
                                                 ? $ocGridNumber($formulaCells[$blockFormulaCena] ?? $formulaCells[(string) $blockFormulaCena] ?? null)
                                                 : null;
-                                            if ($formulaQty !== null && $formulaJc !== null) {
-                                                $displayPrice = $fmtPrice(round($formulaQty * $formulaJc, 4));
-                                            } elseif ($row['predmer_kolicina'] !== null && $row['predmer_kolicina'] !== '' && $row['predmer_cena'] !== null && $row['predmer_cena'] !== '') {
-                                                $displayPrice = $fmtPrice(round((float) $row['predmer_kolicina'] * (float) $row['predmer_cena'], 4));
+                                            if ($rawQty !== null && $rawJc !== null) {
+                                                $displayPrice = $fmtPrice(round($rawQty * $rawJc, 4));
                                             }
                                         }
                                     @endphp
@@ -1821,7 +1860,7 @@
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="ukupno" data-oc-tip="{{ $pickTitle }}"
                                                 @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
                                                 <span class="js-oc-bid-ukupno {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    {{ $bidUkupnoCalc !== null ? $fmtPrice($bidUkupnoCalc) : $fmtPrice($v['ukupno'] ?? null) }}
+                                                    {{ $fmtPrice($v['ukupno'] ?? null) }}
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
@@ -2134,23 +2173,6 @@ document.addEventListener('click', function (e) {
             note.classList.remove('d-none');
             host.classList.add('js-oc-pick');
             if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
-            const row = host.closest('tr');
-            const ukTd = row ? row.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + jcBid[1] + '"]') : null;
-            const qty = ukTd ? parseFloat(ukTd.getAttribute('data-oc-qty') || '') : NaN;
-            const priceText = saved.replace(/\s/g, '');
-            let priceNum = priceText;
-            if (priceText.indexOf(',') !== -1 && priceText.indexOf('.') !== -1) {
-                priceNum = priceText.lastIndexOf(',') > priceText.lastIndexOf('.')
-                    ? priceText.replace(/\./g, '').replace(',', '.')
-                    : priceText.replace(/,/g, '');
-            } else if (priceText.indexOf(',') !== -1) {
-                priceNum = priceText.replace(/\./g, '').replace(',', '.');
-            }
-            const price = parseFloat(priceNum);
-            const ukSpan = ukTd ? ukTd.querySelector('.js-oc-bid-ukupno') : null;
-            if (ukSpan && !Number.isNaN(qty) && !Number.isNaN(price)) {
-                ukSpan.textContent = fmtPrice(qty * price);
-            }
         } else {
             note.removeAttribute('data-bid-id');
             note.classList.remove('oc-izmena-picked');
