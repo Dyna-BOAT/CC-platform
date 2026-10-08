@@ -362,20 +362,22 @@
                         <div class="small fw-semibold mb-0">Kolone predmera za cenu na koje dodajemo procenat marže iz TEP 0.</div>
                         <span class="small text-muted js-oc-value-columns-hint">Čuva se odmah</span>
                     </div>
-                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Posebno su izdvojene kolone cena / price. Sheetovi rekapitulacije su ispod, po sheetu. Izmena checkboxa se čuva odmah.</p>
+                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Jedinična cena se bira iz padajuće liste. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
 
                     @if($priceLikeHeaders->isNotEmpty())
-                        <div class="small fw-semibold mb-1">Cena / price</div>
-                        <div class="d-flex flex-wrap gap-2 mb-3">
-                            @foreach($priceLikeHeaders as $colHeader)
-                                <label class="form-check form-check-inline small mb-0 border rounded px-2 py-1 bg-light">
-                                    <input type="checkbox" class="form-check-input" name="price_headers[]" value="{{ $colHeader['label'] }}"
-                                           @checked(!empty($colHeader['checked']))
-                                           @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
-                                    <span class="form-check-label">{{ $colHeader['label'] }}</span>
-                                </label>
-                            @endforeach
-                        </div>
+                        @php
+                            $selectedUnitHeader = (string) ($priceLikeHeaders->firstWhere('checked', true)['label'] ?? '');
+                        @endphp
+                        <label class="small fw-semibold mb-3 d-block">
+                            Jedinična cena
+                            <select name="price_headers[]" class="form-select form-select-sm mt-1" style="max-width:24rem;"
+                                    @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                <option value="">— izaberi kolonu —</option>
+                                @foreach($priceLikeHeaders as $colHeader)
+                                    <option value="{{ $colHeader['label'] }}" @selected($selectedUnitHeader === (string) $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                @endforeach
+                            </select>
+                        </label>
                     @endif
 
                     @if($otherHeaders->isNotEmpty())
