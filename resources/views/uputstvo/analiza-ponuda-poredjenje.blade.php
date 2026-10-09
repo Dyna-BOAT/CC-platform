@@ -92,7 +92,7 @@
                             </h2>
                             <div id="ap-c-sheet" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p class="mb-2">Padajuća lista <strong>Sheet predmera</strong> iznad tabele menja koji sheet se gleda. Tabela, popunjenost i rekapitulacija važe za taj sheet.</p>
+                                    <p class="mb-2">Padajuća lista <strong>Sheet predmera</strong> iznad tabele menja koji sheet se gleda. Tabela i popunjenost u gridu važe za taj sheet. Rekapitulacija sabira sve sheetove označene kao spremni.</p>
                                     <p class="mb-0">U bloku <strong>Tenderska dokumentacija</strong> po fajlu i sheetu stoje uloga sheeta, oznaka <em>Spreman</em> i komentar. Sheetovi <em>opis</em>, <em>legenda</em>, <em>prilog</em> i <em>rekapitulacija</em> nisu pozicije za izbor cene.</p>
                                 </div>
                             </div>
@@ -206,7 +206,7 @@
                                     <ul class="mb-0">
                                         <li>Blok <strong>Tenderska dokumentacija</strong> pokazuje fajlove predmera, popunjenost (izabrano / ukupno) i zbir sa maržom.</li>
                                         <li>Oko pored fajla ili ponude sakriva tu kolonu u tabeli. Izbor se pamti za vas.</li>
-                                        <li><strong>Rekapitulacija aktivnog sheeta</strong> prikazuje vrednost samo ako je taj sheet označen kao spreman. Zbir je količina izabrane kolone puta jedinična sa maržom.</li>
+                                        <li><strong>Rekapitulacija spremnih sheetova</strong> lista svaki predmer sheet označen kao spreman, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa maržom. U podnožju je ukupno svih tih sheetova.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>

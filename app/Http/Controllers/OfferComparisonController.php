@@ -739,6 +739,7 @@ class OfferComparisonController extends Controller
         $sheetFilterSelected = count($pick['sheets']) === 1
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
+        $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -774,7 +775,8 @@ class OfferComparisonController extends Controller
             'valueColumnSheets',
             'priceColumnPicker',
             'sheetFilterOptions',
-            'sheetFilterSelected'
+            'sheetFilterSelected',
+            'readySheetRecap'
         ));
     }
 
@@ -3086,6 +3088,119 @@ class OfferComparisonController extends Controller
         });
 
         return $rows;
+    }
+
+    /**
+     * Zbir sa maržom za svaki predmer sheet označen kao spreman, ne samo za sheet u prikazu.
+     *
+     * @return list<array{file: string, sheet: string, short: string, filled: int, total: int, value: float}>
+     */
+    private function confirmedSheetsRecap(OfferComparison $comparison, OfferComparisonComposer $composer): array
+    {
+        $readyNames = [];
+        foreach ($comparison->sheetStatuses as $status) {
+            if ((string) $status->source_key !== OfferComparisonSheetStatus::predmerKey() || ! $status->is_ready) {
+                continue;
+            }
+            $name = trim((string) $status->sheet_name);
+            if ($name !== '') {
+                $readyNames[$name] = true;
+            }
+        }
+        if ($readyNames === []) {
+            return [];
+        }
+
+        $targets = [];
+        foreach ($this->sheetCatalog($comparison) as $row) {
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            $file = trim((string) ($row['file'] ?? ''));
+            if ($sheet === '' && $file === '') {
+                continue;
+            }
+            $short = preg_match('/^F\d+:\s*(.+)$/u', $sheet, $m) ? $m[1] : $sheet;
+            $marked = isset($readyNames[$sheet]) || ($short !== '' && isset($readyNames[$short]));
+            if (! $marked || $comparison->sheetExcludedFromObrada($file, $sheet)) {
+                continue;
+            }
+            $targets[] = [
+                'file' => $file,
+                'sheet' => $sheet,
+                'short' => $short !== '' ? $short : ($file !== '' ? $file : 'Bez sheeta'),
+            ];
+        }
+        if ($targets === []) {
+            return [];
+        }
+
+        $lines = $this->linesForPick($comparison, [
+            'sheets' => array_map(
+                fn (array $target) => ['file' => $target['file'], 'sheet' => $target['sheet'], 'rows' => 0],
+                $targets
+            ),
+            'bid_ids' => [],
+        ]);
+        $hadLines = $comparison->relationLoaded('lines');
+        $savedLines = $hadLines ? $comparison->getRelation('lines') : null;
+        $comparison->setRelation('lines', $lines);
+        try {
+            $composed = $composer->compose($comparison);
+        } finally {
+            if ($hadLines) {
+                $comparison->setRelation('lines', $savedLines);
+            } else {
+                $comparison->unsetRelation('lines');
+            }
+        }
+
+        $composedById = [];
+        foreach ($composed['lines'] ?? [] as $composedLine) {
+            $composedById[(int) ($composedLine['line_id'] ?? 0)] = $composedLine;
+        }
+
+        $buckets = [];
+        foreach ($targets as $target) {
+            $buckets[$target['file'].'|'.$target['sheet']] = $target + [
+                'filled' => 0,
+                'total' => 0,
+                'value' => 0.0,
+            ];
+        }
+        foreach ($lines as $line) {
+            $key = trim((string) ($line->source_file ?? '')).'|'.trim((string) ($line->source_sheet ?? ''));
+            if (! isset($buckets[$key]) || ! $comparison->lineCountsForObrada($line)) {
+                continue;
+            }
+            $buckets[$key]['total']++;
+            if ($line->hasChosenPrice()) {
+                $buckets[$key]['filled']++;
+            }
+            $composedLine = $composedById[(int) $line->id] ?? null;
+            if (! is_array($composedLine) || empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
+                continue;
+            }
+            $qty = ($composedLine['kolicina'] ?? null);
+            $qty = ($qty === null || $qty === '') ? null : (float) $qty;
+            if ($qty === null && $line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
+                $qty = (float) $line->predmer_kolicina;
+            }
+            if ($qty === null) {
+                continue;
+            }
+            $priced = $this->totalFromMarginedUnit($comparison, (float) $composedLine['cena'], $qty, true);
+            if ($priced['ukupno'] !== null) {
+                $buckets[$key]['value'] = round($buckets[$key]['value'] + (float) $priced['ukupno'], 4);
+            }
+        }
+
+        return array_values(array_map(fn (array $bucket) => [
+            'file' => $bucket['file'],
+            'sheet' => $bucket['sheet'],
+            'short' => $bucket['short'],
+            'filled' => (int) $bucket['filled'],
+            'total' => (int) $bucket['total'],
+            'value' => (float) $bucket['value'],
+        ], $buckets));
     }
 
     /**

@@ -874,7 +874,6 @@
                 $tdValueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
                 $tdPriceFormat = $priceFormat ?? \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
                 $tdValueWithMargin = 0.0;
-                $tdSheetValue = [];
                 foreach ($rows as $tdRow) {
                     if (! empty($tdRow['van_obrade']) || ! empty($tdRow['nije_pozicija'])) {
                         continue;
@@ -902,21 +901,6 @@
                     $tdUnit = \App\Support\OfferPriceFormat::round((float) $tdLine['cena'] * $tdMarginFactor, $tdPriceFormat);
                     $tdAmount = round($tdQty * $tdUnit, 4);
                     $tdValueWithMargin += $tdAmount;
-                    $tdFileKey = trim((string) ($tdRow['source_file'] ?? ''));
-                    $tdFileKey = $tdFileKey !== '' ? $tdFileKey : '__other__';
-                    $tdSheetKey = trim((string) ($tdRow['source_sheet'] ?? ''));
-                    $tdSheetMapKey = $tdFileKey.'|'.$tdSheetKey;
-                    $tdSheetValue[$tdSheetMapKey] = round(($tdSheetValue[$tdSheetMapKey] ?? 0) + $tdAmount, 4);
-                }
-                $readySheetRecap = [];
-                $activeSheetFile = '';
-                $activeSheetName = '';
-                foreach (($sheetFilterOptions ?? []) as $activeOpt) {
-                    if ((string) ($activeOpt['key'] ?? '') === (string) ($sheetFilterSelected ?? '')) {
-                        $activeSheetFile = trim((string) ($activeOpt['file'] ?? ''));
-                        $activeSheetName = trim((string) ($activeOpt['sheet'] ?? ''));
-                        break;
-                    }
                 }
             @endphp
             <div class="card mb-3" id="oc-tender-docs">
@@ -1061,22 +1045,6 @@
                                                   data-sheet-key="{{ $sheet }}"
                                                   data-sheet-short="{{ $sheetShort }}">{{ $sf['filled'] }}/{{ $sf['total'] }} · {{ $sfPct }}%</span>
                                         @endif
-                                        @php
-                                            $activeSheetHit = $activeSheetName !== ''
-                                                && ($activeSheetFile === '' || $fileOpt === $activeSheetFile)
-                                                && ($sheet === $activeSheetName || $sheetShort === $activeSheetName);
-                                            if ($isReady && $activeSheetHit) {
-                                                $readyAmount = $tdSheetValue[$fileOpt.'|'.$sheet] ?? $tdSheetValue[$fileOpt.'|'.$sheetShort] ?? 0;
-                                                $readySheetRecap[] = [
-                                                    'file' => $fileOpt,
-                                                    'sheet' => $sheet,
-                                                    'short' => $sheetShort,
-                                                    'filled' => (int) $sf['filled'],
-                                                    'total' => (int) $sf['total'],
-                                                    'value' => $readyAmount,
-                                                ];
-                                            }
-                                        @endphp
                                         <span class="badge text-bg-success js-oc-popunjeno"
                                               data-popunjeno-file="{{ $fileOpt }}"
                                               data-popunjeno-sheet="{{ $sheetShort }}"
@@ -1170,9 +1138,9 @@
                 @endif
             </div>
                         <div class="mt-3" id="oc-sheet-recap">
-                            <div class="fw-semibold mb-1">Rekapitulacija aktivnog sheeta</div>
+                            <div class="fw-semibold mb-1">Rekapitulacija spremnih sheetova</div>
                             @if(($readySheetRecap ?? []) === [])
-                                <div class="text-muted">Aktivni sheet u prikazu nije označen kao spreman.</div>
+                                <div class="text-muted">Nema sheetova označenih kao spremni.</div>
                             @else
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered mb-0 bg-white">
@@ -1189,7 +1157,8 @@
                                                 <tr class="js-oc-sheet-recap"
                                                     data-file-key="{{ $recap['file'] }}"
                                                     data-sheet-key="{{ $recap['sheet'] }}"
-                                                    data-sheet-short="{{ $recap['short'] }}">
+                                                    data-sheet-short="{{ $recap['short'] }}"
+                                                    data-recap-value="{{ $recap['value'] }}">
                                                     <td class="text-break">{{ $recap['file'] }}</td>
                                                     <td>{{ $recap['short'] }}</td>
                                                     <td class="js-oc-recap-fill">{{ $recap['filled'] }}/{{ $recap['total'] }}</td>
@@ -2706,12 +2675,18 @@ document.addEventListener('click', function (e) {
                 const file = row.getAttribute('data-file-key') || '';
                 const raw = row.getAttribute('data-sheet-key') || '';
                 const shortName = row.getAttribute('data-sheet-short') || '';
-                const s = sheetStats[sheetStatKey(file, raw)] || sheetStats[sheetStatKey(file, shortName)] || { total: 0, filled: 0, value: 0 };
+                const s = sheetStats[sheetStatKey(file, raw)] || sheetStats[sheetStatKey(file, shortName)];
                 const fillCell = row.querySelector('.js-oc-recap-fill');
                 const valueCell = row.querySelector('.js-oc-recap-value');
-                if (fillCell) fillCell.textContent = s.filled + '/' + s.total;
-                if (valueCell) valueCell.textContent = fmt(s.value || 0);
-                recapSum += s.value || 0;
+                let value = parseFloat(row.getAttribute('data-recap-value') || '');
+                if (Number.isNaN(value)) value = 0;
+                if (s) {
+                    if (fillCell) fillCell.textContent = s.filled + '/' + s.total;
+                    value = s.value || 0;
+                    row.setAttribute('data-recap-value', String(value));
+                    if (valueCell) valueCell.textContent = fmt(value);
+                }
+                recapSum += value;
             });
             const recapTotal = document.getElementById('oc-sheet-recap-sum');
             if (recapTotal) recapTotal.textContent = fmt(recapSum);
