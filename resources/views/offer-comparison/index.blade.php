@@ -174,6 +174,15 @@
                                                             <i class="bi bi-box-arrow-up-right"></i> Otvori
                                                         </button>
                                                     </form>
+                                                    @if($c->tender_id && ! $draft->isPublished())
+                                                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}" class="mb-0"
+                                                              onsubmit="return confirm('Objaviti varijantu v{{ $draft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-success text-nowrap">
+                                                                <i class="bi bi-send"></i> Objavi
+                                                            </button>
+                                                        </form>
+                                                    @endif
                                                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}" class="mb-0"
                                                           onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
                                                         @csrf

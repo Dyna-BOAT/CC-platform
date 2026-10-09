@@ -1995,23 +1995,54 @@ class OfferComparisonController extends Controller
     public function publishIzlaznaDraft(
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraft $draft,
-        OfferComparisonIzlaznaDraftService $drafts
+        OfferComparisonIzlaznaDraftService $drafts,
+        OfferComparisonStyledIzlaznaExporter $exporter
     ) {
         $this->ensureTables();
         $this->ensureDraftTable();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
+        abort_if($draft->isPublished(), 403, 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+        if (! $comparison->tender_id) {
+            return back()->with('error', 'Izlazna ponuda se otvara samo kada je analiza vezana za tender.');
+        }
 
         try {
-            $ponuda = $drafts->publish($comparison, $draft);
-            $this->logPrep($comparison, 'objava', 'v'.$ponuda->verzija_br, [
+            $drafts->openDraft($comparison, $draft);
+            $user = Auth::user();
+            $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+            $temp = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete);
+            $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-v'.$draft->version_no))
+                ?: ('izlazna-v'.$draft->version_no.'.zip');
+            $relative = 'offer-comparisons/'.$comparison->id.'/drafts/v'.$draft->version_no.'-izlazna.zip';
+            $previous = is_array($draft->snapshot_json) ? ($draft->snapshot_json['izlazna_zip_path'] ?? null) : null;
+            if (is_string($previous) && $previous !== '' && $previous !== $relative && \Illuminate\Support\Facades\Storage::disk('local')->exists($previous)) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($previous);
+            }
+            $stream = fopen($temp, 'rb');
+            if ($stream === false) {
+                throw new \RuntimeException('ZIP varijante nije pročitan.');
+            }
+            \Illuminate\Support\Facades\Storage::disk('local')->put($relative, $stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            @unlink($temp);
+
+            $snapshot = is_array($draft->snapshot_json) ? $draft->snapshot_json : [];
+            $snapshot['izlazna_zip_path'] = $relative;
+            $snapshot['izlazna_zip_name'] = $name;
+            $draft->update(['snapshot_json' => $snapshot]);
+            $this->logPrep($comparison, 'objava', 'v'.$draft->version_no.' čeka izlaznu ponudu', [
                 'verzija' => (string) $draft->version_no,
             ]);
-
-            return redirect()
-                ->route('tender-ponuda', $comparison->tender_id)
-                ->with('success', 'Izlazna ponuda v'.$ponuda->verzija_br.' objavljena iz drafta v'.$draft->version_no.'.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Objava nije uspela: '.$e->getMessage());
         }
+
+        return redirect()
+            ->route('tender-ponuda', ['tenderId' => $comparison->tender_id, 'varijanta' => $draft->id])
+            ->with('success', 'Varijanta v'.$draft->version_no.' je spremna. ZIP je priložen na Upload ponude. Sačuvajte ponudu ili je sačuvajte i pošaljite mejlom.');
     }
 
     public function selectLine(

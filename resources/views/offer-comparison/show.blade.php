@@ -319,6 +319,19 @@
                             Sačuvaj verziju
                         </button>
                     </form>
+                    @php
+                        $openDraft = collect($comparison->izlaznaDrafts ?? [])
+                            ->filter(fn ($draft) => ! $draft->isPublished())
+                            ->sortByDesc('version_no')
+                            ->first();
+                    @endphp
+                    @if($openDraft && $comparison->tender_id && ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $openDraft]) }}"
+                              onsubmit="return confirm('Objaviti varijantu v{{ $openDraft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
+                            @csrf
+                            <button type="submit" class="btn btn-success">Objavi v{{ $openDraft->version_no }}</button>
+                        </form>
+                    @endif
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="small text-muted mb-0">Marža % (TEP 0)</span>
                         @if($marginDefined ?? false)

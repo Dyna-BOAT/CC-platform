@@ -15,13 +15,23 @@
 
             <div class="mb-3">
                 <label class="form-label small">Upload ponude (PDF, Word, Excel...)</label>
+                @if(! empty($stagedZip))
+                    <div class="border rounded px-2 py-2 mb-2 bg-success-subtle small">
+                        Priložen ZIP varijante v{{ $stagedZip['version'] }}: <strong>{{ $stagedZip['name'] }}</strong>
+                    </div>
+                    <input type="hidden" name="varijanta_draft_id" value="{{ $stagedZip['draft_id'] }}">
+                @endif
                 <input type="file" name="files[]" multiple class="form-control form-control-sm">
+                @if(! empty($stagedZip))
+                    <small class="text-muted">ZIP je već priložen. Ovde možete dodati još fajlova.</small>
+                @endif
             </div>
 
             <div class="row mb-3">
                 <div class="col-md-8">
                     <label class="form-label small">Vrednost ponude</label>
-                    <input type="text" name="vrednost" id="vrednost" class="form-control form-control-sm" placeholder="Npr: 1234567,89">
+                    <input type="text" name="vrednost" id="vrednost" class="form-control form-control-sm" placeholder="Npr: 1234567,89"
+                           value="{{ old('vrednost', (! empty($stagedZip) && $stagedZip['total'] !== null) ? number_format((float) $stagedZip['total'], 2, ',', '.') : '') }}">
                     <small class="text-muted">Koristite zarez za decimale (npr. 1234,56)</small>
                 </div>
                 <div class="col-md-4">
@@ -48,7 +58,26 @@
                 <input type="file" name="zapisnik_sastanka" class="form-control form-control-sm">
             </div>
 
-            <button type="submit" class="btn btn-sm btn-warning w-100">Sačuvaj ponudu</button>
+            <div class="border rounded p-2 mb-3">
+                <div class="small fw-semibold mb-2">Mejl uz ponudu</div>
+                <div class="mb-2">
+                    <label class="form-label small" for="mail_za">Primaoc</label>
+                    <input type="email" name="mail_za" id="mail_za" class="form-control form-control-sm" value="{{ old('mail_za') }}" placeholder="ime@firma.rs">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small" for="mail_naslov">Naslov</label>
+                    <input type="text" name="mail_naslov" id="mail_naslov" class="form-control form-control-sm" maxlength="200" value="{{ old('mail_naslov', ! empty($stagedZip) ? 'Izlazna ponuda — '.$tender->name : '') }}">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small" for="mail_poruka">Poruka</label>
+                    <textarea name="mail_poruka" id="mail_poruka" class="form-control form-control-sm" rows="3" maxlength="5000">{{ old('mail_poruka') }}</textarea>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column gap-2">
+                <button type="submit" name="akcija" value="sacuvaj" class="btn btn-sm btn-warning w-100">Sačuvaj ponudu</button>
+                <button type="submit" name="akcija" value="sacuvaj_i_posalji" class="btn btn-sm btn-success w-100">Sačuvaj i pošalji mejl</button>
+            </div>
         </form>
     </div>
 

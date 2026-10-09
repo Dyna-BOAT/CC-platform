@@ -7,9 +7,12 @@ use App\Models\CommunicationPlan;
 use App\Models\ListaPonuda;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Models\User;
+use App\Services\MailService;
+use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\ProjectLicnaKartaTep0Sync;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderProcessAccess;
@@ -17,9 +20,11 @@ use App\Support\TenderSektori;
 use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Exception;
 use Illuminate\Support\Str;
 
@@ -421,14 +426,15 @@ class TenderController extends Controller
         return "CASE WHEN {$column} IS NULL OR {$column} = '' THEN 1 ELSE 0 END, FIELD({$column}, {$escaped})";
     }
 
-    public function uploadTenderskaPonuda($tenderId)
+    public function uploadTenderskaPonuda(Request $request, $tenderId)
     {
         $tender = Tender::with('ponuda')->findOrFail($tenderId);
         if (! $this->canManageTenderDocsAndOffers(auth()->user(), $tender)) {
             abort(403, 'Nemate dozvolu za izlazne ponude na ovom tenderu.');
         }
+        $stagedZip = $this->stagedIzlaznaZip($request, $tender);
 
-        return view('tenders.formaPonuda', compact('tender'));
+        return view('tenders.formaPonuda', compact('tender', 'stagedZip'));
     }
 
     public function uploadPonuda(Request $request)
@@ -446,13 +452,22 @@ class TenderController extends Controller
             'pocetak_radova' => 'nullable|date',
             'datum_predavanja' => 'nullable|date',
             'zapisnik_sastanka' => 'nullable|file|max:512000', // ~500MB
-            'files.*' => 'required|file|max:512000',
+            'files.*' => 'nullable|file|max:512000',
+            'varijanta_draft_id' => 'nullable|integer',
+            'akcija' => 'nullable|in:sacuvaj,sacuvaj_i_posalji',
+            'mail_za' => 'required_if:akcija,sacuvaj_i_posalji|nullable|email|max:255',
+            'mail_naslov' => 'nullable|string|max:200',
+            'mail_poruka' => 'nullable|string|max:5000',
         ]);
 
         $tender = Tender::findOrFail($request->tender_id);
         if (! $this->canManageTenderDocsAndOffers(auth()->user(), $tender)) {
             abort(403, 'Nemate dozvolu za upload izlazne ponude na ovom tenderu.');
         }
+
+        $staged = $this->stagedDraftForTender($tender, (int) $request->input('varijanta_draft_id'));
+        $sendMail = $request->input('akcija') === 'sacuvaj_i_posalji';
+        $mailFiles = [];
 
         // Verzija ponude
         $lastVersion = TenderPonuda::where('tender_id', $tender->id)->max('verzija_br') ?? 0;
@@ -471,13 +486,14 @@ class TenderController extends Controller
         ]);
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
+        $ponudaFolder = 'Tenderi/' . $tender->name . '/Tenderske Ponude/Ponuda_' . $nextVersion;
 
         // Upload zapisnika sastanka
         if ($request->hasFile('zapisnik_sastanka')) {
-            $folderPath = 'Tenderi/' . $tender->name . '/ZapisniciSastanaka';
+            $zapisnikFolder = 'Tenderi/' . $tender->name . '/ZapisniciSastanaka';
             $file = $request->file('zapisnik_sastanka');
 
-            $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+            $uploaded = $tenderStorage->uploadFile($zapisnikFolder, $file);
 
             $ponuda->zapisnik_sastanka_google_id = $uploaded['file_id'];
             $ponuda->save();
@@ -485,10 +501,9 @@ class TenderController extends Controller
 
         // Upload više fajlova ponude
         if ($request->hasFile('files')) {
-            $folderPath = 'Tenderi/' . $tender->name . '/Tenderske Ponude/Ponuda_' . $nextVersion;
-
             foreach ($request->file('files') as $file) {
-                $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+                $uploaded = $tenderStorage->uploadFile($ponudaFolder, $file);
+                $mailFiles[] = $file;
 
                 TenderDocument::create([
                     'tender_id' => $tender->id,
@@ -496,13 +511,115 @@ class TenderController extends Controller
                     'folder_id' => $uploaded['folder_id'],
                     'file_id' => $uploaded['file_id'],
                     'name' => $uploaded['name'],
-                    'path' => $folderPath,
+                    'path' => $ponudaFolder,
                     'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
                 ]);
             }
         }
 
+        if ($staged) {
+            $zip = $staged['file'];
+            $uploaded = $tenderStorage->uploadFile($ponudaFolder, $zip);
+            $mailFiles[] = $zip;
+            TenderDocument::create([
+                'tender_id' => $tender->id,
+                'tender_ponuda_id' => $ponuda->id,
+                'folder_id' => $uploaded['folder_id'],
+                'file_id' => $uploaded['file_id'],
+                'name' => $uploaded['name'],
+                'path' => $ponudaFolder,
+                'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+            ]);
+            $staged['draft']->update([
+                'status' => 'published',
+                'tender_ponuda_id' => $ponuda->id,
+            ]);
+            $comparison = $staged['draft']->comparison;
+            if ($comparison) {
+                $meta = is_array($comparison->meta) ? $comparison->meta : [];
+                $meta['izlazna_ponuda_id'] = $ponuda->id;
+                $meta['izlazna_draft_id'] = $staged['draft']->id;
+                $meta['izlazna_ponuda_file_id'] = $uploaded['file_id'];
+                $comparison->update(['meta' => $meta]);
+                app(OfferComparisonActivityLogger::class)->log($comparison, 'objava', 'v'.$ponuda->verzija_br, [
+                    'verzija' => (string) $staged['draft']->version_no,
+                ]);
+            }
+        }
+
+        if ($sendMail) {
+            if ($mailFiles === []) {
+                return back()->with('error', 'Ponuda je sačuvana, ali mejl nije poslat jer nema priloga.');
+            }
+            try {
+                $subject = trim((string) $request->input('mail_naslov'));
+                if ($subject === '') {
+                    $subject = 'Izlazna ponuda — '.$tender->name.' v'.$ponuda->verzija_br;
+                }
+                $body = trim((string) $request->input('mail_poruka'));
+                if ($body === '') {
+                    $body = 'U prilogu je izlazna ponuda za tender '.$tender->name.', verzija '.$ponuda->verzija_br.'.';
+                }
+                (new MailService)->sendUpit(Auth::user(), (string) $request->input('mail_za'), $subject, $body, $mailFiles);
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Ponuda je sačuvana. Mejl nije poslat: '.$e->getMessage());
+            }
+
+            return back()->with('success', 'Ponuda je sačuvana i mejl je poslat.');
+        }
+
         return back()->with('success', 'Ponuda uspešno uploadovana.');
+    }
+
+    /**
+     * @return array{draft_id: int, version: int, name: string, total: float|null}|null
+     */
+    private function stagedIzlaznaZip(Request $request, Tender $tender): ?array
+    {
+        $staged = $this->stagedDraftForTender($tender, (int) $request->query('varijanta', 0));
+        if (! $staged) {
+            return null;
+        }
+
+        return [
+            'draft_id' => (int) $staged['draft']->id,
+            'version' => (int) $staged['draft']->version_no,
+            'name' => $staged['name'],
+            'total' => $staged['draft']->total,
+        ];
+    }
+
+    /**
+     * @return array{draft: OfferComparisonIzlaznaDraft, file: UploadedFile, name: string}|null
+     */
+    private function stagedDraftForTender(Tender $tender, int $draftId): ?array
+    {
+        if ($draftId <= 0) {
+            return null;
+        }
+        $draft = OfferComparisonIzlaznaDraft::query()->with('comparison')->find($draftId);
+        if (! $draft || $draft->isPublished() || (int) ($draft->comparison?->tender_id) !== (int) $tender->id) {
+            return null;
+        }
+        $snapshot = is_array($draft->snapshot_json) ? $draft->snapshot_json : [];
+        $relative = $snapshot['izlazna_zip_path'] ?? null;
+        $name = trim((string) ($snapshot['izlazna_zip_name'] ?? ''));
+        if (! is_string($relative) || $relative === '' || ! Storage::disk('local')->exists($relative)) {
+            return null;
+        }
+        $absolute = Storage::disk('local')->path($relative);
+        if (! is_file($absolute)) {
+            return null;
+        }
+        if ($name === '') {
+            $name = 'izlazna-ponuda.zip';
+        }
+
+        return [
+            'draft' => $draft,
+            'name' => $name,
+            'file' => new UploadedFile($absolute, $name, 'application/zip', null, true),
+        ];
     }
 
     public function updatePonuda(Request $request, TenderPonuda $ponuda)

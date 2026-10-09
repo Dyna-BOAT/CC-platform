@@ -112,7 +112,8 @@ class OfferComparisonIzlaznaDraftService
             throw new \RuntimeException('Draft ne pripada ovoj analizi.');
         }
 
-        foreach ([$draft->predmer_disk_path, $draft->predracun_disk_path] as $relative) {
+        $zipPath = is_array($draft->snapshot_json) ? ($draft->snapshot_json['izlazna_zip_path'] ?? null) : null;
+        foreach ([$draft->predmer_disk_path, $draft->predracun_disk_path, $zipPath] as $relative) {
             if (is_string($relative) && $relative !== '' && Storage::disk('local')->exists($relative)) {
                 Storage::disk('local')->delete($relative);
             }
