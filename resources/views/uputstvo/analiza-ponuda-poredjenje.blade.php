@@ -240,7 +240,7 @@
                                 <div class="accordion-body">
                                     <ul class="mb-0">
                                         <li>Gore levo je <strong>Naša vrednost</strong>: količine investitora puta izabrane jedinične, sa maržom, i procenat popunjenosti aktivnog sheeta.</li>
-                                        <li><code>Preuzmi izlaznu (ZIP)</code> daje Excel fajlove predmera. Sheetovi i izgled ostaju kao kod investitora, a upisane su izabrane cene. Dostupno je kad je za svaku poziciju pokriven rad i materijal (jedna puna ponuda ili posebno rad i posebno materijal).</li>
+                                        <li><code>Preuzmi izlaznu (ZIP)</code> daje Excel fajlove predmera. Sheetovi i izgled ostaju kao kod investitora, a upisane su izabrane cene. Izbor je <strong>bez dodatnih pozicija</strong> ili <strong>sa dodatnim pozicijama</strong> (ručno ubaceni redovi ulaze u sheet). Dostupno je kad je za svaku poziciju pokriven rad i materijal (jedna puna ponuda ili posebno rad i posebno materijal).</li>
                                         <li><code>Sačuvaj verziju</code> pravi snimak obrade. <code>Objavi</code> otvara formu izlazne ponude i prilaže ZIP te varijante na Upload ponude. Tu se ponuda čuva, ili čuva i šalje mejlom. Posle čuvanja izmene na toj analizi više ne prolaze.</li>
                                         <li><code>Preuzmi dokument obrade</code> skida pregled onoga što je trenutno vidljivo u tabeli.</li>
                                     </ul>

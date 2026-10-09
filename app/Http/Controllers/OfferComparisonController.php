@@ -1993,6 +1993,7 @@ class OfferComparisonController extends Controller
     }
 
     public function publishIzlaznaDraft(
+        Request $request,
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraft $draft,
         OfferComparisonIzlaznaDraftService $drafts,
@@ -2011,8 +2012,9 @@ class OfferComparisonController extends Controller
             $drafts->openDraft($comparison, $draft);
             $user = Auth::user();
             $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
-            $temp = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete);
-            $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-v'.$draft->version_no))
+            $temp = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $request->boolean('dodatne'));
+            $includeExtra = $request->boolean('dodatne');
+            $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-v'.$draft->version_no.($includeExtra ? '-sa-dodatnim' : '')))
                 ?: ('izlazna-v'.$draft->version_no.'.zip');
             $relative = 'offer-comparisons/'.$comparison->id.'/drafts/v'.$draft->version_no.'-izlazna.zip';
             $previous = is_array($draft->snapshot_json) ? ($draft->snapshot_json['izlazna_zip_path'] ?? null) : null;
@@ -2248,6 +2250,7 @@ class OfferComparisonController extends Controller
     }
 
     public function downloadStyledIzlazna(
+        Request $request,
         OfferComparison $comparison,
         OfferComparisonStyledIzlaznaExporter $exporter
     ) {
@@ -2256,12 +2259,14 @@ class OfferComparisonController extends Controller
         try {
             $user = Auth::user();
             $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
-            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete);
+            $includeExtra = $request->boolean('dodatne');
+            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $includeExtra);
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-ponuda'))
+        $kind = $includeExtra ? 'izlazna-ponuda-sa-dodatnim' : 'izlazna-ponuda';
+        $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, $kind))
             ?: 'izlazna-ponuda.zip';
 
         return response()->download($path, $name)->deleteFileAfterSend(true);

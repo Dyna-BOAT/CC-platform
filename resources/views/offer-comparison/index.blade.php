@@ -175,9 +175,13 @@
                                                         </button>
                                                     </form>
                                                     @if($c->tender_id && ! $draft->isPublished())
-                                                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}" class="mb-0"
+                                                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}" class="mb-0 d-flex flex-wrap gap-1"
                                                               onsubmit="return confirm('Objaviti varijantu v{{ $draft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
                                                             @csrf
+                                                            <select name="dodatne" class="form-select form-select-sm" style="width:auto;">
+                                                                <option value="0">Bez dodatnih</option>
+                                                                <option value="1">Sa dodatnim</option>
+                                                            </select>
                                                             <button type="submit" class="btn btn-sm btn-success text-nowrap">
                                                                 <i class="bi bi-send"></i> Objavi
                                                             </button>

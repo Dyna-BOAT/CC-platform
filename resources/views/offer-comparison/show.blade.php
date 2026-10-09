@@ -240,7 +240,7 @@
                 </a>
             @endif
             @if($comparison->tender_id)
-                <a href="{{ route('analiza.ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Saglasnosti na ponude</a>
+                <a href="{{ route('lista-upita-ponuda', $comparison->tender_id) }}" class="btn btn-outline-secondary btn-sm">Lista upita i ponuda</a>
             @endif
         </div>
     </div>
@@ -314,14 +314,32 @@
                         $adminZipAlways = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
                         $zipReadyNow = $adminZipAlways || ($izlaznaZipReady ?? false);
                     @endphp
-                    <a id="oc-izlazna-zip" class="btn btn-success {{ $zipReadyNow ? '' : 'disabled' }}"
-                       data-href="{{ route('offer-comparison.izlazna-zip', $comparison) }}"
-                       data-admin-always="{{ $adminZipAlways ? '1' : '0' }}"
-                       @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', $comparison) }}" @endif
-                       aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
-                       title="{{ $zipReadyNow ? 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
-                        Preuzmi izlaznu (ZIP)
-                    </a>
+                    <div class="btn-group">
+                        <button type="button" id="oc-izlazna-zip" class="btn btn-success dropdown-toggle {{ $zipReadyNow ? '' : 'disabled' }}"
+                                data-bs-toggle="dropdown"
+                                data-admin-always="{{ $adminZipAlways ? '1' : '0' }}"
+                                data-href-bez="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 0]) }}"
+                                data-href-sa="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 1]) }}"
+                                aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
+                                @if(! $zipReadyNow) disabled @endif
+                                title="{{ $zipReadyNow ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
+                            Preuzmi izlaznu (ZIP)
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <a class="dropdown-item js-oc-izlazna-zip" data-dodatne="0"
+                                   @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 0]) }}" @endif>
+                                    Bez dodatnih pozicija
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item js-oc-izlazna-zip" data-dodatne="1"
+                                   @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 1]) }}" @endif>
+                                    Sa dodatnim pozicijama
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
                         <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; marža dolazi iz TEP 0.">
@@ -335,9 +353,13 @@
                             ->first();
                     @endphp
                     @if($openDraft && $comparison->tender_id && ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $openDraft]) }}"
+                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $openDraft]) }}" class="d-flex flex-wrap align-items-center gap-1"
                               onsubmit="return confirm('Objaviti varijantu v{{ $openDraft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
                             @csrf
+                            <select name="dodatne" class="form-select form-select-sm" style="width:auto;">
+                                <option value="0">Bez dodatnih pozicija</option>
+                                <option value="1">Sa dodatnim pozicijama</option>
+                            </select>
                             <button type="submit" class="btn btn-success">Objavi v{{ $openDraft->version_no }}</button>
                         </form>
                     @endif
@@ -3361,14 +3383,20 @@ document.addEventListener('click', function (e) {
                     if (zipBtn && zipBtn.getAttribute('data-admin-always') !== '1' && data.izlazna_zip_ready !== undefined) {
                         const zipReady = !!data.izlazna_zip_ready;
                         zipBtn.classList.toggle('disabled', !zipReady);
+                        zipBtn.toggleAttribute('disabled', !zipReady);
                         zipBtn.setAttribute('aria-disabled', zipReady ? 'false' : 'true');
-                        if (zipReady) {
-                            zipBtn.setAttribute('href', zipBtn.getAttribute('data-href') || '#');
-                            zipBtn.setAttribute('title', 'ZIP sa svim Excel fajlovima predmera. Sheetovi i stil ostaju kao kod investitora, a upisane su izabrane cene.');
-                        } else {
-                            zipBtn.removeAttribute('href');
-                            zipBtn.setAttribute('title', 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
-                        }
+                        zipBtn.setAttribute('title', zipReady
+                            ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.'
+                            : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
+                        document.querySelectorAll('.js-oc-izlazna-zip').forEach((link) => {
+                            const withExtra = link.getAttribute('data-dodatne') === '1';
+                            const href = withExtra ? zipBtn.getAttribute('data-href-sa') : zipBtn.getAttribute('data-href-bez');
+                            if (zipReady && href) {
+                                link.setAttribute('href', href);
+                            } else {
+                                link.removeAttribute('href');
+                            }
+                        });
                     }
                     if (data.selected_total !== undefined) {
                         const byFile = data.selected_by_file || {};
