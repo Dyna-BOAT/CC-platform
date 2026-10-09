@@ -289,7 +289,15 @@
 
     @if($comparison->status === 'ready' || $comparison->lines->isNotEmpty())
         <div class="card mb-3">
-            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
+            <div class="card-header py-2">
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-postavka-toggle" data-bs-toggle="collapse" data-bs-target="#oc-postavka" aria-expanded="false" aria-controls="oc-postavka">
+                    Postavka
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+            </div>
+            <div class="collapse" id="oc-postavka">
+            <div class="card-body py-3">
+                {{--
                 <div>
                     <div class="text-muted small">Naša vrednost (količine investitora × izabrane jc)</div>
                     <div class="fs-4 fw-bold" id="oc-total">{{ $fmtPrice($composed['total'] ?? 0) }}</div>
@@ -300,6 +308,7 @@
                         Bez klika ostaje cena iz predmera investitora.
                     </div>
                 </div>
+                --}}
                 <div class="d-flex flex-wrap gap-2">
                     @php
                         $adminZipAlways = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
@@ -373,7 +382,7 @@
             @endphp
             @if($priceHeaders->isNotEmpty() || $recapSheets !== [])
                 <form method="POST" action="{{ route('offer-comparison.value-columns', $comparison) }}"
-                      class="border-top px-3 pb-3 pt-3 js-oc-value-columns"
+                      class="border-top mt-3 pt-3 js-oc-value-columns"
                       data-autosave="1">
                     @csrf
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -503,6 +512,8 @@
 
                 </form>
             @endif
+            </div>
+            </div>
         </div>
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
