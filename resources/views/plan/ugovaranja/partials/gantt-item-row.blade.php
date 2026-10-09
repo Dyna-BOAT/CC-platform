@@ -731,6 +731,7 @@
                                                     ? '#dc3545'
                                                     : (!empty($visakNapomene) ? '#dc3545' : (!empty($qtyK['visak_count']) ? '#fd7e14' : '#198754'));
                                                 $qtyTrack = $pozicijeOtvorene ? '#f8d7da' : '#e8f5e9';
+                                                $qtyTextColor = ($pozicijeOtvorene || !empty($visakNapomene))
                                                     ? '#fff'
                                                     : (!empty($qtyK['visak_count']) ? '#7a3b00' : '#0f5132');
                                             @endphp
