@@ -19,6 +19,8 @@
                         ugovoreno (predmer), realizovano po mesecu, preostalo, zatvaranje pozicije i višak.
                         Zelena linija na Ganttu pokazuje <strong>broj zatvorenih pozicija predmera kroz ukupan broj</strong>
                         (npr. <code>3 / 12 poz.</code>), ne zbir količina.
+                        Dok sve pozicije nisu zatvorene količinama, ta linija i traka vremena su <strong>crvene</strong>.
+                        Kad je zatvoreno jednako ukupnom broju, linija je zelena.
                         To je <strong>građevinska knjiga količina</strong> — nije situacija i nije PSIT isplata.
                     </p>
 
@@ -157,7 +159,7 @@
                                         nije pored svakog polja i nije na listi predmera.
                                         Ako je pozicija već zatvorena, isto dugme postaje <code>Otvori poziciju</code>
                                         (polja meseci su tada zaključana dok je ne otvorite ponovo).
-                                        Zelena linija na Ganttu broji zatvorene pozicije, ne zbir količina.
+                                        Linija na Ganttu broji zatvorene pozicije, ne zbir količina. Crvena je dok nisu sve zatvorene.
                                     </div>
                                     @include('uputstvo.partials.slika-instrukcija', [
                                         'folder' => 'pracenje-kolicina',
@@ -193,9 +195,9 @@
                                         <li>Zatvorena pozicija ima bedž <span class="badge bg-secondary">Zatvorena</span>.</li>
                                     </ul>
                                     <p class="mb-0">
-                                        Zelena linija na Ganttu (iznad roka stavke) posle uvoza iz odobrene ponude
+                                        Linija na Ganttu (iznad roka stavke) posle uvoza iz odobrene ponude
                                         piše <strong>zatvorene / ukupno pozicija</strong>
-                                        (npr. <code>3 / 12 poz.</code>). Popunjenost trake je isti odnos.
+                                        (npr. <code>3 / 12 poz.</code>). Crvena je dok zatvoreno nije jednako ukupnom broju, zelena kad jeste.
                                         To <strong>nije</strong> zbir ugovorenih i realizovanih količina.
                                         Dok uvoz iz ponude još nije urađen, linija može privremeno da pokaže količine
                                         iz dinamike ili plana.

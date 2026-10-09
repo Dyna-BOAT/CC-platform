@@ -410,6 +410,10 @@ Route::get('/uputstvo/pracenje-ponuda', function () {
     return view('uputstvo.pracenje-ponuda');
 })->middleware(['auth'])->name('uputstvo.pracenje-ponuda');
 
+Route::get('/uputstvo/analiza-ponuda-poredjenje', function () {
+    return view('uputstvo.analiza-ponuda-poredjenje');
+})->middleware(['auth'])->name('uputstvo.analiza-ponuda-poredjenje');
+
 Route::get('/uputstvo/slanje-upita-ponudu', function () {
     return view('uputstvo.slanje-upita-ponudu');
 })->middleware(['auth'])->name('uputstvo.slanje-upita-ponudu');

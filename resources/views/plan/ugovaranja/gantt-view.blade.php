@@ -2064,7 +2064,7 @@
                                 <div style="width: 50px; height: 8px; background: #e0e0e0; border-radius: 3px; margin-right: 10px; position: relative;">
                                     <div style="width: 60%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px;"></div>
                                 </div>
-                                <span><strong>Zelena traka (vreme)</strong><br><small class="text-muted">Procenat u odnosu na planirano trajanje stavke (početak–kraj) i današnji datum; ako je status stavke <strong>Završeno</strong> → uvek 100%.</small></span>
+                                <span><strong>Traka vremena</strong><br><small class="text-muted">Procenat u odnosu na planirano trajanje stavke (početak–kraj) i današnji datum. Zelena dok su pozicije predmera zatvorene količinama. <strong>Crvena</strong> dok zatvoreno nije jednako ukupnom broju pozicija. Status <strong>Završeno</strong> i dalje puni 100% širine.</small></span>
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">
@@ -2072,7 +2072,7 @@
                                 <div style="width: 50px; height: 11px; background: #e8f5e9; border: 1px solid #198754; border-radius: 3px; margin-right: 10px; position: relative; overflow: hidden;">
                                     <div style="width: 45%; height: 100%; background: #198754;"></div>
                                 </div>
-                                <span><strong>Kontrola količine</strong><br><small class="text-muted">Iznad vremenskog roka: količina iz <strong>ugovorene/odobrene ponude</strong> (puna širina). Tamnije zeleno = realizacija iz <strong>ručnog unosa</strong> građevinske knjige.</small></span>
+                                <span><strong>Kontrola količine</strong><br><small class="text-muted">Iznad vremenskog roka: zatvorene pozicije kroz ukupno. Zeleno kad su sve zatvorene. <strong>Crveno</strong> dok neka pozicija nije zatvorena količinom. Narandžasto je višak na već zatvorenim pozicijama.</small></span>
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">

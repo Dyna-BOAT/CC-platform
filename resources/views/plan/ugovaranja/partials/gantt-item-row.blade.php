@@ -725,12 +725,18 @@
                                                         . ($visakNapomene !== [] ? (' — ' . implode(' ', $visakNapomene)) : '')
                                                     )
                                                     : '';
-                                                $qtyBarColor = !empty($visakNapomene) ? '#dc3545' : (!empty($qtyK['visak_count']) ? '#fd7e14' : '#198754');
-                                                $qtyTextColor = !empty($visakNapomene) ? '#fff' : (!empty($qtyK['visak_count']) ? '#7a3b00' : '#0f5132');
+                                                $pozicijeOtvorene = $hasPozicije
+                                                    && (int) ($qtyK['pozicija_zatvoreno'] ?? 0) < (int) ($qtyK['pozicija_ukupno'] ?? 0);
+                                                $qtyBarColor = $pozicijeOtvorene
+                                                    ? '#dc3545'
+                                                    : (!empty($visakNapomene) ? '#dc3545' : (!empty($qtyK['visak_count']) ? '#fd7e14' : '#198754'));
+                                                $qtyTrack = $pozicijeOtvorene ? '#f8d7da' : '#e8f5e9';
+                                                    ? '#fff'
+                                                    : (!empty($qtyK['visak_count']) ? '#7a3b00' : '#0f5132');
                                             @endphp
                                             <div style="position: relative; height: {{ (($hasPlanirano || $hasRealno || $showPomeranjeLane) ? 78 : 48) + $qtyPad + ($showPomeranjeLane ? 22 : 0) }}px; background: #f8f9fa; border-radius: 3px;">
                                                 @if($hasQtyK)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: #e8f5e9; border: 1px solid {{ $qtyBarColor }}; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 11px; background: {{ $qtyTrack }}; border: 1px solid {{ $qtyBarColor }}; border-radius: 3px; top: 1px; overflow: hidden; z-index: 4;"
                                                          title="{{ e($qtyTitle) }}"
                                                          data-bs-toggle="tooltip">
                                                         <div style="width: {{ $qtyFillPct }}%; height: 100%; background: linear-gradient(90deg, {{ $qtyBarColor }}, {{ $qtyBarColor }}); border-radius: 2px;"></div>
@@ -742,10 +748,22 @@
 
                                                 <!-- Napredak po vremenu (planirani period stavke plana vs danas); status završeno = 100% -->
                                                 @if(isset($item->procenat_izvedeno))
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: {{ 2 + $qtyPad }}px; overflow: hidden; border: 1px solid #adb5bd; z-index: 3;"
-                                                         title="{{ ($item->status ?? '') === 'zavrseno' ? 'Završeno: 100%' : 'Napredak po vremenu u odnosu na plan ' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ' (današnji dan: ' . now()->format('d.m.Y') . ')' }}"
+                                                    @php
+                                                        $vremeOtvoreno = ! empty($pozicijeOtvorene);
+                                                        $vremeBoja = $vremeOtvoreno ? '#dc3545' : '#198754';
+                                                        $vremeBojaKraj = $vremeOtvoreno ? '#f1aeb5' : '#20c997';
+                                                        $vremeTitle = ($item->status ?? '') === 'zavrseno'
+                                                            ? 'Završeno: 100%'
+                                                            : ('Napredak po vremenu u odnosu na plan ' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ' (današnji dan: ' . now()->format('d.m.Y') . ')');
+                                                        if ($vremeOtvoreno) {
+                                                            $vremeTitle .= ' — crveno: pozicije predmera nisu zatvorene količinama ('
+                                                                . (int) ($qtyK['pozicija_zatvoreno'] ?? 0) . ' / ' . (int) ($qtyK['pozicija_ukupno'] ?? 0) . ')';
+                                                        }
+                                                    @endphp
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: {{ 2 + $qtyPad }}px; overflow: hidden; border: 1px solid {{ $vremeOtvoreno ? '#dc3545' : '#adb5bd' }}; z-index: 3;"
+                                                         title="{{ $vremeTitle }}"
                                                          data-bs-toggle="tooltip">
-                                                        <div style="width: {{ min(100, max(0, $item->procenat_izvedeno)) }}%; height: 100%; background: linear-gradient(90deg, #198754, #20c997); border-radius: 2px;"></div>
+                                                        <div style="width: {{ min(100, max(0, $item->procenat_izvedeno)) }}%; height: 100%; background: linear-gradient(90deg, {{ $vremeBoja }}, {{ $vremeBojaKraj }}); border-radius: 2px;"></div>
                                                     </div>
                                                 @endif
 

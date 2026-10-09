@@ -180,6 +180,11 @@
                                         Filterom birate grupu ili <em>Nema kategorije</em>, pa <code>Filtriraj</code>.
                                     </p>
                                     <p class="mb-2">U koloni <strong>Fajlovi</strong>, uz svaki dokument:</p>
+                                    <p class="mb-3">
+                                        Poređenje predmera i Excel ponuda (marža, formula, izbor cene, kopiranje ćelija)
+                                        opisano je posebno:
+                                        <a href="{{ route('uputstvo.analiza-ponuda-poredjenje') }}">Analiza ponuda — poređenje Excela</a>.
+                                    </p>
                                     <ol class="mb-3">
                                         <li><strong>Upload saglasnosti</strong> — gotov fajl saglasnosti uz taj dokument.
                                             Kad postoji, umesto dugmeta je link <code>Saglasnost</code>.</li>
