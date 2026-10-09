@@ -246,7 +246,7 @@
     </div>
 
     @if(! empty($gridPickLabel))
-        <div class="alert alert-light border small py-2">Učitan sheet: {{ $gridPickLabel }}. Vrednost ispod važi za ovaj sheet.</div>
+        <div class="alert alert-light border small py-2">Aktivno u obradi: {{ $gridPickLabel }}</div>
     @endif
 
     @if(session('success'))
@@ -660,7 +660,7 @@
         <div class="card mb-3">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-bid-docs-toggle" data-bs-toggle="collapse" data-bs-target="#oc-bid-docs" aria-expanded="false" aria-controls="oc-bid-docs">
-                    Dokumenti u ponudi
+                    Ponude u obradi
                     <i class="bi bi-chevron-down"></i>
                 </button>
                 <div class="d-flex flex-wrap align-items-center gap-2">
