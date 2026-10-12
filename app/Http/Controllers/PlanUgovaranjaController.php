@@ -26,6 +26,7 @@ use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\OdobrenaPonudaExtractException;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
 use App\Services\Predmer\GanttIzvodjenjeNabavkaCoverageService;
+use App\Services\Predmer\OfferComparisonKooperantStavke;
 use App\Services\Predmer\OdobrenaPonudaPredmerKatService;
 use App\Services\Predmer\PredmerKategorijaMatcher;
 use App\Services\Predmer\PredmerOdobrenaPonudaGapService;
@@ -2741,13 +2742,31 @@ class PlanUgovaranjaController extends Controller
             abort_unless((bool) $plan, 422);
         }
 
+        $izvor = 'odobrena_ponuda';
+        $sourceLabel = 'Excela odobrene ponude';
+        $fromAnaliza = app(OfferComparisonKooperantStavke::class)->rowsForUgovor($project, $ugovor);
+        if (($fromAnaliza['rows'] ?? []) !== []) {
+            $extracted = [
+                'rows' => $fromAnaliza['rows'],
+                'method' => 'analiza_obrada',
+                'source' => $fromAnaliza['source'],
+                'ponuda' => [
+                    'filename' => $fromAnaliza['comparison_title'],
+                    'kind' => 'analiza',
+                ],
+            ];
+            $izvor = OfferComparisonKooperantStavke::IZVOR;
+            $sourceLabel = 'gotove obrade analize ('.$fromAnaliza['comparison_title'].')';
+        } else {
         try {
             $extracted = $extractor->extractForUgovor($project, $ugovor);
         } catch (OdobrenaPonudaExtractException $e) {
+            $extra = $fromAnaliza['reason'] ?? null;
+
             return response()->json([
                 'ok' => false,
                 'reason' => $e->reason,
-                'message' => $this->utf8ForJson($e->getMessage()),
+                'message' => $this->utf8ForJson($e->getMessage().($extra ? ' '.$extra : '')),
                 'ponuda' => $e->ponuda,
                 'suggest_pdf_boq' => $e->reason === 'not_excel',
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -2757,6 +2776,7 @@ class PlanUgovaranjaController extends Controller
                 'reason' => 'error',
                 'message' => $this->utf8ForJson($e->getMessage()),
             ], 422, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        }
         }
 
         $rows = $extracted['rows'] ?? [];
@@ -2776,11 +2796,11 @@ class PlanUgovaranjaController extends Controller
         $linkedKat = 0;
 
         $saved = [];
-        DB::transaction(function () use ($project, $ugovor, $planId, $rows, $hasKat, &$saved, &$linkedKat) {
+        DB::transaction(function () use ($project, $ugovor, $planId, $rows, $hasKat, $izvor, &$saved, &$linkedKat) {
             $existing = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
-                ->where('izvor', 'odobrena_ponuda')
+                ->where('izvor', $izvor)
                 ->orderBy('id')
                 ->get();
             $byKey = [];
@@ -2800,7 +2820,7 @@ class PlanUgovaranjaController extends Controller
                     'opis' => $row['opis'] ?? null,
                     'jedinica' => $row['jedinica'] ?? null,
                     'kolicina' => $row['kolicina'],
-                    'izvor' => 'odobrena_ponuda',
+                    'izvor' => $izvor,
                     'napomena' => $row['napomena'] ?? null,
                 ];
                 if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
@@ -2837,7 +2857,7 @@ class PlanUgovaranjaController extends Controller
             $obsolete = UgovorGkKolicina::query()
                 ->where('project_id', $project->id)
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
-                ->where('izvor', 'odobrena_ponuda');
+                ->where('izvor', $izvor);
             if ($keepIds !== []) {
                 $obsolete->whereNotIn('id', $keepIds);
             }
@@ -2865,7 +2885,7 @@ class PlanUgovaranjaController extends Controller
             'method' => $extracted['method'] ?? null,
             'source' => $extracted['source'] ?? null,
             'ponuda' => $extracted['ponuda'] ?? null,
-            'message' => 'Uvezeno '.count($saved).' stavki predmera iz Excela odobrene ponude.'.$katMsg.' Unesi realizovane količine po mesecu (nije vezano za situacije).',
+            'message' => 'Uvezeno '.count($saved).' stavki predmera iz '.$sourceLabel.'.'.$katMsg.' Unesi realizovane količine po mesecu (nije vezano za situacije).',
             'rows' => $this->serializeGkKolicinaRows($all),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
@@ -3867,7 +3887,7 @@ class PlanUgovaranjaController extends Controller
                     continue;
                 }
                 $izvor = strtolower(trim((string) ($row->izvor ?? 'rucno')));
-                if ($izvor !== 'odobrena_ponuda') {
+                if (! in_array($izvor, ['odobrena_ponuda', OfferComparisonKooperantStavke::IZVOR], true)) {
                     continue;
                 }
                 $positionsByPlan[$pid][] = [
@@ -3877,6 +3897,7 @@ class PlanUgovaranjaController extends Controller
                     'sifra' => $row->sifra,
                     'opis' => $row->opis,
                     'napomena' => $row->napomena,
+                    'izvor' => $izvor,
                 ];
                 if (empty($jedinicaByPlan[$pid]) && filled($row->jedinica)) {
                     $jedinicaByPlan[$pid] = trim((string) $row->jedinica);
@@ -3893,7 +3914,10 @@ class PlanUgovaranjaController extends Controller
             $positions = $positionsByPlan[$pid] ?? [];
             $jedinica = $jedinicaByPlan[$pid] ?? null;
             $opisParts = array_values(array_unique($opisByPlan[$pid] ?? []));
-            $izvor = $positions !== [] ? 'odobrena_ponuda' : null;
+            $sources = array_values(array_unique(array_filter(array_column($positions, 'izvor'))));
+            $izvor = $positions === []
+                ? null
+                : (in_array('odobrena_ponuda', $sources, true) ? 'odobrena_ponuda' : ($sources[0] ?? null));
             $planQty = 0.0;
             $realQty = 0.0;
             $pozicijaUkupno = 0;
