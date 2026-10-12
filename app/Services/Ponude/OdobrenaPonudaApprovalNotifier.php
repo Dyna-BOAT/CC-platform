@@ -2,6 +2,7 @@
 
 namespace App\Services\Ponude;
 
+use App\Models\CommunicationPlan;
 use App\Models\ListaPonuda;
 use App\Models\PonudaDokument;
 use App\Models\Project;
@@ -9,6 +10,8 @@ use App\Models\User;
 use App\Notifications\OdobrenaPonudaZaPravnikaNotification;
 use App\Notifications\OdobrenaPonudaZaPredmerNotification;
 use App\Support\NotificationSubscriptions;
+use App\Support\UpitTenderDocumentationAccess;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -26,11 +29,8 @@ class OdobrenaPonudaApprovalNotifier
             $context = $this->context($document, $lista);
             $actorId = (int) (Auth::id() ?? 0);
 
-            $sent['referent'] = $this->sendToRoles(
-                [
-                    'Referent tehnicke pripreme',
-                    'Referent tehničke pripreme',
-                ],
+            $sent['referent'] = $this->sendToUsers(
+                $this->matrixReferents($document, $lista),
                 OdobrenaPonudaZaPredmerNotification::class,
                 new OdobrenaPonudaZaPredmerNotification(
                     projectName: $context['project_name'],
@@ -107,6 +107,85 @@ class OdobrenaPonudaApprovalNotifier
     }
 
     /**
+     * Referent tehničke pripreme upisan na matricu komunikacije ovog projekta ili tendera.
+     *
+     * @return Collection<int, User>
+     */
+    private function matrixReferents(PonudaDokument $document, ?ListaPonuda $lista): Collection
+    {
+        $project = $this->projectFor($document, $lista);
+        $projectId = (int) ($project?->id ?? 0);
+        $tenderId = (int) ($lista?->tender_id ?: $document->tender_id ?: 0);
+        if ($projectId <= 0 && $tenderId <= 0) {
+            return collect();
+        }
+
+        $titles = array_map(
+            static fn (string $name) => mb_strtolower(trim($name)),
+            UpitTenderDocumentationAccess::TP_REFERENT_POSITIONS
+        );
+
+        $rows = CommunicationPlan::query()
+            ->with('user')
+            ->where(function ($query) {
+                $query->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
+            })
+            ->where(function ($query) use ($projectId, $tenderId) {
+                if ($projectId > 0) {
+                    $query->where('project_id', $projectId);
+                }
+                if ($tenderId > 0) {
+                    $projectId > 0
+                        ? $query->orWhere('tender_id', $tenderId)
+                        : $query->where('tender_id', $tenderId);
+                }
+            })
+            ->get();
+
+        $userIds = [];
+        $emails = [];
+        foreach ($rows as $row) {
+            $label = mb_strtolower(trim((string) $row->position.' '.$row->contributor_role));
+            $onMatrixAsReferent = false;
+            foreach ($titles as $title) {
+                if ($title !== '' && str_contains($label, $title)) {
+                    $onMatrixAsReferent = true;
+                    break;
+                }
+            }
+            if (! $onMatrixAsReferent) {
+                continue;
+            }
+            if ($row->user_id) {
+                $userIds[] = (int) $row->user_id;
+            }
+            $email = mb_strtolower(trim((string) ($row->email ?: $row->user?->email)));
+            if ($email !== '') {
+                $emails[] = $email;
+            }
+        }
+
+        if ($userIds === [] && $emails === []) {
+            return collect();
+        }
+
+        return User::query()
+            ->where(function ($query) use ($userIds, $emails) {
+                if ($userIds !== []) {
+                    $query->whereIn('id', $userIds);
+                }
+                if ($emails !== []) {
+                    $userIds === []
+                        ? $query->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(email)'), $emails)
+                        : $query->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(email)'), $emails);
+                }
+            })
+            ->get()
+            ->unique('id')
+            ->values();
+    }
+
+    /**
      * @param  list<string>  $roles
      */
     private function sendToRoles(
@@ -116,8 +195,28 @@ class OdobrenaPonudaApprovalNotifier
         int $actorId,
         PonudaDokument $document
     ): int {
-        $recipients = User::role($roles)->get()
+        return $this->sendToUsers(
+            User::role($roles)->get(),
+            $notificationClass,
+            $notification,
+            $actorId,
+            $document
+        );
+    }
+
+    /**
+     * @param  Collection<int, User>  $users
+     */
+    private function sendToUsers(
+        Collection $users,
+        string $notificationClass,
+        object $notification,
+        int $actorId,
+        PonudaDokument $document
+    ): int {
+        $recipients = $users
             ->reject(fn (User $user) => $actorId > 0 && (int) $user->id === $actorId)
+            ->unique('id')
             ->values();
         $recipients = NotificationSubscriptions::filterUsers($recipients, $notificationClass);
 
@@ -153,12 +252,9 @@ class OdobrenaPonudaApprovalNotifier
      */
     private function context(PonudaDokument $document, ?ListaPonuda $lista): array
     {
-        $lista?->loadMissing(['project', 'poslovniPartner', 'grupaRadova', 'tender.project']);
+        $lista?->loadMissing(['poslovniPartner', 'grupaRadova']);
 
-        $project = $lista?->project
-            ?: $lista?->tender?->project
-            ?: ($lista?->tender_id ? Project::query()->where('tender_id', $lista->tender_id)->first() : null)
-            ?: ($document->tender_id ? Project::query()->where('tender_id', $document->tender_id)->first() : null);
+        $project = $this->projectFor($document, $lista);
 
         $projectName = trim((string) ($project?->name ?: $lista?->tender?->name ?: ''));
         if ($projectName === '') {
@@ -190,6 +286,16 @@ class OdobrenaPonudaApprovalNotifier
             'referent_url' => $this->referentUrl($project, $lista, $tenderId),
             'pravnik_url' => $this->pravnikUrl($project, $tenderId),
         ];
+    }
+
+    private function projectFor(PonudaDokument $document, ?ListaPonuda $lista): ?Project
+    {
+        $lista?->loadMissing(['project', 'tender.project']);
+
+        return $lista?->project
+            ?: $lista?->tender?->project
+            ?: ($lista?->tender_id ? Project::query()->where('tender_id', $lista->tender_id)->first() : null)
+            ?: ($document->tender_id ? Project::query()->where('tender_id', $document->tender_id)->first() : null);
     }
 
     private function referentUrl(?Project $project, ?ListaPonuda $lista, int $tenderId): string

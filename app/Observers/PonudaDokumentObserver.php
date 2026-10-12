@@ -19,7 +19,7 @@ class PonudaDokumentObserver
         }
 
         try {
-            $recipients = PonudaOdobravanjeAccess::saglasnostNotifyUsers()
+            $recipients = PonudaOdobravanjeAccess::saglasnostNotifyUsers($document)
                 ->reject(fn ($user) => (int) $user->id === (int) $document->user_id)
                 ->values();
             $recipients = NotificationSubscriptions::filterUsers(

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\CommunicationPlan;
 use App\Models\PonudaDokument;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
@@ -315,23 +316,116 @@ class PonudaOdobravanjeAccess
     }
 
     /**
-     * Primaoci obaveštenja za novu ponudu na saglasnost (uloge + imenovani odobravaoci).
+     * Direktor, izvršni direktor i tehnički direktor — primaoci obaveštenja za anotiranje.
+     *
+     * @return list<string>
+     */
+    public static function anotacijaDirectorRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            [
+                'Direktor',
+                'direktor',
+                'Izvršni direktor',
+                'Izvrsni direktor',
+                'izvrsni direktor',
+            ],
+            TechnicalDirectorRoles::NAMES,
+        )));
+    }
+
+    /**
+     * Primaoci obaveštenja „Nova ponuda — Anotiraj dokument”:
+     * direktori i koordinator projekta sa matrice komunikacije tog projekta.
      *
      * @return \Illuminate\Support\Collection<int, User>
      */
-    public static function saglasnostNotifyUsers()
+    public static function saglasnostNotifyUsers(PonudaDokument $document)
     {
-        $roles = self::existingApproverRoles();
-        $byRole = $roles === []
-            ? collect()
-            : User::query()
-                ->role($roles)
-                ->get(['id', 'name', 'email']);
+        $roles = Role::query()
+            ->where('guard_name', 'web')
+            ->whereIn('name', self::anotacijaDirectorRoles())
+            ->pluck('name')
+            ->map(fn ($name) => (string) $name)
+            ->all();
 
-        return $byRole
-            ->concat(self::namedApproverUsers())
+        $directors = $roles === []
+            ? collect()
+            : User::query()->role($roles)->get(['id', 'name', 'email']);
+
+        return $directors
+            ->concat(self::matrixProjectCoordinators($document))
             ->unique('id')
             ->sortBy(fn (User $user) => mb_strtolower((string) $user->name))
+            ->values();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    private static function matrixProjectCoordinators(PonudaDokument $document)
+    {
+        $project = IncomingPonudaDokumentNotify::resolveProject($document);
+        $projectId = (int) ($project?->id ?? 0);
+        $tenderId = (int) ($document->tender_id ?: $document->ponuda?->tender_id ?: 0);
+        if ($projectId <= 0 && $tenderId <= 0) {
+            return collect();
+        }
+
+        $rows = CommunicationPlan::query()
+            ->with('user')
+            ->where(function ($query) {
+                $query->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
+            })
+            ->where(function ($query) use ($projectId, $tenderId) {
+                if ($projectId > 0) {
+                    $query->where('project_id', $projectId);
+                }
+                if ($tenderId > 0) {
+                    $projectId > 0
+                        ? $query->orWhere('tender_id', $tenderId)
+                        : $query->where('tender_id', $tenderId);
+                }
+            })
+            ->get();
+
+        $userIds = [];
+        $emails = [];
+        foreach ($rows as $row) {
+            $label = mb_strtolower(trim((string) $row->position.' '.$row->contributor_role));
+            $isCoordinator = str_contains($label, 'koordinator projekta')
+                || ($row->user && $row->user->getRoleNames()->contains(
+                    static fn ($name) => mb_strtolower(trim((string) $name)) === 'koordinator projekta'
+                ));
+            if (! $isCoordinator) {
+                continue;
+            }
+            if ($row->user_id) {
+                $userIds[] = (int) $row->user_id;
+            }
+            $email = mb_strtolower(trim((string) ($row->email ?: $row->user?->email)));
+            if ($email !== '') {
+                $emails[] = $email;
+            }
+        }
+
+        if ($userIds === [] && $emails === []) {
+            return collect();
+        }
+
+        return User::query()
+            ->where(function ($query) use ($userIds, $emails) {
+                if ($userIds !== []) {
+                    $query->whereIn('id', $userIds);
+                }
+                if ($emails !== []) {
+                    $userIds === []
+                        ? $query->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(email)'), $emails)
+                        : $query->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(email)'), $emails);
+                }
+            })
+            ->get(['id', 'name', 'email'])
+            ->unique('id')
             ->values();
     }
 

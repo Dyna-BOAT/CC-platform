@@ -73,6 +73,19 @@ class PonudaOdobravanjeAccessTest extends TestCase
         $this->assertFalse(PonudaOdobravanjeAccess::isSelectableApprover($other));
     }
 
+    public function test_annotation_notice_roles_are_directors_only(): void
+    {
+        $roles = PonudaOdobravanjeAccess::anotacijaDirectorRoles();
+
+        $this->assertContains('Direktor', $roles);
+        $this->assertContains('Izvršni direktor', $roles);
+        $this->assertContains('Tehnički direktor', $roles);
+        $this->assertNotContains('admin', $roles);
+        $this->assertNotContains('Referent tehničke pripreme', $roles);
+        $this->assertNotContains('Zamenik direktora', $roles);
+        $this->assertNotContains('Operativni direktor', $roles);
+    }
+
     public function test_jelica_can_be_recorded_without_a_user_account(): void
     {
         $choice = PonudaOdobravanjeAccess::resolveApproverChoice('ime:Jelica Rađen');
