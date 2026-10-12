@@ -235,6 +235,63 @@ class PonudaOdobravanjeAccess
         return self::canAnnotateDokument($user, null);
     }
 
+    public const NAME_CHOICE_PREFIX = 'ime:';
+
+    /**
+     * Stavke popup-a „Odobrava”. Ime bez naloga i dalje stoji na listi.
+     *
+     * @return \Illuminate\Support\Collection<int, object{id: string, name: string}>
+     */
+    public static function selectableApproverChoices()
+    {
+        $users = self::namedApproverUsers();
+
+        return collect(self::extraApproverNames())->map(function (string $name) use ($users) {
+            $tokens = self::nameTokens($name);
+            $user = $users->first(
+                fn (User $candidate) => self::nameTokens((string) $candidate->name) === $tokens
+            );
+
+            return (object) [
+                'id' => $user ? (string) $user->id : self::NAME_CHOICE_PREFIX.$name,
+                'name' => $user ? (string) $user->name : $name,
+            ];
+        })->values();
+    }
+
+    /**
+     * @return array{user_id: ?int, ime: ?string}|null
+     */
+    public static function resolveApproverChoice(mixed $raw): ?array
+    {
+        $raw = trim((string) $raw);
+        if ($raw === '' || $raw === '0') {
+            return null;
+        }
+
+        if (str_starts_with($raw, self::NAME_CHOICE_PREFIX)) {
+            $name = trim(substr($raw, strlen(self::NAME_CHOICE_PREFIX)));
+            foreach (self::extraApproverNames() as $allowed) {
+                if (self::nameTokens($name) === self::nameTokens($allowed)) {
+                    return ['user_id' => null, 'ime' => $allowed];
+                }
+            }
+
+            return null;
+        }
+
+        if (! ctype_digit($raw)) {
+            return null;
+        }
+
+        $user = User::query()->find((int) $raw);
+        if (! self::isSelectableApprover($user)) {
+            return null;
+        }
+
+        return ['user_id' => (int) $user->id, 'ime' => null];
+    }
+
     /**
      * Korisnici koji mogu biti izabrani u popup-u „Ko odobrava ponudu”.
      * Za izlaznu ponudu to su samo imena iz extraApproverNames().

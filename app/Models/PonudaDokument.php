@@ -28,6 +28,7 @@ class PonudaDokument extends Model
         'odbijena_filename',
         'approved',
         'odobrio_user_id',
+        'odobrio_ime',
         'odobreno_at',
     ];
 
@@ -87,6 +88,24 @@ class PonudaDokument extends Model
     public function odobrioUser()
     {
         return $this->belongsTo(User::class, 'odobrio_user_id');
+    }
+
+    public function odobrioLabel(): ?string
+    {
+        $name = trim((string) ($this->odobrioUser?->name ?: $this->odobrio_ime));
+
+        return $name !== '' ? $name : null;
+    }
+
+    public function odobrioChoiceKey(): string
+    {
+        if (! empty($this->odobrio_user_id)) {
+            return (string) $this->odobrio_user_id;
+        }
+
+        $ime = trim((string) $this->odobrio_ime);
+
+        return $ime !== '' ? \App\Support\PonudaOdobravanjeAccess::NAME_CHOICE_PREFIX.$ime : '';
     }
 
     /**

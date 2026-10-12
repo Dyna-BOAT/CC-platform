@@ -21,6 +21,7 @@ class ListaPonuda extends Model
         'project_id',
         'user_id',
         'odobrio_user_id',
+        'odobrio_ime',
         'finalna',
         'revidovanje',
         'revidovanje_comment',

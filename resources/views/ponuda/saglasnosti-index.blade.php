@@ -293,7 +293,7 @@
                                            data-doc-id="{{ $document->id }}"
                                            data-doc-name="{{ $document->filename }}"
                                            data-was-approved="{{ $document->approved ? '1' : '0' }}"
-                                           data-odobrio-id="{{ $document->odobrio_user_id ?: '' }}"
+                                           data-odobrio-id="{{ $document->odobrioChoiceKey() }}"
                                            @checked((bool) $document->approved)
                                            @disabled(! $canApproveDoc)>
                                     <label class="form-check-label small {{ $canApproveDoc ? '' : 'text-muted' }}">Odobrena</label>
@@ -335,7 +335,7 @@
                                     @endif
                                 @elseif($document->approved)
                                     <span class="badge {{ $document->odobrenaBadgeClass() }}"
-                                          @if($document->odobrioUser) title="Odobrio: {{ $document->odobrioUser->name }}@if($document->odobreno_at) · {{ $document->odobreno_at->format('d.m.Y H:i') }}@endif"@endif>
+                                          @if($document->odobrioLabel()) title="Odobrio: {{ $document->odobrioLabel() }}@if($document->odobreno_at) · {{ $document->odobreno_at->format('d.m.Y H:i') }}@endif"@endif>
                                         Odobrena
                                     </span>
                                 @elseif($document->hasSaglasnost())

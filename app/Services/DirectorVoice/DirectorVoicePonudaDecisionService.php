@@ -47,6 +47,9 @@ class DirectorVoicePonudaDecisionService
             if (Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id')) {
                 $payload['odobrio_user_id'] = $user->id;
             }
+            if (Schema::hasColumn('ponuda_dokuments', 'odobrio_ime')) {
+                $payload['odobrio_ime'] = null;
+            }
             if (Schema::hasColumn('ponuda_dokuments', 'odobreno_at') && ! $wasApproved) {
                 $payload['odobreno_at'] = now();
             }
@@ -69,6 +72,9 @@ class DirectorVoicePonudaDecisionService
         }
         if (Schema::hasColumn('lista_ponudas', 'odobrio_user_id')) {
             $listaUpdate['odobrio_user_id'] = $user->id;
+        }
+        if (Schema::hasColumn('lista_ponudas', 'odobrio_ime')) {
+            $listaUpdate['odobrio_ime'] = null;
         }
         if (Schema::hasColumn('lista_ponudas', 'ponuda_odbijena')) {
             $listaUpdate['ponuda_odbijena'] = 'ne';
@@ -112,6 +118,9 @@ class DirectorVoicePonudaDecisionService
             if (Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id')) {
                 $payload['odobrio_user_id'] = null;
             }
+            if (Schema::hasColumn('ponuda_dokuments', 'odobrio_ime')) {
+                $payload['odobrio_ime'] = null;
+            }
             if (Schema::hasColumn('ponuda_dokuments', 'odobreno_at')) {
                 $payload['odobreno_at'] = null;
             }
@@ -127,6 +136,9 @@ class DirectorVoicePonudaDecisionService
         }
         if (Schema::hasColumn('lista_ponudas', 'odobrio_user_id')) {
             $payload['odobrio_user_id'] = null;
+        }
+        if (Schema::hasColumn('lista_ponudas', 'odobrio_ime')) {
+            $payload['odobrio_ime'] = null;
         }
         $ponuda->update($payload);
 

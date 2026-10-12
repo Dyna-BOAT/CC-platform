@@ -249,7 +249,7 @@ class AnalizaPonudaController extends Controller
                 || ($user->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false),
             'canChangeObradaStatus' => \App\Support\PonudaOdobravanjeAccess::canChangeObradaStatus($user),
             'canToggleRevidovanje' => \App\Support\PonudaOdobravanjeAccess::canToggleRevidovanje($user),
-            'approverUsers' => \App\Support\PonudaOdobravanjeAccess::selectableApprovers(),
+            'approverUsers' => \App\Support\PonudaOdobravanjeAccess::selectableApproverChoices(),
         ]);
     }
 
@@ -437,7 +437,7 @@ class AnalizaPonudaController extends Controller
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
         $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))->get();
         $canApproveAny = PonudaOdobravanjeAccess::canApproveAny(Auth::user());
-        $approverUsers = PonudaOdobravanjeAccess::selectableApprovers();
+        $approverUsers = PonudaOdobravanjeAccess::selectableApproverChoices();
         $canMarkOdustali = PonudaOdobravanjeAccess::canChangeObradaStatus(Auth::user())
             || (Auth::user()?->hasAnyRole(UpitPonudaAccess::REFERENT_ROLES) ?? false);
         $predmerProject = $tender->project
@@ -567,6 +567,8 @@ class AnalizaPonudaController extends Controller
         $user = Auth::user();
         $odobrenaSet = array_fill_keys($odobrenaIds, true);
         $hasOdobrioCol = Schema::hasColumn('ponuda_dokuments', 'odobrio_user_id');
+        $hasOdobrioImeCol = Schema::hasColumn('ponuda_dokuments', 'odobrio_ime');
+        $hasListaOdobrioImeCol = Schema::hasColumn('lista_ponudas', 'odobrio_ime');
         $hasOdobrenoAtCol = Schema::hasColumn('ponuda_dokuments', 'odobreno_at');
         $notifyResults = [];
 
@@ -580,30 +582,32 @@ class AnalizaPonudaController extends Controller
 
             if ($shouldApprove) {
                 $payload = ['approved' => true];
-                $selectedApproverId = (int) ($odobrioBy[(int) $doc->id] ?? 0);
-                $approver = $selectedApproverId > 0 ? User::query()->find($selectedApproverId) : null;
-                if (! PonudaOdobravanjeAccess::isSelectableApprover($approver)) {
-                    $approver = PonudaOdobravanjeAccess::isSelectableApprover($user) ? $user : null;
-                    $selectedApproverId = (int) ($approver?->id ?? 0);
+                $choice = PonudaOdobravanjeAccess::resolveApproverChoice($odobrioBy[(int) $doc->id] ?? '');
+                if ($choice === null && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
+                    $choice = ['user_id' => (int) $user->id, 'ime' => null];
+                }
+                $approverName = $choice['ime'] ?? null;
+                if ($choice && ! empty($choice['user_id'])) {
+                    $approverName = User::query()->whereKey($choice['user_id'])->value('name') ?: $approverName;
                 }
 
-                // Novo odobrenje ili promena odobravaoca iz popup-a
-                if ($hasOdobrioCol && $selectedApproverId > 0) {
-                    if (! $wasApproved || empty($doc->odobrio_user_id) || (int) $doc->odobrio_user_id !== $selectedApproverId) {
-                        $payload['odobrio_user_id'] = $selectedApproverId;
+                $previousIme = trim((string) ($doc->odobrio_ime ?? ''));
+                $nextIme = trim((string) ($choice['ime'] ?? ''));
+                $userChanged = (int) ($doc->odobrio_user_id ?? 0) !== (int) ($choice['user_id'] ?? 0);
+                $imeChanged = $previousIme !== $nextIme;
+                if ($hasOdobrioCol && $choice && (! $wasApproved || $userChanged || $imeChanged || (empty($doc->odobrio_user_id) && $previousIme === ''))) {
+                    $payload['odobrio_user_id'] = $choice['user_id'];
+                    if ($hasOdobrioImeCol) {
+                        $payload['odobrio_ime'] = $choice['ime'];
                     }
-                } elseif ($hasOdobrioCol && (! $wasApproved || empty($doc->odobrio_user_id)) && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
-                    $payload['odobrio_user_id'] = $user?->id;
                 }
 
                 if ($hasOdobrenoAtCol && (! $wasApproved || empty($doc->odobreno_at))) {
                     $payload['odobreno_at'] = now();
                 }
-                $previousApproverId = (int) ($doc->odobrio_user_id ?? 0);
                 $doc->update($payload);
                 $lista = $doc->ponuda ?: ListaPonuda::find($doc->lista_ponuda_id);
-                $approverChanged = isset($payload['odobrio_user_id'])
-                    && $previousApproverId !== (int) $payload['odobrio_user_id'];
+                $approverChanged = array_key_exists('odobrio_user_id', $payload) || array_key_exists('odobrio_ime', $payload);
                 if ($lista && (! $wasApproved || $approverChanged)) {
                     $this->ponudaActivity()->log(
                         $lista,
@@ -613,7 +617,7 @@ class AnalizaPonudaController extends Controller
                         [
                             'filename' => $doc->filename,
                             'odobrio_user_id' => $payload['odobrio_user_id'] ?? $doc->odobrio_user_id,
-                            'odobrio' => $approver?->name ?? $user?->name,
+                            'odobrio' => $approverName ?: $user?->name,
                         ]
                     );
                 }
@@ -624,6 +628,9 @@ class AnalizaPonudaController extends Controller
                 $payload = ['approved' => false];
                 if ($hasOdobrioCol) {
                     $payload['odobrio_user_id'] = null;
+                }
+                if ($hasOdobrioImeCol) {
+                    $payload['odobrio_ime'] = null;
                 }
                 if ($hasOdobrenoAtCol) {
                     $payload['odobreno_at'] = null;
@@ -655,22 +662,34 @@ class AnalizaPonudaController extends Controller
             }
             $approvedDocs = $approvedQuery
                 ->orderByDesc('id')
-                ->get(['id', 'odobrio_user_id']);
+                ->get($hasOdobrioImeCol ? ['id', 'odobrio_user_id', 'odobrio_ime'] : ['id', 'odobrio_user_id']);
 
             if ($approvedDocs->isEmpty()) {
-                ListaPonuda::where('id', $listaId)->update([
+                $clear = [
                     'finalna' => 'ne',
                     'odobrio_user_id' => null,
-                ]);
+                ];
+                if ($hasListaOdobrioImeCol) {
+                    $clear['odobrio_ime'] = null;
+                }
+                ListaPonuda::where('id', $listaId)->update($clear);
             } else {
-                $lastApprover = $approvedDocs->firstWhere('odobrio_user_id', '!=', null)?->odobrio_user_id;
-                if (! $lastApprover && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
+                $source = $approvedDocs->first(
+                    fn ($approvedDoc) => ! empty($approvedDoc->odobrio_user_id) || ! empty($approvedDoc->odobrio_ime)
+                );
+                $lastApprover = $source?->odobrio_user_id;
+                $lastIme = $hasOdobrioImeCol ? ($source?->odobrio_ime) : null;
+                if (! $lastApprover && $lastIme === null && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
                     $lastApprover = $user->id;
                 }
-                ListaPonuda::where('id', $listaId)->update([
+                $sync = [
                     'finalna' => 'yes',
                     'odobrio_user_id' => $lastApprover,
-                ]);
+                ];
+                if ($hasListaOdobrioImeCol) {
+                    $sync['odobrio_ime'] = $lastApprover ? null : $lastIme;
+                }
+                ListaPonuda::where('id', $listaId)->update($sync);
             }
         }
 
@@ -728,7 +747,7 @@ class AnalizaPonudaController extends Controller
     }
 
     /**
-     * @return array<int, int> doc_id => user_id
+     * @return array<int, string> doc_id => user id ili ime:Ime
      */
     private function normalizeOdobrioByMap(Request $request): array
     {
@@ -738,11 +757,11 @@ class AnalizaPonudaController extends Controller
         }
 
         $out = [];
-        foreach ($raw as $docId => $userId) {
+        foreach ($raw as $docId => $choice) {
             $docId = (int) $docId;
-            $userId = (int) $userId;
-            if ($docId > 0 && $userId > 0) {
-                $out[$docId] = $userId;
+            $choice = trim((string) $choice);
+            if ($docId > 0 && $choice !== '' && $choice !== '0') {
+                $out[$docId] = $choice;
             }
         }
 
@@ -891,7 +910,7 @@ class AnalizaPonudaController extends Controller
 
         $data = $request->validate([
             'approved' => ['required', 'boolean'],
-            'odobrio_user_id' => ['nullable', 'integer'],
+            'odobrio_user_id' => ['nullable', 'string', 'max:191'],
         ]);
 
         $approved = $request->boolean('approved');
@@ -904,7 +923,7 @@ class AnalizaPonudaController extends Controller
             $tenderId,
             $grupaKey,
             $approved && ! empty($data['odobrio_user_id'])
-                ? [(int) $ponudaDokument->id => (int) $data['odobrio_user_id']]
+                ? [(int) $ponudaDokument->id => (string) $data['odobrio_user_id']]
                 : []
         );
 
@@ -1215,6 +1234,7 @@ class AnalizaPonudaController extends Controller
                 'odbijena_filename' => $copied['name'],
                 'approved' => false,
                 'odobrio_user_id' => null,
+                'odobrio_ime' => null,
                 'odobreno_at' => null,
             ]);
             $lista->applyOdbijenaFromDocument($document, trim((string) $data['comment']));
@@ -1376,6 +1396,7 @@ class AnalizaPonudaController extends Controller
                 'odbijena_filename' => $uploaded['name'],
                 'approved' => false,
                 'odobrio_user_id' => null,
+                'odobrio_ime' => null,
                 'odobreno_at' => null,
             ]);
             $lista->applyOdbijenaFromDocument($document, trim((string) $data['comment']));

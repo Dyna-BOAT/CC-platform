@@ -308,9 +308,9 @@
                                                 @endif
                                             </div>
                                         </div>
-                                        @if($doc->approved && $doc->odobrioUser)
+                                        @if($doc->approved && $doc->odobrioLabel())
                                         <div class="small text-muted analiza-doc-meta">
-                                            Odobrio {{ $doc->odobrioUser->name }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif
+                                            Odobrio {{ $doc->odobrioLabel() }}@if($doc->odobreno_at) · {{ $doc->odobreno_at->format('d.m.Y H:i') }}@endif
                                         </div>
                                         @endif
 
@@ -326,7 +326,7 @@
                                                 name="odobrio_by[{{ $doc->id }}]"
                                                 id="odobrio_by_{{ $doc->id }}"
                                                 class="odobrio-by-input"
-                                                value="{{ $doc->approved ? ($doc->odobrio_user_id ?: '') : '' }}">
+                                                value="{{ $doc->approved ? $doc->odobrioChoiceKey() : '' }}">
                                             <div class="form-check mb-0">
                                                 <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                     name="odobrena_documents[]" value="{{ $doc->id }}"
@@ -335,7 +335,7 @@
                                                     data-doc-id="{{ $doc->id }}"
                                                     data-doc-name="{{ $doc->filename }}"
                                                     data-was-approved="{{ $doc->approved ? '1' : '0' }}"
-                                                    data-odobrio-id="{{ $doc->odobrio_user_id ?: '' }}"
+                                                    data-odobrio-id="{{ $doc->odobrioChoiceKey() }}"
                                                     title="{{ $canApproveDoc ? 'Odobri — izaberi ko odobrava' : 'Nemate pravo da menjate odobrenje ovog dokumenta' }}"
                                                     id="odobrena_{{ $doc->id }}">
                                                 <label class="form-check-label {{ $canApproveDoc ? '' : 'text-muted' }}" for="odobrena_{{ $doc->id }}">Odobrena</label>

@@ -73,6 +73,14 @@ class PonudaOdobravanjeAccessTest extends TestCase
         $this->assertFalse(PonudaOdobravanjeAccess::isSelectableApprover($other));
     }
 
+    public function test_jelica_can_be_recorded_without_a_user_account(): void
+    {
+        $choice = PonudaOdobravanjeAccess::resolveApproverChoice('ime:Jelica Rađen');
+
+        $this->assertSame(['user_id' => null, 'ime' => 'Jelica Rađen'], $choice);
+        $this->assertNull(PonudaOdobravanjeAccess::resolveApproverChoice('ime:Jelica Petrović'));
+    }
+
     public function test_admin_is_included_in_document_faksimil_roles(): void
     {
         $this->assertContains('admin', UserRoleAccess::documentFaksimilRoles());

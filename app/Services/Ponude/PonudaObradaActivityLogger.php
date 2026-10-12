@@ -213,7 +213,7 @@ class PonudaObradaActivityLogger
             $push($doc->created_at, 'dokument', $doc->uploader?->name, null, $doc->filename);
 
             if ($doc->approved && $doc->odobreno_at) {
-                $push($doc->odobreno_at, 'odobrena', $doc->odobrioUser?->name, null, $doc->filename);
+                $push($doc->odobreno_at, 'odobrena', $doc->odobrioLabel(), null, $doc->filename);
             }
             if ($doc->saglasnost_google_file_id) {
                 $push($doc->updated_at, 'saglasnost', $doc->uploader?->name, null, $doc->saglasnost_filename ?: $doc->filename);
