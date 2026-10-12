@@ -6,11 +6,10 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
-use Illuminate\Support\Str;
 
 /**
  * Match stavke predmera na šifarnik kategorija (grupa → vrsta → pozicija → podpozicija).
- * Ako nema dobrog poklapanja, predlaže novu kategoriju (ne kreira je).
+ * Ako nema dobrog poklapanja, predlaže novu vrstu u postojećoj grupi (ne kreira je).
  */
 class PredmerKategorijaMatcher
 {
@@ -48,23 +47,58 @@ class PredmerKategorijaMatcher
         $row['kat_match_key'] = $best['key'] ?? null;
 
         $alreadyDeep = ! empty($row['vrsta_radova_id']) || ! empty($row['pozicija_radova_id']);
+        $bestDeep = $this->bestOfTypes($ranked, ['pozicija', 'podpozicija'], self::LINK_SCORE);
+        $bestVrsta = ($best && ($best['type'] ?? '') === 'vrsta') ? $best : null;
         $predlog = $this->predlogFields($row, $best);
         $row['kat_predlog'] = $predlog['label'];
         $row['kat_predlog_nivo'] = $predlog['nivo'];
         $row['kat_predlog_naziv'] = $predlog['naziv'];
         $row['kat_predlog_sifra'] = $predlog['sifra'];
 
-        if ($best && $score >= self::LINK_SCORE && ! $alreadyDeep) {
-            $row['grupa_radova_id'] = $best['grupa_radova_id'] ?? $row['grupa_radova_id'] ?? null;
-            $row['vrsta_radova_id'] = $best['vrsta_radova_id'] ?? null;
-            $row['pozicija_radova_id'] = $best['pozicija_radova_id'] ?? null;
-            $row['podpozicija_radova_id'] = $best['podpozicija_radova_id'] ?? null;
+        if (! $alreadyDeep && $bestDeep) {
+            $row['grupa_radova_id'] = $bestDeep['grupa_radova_id'] ?? $row['grupa_radova_id'] ?? null;
+            $row['vrsta_radova_id'] = $bestDeep['vrsta_radova_id'] ?? null;
+            $row['pozicija_radova_id'] = $bestDeep['pozicija_radova_id'] ?? null;
+            $row['podpozicija_radova_id'] = $bestDeep['podpozicija_radova_id'] ?? null;
+            $row['kat_match_key'] = $bestDeep['key'] ?? $row['kat_match_key'];
+            $row['kat_label'] = $bestDeep['label'] ?? $row['kat_label'];
+            $row['kat_score'] = (int) ($bestDeep['score'] ?? $score);
+            $row['kat_match_action'] = 'link';
+        } elseif (! $alreadyDeep && $bestVrsta) {
+            $row['grupa_radova_id'] = $bestVrsta['grupa_radova_id'] ?? $row['grupa_radova_id'] ?? null;
+            $row['vrsta_radova_id'] = $bestVrsta['vrsta_radova_id'] ?? null;
+            $row['pozicija_radova_id'] = null;
+            $row['podpozicija_radova_id'] = null;
+            $row['kat_match_key'] = $bestVrsta['key'] ?? null;
+            $row['kat_label'] = $bestVrsta['label'] ?? null;
+            $row['kat_score'] = (int) ($bestVrsta['score'] ?? $score);
             $row['kat_match_action'] = 'link';
         } else {
             $row['kat_match_action'] = $score >= 40 ? 'review' : 'propose';
         }
 
         return $row;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $ranked
+     * @param  list<string>  $types
+     * @return array<string, mixed>|null
+     */
+    private function bestOfTypes(array $ranked, array $types, int $minScore): ?array
+    {
+        foreach ($ranked as $candidate) {
+            if (! in_array($candidate['type'] ?? '', $types, true)) {
+                continue;
+            }
+            if ((int) ($candidate['score'] ?? 0) < $minScore) {
+                continue;
+            }
+
+            return $candidate;
+        }
+
+        return null;
     }
 
     /**
@@ -114,32 +148,39 @@ class PredmerKategorijaMatcher
      */
     public function predlogFields(array $row, ?array $best): array
     {
-        $opis = trim((string) ($row['opis_aktivnosti'] ?? ''));
-        $opis = preg_replace('/\s+/u', ' ', $opis) ?? $opis;
-        $naziv = Str::limit($opis !== '' ? $opis : 'Nova stavka predmera', 80, '');
-        $sifra = trim((string) ($row['sifra'] ?? $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? ''));
-        $sifra = $sifra !== '' ? mb_substr($sifra, 0, 10) : null;
         $grupa = trim((string) ($row['grupa_radova_naziv'] ?? $row['grupa_radova'] ?? $row['source_sheet'] ?? ''));
+        $where = $grupa !== '' ? ' u grupi „'.$grupa.'”' : '';
         $ai = trim((string) ($row['ai_predlog_nova_kategorija'] ?? ''));
-
-        $nivo = 'pozicija';
-        if ($best && (int) ($best['score'] ?? 0) >= 40) {
-            $label = 'Proveri match. Ako nije to, predlog nove pozicije: '.$naziv;
-        } else {
-            $where = $grupa !== '' ? ' u grupi „'.$grupa.'”' : '';
-            $sifraBit = $sifra ? ' ['.$sifra.']' : '';
-            $label = 'Predlog nove pozicije'.$sifraBit.': '.$naziv.$where;
-        }
-        if ($ai !== '') {
-            $label = $ai;
+        $naziv = $this->vrstaNazivFromAi($ai);
+        $label = 'Predlog nove vrste'.$where.'.';
+        if ($naziv !== '') {
+            $label = 'Predlog nove vrste'.$where.': '.$naziv;
         }
 
         return [
-            'nivo' => $nivo,
+            'nivo' => 'vrsta',
             'naziv' => $naziv,
-            'sifra' => $sifra,
+            'sifra' => null,
             'label' => $label,
         ];
+    }
+
+    /**
+     * Naziv nove vrste iz AI predloga. Pozicija i podpozicija se ne prepisuju u naziv.
+     */
+    private function vrstaNazivFromAi(string $ai): string
+    {
+        if ($ai === '') {
+            return '';
+        }
+        if (preg_match('/^(pozicija|podpozicija|grupa)\s*:/iu', $ai)) {
+            return '';
+        }
+        if (preg_match('/^vrsta\s*:\s*(.+)$/iu', $ai, $matches)) {
+            return trim($matches[1]);
+        }
+
+        return '';
     }
 
     /**

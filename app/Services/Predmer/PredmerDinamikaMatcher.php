@@ -272,19 +272,7 @@ class PredmerDinamikaMatcher
      */
     private function ensureTip(array $row): array
     {
-        $tip = strtolower(trim((string) ($row['tip_angazovanja'] ?? '')));
-        if (in_array($tip, ['rad', 'materijal', 'radimaterijal'], true)) {
-            $row['tip_angazovanja'] = $tip;
-
-            return $row;
-        }
-
-        $opis = mb_strtolower((string) ($row['opis_aktivnosti'] ?? ''));
-        if (preg_match('/\b(materijal|dobava|nabavka|oprema|uređaj|uredjaj)\b/u', $opis)) {
-            $row['tip_angazovanja'] = 'materijal';
-        } else {
-            $row['tip_angazovanja'] = 'radimaterijal';
-        }
+        $row['tip_angazovanja'] = PredmerAiEnrichmentSupport::inferTipAngazovanja($row);
 
         return $row;
     }

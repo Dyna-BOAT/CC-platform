@@ -24,10 +24,11 @@ class PredmerKategorijaMatcherTest extends TestCase
             'grupa_radova' => 'Enterijer',
         ], null);
 
-        $this->assertSame('pozicija', $p['nivo']);
-        $this->assertSame('7.1', $p['sifra']);
-        $this->assertStringContainsString('Predlog nove pozicije', $p['label']);
-        $this->assertStringContainsString('keramike', $p['naziv']);
+        $this->assertSame('vrsta', $p['nivo']);
+        $this->assertNull($p['sifra']);
+        $this->assertSame('', $p['naziv']);
+        $this->assertStringContainsString('Predlog nove vrste', $p['label']);
+        $this->assertStringContainsString('Enterijer', $p['label']);
     }
 
     public function test_enrich_row_links_high_score_candidate(): void
@@ -63,6 +64,60 @@ class PredmerKategorijaMatcherTest extends TestCase
 
         $this->assertSame('propose', $row['kat_match_action']);
         $this->assertEmpty($row['pozicija_radova_id'] ?? null);
-        $this->assertStringContainsString('Predlog nove pozicije', $row['kat_predlog']);
+        $this->assertSame('vrsta', $row['kat_predlog_nivo']);
+        $this->assertSame('', $row['kat_predlog_naziv']);
+        $this->assertNull($row['kat_predlog_sifra']);
+        $this->assertStringContainsString('Predlog nove vrste', $row['kat_predlog']);
+        $this->assertStringContainsString('Fasada', $row['kat_predlog']);
+    }
+
+    public function test_enrich_row_links_vrsta_and_leaves_pozicija_empty(): void
+    {
+        $m = new PredmerKategorijaMatcher;
+        $catalog = ['items' => [
+            $m->item('vrsta', 2, 10, 20, null, null, '2', 'Zemljani radovi', 10, 'ViK › Zemljani radovi'),
+        ]];
+        $row = $m->enrichRow([
+            'opis_aktivnosti' => 'Zemljani radovi',
+            'grupa_radova_id' => 10,
+        ], $catalog);
+
+        $this->assertSame('link', $row['kat_match_action']);
+        $this->assertSame(20, $row['vrsta_radova_id']);
+        $this->assertNull($row['pozicija_radova_id']);
+        $this->assertNull($row['podpozicija_radova_id']);
+    }
+
+    public function test_ai_pozicija_predlog_stays_a_vrsta_suggestion(): void
+    {
+        $m = new PredmerKategorijaMatcher;
+        $p = $m->predlogFields([
+            'opis_aktivnosti' => 'Iskop rova za cev',
+            'sifra' => '6.2',
+            'grupa_radova' => 'ViK',
+            'ai_predlog_nova_kategorija' => 'Pozicija: Iskop rova za cev',
+        ], null);
+
+        $this->assertSame('vrsta', $p['nivo']);
+        $this->assertSame('', $p['naziv']);
+        $this->assertNull($p['sifra']);
+        $this->assertStringContainsString('Predlog nove vrste', $p['label']);
+        $this->assertStringContainsString('ViK', $p['label']);
+        $this->assertStringNotContainsString('Iskop rova', $p['label']);
+    }
+
+    public function test_ai_vrsta_predlog_keeps_the_vrsta_name(): void
+    {
+        $m = new PredmerKategorijaMatcher;
+        $p = $m->predlogFields([
+            'grupa_radova' => 'ViK',
+            'ai_predlog_nova_kategorija' => 'Vrsta: Zemljani radovi',
+        ], null);
+
+        $this->assertSame('vrsta', $p['nivo']);
+        $this->assertSame('Zemljani radovi', $p['naziv']);
+        $this->assertNull($p['sifra']);
+        $this->assertStringContainsString('Zemljani radovi', $p['label']);
+        $this->assertStringContainsString('ViK', $p['label']);
     }
 }

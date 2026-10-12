@@ -31,12 +31,68 @@ class PredmerAiEnrichmentSupport
             return $tip;
         }
 
-        $opis = mb_strtolower((string) ($row['opis_aktivnosti'] ?? ''));
-        if (preg_match('/\b(materijal|dobava|nabavka|oprema|uređaj|uredjaj)\b/u', $opis)) {
+        $opis = self::normTipText((string) ($row['opis_aktivnosti'] ?? ''));
+        if ($opis === '') {
+            return 'radimaterijal';
+        }
+        if (self::opisJeSamoRad($opis)) {
+            return 'rad';
+        }
+        if (self::opisJeRadIMaterijal($opis)) {
+            return 'radimaterijal';
+        }
+        if (self::opisJeSamoMaterijal($opis)) {
             return 'materijal';
         }
 
         return 'radimaterijal';
+    }
+
+    /**
+     * Rad i materijal: „nabavka i ugradnja“, „isporuka i montaža“, postavljanje, ugradnja, montaža.
+     */
+    private static function opisJeRadIMaterijal(string $opis): bool
+    {
+        if (preg_match('/\bbez\s+(?:ugradnj\w*|montaz\w*|postavlj\w*|polaganj\w*)\b/u', $opis)) {
+            return false;
+        }
+        if (preg_match('/\bmaterijal\w*\s+za\s+(?:ugradnj|montaz|postavlj|polaganj)/u', $opis)) {
+            return false;
+        }
+        if (preg_match('/\brad\s+i\s+materijal\b|\bmaterijal\s+i\s+rad\b|\bsa\s+materijalom\b|\br\s*\+\s*m\b|\brim\b/u', $opis)) {
+            return true;
+        }
+
+        $supply = '(?:nabavk\w*|isporuk\w*|dobav\w*|doprem\w*)';
+        $work = '(?:ugradnj\w*|ugradjivanj\w*|montaz\w*|postavlj\w*|polaganj\w*|razastir\w*|oblaganj\w*|lepljenj\w*|izrad\w*)';
+        if (preg_match('/'.$supply.'(?:\s+\w+){0,4}\s+(?:i|sa)\s+'.$work.'/u', $opis)) {
+            return true;
+        }
+
+        return (bool) preg_match('/\b(?:postavlj\w*|ugradnj\w*|ugradjivanj\w*|montaz\w*|polaganj\w*|razastir\w*|oblaganj\w*|lepljenj\w*)\b/u', $opis);
+    }
+
+    private static function opisJeSamoRad(string $opis): bool
+    {
+        return (bool) preg_match('/\bsamo\s+rad\b|\bbez\s+materijala\b|\bradna\s+snaga\b|\bmaterijal\w*\s+(?:narucioca|investitora)\b/u', $opis);
+    }
+
+    private static function opisJeSamoMaterijal(string $opis): bool
+    {
+        if (preg_match('/\bsamo\s+materijal\b|\bbez\s+(?:ugradnj\w*|montaz\w*|postavlj\w*|polaganj\w*)\b|\bmaterijal\w*\s+za\s+(?:ugradnj|montaz|postavlj|polaganj)/u', $opis)) {
+            return true;
+        }
+
+        return (bool) preg_match('/\b(?:materijal\w*|nabavk\w*|isporuk\w*|dobav\w*|doprem\w*|oprem\w*|uredjaj\w*)\b/u', $opis);
+    }
+
+    private static function normTipText(string $s): string
+    {
+        $s = mb_strtolower(trim($s));
+        $s = str_replace(['š', 'č', 'ć', 'ž', 'đ'], ['s', 'c', 'c', 'z', 'dj'], $s);
+        $s = preg_replace('/[^\p{L}\p{N}+]+/u', ' ', $s) ?? $s;
+
+        return trim(preg_replace('/\s+/u', ' ', $s) ?? $s);
     }
 
     /**

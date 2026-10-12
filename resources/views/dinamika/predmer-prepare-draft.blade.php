@@ -206,9 +206,9 @@
                         $katScore = (int) ($row['kat_score'] ?? 0);
                         $katAction = $row['kat_match_action'] ?? 'propose';
                         $katPredlog = trim((string) ($row['kat_predlog'] ?? $row['ai_predlog_nova_kategorija'] ?? ''));
-                        $katPredlogNivo = $row['kat_predlog_nivo'] ?? 'pozicija';
+                        $katPredlogNivo = $row['kat_predlog_nivo'] ?? 'vrsta';
                         $katPredlogNaziv = $row['kat_predlog_naziv'] ?? '';
-                        $katPredlogSifra = $row['kat_predlog_sifra'] ?? ($row['sifra'] ?? '');
+                        $katPredlogSifra = $row['kat_predlog_sifra'] ?? '';
                     @endphp
                     <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}"
                         data-sifra="{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}"
@@ -310,8 +310,8 @@
                                 <div class="small fw-semibold mb-1">Nova kategorija</div>
                                 <div class="d-flex gap-1 mb-1">
                                     <select class="form-select form-select-sm js-kat-nivo" style="max-width:42%;">
-                                        <option value="vrsta" @selected($katPredlogNivo === 'vrsta')>Vrsta</option>
-                                        <option value="pozicija" @selected($katPredlogNivo === 'pozicija' || $katPredlogNivo === '')>Pozicija</option>
+                                        <option value="vrsta" @selected($katPredlogNivo === 'vrsta' || $katPredlogNivo === '')>Vrsta</option>
+                                        <option value="pozicija" @selected($katPredlogNivo === 'pozicija')>Pozicija</option>
                                         <option value="podpozicija" @selected($katPredlogNivo === 'podpozicija')>Podpozicija</option>
                                         <option value="grupa" @selected($katPredlogNivo === 'grupa')>Grupa</option>
                                     </select>
@@ -757,7 +757,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const vrsta = tr.querySelector('.js-vrsta')?.value || '';
             const poz = tr.querySelector('.js-pozicija')?.value || '';
             const jm = tr.querySelector('input[name$="[jedinica_mere]"]')?.value || '';
-            const nivo = box?.querySelector('.js-kat-nivo')?.value || 'pozicija';
+            const nivo = box?.querySelector('.js-kat-nivo')?.value || 'vrsta';
             const naziv = (box?.querySelector('.js-kat-naziv')?.value || '').trim();
             const sifra = (box?.querySelector('.js-kat-sifra')?.value || '').trim();
             if (!naziv) {

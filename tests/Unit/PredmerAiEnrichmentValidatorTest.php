@@ -51,4 +51,48 @@ class PredmerAiEnrichmentValidatorTest extends TestCase
         $this->assertSame('POMOĆNE PROSTORIJE PROIZVODNJE', $row['napomene']);
         $this->assertSame('POMOĆNE PROSTORIJE PROIZVODNJE', $row['faza_podugovaranja']);
     }
+
+    public function test_opis_nabavka_i_ugradnja_je_rad_i_materijal(): void
+    {
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Nabavka i ugradnja PVC cevi DN110',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Nabavka, transport i ugradnja šljunka',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Isporuka i montaža krovne konstrukcije',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Postavljanje granitne keramike 60x60',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Polaganje keramičkih pločica',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Rad i materijal, malterisanje zidova',
+        ]));
+    }
+
+    public function test_opis_samo_materijal_i_samo_rad(): void
+    {
+        $this->assertSame('materijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Nabavka cementa',
+        ]));
+        $this->assertSame('materijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Samo materijal — crep',
+        ]));
+        $this->assertSame('materijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Materijal za ugradnju',
+        ]));
+        $this->assertSame('rad', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Samo rad, ugradnja cevi',
+        ]));
+        $this->assertSame('rad', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Ugradnja bez materijala',
+        ]));
+        $this->assertSame('radimaterijal', PredmerAiEnrichmentSupport::inferTipAngazovanja([
+            'opis_aktivnosti' => 'Iskop zemlje u širokom otkopu',
+        ]));
+    }
 }
