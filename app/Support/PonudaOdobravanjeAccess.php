@@ -115,14 +115,18 @@ class PonudaOdobravanjeAccess
     }
 
     /**
-     * Korisnici koji odobravaju ponude i kad nemaju direktorsku ulogu.
+     * Imena koja smeju da stoje kao „odobrio” na izlaznoj ponudi.
      *
      * @return list<string>
      */
     public static function extraApproverNames(): array
     {
         return [
+            'Ivan Tanasković',
             'Jelica Rađen',
+            'Zorica Brđanin Josić',
+            'Nemanja Košević',
+            'Marko Rodić',
         ];
     }
 
@@ -132,13 +136,13 @@ class PonudaOdobravanjeAccess
             return false;
         }
 
-        $needle = self::foldPersonName((string) $user->name);
-        if ($needle === '') {
+        $needle = self::nameTokens((string) $user->name);
+        if ($needle === []) {
             return false;
         }
 
         foreach (self::extraApproverNames() as $name) {
-            if (self::foldPersonName($name) === $needle) {
+            if (self::nameTokens($name) === $needle) {
                 return true;
             }
         }
@@ -233,10 +237,32 @@ class PonudaOdobravanjeAccess
 
     /**
      * Korisnici koji mogu biti izabrani u popup-u „Ko odobrava ponudu”.
+     * Za izlaznu ponudu to su samo imena iz extraApproverNames().
      *
      * @return \Illuminate\Support\Collection<int, User>
      */
     public static function selectableApprovers()
+    {
+        $order = [];
+        foreach (self::extraApproverNames() as $index => $name) {
+            $order[implode("\0", self::nameTokens($name))] = $index;
+        }
+
+        return self::namedApproverUsers()
+            ->sortBy(function (User $user) use ($order) {
+                $key = implode("\0", self::nameTokens((string) $user->name));
+
+                return $order[$key] ?? 999;
+            })
+            ->values();
+    }
+
+    /**
+     * Primaoci obaveštenja za novu ponudu na saglasnost (uloge + imenovani odobravaoci).
+     *
+     * @return \Illuminate\Support\Collection<int, User>
+     */
+    public static function saglasnostNotifyUsers()
     {
         $roles = self::existingApproverRoles();
         $byRole = $roles === []
@@ -279,9 +305,24 @@ class PonudaOdobravanjeAccess
             ->values();
     }
 
+    /**
+     * @return list<string>
+     */
+    private static function nameTokens(string $name): array
+    {
+        $folded = self::foldPersonName($name);
+        $parts = preg_split('/\s+/u', $folded) ?: [];
+        $parts = array_values(array_filter($parts, static fn ($part) => $part !== ''));
+        sort($parts);
+
+        return $parts;
+    }
+
     private static function foldPersonName(string $name): string
     {
-        $name = mb_strtolower(trim((string) (preg_replace('/\s+/u', ' ', $name) ?? '')));
+        $name = mb_strtolower(trim($name));
+        $name = str_replace(['-', '–', '—', ','], ' ', $name);
+        $name = (string) (preg_replace('/\s+/u', ' ', $name) ?? '');
 
         return strtr($name, [
             'đ' => 'dj',
@@ -294,6 +335,6 @@ class PonudaOdobravanjeAccess
 
     public static function isSelectableApprover(?User $user): bool
     {
-        return self::canApproveAny($user);
+        return self::isNamedApprover($user);
     }
 }

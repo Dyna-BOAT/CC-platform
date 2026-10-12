@@ -1683,7 +1683,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </select>
                 @if(($approverUsers ?? collect())->isEmpty())
                     <div class="alert alert-warning small mt-2 mb-0">
-                        Nema korisnika sa ulogom za odobravanje. Proveri role (Direktor, TP, admin…).
+                        Nijedan od odobrilaca izlazne ponude nije pronađen među korisnicima.
                     </div>
                 @endif
             </div>

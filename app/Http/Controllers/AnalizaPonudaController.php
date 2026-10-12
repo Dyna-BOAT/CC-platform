@@ -583,7 +583,7 @@ class AnalizaPonudaController extends Controller
                 $selectedApproverId = (int) ($odobrioBy[(int) $doc->id] ?? 0);
                 $approver = $selectedApproverId > 0 ? User::query()->find($selectedApproverId) : null;
                 if (! PonudaOdobravanjeAccess::isSelectableApprover($approver)) {
-                    $approver = PonudaOdobravanjeAccess::canApproveAny($user) ? $user : null;
+                    $approver = PonudaOdobravanjeAccess::isSelectableApprover($user) ? $user : null;
                     $selectedApproverId = (int) ($approver?->id ?? 0);
                 }
 
@@ -592,7 +592,7 @@ class AnalizaPonudaController extends Controller
                     if (! $wasApproved || empty($doc->odobrio_user_id) || (int) $doc->odobrio_user_id !== $selectedApproverId) {
                         $payload['odobrio_user_id'] = $selectedApproverId;
                     }
-                } elseif ($hasOdobrioCol && (! $wasApproved || empty($doc->odobrio_user_id))) {
+                } elseif ($hasOdobrioCol && (! $wasApproved || empty($doc->odobrio_user_id)) && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
                     $payload['odobrio_user_id'] = $user?->id;
                 }
 
@@ -663,8 +663,10 @@ class AnalizaPonudaController extends Controller
                     'odobrio_user_id' => null,
                 ]);
             } else {
-                $lastApprover = $approvedDocs->firstWhere('odobrio_user_id', '!=', null)?->odobrio_user_id
-                    ?? $user?->id;
+                $lastApprover = $approvedDocs->firstWhere('odobrio_user_id', '!=', null)?->odobrio_user_id;
+                if (! $lastApprover && PonudaOdobravanjeAccess::isSelectableApprover($user)) {
+                    $lastApprover = $user->id;
+                }
                 ListaPonuda::where('id', $listaId)->update([
                     'finalna' => 'yes',
                     'odobrio_user_id' => $lastApprover,

@@ -41,19 +41,36 @@ class PonudaOdobravanjeAccessTest extends TestCase
         $this->assertContains('Tehnički direktor', $roles);
     }
 
-    public function test_jelica_radjen_is_a_named_offer_approver(): void
+    public function test_izlazna_offer_approvers_are_only_the_named_people(): void
     {
-        $user = new User;
-        $user->name = 'Jelica Rađen';
-        $this->assertTrue(PonudaOdobravanjeAccess::isNamedApprover($user));
+        $this->assertSame([
+            'Ivan Tanasković',
+            'Jelica Rađen',
+            'Zorica Brđanin Josić',
+            'Nemanja Košević',
+            'Marko Rodić',
+        ], PonudaOdobravanjeAccess::extraApproverNames());
 
-        $ascii = new User;
-        $ascii->name = 'Jelica Radjen';
-        $this->assertTrue(PonudaOdobravanjeAccess::isNamedApprover($ascii));
+        foreach ([
+            'Ivan Tanasković',
+            'Jelica Rađen',
+            'Jelica Radjen',
+            'Rađen Jelica',
+            'Zorica Brđanin Josić',
+            'Zorica Brdjanin-Josic',
+            'Nemanja Košević',
+            'Marko Rodić',
+        ] as $name) {
+            $user = new User;
+            $user->name = $name;
+            $this->assertTrue(PonudaOdobravanjeAccess::isNamedApprover($user), $name);
+            $this->assertTrue(PonudaOdobravanjeAccess::isSelectableApprover($user), $name);
+        }
 
         $other = new User;
         $other->name = 'Jelica Petrović';
         $this->assertFalse(PonudaOdobravanjeAccess::isNamedApprover($other));
+        $this->assertFalse(PonudaOdobravanjeAccess::isSelectableApprover($other));
     }
 
     public function test_admin_is_included_in_document_faksimil_roles(): void
