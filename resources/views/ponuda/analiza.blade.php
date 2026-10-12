@@ -65,11 +65,7 @@
         </div>
 
         <div class="card-body p-0">
-            @if($grupaId)
-            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId]) }}">
-            @else
-            <form method="POST" action="#">
-            @endif
+            <form method="POST" action="{{ $grupaId ? route('link.analiza.ponuda', [$tender->id, $grupaId]) : route('analiza.ponuda.sacuvaj', $tender->id) }}">
                 @csrf
                 <div class="table-responsive analiza-table-scroll">
                 <table class="table table-bordered m-0 analiza-ponuda-table">
