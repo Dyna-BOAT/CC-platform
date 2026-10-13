@@ -54,6 +54,11 @@
     td:hover .js-oc-digitron,
     td:focus-within .js-oc-cell-pencil,
     td:focus-within .js-oc-digitron { opacity: 1; }
+    .oc-digitron-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+    .oc-digitron-keys button { font-size: 1.05rem; padding: 0.55rem 0; }
+    .oc-digitron-keys .oc-span-2 { grid-column: span 2; }
+    .oc-digitron-keys .oc-digitron-eq { grid-column: 4; grid-row: 4 / span 2; }
+    #oc-digitron-input { font-variant-numeric: tabular-nums; }
     .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; user-select: none; -webkit-user-select: none; }
     .oc-izmena-picked { outline: 2px solid #0d6efd; background: #e7f1ff; font-weight: 700; }
     .oc-cell-note {
@@ -1981,7 +1986,7 @@
             Dupli klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
-            Na ponudi za ručnu kalkulaciju, olovka i digitron na jediničnoj ceni čuvaju formulu, a broj posle znaka = postaje jedinična cena.
+            Na ponudi za ručnu kalkulaciju, digitron računa izraz na = i čuva celu formulu. Broj posle znaka = je jedinična cena.
             Strelice levo/desno skroluju široku tabelu.
             Plus na redu otvara unos naknadne pozicije odmah ispod tog reda. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
@@ -2042,12 +2047,33 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Upiši formulu i iznos posle znaka =. Taj iznos je jedinična cena. Leva strana se ne računa.</p>
-                <textarea id="oc-digitron-input" class="form-control" rows="4" maxlength="2000" placeholder="120+30=150"></textarea>
+                <p class="small text-muted mb-2">Sastavi izraz tasterima. <strong>=</strong> ga izračuna. <strong>Sačuvaj izraz</strong> čuva celu formulu, a broj posle znaka = je jedinična cena.</p>
+                <input id="oc-digitron-input" class="form-control form-control-lg text-end mb-1" readonly placeholder="0" aria-label="Izraz">
+                <div id="oc-digitron-error" class="small text-danger mb-2 d-none"></div>
+                <div class="oc-digitron-keys" id="oc-digitron-keys">
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="c">C</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="bs" aria-label="Obriši poslednji znak">⌫</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="/">÷</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="*">×</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="7">7</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="8">8</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="9">9</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="-">−</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="4">4</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="5">5</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="6">6</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="+">+</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="1">1</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="2">2</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="3">3</button>
+                    <button type="button" class="btn btn-dark oc-digitron-eq" data-oc-key="=">=</button>
+                    <button type="button" class="btn btn-light border oc-span-2" data-oc-key="0">0</button>
+                    <button type="button" class="btn btn-light border" data-oc-key=",">,</button>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="button" class="btn btn-dark" id="oc-digitron-save">Sačuvaj</button>
+                <button type="button" class="btn btn-dark" id="oc-digitron-save">Sačuvaj izraz</button>
             </div>
         </div>
     </div>
@@ -2610,25 +2636,212 @@ document.addEventListener('click', function (e) {
     window.ocSaveCellNote = saveCellNote;
 
     let digitronHost = null;
+    let digitronFresh = false;
     const digitronModalEl = document.getElementById('ocDigitronModal');
     const digitronInput = document.getElementById('oc-digitron-input');
     const digitronSave = document.getElementById('oc-digitron-save');
+    const digitronKeys = document.getElementById('oc-digitron-keys');
+    const digitronError = document.getElementById('oc-digitron-error');
+
+    function digitronShowError(message) {
+        if (!digitronError) return;
+        digitronError.textContent = message || '';
+        digitronError.classList.toggle('d-none', !message);
+    }
+
+    function evaluateArithmetic(raw) {
+        let src = String(raw || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s/g, '');
+        src = src.replace(/(\d),(\d)/g, '$1.$2');
+        if (src === '' || !/^[\d.+\-*/]+$/.test(src)) return null;
+        let i = 0;
+        function peek() { return src[i]; }
+        function readNumber() {
+            let s = '';
+            let dot = false;
+            while (i < src.length && /[\d.]/.test(src[i])) {
+                if (src[i] === '.') {
+                    if (dot) return null;
+                    dot = true;
+                }
+                s += src[i++];
+            }
+            if (s === '' || s === '.') return null;
+            const n = Number(s);
+            return Number.isFinite(n) ? n : null;
+        }
+        function factor() {
+            if (peek() === '+') { i++; return factor(); }
+            if (peek() === '-') { i++; const v = factor(); return v === null ? null : -v; }
+            return readNumber();
+        }
+        function term() {
+            let v = factor();
+            if (v === null) return null;
+            while (peek() === '*' || peek() === '/') {
+                const op = src[i++];
+                const r = factor();
+                if (r === null || (op === '/' && r === 0)) return null;
+                v = op === '*' ? v * r : v / r;
+            }
+            return v;
+        }
+        function expr() {
+            let v = term();
+            if (v === null) return null;
+            while (peek() === '+' || peek() === '-') {
+                const op = src[i++];
+                const r = term();
+                if (r === null) return null;
+                v = op === '+' ? v + r : v - r;
+            }
+            return v;
+        }
+        const result = expr();
+        if (result === null || i !== src.length || !Number.isFinite(result)) return null;
+        return result;
+    }
+
+    function formatCalcResult(n) {
+        const rounded = Math.round((n + Number.EPSILON) * 10000) / 10000;
+        if (!Number.isFinite(rounded)) return null;
+        let s = rounded.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+        return s.replace('.', ',');
+    }
+
+    function digitronScreen() {
+        return digitronInput ? String(digitronInput.value || '') : '';
+    }
+
+    function digitronSet(value, fresh) {
+        if (digitronInput) digitronInput.value = value;
+        digitronFresh = !!fresh;
+        digitronShowError('');
+    }
+
+    function digitronLeft(text) {
+        const eq = text.lastIndexOf('=');
+        return eq >= 0 ? text.slice(0, eq) : text;
+    }
+
+    function digitronEndsWithOp(text) {
+        return /[+\-×÷*/−]$/.test(text);
+    }
+
+    function pressDigitron(key) {
+        const current = digitronScreen();
+        if (key === 'c') {
+            digitronSet('', false);
+            return;
+        }
+        if (key === 'bs') {
+            const base = digitronFresh ? digitronLeft(current) : current;
+            digitronSet(base.slice(0, -1), false);
+            return;
+        }
+        if (key === '=') {
+            const left = digitronLeft(current).replace(/[+\-×÷*/−]+$/, '');
+            const n = evaluateArithmetic(left);
+            const shown = n === null ? null : formatCalcResult(n);
+            if (shown === null) {
+                digitronShowError('Izraz se ne može izračunati.');
+                return;
+            }
+            digitronSet(left + '=' + shown, true);
+            return;
+        }
+        if (key === '+' || key === '-' || key === '*' || key === '/') {
+            const symbol = key === '*' ? '×' : (key === '/' ? '÷' : (key === '-' ? '−' : '+'));
+            let base = current;
+            if (digitronFresh) {
+                const eq = current.lastIndexOf('=');
+                base = eq >= 0 ? current.slice(eq + 1) : current;
+            }
+            if (base === '') {
+                if (key === '-') digitronSet('−', false);
+                return;
+            }
+            if (digitronEndsWithOp(base)) base = base.slice(0, -1);
+            digitronSet(base + symbol, false);
+            return;
+        }
+        if (key === ',') {
+            let base = digitronFresh ? '' : current;
+            if (digitronFresh) digitronFresh = false;
+            if (digitronEndsWithOp(base) || base === '') base += '0';
+            const token = (base.match(/[\d,]+$/) || [''])[0];
+            if (token.indexOf(',') !== -1) return;
+            digitronSet(base + ',', false);
+            return;
+        }
+        if (/^\d$/.test(key)) {
+            let base = digitronFresh ? '' : current;
+            digitronSet(base + key, false);
+        }
+    }
+
+    function expressionToSave() {
+        const raw = digitronScreen().trim();
+        if (raw === '') return '';
+        const left = digitronLeft(raw).replace(/[+\-×÷*/−]+$/, '').trim();
+        if (left === '') return null;
+        const n = evaluateArithmetic(left);
+        const shown = n === null ? null : formatCalcResult(n);
+        if (shown === null) return null;
+        return left + '=' + shown;
+    }
 
     function openDigitron(host) {
         if (!host || !digitronModalEl || !digitronInput || !window.bootstrap) return;
         digitronHost = host;
         const note = host.querySelector('.js-oc-cell-note');
-        digitronInput.value = note ? note.textContent : '';
+        const text = note ? String(note.textContent || '').trim() : '';
+        digitronSet(text, text.indexOf('=') !== -1);
         window.bootstrap.Modal.getOrCreateInstance(digitronModalEl).show();
-        setTimeout(function () { digitronInput.focus(); }, 200);
+    }
+
+    if (digitronKeys) {
+        digitronKeys.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-oc-key]');
+            if (!btn || !digitronKeys.contains(btn)) return;
+            pressDigitron(btn.getAttribute('data-oc-key') || '');
+        });
+    }
+
+    if (digitronModalEl) {
+        digitronModalEl.addEventListener('keydown', function (e) {
+            if (e.target && e.target.closest && e.target.closest('#oc-digitron-save, [data-bs-dismiss]')) return;
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                pressDigitron('=');
+                return;
+            }
+            if (e.key === 'Backspace') {
+                e.preventDefault();
+                pressDigitron('bs');
+                return;
+            }
+            if (e.key === 'Escape') return;
+            const map = { '/': '/', '*': '*', '+': '+', '-': '-', ',': ',', '.': ',', '−': '-' };
+            const key = map[e.key] || e.key;
+            if (/^\d$/.test(key) || key === ',' || key === '+' || key === '-' || key === '*' || key === '/') {
+                e.preventDefault();
+                pressDigitron(key);
+            }
+        });
     }
 
     if (digitronSave) {
         digitronSave.addEventListener('click', function () {
             if (!digitronHost) return;
+            const saved = expressionToSave();
+            if (saved === null) {
+                digitronShowError('Izraz se ne može izračunati.');
+                return;
+            }
+            if (digitronInput) digitronInput.value = saved;
             const editor = digitronHost.querySelector('.js-oc-cell-editor');
             const input = editor ? editor.querySelector('.js-oc-cell-input') : null;
-            if (input) input.value = digitronInput ? digitronInput.value : '';
+            if (input) input.value = saved;
             saveCellNote(digitronHost, { force: true, close: true }).then(function (ok) {
                 if (!ok || !digitronModalEl || !window.bootstrap) return;
                 const modal = window.bootstrap.Modal.getInstance(digitronModalEl);
