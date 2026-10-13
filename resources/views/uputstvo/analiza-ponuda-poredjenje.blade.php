@@ -224,6 +224,8 @@
                                     <ul class="mb-0">
                                         <li><strong>Sheetovi ponuda</strong> — po sheetu dugme spremnosti i komentar. Značka gore broji koliko je sheetova spremno.</li>
                                         <li><strong>Dodaj ponudu u ovu obradu</strong> — dokumenti sa liste upita koji još nisu u poređenju. Izabrane cene ostaju.</li>
+                                        <li><strong>Dodaj ponudu za ručnu kalkulaciju</strong> — dok izlazna nije objavljena. Prozor: oznaka, partner (opciono), tip Rad / Materijal / Rad i materijal. Kolona u gridu nosi bedž <em>Ručna kalkulacija</em>. Opis, jedinica i količina dolaze iz predmera tog sheeta; jedinična je prazna.</li>
+                                        <li>Na jediničnoj ceni te ponude <strong>olovka</strong> čuva tekst odmah. <strong>Digitron</strong> pored olovke otvara prozor; <code>Sačuvaj</code> šalje isti tekst. Broj posle poslednjeg znaka = je jedinična cena (120+30=150 daje 150). Ceo tekst koji je broj takođe je jedinična cena. Inače ostaje samo tekst. Ukupno je jedinična puta količina predmera. Formula ostaje ispod ćelije. Dupli klik bira tu ponudu za poziciju.</li>
                                         <li>Na kartici ponude može se ostaviti komentar ekipe.</li>
                                     </ul>
                                 </div>
