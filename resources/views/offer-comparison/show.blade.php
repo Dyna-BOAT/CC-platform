@@ -1618,11 +1618,22 @@
                             $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
                             $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                             $composedRow = $composedByLine->get($lineId);
-                            $marginFactor = ($marginDefined ?? false) ? (1 + ((float) ($marginPercent ?? 0) / 100)) : 1.0;
+                            $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+                            $pecatLinija = is_array($pecatLinije[(string) $lineId] ?? null) ? $pecatLinije[(string) $lineId] : null;
+                            $pecatBidId = (int) ($pecatLinija['bid_id'] ?? 0);
+                            $pecatNaIzboru = $pecatBidId > 0 && (
+                                (int) ($selectedBid ?? 0) === $pecatBidId
+                                || (int) ($selectedRad ?? 0) === $pecatBidId
+                                || (int) ($selectedMat ?? 0) === $pecatBidId
+                            );
+                            $lineMargin = ($pecatNaIzboru && isset($pecatLinija['margin_percent']))
+                                ? (float) $pecatLinija['margin_percent']
+                                : (float) ($marginPercent ?? 0);
+                            $marginFactor = ($pecatNaIzboru || ($marginDefined ?? false)) ? (1 + ($lineMargin / 100)) : 1.0;
                             $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
                                 ? (float) $composedRow['cena']
                                 : null;
-                            $writeSelectedToPredmer = ! $predmerPicked && ($marginDefined ?? false);
+                            $writeSelectedToPredmer = ! $predmerPicked && ($pecatNaIzboru || ($marginDefined ?? false));
                             $formulaQty = null;
                             $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
                             if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
@@ -1649,10 +1660,16 @@
                             $marginedUnit = ($writeSelectedToPredmer && $composedCenaRaw !== null)
                                 ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
                                 : null;
-                            $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $marginedTotal = ($marginedUnit !== null && $formulaQty !== null)
                                 ? round($formulaQty * $marginedUnit, 4)
                                 : null;
+                            if ($pecatNaIzboru && isset($pecatLinija['cena']) && is_numeric($pecatLinija['cena'])) {
+                                $marginedUnit = (float) $pecatLinija['cena'];
+                                $marginedTotal = isset($pecatLinija['ukupno']) && is_numeric($pecatLinija['ukupno'])
+                                    ? (float) $pecatLinija['ukupno']
+                                    : $marginedTotal;
+                            }
+                            $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
                             $rowUkupnoMarza = '';
                             if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && $marginedTotal !== null) {
@@ -2585,6 +2602,36 @@
         return n.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function paintStampedPredmer(data) {
+        const rows = (data && data.predmer) || [];
+        const bidId = String((data && data.bid_id) || stampBidId || '');
+        const slot = (data && data.slot) || 'puna';
+        rows.forEach(function (row) {
+            grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + row.line_id + '"]').forEach(function (tr) {
+                tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
+                    el.textContent = fmtMoney(row.cena);
+                });
+                tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                    el.textContent = fmtMoney(row.ukupno);
+                });
+                if (row.ukupno !== null && row.ukupno !== undefined) {
+                    tr.setAttribute('data-ukupno-marza', String(row.ukupno));
+                }
+                if (slot === 'rad') {
+                    tr.setAttribute('data-selected-rad', bidId);
+                    tr.setAttribute('data-selected-bid', '');
+                } else if (slot === 'materijal') {
+                    tr.setAttribute('data-selected-mat', bidId);
+                    tr.setAttribute('data-selected-bid', '');
+                } else {
+                    tr.setAttribute('data-selected-bid', bidId);
+                    tr.setAttribute('data-selected-rad', '');
+                    tr.setAttribute('data-selected-mat', '');
+                }
+            });
+        });
+    }
+
     function showNote(el, text) {
         if (!el) return;
         if (!text) {
@@ -2699,9 +2746,8 @@
                 paintRows();
                 return;
             }
-            showNote(okEl, out.data && out.data.saved_on_ponuda
-                ? 'Pečat je upisan u istoriju ponude.'
-                : 'Pečat je upisan u log pripreme.');
+            showNote(okEl, 'Izlazna cena u ponudi iz tenderske dokumentacije je preračunata ovim procentom.');
+            paintStampedPredmer(out.data || {});
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"] .oc-stamp-svg').forEach(function (icon) {
                 icon.classList.add('is-solid');
             });

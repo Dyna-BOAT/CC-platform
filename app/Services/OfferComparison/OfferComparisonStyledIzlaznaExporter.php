@@ -62,17 +62,28 @@ class OfferComparisonStyledIzlaznaExporter
             $factor = 1 + ($margin / 100);
             $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
             $composed = $this->composer->compose($comparison);
+            $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
             $priceByLine = [];
             foreach ($composed['lines'] ?? [] as $row) {
                 $lineId = (int) ($row['line_id'] ?? 0);
+                $lineFactor = $factor;
+                $pecat = is_array($pecatLinije[(string) $lineId] ?? null) ? $pecatLinije[(string) $lineId] : null;
+                if (
+                    is_array($pecat)
+                    && (int) ($pecat['bid_id'] ?? 0) > 0
+                    && (int) ($pecat['bid_id'] ?? 0) === (int) ($row['source_bid_id'] ?? 0)
+                    && isset($pecat['margin_percent'])
+                ) {
+                    $lineFactor = 1 + (((float) $pecat['margin_percent']) / 100);
+                }
                 $base = $row['cena'] !== null && $row['cena'] !== '' ? (float) $row['cena'] : null;
-                $priced = $base !== null ? OfferPriceFormat::round($base * $factor, $priceFormat) : null;
+                $priced = $base !== null ? OfferPriceFormat::round($base * $lineFactor, $priceFormat) : null;
                 $qty = $row['kolicina'] !== null && $row['kolicina'] !== '' ? (float) $row['kolicina'] : null;
                 $total = null;
                 if ($qty !== null && $priced !== null) {
                     $total = OfferPriceFormat::round($qty * $priced, $priceFormat);
                 } elseif ($row['ukupno'] !== null && $row['ukupno'] !== '') {
-                    $total = OfferPriceFormat::round((float) $row['ukupno'] * $factor, $priceFormat);
+                    $total = OfferPriceFormat::round((float) $row['ukupno'] * $lineFactor, $priceFormat);
                 }
                 $row['cena'] = $priced;
                 $row['ukupno'] = $total;
