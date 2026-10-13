@@ -311,18 +311,18 @@
                 --}}
                 <div class="d-flex flex-wrap gap-2">
                     @php
-                        $adminZipAlways = auth()->user()?->hasAnyRole(['admin', 'superadmin']) ?? false;
-                        $zipReadyNow = $adminZipAlways || ($izlaznaZipReady ?? false);
+                        $zipAnytime = (bool) ($canDownloadIzlaznaAnytime ?? false);
+                        $zipReadyNow = $zipAnytime || ($izlaznaZipReady ?? false);
                     @endphp
                     <div class="btn-group">
                         <button type="button" id="oc-izlazna-zip" class="btn btn-success dropdown-toggle {{ $zipReadyNow ? '' : 'disabled' }}"
                                 data-bs-toggle="dropdown"
-                                data-admin-always="{{ $adminZipAlways ? '1' : '0' }}"
+                                data-zip-always="{{ $zipAnytime ? '1' : '0' }}"
                                 data-href-bez="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 0]) }}"
                                 data-href-sa="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 1]) }}"
                                 aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
                                 @if(! $zipReadyNow) disabled @endif
-                                title="{{ $zipReadyNow ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.' }}">
+                                title="{{ $zipAnytime ? 'Član tima preuzima ZIP u svakom trenutku, i dok nisu izabrane sve pozicije.' : ($zipReadyNow ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.') }}">
                             Preuzmi izlaznu (ZIP)
                         </button>
                         <ul class="dropdown-menu">
@@ -3380,7 +3380,7 @@ document.addEventListener('click', function (e) {
                         });
                     }
                     const zipBtn = document.getElementById('oc-izlazna-zip');
-                    if (zipBtn && zipBtn.getAttribute('data-admin-always') !== '1' && data.izlazna_zip_ready !== undefined) {
+                    if (zipBtn && zipBtn.getAttribute('data-zip-always') !== '1' && data.izlazna_zip_ready !== undefined) {
                         const zipReady = !!data.izlazna_zip_ready;
                         zipBtn.classList.toggle('disabled', !zipReady);
                         zipBtn.toggleAttribute('disabled', !zipReady);

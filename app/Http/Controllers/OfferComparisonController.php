@@ -732,6 +732,7 @@ class OfferComparisonController extends Controller
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $comparison->lineIsFullyCovered($line));
+        $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
         $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
@@ -767,6 +768,7 @@ class OfferComparisonController extends Controller
             'cellNotes',
             'viewPrefs',
             'izlaznaZipReady',
+            'canDownloadIzlaznaAnytime',
             'gridPickLabel',
             'gridPreview',
             'gridAll',
@@ -2257,8 +2259,8 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
 
         try {
-            $user = Auth::user();
-            $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+            $comparison->loadMissing('tender');
+            $allowIncomplete = $this->canDownloadIzlaznaAnytime($comparison);
             $includeExtra = $request->boolean('dodatne');
             $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $includeExtra);
         } catch (\Throwable $e) {
@@ -3368,6 +3370,24 @@ class OfferComparisonController extends Controller
         }
 
         return Tender::query()->whereKey($tenderId)->value('tep0_marza_percent');
+    }
+
+    /** Član tima tendera (i administrator) preuzima izlazni ZIP i dok pozicije nisu sve pokrivene. */
+    private function canDownloadIzlaznaAnytime(OfferComparison $comparison): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+        if (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : $comparison->tender()->first();
+        if ($tender instanceof Tender) {
+            return TenderTeamAccess::userInTenderTeam($user, $tender);
+        }
+
+        return false;
     }
 
     private function canViewPreparationLog(OfferComparison $comparison): bool
