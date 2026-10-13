@@ -29,6 +29,7 @@ use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\LocalizedNumber;
+use App\Support\ManualCalcPrice;
 use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\TenderTeamAccess;
@@ -1198,7 +1199,13 @@ class OfferComparisonController extends Controller
 
         $saved = $rowNotes[$cellKey] ?? null;
         try {
-            $recalc = $this->recalcSelectedPriceAfterNote($comparison, $line, $cellKey, $text);
+            $rucna = $this->syncRucnaKalkulacijaPrice($comparison, $line, $cellKey, $text);
+        } catch (\Throwable $e) {
+            report($e);
+            $rucna = [];
+        }
+        try {
+            $recalc = $rucna !== [] ? [] : $this->recalcSelectedPriceAfterNote($comparison, $line, $cellKey, $text);
         } catch (\Throwable $e) {
             report($e);
             $recalc = [];
@@ -1208,7 +1215,83 @@ class OfferComparisonController extends Controller
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
-        ], $recalc));
+        ], $recalc, $rucna));
+    }
+
+    /**
+     * Olovka ili digitron na jediničnoj ceni ručne kalkulacije.
+     * Broj posle poslednjeg = (ili ceo tekst ako je broj) ide u cena; ukupno je cena × količina predmera.
+     *
+     * @return array<string, mixed>
+     */
+    private function syncRucnaKalkulacijaPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text): array
+    {
+        if (! preg_match('/^b:(\d+):jc$/', $cellKey, $match)) {
+            return [];
+        }
+        $bidId = (int) $match[1];
+        $bid = $comparison->bids()->whereKey($bidId)->first();
+        if (! $bid || ! $bid->isRucnaKalkulacija()) {
+            return [];
+        }
+
+        $cena = $text === '' ? null : ManualCalcPrice::fromText($text);
+        $kolicina = $line->predmer_kolicina !== null ? (float) $line->predmer_kolicina : null;
+        $ukupno = ($cena !== null && $kolicina !== null) ? round($cena * $kolicina, 4) : null;
+        $status = OfferComparisonLineValue::STATUS_OK;
+        if ($cena !== null && $line->predmer_cena !== null && abs((float) $line->predmer_cena - $cena) > 0.01) {
+            $status = OfferComparisonLineValue::STATUS_CHANGED;
+        }
+
+        OfferComparisonLineValue::updateOrCreate(
+            [
+                'offer_comparison_line_id' => $line->id,
+                'offer_comparison_bid_id' => $bid->id,
+            ],
+            [
+                'status' => $status,
+                'kolicina' => $kolicina,
+                'cena' => $cena,
+                'ukupno' => $ukupno,
+                'opis' => $line->opis,
+            ]
+        );
+
+        $payload = [
+            'rucna' => true,
+            'rucna_bid_id' => $bidId,
+            'rucna_cena' => $cena,
+            'rucna_ukupno' => $ukupno,
+        ];
+
+        $slot = $this->selectedSlotForBid($line, $bidId);
+        if ($slot === null) {
+            return $payload;
+        }
+
+        $izmenaPick = $this->storeJcIzmenaPick(
+            $comparison,
+            $line,
+            $bidId,
+            $slot,
+            $cena !== null,
+            $cena
+        );
+        try {
+            $composedLine = $this->pricedLineForPredmer($comparison, $line);
+        } catch (\Throwable $e) {
+            report($e);
+            $composedLine = null;
+        }
+        if (is_array($composedLine)) {
+            $payload['recalculated'] = true;
+            $payload['composed'] = $composedLine;
+            $payload['izmena_puna'] = $izmenaPick['puna'] ?? null;
+            $payload['izmena_rad'] = $izmenaPick['rad'] ?? null;
+            $payload['izmena_materijal'] = $izmenaPick['materijal'] ?? null;
+        }
+
+        return $payload;
     }
 
     /**
@@ -1454,10 +1537,13 @@ class OfferComparisonController extends Controller
             'file_url' => null,
             'file_name' => null,
             'sort_order' => $maxOrder + 1,
-            'meta' => ['manual_entry' => true],
+            'meta' => [
+                'manual_entry' => true,
+                'rucna_kalkulacija' => true,
+            ],
         ]);
 
-        $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id']);
+        $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id', 'opis', 'predmer_kolicina']);
         foreach ($predmerLines as $line) {
             OfferComparisonLineValue::updateOrCreate(
                 [
@@ -1465,11 +1551,11 @@ class OfferComparisonController extends Controller
                     'offer_comparison_bid_id' => $bid->id,
                 ],
                 [
-                    'status' => OfferComparisonLineValue::STATUS_MISSING,
-                    'kolicina' => null,
+                    'status' => OfferComparisonLineValue::STATUS_OK,
+                    'kolicina' => $line->predmer_kolicina,
                     'cena' => null,
                     'ukupno' => null,
-                    'opis' => null,
+                    'opis' => $line->opis,
                 ]
             );
         }
@@ -1480,8 +1566,7 @@ class OfferComparisonController extends Controller
 
         return redirect()
             ->route('offer-comparison.show', $comparison)
-            ->with('success', 'Dodata ručna ponuda „'.$bid->displayLabel().'”. Unesi JC na predmer pozicijama.')
-            ->with('open_manual_bid_id', $bid->id);
+            ->with('success', 'Dodata ponuda za ručnu kalkulaciju „'.$bid->displayLabel().'”. Jediničnu cenu upiši olovkom ili digitronom.');
     }
 
     public function storeManualLines(Request $request, OfferComparison $comparison, OfferComparisonBid $bid)
@@ -2072,6 +2157,7 @@ class OfferComparisonController extends Controller
         $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
         $slot = $data['slot'] ?? 'all';
         $bid = null;
+        $parsedIzmena = null;
 
         if ($bidId !== null) {
             if (! $this->marginIsDefined($comparison)) {
@@ -2083,17 +2169,22 @@ class OfferComparisonController extends Controller
             }
             $line->loadMissing('values');
             $value = $line->valueForBid($bidId);
-            $izmenaCena = null;
             if ($request->boolean('use_izmena')) {
-                $izmenaCena = LocalizedNumber::parse($request->input('izmena_text'));
-                if ($izmenaCena === null) {
-                    $izmenaCena = $this->jcIzmenaAmount($comparison, $line, $bidId);
+                $rawIzmena = (string) $request->input('izmena_text');
+                $parsedIzmena = $bid->isRucnaKalkulacija()
+                    ? ManualCalcPrice::fromText($rawIzmena)
+                    : LocalizedNumber::parse($rawIzmena);
+                if ($parsedIzmena === null) {
+                    $parsedIzmena = $this->jcIzmenaAmount($comparison, $line, $bidId);
                 }
             }
-            if ($request->boolean('use_izmena') && $izmenaCena === null) {
+            if ($request->boolean('use_izmena') && $parsedIzmena === null) {
                 return response()->json(['message' => 'Izmena jedinične cene nije broj. Upiši cenu u izmenu te kolone.'], 422);
             }
-            if ((! $value || $value->status === 'missing') && $izmenaCena === null) {
+            if ($bid->isRucnaKalkulacija() && $parsedIzmena === null && ($value === null || $value->cena === null)) {
+                return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
+            }
+            if ((! $value || $value->status === 'missing') && $parsedIzmena === null) {
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
             if ($slot === 'all' || $slot === null) {
@@ -2112,7 +2203,7 @@ class OfferComparisonController extends Controller
             $bidId,
             (string) $slot,
             $request->boolean('use_izmena'),
-            $request->boolean('use_izmena') ? LocalizedNumber::parse($request->input('izmena_text')) : null
+            ($request->boolean('use_izmena') && $bidId !== null) ? $parsedIzmena : null
         );
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
@@ -2915,6 +3006,12 @@ class OfferComparisonController extends Controller
     private function jcIzmenaAmount(OfferComparison $comparison, OfferComparisonLine $line, int $bidId): ?float
     {
         $note = $comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
+        $bid = $comparison->relationLoaded('bids')
+            ? $comparison->bids->firstWhere('id', $bidId)
+            : $comparison->bids()->whereKey($bidId)->first();
+        if ($bid instanceof OfferComparisonBid && $bid->isRucnaKalkulacija()) {
+            return ManualCalcPrice::fromText(is_scalar($note) ? (string) $note : null);
+        }
 
         return LocalizedNumber::parse($note);
     }

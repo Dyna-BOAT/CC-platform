@@ -42,19 +42,34 @@ class TenderDepartmentRoles
     }
 
     /**
+     * Aktivni rukovodioci.
+     *
+     * @return Collection<int, User>
+     */
+    public static function rukovodioci(): Collection
+    {
+        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac'));
+    }
+
+    /**
      * Aktivni rukovodioci i direktori.
      *
      * @return Collection<int, User>
      */
     public static function departmentHeads(): Collection
     {
+        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac') || str_contains($name, 'direktor'));
+    }
+
+    /**
+     * @param  callable(string): bool  $predicate
+     * @return Collection<int, User>
+     */
+    private static function usersWithRoles(callable $predicate): Collection
+    {
         $roleIds = Role::query()
             ->get(['id', 'name'])
-            ->filter(function (Role $role) {
-                $name = self::normalize((string) $role->name);
-
-                return str_starts_with($name, 'rukovodilac') || str_contains($name, 'direktor');
-            })
+            ->filter(fn (Role $role) => $predicate(self::normalize((string) $role->name)))
             ->pluck('id');
 
         if ($roleIds->isEmpty()) {

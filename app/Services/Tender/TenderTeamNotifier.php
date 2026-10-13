@@ -8,6 +8,7 @@ use App\Notifications\TenderOtvorenNotification;
 use App\Notifications\TenderTimDodatNotification;
 use App\Support\NotificationSubscriptions;
 use App\Support\TenderDepartmentRoles;
+use App\Support\TenderSektori;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -20,7 +21,8 @@ class TenderTeamNotifier
         }
 
         try {
-            $recipients = TenderDepartmentRoles::departmentHeads()
+            $recipients = TenderDepartmentRoles::rukovodioci()
+                ->filter(fn (User $user) => TenderSektori::tenderMatchesUserSektor($tender, $user->sektor))
                 ->reject(fn (User $user) => (int) $user->id === (int) $actor->id)
                 ->values();
             $recipients = NotificationSubscriptions::filterUsers($recipients, TenderOtvorenNotification::class);

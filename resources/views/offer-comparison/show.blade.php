@@ -15,7 +15,7 @@
     $tipOptions = $tipOptions ?? \App\Models\ListaPonuda::tipAngazovanjaOptions();
     $partners = $partners ?? collect();
     $predmerLines = $predmerLines ?? $comparison->lines->where('in_predmer', true)->values();
-    $manualBids = $bids->filter(fn ($b) => $b->isManualEntry());
+    $manualBids = $bids->filter(fn ($b) => $b->isManualEntry() && ! $b->isRucnaKalkulacija());
     $bidTipMap = $bids->mapWithKeys(fn ($b) => [(string) $b->id => ($b->tipAngazovanja() ?: 'radimaterijal')])->all();
 @endphp
 <style>
@@ -48,9 +48,12 @@
     .oc-table del { text-decoration: line-through; }
     .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; position: relative; z-index: 3; }
     .oc-cell-tools .btn { line-height: 1; position: relative; z-index: 4; }
-    td .js-oc-cell-pencil { opacity: 0.45; }
+    td .js-oc-cell-pencil,
+    td .js-oc-digitron { opacity: 0.45; }
     td:hover .js-oc-cell-pencil,
-    td:focus-within .js-oc-cell-pencil { opacity: 1; }
+    td:hover .js-oc-digitron,
+    td:focus-within .js-oc-cell-pencil,
+    td:focus-within .js-oc-digitron { opacity: 1; }
     .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; user-select: none; -webkit-user-select: none; }
     .oc-izmena-picked { outline: 2px solid #0d6efd; background: #e7f1ff; font-weight: 700; }
     .oc-cell-note {
@@ -539,6 +542,11 @@
         </div>
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+            <div class="mb-3">
+                <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
+                    Dodaj ponudu za ručnu kalkulaciju
+                </button>
+            </div>
             <div class="card mb-3">
                 <div class="card-header py-2 small fw-semibold">
                     <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-add-bid-toggle" data-bs-toggle="collapse" data-bs-target="#oc-add-bid-panel" aria-expanded="false" aria-controls="oc-add-bid-panel">
@@ -1520,7 +1528,9 @@
                                 @if($bid->tipAngazovanjaLabel())
                                     <div><span class="badge {{ $bid->tipBadgeClass() }}">{{ $bid->tipAngazovanjaLabel() }}</span></div>
                                 @endif
-                                @if($bid->isManualEntry())
+                                @if($bid->isRucnaKalkulacija())
+                                    <div><span class="badge text-bg-dark">Ručna kalkulacija</span></div>
+                                @elseif($bid->isManualEntry())
                                     <div><span class="badge text-bg-secondary">Ručni unos</span></div>
                                 @endif
                             </th>
@@ -1836,7 +1846,9 @@
                                                 data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
                                                 style="min-width:160px;max-width:280px;">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    @if($v['missing'])
+                                                    @if($bid->isRucnaKalkulacija())
+                                                        {!! $row['opis_html'] ?? '—' !!}
+                                                    @elseif($v['missing'])
                                                         <span class="small">nema</span>
                                                     @elseif($v['added'])
                                                         {!! $v['opis_html'] !!}
@@ -1853,12 +1865,21 @@
                                                 @if($canPick) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="kolicina" data-oc-tip="{{ $qtyTip }}"
                                                 @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $qtyTip }}" @endif>{{ $fmt($v['kolicina'] ?? null) }}</span>
+                                                @php
+                                                    $kolShow = $v['kolicina'] ?? null;
+                                                    if (($kolShow === null || $kolShow === '') && $bid->isRucnaKalkulacija()) {
+                                                        $kolShow = $row['predmer_kolicina'] ?? null;
+                                                    }
+                                                @endphp
+                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $qtyTip }}" @endif>{{ $fmt($kolShow) }}</span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'cena')
                                             @php
-                                                $jcNotePrice = \App\Support\LocalizedNumber::parse(is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null);
+                                                $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
+                                                $jcNotePrice = $bid->isRucnaKalkulacija()
+                                                    ? \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null)
+                                                    : \App\Support\LocalizedNumber::parse($jcNoteRaw);
                                                 $jcPickable = $canPick || $jcNotePrice !== null;
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} oc-tip"
@@ -1873,6 +1894,8 @@
                                                     'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null,
                                                     'canWrite' => $canWriteCell,
                                                     'pickBidId' => $bid->id,
+                                                    'rucna' => $bid->isRucnaKalkulacija(),
+                                                    'digitron' => $bid->isRucnaKalkulacija(),
                                                     'izmenaActive' => (int) ($izmenaPicks['puna'] ?? 0) === (int) $bid->id
                                                         || (int) ($izmenaPicks['rad'] ?? 0) === (int) $bid->id
                                                         || (int) ($izmenaPicks['materijal'] ?? 0) === (int) $bid->id,
@@ -1899,7 +1922,13 @@
                                                         <div class="small"><del>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</del></div>
                                                         <div>{{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}</div>
                                                     @else
-                                                        {{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}
+                                                        @php
+                                                            $ispShow = ($v['isporuka'] ?? '') !== '' ? (string) $v['isporuka'] : '';
+                                                            if ($ispShow === '' && $bid->isRucnaKalkulacija() && ($row['predmer_isporuka'] ?? '') !== '') {
+                                                                $ispShow = (string) $row['predmer_isporuka'];
+                                                            }
+                                                        @endphp
+                                                        {{ $ispShow !== '' ? $ispShow : '—' }}
                                                     @endif
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':isp', 'note' => $rowNotes['b:'.$bid->id.':isp'] ?? null, 'canWrite' => $canWriteCell])
@@ -1912,10 +1941,24 @@
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jm', 'note' => $rowNotes['b:'.$bid->id.':jm'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @else
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip text-muted"
+                                            @php
+                                                $otherText = '—';
+                                                if ($bid->isRucnaKalkulacija()) {
+                                                    $gridCells = $row['grid_cells'] ?? null;
+                                                    $gridIndex = $bidCol['index'] ?? null;
+                                                    if (is_array($gridCells) && $gridIndex !== null && array_key_exists((int) $gridIndex, $gridCells)) {
+                                                        $gridCell = $gridCells[(int) $gridIndex];
+                                                        $otherText = is_scalar($gridCell) ? trim((string) $gridCell) : '';
+                                                        if ($otherText === '') {
+                                                            $otherText = '—';
+                                                        }
+                                                    }
+                                                }
+                                            @endphp
+                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip {{ $otherText === '—' ? 'text-muted' : '' }}"
                                                 @if($canPick) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>—</span>
+                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>{{ $otherText }}</span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':c'.$bidCol['index'], 'note' => $rowNotes['b:'.$bid->id.':c'.$bidCol['index']] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @endif
@@ -1938,6 +1981,7 @@
             Dupli klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
+            Na ponudi za ručnu kalkulaciju, olovka i digitron na jediničnoj ceni čuvaju formulu, a broj posle znaka = postaje jedinična cena.
             Strelice levo/desno skroluju široku tabelu.
             Plus na redu otvara unos naknadne pozicije odmah ispod tog reda. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
@@ -1955,11 +1999,11 @@
         <form method="POST" action="{{ route('offer-comparison.bids.manual', $comparison) }}" class="modal-content">
             @csrf
             <div class="modal-header">
-                <h5 class="modal-title">Ručni unos — nova ponuda</h5>
+                <h5 class="modal-title">Dodaj ponudu za ručnu kalkulaciju</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted">Za kooperanta bez Excela — zatim unesi JC na predmer pozicijama. Količine ostaju iz predmera investitora.</p>
+                <p class="small text-muted">Kolone prate predmer tenderske dokumentacije. Jediničnu cenu upiši olovkom ili digitronom. Iznos posle znaka = postaje jedinična cena, a ukupno je ta cena puta količina predmera.</p>
                 <div class="mb-3">
                     <label class="form-label">Oznaka / kooperant</label>
                     <input type="text" name="label" class="form-control" required maxlength="255" placeholder="npr. Gradnja d.o.o.">
@@ -1987,6 +2031,25 @@
                 <button type="submit" class="btn btn-primary">Dodaj ponudu</button>
             </div>
         </form>
+    </div>
+</div>
+
+<div class="modal fade" id="ocDigitronModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Digitron — jedinična cena</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Upiši formulu i iznos posle znaka =. Taj iznos je jedinična cena. Leva strana se ne računa.</p>
+                <textarea id="oc-digitron-input" class="form-control" rows="4" maxlength="2000" placeholder="120+30=150"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-dark" id="oc-digitron-save">Sačuvaj</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -2415,7 +2478,9 @@ document.addEventListener('click', function (e) {
         const tools = host.querySelector('.js-oc-cell-tools');
         const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
         const jcBid = cellKey.match(/^b:(\d+):jc$/);
-        const priceLike = !!(jcBid && saved !== '' && /[0-9]/.test(saved));
+        const priceLike = (data && data.rucna)
+            ? (data.rucna_cena !== null && data.rucna_cena !== undefined && data.rucna_cena !== '')
+            : !!(jcBid && saved !== '' && /[0-9]/.test(saved));
         note.classList.toggle('js-oc-izmena-pick', priceLike);
         if (priceLike) {
             note.setAttribute('data-bid-id', jcBid[1]);
@@ -2460,6 +2525,18 @@ document.addEventListener('click', function (e) {
                 const ukupno = composed.ukupno;
                 tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
+            }
+        }
+        if (data && data.rucna) {
+            const tr = host.closest('tr');
+            const bidId = String(data.rucna_bid_id || '');
+            if (tr && bidId !== '') {
+                const jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"] .js-oc-pick-value');
+                const ukEl = tr.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + bidId + '"] .js-oc-bid-ukupno');
+                const jcText = (data.rucna_cena === null || data.rucna_cena === undefined || data.rucna_cena === '') ? '—' : fmtPrice(data.rucna_cena);
+                const ukText = (data.rucna_ukupno === null || data.rucna_ukupno === undefined || data.rucna_ukupno === '') ? '—' : fmtPrice(data.rucna_ukupno);
+                if (jcEl) jcEl.textContent = jcText;
+                if (ukEl) ukEl.textContent = ukText;
             }
         }
     }
@@ -2532,6 +2609,34 @@ document.addEventListener('click', function (e) {
 
     window.ocSaveCellNote = saveCellNote;
 
+    let digitronHost = null;
+    const digitronModalEl = document.getElementById('ocDigitronModal');
+    const digitronInput = document.getElementById('oc-digitron-input');
+    const digitronSave = document.getElementById('oc-digitron-save');
+
+    function openDigitron(host) {
+        if (!host || !digitronModalEl || !digitronInput || !window.bootstrap) return;
+        digitronHost = host;
+        const note = host.querySelector('.js-oc-cell-note');
+        digitronInput.value = note ? note.textContent : '';
+        window.bootstrap.Modal.getOrCreateInstance(digitronModalEl).show();
+        setTimeout(function () { digitronInput.focus(); }, 200);
+    }
+
+    if (digitronSave) {
+        digitronSave.addEventListener('click', function () {
+            if (!digitronHost) return;
+            const editor = digitronHost.querySelector('.js-oc-cell-editor');
+            const input = editor ? editor.querySelector('.js-oc-cell-input') : null;
+            if (input) input.value = digitronInput ? digitronInput.value : '';
+            saveCellNote(digitronHost, { force: true, close: true }).then(function (ok) {
+                if (!ok || !digitronModalEl || !window.bootstrap) return;
+                const modal = window.bootstrap.Modal.getInstance(digitronModalEl);
+                if (modal) modal.hide();
+            });
+        });
+    }
+
     grid.addEventListener('mousedown', function (e) {
         const cancelBtn = e.target.closest('.js-oc-cell-cancel');
         if (!cancelBtn || !grid.contains(cancelBtn)) return;
@@ -2540,6 +2645,13 @@ document.addEventListener('click', function (e) {
     }, true);
 
     grid.addEventListener('click', function (e) {
+        const digitronBtn = e.target.closest('.js-oc-digitron');
+        if (digitronBtn && grid.contains(digitronBtn)) {
+            e.preventDefault();
+            e.stopPropagation();
+            openDigitron(digitronBtn.closest('td'));
+            return;
+        }
         const pencil = e.target.closest('.js-oc-cell-pencil');
         const eye = e.target.closest('.js-oc-cell-eye');
         const cancelBtn = e.target.closest('.js-oc-cell-cancel');
@@ -3232,7 +3344,7 @@ document.addEventListener('click', function (e) {
         window.ocRecountFileFill = recountFileFill;
 
         gridRoot.addEventListener('dblclick', function (e) {
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {
                 e.preventDefault();

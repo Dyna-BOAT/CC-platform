@@ -103,6 +103,11 @@ class OfferComparisonBid extends Model
         return (bool) (($this->meta ?? [])['manual_entry'] ?? false);
     }
 
+    public function isRucnaKalkulacija(): bool
+    {
+        return (bool) (($this->meta ?? [])['rucna_kalkulacija'] ?? false);
+    }
+
     public function tipBadgeClass(): string
     {
         return match ($this->tipAngazovanja()) {

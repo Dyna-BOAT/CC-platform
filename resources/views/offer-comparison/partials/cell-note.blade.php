@@ -3,9 +3,12 @@
     $noteBy = is_array($note ?? null) ? trim((string) ($note['name'] ?? '')) : '';
     $noteAt = is_array($note ?? null) ? trim((string) ($note['at'] ?? '')) : '';
     $noteTitle = trim($noteBy.($noteAt !== '' ? ' · '.$noteAt : ''));
-    $izmenaCena = ($pickBidId ?? null) && $noteText !== ''
-        ? \App\Support\LocalizedNumber::parse($noteText)
-        : null;
+    $izmenaCena = null;
+    if (($pickBidId ?? null) && $noteText !== '') {
+        $izmenaCena = ($rucna ?? false)
+            ? \App\Support\ManualCalcPrice::fromText($noteText)
+            : \App\Support\LocalizedNumber::parse($noteText);
+    }
     $isJcPick = $izmenaCena !== null;
     if ($isJcPick) {
         $noteTitle = 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu';
@@ -17,6 +20,11 @@
             <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-pencil" title="Dopisi izmenu">
                 <i class="bi bi-pencil"></i>
             </button>
+            @if($digitron ?? false)
+                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-digitron" title="Digitron — formula jedinične cene">
+                    <i class="bi bi-calculator"></i>
+                </button>
+            @endif
         @endif
         <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $noteText === '' ? 'd-none' : '' }}" title="Prikaži izmenu">
             <i class="bi bi-eye"></i>

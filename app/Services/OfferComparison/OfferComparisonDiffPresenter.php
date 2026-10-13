@@ -235,8 +235,11 @@ class OfferComparisonDiffPresenter
         }
 
         $opisSame = PredmerPositionKey::normalizeOpis($opisA) === PredmerPositionKey::normalizeOpis($opisB);
-        $cenaDiff = $this->numberDiffers($cenaA, $cenaB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL)
-            || $this->numberDiffers($ukupnoA, $ukupnoB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL);
+        $bidHasPrice = $cenaB !== null || $ukupnoB !== null;
+        $cenaDiff = $bidHasPrice && (
+            $this->numberDiffers($cenaA, $cenaB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL)
+            || $this->numberDiffers($ukupnoA, $ukupnoB, self::PRICE_TOL_ABS, self::PRICE_TOL_REL)
+        );
         $qtyDiff = $this->numberDiffers($qtyA, $qtyB, self::QTY_TOL, self::QTY_TOL);
         $ispA = PredmerPositionKey::normalizeOpis($isporukaA) ?? '';
         $ispB = PredmerPositionKey::normalizeOpis($isporukaB) ?? '';

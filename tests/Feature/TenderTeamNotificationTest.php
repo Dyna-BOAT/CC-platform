@@ -30,11 +30,13 @@ class TenderTeamNotificationTest extends TestCase
             Role::create(['name' => $role]);
         }
 
-        $otvorio = User::factory()->create(['name' => 'Rukovodilac Nabavke']);
+        $otvorio = User::factory()->create(['name' => 'Rukovodilac Nabavke', 'sektor' => 'Nabavka']);
         $otvorio->assignRole('Rukovodilac službe nabavke');
-        $drugi = User::factory()->create(['name' => 'Rukovodilac Pravni']);
+        $istiSektor = User::factory()->create(['name' => 'Rukovodilac Nabavke 2', 'sektor' => 'Nabavka']);
+        $istiSektor->assignRole('Rukovodilac službe nabavke');
+        $drugi = User::factory()->create(['name' => 'Rukovodilac Pravni', 'sektor' => 'Opšti i pravni']);
         $drugi->assignRole('Rukovodilac pravne službe');
-        $direktor = User::factory()->create(['name' => 'Direktor']);
+        $direktor = User::factory()->create(['name' => 'Direktor', 'sektor' => 'Nabavka']);
         $direktor->assignRole('Direktor');
         $referent = User::factory()->create(['name' => 'Referent']);
         $referent->assignRole('Referent tehnicke pripreme');
@@ -55,8 +57,9 @@ class TenderTeamNotificationTest extends TestCase
         $tender = Tender::query()->where('name', 'Tender škola')->first();
         $this->assertNotNull($tender);
 
-        Notification::assertSentTo($drugi, TenderOtvorenNotification::class);
-        Notification::assertSentTo($direktor, TenderOtvorenNotification::class);
+        Notification::assertSentTo($istiSektor, TenderOtvorenNotification::class);
+        Notification::assertNotSentTo($drugi, TenderOtvorenNotification::class);
+        Notification::assertNotSentTo($direktor, TenderOtvorenNotification::class);
         Notification::assertNotSentTo($otvorio, TenderOtvorenNotification::class);
         Notification::assertNotSentTo($referent, TenderOtvorenNotification::class);
         Notification::assertNotSentTo($pravnik, TenderOtvorenNotification::class);
