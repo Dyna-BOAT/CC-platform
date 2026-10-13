@@ -1282,6 +1282,7 @@
             <div class="table-responsive border rounded" id="oc-cmp-scroll"
                  data-select-url="{{ $selectUrlTpl }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
+                 data-cell-history-url="{{ route('offer-comparison.cell-history', $comparison) }}"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
                  data-price-format="{{ $priceFormat }}">
@@ -2079,6 +2080,23 @@
     </div>
 </div>
 
+<div class="modal fade" id="ocCellHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Istorija izmena</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <div id="oc-cell-history-body" class="small text-muted">Učitavanje…</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Modal: JC na predmer linijama --}}
 <div class="modal fade" id="ocManualLinesModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -2519,11 +2537,12 @@ document.addEventListener('click', function (e) {
             note.classList.remove('oc-izmena-picked');
         }
         if (eyeBtn) {
-            eyeBtn.classList.toggle('d-none', saved === '');
+            const hasHistory = saved !== '' || !!(data && data.has_history);
+            eyeBtn.classList.toggle('d-none', !hasHistory);
             if (!priceLike) note.classList.toggle('d-none', saved === '');
             const icon = eyeBtn.querySelector('i');
-            if (icon) icon.className = (saved === '' || note.classList.contains('d-none')) ? 'bi bi-eye' : 'bi bi-eye-slash';
-            eyeBtn.title = note.classList.contains('d-none') ? 'Prikaži izmenu' : 'Sakrij izmenu';
+            if (icon) icon.className = 'bi bi-eye';
+            eyeBtn.title = 'Istorija izmena';
         }
         if (data && data.recalculated) {
             const tr = host.closest('tr');
@@ -2850,6 +2869,63 @@ document.addEventListener('click', function (e) {
         });
     }
 
+    function renderCellHistory(entries) {
+        const body = document.getElementById('oc-cell-history-body');
+        if (!body) return;
+        body.classList.remove('text-muted');
+        body.replaceChildren();
+        if (!entries || !entries.length) {
+            body.className = 'small text-muted';
+            body.textContent = 'Nema zabeleženih izmena.';
+            return;
+        }
+        const list = document.createElement('div');
+        list.className = 'list-group';
+        entries.forEach(function (row) {
+            const item = document.createElement('div');
+            item.className = 'list-group-item';
+            const head = document.createElement('div');
+            head.className = 'fw-semibold';
+            head.textContent = [row && row.name, row && row.at].filter(Boolean).join(' · ') || 'Izmena';
+            const text = document.createElement('div');
+            text.className = 'mt-1';
+            text.style.whiteSpace = 'pre-wrap';
+            text.textContent = (row && row.cleared) ? 'Obrisano' : String((row && row.text) || '');
+            item.appendChild(head);
+            item.appendChild(text);
+            list.appendChild(item);
+        });
+        body.appendChild(list);
+    }
+
+    function openCellHistory(host) {
+        const tools = host ? host.querySelector('.js-oc-cell-tools') : null;
+        const historyUrl = grid.getAttribute('data-cell-history-url') || '';
+        const body = document.getElementById('oc-cell-history-body');
+        const modalEl = document.getElementById('ocCellHistoryModal');
+        if (!tools || historyUrl === '' || !body || !modalEl || !window.bootstrap) return;
+        const matchKey = tools.getAttribute('data-match-key') || '';
+        const cellKey = tools.getAttribute('data-cell-key') || '';
+        body.className = 'small text-muted';
+        body.textContent = 'Učitavanje…';
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        const url = new URL(historyUrl, window.location.origin);
+        url.searchParams.set('match_key', matchKey);
+        url.searchParams.set('cell_key', cellKey);
+        fetch(url.toString(), {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(function (res) {
+            if (!res.ok) throw new Error('history');
+            return res.json();
+        }).then(function (data) {
+            renderCellHistory((data && data.entries) || []);
+        }).catch(function () {
+            body.className = 'small text-danger';
+            body.textContent = 'Istorija se nije učitala.';
+        });
+    }
+
     grid.addEventListener('mousedown', function (e) {
         const cancelBtn = e.target.closest('.js-oc-cell-cancel');
         if (!cancelBtn || !grid.contains(cancelBtn)) return;
@@ -2876,7 +2952,6 @@ document.addEventListener('click', function (e) {
         if (!host) return;
         const note = host.querySelector('.js-oc-cell-note');
         const editor = host.querySelector('.js-oc-cell-editor');
-        const eyeBtn = host.querySelector('.js-oc-cell-eye');
         if (pencil && editor) {
             host.removeAttribute('data-oc-note-cancel');
             editor.classList.remove('d-none');
@@ -2888,12 +2963,8 @@ document.addEventListener('click', function (e) {
             }
             return;
         }
-        if (eye && note && eyeBtn) {
-            const open = note.classList.contains('d-none');
-            note.classList.toggle('d-none', !open);
-            const icon = eyeBtn.querySelector('i');
-            if (icon) icon.className = open ? 'bi bi-eye-slash' : 'bi bi-eye';
-            eyeBtn.title = open ? 'Sakrij izmenu' : 'Prikaži izmenu';
+        if (eye) {
+            openCellHistory(host);
             return;
         }
         if (cancelBtn && editor) {

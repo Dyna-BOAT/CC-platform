@@ -1107,6 +1107,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.sheet-material-only');
     Route::post('/poredjenje-ponuda/{comparison}/celija-izmena', [\App\Http\Controllers\OfferComparisonController::class, 'storeCellNote'])
         ->name('offer-comparison.cell-note');
+    Route::get('/poredjenje-ponuda/{comparison}/celija-istorija', [\App\Http\Controllers\OfferComparisonController::class, 'cellNoteHistory'])
+        ->name('offer-comparison.cell-history');
     Route::post('/poredjenje-ponuda/{comparison}/kolone-vrednosti', [\App\Http\Controllers\OfferComparisonController::class, 'saveValueColumns'])
         ->name('offer-comparison.value-columns');
     Route::post('/poredjenje-ponuda/{comparison}/format-cene', [\App\Http\Controllers\OfferComparisonController::class, 'savePriceFormat'])

@@ -351,7 +351,7 @@
                         <tr><td>Dupli klik na jediničnu cenu ponude</td><td>Bira tu ponudu za poziciju. Drugi dupli klik na istu je skida. Tip ponude određuje slot (puna, samo rad, samo materijal). Rad i materijal mogu biti dve ponude. Bez marže izbor ne prolazi.</td></tr>
                         <tr><td>Dupli klik na cenu predmera</td><td>Zadržava cenu investitora.</td></tr>
                         <tr><td>Olovka na ćeliji</td><td>Izmena te ćelije. Čuva se na izlasku iz polja ili na Enter. Escape vraća prethodni tekst. <strong>Otkaži</strong> zatvara unos.</td></tr>
-                        <tr><td>Oko</td><td>Prikaz ili skrivanje sačuvane izmene. Vidi se kad izmena postoji.</td></tr>
+                        <tr><td>Oko</td><td>Prozor <em>Istorija izmena</em> za tu ćeliju: ko je upisao, kada, i koji tekst. Najnovija je prva. Vidi se kad izmena postoji. Brisanje ostaje u istoriji kao <em>Obrisano</em>.</td></tr>
                         <tr><td>Plus na početku reda</td><td>Naknadna pozicija odmah ispod tog reda.</td></tr>
                         <tr><td><strong>Sheet predmera</strong></td><td>Koji sheet se gleda. Rekapitulacija sabira sheetove označene kao spremni.</td></tr>
                         <tr><td>Oko pored fajla ili ponude</td><td>Sakriva tu kolonu. Izbor se pamti za vas.</td></tr>

@@ -148,7 +148,7 @@
                                 <div class="accordion-body">
                                     <ul class="mb-0">
                                         <li><strong>Olovka</strong> otvara polje na toj ćeliji. Tekst se čuva čim izađete iz polja ili pritisnete Enter. Escape vraća prethodni tekst. <code>Otkaži</code> zatvara unos bez čuvanja.</li>
-                                        <li><strong>Oko</strong> prikazuje ili sakriva sačuvanu izmenu. Vidi se kad izmena postoji.</li>
+                                        <li><strong>Oko</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
                                         <li>Ako je izmena broj na jediničnoj ceni već izabrane ponude, predmer se preračuna: marža na tu jediničnu, ukupno iz količine predmera.</li>
                                         <li>Dupli klik na tu brojčanu izmenu bira nju kao cenu, umesto iznosa iz fajla ponude.</li>
                                     </ul>

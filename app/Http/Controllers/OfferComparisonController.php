@@ -28,6 +28,7 @@ use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
 use App\Services\Tender\TenderWorkGroupMapper;
+use App\Support\CellNoteHistory;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferPriceFormat;
@@ -1172,16 +1173,19 @@ class OfferComparisonController extends Controller
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
         $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
-        $previous = is_array($rowNotes[$cellKey] ?? null) ? trim((string) ($rowNotes[$cellKey]['text'] ?? '')) : '';
-        if ($text === '') {
+        $existingNote = is_array($rowNotes[$cellKey] ?? null) ? $rowNotes[$cellKey] : null;
+        $previous = is_array($existingNote) ? trim((string) ($existingNote['text'] ?? '')) : '';
+        $savedNote = CellNoteHistory::apply(
+            $existingNote,
+            $text,
+            (int) Auth::id(),
+            (string) (Auth::user()?->name ?: 'Korisnik'),
+            now()->format('d.m.Y H:i')
+        );
+        if ($savedNote === null) {
             unset($rowNotes[$cellKey]);
         } else {
-            $rowNotes[$cellKey] = [
-                'user_id' => (int) Auth::id(),
-                'name' => (string) (Auth::user()?->name ?: 'Korisnik'),
-                'text' => $text,
-                'at' => now()->format('d.m.Y H:i'),
-            ];
+            $rowNotes[$cellKey] = $savedNote;
         }
         if ($rowNotes === []) {
             unset($notes[$matchKey]);
@@ -1215,7 +1219,36 @@ class OfferComparisonController extends Controller
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
+            'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
         ], $recalc, $rucna));
+    }
+
+    public function cellNoteHistory(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless(Auth::id(), 403);
+
+        $data = $request->validate([
+            'match_key' => 'required|string|max:191',
+            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
+        ]);
+
+        $matchKey = trim($data['match_key']);
+        $cellKey = $data['cell_key'];
+        $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
+        if (preg_match('/^b:(\d+):/', $cellKey, $bidMatch)) {
+            abort_unless($comparison->bids()->whereKey((int) $bidMatch[1])->exists(), 422, 'Ponuda nije deo ovog poređenja.');
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $note = is_array($rowNotes[$cellKey] ?? null) ? $rowNotes[$cellKey] : null;
+
+        return response()->json([
+            'entries' => CellNoteHistory::entries($note),
+        ]);
     }
 
     /**
@@ -1309,11 +1342,20 @@ class OfferComparisonController extends Controller
         $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
         $cellKey = 'b:'.$bidId.':jc';
         if (is_array($rowNotes[$cellKey] ?? null) && trim((string) ($rowNotes[$cellKey]['text'] ?? '')) !== '') {
-            $rowNotes[$cellKey]['text'] = rtrim(rtrim(number_format($cena, 4, '.', ''), '0'), '.');
-            $rowNotes[$cellKey]['at'] = now()->format('d.m.Y H:i');
-            $notes[$matchKey] = $rowNotes;
-            $meta['cell_notes'] = $notes;
-            $comparison->meta = $meta;
+            $formatted = rtrim(rtrim(number_format($cena, 4, '.', ''), '0'), '.');
+            $nextNote = CellNoteHistory::apply(
+                $rowNotes[$cellKey],
+                $formatted,
+                (int) Auth::id(),
+                (string) (Auth::user()?->name ?: 'Korisnik'),
+                now()->format('d.m.Y H:i')
+            );
+            if (is_array($nextNote)) {
+                $rowNotes[$cellKey] = $nextNote;
+                $notes[$matchKey] = $rowNotes;
+                $meta['cell_notes'] = $notes;
+                $comparison->meta = $meta;
+            }
         }
         $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $cena);
     }

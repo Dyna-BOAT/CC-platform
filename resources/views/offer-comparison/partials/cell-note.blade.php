@@ -2,6 +2,7 @@
     $noteText = is_array($note ?? null) ? trim((string) ($note['text'] ?? '')) : '';
     $noteBy = is_array($note ?? null) ? trim((string) ($note['name'] ?? '')) : '';
     $noteAt = is_array($note ?? null) ? trim((string) ($note['at'] ?? '')) : '';
+    $hasHistory = $noteText !== '' || (is_array($note ?? null) && is_array($note['history'] ?? null) && $note['history'] !== []);
     $noteTitle = trim($noteBy.($noteAt !== '' ? ' · '.$noteAt : ''));
     $izmenaCena = null;
     if (($pickBidId ?? null) && $noteText !== '') {
@@ -26,7 +27,7 @@
                 </button>
             @endif
         @endif
-        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $noteText === '' ? 'd-none' : '' }}" title="Prikaži izmenu">
+        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $hasHistory ? '' : 'd-none' }}" title="Istorija izmena">
             <i class="bi bi-eye"></i>
         </button>
     </div>
