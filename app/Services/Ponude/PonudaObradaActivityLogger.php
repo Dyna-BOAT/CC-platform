@@ -158,7 +158,7 @@ class PonudaObradaActivityLogger
             $details[] = 'Izmena komentara revizije';
         }
         if ($row->action === 'pecat_cena' && isset($meta['marza'])) {
-            $details[] = 'Marža: '.$meta['marza'].'%';
+            $details[] = 'Procenat za izlaznu jediničnu: '.$meta['marza'].'%';
         }
         if ($row->action === 'pecat_cena' && is_array($meta['stavke'] ?? null)) {
             foreach (array_slice($meta['stavke'], 0, 40) as $stavka) {

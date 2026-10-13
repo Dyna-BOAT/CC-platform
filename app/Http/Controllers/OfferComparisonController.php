@@ -1298,8 +1298,8 @@ class OfferComparisonController extends Controller
             if ($label === '') {
                 $label = 'Pozicija '.$line->id;
             }
-            $text = $label.' — '.OfferPriceFormat::format($unit, $format)
-                .' → '.OfferPriceFormat::format($priced['cena'], $format);
+            $text = $label.' — jedinična '.OfferPriceFormat::format($unit, $format)
+                .' → izlazna '.OfferPriceFormat::format($priced['cena'], $format);
             if ($priced['ukupno'] !== null) {
                 $text .= ' · ukupno '.OfferPriceFormat::format($priced['ukupno'], $format);
             }
@@ -1320,7 +1320,7 @@ class OfferComparisonController extends Controller
             ], 422);
         }
 
-        $summary = 'Marža '.rtrim(rtrim(number_format($margin, 4, ',', ''), '0'), ',').'% na '.count($stavke).' selektovanih cena.';
+        $summary = 'Procenat '.rtrim(rtrim(number_format($margin, 4, ',', ''), '0'), ',').'% za izlaznu jediničnu, '.count($stavke).' cena.';
         $full = $summary."\n".implode("\n", $linesText);
         $savedOnPonuda = false;
         if ($bid->lista_ponuda_id) {

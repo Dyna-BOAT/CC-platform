@@ -69,7 +69,8 @@
         white-space: pre-wrap;
         font-size: 0.75rem;
     }
-    .js-oc-grid-image { cursor: zoom-in; display: block; }
+    .js-oc-stamp { line-height: 1; }
+    .oc-pecat-icon { width: 1.05rem; height: 1.05rem; display: block; }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.98); }
     .js-oc-pick-value {
@@ -1535,9 +1536,13 @@
                                                 class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
                                                 data-bid-id="{{ $bid->id }}"
                                                 data-bid-label="{{ $bid->displayLabel() }}"
-                                                title="Pečat — potvrdi selektovane cene i unesi maržu"
-                                                aria-label="Pečat selektovanih cena">
-                                            <i class="bi bi-postage-fill"></i>
+                                                title="Pečat — pregled izbora i procenat izlazne jedinične"
+                                                aria-label="Pečat, pregled izbora">
+                                            <svg class="oc-pecat-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                                                <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.1"/>
+                                                <path d="M8.3 12.2l2.2 2.2 5.1-5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                            </svg>
                                         </button>
                                     @endif
                                 </span>
@@ -2121,27 +2126,28 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Selektovani redovi ove ponude. Marža ide na jediničnu cenu. Ukupno je ta cena puta količina. Pečat ostaje na istoriji ponude.</p>
+                <p class="small text-muted mb-2">Pregled selektovanih redova. Procenat obračunava izlaznu jediničnu cenu: jedinična ponude puta (1 + procenat / 100).</p>
+                <div class="mb-3" style="max-width: 16rem;">
+                    <label class="form-label small mb-1" for="oc-stamp-margin">Procenat za izlaznu jediničnu</label>
+                    <div class="input-group">
+                        <input type="number" step="any" class="form-control" id="oc-stamp-margin" placeholder="npr. 10">
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
                 <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema selektovanih ćelija ove ponude. Uključi <strong>Selektuj ćelije</strong> i označi redove.</div>
-                <div class="table-responsive mb-3">
+                <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>Šifra</th>
                                 <th>Opis</th>
-                                <th class="text-end">Jedinična</th>
-                                <th class="text-end">Sa maržom</th>
-                                <th class="text-end">Ukupno</th>
+                                <th class="text-end">Jedinična ponude</th>
+                                <th class="text-end">Izlazna jedinična</th>
+                                <th class="text-end">Izlazno ukupno</th>
                             </tr>
                         </thead>
                         <tbody id="oc-stamp-rows"></tbody>
                     </table>
-                </div>
-                <div class="row g-2 align-items-end">
-                    <div class="col-sm-4">
-                        <label class="form-label small mb-1" for="oc-stamp-margin">Marža %</label>
-                        <input type="number" step="any" class="form-control" id="oc-stamp-margin" placeholder="npr. 10">
-                    </div>
                 </div>
                 <div id="oc-stamp-error" class="small text-danger mt-2 d-none"></div>
                 <div id="oc-stamp-ok" class="small text-success mt-2 d-none"></div>
@@ -2578,9 +2584,13 @@
     function rowsForBid(bidId) {
         const seen = new Set();
         const out = [];
-        grid.querySelectorAll('td.oc-copy-sel[data-bid-col="' + bidId + '"]').forEach(function (td) {
+        grid.querySelectorAll('td.oc-copy-sel').forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || seen.has(tr)) return;
+            const onThisBid = td.getAttribute('data-bid-col') === String(bidId);
+            const onPredmer = !td.getAttribute('data-bid-col');
+            if (!onThisBid && !onPredmer) return;
+            if (!tr.querySelector('td[data-bid-col="' + bidId + '"]')) return;
             seen.add(tr);
             const lineId = tr.getAttribute('data-line-id') || '';
             if (lineId === '') return;
@@ -2646,7 +2656,7 @@
         showNote(errorEl, '');
         showNote(okEl, '');
         if (url === '' || stampBidId === '' || margin === null || stampRows.length === 0) {
-            showNote(errorEl, 'Unesi maržu i označi redove ove ponude.');
+            showNote(errorEl, 'Unesi procenat i označi redove ove ponude.');
             return;
         }
         saveBtn.disabled = true;
