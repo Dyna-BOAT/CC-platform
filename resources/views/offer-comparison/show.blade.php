@@ -1270,7 +1270,7 @@
             --}}
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
-            <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Kopiraj ćelije</button>
+            <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
         </div>
         <div class="oc-table-scroll-wrap">
             <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
@@ -1283,6 +1283,7 @@
                  data-select-url="{{ $selectUrlTpl }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
                  data-cell-history-url="{{ route('offer-comparison.cell-history', $comparison) }}"
+                 data-stamp-url="{{ route('offer-comparison.stamp', $comparison) }}"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
                  data-price-format="{{ $priceFormat }}">
@@ -1527,7 +1528,19 @@
                         @endif
                         @foreach($bids as $bid)
                             <th colspan="{{ $bidColCount }}" class="text-center" data-bid-col="{{ $bid->id }}">
-                                {{ $bid->displayLabel() }}
+                                <span class="d-inline-flex align-items-center justify-content-center gap-1">
+                                    <span>{{ $bid->displayLabel() }}</span>
+                                    @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                        <button type="button"
+                                                class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
+                                                data-bid-id="{{ $bid->id }}"
+                                                data-bid-label="{{ $bid->displayLabel() }}"
+                                                title="Pečat — potvrdi selektovane cene i unesi maržu"
+                                                aria-label="Pečat selektovanih cena">
+                                            <i class="bi bi-postage-fill"></i>
+                                        </button>
+                                    @endif
+                                </span>
                                 <div class="fw-normal text-muted js-oc-bid-worker" data-bid-id="{{ $bid->id }}" style="font-size:0.75rem;">
                                     Obrađuje: {{ $bid->workedByUser?->name ?: '—' }}
                                 </div>
@@ -1627,6 +1640,9 @@
                             }
                         @endphp
                         <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                            data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
+                            data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
+                            data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
                             @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
@@ -2097,6 +2113,47 @@
     </div>
 </div>
 
+<div class="modal fade" id="ocStampModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Pečat — <span id="oc-stamp-title">ponuda</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Selektovani redovi ove ponude. Marža ide na jediničnu cenu. Ukupno je ta cena puta količina. Pečat ostaje na istoriji ponude.</p>
+                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema selektovanih ćelija ove ponude. Uključi <strong>Selektuj ćelije</strong> i označi redove.</div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Šifra</th>
+                                <th>Opis</th>
+                                <th class="text-end">Jedinična</th>
+                                <th class="text-end">Sa maržom</th>
+                                <th class="text-end">Ukupno</th>
+                            </tr>
+                        </thead>
+                        <tbody id="oc-stamp-rows"></tbody>
+                    </table>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label class="form-label small mb-1" for="oc-stamp-margin">Marža %</label>
+                        <input type="number" step="any" class="form-control" id="oc-stamp-margin" placeholder="npr. 10">
+                    </div>
+                </div>
+                <div id="oc-stamp-error" class="small text-danger mt-2 d-none"></div>
+                <div id="oc-stamp-ok" class="small text-success mt-2 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Zatvori</button>
+                <button type="button" class="btn btn-dark" id="oc-stamp-save">Potvrdi pečat</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {{-- Modal: JC na predmer linijama --}}
 <div class="modal fade" id="ocManualLinesModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -2288,7 +2345,7 @@
         btn.classList.toggle('btn-success', on);
         btn.classList.toggle('btn-outline-success', !on);
         if (!on) {
-            btn.textContent = 'Kopiraj ćelije';
+            btn.textContent = 'Selektuj ćelije';
             return;
         }
         btn.textContent = n > 0 ? ('Kopiraj (' + n + ')') : 'Prekini kopiranje';
@@ -2440,7 +2497,7 @@
 
     function blockGridEvent(e) {
         if (!on || !grid.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('#oc-copy-cells')) return;
+        if (e.target.closest && e.target.closest('#oc-copy-cells, .js-oc-stamp')) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -2471,6 +2528,160 @@
                 copySelection();
             }
         }
+    });
+})();
+(function () {
+    const grid = document.getElementById('oc-cmp-scroll');
+    const modalEl = document.getElementById('ocStampModal');
+    const rowsBody = document.getElementById('oc-stamp-rows');
+    const marginInput = document.getElementById('oc-stamp-margin');
+    const saveBtn = document.getElementById('oc-stamp-save');
+    const emptyEl = document.getElementById('oc-stamp-empty');
+    const errorEl = document.getElementById('oc-stamp-error');
+    const okEl = document.getElementById('oc-stamp-ok');
+    const titleEl = document.getElementById('oc-stamp-title');
+    if (!grid || !modalEl || !rowsBody || !marginInput || !saveBtn) return;
+    let stampBidId = '';
+    let stampRows = [];
+
+    function parseAmount(text) {
+        let t = String(text || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+        if (t === '' || t === '—' || t === '-') return null;
+        if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+        else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+        const n = Number(t);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function cellAmount(td) {
+        if (!td) return null;
+        const value = td.querySelector('.js-oc-pick-value, .js-oc-cell-value');
+        return parseAmount(value ? value.textContent : td.textContent);
+    }
+
+    function fmtMoney(n) {
+        if (n === null || !Number.isFinite(n)) return '—';
+        return n.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showNote(el, text) {
+        if (!el) return;
+        if (!text) {
+            el.textContent = '';
+            el.classList.add('d-none');
+            return;
+        }
+        el.textContent = text;
+        el.classList.remove('d-none');
+    }
+
+    function rowsForBid(bidId) {
+        const seen = new Set();
+        const out = [];
+        grid.querySelectorAll('td.oc-copy-sel[data-bid-col="' + bidId + '"]').forEach(function (td) {
+            const tr = td.closest('tr.js-cmp-row');
+            if (!tr || seen.has(tr)) return;
+            seen.add(tr);
+            const lineId = tr.getAttribute('data-line-id') || '';
+            if (lineId === '') return;
+            const cenaTd = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"]');
+            out.push({
+                lineId: lineId,
+                sifra: tr.getAttribute('data-oc-sifra') || '',
+                opis: tr.getAttribute('data-oc-opis') || '',
+                cena: cellAmount(cenaTd),
+                kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || '')
+            });
+        });
+        return out;
+    }
+
+    function paintRows() {
+        rowsBody.replaceChildren();
+        const margin = parseAmount(marginInput.value);
+        const factor = margin === null ? null : (1 + margin / 100);
+        stampRows.forEach(function (row) {
+            const tr = document.createElement('tr');
+            const margined = (row.cena !== null && factor !== null) ? Math.round(row.cena * factor * 100) / 100 : null;
+            const ukupno = (margined !== null && row.kolicina !== null) ? Math.round(margined * row.kolicina * 10000) / 10000 : null;
+            [row.sifra || '—', row.opis || '—', fmtMoney(row.cena), fmtMoney(margined), fmtMoney(ukupno)].forEach(function (text, index) {
+                const td = document.createElement('td');
+                if (index >= 2) td.className = 'text-end';
+                td.textContent = text;
+                tr.appendChild(td);
+            });
+            rowsBody.appendChild(tr);
+        });
+        const priced = stampRows.some(function (row) { return row.cena !== null; });
+        saveBtn.disabled = stampRows.length === 0 || !priced || margin === null;
+        if (emptyEl) emptyEl.classList.toggle('d-none', stampRows.length > 0);
+    }
+
+    function openStamp(btn) {
+        stampBidId = btn.getAttribute('data-bid-id') || '';
+        if (titleEl) titleEl.textContent = btn.getAttribute('data-bid-label') || 'ponuda';
+        stampRows = rowsForBid(stampBidId);
+        const defined = grid.getAttribute('data-margin-defined') === '1';
+        marginInput.value = defined ? (grid.getAttribute('data-margin-percent') || '') : '';
+        showNote(errorEl, '');
+        showNote(okEl, '');
+        saveBtn.disabled = false;
+        paintRows();
+        if (window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-oc-stamp');
+        if (!btn || !grid.contains(btn)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openStamp(btn);
+    });
+
+    marginInput.addEventListener('input', paintRows);
+
+    saveBtn.addEventListener('click', function () {
+        const url = grid.getAttribute('data-stamp-url') || '';
+        const margin = parseAmount(marginInput.value);
+        showNote(errorEl, '');
+        showNote(okEl, '');
+        if (url === '' || stampBidId === '' || margin === null || stampRows.length === 0) {
+            showNote(errorEl, 'Unesi maržu i označi redove ove ponude.');
+            return;
+        }
+        saveBtn.disabled = true;
+        const csrf = document.querySelector('meta[name="csrf-token"]');
+        fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrf ? (csrf.getAttribute('content') || '') : ''
+            },
+            body: JSON.stringify({
+                bid_id: Number(stampBidId),
+                margin_percent: margin,
+                line_ids: stampRows.map(function (row) { return Number(row.lineId); })
+            })
+        }).then(function (res) {
+            return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+        }).then(function (out) {
+            if (!out.ok) {
+                const msg = (out.data && (out.data.message || (out.data.errors && Object.values(out.data.errors)[0] && Object.values(out.data.errors)[0][0]))) || 'Pečat nije sačuvan.';
+                showNote(errorEl, msg);
+                paintRows();
+                return;
+            }
+            showNote(okEl, out.data && out.data.saved_on_ponuda
+                ? 'Pečat je upisan u istoriju ponude.'
+                : 'Pečat je upisan u log pripreme.');
+            saveBtn.disabled = true;
+        }).catch(function () {
+            showNote(errorEl, 'Pečat nije sačuvan.');
+            paintRows();
+        });
     });
 })();
 document.addEventListener('click', function (e) {
@@ -3628,7 +3839,7 @@ document.addEventListener('click', function (e) {
         window.ocRecountFileFill = recountFileFill;
 
         gridRoot.addEventListener('dblclick', function (e) {
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {
                 e.preventDefault();

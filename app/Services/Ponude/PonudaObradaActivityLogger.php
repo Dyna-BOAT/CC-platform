@@ -30,6 +30,7 @@ class PonudaObradaActivityLogger
         'vrednost' => 'Izmenjena vrednost',
         'tip_angazovanja' => 'Izmenjen tip angažovanja',
         'kategorije' => 'Izmenjene kategorije radova',
+        'pecat_cena' => 'Pečat selektovanih cena',
     ];
 
     public function tableReady(): bool
@@ -125,6 +126,7 @@ class PonudaObradaActivityLogger
             'odobrena', 'saglasnost' => 'bg-success',
             'revidovanje', 'revizija_dokument', 'pregled' => 'bg-warning text-dark',
             'odustali', 'odbijena', 'odobrena_uklonjena' => 'bg-danger',
+            'pecat_cena' => 'bg-dark',
             'revidovanje_uklonjeno', 'odustali_uklonjeno', 'dokument_obrisan' => 'bg-secondary',
             default => 'bg-primary',
         };
@@ -154,6 +156,17 @@ class PonudaObradaActivityLogger
         }
         if (! empty($meta['izmena_komentara'])) {
             $details[] = 'Izmena komentara revizije';
+        }
+        if ($row->action === 'pecat_cena' && isset($meta['marza'])) {
+            $details[] = 'Marža: '.$meta['marza'].'%';
+        }
+        if ($row->action === 'pecat_cena' && is_array($meta['stavke'] ?? null)) {
+            foreach (array_slice($meta['stavke'], 0, 40) as $stavka) {
+                $line = trim((string) $stavka);
+                if ($line !== '') {
+                    $details[] = $line;
+                }
+            }
         }
 
         return [

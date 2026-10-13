@@ -182,7 +182,7 @@
                             </h2>
                             <div id="ap-c-kopiraj" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p><code>Kopiraj ćelije</code> uključuje režim označavanja. Dok traje, olovka, oko, unos, dupli klik za cenu i kopiranje cele kolone ne rade, da se ništa slučajno ne izmeni.</p>
+                                    <p><code>Selektuj ćelije</code> uključuje režim označavanja. Dok traje, olovka, oko, unos, dupli klik za cenu i kopiranje cele kolone ne rade, da se ništa slučajno ne izmeni.</p>
                                     <ul class="mb-3">
                                         <li>Jedan klik označava ćeliju.</li>
                                         <li>Shift pravi pravougaonik od prve do ove ćelije.</li>
@@ -190,7 +190,7 @@
                                         <li>Dugme tada piše <code>Kopiraj (broj)</code> i stavlja oznaku u clipboard, tako da Excel dobije jednu ćeliju po polju.</li>
                                         <li><code>Prekini kopiranje</code> ili Escape gasi režim bez kopiranja.</li>
                                     </ul>
-                                    <p class="mb-0">Ikona clipboard u zaglavlju kolone, van tog režima, kopira celu kolonu svih redova.</p>
+                                    <p class="mb-0">Ikona clipboard u zaglavlju kolone, van tog režima, kopira celu kolonu svih redova. Pečat pored naziva ponude, i dok je označavanje uključeno, otvara selektovane redove te ponude. U polje se unosi procenat marže. Marža ide na jediničnu, ukupno je ta cena puta količina. <code>Potvrdi pečat</code> to upisuje u istoriju ponude, samo za pečatirane cene.</p>
                                 </div>
                             </div>
                         </div>

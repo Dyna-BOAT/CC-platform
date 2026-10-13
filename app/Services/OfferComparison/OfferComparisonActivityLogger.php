@@ -15,6 +15,7 @@ class OfferComparisonActivityLogger
     public const ACTION_LABELS = [
         'celija_izmena' => 'Izmena na ćeliji',
         'celija_obrisana' => 'Obrisana izmena na ćeliji',
+        'pecat_cena' => 'Pečat selektovanih cena',
         'sheet_komentar' => 'Komentar sheeta',
         'izbor_cene' => 'Izbor cene',
         'ponuda_dodata' => 'Dodata ponuda',

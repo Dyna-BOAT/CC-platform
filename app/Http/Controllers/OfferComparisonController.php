@@ -27,12 +27,14 @@ use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\CellNoteHistory;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
+use App\Support\StampPrice;
 use App\Support\TenderTeamAccess;
 use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
@@ -1249,6 +1251,119 @@ class OfferComparisonController extends Controller
         return response()->json([
             'entries' => CellNoteHistory::entries($note),
         ]);
+    }
+
+    public function stampSelectedPrices(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'bid_id' => 'required|integer',
+            'margin_percent' => 'required|numeric|min:-100|max:1000',
+            'line_ids' => 'required|array|min:1|max:300',
+            'line_ids.*' => 'integer',
+        ]);
+
+        $bid = $comparison->bids()->whereKey((int) $data['bid_id'])->first();
+        abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+
+        $lineIds = array_values(array_unique(array_map('intval', $data['line_ids'])));
+        $lines = $comparison->lines()->whereIn('id', $lineIds)->with('values')->get()->keyBy('id');
+        $margin = round((float) $data['margin_percent'], 4);
+        $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $stavke = [];
+        $linesText = [];
+
+        foreach ($lineIds as $lineId) {
+            $line = $lines->get($lineId);
+            if (! $line) {
+                continue;
+            }
+            $unit = $this->stampUnitPrice($comparison, $line, $bid);
+            if ($unit === null) {
+                continue;
+            }
+            $qty = $line->predmer_kolicina !== null && $line->predmer_kolicina !== ''
+                ? (float) $line->predmer_kolicina
+                : null;
+            $priced = StampPrice::apply($unit, $margin, $qty, $format);
+            $sifra = trim((string) ($line->sifra ?: $line->redni_broj ?: ''));
+            $opis = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $line->opis)) ?? '');
+            if (mb_strlen($opis) > 140) {
+                $opis = mb_substr($opis, 0, 140);
+            }
+            $label = trim(($sifra !== '' ? $sifra.' · ' : '').$opis);
+            if ($label === '') {
+                $label = 'Pozicija '.$line->id;
+            }
+            $text = $label.' — '.OfferPriceFormat::format($unit, $format)
+                .' → '.OfferPriceFormat::format($priced['cena'], $format);
+            if ($priced['ukupno'] !== null) {
+                $text .= ' · ukupno '.OfferPriceFormat::format($priced['ukupno'], $format);
+            }
+            $linesText[] = $text;
+            $stavke[] = [
+                'line_id' => (int) $line->id,
+                'sifra' => $sifra,
+                'opis' => $opis,
+                'cena' => $unit,
+                'cena_sa_marzom' => $priced['cena'],
+                'ukupno' => $priced['ukupno'],
+            ];
+        }
+
+        if ($stavke === []) {
+            return response()->json([
+                'message' => 'Selektovani redovi nemaju jediničnu cenu.',
+            ], 422);
+        }
+
+        $summary = 'Marža '.rtrim(rtrim(number_format($margin, 4, ',', ''), '0'), ',').'% na '.count($stavke).' selektovanih cena.';
+        $full = $summary."\n".implode("\n", $linesText);
+        $savedOnPonuda = false;
+        if ($bid->lista_ponuda_id) {
+            $ponuda = ListaPonuda::query()->find($bid->lista_ponuda_id);
+            if ($ponuda) {
+                app(PonudaObradaActivityLogger::class)->log($ponuda, 'pecat_cena', $summary, null, [
+                    'vrsta' => 'pecat',
+                    'marza' => $margin,
+                    'stavke' => array_slice($linesText, 0, 40),
+                    'ponuda' => $bid->displayLabel(),
+                    'comparison_id' => (int) $comparison->id,
+                ]);
+                $savedOnPonuda = true;
+            }
+        }
+
+        $this->logPrep($comparison, 'pecat_cena', $full, [
+            'ponuda' => $bid->displayLabel(),
+            'marza' => (string) $margin,
+            'broj' => (string) count($stavke),
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'count' => count($stavke),
+            'saved_on_ponuda' => $savedOnPonuda,
+            'stavke' => $stavke,
+        ]);
+    }
+
+    private function stampUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, OfferComparisonBid $bid): ?float
+    {
+        $value = $line->valueForBid((int) $bid->id);
+        if ($value && $value->cena !== null && $value->cena !== '') {
+            return (float) $value->cena;
+        }
+        if (! $bid->isRucnaKalkulacija()) {
+            return null;
+        }
+        $notes = is_array($comparison->meta) ? ($comparison->meta['cell_notes'] ?? null) : null;
+        $text = is_array($notes) ? ($notes[(string) $line->match_key]['b:'.$bid->id.':jc']['text'] ?? null) : null;
+
+        return ManualCalcPrice::fromText(is_scalar($text) ? (string) $text : null);
     }
 
     /**
