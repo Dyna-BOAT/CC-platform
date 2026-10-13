@@ -22,7 +22,7 @@
                     <button type="submit" class="col-md-12 btn btn-outline-dark">Filtriraj</button>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
-                    <a href="{{ route('uputstvo.pracenje-ponuda') }}"
+                    <a href="{{ route('uputstvo.analiza-ponuda-stampa') }}"
                        class="btn btn-outline-info w-100"
                        target="_blank" rel="noopener">
                         Uputstvo
