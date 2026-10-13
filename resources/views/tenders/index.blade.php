@@ -416,10 +416,12 @@
                                         <i class="bi bi-list-check"></i><span>Lista upita i ponuda</span>
                                     </a>
                                 @endif
-                                @if(\App\Support\TenderTeamAccess::canManageTenderUi(auth()->user(), $tender))
+                                @if(\App\Support\TenderTeamAccess::canEditTenderTeam(auth()->user(), $tender))
                                     <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">
                                         <i class="bi bi-people-fill"></i><span>Tim za dokumentaciju</span>
                                     </button>
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canManageTenderUi(auth()->user(), $tender))
                                     <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">
                                         <i class="bi bi-pencil-square"></i><span>Izmeni tender</span>
                                     </button>
@@ -499,6 +501,20 @@
 @push('scripts')
 <script>
     document.addEventListener("DOMContentLoaded", function() {
+        const timId = new URLSearchParams(window.location.search).get("tim");
+        const samoClan = new URLSearchParams(window.location.search).get("clan") === "1";
+        if (timId && window.bootstrap) {
+            const collapse = document.getElementById("collapse" + timId);
+            if (collapse) {
+                window.bootstrap.Collapse.getOrCreateInstance(collapse, { toggle: false }).show();
+                collapse.scrollIntoView({ block: "start" });
+            }
+            const teamBtn = document.querySelector('[data-bs-target="#addOnPlanCommunicationModal' + timId + '"]');
+            const modalEl = document.getElementById("addOnPlanCommunicationModal" + timId);
+            if (!samoClan && teamBtn && modalEl) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            }
+        }
         document.querySelectorAll("input.userSearch").forEach(input => {
             const picker = input.closest(".js-tender-team-picker") || input.parentNode;
             const results = picker.querySelector(".js-user-search-results") || (() => {

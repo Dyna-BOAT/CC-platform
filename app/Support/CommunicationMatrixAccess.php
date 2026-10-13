@@ -101,7 +101,7 @@ class CommunicationMatrixAccess
         if ($userSektor !== '' && TenderSektori::isConcreteUserSektor($userSektor)) {
             foreach ($user->roles()->pluck('name') as $roleName) {
                 if (str_starts_with(mb_strtolower((string) $roleName), 'rukovodilac sektora')) {
-                    return $userSektor;
+                    return TenderSektori::canonical($userSektor);
                 }
             }
         }

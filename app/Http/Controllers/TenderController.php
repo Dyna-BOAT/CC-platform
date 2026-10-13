@@ -12,9 +12,11 @@ use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Models\User;
 use App\Services\MailService;
+use App\Services\Tender\TenderTeamNotifier;
 use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\ProjectLicnaKartaTep0Sync;
 use App\Support\TechnicalDirectorRoles;
+use App\Support\TenderDepartmentRoles;
 use App\Support\TenderProcessAccess;
 use App\Support\TenderSektori;
 use App\Support\TenderTeamAccess;
@@ -349,9 +351,10 @@ class TenderController extends Controller
             abort(403, 'Morate biti prijavljeni.');
         }
         $query = Tender::query();
+        $openTeamTenderId = (int) $request->input('tim');
 
         if (! $this->userSeesAllTenders($user)) {
-            $query->where(function ($q) use ($user) {
+            $query->where(function ($q) use ($user, $openTeamTenderId) {
                 $q->where('created_by', $user->id);
                 $q->orWhere(function ($sub) use ($user) {
                     if (TenderSektori::userIsRspTp($user)) {
@@ -360,6 +363,9 @@ class TenderController extends Controller
                         $this->applyMatrixOnlyVisibilityScope($sub, $user);
                     }
                 });
+                if ($openTeamTenderId > 0 && TenderDepartmentRoles::isDepartmentHead($user)) {
+                    $q->orWhere('id', $openTeamTenderId);
+                }
             });
             $this->applyOfficeVisibilityScope($query, $user);
         }
@@ -832,7 +838,8 @@ class TenderController extends Controller
         $data = $this->applySektoriToTenderData($request->except(['sektori', '_token']), $sektori);
         $data['created_by'] = auth()->id();
 
-        Tender::create($data);
+        $tender = Tender::create($data);
+        app(TenderTeamNotifier::class)->opened($tender, auth()->user());
 
         return redirect()->route('tenders.index')
             ->with('success', 'Tender je uspešno upisan.');

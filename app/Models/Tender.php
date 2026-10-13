@@ -10,10 +10,11 @@ class Tender extends Model
     public const SEKTORI = [
         'Tehnicka priprema',
         'Opremanje',
-        'Gradjevina',
+        'Izvođenje',
         'MEP',
         'Projektovanje',
         'Nabavka',
+        'Opšti i pravni',
     ];
 
     protected $fillable = [

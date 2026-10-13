@@ -67,6 +67,13 @@ class TenderTeamAccess
         ]);
     }
 
+    /** Tim za dokumentaciju: postojeća prava, plus rukovodilac ili direktor koji dodaje članove odeljenja. */
+    public static function canEditTenderTeam(?User $user, Tender $tender): bool
+    {
+        return self::canManageTenderUi($user, $tender)
+            || TenderDepartmentRoles::isDepartmentHead($user);
+    }
+
     /** Tenderska dokumentacija i izlazne ponude. */
     public static function canManageDocsAndOffersUi(?User $user, Tender $tender): bool
     {

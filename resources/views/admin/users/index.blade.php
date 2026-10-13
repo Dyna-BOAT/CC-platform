@@ -308,7 +308,7 @@
                                 <select name="sektor" class="form-select form-select-sm @if($userIsRspTp && !\App\Support\TenderSektori::isConcreteUserSektor($user->sektor)) border-warning @endif" @if($userIsRspTp) required @endif>
                                     <option value="">— Izaberite sektor —</option>
                                     @foreach($sektorOptions as $sektorOpt)
-                                    <option value="{{ $sektorOpt }}" @selected($user->sektor === $sektorOpt)>{{ $sektorOpt }}</option>
+                                    <option value="{{ $sektorOpt }}" @selected(\App\Support\TenderSektori::canonical($user->sektor) === $sektorOpt)>{{ $sektorOpt }}</option>
                                     @endforeach
                                 </select>
                                 <small class="text-muted">

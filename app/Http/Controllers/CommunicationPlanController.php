@@ -6,7 +6,9 @@ use App\Models\CommunicationPlan;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
+use App\Services\Tender\TenderTeamNotifier;
 use App\Support\CommunicationMatrixAccess;
+use App\Support\TenderTeamAccess;
 use Illuminate\Http\Request;
 
 class CommunicationPlanController extends Controller
@@ -112,7 +114,13 @@ class CommunicationPlanController extends Controller
             abort(422, 'Nedostaje tender_id.');
         }
 
-        abort_unless(Tender::query()->whereKey($tenderId)->exists(), 404);
+        $tender = Tender::query()->find($tenderId);
+        abort_unless($tender, 404);
+        abort_unless(
+            TenderTeamAccess::canEditTenderTeam(auth()->user(), $tender),
+            403,
+            'Nemate dozvolu da menjate tim tendera.'
+        );
 
         $selectedUserIds = collect($request->input('selected_users', []))
             ->map(fn ($id) => (int) $id)
@@ -139,6 +147,8 @@ class CommunicationPlanController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $addedUserIds = [];
+
         foreach ($selectedUserIds as $userId) {
             if (in_array($userId, $remainingIds, true)) {
                 continue;
@@ -151,6 +161,7 @@ class CommunicationPlanController extends Controller
 
             if ($trashed) {
                 $trashed->restore();
+                $addedUserIds[] = $userId;
 
                 continue;
             }
@@ -169,7 +180,10 @@ class CommunicationPlanController extends Controller
                 'phone' => $user->phone,
                 'position' => $user->roles->pluck('name')->join(', '),
             ]);
+            $addedUserIds[] = $userId;
         }
+
+        app(TenderTeamNotifier::class)->membersAdded($tender, $addedUserIds, auth()->user());
     }
 
     /**
