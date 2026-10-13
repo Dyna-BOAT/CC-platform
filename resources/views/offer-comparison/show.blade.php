@@ -69,8 +69,39 @@
         white-space: pre-wrap;
         font-size: 0.75rem;
     }
-    .js-oc-stamp { line-height: 1; }
-    .js-oc-stamp .fa-stamp { font-size: 0.95rem; }
+    .js-cmp-table thead th .js-oc-stamp {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.7rem;
+        height: 1.7rem;
+        margin-left: 0.15rem;
+        padding: 0;
+        border: 1px solid #adb5bd;
+        border-radius: 0.3rem;
+        background: #fff;
+        color: #212529;
+        line-height: 1;
+        vertical-align: middle;
+        overflow: visible;
+    }
+    .js-cmp-table thead th .js-oc-stamp:hover {
+        border-color: #212529;
+        background: #f8f9fa;
+    }
+    .js-cmp-table thead th .js-oc-stamp .fa-stamp {
+        font-family: "Font Awesome 6 Free" !important;
+        font-style: normal;
+        font-size: 1.05rem;
+        line-height: 1;
+        display: block;
+    }
+    .js-cmp-table thead th .js-oc-stamp .fa-solid.fa-stamp {
+        font-weight: 900 !important;
+    }
+    .js-cmp-table thead th .js-oc-stamp .fa-regular.fa-stamp {
+        font-weight: 400 !important;
+    }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.98); }
     .js-oc-pick-value {
