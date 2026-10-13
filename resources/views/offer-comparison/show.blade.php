@@ -70,7 +70,7 @@
         font-size: 0.75rem;
     }
     .js-oc-stamp { line-height: 1; }
-    .oc-pecat-icon { width: 1.05rem; height: 1.05rem; display: block; }
+    .js-oc-stamp .fa-stamp { font-size: 0.95rem; }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.98); }
     .js-oc-pick-value {
@@ -1536,13 +1536,9 @@
                                                 class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
                                                 data-bid-id="{{ $bid->id }}"
                                                 data-bid-label="{{ $bid->displayLabel() }}"
-                                                title="Pečat — pregled izbora i procenat izlazne jedinične"
-                                                aria-label="Pečat, pregled izbora">
-                                            <svg class="oc-pecat-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>
-                                                <circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.1"/>
-                                                <path d="M8.3 12.2l2.2 2.2 5.1-5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                                            </svg>
+                                                title="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečatirano — pregled izbora i procenat izlazne jedinične' : 'Pečat — pregled izbora i procenat izlazne jedinične' }}"
+                                                aria-label="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečat postoji' : 'Pečat, pregled izbora' }}">
+                                            <i class="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'fa-solid' : 'fa-regular' }} fa-stamp"></i>
                                         </button>
                                     @endif
                                 </span>
@@ -2687,6 +2683,13 @@
             showNote(okEl, out.data && out.data.saved_on_ponuda
                 ? 'Pečat je upisan u istoriju ponude.'
                 : 'Pečat je upisan u log pripreme.');
+            document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"] .fa-stamp').forEach(function (icon) {
+                icon.classList.remove('fa-regular');
+                icon.classList.add('fa-solid');
+            });
+            document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"]').forEach(function (btn) {
+                btn.title = 'Pečatirano — pregled izbora i procenat izlazne jedinične';
+            });
             saveBtn.disabled = true;
         }).catch(function () {
             showNote(errorEl, 'Pečat nije sačuvan.');

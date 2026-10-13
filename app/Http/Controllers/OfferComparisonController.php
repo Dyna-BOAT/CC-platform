@@ -6,6 +6,7 @@ use App\Jobs\RunOfferComparisonJob;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\OfferComparison;
+use App\Models\OfferComparisonActivity;
 use App\Models\OfferComparisonBid;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
@@ -745,6 +746,7 @@ class OfferComparisonController extends Controller
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
         $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
+        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -782,7 +784,8 @@ class OfferComparisonController extends Controller
             'priceColumnPicker',
             'sheetFilterOptions',
             'sheetFilterSelected',
-            'readySheetRecap'
+            'readySheetRecap',
+            'stampedBidIds'
         ));
     }
 
@@ -1339,6 +1342,7 @@ class OfferComparisonController extends Controller
 
         $this->logPrep($comparison, 'pecat_cena', $full, [
             'ponuda' => $bid->displayLabel(),
+            'bid_id' => (int) $bid->id,
             'marza' => (string) $margin,
             'broj' => (string) count($stavke),
         ]);
@@ -1364,6 +1368,42 @@ class OfferComparisonController extends Controller
         $text = is_array($notes) ? ($notes[(string) $line->match_key]['b:'.$bid->id.':jc']['text'] ?? null) : null;
 
         return ManualCalcPrice::fromText(is_scalar($text) ? (string) $text : null);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function stampedBidIds(OfferComparison $comparison): array
+    {
+        $ids = [];
+        if (! Schema::hasTable('offer_comparison_activities')) {
+            return [];
+        }
+
+        $byLabel = [];
+        foreach ($comparison->bids as $bid) {
+            $byLabel[$bid->displayLabel()] = (int) $bid->id;
+        }
+
+        $rows = OfferComparisonActivity::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->where('action', 'pecat_cena')
+            ->get(['meta']);
+
+        foreach ($rows as $row) {
+            $meta = is_array($row->meta) ? $row->meta : [];
+            $bidId = (int) ($meta['bid_id'] ?? 0);
+            if ($bidId > 0) {
+                $ids[$bidId] = $bidId;
+                continue;
+            }
+            $label = trim((string) ($meta['ponuda'] ?? ''));
+            if ($label !== '' && isset($byLabel[$label])) {
+                $ids[$byLabel[$label]] = $byLabel[$label];
+            }
+        }
+
+        return array_values($ids);
     }
 
     /**
