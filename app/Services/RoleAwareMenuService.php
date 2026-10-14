@@ -239,9 +239,21 @@ class RoleAwareMenuService
                 true
             );
         }
+        $canSeePodugovaranje = UserRoleAccess::canPreparePredmer($user)
+            || $user->hasAnyRole(UserRoleAccess::DIRECTOR_ROLES);
         if ($this->canSeeProjectPlanning($user)) {
             $items[] = $this->link('contracting_plan', 'nav.contracting_plan', 'bi-calendar2-week', route('plan-ugovaranja-projekta', $project), 'plan-ugovaranja-projekta');
             $items[] = $this->link('execution_schedule', 'nav.execution_schedule', 'bi-calendar-check', route('dinamika.manage', $project), 'dinamika.*');
+            if ($canSeePodugovaranje) {
+                $items[] = $this->link(
+                    'subcontracting_snapshot',
+                    'Presek podugovaranja',
+                    'bi-bar-chart',
+                    route('projects.presek-podugovaranja', $project),
+                    'projects.presek-podugovaranja',
+                    true
+                );
+            }
             $items[] = $this->link('offer_reports', 'nav.offer_reports', 'bi-file-bar-graph', route('projects.ponude-izvestaj', $project), 'projects.ponude-izvestaj');
             if ($project->tender_id) {
                 $items[] = $this->link(
@@ -258,6 +270,15 @@ class RoleAwareMenuService
                 'bi-file-earmark-check',
                 route('saglasnosti.ponude.index', ['project_id' => $project->id]),
                 'saglasnosti.ponude.*'
+            );
+        } elseif ($canSeePodugovaranje) {
+            $items[] = $this->link(
+                'subcontracting_snapshot',
+                'Presek podugovaranja',
+                'bi-bar-chart',
+                route('projects.presek-podugovaranja', $project),
+                'projects.presek-podugovaranja',
+                true
             );
         }
         if (CommunicationMatrixAccess::canManage($user) || CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {

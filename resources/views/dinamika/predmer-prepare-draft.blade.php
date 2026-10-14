@@ -137,20 +137,9 @@
                     <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-objedini-poziciju">Jedna pozicija — označene stavke</button>
                 </div>
             </div>
-            <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
-                <div>
-                    <label class="form-label small mb-1" for="sheet-veza-target">Veza označene stavke ka</label>
-                    <select id="sheet-veza-target" class="form-select form-select-sm" style="min-width:260px;">
-                        <option value="">— stavka na sheetu —</option>
-                    </select>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-veza-pred">Prethodnik</button>
-                <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-veza-nasl">Naslednik</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="sheet-veza-clear">Obriši veze</button>
-                <span class="small text-muted" id="sheet-bulk-status"></span>
-            </div>
-            <div class="small text-muted mt-2">
-                Grupa ili vrsta i veza važe za označene redove. Jedna pozicija spaja označene redove u prvu označenu stavku. Naslednik se uvlači odmah ispod roditelja.
+            <div class="small text-muted mt-2" id="sheet-bulk-status"></div>
+            <div class="small text-muted mt-1">
+                Grupa ili vrsta važi za označene redove. Jedna pozicija spaja označene redove u prvu označenu stavku. Veza prethodnik / naslednik ide u obradi dinamike.
             </div>
         </div>
     </div>
@@ -200,7 +189,6 @@
                         <th style="min-width:130px;">Vrsta</th>
                         <th style="min-width:130px;">Pozicija</th>
                         <th style="min-width:130px;">Podpozicija</th>
-                        <th style="min-width:140px;">Veza</th>
                         <th style="min-width:220px;">Match kategorija</th>
                         <th>Kat.</th>
                         <th>JM</th>
@@ -322,11 +310,6 @@
                                     </option>
                                 @endforeach
                             </select>
-                        </td>
-                        <td class="js-veza-cell" style="min-width:140px;">
-                            <div class="js-veza-label small text-muted">—</div>
-                            <input type="hidden" name="rows[{{ $idx }}][veza_prethodnik]" class="js-veza-prethodnik" value="{{ $row['veza_prethodnik'] ?? '' }}">
-                            <input type="hidden" name="rows[{{ $idx }}][veza_naslednik]" class="js-veza-naslednik" value="{{ $row['veza_naslednik'] ?? '' }}">
                         </td>
                         <td>
                             @if($katCandidates !== [])
@@ -491,7 +474,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="22" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="21" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -999,137 +982,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return sifra || ('#' + num);
     }
 
-    function rowByIdx(idx) {
-        return document.querySelector('#predmer-propose-form tbody tr[data-idx="' + idx + '"]');
-    }
-
-    function idxList(input) {
-        if (!input || !input.value) return [];
-        const out = [];
-        String(input.value).split(/[,;]+/).forEach(function (part) {
-            const s = part.trim();
-            if (/^\d+$/.test(s) && out.indexOf(s) === -1) out.push(s);
-        });
-        return out;
-    }
-
-    function setIdxList(input, list) {
-        if (!input) return;
-        const uniq = [];
-        (list || []).forEach(function (id) {
-            const s = String(id);
-            if (/^\d+$/.test(s) && uniq.indexOf(s) === -1) uniq.push(s);
-        });
-        input.value = uniq.join(',');
-    }
-
-    function addLink(tr, selector, idx) {
-        const input = tr?.querySelector(selector);
-        if (!input) return;
-        const list = idxList(input);
-        if (list.indexOf(String(idx)) === -1) list.push(String(idx));
-        setIdxList(input, list);
-    }
-
-    function removeLink(tr, selector, idx) {
-        const input = tr?.querySelector(selector);
-        if (!input) return;
-        setIdxList(input, idxList(input).filter(function (id) { return id !== String(idx); }));
-    }
-
-    function refreshVezaLabel(tr) {
-        const label = tr.querySelector('.js-veza-label');
-        if (!label) return;
-        const bits = [];
-        idxList(tr.querySelector('.js-veza-prethodnik')).forEach(function (id) {
-            bits.push('← ' + rowCaption(rowByIdx(id)));
-        });
-        idxList(tr.querySelector('.js-veza-naslednik')).forEach(function (id) {
-            bits.push('→ ' + rowCaption(rowByIdx(id)));
-        });
-        label.textContent = bits.length ? bits.join(', ') : '—';
-    }
-
-    function refreshAllVezaLabels() {
-        document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]').forEach(refreshVezaLabel);
-    }
-
-    function applyRowIndent(tr, level) {
-        const opis = tr.querySelector('textarea[name$="[opis_aktivnosti]"]');
-        const cell = opis ? opis.closest('td') : null;
-        if (!cell) return;
-        const depth = Math.max(0, level);
-        cell.style.paddingLeft = depth ? (12 + depth * 22) + 'px' : '';
-        cell.style.borderLeft = depth ? '3px solid #6c757d' : '';
-    }
-
-    function nestSuccessorsUnderParents() {
-        const tbody = document.querySelector('#predmer-propose-form tbody');
-        if (!tbody) return;
-        const all = [...tbody.querySelectorAll('tr[data-idx]')];
-        const visible = all.filter(function (tr) { return tr.style.display !== 'none'; });
-        const byIdx = {};
-        visible.forEach(function (tr) { byIdx[tr.dataset.idx] = tr; });
-        all.forEach(function (tr) { applyRowIndent(tr, 0); });
-
-        const children = {};
-        const isChild = {};
-        visible.forEach(function (tr) {
-            const parent = idxList(tr.querySelector('.js-veza-prethodnik')).find(function (id) {
-                return byIdx[id] && id !== tr.dataset.idx;
-            });
-            if (!parent) return;
-            if (!children[parent]) children[parent] = [];
-            if (children[parent].indexOf(tr.dataset.idx) === -1) children[parent].push(tr.dataset.idx);
-            isChild[tr.dataset.idx] = true;
-        });
-
-        const placed = {};
-        const ordered = [];
-        function emit(idx, level) {
-            if (placed[idx] || !byIdx[idx]) return;
-            placed[idx] = true;
-            applyRowIndent(byIdx[idx], level);
-            ordered.push(byIdx[idx]);
-            (children[idx] || []).forEach(function (childId) { emit(childId, level + 1); });
-        }
-        all.forEach(function (tr) {
-            if (tr.style.display === 'none') {
-                ordered.push(tr);
-                return;
-            }
-            if (isChild[tr.dataset.idx] || placed[tr.dataset.idx]) return;
-            const at = ordered.length;
-            emit(tr.dataset.idx, 0);
-            if (!placed[tr.dataset.idx]) ordered.splice(at, 0, tr);
-        });
-        visible.forEach(function (tr) {
-            if (!placed[tr.dataset.idx]) ordered.push(tr);
-        });
-        ordered.forEach(function (tr) { tbody.appendChild(tr); });
-    }
-
-    function rebuildVezaTarget() {
-        const sel = document.getElementById('sheet-veza-target');
-        if (!sel) return;
-        const current = sel.value;
-        sel.innerHTML = '';
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = '— stavka na sheetu —';
-        sel.appendChild(placeholder);
-        sheetRows().forEach(function (tr) {
-            const idx = tr.dataset.idx;
-            if (idx == null || idx === '') return;
-            const o = document.createElement('option');
-            o.value = idx;
-            const opis = (tr.querySelector('textarea')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 42);
-            o.textContent = rowCaption(tr) + (opis ? ' — ' + opis : '');
-            sel.appendChild(o);
-        });
-        if (current) sel.value = current;
-    }
-
     function syncSheetTools(source, btn) {
         const card = document.getElementById('sheet-bulk-card');
         if (!card) return;
@@ -1139,8 +991,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (nameEl) nameEl.textContent = single ? (btn?.dataset.sheetLabel || 'Sheet') : '';
         const status = document.getElementById('sheet-bulk-status');
         if (status) status.textContent = '';
-        if (single) rebuildVezaTarget();
-        nestSuccessorsUnderParents();
     }
 
     function setSheetStatus(text) {
@@ -1354,76 +1204,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const keeperCb = keeper.querySelector('.js-row-sel');
         if (keeperCb) keeperCb.checked = true;
-        rebuildVezaTarget();
         let msg = 'Objedinjeno ' + rows.length + ' stavki u jednu poziciju (' + rowCaption(keeper) + ').';
         if (qtyLeftOut) msg += ' Količina nije sabrana tamo gde se jedinica mere razlikuje.';
         setSheetStatus(msg);
     });
-
-    function linkMarked(direction) {
-        const target = document.getElementById('sheet-veza-target')?.value || '';
-        if (!target) {
-            setSheetStatus('Izaberite stavku za vezu.');
-            return;
-        }
-        const rows = checkedSheetRows().filter(function (tr) { return tr.dataset.idx !== target; });
-        if (!rows.length) {
-            setSheetStatus('Označite stavke kojima dodajete vezu.');
-            return;
-        }
-        const targetTr = rowByIdx(target);
-        rows.forEach(function (tr) {
-            if (direction === 'pred') {
-                addLink(tr, '.js-veza-prethodnik', target);
-                removeLink(tr, '.js-veza-naslednik', target);
-                if (targetTr) {
-                    addLink(targetTr, '.js-veza-naslednik', tr.dataset.idx);
-                    removeLink(targetTr, '.js-veza-prethodnik', tr.dataset.idx);
-                }
-            } else {
-                addLink(tr, '.js-veza-naslednik', target);
-                removeLink(tr, '.js-veza-prethodnik', target);
-                if (targetTr) {
-                    addLink(targetTr, '.js-veza-prethodnik', tr.dataset.idx);
-                    removeLink(targetTr, '.js-veza-naslednik', tr.dataset.idx);
-                }
-            }
-            refreshVezaLabel(tr);
-        });
-        if (targetTr) refreshVezaLabel(targetTr);
-        nestSuccessorsUnderParents();
-        setSheetStatus(direction === 'pred' ? 'Prethodnik je upisan.' : 'Naslednik je upisan.');
-    }
-
-    document.getElementById('sheet-veza-pred')?.addEventListener('click', function () { linkMarked('pred'); });
-    document.getElementById('sheet-veza-nasl')?.addEventListener('click', function () { linkMarked('nasl'); });
-    document.getElementById('sheet-veza-clear')?.addEventListener('click', function () {
-        const rows = checkedSheetRows();
-        if (!rows.length) {
-            setSheetStatus('Označite stavke kojima brišete veze.');
-            return;
-        }
-        const ids = {};
-        rows.forEach(function (tr) { ids[tr.dataset.idx] = true; });
-        rows.forEach(function (tr) {
-            const pred = tr.querySelector('.js-veza-prethodnik');
-            const nasl = tr.querySelector('.js-veza-naslednik');
-            if (pred) pred.value = '';
-            if (nasl) nasl.value = '';
-        });
-        document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]').forEach(function (tr) {
-            ['.js-veza-prethodnik', '.js-veza-naslednik'].forEach(function (selector) {
-                const input = tr.querySelector(selector);
-                setIdxList(input, idxList(input).filter(function (id) { return !ids[id]; }));
-            });
-            refreshVezaLabel(tr);
-        });
-        nestSuccessorsUnderParents();
-        setSheetStatus('Veze označenih stavki su obrisane.');
-    });
-
-    refreshAllVezaLabels();
-    nestSuccessorsUnderParents();
 
     const pollUrl = @json(route('dinamika.predmer-prepare.draft.ai-status', [$project, $draft]));
     const initialStatus = @json($aiEnrichmentStatus);
