@@ -198,6 +198,10 @@ Route::get('/dashboard', function () {
     return view('dashboard', compact('projects'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/rokovi-projekata', [\App\Http\Controllers\DirectorDeadlineController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('director.deadlines');
+
 Route::middleware(['auth', 'verified'])->prefix('e-sastanak-zapisnik')->group(function () {
     Route::get('/', [\App\Http\Controllers\MeetingZapisnikController::class, 'index'])
         ->name('meeting.zapisnik.index');

@@ -216,6 +216,10 @@
         </div>
     </div>
 
+    @include('projects.partials.nedeljni-izvestaj-charts', [
+        'percentTable' => $percentTable,
+    ])
+
     @include('projects.partials.nedeljni-izvestaj-procenti-table', [
         'percentTable' => $percentTable,
         'queryForExport' => $queryForExport,

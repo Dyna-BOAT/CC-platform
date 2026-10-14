@@ -49,10 +49,15 @@ class RoleAwareMenuService
             return [];
         }
 
-        return [
+        $items = [
             $this->link('projects', 'dashboard.project_list', 'bi-buildings', route('projects.index'), 'projects.*'),
             $this->link('tenders', 'dashboard.tender_list', 'bi-folder2-open', route('tenders.index'), 'tenders.*'),
         ];
+        if ($user->hasAnyRole(['admin', 'superadmin']) || $user->hasAnyRole(UserRoleAccess::DIRECTOR_ROLES)) {
+            array_unshift($items, $this->link('director_deadlines', 'Rokovi projekata', 'bi-calendar-event', route('director.deadlines'), 'director.deadlines', true));
+        }
+
+        return $items;
     }
 
     private function offerItems(User $user): array

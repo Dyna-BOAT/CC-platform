@@ -69,7 +69,7 @@ class ProjectWeeklyReportPercentTableService
 
     $summary = $this->summarizeWeighted($rows);
 
-    return [
+    return $this->attachCharts([
       'as_of' => $asOf->format('d.m.Y'),
       'as_of_iso' => $asOf->toDateString(),
       'report_week_label' => $reportWeekStart->format('d.m.Y').' – '.$reportWeekEnd->format('d.m.Y'),
@@ -84,7 +84,7 @@ class ProjectWeeklyReportPercentTableService
         'status' => $statusFilter,
         'labels' => $labelFilter,
       ],
-    ];
+    ]);
   }
 
   /**
@@ -625,7 +625,7 @@ class ProjectWeeklyReportPercentTableService
     $table['summary'] = $summary;
     $table['has_manual_overrides'] = true;
 
-    return $table;
+    return $this->attachCharts($table);
   }
 
   /**
@@ -737,4 +737,263 @@ class ProjectWeeklyReportPercentTableService
 
     return min(100.0, max(0.0, round((float) $trim, 1)));
   }
+
+  /**
+   * @param  array<string, mixed>  $table
+   * @return array<string, mixed>
+   */
+  private function attachCharts(array $table): array
+  {
+    $table['charts'] = $this->buildCharts($table);
+
+    return $table;
+  }
+
+  /**
+   * @param  array<string, mixed>  $table
+   * @return array<string, mixed>
+   */
+  private function buildCharts(array $table): array
+  {
+    $rows = array_values(array_filter(
+      $table['rows'] ?? [],
+      fn ($row) => is_array($row) && ! empty($row['include_in_summary'])
+    ));
+    $asOf = $this->chartDate($table['as_of_iso'] ?? null) ?? now()->endOfDay();
+
+    return [
+      'note' => 'Budžet je planirana vrednost radova. Realizacija je taj iznos puta procenat izvedenosti. Stavka bez iznosa ulazi sa težinom 1.',
+      'categories' => $this->chartCategories($rows),
+      'timeline' => $this->chartTimeline($rows, $asOf),
+      'gauge' => $this->chartGauge($table['summary'] ?? [], $rows),
+    ];
+  }
+
+  /**
+   * @param  list<array<string, mixed>>  $rows
+   * @return list<array{label: string, budget: float, realized: float}>
+   */
+  private function chartCategories(array $rows): array
+  {
+    $byLabel = [];
+    foreach ($rows as $row) {
+      $label = trim((string) ($row['grupa'] ?? ''));
+      if ($label === '') {
+        $label = 'Bez grupe';
+      }
+      $weight = max(0.0, (float) ($row['weight'] ?? 0));
+      $pct = data_get($row, 'cumulative.pct');
+      $pct = is_numeric($pct) ? (float) $pct : 0.0;
+      if (! isset($byLabel[$label])) {
+        $byLabel[$label] = ['budget' => 0.0, 'realized' => 0.0];
+      }
+      $byLabel[$label]['budget'] += $weight;
+      $byLabel[$label]['realized'] += $weight * ($pct / 100);
+    }
+
+    $items = [];
+    foreach ($byLabel as $label => $sums) {
+      if ($sums['budget'] <= 0) {
+        continue;
+      }
+      $items[] = [
+        'label' => mb_strtoupper($label),
+        'budget' => round($sums['budget'], 2),
+        'realized' => round($sums['realized'], 2),
+      ];
+    }
+
+    usort($items, fn (array $a, array $b) => $b['budget'] <=> $a['budget']);
+    if (count($items) <= 8) {
+      return $items;
+    }
+
+    $head = array_slice($items, 0, 7);
+    $rest = array_slice($items, 7);
+    $head[] = [
+      'label' => 'OSTALO',
+      'budget' => round(array_sum(array_column($rest, 'budget')), 2),
+      'realized' => round(array_sum(array_column($rest, 'realized')), 2),
+    ];
+
+    return $head;
+  }
+
+  /**
+   * @param  list<array<string, mixed>>  $rows
+   * @return array{labels: list<string>, planned: list<float>, realized: list<float|null>}
+   */
+  private function chartTimeline(array $rows, Carbon $asOf): array
+  {
+    $empty = ['labels' => [], 'planned' => [], 'realized' => []];
+    $bounds = [];
+    foreach ($rows as $row) {
+      foreach (['plan_od', 'plan_do', 'real_od', 'real_do'] as $key) {
+        $date = $this->chartDate($row[$key] ?? null);
+        if ($date) {
+          $bounds[] = $date;
+        }
+      }
+    }
+    if ($bounds === []) {
+      return $empty;
+    }
+
+    $start = collect($bounds)->min(fn (Carbon $d) => $d->copy()->startOfMonth()->timestamp);
+    $end = collect($bounds)->max(fn (Carbon $d) => $d->copy()->startOfMonth()->timestamp);
+    $cursor = Carbon::createFromTimestamp((int) $start)->startOfMonth();
+    $last = Carbon::createFromTimestamp((int) $end)->startOfMonth();
+    $span = 0;
+    $probe = $cursor->copy();
+    while ($probe->lt($last) && $span < 40) {
+      $probe->addMonth();
+      $span++;
+    }
+    if ($span > 17) {
+      $cursor = $asOf->copy()->startOfMonth()->subMonths(5);
+      $last = $cursor->copy()->addMonths(17);
+    }
+
+    $labels = [];
+    $planned = [];
+    $realized = [];
+    $guard = 0;
+    while ($cursor->lte($last) && $guard < 24) {
+      $monthEnd = $cursor->copy()->endOfMonth();
+      $labels[] = $this->chartMonthLabel($cursor);
+      $planned[] = $this->weightedProgress($rows, $monthEnd, false, $asOf);
+      if ($cursor->copy()->startOfMonth()->gt($asOf)) {
+        $realized[] = null;
+      } else {
+        $point = $monthEnd->gt($asOf) ? $asOf->copy() : $monthEnd;
+        $realized[] = $this->weightedProgress($rows, $point, true, $asOf);
+      }
+      $cursor->addMonth();
+      $guard++;
+    }
+
+    return [
+      'labels' => $labels,
+      'planned' => $planned,
+      'realized' => $realized,
+    ];
+  }
+
+  /**
+   * @param  list<array<string, mixed>>  $rows
+   */
+  private function weightedProgress(array $rows, Carbon $at, bool $real, Carbon $asOf): float
+  {
+    $weight = 0.0;
+    $done = 0.0;
+    foreach ($rows as $row) {
+      $w = max(0.0, (float) ($row['weight'] ?? 0));
+      if ($w <= 0) {
+        continue;
+      }
+      $weight += $w;
+      $done += $w * ($this->rowProgress($row, $at, $real, $asOf) / 100);
+    }
+
+    if ($weight <= 0) {
+      return 0.0;
+    }
+
+    return round(min(100.0, ($done / $weight) * 100), 1);
+  }
+
+  /**
+   * @param  array<string, mixed>  $row
+   */
+  private function rowProgress(array $row, Carbon $at, bool $real, Carbon $asOf): float
+  {
+    $status = (string) ($row['status'] ?? 'planirano');
+    $planStart = $this->chartDate($row['plan_od'] ?? null);
+    $planEnd = $this->chartDate($row['plan_do'] ?? null);
+    $realStart = $this->chartDate($row['real_od'] ?? null);
+    $realEnd = $this->chartDate($row['real_do'] ?? null);
+
+    if (! $real) {
+      return $this->spanProgress($planStart, $planEnd, $at);
+    }
+
+    if ($status === 'planirano') {
+      return 0.0;
+    }
+
+    if ($status === 'zavrseno' && ! $realStart && ! $realEnd) {
+      return $at->gte($asOf->copy()->startOfDay()) ? 100.0 : 0.0;
+    }
+
+    $end = $realEnd ?? $planEnd;
+    if ($status === 'zavrseno' && $end && $at->gte($end->copy()->startOfDay())) {
+      return 100.0;
+    }
+
+    return $this->spanProgress($realStart, $end, $at);
+  }
+
+  private function spanProgress(?Carbon $start, ?Carbon $end, Carbon $at): float
+  {
+    if (! $start || ! $end) {
+      return 0.0;
+    }
+    $start = $start->copy()->startOfDay();
+    $end = $end->copy()->endOfDay();
+    if ($at->lt($start)) {
+      return 0.0;
+    }
+    if ($at->gte($end)) {
+      return 100.0;
+    }
+    $total = $this->inclusiveDays($start, $end);
+    if ($total <= 0) {
+      return 0.0;
+    }
+    $done = $this->inclusiveDays($start, $at->copy()->endOfDay());
+
+    return min(100.0, round(($done / $total) * 100, 1));
+  }
+
+  /**
+   * @param  array<string, mixed>  $summary
+   * @param  list<array<string, mixed>>  $rows
+   */
+  private function chartGauge(array $summary, array $rows): ?float
+  {
+    if (! empty($summary['cumulative_pct_manual']) && is_numeric($summary['cumulative_pct'] ?? null)) {
+      return (float) $summary['cumulative_pct'];
+    }
+
+    $weight = array_sum(array_map(fn (array $row) => (float) ($row['weight'] ?? 0), $rows));
+    $avg = $this->weightedAvg($rows, 'cumulative.pct', (float) $weight);
+
+    return $avg;
+  }
+
+  private function chartDate(mixed $value): ?Carbon
+  {
+    $text = trim((string) $value);
+    if ($text === '') {
+      return null;
+    }
+    try {
+      if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $text)) {
+        return Carbon::parse($text)->startOfDay();
+      }
+      $parsed = Carbon::createFromFormat('d.m.Y', $text);
+
+      return $parsed instanceof Carbon ? $parsed->startOfDay() : null;
+    } catch (\Throwable) {
+      return null;
+    }
+  }
+
+  private function chartMonthLabel(Carbon $month): string
+  {
+    $names = ['JAN', 'FEB', 'MAR', 'APR', 'MAJ', 'JUN', 'JUL', 'AVG', 'SEP', 'OKT', 'NOV', 'DEC'];
+
+    return $names[$month->month - 1].' '.$month->format('y');
+  }
+
 }
