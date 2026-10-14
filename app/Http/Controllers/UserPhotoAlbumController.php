@@ -9,6 +9,7 @@ use App\Models\UserPhotoAlbum;
 use App\Services\GooglePhotos\GooglePhotosPicker;
 use App\Support\ProjectAccess;
 use App\Support\ProjectFotodokumentacijaAccess;
+use App\Support\ProjectSiteAlbum;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -20,11 +21,13 @@ class UserPhotoAlbumController extends Controller
     {
         $user = $request->user();
         $project = $this->openedProject($request);
+        $owner = ProjectSiteAlbum::owner($user, $project);
+        $ownAlbum = $owner && (int) $owner->id === (int) $user->id;
         $ready = Schema::hasTable('user_photo_albums');
         $albums = collect();
-        if ($ready) {
+        if ($ready && $owner) {
             $albums = UserPhotoAlbum::query()
-                ->where('user_id', $user->id)
+                ->where('user_id', $owner->id)
                 ->with('cover')
                 ->withCount('photos')
                 ->latest()
@@ -34,10 +37,13 @@ class UserPhotoAlbumController extends Controller
         return view('photos.index', [
             'albums' => $albums,
             'project' => $project,
+            'albumOwner' => $owner,
+            'ownAlbum' => $ownAlbum,
             'tableReady' => $ready,
-            'googleConnected' => filled($user->google_refresh_token),
-            'pickerUri' => session('google_user_photos.uri'),
-            'pickerPending' => filled(session('google_user_photos.id'))
+            'googleConnected' => $ownAlbum && filled($owner?->google_refresh_token),
+            'pickerUri' => $ownAlbum ? session('google_user_photos.uri') : null,
+            'pickerPending' => $ownAlbum
+                && filled(session('google_user_photos.id'))
                 && ! filled(session('google_user_photos.album_id')),
             'pendingTitle' => (string) session('google_user_photos.title', ''),
         ]);
@@ -45,8 +51,9 @@ class UserPhotoAlbumController extends Controller
 
     public function show(Request $request, UserPhotoAlbum $album, GooglePhotosPicker $picker)
     {
-        abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
         $project = $this->openedProject($request);
+        abort_unless($this->canSeeAlbum($request->user(), $album, $project), 403);
+        $ownAlbum = (int) $album->user_id === (int) $request->user()->id;
         $album->load(['photos' => fn ($query) => $query->oldest()]);
         if (Schema::hasColumn('user_photos', 'taken_at')) {
             foreach ($album->photos as $photo) {
@@ -63,7 +70,7 @@ class UserPhotoAlbumController extends Controller
         if ($project && Schema::hasTable('report_photo_attachments')) {
             $attached = ReportPhotoAttachment::query()
                 ->where('project_id', $project->id)
-                ->where('user_id', $request->user()->id)
+                ->where('user_id', $album->user_id)
                 ->where('is_report_attachment', true)
                 ->whereDate('week_start', $this->weekStart())
                 ->pluck('google_media_id');
@@ -72,11 +79,13 @@ class UserPhotoAlbumController extends Controller
         return view('photos.show', [
             'album' => $album,
             'project' => $project,
+            'ownAlbum' => $ownAlbum,
             'attachedMediaIds' => $attached,
             'weekStart' => $this->weekStart(),
-            'googleConnected' => filled($request->user()->google_refresh_token),
-            'pickerUri' => session('google_user_photos.uri'),
-            'pickerPending' => (int) session('google_user_photos.album_id') === (int) $album->id
+            'googleConnected' => $ownAlbum && filled($request->user()->google_refresh_token),
+            'pickerUri' => $ownAlbum ? session('google_user_photos.uri') : null,
+            'pickerPending' => $ownAlbum
+                && (int) session('google_user_photos.album_id') === (int) $album->id
                 && filled(session('google_user_photos.id')),
         ]);
     }
@@ -147,10 +156,11 @@ class UserPhotoAlbumController extends Controller
     {
         abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
         abort_unless((int) $photo->album_id === (int) $album->id, 404);
-        abort_unless((int) $photo->user_id === (int) $request->user()->id, 403);
+        abort_unless((int) $photo->user_id === (int) $album->user_id, 403);
         $project = $this->openedProject($request);
         abort_unless($project, 422, 'Album nije otvoren iz projekta.');
-        abort_unless(ProjectFotodokumentacijaAccess::canAdd($request->user(), $project), 403, 'Slike dodaju verifikovani korisnici projekta.');
+        abort_unless($this->canSeeAlbum($request->user(), $album, $project), 403);
+        abort_unless(ProjectFotodokumentacijaAccess::canAdd($request->user(), $project) || (int) $album->user_id === (int) $request->user()->id, 403, 'Slike dodaju verifikovani korisnici projekta.');
         abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Prilozi još nisu uključeni. Pokrenite migraciju.');
         abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
 
@@ -163,7 +173,7 @@ class UserPhotoAlbumController extends Controller
 
         $weekStart = $this->weekStart();
         $existing = ReportPhotoAttachment::query()
-            ->where('user_id', $request->user()->id)
+            ->where('user_id', $album->user_id)
             ->where('project_id', $project->id)
             ->where('google_media_id', $photo->google_media_id)
             ->first();
@@ -185,7 +195,7 @@ class UserPhotoAlbumController extends Controller
 
         ReportPhotoAttachment::query()->updateOrCreate(
             [
-                'user_id' => $request->user()->id,
+                'user_id' => $album->user_id,
                 'project_id' => $project->id,
                 'google_media_id' => $photo->google_media_id,
             ],
@@ -200,6 +210,9 @@ class UserPhotoAlbumController extends Controller
     public function start(Request $request, GooglePhotosPicker $picker)
     {
         abort_unless(Schema::hasTable('user_photo_albums'), 503, 'Albumi još nisu uključeni. Pokrenite migraciju.');
+        $project = $this->openedProject($request);
+        $owner = ProjectSiteAlbum::owner($request->user(), $project);
+        abort_unless($owner && (int) $owner->id === (int) $request->user()->id, 403, 'Album puni rukovodilac radova na gradilištu.');
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
         ]);
@@ -210,7 +223,6 @@ class UserPhotoAlbumController extends Controller
             return back()->with('error', $e->getMessage())->withInput();
         }
 
-        $project = $this->openedProject($request);
         session([
             'google_user_photos' => [
                 'id' => $session['id'],
@@ -322,10 +334,27 @@ class UserPhotoAlbumController extends Controller
 
     public function image(Request $request, UserPhotoAlbum $album, UserPhoto $photo)
     {
-        abort_unless((int) $album->user_id === (int) $request->user()->id, 403);
+        $project = $this->openedProject($request);
+        abort_unless($this->canSeeAlbum($request->user(), $album, $project), 403);
         abort_unless((int) $photo->album_id === (int) $album->id, 404);
         abort_unless($photo->disk_path && Storage::disk('local')->exists($photo->disk_path), 404);
 
         return Storage::disk('local')->response($photo->disk_path);
+    }
+
+    private function canSeeAlbum(?\App\Models\User $viewer, UserPhotoAlbum $album, ?Project $project): bool
+    {
+        if (! $viewer) {
+            return false;
+        }
+        if ((int) $album->user_id === (int) $viewer->id) {
+            return true;
+        }
+        if (! $project || ! ProjectFotodokumentacijaAccess::canReview($viewer, $project)) {
+            return false;
+        }
+        $owner = ProjectSiteAlbum::owner($viewer, $project);
+
+        return $owner && (int) $owner->id === (int) $album->user_id;
     }
 }

@@ -212,7 +212,7 @@ class RoleAwareMenuService
         if (\App\Support\ProjectFotodokumentacijaAccess::canAdd($user, $project)) {
             $items[] = $this->link(
                 'my_albums_project',
-                'Moji albumi',
+                'Album rukovodioca AG',
                 'bi-images',
                 route('user-photos.index', ['project_id' => $project->id]),
                 'user-photos.*',

@@ -14,19 +14,21 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            @if(!empty($googleConnected))
-                <form method="POST" action="{{ route('user-photos.add', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}">
+            @if(!empty($ownAlbum))
+                @if(!empty($googleConnected))
+                    <form method="POST" action="{{ route('user-photos.add', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}">
+                        @csrf
+                        <button class="btn btn-primary btn-sm" type="submit">Dodaj slike</button>
+                    </form>
+                @else
+                    <a href="{{ route('google.user') }}" class="btn btn-dark btn-sm">Poveži Google i odobri slike</a>
+                @endif
+                <form method="POST" action="{{ route('user-photos.destroy', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" onsubmit="return confirm(@json('Obrisati album „'.$album->title.'“ i slike u njemu?'));">
                     @csrf
-                    <button class="btn btn-primary btn-sm" type="submit">Dodaj slike</button>
+                    @method('DELETE')
+                    <button class="btn btn-outline-danger btn-sm" type="submit">Obriši album</button>
                 </form>
-            @else
-                <a href="{{ route('google.user') }}" class="btn btn-dark btn-sm">Poveži Google i odobri slike</a>
             @endif
-            <form method="POST" action="{{ route('user-photos.destroy', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" onsubmit="return confirm(@json('Obrisati album „'.$album->title.'“ i slike u njemu?'));">
-                @csrf
-                @method('DELETE')
-                <button class="btn btn-outline-danger btn-sm" type="submit">Obriši album</button>
-            </form>
             <a href="{{ route('user-photos.index', !empty($project) ? ['project_id' => $project->id] : []) }}" class="btn btn-outline-secondary btn-sm">Svi albumi</a>
         </div>
     </div>
@@ -55,8 +57,8 @@
                 @endphp
                 <div class="col-6 col-md-4 col-lg-3">
                     <div class="card h-100 border-0 shadow-sm">
-                        <a href="{{ route('user-photos.image', [$album, $photo]) }}" target="_blank" rel="noopener">
-                            <img src="{{ route('user-photos.image', [$album, $photo]) }}"
+                        <a href="{{ route('user-photos.image', array_filter(['album' => $album, 'photo' => $photo, 'project_id' => $project->id ?? null])) }}" target="_blank" rel="noopener">
+                            <img src="{{ route('user-photos.image', array_filter(['album' => $album, 'photo' => $photo, 'project_id' => $project->id ?? null])) }}"
                                  alt="{{ $photo->filename }}"
                                  class="card-img-top"
                                  style="height: 180px; object-fit: cover;">

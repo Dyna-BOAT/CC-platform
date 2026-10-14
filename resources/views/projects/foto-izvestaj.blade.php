@@ -32,7 +32,16 @@
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <p class="mb-2">U Google Photos izaberite album kome imate pristup, pa slike. Ovde ostaju samo izabrane slike.</p>
+            <p class="mb-2">
+                @if(!empty($ownAlbum))
+                    U Google Photos izaberite album kome imate pristup, pa slike. Ovde ostaju samo izabrane slike.
+                @elseif(!empty($albumOwner))
+                    Ovo su slike rukovodioca radova na gradilištu ({{ $albumOwner->name }}). Album puni taj nalog.
+                @else
+                    Na projektu u matrici nema rukovodioca radova na gradilištu AG.
+                @endif
+            </p>
+            @if(!empty($ownAlbum))
             <p class="small text-muted mb-3">Svaku sliku možete označiti kao prilog nedeljnog izveštaja. Ako Google traži dozvolu, u profilu ponovo povežite nalog.</p>
             @if(! $googleConnected)
                 <a href="{{ route('google.user') }}" class="btn btn-dark">Poveži Google i odobri slike</a>
@@ -47,6 +56,7 @@
                     Ako piše Couldn't open Google Photos, u pregledaču je drugi nalog. Zatvorite taj prozor i kliknite link ispod. Stari link ne otvarajte ponovo.
                     <a class="alert-link" href="{{ $pickerUri }}" target="_blank" rel="noopener">Otvori Google Photos</a>
                 </div>
+            @endif
             @endif
         </div>
     </div>

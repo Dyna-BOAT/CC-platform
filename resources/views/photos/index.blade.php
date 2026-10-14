@@ -4,12 +4,18 @@
 @section('content')
 <div class="container py-4" style="max-width: 1100px;">
     <div class="mb-3">
-        <h1 class="h4 mb-1">Moji albumi</h1>
-        @if(!empty($project))
-            <p class="text-muted mb-0">Projekat {{ $project->name }}. Svaku sliku u albumu možete dodati kao prilog nedeljnog izveštaja.</p>
-        @else
-            <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Otvorite ih iz projekta da sliku dodate kao prilog.</p>
-        @endif
+            <h1 class="h4 mb-1">{{ !empty($project) && empty($ownAlbum) ? 'Album rukovodioca AG' : 'Moji albumi' }}</h1>
+            @if(!empty($project) && empty($ownAlbum))
+                @if(!empty($albumOwner))
+                    <p class="text-muted mb-0">Projekat {{ $project->name }}. Album je od {{ $albumOwner->name }}, rukovodioca radova na gradilištu. Slike u album ubacuje taj nalog.</p>
+                @else
+                    <p class="text-muted mb-0">Projekat {{ $project->name }}. U matrici nema rukovodioca radova na gradilištu AG, pa album nije otvoren.</p>
+                @endif
+            @elseif(!empty($project))
+                <p class="text-muted mb-0">Projekat {{ $project->name }}. Svaku sliku u albumu možete dodati kao prilog nedeljnog izveštaja.</p>
+            @else
+                <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Otvorite ih iz projekta da sliku dodate kao prilog.</p>
+            @endif
     </div>
 
     @if(session('error'))
@@ -23,6 +29,7 @@
         <div class="alert alert-warning">Albumi još nisu uključeni. Na serveru pokrenite migraciju za tabele user_photo_albums i user_photos.</div>
     @endunless
 
+    @if(!empty($ownAlbum))
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <p class="mb-2">Izbor slika ne vidi Shared albums. Na photos.google.com otvorite deljeni album i kliknite <strong>Sačuvaj</strong>, da slike uđu u vašu biblioteku. Zatim ovde otvorite Google Photos i u pretrazi nađite taj naziv. „Prikaži u albumima“ nije dovoljno, slike i dalje nisu u biblioteci.</p>
@@ -49,9 +56,10 @@
             @endif
         </div>
     </div>
+    @endif
 
     @if($albums->isEmpty())
-        <div class="alert alert-light border">Još nemate albume.</div>
+        <div class="alert alert-light border">{{ !empty($ownAlbum) ? 'Još nemate albume.' : 'Rukovodilac još nema albume na ovom projektu.' }}</div>
     @else
         <div class="row g-3">
             @foreach($albums as $album)
@@ -59,7 +67,7 @@
                     <div class="card h-100 border-0 shadow-sm">
                         <a href="{{ route('user-photos.show', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" class="text-decoration-none text-dark">
                             @if($album->cover)
-                                <img src="{{ route('user-photos.image', [$album, $album->cover]) }}"
+                                <img src="{{ route('user-photos.image', array_filter(['album' => $album, 'photo' => $album->cover, 'project_id' => $project->id ?? null])) }}"
                                      alt="{{ $album->title }}"
                                      class="card-img-top"
                                      style="height: 160px; object-fit: cover;">
@@ -71,6 +79,7 @@
                                 <div class="small text-muted">{{ $album->photos_count }} slika</div>
                             </div>
                         </a>
+                        @if(!empty($ownAlbum))
                         <div class="card-body p-2 pt-1">
                             <form method="POST" action="{{ route('user-photos.destroy', !empty($project) ? ['album' => $album, 'project_id' => $project->id] : $album) }}" onsubmit="return confirm(@json('Obrisati album „'.$album->title.'“ i slike u njemu?'));">
                                 @csrf
@@ -78,6 +87,7 @@
                                 <button class="btn btn-sm btn-outline-danger w-100" type="submit">Obriši album</button>
                             </form>
                         </div>
+                        @endif
                     </div>
                 </div>
             @endforeach
