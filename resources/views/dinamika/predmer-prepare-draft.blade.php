@@ -129,12 +129,12 @@
             <div class="small fw-semibold mb-2">Sheet: <span id="sheet-bulk-name"></span></div>
             <div class="row g-2">
                 <div class="col-lg-6 position-relative">
-                    <label class="form-label small mb-1" for="sheet-kat-search">Grupa ili vrsta — sve pozicije ovog sheeta</label>
+                    <label class="form-label small mb-1" for="sheet-kat-search">Grupa ili vrsta — označene stavke</label>
                     <input type="text" id="sheet-kat-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv grupe ili vrste…">
                     <ul id="sheet-kat-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
                 </div>
                 <div class="col-lg-6 position-relative">
-                    <label class="form-label small mb-1" for="sheet-poz-search">Jedna pozicija — samo označene stavke</label>
+                    <label class="form-label small mb-1" for="sheet-poz-search">Jedna pozicija — označene stavke</label>
                     <input type="text" id="sheet-poz-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv pozicije…">
                     <ul id="sheet-poz-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
                 </div>
@@ -152,7 +152,7 @@
                 <span class="small text-muted" id="sheet-bulk-status"></span>
             </div>
             <div class="small text-muted mt-2">
-                Veza se na dinamici čuva kao broj stavke (kolona id u izvozu) i tekst prethodnik / naslednik, da Microsoft Project zadrži iste konektore.
+                Sve tri radnje važe za označene redove. Naslednik se uvlači odmah ispod roditelja.
             </div>
         </div>
     </div>
@@ -1056,6 +1056,61 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]').forEach(refreshVezaLabel);
     }
 
+    function applyRowIndent(tr, level) {
+        const opis = tr.querySelector('textarea[name$="[opis_aktivnosti]"]');
+        const cell = opis ? opis.closest('td') : null;
+        if (!cell) return;
+        const depth = Math.max(0, level);
+        cell.style.paddingLeft = depth ? (12 + depth * 22) + 'px' : '';
+        cell.style.borderLeft = depth ? '3px solid #6c757d' : '';
+    }
+
+    function nestSuccessorsUnderParents() {
+        const tbody = document.querySelector('#predmer-propose-form tbody');
+        if (!tbody) return;
+        const all = [...tbody.querySelectorAll('tr[data-idx]')];
+        const visible = all.filter(function (tr) { return tr.style.display !== 'none'; });
+        const byIdx = {};
+        visible.forEach(function (tr) { byIdx[tr.dataset.idx] = tr; });
+        all.forEach(function (tr) { applyRowIndent(tr, 0); });
+
+        const children = {};
+        const isChild = {};
+        visible.forEach(function (tr) {
+            const parent = idxList(tr.querySelector('.js-veza-prethodnik')).find(function (id) {
+                return byIdx[id] && id !== tr.dataset.idx;
+            });
+            if (!parent) return;
+            if (!children[parent]) children[parent] = [];
+            if (children[parent].indexOf(tr.dataset.idx) === -1) children[parent].push(tr.dataset.idx);
+            isChild[tr.dataset.idx] = true;
+        });
+
+        const placed = {};
+        const ordered = [];
+        function emit(idx, level) {
+            if (placed[idx] || !byIdx[idx]) return;
+            placed[idx] = true;
+            applyRowIndent(byIdx[idx], level);
+            ordered.push(byIdx[idx]);
+            (children[idx] || []).forEach(function (childId) { emit(childId, level + 1); });
+        }
+        all.forEach(function (tr) {
+            if (tr.style.display === 'none') {
+                ordered.push(tr);
+                return;
+            }
+            if (isChild[tr.dataset.idx] || placed[tr.dataset.idx]) return;
+            const at = ordered.length;
+            emit(tr.dataset.idx, 0);
+            if (!placed[tr.dataset.idx]) ordered.splice(at, 0, tr);
+        });
+        visible.forEach(function (tr) {
+            if (!placed[tr.dataset.idx]) ordered.push(tr);
+        });
+        ordered.forEach(function (tr) { tbody.appendChild(tr); });
+    }
+
     function rebuildVezaTarget() {
         const sel = document.getElementById('sheet-veza-target');
         if (!sel) return;
@@ -1087,6 +1142,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const status = document.getElementById('sheet-bulk-status');
         if (status) status.textContent = '';
         if (single) rebuildVezaTarget();
+        nestSuccessorsUnderParents();
     }
 
     function setSheetStatus(text) {
@@ -1237,7 +1293,12 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('sheet-kat-results'),
         ['grupa', 'vrsta'],
         function (item) {
-            applyDepth(sheetRows(), item, item.type).catch(function (err) {
+            const rows = checkedSheetRows();
+            if (!rows.length) {
+                setSheetStatus('Označite stavke kojima dodeljujete grupu ili vrstu.');
+                return;
+            }
+            applyDepth(rows, item, item.type).catch(function (err) {
                 setSheetStatus(err.message || 'Dodela nije uspela.');
             });
         }
@@ -1289,6 +1350,7 @@ document.addEventListener('DOMContentLoaded', function () {
             refreshVezaLabel(tr);
         });
         if (targetTr) refreshVezaLabel(targetTr);
+        nestSuccessorsUnderParents();
         setSheetStatus(direction === 'pred' ? 'Prethodnik je upisan.' : 'Naslednik je upisan.');
     }
 
@@ -1315,10 +1377,12 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             refreshVezaLabel(tr);
         });
+        nestSuccessorsUnderParents();
         setSheetStatus('Veze označenih stavki su obrisane.');
     });
 
     refreshAllVezaLabels();
+    nestSuccessorsUnderParents();
 
     const pollUrl = @json(route('dinamika.predmer-prepare.draft.ai-status', [$project, $draft]));
     const initialStatus = @json($aiEnrichmentStatus);
