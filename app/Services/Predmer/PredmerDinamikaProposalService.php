@@ -5,6 +5,7 @@ namespace App\Services\Predmer;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
+use App\Services\Dinamika\DinamikaDependencyParser;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -74,6 +75,7 @@ class PredmerDinamikaProposalService
         }
 
         $latest = (int) (DinamikaIzvodjenja::where('project_id', $project->id)->max('verzija_br') ?? 0);
+        $selected = $this->assignConnectors($selected, (int) $project->id, $latest);
         $newVerzija = $latest + 1;
         $userId = Auth::id();
         $now = now();
@@ -98,6 +100,7 @@ class PredmerDinamikaProposalService
             if ($action === 'link' && ! empty($row['match_dinamika_id'])) {
                 $linked++;
                 $update = $this->linkUpdatePayload($row, $draft, $hasTip, $hasSourceSheet, $hasDraftId);
+                $update = $this->mergeConnectorFields($update, $row);
                 if ($update !== []) {
                     $linkUpdates[(int) $row['match_dinamika_id']] = $update;
                 }
@@ -183,6 +186,7 @@ class PredmerDinamikaProposalService
             if ($hasWbs) {
                 $base['wbs_kod'] = null;
             }
+            $base = $this->mergeConnectorFields($base, $row);
 
             $insertRows[] = $base;
             $created++;
@@ -233,6 +237,202 @@ class PredmerDinamikaProposalService
             'linked' => $linked,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * Stable msp_id per stavka in the new version, and predecessor/successor
+     * text that points at those ids so Microsoft Project can keep the same connectors.
+     *
+     * @param  list<array<string, mixed>>  $selected
+     * @return list<array<string, mixed>>
+     */
+    private function assignConnectors(array $selected, int $projectId, int $latestVerzija): array
+    {
+        if (! Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
+            return $selected;
+        }
+
+        $hasPred = Schema::hasColumn('dinamika_izvodjenjas', 'prethodnici');
+        $hasSucc = Schema::hasColumn('dinamika_izvodjenjas', 'naslednici');
+
+        $used = [];
+        if ($latestVerzija > 0) {
+            $existing = DinamikaIzvodjenja::query()
+                ->where('project_id', $projectId)
+                ->where('verzija_br', $latestVerzija)
+                ->pluck('msp_id');
+            foreach ($existing as $id) {
+                $id = (int) $id;
+                if ($id > 0) {
+                    $used[$id] = true;
+                }
+            }
+        }
+        $seq = $used === [] ? 1 : (max(array_keys($used)) + 1);
+        $nextId = function () use (&$seq, &$used): int {
+            while (isset($used[$seq])) {
+                $seq++;
+            }
+            $id = $seq;
+            $used[$id] = true;
+            $seq++;
+
+            return $id;
+        };
+
+        $linkIds = [];
+        foreach ($selected as $row) {
+            if (($row['match_action'] ?? '') === 'link' && ! empty($row['match_dinamika_id'])) {
+                $linkIds[] = (int) $row['match_dinamika_id'];
+            }
+        }
+        $linkColumns = ['id', 'msp_id'];
+        if ($hasPred) {
+            $linkColumns[] = 'prethodnici';
+        }
+        if ($hasSucc) {
+            $linkColumns[] = 'naslednici';
+        }
+        $linkRows = $linkIds === []
+            ? collect()
+            : DinamikaIzvodjenja::query()
+                ->whereIn('id', array_values(array_unique($linkIds)))
+                ->get($linkColumns)
+                ->keyBy('id');
+
+        $idxToMsp = [];
+        foreach ($selected as &$row) {
+            if (! $this->rowWillBeWritten($row)) {
+                continue;
+            }
+            $idx = (int) ($row['_idx'] ?? -1);
+            $action = (string) ($row['match_action'] ?? 'create');
+            if ($action === 'link' && ! empty($row['match_dinamika_id'])) {
+                $linkedRow = $linkRows->get((int) $row['match_dinamika_id']);
+                $msp = (int) ($linkedRow->msp_id ?? 0);
+                if ($msp <= 0) {
+                    $msp = $nextId();
+                    $row['_assign_msp'] = true;
+                }
+                $row['msp_id'] = $msp;
+                $idxToMsp[$idx] = $msp;
+                continue;
+            }
+            $row['msp_id'] = $nextId();
+            $row['_assign_msp'] = true;
+            $idxToMsp[$idx] = $row['msp_id'];
+        }
+        unset($row);
+
+        $pred = [];
+        $succ = [];
+        foreach ($selected as $row) {
+            $idx = (int) ($row['_idx'] ?? -1);
+            if (! isset($idxToMsp[$idx])) {
+                continue;
+            }
+            foreach ($this->vezaIdxList($row['veza_prethodnik'] ?? '') as $targetIdx) {
+                if ($targetIdx === $idx || ! isset($idxToMsp[$targetIdx])) {
+                    continue;
+                }
+                $pred[$idx][$idxToMsp[$targetIdx]] = $idxToMsp[$targetIdx];
+                $succ[$targetIdx][$idxToMsp[$idx]] = $idxToMsp[$idx];
+            }
+            foreach ($this->vezaIdxList($row['veza_naslednik'] ?? '') as $targetIdx) {
+                if ($targetIdx === $idx || ! isset($idxToMsp[$targetIdx])) {
+                    continue;
+                }
+                $succ[$idx][$idxToMsp[$targetIdx]] = $idxToMsp[$targetIdx];
+                $pred[$targetIdx][$idxToMsp[$idx]] = $idxToMsp[$idx];
+            }
+        }
+
+        foreach ($selected as &$row) {
+            $idx = (int) ($row['_idx'] ?? -1);
+            if (! isset($idxToMsp[$idx])) {
+                continue;
+            }
+            $existingPred = '';
+            $existingSucc = '';
+            if (($row['match_action'] ?? '') === 'link' && ! empty($row['match_dinamika_id'])) {
+                $linkedRow = $linkRows->get((int) $row['match_dinamika_id']);
+                $existingPred = (string) ($linkedRow->prethodnici ?? '');
+                $existingSucc = (string) ($linkedRow->naslednici ?? '');
+            }
+            if ($hasPred && ! empty($pred[$idx])) {
+                $tokens = DinamikaDependencyParser::parse($existingPred);
+                foreach ($pred[$idx] as $msp) {
+                    $tokens[] = ['msp_id' => (int) $msp, 'type' => 'FS', 'lag_days' => 0];
+                }
+                $row['prethodnici'] = DinamikaDependencyParser::formatList($tokens);
+                $row['_write_prethodnici'] = true;
+            }
+            if ($hasSucc && ! empty($succ[$idx])) {
+                $tokens = DinamikaDependencyParser::parse($existingSucc);
+                foreach ($succ[$idx] as $msp) {
+                    $tokens[] = ['msp_id' => (int) $msp, 'type' => 'FS', 'lag_days' => 0];
+                }
+                $row['naslednici'] = DinamikaDependencyParser::formatList($tokens);
+                $row['_write_naslednici'] = true;
+            }
+        }
+        unset($row);
+
+        return $selected;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function rowWillBeWritten(array $row): bool
+    {
+        $action = (string) ($row['match_action'] ?? 'create');
+        if ($action === 'skip') {
+            return false;
+        }
+        if ($action === 'link' && ! empty($row['match_dinamika_id'])) {
+            return true;
+        }
+
+        return trim((string) ($row['opis_aktivnosti'] ?? '')) !== '';
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function vezaIdxList(mixed $raw): array
+    {
+        $parts = preg_split('/[,;]+/', trim((string) $raw)) ?: [];
+        $out = [];
+        foreach ($parts as $part) {
+            $part = trim((string) $part);
+            if ($part === '' || ! ctype_digit($part)) {
+                continue;
+            }
+            $out[(int) $part] = (int) $part;
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function mergeConnectorFields(array $payload, array $row): array
+    {
+        if (! empty($row['_assign_msp'])) {
+            $payload['msp_id'] = (int) $row['msp_id'];
+        }
+        if (! empty($row['_write_prethodnici'])) {
+            $payload['prethodnici'] = $row['prethodnici'];
+        }
+        if (! empty($row['_write_naslednici'])) {
+            $payload['naslednici'] = $row['naslednici'];
+        }
+
+        return $payload;
     }
 
     /**

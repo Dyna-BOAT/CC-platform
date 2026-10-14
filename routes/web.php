@@ -676,6 +676,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/nabavke/placeni-materijali/import', [PlaceniMaterijaliController::class, 'import'])
         ->name('nabavke.placeni-materijali.import');
 
+    Route::get('/projects/{project}/presek-podugovaranja', [\App\Http\Controllers\PredmerPodugovaranjePregledController::class, 'show'])
+        ->name('projects.presek-podugovaranja');
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/imenik-podizvodjaca', [ProjectController::class, 'podizvodjacKontakti'])->name('projects.podizvodjac-kontakti');
     Route::get('/projects/{project}/imenik-podizvodjaca/firme', [ProjectController::class, 'searchPodizvodjacFirme'])

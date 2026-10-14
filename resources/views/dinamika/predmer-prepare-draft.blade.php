@@ -15,6 +15,7 @@
             </div>
         </div>
         <div class="d-flex gap-2">
+            <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-outline-primary btn-sm">Presek podugovaranja</a>
             <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-secondary btn-sm">← Izbor sheet-ova</a>
             <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">Dinamika</a>
         </div>
@@ -113,15 +114,48 @@
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-sm btn-dark js-source-filter" data-source="all">Sve stavke</button>
                     @foreach($sources as $source)
-                        <button type="button" class="btn btn-sm btn-outline-secondary js-source-filter" data-source="{{ $source->source_key }}">
+                        <button type="button" class="btn btn-sm btn-outline-secondary js-source-filter" data-source="{{ $source->source_key }}" data-sheet-label="{{ $source->source_sheet ?: 'Sheet' }}">
                             {{ $source->source_sheet ?: 'Sheet' }}
                             <span class="text-muted">({{ $source->row_count }})</span>
                         </button>
                     @endforeach
                 </div>
+        </div>
+    </div>
+    @endif
+
+    <div class="card mb-3 d-none" id="sheet-bulk-card">
+        <div class="card-body py-2">
+            <div class="small fw-semibold mb-2">Sheet: <span id="sheet-bulk-name"></span></div>
+            <div class="row g-2">
+                <div class="col-lg-6 position-relative">
+                    <label class="form-label small mb-1" for="sheet-kat-search">Grupa ili vrsta — sve pozicije ovog sheeta</label>
+                    <input type="text" id="sheet-kat-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv grupe ili vrste…">
+                    <ul id="sheet-kat-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
+                </div>
+                <div class="col-lg-6 position-relative">
+                    <label class="form-label small mb-1" for="sheet-poz-search">Jedna pozicija — samo označene stavke</label>
+                    <input type="text" id="sheet-poz-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv pozicije…">
+                    <ul id="sheet-poz-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
+                <div>
+                    <label class="form-label small mb-1" for="sheet-veza-target">Veza označene stavke ka</label>
+                    <select id="sheet-veza-target" class="form-select form-select-sm" style="min-width:260px;">
+                        <option value="">— stavka na sheetu —</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-veza-pred">Prethodnik</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-veza-nasl">Naslednik</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="sheet-veza-clear">Obriši veze</button>
+                <span class="small text-muted" id="sheet-bulk-status"></span>
+            </div>
+            <div class="small text-muted mt-2">
+                Veza se na dinamici čuva kao broj stavke (kolona id u izvozu) i tekst prethodnik / naslednik, da Microsoft Project zadrži iste konektore.
             </div>
         </div>
-    @endif
+    </div>
 
     <form method="POST" action="{{ route('dinamika.predmer-prepare.propose', [$project, $draft]) }}" id="predmer-propose-form">
         @csrf
@@ -168,6 +202,7 @@
                         <th style="min-width:130px;">Vrsta</th>
                         <th style="min-width:130px;">Pozicija</th>
                         <th style="min-width:130px;">Podpozicija</th>
+                        <th style="min-width:140px;">Veza</th>
                         <th style="min-width:220px;">Match kategorija</th>
                         <th>Kat.</th>
                         <th>JM</th>
@@ -210,7 +245,8 @@
                         $katPredlogNaziv = $row['kat_predlog_naziv'] ?? '';
                         $katPredlogSifra = $row['kat_predlog_sifra'] ?? '';
                     @endphp
-                    <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}"
+                    <tr data-idx="{{ $idx }}"
+                        data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}"
                         data-sifra="{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}"
                         data-pozicija-predmera="{{ $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? '' }}">
                         <td>
@@ -288,6 +324,11 @@
                                     </option>
                                 @endforeach
                             </select>
+                        </td>
+                        <td class="js-veza-cell" style="min-width:140px;">
+                            <div class="js-veza-label small text-muted">—</div>
+                            <input type="hidden" name="rows[{{ $idx }}][veza_prethodnik]" class="js-veza-prethodnik" value="{{ $row['veza_prethodnik'] ?? '' }}">
+                            <input type="hidden" name="rows[{{ $idx }}][veza_naslednik]" class="js-veza-naslednik" value="{{ $row['veza_naslednik'] ?? '' }}">
                         </td>
                         <td>
                             @if($katCandidates !== [])
@@ -452,7 +493,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="21" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="22" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -532,6 +573,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const rowSource = row.dataset.sourceKey || '';
                 row.style.display = (source === 'all' || rowSource === source) ? '' : 'none';
             });
+            syncSheetTools(source, btn);
         });
     });
 
@@ -940,6 +982,343 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     }
+
+    const sheetSearchUrl = @json(route('ajax.search-kategorije'));
+
+    function sheetRows() {
+        return [...document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]')]
+            .filter(tr => tr.style.display !== 'none');
+    }
+
+    function checkedSheetRows() {
+        return sheetRows().filter(tr => tr.querySelector('.js-row-sel')?.checked);
+    }
+
+    function rowCaption(tr) {
+        if (!tr) return '';
+        const sifra = (tr.dataset.sifra || '').trim();
+        const num = tr.querySelector('td:nth-child(2)')?.textContent?.trim() || tr.dataset.idx || '';
+        return sifra || ('#' + num);
+    }
+
+    function rowByIdx(idx) {
+        return document.querySelector('#predmer-propose-form tbody tr[data-idx="' + idx + '"]');
+    }
+
+    function idxList(input) {
+        if (!input || !input.value) return [];
+        const out = [];
+        String(input.value).split(/[,;]+/).forEach(function (part) {
+            const s = part.trim();
+            if (/^\d+$/.test(s) && out.indexOf(s) === -1) out.push(s);
+        });
+        return out;
+    }
+
+    function setIdxList(input, list) {
+        if (!input) return;
+        const uniq = [];
+        (list || []).forEach(function (id) {
+            const s = String(id);
+            if (/^\d+$/.test(s) && uniq.indexOf(s) === -1) uniq.push(s);
+        });
+        input.value = uniq.join(',');
+    }
+
+    function addLink(tr, selector, idx) {
+        const input = tr?.querySelector(selector);
+        if (!input) return;
+        const list = idxList(input);
+        if (list.indexOf(String(idx)) === -1) list.push(String(idx));
+        setIdxList(input, list);
+    }
+
+    function removeLink(tr, selector, idx) {
+        const input = tr?.querySelector(selector);
+        if (!input) return;
+        setIdxList(input, idxList(input).filter(function (id) { return id !== String(idx); }));
+    }
+
+    function refreshVezaLabel(tr) {
+        const label = tr.querySelector('.js-veza-label');
+        if (!label) return;
+        const bits = [];
+        idxList(tr.querySelector('.js-veza-prethodnik')).forEach(function (id) {
+            bits.push('← ' + rowCaption(rowByIdx(id)));
+        });
+        idxList(tr.querySelector('.js-veza-naslednik')).forEach(function (id) {
+            bits.push('→ ' + rowCaption(rowByIdx(id)));
+        });
+        label.textContent = bits.length ? bits.join(', ') : '—';
+    }
+
+    function refreshAllVezaLabels() {
+        document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]').forEach(refreshVezaLabel);
+    }
+
+    function rebuildVezaTarget() {
+        const sel = document.getElementById('sheet-veza-target');
+        if (!sel) return;
+        const current = sel.value;
+        sel.innerHTML = '';
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '— stavka na sheetu —';
+        sel.appendChild(placeholder);
+        sheetRows().forEach(function (tr) {
+            const idx = tr.dataset.idx;
+            if (idx == null || idx === '') return;
+            const o = document.createElement('option');
+            o.value = idx;
+            const opis = (tr.querySelector('textarea')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 42);
+            o.textContent = rowCaption(tr) + (opis ? ' — ' + opis : '');
+            sel.appendChild(o);
+        });
+        if (current) sel.value = current;
+    }
+
+    function syncSheetTools(source, btn) {
+        const card = document.getElementById('sheet-bulk-card');
+        if (!card) return;
+        const single = source && source !== 'all';
+        card.classList.toggle('d-none', !single);
+        const nameEl = document.getElementById('sheet-bulk-name');
+        if (nameEl) nameEl.textContent = single ? (btn?.dataset.sheetLabel || 'Sheet') : '';
+        const status = document.getElementById('sheet-bulk-status');
+        if (status) status.textContent = '';
+        if (single) rebuildVezaTarget();
+    }
+
+    function setSheetStatus(text) {
+        const status = document.getElementById('sheet-bulk-status');
+        if (status) status.textContent = text || '';
+    }
+
+    async function fetchJson(url) {
+        const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+        return response.json();
+    }
+
+    async function runPool(items, limit, worker) {
+        let cursor = 0;
+        async function next() {
+            if (cursor >= items.length) return;
+            const item = items[cursor++];
+            await worker(item);
+            return next();
+        }
+        const workers = [];
+        const count = Math.min(limit, items.length);
+        for (let i = 0; i < count; i++) workers.push(next());
+        await Promise.all(workers);
+    }
+
+    async function applyDepth(rows, item, depth) {
+        if (!rows.length) {
+            setSheetStatus('Nema stavki za dodelu.');
+            return;
+        }
+        setSheetStatus('Dodeljujem ' + rows.length + ' stavki…');
+        const grupaId = item.grupa_radova_id ? String(item.grupa_radova_id) : '';
+        const vrstaId = depth !== 'grupa' && item.vrsta_radova_id ? String(item.vrsta_radova_id) : '';
+        const pozId = (depth === 'pozicija' || depth === 'podpozicija') && item.pozicija_radova_id
+            ? String(item.pozicija_radova_id) : '';
+        const podId = depth === 'podpozicija' && item.podpozicija_radova_id ? String(item.podpozicija_radova_id) : '';
+        let vrste = [];
+        let pozicije = [];
+        let podovi = [];
+        if (grupaId) vrste = await fetchJson(URL_VRSTE + '/' + encodeURIComponent(grupaId)).catch(function () { return []; });
+        if (vrstaId && (depth === 'pozicija' || depth === 'podpozicija')) {
+            pozicije = await fetchJson(URL_POZ + '/' + encodeURIComponent(vrstaId)).catch(function () { return []; });
+        }
+        if (pozId && depth === 'podpozicija') {
+            podovi = await fetchJson(URL_POD + '/' + encodeURIComponent(pozId)).catch(function () { return []; });
+        }
+        rows.forEach(function (tr) {
+            const grupa = tr.querySelector('.js-grupa');
+            const vrsta = tr.querySelector('.js-vrsta');
+            const poz = tr.querySelector('.js-pozicija');
+            const pod = tr.querySelector('.js-podpozicija');
+            if (grupa && grupaId) grupa.value = grupaId;
+            if (depth === 'grupa') {
+                fillSelect(vrsta, vrste, '—', null);
+                if (vrsta) vrsta.value = '';
+                resetSelect(poz, '—', true);
+                resetSelect(pod, '—', true);
+            } else if (depth === 'vrsta') {
+                fillSelect(vrsta, vrste, '—', vrstaId || null);
+                resetSelect(poz, '—', true);
+                resetSelect(pod, '—', true);
+            } else if (depth === 'pozicija') {
+                fillSelect(vrsta, vrste, '—', vrstaId || null);
+                fillSelect(poz, pozicije, '—', pozId || null);
+                resetSelect(pod, '—', true);
+            } else {
+                fillSelect(vrsta, vrste, '—', vrstaId || null);
+                fillSelect(poz, pozicije, '—', pozId || null);
+                fillSelect(pod, podovi, '—', podId || null);
+            }
+        });
+        let done = 0;
+        await runPool(rows, 4, async function (tr) {
+            await rematchDinamika(tr);
+            done++;
+            setSheetStatus('Uparivanje sa dinamikom ' + done + '/' + rows.length);
+        });
+        setSheetStatus('Dodeljeno na ' + rows.length + ' stavki.');
+    }
+
+    function bindPicker(input, resultsEl, accept, onPick) {
+        if (!input || !resultsEl) return;
+        let timer = null;
+        function hide() {
+            resultsEl.innerHTML = '';
+            resultsEl.style.display = 'none';
+        }
+        resultsEl.addEventListener('mousedown', function (e) {
+            const li = e.target.closest('li[data-kategorija-payload]');
+            if (!li) return;
+            e.preventDefault();
+            try {
+                const item = JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload));
+                hide();
+                input.value = '';
+                onPick(item);
+            } catch (err) {
+                console.error(err);
+            }
+        });
+        input.addEventListener('input', function () {
+            const q = this.value.trim();
+            clearTimeout(timer);
+            hide();
+            if (q.length < 1) return;
+            timer = setTimeout(function () {
+                fetch(sheetSearchUrl + '?q=' + encodeURIComponent(q), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        resultsEl.innerHTML = '';
+                        const rows = (data || []).filter(function (item) { return accept.indexOf(item.type) !== -1; });
+                        if (!rows.length) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item text-muted small';
+                            li.textContent = 'Nema rezultata za ovaj nivo';
+                            resultsEl.appendChild(li);
+                            resultsEl.style.display = 'block';
+                            return;
+                        }
+                        rows.forEach(function (item) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action py-1 px-2';
+                            li.style.cursor = 'pointer';
+                            li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
+                            const title = document.createElement('div');
+                            title.className = 'fw-semibold small';
+                            title.textContent = item.label || '';
+                            const sub = document.createElement('div');
+                            sub.className = 'text-muted';
+                            sub.style.fontSize = '10px';
+                            sub.textContent = item.type || '';
+                            li.appendChild(title);
+                            li.appendChild(sub);
+                            resultsEl.appendChild(li);
+                        });
+                        resultsEl.style.display = 'block';
+                    })
+                    .catch(function (err) { console.error(err); });
+            }, 250);
+        });
+    }
+
+    bindPicker(
+        document.getElementById('sheet-kat-search'),
+        document.getElementById('sheet-kat-results'),
+        ['grupa', 'vrsta'],
+        function (item) {
+            applyDepth(sheetRows(), item, item.type).catch(function (err) {
+                setSheetStatus(err.message || 'Dodela nije uspela.');
+            });
+        }
+    );
+    bindPicker(
+        document.getElementById('sheet-poz-search'),
+        document.getElementById('sheet-poz-results'),
+        ['pozicija', 'podpozicija'],
+        function (item) {
+            const rows = checkedSheetRows();
+            if (!rows.length) {
+                setSheetStatus('Označite stavke kojima dodeljujete poziciju.');
+                return;
+            }
+            applyDepth(rows, item, item.type).catch(function (err) {
+                setSheetStatus(err.message || 'Dodela nije uspela.');
+            });
+        }
+    );
+
+    function linkMarked(direction) {
+        const target = document.getElementById('sheet-veza-target')?.value || '';
+        if (!target) {
+            setSheetStatus('Izaberite stavku za vezu.');
+            return;
+        }
+        const rows = checkedSheetRows().filter(function (tr) { return tr.dataset.idx !== target; });
+        if (!rows.length) {
+            setSheetStatus('Označite stavke kojima dodajete vezu.');
+            return;
+        }
+        const targetTr = rowByIdx(target);
+        rows.forEach(function (tr) {
+            if (direction === 'pred') {
+                addLink(tr, '.js-veza-prethodnik', target);
+                removeLink(tr, '.js-veza-naslednik', target);
+                if (targetTr) {
+                    addLink(targetTr, '.js-veza-naslednik', tr.dataset.idx);
+                    removeLink(targetTr, '.js-veza-prethodnik', tr.dataset.idx);
+                }
+            } else {
+                addLink(tr, '.js-veza-naslednik', target);
+                removeLink(tr, '.js-veza-prethodnik', target);
+                if (targetTr) {
+                    addLink(targetTr, '.js-veza-prethodnik', tr.dataset.idx);
+                    removeLink(targetTr, '.js-veza-naslednik', tr.dataset.idx);
+                }
+            }
+            refreshVezaLabel(tr);
+        });
+        if (targetTr) refreshVezaLabel(targetTr);
+        setSheetStatus(direction === 'pred' ? 'Prethodnik je upisan.' : 'Naslednik je upisan.');
+    }
+
+    document.getElementById('sheet-veza-pred')?.addEventListener('click', function () { linkMarked('pred'); });
+    document.getElementById('sheet-veza-nasl')?.addEventListener('click', function () { linkMarked('nasl'); });
+    document.getElementById('sheet-veza-clear')?.addEventListener('click', function () {
+        const rows = checkedSheetRows();
+        if (!rows.length) {
+            setSheetStatus('Označite stavke kojima brišete veze.');
+            return;
+        }
+        const ids = {};
+        rows.forEach(function (tr) { ids[tr.dataset.idx] = true; });
+        rows.forEach(function (tr) {
+            const pred = tr.querySelector('.js-veza-prethodnik');
+            const nasl = tr.querySelector('.js-veza-naslednik');
+            if (pred) pred.value = '';
+            if (nasl) nasl.value = '';
+        });
+        document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]').forEach(function (tr) {
+            ['.js-veza-prethodnik', '.js-veza-naslednik'].forEach(function (selector) {
+                const input = tr.querySelector(selector);
+                setIdxList(input, idxList(input).filter(function (id) { return !ids[id]; }));
+            });
+            refreshVezaLabel(tr);
+        });
+        setSheetStatus('Veze označenih stavki su obrisane.');
+    });
+
+    refreshAllVezaLabels();
 
     const pollUrl = @json(route('dinamika.predmer-prepare.draft.ai-status', [$project, $draft]));
     const initialStatus = @json($aiEnrichmentStatus);

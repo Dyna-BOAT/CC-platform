@@ -25,6 +25,9 @@
                     → dinamika v{{ $latestDraft->dinamika_verzija_br }}
                 @endif
             </div>
+            <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-sm btn-outline-dark">
+                Presek podugovaranja
+            </a>
             <a href="{{ route('dinamika.predmer-prepare.draft', [$project, $latestDraft]) }}" class="btn btn-sm btn-primary">
                 Otvori draft / predlog dinamike
             </a>
@@ -184,7 +187,12 @@
                         @foreach($groupedSheets as $sheetName => $items)
                             <div class="col-12">
                                 <div class="border rounded p-2 bg-light">
-                                    <div class="fw-semibold small mb-2">{{ $sheetName }}</div>
+                                    <div class="fw-semibold small mb-2">
+                                        {{ $sheetName }}
+                                        @if(collect($items)->every(fn ($item) => !empty($item['kategorije_obradjene'])))
+                                            <span class="badge text-bg-success ms-1">Obrađen sa kategorijama</span>
+                                        @endif
+                                    </div>
                                     @foreach($items as $entry)
                                         @php
                                             $keyB64 = rtrim(strtr(base64_encode($entry['key']), '+/', '-_'), '=');
@@ -206,6 +214,9 @@
                                                     <span class="badge bg-info text-dark">PDF</span>
                                                 @endif
                                                 <span class="text-break">{{ $entry['file_name'] }}</span>
+                                                @if(!empty($entry['kategorije_obradjene']))
+                                                    <span class="badge text-bg-success">Obrađen sa kategorijama</span>
+                                                @endif
                                             </label>
                                             <div class="flex-grow-1" style="min-width: 280px;">
                                                 <label class="form-label small text-muted mb-0">Grupa radova</label>

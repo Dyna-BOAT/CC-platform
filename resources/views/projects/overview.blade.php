@@ -275,10 +275,25 @@
                         <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
                             <i class="bi bi-diagram-3"></i> Kategorije i dinamika
                         </a>
+                        <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-outline-dark btn-sm">
+                            <i class="bi bi-bar-chart"></i> Presek podugovaranja
+                        </a>
                         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-link btn-sm text-muted">
                             Dinamika izvođenja →
                         </a>
                     </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        @if(empty($canGenerateDinamika) && auth()->user() && (auth()->user()->hasAnyRole(\App\Support\UserRoleAccess::DIRECTOR_ROLES)))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Presek podugovaranja</h5>
+                    <p class="card-text text-muted small flex-grow-1">Poslati upiti, pristigle ponude i ugovorene pozicije predmera.</p>
+                    <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-outline-dark btn-sm">Otvori presek</a>
                 </div>
             </div>
         </div>

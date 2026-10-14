@@ -431,6 +431,8 @@ class PredmerAiPrepareController extends Controller
             'rows.*.vrsta_radova_id' => 'nullable|integer|exists:vrsta_radovas,id',
             'rows.*.pozicija_radova_id' => 'nullable|integer|exists:pozicija_radovas,id',
             'rows.*.podpozicija_radova_id' => 'nullable|integer|exists:podpozicija_radovas,id',
+            'rows.*.veza_prethodnik' => 'nullable|string|max:2000',
+            'rows.*.veza_naslednik' => 'nullable|string|max:2000',
         ]);
 
         $overrides = [];
@@ -463,6 +465,8 @@ class PredmerAiPrepareController extends Controller
                     ? (int) $ov['podpozicija_radova_id']
                     : null,
             ], fn ($v) => $v !== null && $v !== '');
+            $overrides[(int) $idx]['veza_prethodnik'] = $this->normalizeVezaIdxList($ov['veza_prethodnik'] ?? '');
+            $overrides[(int) $idx]['veza_naslednik'] = $this->normalizeVezaIdxList($ov['veza_naslednik'] ?? '');
         }
 
         // Persist tip/action choices back onto draft rows for audit.
@@ -497,6 +501,22 @@ class PredmerAiPrepareController extends Controller
                 $result['linked'],
                 $result['skipped']
             ));
+    }
+
+    private function normalizeVezaIdxList(mixed $raw): string
+    {
+        $parts = preg_split('/[,;]+/', trim((string) $raw)) ?: [];
+        $out = [];
+        foreach ($parts as $part) {
+            $part = trim((string) $part);
+            if ($part === '' || ! ctype_digit($part)) {
+                continue;
+            }
+            $n = (int) $part;
+            $out[$n] = (string) $n;
+        }
+
+        return implode(',', array_values($out));
     }
 
     private function authorizePredmerPrepare(): void

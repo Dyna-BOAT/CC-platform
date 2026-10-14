@@ -4,10 +4,13 @@ namespace App\Services\Predmer;
 
 use App\Http\Adapter\TenderStorage;
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\PredmerPrepareDraft;
+use App\Models\PredmerPrepareDraftSource;
 use App\Models\Project;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
 use App\Support\PredmerSheetClassifier;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class PredmerPrepareForAiService
 {
@@ -71,6 +74,12 @@ class PredmerPrepareForAiService
         } finally {
             $this->cleanupTemps($temps, $files);
         }
+
+        $categorized = $this->categorizedSheetKeys($project);
+        foreach ($entries as &$entry) {
+            $entry['kategorije_obradjene'] = $this->sheetWasCategorized($entry, $categorized);
+        }
+        unset($entry);
 
         $grouped = [];
         foreach ($entries as $entry) {
@@ -303,6 +312,74 @@ class PredmerPrepareForAiService
         $sources = $this->pathResolver->resolveSources($tender);
 
         return $this->fileCollector->collectFromSources($sources['scan_paths']);
+    }
+
+    /**
+     * Sheetovi čiji redovi u pripremi već imaju kategoriju, pre generisanja dinamike.
+     *
+     * @return array<string, true>
+     */
+    private function categorizedSheetKeys(Project $project): array
+    {
+        if (! Schema::hasTable('predmer_prepare_drafts') || ! Schema::hasTable('predmer_prepare_draft_sources')) {
+            return [];
+        }
+
+        $draftIds = PredmerPrepareDraft::query()
+            ->where('project_id', $project->id)
+            ->pluck('id');
+        if ($draftIds->isEmpty()) {
+            return [];
+        }
+
+        $keys = [];
+        if (Schema::hasTable('predmer_prepare_draft_rows')) {
+            $sources = PredmerPrepareDraftSource::query()
+                ->whereIn('predmer_prepare_draft_id', $draftIds)
+                ->whereHas('rows', function ($query) {
+                    $query->whereNotNull('grupa_radova_id')
+                        ->orWhereNotNull('vrsta_radova_id')
+                        ->orWhereNotNull('pozicija_radova_id')
+                        ->orWhereNotNull('podpozicija_radova_id');
+                })
+                ->get(['file_path', 'source_sheet', 'source_file']);
+
+            foreach ($sources as $source) {
+                $sheet = trim((string) $source->source_sheet);
+                if ($sheet === '') {
+                    continue;
+                }
+                $path = trim((string) $source->file_path);
+                $file = trim((string) $source->source_file);
+                if ($path !== '') {
+                    $keys[$path.'::'.$sheet] = true;
+                }
+                if ($file !== '') {
+                    $keys[mb_strtolower($file).'::'.mb_strtolower($sheet)] = true;
+                }
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     * @param  array<string, true>  $keys
+     */
+    private function sheetWasCategorized(array $entry, array $keys): bool
+    {
+        $key = (string) ($entry['key'] ?? '');
+        if ($key !== '' && isset($keys[$key])) {
+            return true;
+        }
+        $file = mb_strtolower(trim((string) ($entry['file_name'] ?? '')));
+        $sheet = mb_strtolower(trim((string) ($entry['sheet'] ?? '')));
+        if ($file !== '' && $sheet !== '' && isset($keys[$file.'::'.$sheet])) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
