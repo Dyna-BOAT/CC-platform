@@ -133,10 +133,8 @@
                     <input type="text" id="sheet-kat-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv grupe ili vrste…">
                     <ul id="sheet-kat-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
                 </div>
-                <div class="col-lg-6 position-relative">
-                    <label class="form-label small mb-1" for="sheet-poz-search">Jedna pozicija — označene stavke</label>
-                    <input type="text" id="sheet-poz-search" class="form-control form-control-sm predmer-kategorija-search" autocomplete="off" placeholder="Šifra ili naziv pozicije…">
-                    <ul id="sheet-poz-results" class="list-group predmer-kategorija-results position-absolute mt-1 shadow-sm" style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
+                <div class="col-lg-6 d-flex align-items-end">
+                    <button type="button" class="btn btn-sm btn-outline-dark" id="sheet-objedini-poziciju">Jedna pozicija — označene stavke</button>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
@@ -152,7 +150,7 @@
                 <span class="small text-muted" id="sheet-bulk-status"></span>
             </div>
             <div class="small text-muted mt-2">
-                Sve tri radnje važe za označene redove. Naslednik se uvlači odmah ispod roditelja.
+                Grupa ili vrsta i veza važe za označene redove. Jedna pozicija spaja označene redove u prvu označenu stavku. Naslednik se uvlači odmah ispod roditelja.
             </div>
         </div>
     </div>
@@ -1303,21 +1301,64 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
     );
-    bindPicker(
-        document.getElementById('sheet-poz-search'),
-        document.getElementById('sheet-poz-results'),
-        ['pozicija', 'podpozicija'],
-        function (item) {
-            const rows = checkedSheetRows();
-            if (!rows.length) {
-                setSheetStatus('Označite stavke kojima dodeljujete poziciju.');
-                return;
-            }
-            applyDepth(rows, item, item.type).catch(function (err) {
-                setSheetStatus(err.message || 'Dodela nije uspela.');
-            });
+    function parseKol(raw) {
+        const s = String(raw || '').trim().replace(/\s/g, '').replace(',', '.');
+        if (s === '' || !isFinite(Number(s))) return null;
+        return Number(s);
+    }
+
+    function formatKol(n) {
+        const rounded = Math.round(n * 1000) / 1000;
+        return String(rounded).replace('.', ',');
+    }
+
+    document.getElementById('sheet-objedini-poziciju')?.addEventListener('click', function () {
+        const rows = checkedSheetRows().filter(function (tr) { return !tr.dataset.mergedInto; });
+        if (rows.length < 2) {
+            setSheetStatus('Označite bar dve stavke koje treba objediniti u jednu poziciju.');
+            return;
         }
-    );
+        const keeper = rows[0];
+        const rest = rows.slice(1);
+        const keeperKol = keeper.querySelector('input[name$="[kolicina]"]');
+        const keeperJm = (keeper.querySelector('input[name$="[jedinica_mere]"]')?.value || '').trim().toLowerCase();
+        let sum = parseKol(keeperKol ? keeperKol.value : '');
+        const notes = [];
+        let qtyLeftOut = 0;
+        rest.forEach(function (tr) {
+            const jm = (tr.querySelector('input[name$="[jedinica_mere]"]')?.value || '').trim().toLowerCase();
+            const kol = parseKol(tr.querySelector('input[name$="[kolicina]"]')?.value);
+            const sifra = rowCaption(tr);
+            const opis = (tr.querySelector('textarea[name$="[opis_aktivnosti]"]')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+            if (kol != null && (jm === '' || keeperJm === '' || jm === keeperJm)) {
+                sum = (sum || 0) + kol;
+            } else if (kol != null) {
+                qtyLeftOut++;
+            }
+            notes.push(sifra + (opis ? ' ' + opis : ''));
+            const action = tr.querySelector('.js-action');
+            const cb = tr.querySelector('.js-row-sel');
+            if (action) {
+                action.value = 'skip';
+                if (cb) cb.dataset.action = 'skip';
+            }
+            if (cb) cb.checked = false;
+            tr.dataset.mergedInto = keeper.dataset.idx;
+            tr.style.display = 'none';
+        });
+        if (keeperKol && sum != null) keeperKol.value = formatKol(sum);
+        const nap = keeper.querySelector('textarea[name$="[napomene]"]');
+        if (nap) {
+            const extra = 'Objedinjeno: ' + notes.join('; ');
+            nap.value = nap.value.trim() ? (nap.value.trim() + '\n' + extra) : extra;
+        }
+        const keeperCb = keeper.querySelector('.js-row-sel');
+        if (keeperCb) keeperCb.checked = true;
+        rebuildVezaTarget();
+        let msg = 'Objedinjeno ' + rows.length + ' stavki u jednu poziciju (' + rowCaption(keeper) + ').';
+        if (qtyLeftOut) msg += ' Količina nije sabrana tamo gde se jedinica mere razlikuje.';
+        setSheetStatus(msg);
+    });
 
     function linkMarked(direction) {
         const target = document.getElementById('sheet-veza-target')?.value || '';
