@@ -37,13 +37,18 @@
             <div class="card h-100">
                 <div class="card-body">
                     <h5 class="card-title">💬 Komunikacija</h5>
-                    <p class="card-text text-muted">Plan komunikacije i mail na projektu</p>
+                    <p class="card-text text-muted">Plan komunikacije, mail i imenik podizvođača</p>
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Vidi plan komunikacije
                     </a>
                     <a href="{{ route('projects.communication.mail', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
                         Mail
                     </a>
+                    @if(auth()->user() && \App\Support\PodizvodjacKontaktDirectoryAccess::canView(auth()->user(), $project))
+                    <a href="{{ route('projects.podizvodjac-kontakti', $project) }}" class="btn btn-outline-secondary btn-sm w-100 mt-1">
+                        Imenik kontakata podizvođača
+                    </a>
+                    @endif
                 </div>
             </div>
         </div>
