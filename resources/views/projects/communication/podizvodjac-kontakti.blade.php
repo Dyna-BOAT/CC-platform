@@ -14,24 +14,117 @@
             <p class="text-muted small mb-0">{{ $project->name ?? '' }}</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            @if($canAddContacts && $partners->isNotEmpty())
-                <button type="button"
-                        class="btn btn-primary btn-sm js-add-kontakt"
-                        data-bs-toggle="modal"
-                        data-bs-target="#imenikKontaktModal"
-                        data-partner-id="{{ $firstPartner?->id }}">
-                    <i class="bi bi-plus-lg me-1"></i> Dodaj kontakt
-                </button>
-            @endif
             <a href="{{ route('projects.communication-plan', $project) }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-people me-1"></i> Matrica komunikacije
             </a>
         </div>
     </div>
 
+    @if($canAddContacts)
+    <div class="card mb-4" id="imenik-dodaj">
+        <div class="card-header bg-light">
+            <strong>Dodaj firmu na imenik</strong>
+        </div>
+        <div class="card-body">
+            <ul class="nav nav-tabs mb-3" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" id="tab-pretraga" data-bs-toggle="tab" data-bs-target="#pane-pretraga" type="button">Pretraga firme</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="tab-nova" data-bs-toggle="tab" data-bs-target="#pane-nova" type="button">Nova firma</button>
+                </li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="pane-pretraga">
+                    <form method="POST" action="{{ route('projects.podizvodjac-kontakti.attach', $project) }}" id="imenik-postojeca-form">
+                        @csrf
+                        <input type="hidden" name="mode" value="postojeca">
+                        <input type="hidden" name="partner_id" id="imenik-partner-id" value="">
+                        <label class="form-label small text-muted" for="imenik-firma-q">Firma (naziv ili PIB)</label>
+                        <div class="input-group input-group-sm mb-2" style="max-width: 420px;">
+                            <input type="search" class="form-control" id="imenik-firma-q" placeholder="Ukucajte bar 2 slova" autocomplete="off">
+                            <button class="btn btn-outline-secondary" type="button" id="imenik-firma-trazi">Traži</button>
+                        </div>
+                        <div id="imenik-firma-rezultat" class="list-group mb-3" style="max-width: 520px;"></div>
+                        <div id="imenik-kontakti-box" class="d-none">
+                            <div class="fw-semibold mb-2" id="imenik-firma-naziv"></div>
+                            <div id="imenik-kontakti-lista" class="mb-3"></div>
+                            <div class="border rounded p-3 bg-light mb-3">
+                                <div class="fw-semibold mb-2">Novi kontakt</div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label small" for="imenik-novo-ime">Ime i prezime</label>
+                                        <input type="text" name="ime" id="imenik-novo-ime" class="form-control form-control-sm" placeholder="npr. Petar Petrović">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small" for="imenik-novo-email">Email</label>
+                                        <input type="email" name="email" id="imenik-novo-email" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small" for="imenik-novo-tel">Telefon</label>
+                                        <input type="text" name="telefon" id="imenik-novo-tel" class="form-control form-control-sm">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small" for="imenik-novo-poz">Pozicija</label>
+                                        <input type="text" name="pozicija" id="imenik-novo-poz" class="form-control form-control-sm">
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary btn-sm" type="submit">Dodaj na imenik</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="tab-pane fade" id="pane-nova">
+                    <form method="POST" action="{{ route('projects.podizvodjac-kontakti.attach', $project) }}">
+                        @csrf
+                        <input type="hidden" name="mode" value="nova">
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-5">
+                                <label class="form-label small" for="imenik-nova-naziv">Naziv firme</label>
+                                <input type="text" name="naziv" id="imenik-nova-naziv" class="form-control form-control-sm" required maxlength="255">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small" for="imenik-nova-pib">PIB</label>
+                                <input type="text" name="pib" id="imenik-nova-pib" class="form-control form-control-sm" required maxlength="255">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small" for="imenik-nova-email">Email firme</label>
+                                <input type="email" name="email_firme" id="imenik-nova-email" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <div class="border rounded p-3 bg-light mb-3">
+                            <div class="fw-semibold mb-2">Novi kontakt</div>
+                            <p class="small text-muted mb-2">Može ostati prazno. Firma i dalje ulazi u imenik projekta.</p>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small">Ime i prezime</label>
+                                    <input type="text" name="ime" class="form-control form-control-sm" placeholder="npr. Petar Petrović">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Email</label>
+                                    <input type="email" name="email" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Telefon</label>
+                                    <input type="text" name="telefon" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Pozicija</label>
+                                    <input type="text" name="pozicija" class="form-control form-control-sm">
+                                </div>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm" type="submit">Sačuvaj firmu</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     <div class="card mb-4">
         <div class="card-header bg-light">
-            <strong>Kontakti firmi ugovorenih ili dodeljenih na planu podugovaranja</strong>
+            <strong>Kontakti firmi na planu podugovaranja i firme dodate na imenik</strong>
         </div>
         <div class="card-body">
             <div class="mb-3">
@@ -78,6 +171,9 @@
                                     <td>
                                         @if($loop->first)
                                             <strong>{{ $partner->naziv }}</strong>
+                                            @if($partner->imenik_rucno)
+                                                <span class="badge text-bg-light border ms-1">na imeniku</span>
+                                            @endif
                                             @if($partner->email)
                                                 <div class="small text-muted">{{ $partner->email }}</div>
                                             @endif
@@ -143,7 +239,7 @@
                         @empty
                             <tr>
                                 <td colspan="{{ $canAddContacts ? 6 : 5 }}" class="text-center text-muted py-4">
-                                    Nema podizvođača sa plana podugovaranja ili ugovora za ovaj projekat.
+                                    Nema firmi na planu podugovaranja ni na imeniku ovog projekta.
                                 </td>
                             </tr>
                         @endforelse
@@ -208,6 +304,88 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const firmaQ = document.getElementById('imenik-firma-q');
+    const firmaBtn = document.getElementById('imenik-firma-trazi');
+    const firmaList = document.getElementById('imenik-firma-rezultat');
+    const kontaktiBox = document.getElementById('imenik-kontakti-box');
+    const kontaktiLista = document.getElementById('imenik-kontakti-lista');
+    const firmaNaziv = document.getElementById('imenik-firma-naziv');
+    const partnerIdEl = document.getElementById('imenik-partner-id');
+    const postojecaForm = document.getElementById('imenik-postojeca-form');
+    const firmeUrl = @json(route('projects.podizvodjac-kontakti.firme', $project));
+
+    function esc(value) {
+        return String(value || '').replace(/[&<>"']/g, function (ch) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+        });
+    }
+
+    function showFirma(firma) {
+        if (!partnerIdEl || !kontaktiBox || !kontaktiLista || !firmaNaziv) return;
+        partnerIdEl.value = String(firma.id);
+        firmaNaziv.textContent = firma.naziv + (firma.pib ? ' · PIB ' + firma.pib : '');
+        const contacts = Array.isArray(firma.kontakti) ? firma.kontakti : [];
+        if (contacts.length === 0) {
+            kontaktiLista.innerHTML = '<p class="text-muted small mb-0">Ova firma nema kontakte. Upišite novi ispod.</p>';
+        } else {
+            kontaktiLista.innerHTML = '<div class="small text-muted mb-1">Izaberite postojeće kontakte</div>' + contacts.map(function (k) {
+                const meta = [k.pozicija, k.email, k.telefon].filter(Boolean).join(' · ');
+                return '<div class="form-check">'
+                    + '<input class="form-check-input" type="checkbox" name="kontakt_ids[]" value="' + esc(k.id) + '" id="imenik-k-' + esc(k.id) + '">'
+                    + '<label class="form-check-label" for="imenik-k-' + esc(k.id) + '">' + esc(k.ime)
+                    + (k.inactive ? ' <span class="text-muted">(nije aktivan)</span>' : '')
+                    + (meta ? '<div class="small text-muted">' + esc(meta) + '</div>' : '')
+                    + '</label></div>';
+            }).join('');
+        }
+        kontaktiBox.classList.remove('d-none');
+    }
+
+    async function traziFirme() {
+        if (!firmaQ || !firmaList) return;
+        const q = (firmaQ.value || '').trim();
+        firmaList.innerHTML = '';
+        if (q.length < 2) {
+            firmaList.innerHTML = '<div class="text-muted small">Ukucajte bar 2 slova.</div>';
+            return;
+        }
+        const response = await fetch(firmeUrl + '?q=' + encodeURIComponent(q), {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok) {
+            firmaList.innerHTML = '<div class="text-danger small">Pretraga nije uspela.</div>';
+            return;
+        }
+        const data = await response.json();
+        const firme = Array.isArray(data.firme) ? data.firme : [];
+        if (firme.length === 0) {
+            firmaList.innerHTML = '<div class="text-muted small">Nema firme. Otvorite tab Nova firma.</div>';
+            return;
+        }
+        firme.forEach(function (firma) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'list-group-item list-group-item-action';
+            btn.textContent = firma.naziv + (firma.pib ? ' · ' + firma.pib : '');
+            btn.addEventListener('click', function () { showFirma(firma); });
+            firmaList.appendChild(btn);
+        });
+    }
+
+    firmaBtn?.addEventListener('click', traziFirme);
+    firmaQ?.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            traziFirme();
+        }
+    });
+    postojecaForm?.addEventListener('submit', function (event) {
+        if (!partnerIdEl || partnerIdEl.value === '') {
+            event.preventDefault();
+            firmaList.innerHTML = '<div class="text-danger small">Prvo izaberite firmu iz pretrage.</div>';
+        }
+    });
+
     const input = document.getElementById('js-podizvodjac-filter');
     const table = document.getElementById('js-podizvodjac-table');
     if (input && table) {

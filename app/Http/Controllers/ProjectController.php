@@ -14,6 +14,7 @@ use App\Models\StructureFolder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\DB;
 use Google\Exception;
@@ -275,6 +276,7 @@ class ProjectController extends Controller
 
         $kontakt = $partner->kontakti()->create($this->validatedPodizvodjacKontakt($request));
         app(PoslovniPartnerActivityLogger::class)->logKontaktCreated($partner, $kontakt);
+        $directory->attach($project, $partner, [(int) $kontakt->id]);
 
         return redirect()
             ->route('projects.podizvodjac-kontakti', $project)
@@ -299,6 +301,119 @@ class ProjectController extends Controller
         return redirect()
             ->route('projects.podizvodjac-kontakti', $project)
             ->with('success', 'Kontakt osoba je ažurirana.');
+    }
+
+    public function searchPodizvodjacFirme(
+        Request $request,
+        Project $project,
+        PodizvodjacKontaktDirectoryService $directory
+    ) {
+        $this->authorizePodizvodjacImenik($project);
+
+        return response()->json([
+            'firme' => $directory->searchFirms((string) $request->query('q', '')),
+        ]);
+    }
+
+    public function attachPodizvodjacImenik(
+        Request $request,
+        Project $project,
+        PodizvodjacKontaktDirectoryService $directory
+    ) {
+        $this->authorizePodizvodjacImenik($project);
+        abort_unless(
+            Schema::hasTable('project_podizvodjac_imenici'),
+            503,
+            'Imenik još nije uključen. Na serveru pokrenite migraciju.'
+        );
+
+        if (trim((string) $request->input('ime', '')) !== '') {
+            $this->validatedPodizvodjacKontakt($request);
+        }
+
+        $mode = (string) $request->input('mode', 'postojeca');
+        if ($mode === 'nova') {
+            $partner = $this->resolveNewPodizvodjacFirma($request);
+            $reused = (bool) $partner->getAttribute('imenik_postojeca');
+        } else {
+            $data = $request->validate([
+                'partner_id' => 'required|integer|exists:poslovni_partners,id',
+            ]);
+            $partner = PoslovniPartner::query()->findOrFail((int) $data['partner_id']);
+            abort_if($partner->tip === PoslovniPartner::TIP_OSTALO, 422, 'Ta firma nije u imeniku partnera.');
+            $reused = false;
+        }
+
+        $picked = collect($request->input('kontakt_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values();
+        $owned = $partner->kontakti()->whereIn('id', $picked)->pluck('id')->map(fn ($id) => (int) $id);
+        $ids = $owned->all();
+
+        if (trim((string) $request->input('ime', '')) !== '') {
+            $kontakt = $partner->kontakti()->create($this->validatedPodizvodjacKontakt($request));
+            app(PoslovniPartnerActivityLogger::class)->logKontaktCreated($partner, $kontakt);
+            $ids[] = (int) $kontakt->id;
+        }
+
+        $directory->attach($project, $partner, $ids);
+
+        $message = $ids === []
+            ? 'Firma je dodata na imenik projekta.'
+            : 'Kontakti su dodati na imenik projekta.';
+        if ($reused) {
+            $message = 'Firma sa tim PIB-om ili nazivom već postoji. '.$message;
+        }
+
+        return redirect()
+            ->route('projects.podizvodjac-kontakti', $project)
+            ->with('success', $message);
+    }
+
+    private function authorizePodizvodjacImenik(Project $project): void
+    {
+        abort_unless(
+            $this->canAccessProject($project, auth()->user())
+                || PodizvodjacKontaktDirectoryAccess::canView(auth()->user(), $project),
+            403,
+            'Nemate pristup imeniku kontakata podizvođača za ovaj projekat.'
+        );
+        abort_unless(
+            PodizvodjacKontaktDirectoryAccess::canAdd(auth()->user(), $project),
+            403,
+            'Nemate pravo da unosite kontakte podizvođača.'
+        );
+    }
+
+    private function resolveNewPodizvodjacFirma(Request $request): PoslovniPartner
+    {
+        $data = $request->validate([
+            'naziv' => 'required|string|max:255',
+            'pib' => 'required|string|max:255',
+            'email_firme' => 'nullable|email|max:255',
+        ]);
+        $naziv = trim((string) $data['naziv']);
+        $pib = trim((string) $data['pib']);
+        $existing = PoslovniPartner::query()->where('pib', $pib)->first()
+            ?? PoslovniPartner::query()->where('naziv', $naziv)->first();
+        if ($existing) {
+            $existing->setAttribute('imenik_postojeca', true);
+
+            return $existing;
+        }
+
+        $partner = PoslovniPartner::query()->create([
+            'naziv' => $naziv,
+            'pib' => $pib,
+            'email' => $data['email_firme'] ?? null,
+            'tip' => PoslovniPartner::TIP_PODIZVODJAC,
+            'user_id' => auth()->id(),
+        ]);
+        app(PoslovniPartnerActivityLogger::class)->logCreated($partner);
+
+        return $partner;
     }
 
     private function authorizePodizvodjacKontaktWrite(

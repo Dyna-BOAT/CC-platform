@@ -678,6 +678,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/imenik-podizvodjaca', [ProjectController::class, 'podizvodjacKontakti'])->name('projects.podizvodjac-kontakti');
+    Route::get('/projects/{project}/imenik-podizvodjaca/firme', [ProjectController::class, 'searchPodizvodjacFirme'])
+        ->name('projects.podizvodjac-kontakti.firme');
+    Route::post('/projects/{project}/imenik-podizvodjaca/firma', [ProjectController::class, 'attachPodizvodjacImenik'])
+        ->name('projects.podizvodjac-kontakti.attach');
     Route::post('/projects/{project}/imenik-podizvodjaca/{partner}/kontakt', [ProjectController::class, 'storePodizvodjacKontakt'])
         ->name('projects.podizvodjac-kontakti.store');
     Route::put('/projects/{project}/imenik-podizvodjaca/{partner}/kontakt/{kontakt}', [ProjectController::class, 'updatePodizvodjacKontakt'])
