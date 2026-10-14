@@ -2166,7 +2166,7 @@
                         <span class="input-group-text">%</span>
                     </div>
                 </div>
-                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema selektovanih ćelija ove ponude. Uključi <strong>Selektuj ćelije</strong> i označi redove.</div>
+                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema selektovanih ćelija cene ove ponude. Uključi <strong>Selektuj ćelije</strong> i označi jediničnu ili ukupno u kolonama ove ponude.</div>
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle mb-0">
                         <thead class="table-light">
@@ -2183,6 +2183,8 @@
                 </div>
                 <div id="oc-stamp-error" class="small text-danger mt-2 d-none"></div>
                 <div id="oc-stamp-ok" class="small text-success mt-2 d-none"></div>
+                <div id="oc-stamp-restored" class="small text-muted mt-2 d-none"></div>
+                <div id="oc-stamp-history" class="d-none"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -2191,6 +2193,8 @@
         </div>
     </div>
 </div>
+<script type="application/json" id="oc-pecat-istorija">@json($pecatIstorija ?? [])</script>
+<script type="application/json" id="oc-pecat-linije">@json(is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [])</script>
 
 {{-- Modal: JC na predmer linijama --}}
 <div class="modal fade" id="ocManualLinesModal" tabindex="-1" aria-hidden="true">
@@ -2581,6 +2585,24 @@
     if (!grid || !modalEl || !rowsBody || !marginInput || !saveBtn) return;
     let stampBidId = '';
     let stampRows = [];
+    const historyBox = document.getElementById('oc-stamp-history');
+    const restoredEl = document.getElementById('oc-stamp-restored');
+
+    function readJson(id, fallback) {
+        const el = document.getElementById(id);
+        if (!el) return fallback;
+        try {
+            const parsed = JSON.parse(el.textContent || '');
+            return parsed && typeof parsed === 'object' ? parsed : fallback;
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    let pecatHistory = readJson('oc-pecat-istorija', []);
+    let pecatLinije = readJson('oc-pecat-linije', {});
+    if (!Array.isArray(pecatHistory)) pecatHistory = [];
+    if (!pecatLinije || Array.isArray(pecatLinije)) pecatLinije = {};
 
     function parseAmount(text) {
         let t = String(text || '').replace(/\u00a0/g, '').replace(/\s/g, '');
@@ -2644,18 +2666,36 @@
     }
 
     function rowsForBid(bidId) {
+        const id = String(bidId);
         const seen = new Set();
         const out = [];
-        grid.querySelectorAll('td.oc-copy-sel').forEach(function (td) {
+        grid.querySelectorAll('td.oc-copy-sel[data-bid-col="' + id + '"]').forEach(function (td) {
+            const kind = td.getAttribute('data-bid-kind') || '';
+            if (kind !== 'cena' && kind !== 'ukupno') return;
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || seen.has(tr)) return;
-            const onThisBid = td.getAttribute('data-bid-col') === String(bidId);
-            const onPredmer = !td.getAttribute('data-bid-col');
-            if (!onThisBid && !onPredmer) return;
-            if (!tr.querySelector('td[data-bid-col="' + bidId + '"]')) return;
             seen.add(tr);
             const lineId = tr.getAttribute('data-line-id') || '';
             if (lineId === '') return;
+            const cenaTd = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"]');
+            out.push({
+                lineId: lineId,
+                sifra: tr.getAttribute('data-oc-sifra') || '',
+                opis: tr.getAttribute('data-oc-opis') || '',
+                cena: cellAmount(cenaTd),
+                kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || '')
+            });
+        });
+        return out;
+    }
+
+    function rowsFromEarlierStamp(bidId) {
+        const out = [];
+        Object.keys(pecatLinije).forEach(function (lineId) {
+            const item = pecatLinije[lineId];
+            if (!item || String(item.bid_id) !== String(bidId)) return;
+            const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + lineId + '"]');
+            if (!tr) return;
             const cenaTd = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"]');
             out.push({
                 lineId: lineId,
@@ -2666,6 +2706,45 @@
             });
         });
         return out;
+    }
+
+    function lastMarginForBid(bidId) {
+        const hit = pecatHistory.find(function (event) {
+            return String(event.bid_id) === String(bidId) && event.margin_percent !== null && event.margin_percent !== undefined && event.margin_percent !== '';
+        });
+        return hit ? String(hit.margin_percent) : '';
+    }
+
+    function paintHistory(bidId) {
+        if (!historyBox) return;
+        historyBox.replaceChildren();
+        const mine = pecatHistory.filter(function (event) { return String(event.bid_id) === String(bidId); });
+        if (!mine.length) {
+            historyBox.classList.add('d-none');
+            return;
+        }
+        historyBox.classList.remove('d-none');
+        const title = document.createElement('div');
+        title.className = 'small fw-semibold mt-3 mb-2';
+        title.textContent = 'Istorija izbora';
+        historyBox.appendChild(title);
+        mine.forEach(function (event) {
+            const block = document.createElement('div');
+            block.className = 'border rounded p-2 mb-2 small';
+            const head = document.createElement('div');
+            head.className = 'text-muted mb-1';
+            const percent = event.margin_percent !== null && event.margin_percent !== undefined && event.margin_percent !== ''
+                ? String(event.margin_percent) + '%'
+                : '';
+            head.textContent = [event.at, event.user, percent].filter(Boolean).join(' · ');
+            block.appendChild(head);
+            (event.stavke || []).forEach(function (line) {
+                const row = document.createElement('div');
+                row.textContent = line;
+                block.appendChild(row);
+            });
+            historyBox.appendChild(block);
+        });
     }
 
     function paintRows() {
@@ -2693,12 +2772,17 @@
         stampBidId = btn.getAttribute('data-bid-id') || '';
         if (titleEl) titleEl.textContent = btn.getAttribute('data-bid-label') || 'ponuda';
         stampRows = rowsForBid(stampBidId);
+        const restored = stampRows.length === 0;
+        if (restored) stampRows = rowsFromEarlierStamp(stampBidId);
         const defined = grid.getAttribute('data-margin-defined') === '1';
-        marginInput.value = defined ? (grid.getAttribute('data-margin-percent') || '') : '';
+        const earlierMargin = lastMarginForBid(stampBidId);
+        marginInput.value = earlierMargin !== '' ? earlierMargin : (defined ? (grid.getAttribute('data-margin-percent') || '') : '');
         showNote(errorEl, '');
         showNote(okEl, '');
+        showNote(restoredEl, restored && stampRows.length ? 'Prikazan je raniji izbor pečata za ovu ponudu.' : '');
         saveBtn.disabled = false;
         paintRows();
+        paintHistory(stampBidId);
         if (window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
@@ -2718,7 +2802,7 @@
         showNote(errorEl, '');
         showNote(okEl, '');
         if (url === '' || stampBidId === '' || margin === null || stampRows.length === 0) {
-            showNote(errorEl, 'Unesi procenat i označi redove ove ponude.');
+            showNote(errorEl, 'Unesi procenat i označi ćelije cene ove ponude.');
             return;
         }
         saveBtn.disabled = true;
@@ -2747,7 +2831,18 @@
                 return;
             }
             showNote(okEl, 'Izlazna cena u ponudi iz tenderske dokumentacije je preračunata ovim procentom.');
-            paintStampedPredmer(out.data || {});
+            const saved = out.data || {};
+            paintStampedPredmer(saved);
+            if (saved.istorija) pecatHistory.unshift(saved.istorija);
+            (saved.predmer || []).forEach(function (row) {
+                pecatLinije[String(row.line_id)] = {
+                    bid_id: Number(stampBidId),
+                    margin_percent: margin,
+                    cena: row.cena,
+                    ukupno: row.ukupno
+                };
+            });
+            paintHistory(stampBidId);
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"] .oc-stamp-svg').forEach(function (icon) {
                 icon.classList.add('is-solid');
             });

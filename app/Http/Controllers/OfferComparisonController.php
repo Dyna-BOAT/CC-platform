@@ -747,6 +747,7 @@ class OfferComparisonController extends Controller
             : '';
         $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
+        $pecatIstorija = $this->pecatHistoryForView($comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -785,7 +786,8 @@ class OfferComparisonController extends Controller
             'sheetFilterOptions',
             'sheetFilterSelected',
             'readySheetRecap',
-            'stampedBidIds'
+            'stampedBidIds',
+            'pecatIstorija'
         ));
     }
 
@@ -1308,7 +1310,6 @@ class OfferComparisonController extends Controller
                 $previousPriced = StampPrice::apply($unit, (float) $previous['margin_percent'], $qty, $format);
             }
             $this->applyPriceSlot($comparison, $line, (int) $bid->id, $slot);
-            $this->storeJcIzmenaPick($comparison, $line, (int) $bid->id, $slot, false, null);
             $predmerLines[] = [
                 'line_id' => (int) $line->id,
                 'cena' => $priced['cena'],
@@ -1368,6 +1369,17 @@ class OfferComparisonController extends Controller
             ];
         }
         $meta['pecat_linije'] = $pecatLinije;
+        $stampAt = now()->format('d.m.Y H:i');
+        $stampEvent = [
+            'at' => $stampAt,
+            'user' => (string) (Auth::user()?->name ?: 'Korisnik'),
+            'bid_id' => (int) $bid->id,
+            'margin_percent' => $margin,
+            'stavke' => array_slice($linesText, 0, 40),
+        ];
+        $pecatIstorija = is_array($meta['pecat_istorija'] ?? null) ? array_values($meta['pecat_istorija']) : [];
+        $pecatIstorija[] = $stampEvent;
+        $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
         $meta['cell_notes'] = $this->stampCellNotes(
             $comparison,
             is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [],
@@ -1408,6 +1420,7 @@ class OfferComparisonController extends Controller
             'predmer' => $predmerLines,
             'slot' => $slot,
             'bid_id' => (int) $bid->id,
+            'istorija' => $stampEvent,
         ]);
     }
 
@@ -1529,7 +1542,134 @@ class OfferComparisonController extends Controller
             }
         }
 
+        $metaEvents = is_array($comparison->meta['pecat_istorija'] ?? null) ? $comparison->meta['pecat_istorija'] : [];
+        foreach ($metaEvents as $event) {
+            if (! is_array($event)) {
+                continue;
+            }
+            $bidId = (int) ($event['bid_id'] ?? 0);
+            if ($bidId > 0) {
+                $ids[$bidId] = $bidId;
+            }
+        }
+
         return array_values($ids);
+    }
+
+    /**
+     * Raniji pečati ove pripreme, najnoviji prvi. Stari zapisi su u logu pripreme.
+     *
+     * @return list<array{bid_id: int, at: string, user: string, margin_percent: mixed, stavke: list<string>}>
+     */
+    private function pecatHistoryForView(OfferComparison $comparison): array
+    {
+        $comparison->loadMissing('bids');
+        $byLabel = [];
+        foreach ($comparison->bids as $bid) {
+            $byLabel[$bid->displayLabel()] = (int) $bid->id;
+        }
+
+        $events = [];
+        $seen = [];
+        $metaEvents = is_array($comparison->meta['pecat_istorija'] ?? null) ? $comparison->meta['pecat_istorija'] : [];
+        foreach ($metaEvents as $event) {
+            if (! is_array($event)) {
+                continue;
+            }
+            $row = $this->pecatHistoryRow($event, $byLabel);
+            $events[] = ['sort' => $this->pecatHistorySort($row['at']), 'row' => $row];
+            $seen[$this->pecatHistoryKey($row)] = true;
+        }
+
+        if (Schema::hasTable('offer_comparison_activities')) {
+            $rows = OfferComparisonActivity::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->where('action', 'pecat_cena')
+                ->with('user:id,name')
+                ->orderByDesc('id')
+                ->limit(30)
+                ->get();
+            foreach ($rows as $row) {
+                $meta = is_array($row->meta) ? $row->meta : [];
+                $stavke = [];
+                $comment = trim((string) $row->comment);
+                if ($comment !== '') {
+                    $parts = preg_split('/\R/u', $comment) ?: [];
+                    array_shift($parts);
+                    foreach ($parts as $part) {
+                        $part = trim((string) $part);
+                        if ($part !== '') {
+                            $stavke[] = $part;
+                        }
+                    }
+                }
+                $built = $this->pecatHistoryRow([
+                    'bid_id' => $meta['bid_id'] ?? 0,
+                    'ponuda' => $meta['ponuda'] ?? '',
+                    'at' => $row->created_at?->format('d.m.Y H:i') ?? '',
+                    'user' => (string) ($row->user?->name ?: ''),
+                    'margin_percent' => $meta['marza'] ?? null,
+                    'stavke' => $stavke,
+                ], $byLabel);
+                if (isset($seen[$this->pecatHistoryKey($built)])) {
+                    continue;
+                }
+                $events[] = ['sort' => (int) ($row->created_at?->getTimestamp() ?? 0), 'row' => $built];
+                $seen[$this->pecatHistoryKey($built)] = true;
+            }
+        }
+
+        usort($events, fn (array $a, array $b) => $b['sort'] <=> $a['sort']);
+
+        return array_map(fn (array $item) => $item['row'], $events);
+    }
+
+    /**
+     * @param  array<string, mixed>  $event
+     * @param  array<string, int>  $byLabel
+     * @return array{bid_id: int, at: string, user: string, margin_percent: mixed, stavke: list<string>}
+     */
+    private function pecatHistoryRow(array $event, array $byLabel): array
+    {
+        $bidId = (int) ($event['bid_id'] ?? 0);
+        if ($bidId <= 0) {
+            $label = trim((string) ($event['ponuda'] ?? ''));
+            $bidId = $label !== '' && isset($byLabel[$label]) ? $byLabel[$label] : 0;
+        }
+        $stavke = [];
+        foreach (array_slice((array) ($event['stavke'] ?? []), 0, 40) as $line) {
+            $line = trim((string) $line);
+            if ($line !== '') {
+                $stavke[] = $line;
+            }
+        }
+
+        return [
+            'bid_id' => $bidId,
+            'at' => trim((string) ($event['at'] ?? '')),
+            'user' => trim((string) ($event['user'] ?? '')),
+            'margin_percent' => $event['margin_percent'] ?? null,
+            'stavke' => $stavke,
+        ];
+    }
+
+    /**
+     * @param  array{bid_id: int, at: string, margin_percent: mixed}  $row
+     */
+    private function pecatHistoryKey(array $row): string
+    {
+        return $row['bid_id'].'|'.$row['at'].'|'.(string) ($row['margin_percent'] ?? '');
+    }
+
+    private function pecatHistorySort(string $at): int
+    {
+        try {
+            $parsed = \Carbon\Carbon::createFromFormat('d.m.Y H:i', $at);
+
+            return $parsed instanceof \Carbon\Carbon ? $parsed->getTimestamp() : 0;
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /**
