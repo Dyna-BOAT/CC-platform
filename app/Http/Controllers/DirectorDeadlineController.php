@@ -34,21 +34,37 @@ class DirectorDeadlineController extends Controller
         if (! in_array($source, ['nabavka', 'ugovaranje', 'tender'], true)) {
             $source = '';
         }
+        $tone = (string) $request->query('ton', '');
+        if (! in_array($tone, ['planiran', 'istice', 'kasni'], true)) {
+            $tone = '';
+        }
 
         $from = $month->copy()->startOfMonth()->min(now()->subDays(90)->startOfDay());
         $to = $month->copy()->endOfMonth()->max(now()->addDays(120)->endOfDay());
         $data = $overview->collect($from, $to, $source);
         $showAll = $request->boolean('sve');
-        $list = array_slice($data['items'], 0, $showAll ? 300 : 12);
         $monthPrefix = $month->format('Y-m');
         $counts = ['kasni' => 0, 'istice' => 0, 'planiran' => 0];
+        $monthItems = [];
         foreach ($data['items'] as $item) {
             if (! str_starts_with((string) $item['date_key'], $monthPrefix)) {
                 continue;
             }
-            $tone = (string) $item['tone'];
-            if (isset($counts[$tone])) {
-                $counts[$tone]++;
+            $itemTone = (string) $item['tone'];
+            if (isset($counts[$itemTone])) {
+                $counts[$itemTone]++;
+            }
+            $monthItems[] = $item;
+        }
+        $visible = $tone === ''
+            ? $data['items']
+            : array_values(array_filter($monthItems, fn (array $item) => (string) $item['tone'] === $tone));
+        $list = array_slice($visible, 0, $showAll ? 300 : 12);
+        $dayTones = $data['days'];
+        if ($tone !== '') {
+            $dayTones = [];
+            foreach ($visible as $item) {
+                $dayTones[(string) $item['date_key']] = $tone;
             }
         }
 
@@ -65,7 +81,7 @@ class DirectorDeadlineController extends Controller
                     'key' => $key,
                     'in_month' => $cursor->month === $month->month,
                     'today' => $cursor->isToday(),
-                    'tone' => $data['days'][$key] ?? null,
+                    'tone' => $dayTones[$key] ?? null,
                 ];
                 $cursor->addDay();
             }
@@ -77,9 +93,10 @@ class DirectorDeadlineController extends Controller
             'weeks' => $weeks,
             'list' => $list,
             'counts' => $counts,
-            'total' => count($data['items']),
+            'total' => count($visible),
             'showAll' => $showAll,
             'source' => $source,
+            'tone' => $tone,
             'prevMonth' => $month->copy()->subMonth()->format('Y-m'),
             'nextMonth' => $month->copy()->addMonth()->format('Y-m'),
         ]);

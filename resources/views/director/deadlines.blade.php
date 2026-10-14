@@ -3,7 +3,16 @@
 
 @section('content')
 @php
-    $query = array_filter(['izvor' => $source]);
+    $tone = $tone ?? '';
+    $query = array_filter(['izvor' => $source, 'ton' => $tone]);
+    $toneLink = function (string $key) use ($source, $month, $showAll, $tone) {
+        return route('director.deadlines', array_filter([
+            'izvor' => $source,
+            'mesec' => $month->format('Y-m'),
+            'sve' => $showAll ? 1 : null,
+            'ton' => $tone === $key ? null : $key,
+        ]));
+    };
     $sources = [
         '' => 'Sve',
         'nabavka' => 'Plan nabavke',
@@ -24,17 +33,24 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             @foreach($sources as $key => $label)
-                <a href="{{ route('director.deadlines', array_filter(['izvor' => $key, 'mesec' => $month->format('Y-m'), 'sve' => $showAll ? 1 : null])) }}"
+                <a href="{{ route('director.deadlines', array_filter(['izvor' => $key, 'mesec' => $month->format('Y-m'), 'sve' => $showAll ? 1 : null, 'ton' => $tone ?: null])) }}"
                    class="btn btn-sm {{ $source === $key ? 'btn-dark' : 'btn-outline-dark' }}">{{ $label }}</a>
             @endforeach
         </div>
     </div>
 
-    <div class="d-flex flex-wrap gap-3 small mb-3">
-        <span><span class="d-inline-block rounded-circle me-1" style="width:.7rem;height:.7rem;background:#1f6b4a;"></span>Planiran {{ $counts['planiran'] ?? 0 }}</span>
-        <span><span class="d-inline-block rounded-circle me-1" style="width:.7rem;height:.7rem;background:#e7b089;"></span>Ističe {{ $counts['istice'] ?? 0 }}</span>
-        <span><span class="d-inline-block rounded-circle me-1" style="width:.7rem;height:.7rem;background:#c45c26;"></span>Kasni {{ $counts['kasni'] ?? 0 }}</span>
-        <span class="text-muted">u {{ $month->translatedFormat('F') }}</span>
+    <div class="d-flex flex-wrap gap-2 small mb-3">
+        @foreach([
+            'planiran' => ['Planiran', '#1f6b4a', $counts['planiran'] ?? 0],
+            'istice' => ['Ističe', '#e7b089', $counts['istice'] ?? 0],
+            'kasni' => ['Kasni', '#c45c26', $counts['kasni'] ?? 0],
+        ] as $key => [$label, $color, $count])
+            <a href="{{ $toneLink($key) }}"
+               class="text-decoration-none text-dark border rounded-pill px-2 py-1 {{ $tone === $key ? 'border-dark fw-semibold' : 'border-light' }}">
+                <span class="d-inline-block rounded-circle me-1" style="width:.7rem;height:.7rem;background:{{ $color }};"></span>{{ $label }} {{ $count }}
+            </a>
+        @endforeach
+        <span class="text-muted align-self-center">u {{ $month->translatedFormat('F') }}</span>
     </div>
 
     <div class="row g-3">
@@ -101,7 +117,7 @@
                             </div>
                         </a>
                     @empty
-                        <div class="list-group-item text-muted">Nema rokova u ovom periodu.</div>
+                        <div class="list-group-item text-muted">{{ $tone !== '' ? 'Nema rokova sa ovim statusom u izabranom mesecu.' : 'Nema rokova u ovom periodu.' }}</div>
                     @endforelse
                 </div>
                 @if(! $showAll && $total > count($list))
