@@ -23,17 +23,31 @@
         <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Projekat</a>
     </div>
 
+    @php
+        $hints = [
+            'upiti' => 'Liste ponuda ovog projekta ili njegovog tendera kojima je mejl poslat (datum slanja ili broj poslatih mejlova). U zbiru se svaka lista računa jednom.',
+            'pristigle' => 'Dokumenti ponuda okačeni na te liste (broj fajlova na listi, ne broj lista).',
+            'pozicije' => 'Stavke poslednjeg predmer drafta koji već ima kategoriju. Jedna pozicija je jedinstvena šifra ili redni broj na tom sheetu.',
+            'prepoznato' => 'Pozicija predmera uparena sa redom plana podugovaranja: prvo šifra ili redni broj, pa sličnost opisa od 78% u istoj grupi radova.',
+            'ugovoreno' => 'Prepoznat red plana koji ima ugovor podizvođača ili unet datum potpisivanja ugovora.',
+            'grupa' => 'Šifarnik grupa radova: šifra i naziv grupe sa stavke predmera ili sa liste ponuda.',
+            'sheet' => 'Naziv sheeta iz izvora predmer drafta.',
+            'upiti_grupe' => 'Broj poslatih upita grupe radova tog sheeta. Ista lista ulazi u svaku svoju grupu, pa se broj ponavlja na sheetovima te grupe.',
+            'chart_grupa' => 'Levi stubac: poslati upiti te grupe. Desni stubac: dokumenti ponuda na tim listama. Lista u više grupa ulazi u svaku.',
+            'chart_sheet' => 'Pozicije, prepoznate i ugovorene stavke tog sheeta iz predmer drafta i plana podugovaranja.',
+        ];
+    @endphp
     <div class="row g-2 mb-3">
         @foreach([
-            ['Poslati upiti', $totals['upiti'] ?? 0],
-            ['Pristigli dokumenti', $totals['pristigle'] ?? 0],
-            ['Pozicije predmera', $totals['pozicije'] ?? 0],
-            ['Prepoznato na planu', $totals['prepoznato'] ?? 0],
-            ['Ugovoreno', $totals['ugovoreno'] ?? 0],
-        ] as [$label, $value])
+            ['Poslati upiti', $totals['upiti'] ?? 0, $hints['upiti']],
+            ['Pristigli dokumenti', $totals['pristigle'] ?? 0, $hints['pristigle']],
+            ['Pozicije predmera', $totals['pozicije'] ?? 0, $hints['pozicije']],
+            ['Prepoznato na planu', $totals['prepoznato'] ?? 0, $hints['prepoznato']],
+            ['Ugovoreno', $totals['ugovoreno'] ?? 0, $hints['ugovoreno']],
+        ] as [$label, $value, $hint])
             <div class="col-6 col-md">
-                <div class="border rounded p-2 h-100">
-                    <div class="small text-muted">{{ $label }}</div>
+                <div class="border rounded p-2 h-100" title="{{ $hint }}">
+                    <div class="small text-muted" style="cursor: help; text-decoration: underline dotted;">{{ $label }}</div>
                     <div class="h5 mb-0">{{ $value }}</div>
                 </div>
             </div>
@@ -54,7 +68,7 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <h2 class="h6">Po grupi radova</h2>
+                    <h2 class="h6" title="{{ $hints['chart_grupa'] }}" style="cursor: help; text-decoration: underline dotted;">Po grupi radova</h2>
                     <canvas id="presekGrupaChart" height="220"></canvas>
                 </div>
             </div>
@@ -62,7 +76,7 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <h2 class="h6">Po sheetu predmera</h2>
+                    <h2 class="h6" title="{{ $hints['chart_sheet'] }}" style="cursor: help; text-decoration: underline dotted;">Po sheetu predmera</h2>
                     <canvas id="presekSheetChart" height="220"></canvas>
                 </div>
             </div>
@@ -75,12 +89,12 @@
             <table class="table table-sm mb-0">
                 <thead>
                     <tr>
-                        <th>Grupa</th>
-                        <th class="text-end">Upiti</th>
-                        <th class="text-end">Pristigli dokumenti</th>
-                        <th class="text-end">Pozicije</th>
-                        <th class="text-end">Prepoznato</th>
-                        <th class="text-end">Ugovoreno</th>
+                        <th title="{{ $hints['grupa'] }}" style="cursor: help;">Grupa</th>
+                        <th class="text-end" title="{{ $hints['upiti'] }}" style="cursor: help;">Upiti</th>
+                        <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
+                        <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
+                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Prepoznato</th>
+                        <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -107,13 +121,13 @@
             <table class="table table-sm mb-0">
                 <thead>
                     <tr>
-                        <th>Sheet</th>
-                        <th>Grupa</th>
-                        <th class="text-end">Upiti grupe</th>
-                        <th class="text-end">Pristigli dokumenti</th>
-                        <th class="text-end">Pozicije</th>
-                        <th class="text-end">Prepoznato</th>
-                        <th class="text-end">Ugovoreno</th>
+                        <th title="{{ $hints['sheet'] }}" style="cursor: help;">Sheet</th>
+                        <th title="{{ $hints['grupa'] }}" style="cursor: help;">Grupa</th>
+                        <th class="text-end" title="{{ $hints['upiti_grupe'] }}" style="cursor: help;">Upiti grupe</th>
+                        <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
+                        <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
+                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Prepoznato</th>
+                        <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -146,6 +160,24 @@
     const teal = '#0f6f82';
     const orange = '#c47b4a';
     const green = '#1f6b4a';
+    const hints = @json($hints);
+    const tip = {
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    footer: function (items) {
+                        const label = items[0] && items[0].dataset ? items[0].dataset.label : '';
+                        if (label === 'Poslati upiti') return hints.upiti;
+                        if (label === 'Pristigli dokumenti') return hints.pristigle;
+                        if (label === 'Pozicije') return hints.pozicije;
+                        if (label === 'Prepoznato') return hints.prepoznato;
+                        if (label === 'Ugovoreno') return hints.ugovoreno;
+                        return '';
+                    }
+                }
+            }
+        }
+    };
 
     const grupaEl = document.getElementById('presekGrupaChart');
     if (grupaEl && grupe.length) {
@@ -158,7 +190,7 @@
                     { label: 'Pristigli dokumenti', data: grupe.map(function (row) { return row.pristigle; }), backgroundColor: orange }
                 ]
             },
-            options: { responsive: true, scales: { x: { ticks: { maxRotation: 40, minRotation: 0 } }, y: { beginAtZero: true } } }
+            options: Object.assign({ responsive: true, scales: { x: { ticks: { maxRotation: 40, minRotation: 0 } }, y: { beginAtZero: true } } }, tip)
         });
     }
 
@@ -174,7 +206,7 @@
                     { label: 'Ugovoreno', data: sheets.map(function (row) { return row.ugovoreno; }), backgroundColor: green }
                 ]
             },
-            options: { responsive: true, scales: { x: { ticks: { maxRotation: 40, minRotation: 0 } }, y: { beginAtZero: true } } }
+            options: Object.assign({ responsive: true, scales: { x: { ticks: { maxRotation: 40, minRotation: 0 } }, y: { beginAtZero: true } } }, tip)
         });
     }
 })();
