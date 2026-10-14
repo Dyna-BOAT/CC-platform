@@ -46,8 +46,8 @@
             ['Ugovoreno', $totals['ugovoreno'] ?? 0, $hints['ugovoreno']],
         ] as [$label, $value, $hint])
             <div class="col-6 col-md">
-                <div class="border rounded p-2 h-100" title="{{ $hint }}">
-                    <div class="small text-muted" style="cursor: help; text-decoration: underline dotted;">{{ $label }}</div>
+                <div class="border rounded p-2 h-100">
+                    <div class="small text-muted presek-hint" data-presek-hint="{{ $hint }}">{{ $label }}</div>
                     <div class="h5 mb-0">{{ $value }}</div>
                 </div>
             </div>
@@ -68,7 +68,7 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <h2 class="h6" title="{{ $hints['chart_grupa'] }}" style="cursor: help; text-decoration: underline dotted;">Po grupi radova</h2>
+                    <h2 class="h6 presek-hint" data-presek-hint="{{ $hints['chart_grupa'] }}">Po grupi radova</h2>
                     <canvas id="presekGrupaChart" height="220"></canvas>
                 </div>
             </div>
@@ -76,7 +76,7 @@
         <div class="col-lg-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
-                    <h2 class="h6" title="{{ $hints['chart_sheet'] }}" style="cursor: help; text-decoration: underline dotted;">Po sheetu predmera</h2>
+                    <h2 class="h6 presek-hint" data-presek-hint="{{ $hints['chart_sheet'] }}">Po sheetu predmera</h2>
                     <canvas id="presekSheetChart" height="220"></canvas>
                 </div>
             </div>
@@ -89,12 +89,12 @@
             <table class="table table-sm mb-0">
                 <thead>
                     <tr>
-                        <th title="{{ $hints['grupa'] }}" style="cursor: help;">Grupa</th>
-                        <th class="text-end" title="{{ $hints['upiti'] }}" style="cursor: help;">Upiti</th>
-                        <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
-                        <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
-                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Na dinamici</th>
-                        <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
+                        <th class="presek-hint" data-presek-hint="{{ $hints['grupa'] }}">Grupa</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['upiti'] }}">Upiti</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['pristigle'] }}">Pristigli dokumenti</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['pozicije'] }}">Pozicije</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['prepoznato'] }}">Na dinamici</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['ugovoreno'] }}">Ugovoreno</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -121,13 +121,13 @@
             <table class="table table-sm mb-0">
                 <thead>
                     <tr>
-                        <th title="{{ $hints['sheet'] }}" style="cursor: help;">Sheet</th>
-                        <th title="{{ $hints['grupa'] }}" style="cursor: help;">Grupa</th>
-                        <th class="text-end" title="{{ $hints['upiti_grupe'] }}" style="cursor: help;">Upiti grupe</th>
-                        <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
-                        <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
-                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Na dinamici</th>
-                        <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
+                        <th class="presek-hint" data-presek-hint="{{ $hints['sheet'] }}">Sheet</th>
+                        <th class="presek-hint" data-presek-hint="{{ $hints['grupa'] }}">Grupa</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['upiti_grupe'] }}">Upiti grupe</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['pristigle'] }}">Pristigli dokumenti</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['pozicije'] }}">Pozicije</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['prepoznato'] }}">Na dinamici</th>
+                        <th class="text-end presek-hint" data-presek-hint="{{ $hints['ugovoreno'] }}">Ugovoreno</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -149,12 +149,50 @@
         </div>
     </div>
 </div>
+<div id="presek-hover" hidden></div>
+<style>
+    .presek-hint { text-decoration: underline dotted; cursor: default; }
+    #presek-hover {
+        position: fixed;
+        z-index: 1080;
+        max-width: 320px;
+        background: #1f2933;
+        color: #fff;
+        font-size: 12px;
+        line-height: 1.4;
+        padding: 8px 10px;
+        border-radius: 6px;
+        pointer-events: none;
+    }
+</style>
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 (function () {
+    const box = document.getElementById('presek-hover');
+    function place(event) {
+        if (!box || box.hidden) return;
+        const pad = 12;
+        let x = event.clientX + pad;
+        let y = event.clientY + pad;
+        const rect = box.getBoundingClientRect();
+        if (x + rect.width > window.innerWidth - 8) x = event.clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - pad;
+        box.style.left = x + 'px';
+        box.style.top = y + 'px';
+    }
+    document.querySelectorAll('[data-presek-hint]').forEach(function (el) {
+        el.addEventListener('mouseenter', function (event) {
+            box.textContent = el.getAttribute('data-presek-hint') || '';
+            box.hidden = false;
+            place(event);
+        });
+        el.addEventListener('mousemove', place);
+        el.addEventListener('mouseleave', function () { box.hidden = true; });
+    });
+
     const grupe = @json($chartGrupe);
     const sheets = @json($chartSheets);
     const teal = '#0f6f82';
