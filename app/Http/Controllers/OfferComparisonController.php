@@ -171,9 +171,42 @@ class OfferComparisonController extends Controller
             ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
             ->values();
 
+        $fromProjectPredmer = $request->boolean('predmer_projekat') && (bool) $tender;
+        $finalVersion = null;
+        $dobijenNotice = null;
         $tenderPredmerFiles = [];
         $tenderPredmerError = null;
-        if ($tender) {
+        if ($tender && $fromProjectPredmer) {
+            try {
+                $finalVersion = $this->finalVersionDocuments($tender);
+                $tenderPredmerFiles = $finalVersion['files'];
+            } catch (\Throwable $e) {
+                $tenderPredmerError = 'Finalna verzija dokumenata tendera trenutno nije dostupna.';
+                \Log::warning('Finalna verzija tendera nije učitana', [
+                    'tender_id' => $tender->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+            if (mb_strtolower(trim((string) $tender->status)) !== 'dobijen') {
+                $listaDocs = collect();
+                $dobijenNotice = 'Tender nije u statusu Dobijen, pa nema ponuda za uparivanje.';
+            } else {
+                $listaDocs = $this->collectDobijenTenderOffers($tender, $projectId ? (int) $projectId : null);
+                $tenderDate = $tender->rok_za_predaju ?? $tender->created_at;
+                $dobijenNotice = 'Ponude za uparivanje su sa datuma tendera'
+                    .($tenderDate ? ' ('.$tenderDate->format('d.m.Y').')' : '')
+                    .', status Dobijen.';
+            }
+            $kategorijeSaDokumentima = $listaDocs
+                ->flatMap(fn ($d) => $d['grupa_ids'] ?? [])
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->filter()
+                ->values();
+            $grupeZaFilter = $grupeRadova
+                ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
+                ->values();
+        } elseif ($tender) {
             try {
                 $tenderPredmerFiles = $this->predmerFilesFromTenderDokumentacija($tender);
             } catch (\Throwable $e) {
@@ -188,6 +221,8 @@ class OfferComparisonController extends Controller
         $fromOld = old('selected_dokument_ids');
         if (is_array($fromOld)) {
             $preselectedDokumentIds = array_values(array_unique(array_map('intval', $fromOld)));
+        } elseif ($fromProjectPredmer) {
+            $preselectedDokumentIds = [];
         } elseif ($hasContext && $listaDocs->isNotEmpty()) {
             $excelIds = $listaDocs->where('is_excel', true)->pluck('dokument_id')->map(fn ($id) => (int) $id)->values();
             $pool = $excelIds->isNotEmpty()
@@ -211,7 +246,10 @@ class OfferComparisonController extends Controller
             'hasContext',
             'preselectedDokumentIds',
             'tenderPredmerFiles',
-            'tenderPredmerError'
+            'tenderPredmerError',
+            'fromProjectPredmer',
+            'finalVersion',
+            'dobijenNotice'
         ));
     }
 
@@ -279,6 +317,9 @@ class OfferComparisonController extends Controller
             'predmer_sheets.*' => 'string|max:191',
             'run_async' => 'nullable|boolean',
             'continue_without_predmer' => 'nullable|boolean',
+            'predmer_projekat' => 'nullable|boolean',
+            'predmer_file_ids' => 'nullable|array|max:20',
+            'predmer_file_ids.*' => 'string|max:128',
         ]);
 
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
@@ -396,8 +437,32 @@ class OfferComparisonController extends Controller
             }
         }
 
+        $selectedFinalIds = array_values(array_unique(array_filter(array_map(
+            static fn ($id) => trim((string) $id),
+            $data['predmer_file_ids'] ?? []
+        ))));
+
         if (! $predmerFileId && ! $hasPredmerUpload) {
-            if ($hasTender) {
+            if ($hasTender && $request->boolean('predmer_projekat')) {
+                $tenderForPredmer = Tender::find($data['tender_id']);
+                $pack = $tenderForPredmer ? $this->finalVersionDocuments($tenderForPredmer) : ['files' => []];
+                $wanted = array_flip($selectedFinalIds);
+                $tenderPredmerDocs = array_values(array_filter(
+                    $pack['files'],
+                    static fn (array $doc) => isset($wanted[(string) ($doc['file_id'] ?? '')])
+                ));
+                if ($tenderPredmerDocs === []) {
+                    return back()->withInput()->with(
+                        'error',
+                        'Izaberi bar jedan dokument iz finalne verzije tendera.'
+                    );
+                }
+                $fromTenderDocs = true;
+                $predmerFileId = $tenderPredmerDocs[0]['file_id'];
+                $predmerUrlFromOffer = $tenderPredmerDocs[0]['url'];
+                $predmerNameFromOffer = $tenderPredmerDocs[0]['name']
+                    .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
+            } elseif ($hasTender) {
                 $tenderForPredmer = Tender::find($data['tender_id']);
                 $tenderPredmerDocs = $tenderForPredmer
                     ? $this->predmerFilesFromTenderDokumentacija($tenderForPredmer)
@@ -3164,6 +3229,114 @@ class OfferComparisonController extends Controller
     private function looksLikePdf(string $filename): bool
     {
         return strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    /**
+     * Dokumenti finalne verzije: prihvaćena ponuda, inače poslednja verzija.
+     *
+     * @return array{folder: string, verzija_br: int, prihvacena: bool, label: string, files: list<array{file_id: string, name: string, path: string, url: string}>}
+     */
+    private function finalVersionDocuments(Tender $tender): array
+    {
+        $resolved = app(\App\Services\Predmer\TenderLatestPonudaPathResolver::class)->resolve($tender);
+        $folder = (string) ($resolved['folder_path'] ?? '');
+        $files = [];
+        if ($folder !== '') {
+            $this->walkFinalVersionFiles(new TenderStorage, $folder, $files);
+        }
+        usort($files, static fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+
+        return [
+            'folder' => $folder,
+            'verzija_br' => (int) ($resolved['verzija_br'] ?? 0),
+            'prihvacena' => (bool) ($resolved['prihvacena'] ?? false),
+            'label' => (string) ($resolved['source_label'] ?? ''),
+            'files' => array_slice($files, 0, 40),
+        ];
+    }
+
+    /**
+     * @param  list<array{file_id: string, name: string, path: string, url: string}>  $files
+     */
+    private function walkFinalVersionFiles(TenderStorage $storage, string $folder, array &$files): void
+    {
+        if (count($files) >= 40) {
+            return;
+        }
+        try {
+            $items = $storage->listContentsReliable($folder, false);
+        } catch (\Throwable) {
+            return;
+        }
+        foreach ($items as $item) {
+            if (! is_object($item) || ! method_exists($item, 'type') || ! method_exists($item, 'path')) {
+                continue;
+            }
+            if ($item->type() === 'dir') {
+                $this->walkFinalVersionFiles($storage, (string) $item->path(), $files);
+                continue;
+            }
+            if ($item->type() !== 'file') {
+                continue;
+            }
+            $path = (string) $item->path();
+            $name = basename($path);
+            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            if ($name === '' || str_starts_with($name, '~$') || ! in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
+                continue;
+            }
+            $fileId = $this->driveItemFileId($item);
+            if ($fileId === null) {
+                continue;
+            }
+            $files[] = [
+                'file_id' => $fileId,
+                'name' => $name,
+                'path' => $path,
+                'url' => 'https://drive.google.com/file/d/'.$fileId.'/view',
+            ];
+            if (count($files) >= 40) {
+                return;
+            }
+        }
+    }
+
+    private function collectDobijenTenderOffers(Tender $tender, ?int $projectId)
+    {
+        $docs = $this->collectListaDocuments((int) $tender->id, $projectId, null, false);
+        $date = $tender->rok_za_predaju ?? $tender->created_at;
+        if (! $date) {
+            return $docs->filter(fn (array $doc) => $this->listaBelongsToTender((int) $doc['lista_ponuda_id'], (int) $tender->id))->values();
+        }
+        $day = $date->toDateString();
+        $allowed = ListaPonuda::query()
+            ->where('tender_id', $tender->id)
+            ->where(function ($query) use ($day) {
+                $query->whereDate('datum_ponude', $day)
+                    ->orWhere(function ($inner) use ($day) {
+                        $inner->whereNull('datum_ponude')->whereDate('created_at', $day);
+                    });
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        $allowed = array_flip($allowed);
+
+        return $docs
+            ->filter(fn (array $doc) => isset($allowed[(int) ($doc['lista_ponuda_id'] ?? 0)]))
+            ->values();
+    }
+
+    private function listaBelongsToTender(int $listaId, int $tenderId): bool
+    {
+        if ($listaId <= 0) {
+            return false;
+        }
+
+        return ListaPonuda::query()
+            ->whereKey($listaId)
+            ->where('tender_id', $tenderId)
+            ->exists();
     }
 
     /**

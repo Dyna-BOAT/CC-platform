@@ -260,24 +260,21 @@
                     <h5 class="card-title">Priprema predmera</h5>
                     <p class="card-text text-muted small flex-grow-1">
                         @if($project->tender_id)
-                            Učitava predmer iz tenderske dokumentacije (Excel ili PDF). PDF sa tekstom se čita direktno; sken ide preko PaddleOCR.
+                            Finalna verzija dokumenata tendera i izbor za poređenje ponuda. Ponude za uparivanje su sa datuma tendera, status Dobijen. Kategorije (nova grupa radova) i veza sa dinamikom izvođenja ostaju na pripremi.
                         @else
-                            Projekat nema tender — možete <strong>uploadovati Excel ili PDF predmer / predračun</strong> lokalno, pa pripremiti dinamiku.
+                            Projekat nema tender — možete <strong>uploadovati Excel ili PDF predmer / predračun</strong> lokalno, dodati kategoriju i povezati dinamiku.
                         @endif
                     </p>
                     <div class="d-grid gap-2">
-                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-eye"></i> Pregled pripreme
-                        </a>
                         @if($project->tender_id)
-                        <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}"
-                              onsubmit="return confirm('Učitati predmer sa Drive-a i pokrenuti pripremu dinamike?');">
-                            @csrf
-                            <button type="submit" class="btn btn-primary btn-sm w-100">
-                                <i class="bi bi-lightning"></i> Učitaj predmer i pripremi
-                            </button>
-                        </form>
+                        <a href="{{ route('offer-comparison.create', ['tender_id' => $project->tender_id, 'project_id' => $project->id, 'predmer_projekat' => 1]) }}"
+                           class="btn btn-primary btn-sm">
+                            <i class="bi bi-ui-checks"></i> Izaberi dokumente i uporedi
+                        </a>
                         @endif
+                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-diagram-3"></i> Kategorije i dinamika
+                        </a>
                         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-link btn-sm text-muted">
                             Dinamika izvođenja →
                         </a>

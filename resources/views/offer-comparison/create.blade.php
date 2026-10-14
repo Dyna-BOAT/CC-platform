@@ -5,7 +5,7 @@
 <div class="container" style="max-width: 980px;">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h2 class="fw-bold mb-1">{{ ($tender ?? null) ? 'Analiza ponuda' : 'Novo poređenje ponuda' }}</h2>
+            <h2 class="fw-bold mb-1">{{ !empty($fromProjectPredmer) ? 'Priprema predmera' : (($tender ?? null) ? 'Analiza ponuda' : 'Novo poređenje ponuda') }}</h2>
             <p class="text-muted small mb-0">
                 @if($tender) Tender: <strong>{{ $tender->name }}</strong> @endif
                 @if($project) · Projekat: <strong>{{ $project->name }}</strong> @endif
@@ -18,10 +18,20 @@
            class="btn btn-outline-secondary btn-sm">← Nazad</a>
         @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
             <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                Priprema predmera
+                Kategorije i dinamika
             </a>
         @endif
     </div>
+
+    @if(!empty($fromProjectPredmer) && $project)
+        <div class="alert alert-light border small mb-3">
+            Ovde birate dokumente finalne verzije i ponude za uparivanje.
+            Dodavanje kategorija (nova grupa radova, šifra i naziv) i veza stavki sa dinamikom izvođenja su na
+            <a href="{{ route('dinamika.predmer-prepare', $project) }}">pripremi predmera</a>
+            i na
+            <a href="{{ route('dinamika.manage', $project) }}">dinamici izvođenja</a>.
+        </div>
+    @endif
 
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
@@ -38,6 +48,9 @@
         <input type="hidden" name="project_id" value="{{ $projectId ?? $project?->id }}">
         <input type="hidden" name="grupa_radova_id" id="oc-grupa-hidden" value="{{ old('grupa_radova_id', $grupaId) }}">
         <input type="hidden" name="continue_without_predmer" id="oc-continue-without-predmer" value="0">
+        @if(!empty($fromProjectPredmer))
+            <input type="hidden" name="predmer_projekat" value="1">
+        @endif
 
         <div class="card mb-3" id="oc-predmer-card">
             <div class="card-body">
@@ -47,8 +60,45 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">Predmer investitora @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
-                @if($tender ?? null)
+                <h6 class="fw-semibold">{{ !empty($fromProjectPredmer) ? 'Finalna verzija dokumenata tendera' : 'Predmer investitora' }} @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
+                @if(!empty($fromProjectPredmer))
+                    @if($tenderPredmerError)
+                        <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
+                    @elseif(($tenderPredmerFiles ?? []) === [])
+                        <div class="alert alert-warning py-2 small mb-0">
+                            U finalnoj verziji tendera nema Excel ili PDF dokumenata.
+                            @if(!empty($finalVersion['folder']))
+                                Folder: <code>{{ $finalVersion['folder'] }}</code>
+                            @endif
+                        </div>
+                    @else
+                        <p class="small text-muted mb-2">
+                            @if(!empty($finalVersion['prihvacena']))
+                                Prihvaćena ponuda
+                            @else
+                                Poslednja verzija ponude
+                            @endif
+                            @if(!empty($finalVersion['verzija_br']))
+                                (Ponuda_{{ $finalVersion['verzija_br'] }})
+                            @endif
+                            · {{ $finalVersion['folder'] ?? '' }}
+                        </p>
+                        @php $oldFinalIds = array_map('strval', (array) old('predmer_file_ids', [])); @endphp
+                        <div class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
+                            @foreach($tenderPredmerFiles as $doc)
+                                <div class="form-check">
+                                    <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
+                                           value="{{ $doc['file_id'] }}" id="final-doc-{{ $loop->index }}"
+                                           @checked($oldFinalIds === [] || in_array((string) $doc['file_id'], $oldFinalIds, true))>
+                                    <label class="form-check-label" for="final-doc-{{ $loop->index }}">
+                                        <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
+                                    </label>
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="small text-muted">Označite dokumente koji ulaze u poređenje. Excel i PDF iz ove verzije.</div>
+                    @endif
+                @elseif($tender ?? null)
                     @if($tenderPredmerError)
                         <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
                     @elseif(($tenderPredmerFiles ?? []) === [])
@@ -93,7 +143,10 @@
         @if($hasContext ?? false)
         <div class="card mb-3">
             <div class="card-body">
-                <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">(pristigle ponude)</span></h6>
+                <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">{{ !empty($fromProjectPredmer) ? '(sa datuma tendera, status Dobijen)' : '(pristigle ponude)' }}</span></h6>
+                @if(!empty($dobijenNotice))
+                    <div class="alert alert-light border py-2 small">{{ $dobijenNotice }}</div>
+                @endif
 
                 <div class="mb-3">
                     <label class="form-label">Pretraga po kategoriji radova</label>
@@ -263,6 +316,7 @@
 (function () {
     const hasContext = @json((bool) ($hasContext ?? false));
     const hasTender = @json((bool) ($tender ?? null));
+    const fromProjectPredmer = @json((bool) ($fromProjectPredmer ?? false));
     const tenderPredmerCount = @json(count($tenderPredmerFiles ?? []));
     const allDocs = @json(($listaDocs ?? collect())->values());
     const preselectedIds = @json(array_map('strval', $preselectedDokumentIds ?? []));
@@ -372,6 +426,9 @@
     let predmerModal = null;
 
     function hasPredmer() {
+        if (fromProjectPredmer) {
+            return document.querySelectorAll('.js-final-doc:checked').length > 0;
+        }
         if (hasTender) {
             return tenderPredmerCount > 0;
         }
@@ -416,6 +473,10 @@
                 return;
             }
             e.preventDefault();
+            if (fromProjectPredmer) {
+                alert('Izaberi bar jedan dokument iz finalne verzije tendera.');
+                return;
+            }
             if (hasTender) {
                 alert('U tenderskoj dokumentaciji nema Excel predmera. Dodaj predmer u folder tendera, pa ponovo otvori analizu.');
                 return;
