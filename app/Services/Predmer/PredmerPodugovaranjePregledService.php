@@ -2,13 +2,16 @@
 
 namespace App\Services\Predmer;
 
+use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\PlanUgovaranja;
 use App\Models\PredmerPrepareDraft;
 use App\Models\PredmerPrepareDraftRow;
 use App\Models\Project;
+use App\Models\UgovorPodizvodjac;
 use App\Support\PredmerPositionKey;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class PredmerPodugovaranjePregledService
@@ -21,8 +24,7 @@ class PredmerPodugovaranjePregledService
         $draft = $this->latestCategorizedDraft($project);
         $positions = $draft ? $this->positions($draft) : [];
         $offers = $this->offers($project);
-        $plan = $this->planIndex($project);
-        $matched = $this->matchPositions($positions, $plan);
+        $matched = $this->matchThroughDinamika($project, $positions);
 
         $grupe = $this->grupe($positions, $offers, $matched);
         $sheets = $this->sheets($positions, $offers, $matched, $grupe);
@@ -163,74 +165,115 @@ class PredmerPodugovaranjePregledService
     }
 
     /**
-     * @return list<array{keys: list<string>, opis: string, grupa_id: int, ugovoreno: bool}>
+     * Predmer position is tracked when the current dinamika version carries the same
+     * sheet and šifra or redni broj. It is contracted when that stavka is linked to a
+     * plan that has a subcontractor contract or status ugovoreno.
+     *
+     * @param  list<array{key: string, sheet: string, grupa_id: int, opis: string}>  $positions
+     * @return array<string, array{ugovoreno: bool}>
      */
-    private function planIndex(Project $project): array
+    private function matchThroughDinamika(Project $project, array $positions): array
     {
-        if (! Schema::hasTable('plan_ugovaranjas')) {
+        if ($positions === [] || ! Schema::hasTable('dinamika_izvodjenjas')) {
             return [];
         }
 
-        $items = PlanUgovaranja::query()
-            ->where('project_id', $project->id)
-            ->withCount('ugovoriPodizvodjaca')
-            ->limit(1500)
-            ->get(['id', 'sifra', 'opis', 'grupa_radova_id', 'potpisivanje_ugovora']);
-
-        $out = [];
-        foreach ($items as $item) {
-            $keys = array_values(array_filter([
-                PredmerPositionKey::sifraKey($item->sifra),
-                PredmerPositionKey::rbKey($item->sifra),
-            ]));
-            $out[] = [
-                'keys' => $keys,
-                'opis' => trim((string) ($item->opis ?? '')),
-                'grupa_id' => (int) ($item->grupa_radova_id ?? 0),
-                'ugovoreno' => (int) ($item->ugovori_podizvodjaca_count ?? 0) > 0 || $item->potpisivanje_ugovora !== null,
-            ];
+        $verzija = (int) (DinamikaIzvodjenja::query()->where('project_id', $project->id)->max('verzija_br') ?? 0);
+        if ($verzija <= 0) {
+            return [];
         }
 
-        return $out;
-    }
+        $hasSheet = Schema::hasColumn('dinamika_izvodjenjas', 'predmer_source_sheet');
+        $columns = ['id', 'sifra', 'pozicija_predmera', 'plan_ugovaranja_id'];
+        if ($hasSheet) {
+            $columns[] = 'predmer_source_sheet';
+        }
 
-    /**
-     * @param  list<array{key: string, sheet: string, grupa_id: int, opis: string}>  $positions
-     * @param  list<array{keys: list<string>, opis: string, grupa_id: int, ugovoreno: bool}>  $plan
-     * @return array<string, array{ugovoreno: bool}>
-     */
-    private function matchPositions(array $positions, array $plan): array
-    {
+        $bySheet = [];
         $byKey = [];
-        foreach ($plan as $index => $item) {
-            foreach ($item['keys'] as $key) {
-                $byKey[$key][] = $index;
+        $planIdsByDinamika = [];
+        $rows = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->where('verzija_br', $verzija)
+            ->get($columns);
+
+        foreach ($rows as $row) {
+            $key = PredmerPositionKey::sifraKey($row->sifra)
+                ?? PredmerPositionKey::rbKey($row->pozicija_predmera);
+            if ($key === null) {
+                continue;
+            }
+            $dinamikaId = (int) $row->id;
+            $planId = (int) ($row->plan_ugovaranja_id ?? 0);
+            if ($planId > 0) {
+                $planIdsByDinamika[$dinamikaId][$planId] = $planId;
+            }
+            $sheet = $hasSheet ? trim((string) ($row->predmer_source_sheet ?? '')) : '';
+            if ($sheet !== '') {
+                $bySheet[$sheet.'|'.$key][$dinamikaId] = $dinamikaId;
+            } else {
+                $byKey[$key][$dinamikaId] = $dinamikaId;
+            }
+        }
+
+        $dinamikaIds = [];
+        foreach ([$bySheet, $byKey] as $index) {
+            foreach ($index as $ids) {
+                foreach ($ids as $id) {
+                    $dinamikaIds[$id] = $id;
+                }
+            }
+        }
+
+        if ($dinamikaIds !== [] && Schema::hasTable('dinamika_plan_links')) {
+            $links = DB::table('dinamika_plan_links')
+                ->whereIn('dinamika_id', array_values($dinamikaIds))
+                ->get(['dinamika_id', 'plan_id']);
+            foreach ($links as $link) {
+                $planId = (int) ($link->plan_id ?? 0);
+                $dinamikaId = (int) ($link->dinamika_id ?? 0);
+                if ($planId > 0 && $dinamikaId > 0) {
+                    $planIdsByDinamika[$dinamikaId][$planId] = $planId;
+                }
+            }
+        }
+
+        $planIds = [];
+        foreach ($planIdsByDinamika as $set) {
+            foreach ($set as $planId) {
+                $planIds[$planId] = $planId;
+            }
+        }
+
+        $contractedPlans = [];
+        if ($planIds !== [] && Schema::hasTable('ugovor_podizvodjacs')) {
+            foreach (UgovorPodizvodjac::query()->whereIn('plan_ugovaranja_id', array_values($planIds))->pluck('plan_ugovaranja_id') as $planId) {
+                $contractedPlans[(int) $planId] = true;
+            }
+        }
+        if ($planIds !== [] && Schema::hasTable('plan_ugovaranjas')) {
+            foreach (PlanUgovaranja::query()->whereIn('id', array_values($planIds))->where('status', 'ugovoreno')->pluck('id') as $planId) {
+                $contractedPlans[(int) $planId] = true;
             }
         }
 
         $matched = [];
         foreach ($positions as $position) {
-            $hit = null;
-            foreach ($byKey[$position['key']] ?? [] as $index) {
-                $hit = $plan[$index];
-                break;
+            $sheetKey = $position['sheet'].'|'.$position['key'];
+            $ids = $bySheet[$sheetKey] ?? $byKey[$position['key']] ?? [];
+            if ($ids === []) {
+                continue;
             }
-            if ($hit === null && $position['opis'] !== '') {
-                $best = 0.0;
-                foreach ($plan as $item) {
-                    if ($position['grupa_id'] > 0 && $item['grupa_id'] > 0 && $position['grupa_id'] !== $item['grupa_id']) {
-                        continue;
-                    }
-                    $score = PredmerPositionKey::opisSimilarity($position['opis'], $item['opis']);
-                    if ($score >= 0.78 && $score > $best) {
-                        $best = $score;
-                        $hit = $item;
+            $ugovoreno = false;
+            foreach ($ids as $dinamikaId) {
+                foreach ($planIdsByDinamika[$dinamikaId] ?? [] as $planId) {
+                    if (isset($contractedPlans[$planId])) {
+                        $ugovoreno = true;
+                        break 2;
                     }
                 }
             }
-            if ($hit !== null) {
-                $matched[$position['sheet'].'|'.$position['key']] = ['ugovoreno' => $hit['ugovoreno']];
-            }
+            $matched[$sheetKey] = ['ugovoreno' => $ugovoreno];
         }
 
         return $matched;

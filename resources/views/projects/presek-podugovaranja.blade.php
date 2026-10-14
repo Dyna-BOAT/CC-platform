@@ -28,13 +28,13 @@
             'upiti' => 'Liste ponuda ovog projekta ili njegovog tendera kojima je mejl poslat (datum slanja ili broj poslatih mejlova). U zbiru se svaka lista računa jednom.',
             'pristigle' => 'Dokumenti ponuda okačeni na te liste (broj fajlova na listi, ne broj lista).',
             'pozicije' => 'Stavke poslednjeg predmer drafta koji već ima kategoriju. Jedna pozicija je jedinstvena šifra ili redni broj na tom sheetu.',
-            'prepoznato' => 'Pozicija predmera uparena sa redom plana podugovaranja: prvo šifra ili redni broj, pa sličnost opisa od 78% u istoj grupi radova.',
-            'ugovoreno' => 'Prepoznat red plana koji ima ugovor podizvođača ili unet datum potpisivanja ugovora.',
+            'prepoznato' => 'Stavka aktuelne verzije dinamike nosi istu šifru ili redni broj i isti sheet predmera.',
+            'ugovoreno' => 'Ta stavka dinamike je vezana za plan podugovaranja koji ima ugovor podizvođača ili status ugovoreno.',
             'grupa' => 'Šifarnik grupa radova: šifra i naziv grupe sa stavke predmera ili sa liste ponuda.',
             'sheet' => 'Naziv sheeta iz izvora predmer drafta.',
             'upiti_grupe' => 'Broj poslatih upita grupe radova tog sheeta. Ista lista ulazi u svaku svoju grupu, pa se broj ponavlja na sheetovima te grupe.',
             'chart_grupa' => 'Levi stubac: poslati upiti te grupe. Desni stubac: dokumenti ponuda na tim listama. Lista u više grupa ulazi u svaku.',
-            'chart_sheet' => 'Pozicije, prepoznate i ugovorene stavke tog sheeta iz predmer drafta i plana podugovaranja.',
+            'chart_sheet' => 'Pozicije sheeta iz predmer drafta. Na dinamici su one koje aktuelna dinamika prati. Ugovorene su one čiji je plan vezan i ima ugovor.',
         ];
     @endphp
     <div class="row g-2 mb-3">
@@ -42,7 +42,7 @@
             ['Poslati upiti', $totals['upiti'] ?? 0, $hints['upiti']],
             ['Pristigli dokumenti', $totals['pristigle'] ?? 0, $hints['pristigle']],
             ['Pozicije predmera', $totals['pozicije'] ?? 0, $hints['pozicije']],
-            ['Prepoznato na planu', $totals['prepoznato'] ?? 0, $hints['prepoznato']],
+            ['Na dinamici', $totals['prepoznato'] ?? 0, $hints['prepoznato']],
             ['Ugovoreno', $totals['ugovoreno'] ?? 0, $hints['ugovoreno']],
         ] as [$label, $value, $hint])
             <div class="col-6 col-md">
@@ -56,8 +56,8 @@
 
     <p class="small text-muted">
         Upit je lista ponuda kojoj je mejl poslat. Pristigla ponuda je dokument okačen na tu listu.
-        Pozicija predmera se prepoznaje po šifri ili rednom broju, kao u tenderskom predmeru, pa po opisu.
-        Ugovorena je kad plan podugovaranja ima ugovor ili datum potpisivanja.
+        Pozicija predmera je na dinamici kad je aktuelna verzija vodi po šifri ili rednom broju i sheetu.
+        Ugovorena je kad je ta stavka vezana za plan koji ima ugovor podizvođača.
     </p>
 
     @if($grupe === [] && $sheets === [])
@@ -93,7 +93,7 @@
                         <th class="text-end" title="{{ $hints['upiti'] }}" style="cursor: help;">Upiti</th>
                         <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
                         <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
-                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Prepoznato</th>
+                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Na dinamici</th>
                         <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
                     </tr>
                 </thead>
@@ -126,7 +126,7 @@
                         <th class="text-end" title="{{ $hints['upiti_grupe'] }}" style="cursor: help;">Upiti grupe</th>
                         <th class="text-end" title="{{ $hints['pristigle'] }}" style="cursor: help;">Pristigli dokumenti</th>
                         <th class="text-end" title="{{ $hints['pozicije'] }}" style="cursor: help;">Pozicije</th>
-                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Prepoznato</th>
+                        <th class="text-end" title="{{ $hints['prepoznato'] }}" style="cursor: help;">Na dinamici</th>
                         <th class="text-end" title="{{ $hints['ugovoreno'] }}" style="cursor: help;">Ugovoreno</th>
                     </tr>
                 </thead>
@@ -170,7 +170,7 @@
                         if (label === 'Poslati upiti') return hints.upiti;
                         if (label === 'Pristigli dokumenti') return hints.pristigle;
                         if (label === 'Pozicije') return hints.pozicije;
-                        if (label === 'Prepoznato') return hints.prepoznato;
+                        if (label === 'Na dinamici') return hints.prepoznato;
                         if (label === 'Ugovoreno') return hints.ugovoreno;
                         return '';
                     }
@@ -202,7 +202,7 @@
                 labels: sheets.map(function (row) { return row.sheet; }),
                 datasets: [
                     { label: 'Pozicije', data: sheets.map(function (row) { return row.pozicije; }), backgroundColor: teal },
-                    { label: 'Prepoznato', data: sheets.map(function (row) { return row.prepoznato; }), backgroundColor: orange },
+                    { label: 'Na dinamici', data: sheets.map(function (row) { return row.prepoznato; }), backgroundColor: orange },
                     { label: 'Ugovoreno', data: sheets.map(function (row) { return row.ugovoreno; }), backgroundColor: green }
                 ]
             },
