@@ -176,7 +176,7 @@
                             <div class="small text-muted mt-1">Kada je pretraga upisana, primaoci se prikazuju kao žuti okviri; isključite <strong>Uključi u slanje</strong> da osoba ne uđe u poruku (To/CC se onemogućavaju).</div>
                         </div>
                         <div class="mb-2">
-                            <div class="small text-muted mb-1">Izabrani primaoci:</div>
+                            <div class="small fw-bold mb-1">Izabrani primaoci:</div>
                             <div class="d-flex flex-wrap gap-2 align-items-center">
                                 <div class="d-flex flex-wrap gap-2 align-items-center">
                                     <span class="small text-muted me-1">To</span>
