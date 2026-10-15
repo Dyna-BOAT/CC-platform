@@ -31,6 +31,21 @@
         cursor: default;
         user-select: text;
     }
+
+    .communication-mail-page .comm-mail-section {
+        background: #e7eef5;
+        border: 1px solid #cfdbe8;
+        border-radius: 0.6rem;
+    }
+
+    .communication-mail-page .comm-mail-section:not(.card) {
+        padding: 1rem 1.1rem;
+    }
+
+    .communication-mail-page .comm-mail-section .border.rounded,
+    .communication-mail-page .comm-mail-section .bg-light {
+        background-color: #fff;
+    }
 </style>
 <div class="container mt-4 communication-mail-page">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -164,6 +179,7 @@
 
                 <div class="row g-3">
                     <div class="col-12">
+                        <div class="comm-mail-section">
                         <label class="form-label fw-semibold">Primaoci (iz matrice komunikacije)</label>
                         <div class="small text-muted mb-2">Označite <strong>To</strong> pored osobe u matrici — žuti tagovi iznad moraju imati bar jednog primaoca pod „To” (ne samo CC).</div>
                         <div class="mb-2">
@@ -237,8 +253,12 @@
                             <div id="js-matrix-recipient-empty" class="text-muted small py-2 d-none">Nema primaoca koji odgovaraju pretrazi.</div>
                         </div>
                         <div class="small text-muted mt-1">Napomena: ako osoba nema email, neće dobiti poruku.</div>
+                        </div>
                     </div>
 
+                    <div class="col-12">
+                        <div class="comm-mail-section">
+                        <div class="row g-3">
                     <div class="col-12 col-lg-6">
                         <label class="form-label fw-semibold">Predmet</label>
                         <input type="text" class="form-control" name="subject" value="{{ old('subject', $mailPrefillSubject ?? ('Komunikacija — ' . $project->name)) }}" required>
@@ -314,16 +334,22 @@
                             Na izabrani datum (ujutru) dobijate notifikaciju u portalu ako status nije „Potvrđeno".
                         </div>
                     </div>
+                        </div>
+                        </div>
+                    </div>
 
                     <div class="col-12">
+                        <div class="comm-mail-section">
                         <label class="form-label fw-semibold">Tekst poruke</label>
                         <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6">{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                         <div class="form-text text-muted">
                             Formatiranje teksta (podebljano, liste, linkovi) — isti editor kao pri slanju upita za ponudu.
                         </div>
+                        </div>
                     </div>
 
                     <div class="col-12">
+                        <div class="comm-mail-section">
                         <label class="form-label fw-semibold">Prilozi</label>
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <button type="button" class="btn btn-outline-primary btn-sm" id="btnOpenDrivePick" data-bs-toggle="modal" data-bs-target="#drivePickModal">
@@ -352,6 +378,7 @@
                                 Ako ne izaberete folder, koristi se struktura komunikacije po listi evidencije.
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     @if(empty($dopunskaPonudaMode) && ($dinamikaVezaForMail ?? collect())->isNotEmpty())
@@ -363,7 +390,7 @@
                             $vezaCollapseOpen = !empty($oldVezaIds);
                         @endphp
                         <div class="col-12">
-                            <div class="card border-secondary mb-0">
+                            <div class="card comm-mail-section border-secondary mb-0">
                                 <div class="card-header bg-light py-2 d-flex align-items-center justify-content-between gap-2">
                                     <button class="btn btn-link btn-sm text-decoration-none p-0 text-start" type="button"
                                             data-bs-toggle="collapse" data-bs-target="#js-dinamika-veza-collapse"
