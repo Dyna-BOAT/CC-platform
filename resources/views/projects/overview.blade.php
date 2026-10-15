@@ -264,21 +264,11 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">Priprema predmera</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        @if($project->tender_id)
-                            Finalna verzija dokumenata tendera i izbor za poređenje ponuda. Ponude za uparivanje su sa datuma tendera, status Dobijen. Kategorije (nova grupa radova) i veza sa dinamikom izvođenja ostaju na pripremi.
-                        @else
-                            Projekat nema tender — možete <strong>uploadovati Excel ili PDF predmer / predračun</strong> lokalno, dodati kategoriju i povezati dinamiku.
-                        @endif
+                        Dokumentacija tendera ili sačuvani predmer. Kategorije, jedna pozicija i veza sa dinamikom izvođenja. Poređenje ponuda je na kartici Analiza ponuda.
                     </p>
                     <div class="d-grid gap-2">
-                        @if($project->tender_id)
-                        <a href="{{ route('offer-comparison.create', ['tender_id' => $project->tender_id, 'project_id' => $project->id, 'predmer_projekat' => 1]) }}"
-                           class="btn btn-primary btn-sm">
-                            <i class="bi bi-ui-checks"></i> Izaberi dokumente i uporedi
-                        </a>
-                        @endif
-                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-diagram-3"></i> Kategorije i dinamika
+                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-primary btn-sm">
+                            <i class="bi bi-diagram-3"></i> Otvori pripremu predmera
                         </a>
                         <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-outline-dark btn-sm">
                             <i class="bi bi-bar-chart"></i> Presek podugovaranja
