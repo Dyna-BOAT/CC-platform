@@ -30,7 +30,7 @@
 
     @php
         $stavke = $matchedRows;
-        $total = count($stavke);
+        $total = count(array_filter($stavke, fn ($r) => ($r['row_type'] ?? 'stavka') === 'stavka'));
         $byTip = ['rad' => 0, 'materijal' => 0, 'radimaterijal' => 0];
         $sources = $draft->sources ?? collect();
         $aiStats = $meta['ai_stats'] ?? null;
@@ -84,8 +84,9 @@
     @endif
 
     <div class="alert alert-info py-2 small">
-        Stavki za dinamiku: <strong>{{ $total }}</strong>
-        (samo tip <code>stavka</code>). Opis, kategorije (pretraga ili grupa → vrsta → pozicija → podpozicija), JM, količina i cena se čuvaju u draftu i prenose u dinamiku.
+        Stavki za dinamiku: <strong>{{ $total }}</strong>.
+        Redovi Excela stoje u gridu onim redom kojim su u fajlu, uključujući naslov i rekapitulaciju.
+        Stavku kategorizuješ, a označene redove po potrebi spojiš u jednu poziciju pre predloga dinamike.
         Tipovi: Rad {{ $byTip['rad'] }} · Materijal {{ $byTip['materijal'] }} · RiM {{ $byTip['radimaterijal'] }}.
         @if(!empty($meta['loaded_sheets']))
             <span class="d-block mt-1">Sheet-ovi:
@@ -96,9 +97,9 @@
         @endif
         <span class="d-block mt-2">
             <strong>Akcija po stavci:</strong>
-            <em>Kreiraj novo</em> = nova stavka u predlogu dinamike;
-            <em>Poveži postojeće</em> = ažurira pronađeni match (kopija u novoj verziji, stara verzija ostaje);
-            <em>Preskoči</em> = ne ide u predlog.
+            <em>Kreiraj novo</em> = nova stavka, kad dinamike još nema ili red ne pripada postojećoj;
+            <em>Poveži postojeće</em> = označeni red ide na stavku postojeće dinamike (nova verzija, stara ostaje);
+            <em>Preskoči</em> = ne ide u predlog. Naslov, napomena i rekapitulacija su podrazumevano preskočeni.
             Score ≥ 75 automatski predlaže povezivanje. Možeš promeniti match u padajućoj listi.
             <span class="d-block mt-1">
                 <strong>Kategorija:</strong> match na šifarnik, ili izmeni pregled <em>Nova kategorija</em> (nivo, šifra, naziv) pa je dodaj.
@@ -176,12 +177,38 @@
             </div>
         @endif
 
+        @php
+            $gridGroups = [];
+            foreach ($stavke as $gridRow) {
+                $gridKey = (($gridRow['file_path'] ?? '') && ($gridRow['source_sheet'] ?? ''))
+                    ? (($gridRow['file_path'] ?? '').'::'.($gridRow['source_sheet'] ?? ''))
+                    : ('sheet:'.($gridRow['source_sheet'] ?? 'ostalo'));
+                $gridGroups[$gridKey][] = $gridRow;
+            }
+        @endphp
+        @forelse($gridGroups as $gridKey => $groupRows)
+            @php
+                $gridHeaders = [];
+                foreach ($groupRows as $headerRow) {
+                    if (! empty($headerRow['grid_headers']) && is_array($headerRow['grid_headers'])) {
+                        $gridHeaders = array_values($headerRow['grid_headers']);
+                        break;
+                    }
+                }
+                $sheetTitle = $groupRows[0]['source_sheet'] ?? 'Sheet';
+            @endphp
+            <div class="predmer-grid-block mb-3" data-source-key="{{ $gridKey }}">
+                <div class="small fw-semibold mb-1">{{ $sheetTitle }}</div>
         <div class="table-responsive border rounded" style="max-height: 70vh; overflow:auto;">
             <table class="table table-sm table-striped align-middle mb-0" style="font-size: 12px;">
                 <thead class="table-light sticky-top">
                     <tr>
                         <th style="width:36px;"></th>
                         <th>#</th>
+                        <th>Red</th>
+                        @foreach($gridHeaders as $gridHeader)
+                            <th style="min-width:90px;">{{ is_scalar($gridHeader) ? $gridHeader : '' }}</th>
+                        @endforeach
                         <th>Šifra</th>
                         <th style="min-width:180px;">Opis</th>
                         <th style="min-width:150px;">Pretraga kat.</th>
@@ -204,7 +231,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                @forelse($stavke as $row)
+                @foreach($groupRows as $row)
                     @php
                         $idx = (int) ($row['_idx'] ?? 0);
                         $tip = $row['tip_angazovanja'] ?? 'radimaterijal';
@@ -234,12 +261,18 @@
                     <tr data-idx="{{ $idx }}"
                         data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}"
                         data-sifra="{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}"
-                        data-pozicija-predmera="{{ $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? '' }}">
+                        data-pozicija-predmera="{{ $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? '' }}"
+                        @class(['table-secondary' => ($row['row_type'] ?? 'stavka') !== 'stavka'])>
                         <td>
                             <input type="checkbox" class="form-check-input js-row-sel" name="selected[]" value="{{ $idx }}"
-                                   data-action="{{ $action }}" checked>
+                                   data-action="{{ $action }}" @checked(($row['row_type'] ?? 'stavka') === 'stavka')>
                         </td>
                         <td class="text-muted">{{ $row['sort_index'] ?? ($idx + 1) }}</td>
+                        <td class="text-muted">{{ $row['source_row'] ?? '' }}</td>
+                        @php $gridCells = array_values($row['grid_values'] ?? []); @endphp
+                        @foreach($gridHeaders as $gridIndex => $gridHeader)
+                            <td class="small" style="max-width:220px; white-space:pre-wrap;">{{ is_scalar($gridCells[$gridIndex] ?? null) ? $gridCells[$gridIndex] : '' }}</td>
+                        @endforeach
                         <td>{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}</td>
                         <td>
                             <textarea name="rows[{{ $idx }}][opis_aktivnosti]"
@@ -473,12 +506,14 @@
                             </span>
                         </td>
                     </tr>
-                @empty
-                    <tr><td colspan="21" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
-                @endforelse
+                @endforeach
                 </tbody>
             </table>
         </div>
+            </div>
+        @empty
+            <div class="text-muted p-3">Nema stavki u draftu. Ponovo učitaj predmer da grid dobije redove Excela.</div>
+        @endforelse
     </form>
 </div>
 <script>
@@ -550,6 +585,10 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             btn.classList.remove('btn-outline-secondary');
             btn.classList.add('btn-dark', 'text-white');
+            document.querySelectorAll('#predmer-propose-form .predmer-grid-block').forEach(block => {
+                const blockSource = block.dataset.sourceKey || '';
+                block.style.display = (source === 'all' || blockSource === source) ? '' : 'none';
+            });
             document.querySelectorAll('#predmer-propose-form tbody tr[data-source-key]').forEach(row => {
                 const rowSource = row.dataset.sourceKey || '';
                 row.style.display = (source === 'all' || rowSource === source) ? '' : 'none';
@@ -968,7 +1007,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function sheetRows() {
         return [...document.querySelectorAll('#predmer-propose-form tbody tr[data-idx]')]
-            .filter(tr => tr.style.display !== 'none');
+            .filter(tr => tr.style.display !== 'none' && tr.closest('.predmer-grid-block')?.style.display !== 'none');
     }
 
     function checkedSheetRows() {

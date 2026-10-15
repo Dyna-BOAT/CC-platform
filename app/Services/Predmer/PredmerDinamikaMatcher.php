@@ -58,10 +58,16 @@ class PredmerDinamikaMatcher
     {
         $out = [];
         foreach ($predmerRows as $i => $row) {
+            $row['_idx'] = $row['_idx'] ?? $i;
             if (($row['row_type'] ?? 'stavka') !== 'stavka') {
+                $row['match_action'] = 'skip';
+                $row['match_dinamika_id'] = null;
+                $row['match_score'] = 0;
+                $row['match_label'] = null;
+                $row['match_candidates'] = [];
+                $out[] = $row;
                 continue;
             }
-            $row['_idx'] = $i;
             $out[] = $this->matchRow($row, $dinamika);
         }
 

@@ -25,7 +25,7 @@ class PredmerQuantityResolver
         $row['kolicina_status'] = 'ok';
         $row['kolicina_note'] = null;
 
-        if ($type === 'grupa') {
+        if ($type === 'grupa' || $type === 'kontekst') {
             $row['kolicina_status'] = 'n_a_grupa';
             $row['kolicina_final'] = null;
 

@@ -23,7 +23,6 @@ class PredmerPrepareForAiService
         private readonly PredmerRowNormalizer $normalizer,
         private readonly PredmerRowSorter $sorter,
         private readonly PredmerQuantityResolver $quantityResolver,
-        private readonly PredmerRowMerger $rowMerger,
         private readonly PredmerAiEnrichmentAgent $aiAgent,
         private readonly PredmerLocalUploadService $localUpload,
         private readonly PredmerPdfReader $pdfReader,
@@ -203,24 +202,57 @@ class PredmerPrepareForAiService
         foreach ($rawRows as $item) {
             $grupaNaziv = $item['grupa_radova_naziv']
                 ?? $item['sheet'];
-            $row = $this->normalizer->normalize($item['cells'], [
+            $meta = [
                 'source_file' => $item['source_file'],
                 'source_sheet' => $item['sheet'],
                 'source_row' => $item['row_number'],
                 'grupa_radova' => $grupaNaziv,
                 'grupa_radova_id' => $item['grupa_radova_id'] ?? null,
                 'grupa_radova_sifra' => $item['grupa_radova_sifra'] ?? null,
-            ]);
-            if ($row) {
-                $normalized[] = $row;
+                'file_path' => $item['file_path'] ?? null,
+            ];
+            $row = $this->normalizer->normalize($item['cells'], $meta);
+            $gridValues = array_values($item['grid_values'] ?? []);
+            $gridHeaders = array_values($item['grid_headers'] ?? []);
+            if (! $row) {
+                $text = trim(implode(' ', array_filter(array_map(
+                    fn ($value) => is_scalar($value) ? trim((string) $value) : '',
+                    $gridValues
+                ), fn ($value) => $value !== '')));
+                if ($text === '') {
+                    continue;
+                }
+                $row = array_merge($meta, [
+                    'row_type' => 'kontekst',
+                    'opis_aktivnosti' => mb_substr($text, 0, 500),
+                ]);
             }
+            $row['grid_headers'] = $gridHeaders;
+            $row['grid_values'] = $gridValues;
+            $row['file_path'] = $item['file_path'] ?? ($row['file_path'] ?? null);
+            $normalized[] = $row;
         }
         if (empty($normalized)) {
             throw new \RuntimeException('Nijedan red predmera nije prepoznat za izabrane grupe (sheet-ove).');
         }
 
-        $normalized = $this->rowMerger->merge($normalized);
         $rows = $this->quantityResolver->resolve($this->sorter->sort($normalized));
+        usort($rows, function (array $a, array $b): int {
+            $file = strcmp((string) ($a['source_file'] ?? ''), (string) ($b['source_file'] ?? ''));
+            if ($file !== 0) {
+                return $file;
+            }
+            $sheet = strcmp((string) ($a['source_sheet'] ?? ''), (string) ($b['source_sheet'] ?? ''));
+            if ($sheet !== 0) {
+                return $sheet;
+            }
+
+            return ((int) ($a['source_row'] ?? 0)) <=> ((int) ($b['source_row'] ?? 0));
+        });
+        foreach ($rows as $index => &$ordered) {
+            $ordered['sort_index'] = $index + 1;
+        }
+        unset($ordered);
         $stats = [];
         foreach ($rows as $r) {
             $st = $r['kolicina_status'] ?? 'ok';
@@ -485,6 +517,8 @@ class PredmerPrepareForAiService
                 'grupa_radova_id' => $grupa?->id,
                 'grupa_radova_naziv' => $grupa?->naziv,
                 'grupa_radova_sifra' => $grupa?->sifra,
+                'grid_headers' => array_values($item['grid_headers'] ?? []),
+                'grid_values' => array_values($item['grid_values'] ?? []),
             ];
         }
     }
