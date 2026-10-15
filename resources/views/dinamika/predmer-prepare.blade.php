@@ -40,68 +40,20 @@
         $driveFiles = $driveStatus['files'] ?? [];
         $hasPredmerFiles = count($driveFiles) > 0;
         $scanSources = $driveStatus['scan_sources'] ?? [];
-        $prihvacenaVerzija = $driveStatus['prihvacena_ponuda_verzija'] ?? null;
+        $prihvacenaVerzija = null;
+        $processedFiles = $processedFiles ?? [];
     @endphp
 
     <div class="card mb-4 {{ $hasPredmerFiles ? 'border-success' : 'border-warning' }}">
         <div class="card-header {{ $hasPredmerFiles ? 'bg-success bg-opacity-10' : 'bg-warning bg-opacity-10' }}">
-            <strong>
-                @if($isLocalPredmerSource)
-                    Predmer / predračun — lokalni upload
-                @else
-                    Predmer na Google Drive-u
-                @endif
-            </strong>
+            <strong>Predmer — dokumentacija i sačuvani fajlovi</strong>
         </div>
         <div class="card-body">
-            @if($isLocalPredmerSource)
-                <div class="alert alert-info small mb-3 py-2">
-                    Projekat nema povezan tender. Upload Excel ili PDF predmera / predračuna:
-                    <strong>lokalno</strong> za pripremu dinamike
-                    @if(!empty($driveStatus['drive_ready']))
-                        + arhiva na project Drive u folderu
-                        <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code>
-                        (upload samo admin; ostali mogu pregled/preuzimanje u Dokumentaciji).
-                    @else
-                        . Za arhivu na Drive, admin treba da autorizuje Google Drive projekta.
-                    @endif
-                </div>
                 <p class="small mb-2">
-                    Lokalni cache: <code>{{ $driveStatus['local_folder'] ?? ($folderPath ?: 'predmer_local/'.$project->id) }}</code>
-                    @if(!empty($driveStatus['drive_ready']))
-                        · Drive arhiva:
-                        <a href="{{ route('projects.folder', ['project' => $project, 'path' => $driveStatus['drive_folder'] ?? 'Predmeri i predračuni']) }}">
-                            {{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}
-                        </a>
-                    @endif
+                    Ponude se ovde ne učitavaju. Ako u dokumentaciji nema predmera, uploadujte fajl — čuva se u
+                    <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code>
+                    i lokalno za pripremu. Kad dokument prođe kroz pripremu, dobija oznaku <strong>Obrađen</strong>.
                 </p>
-            @else
-                <p class="small mb-2">
-                    Učitava se iz <strong>tenderske dokumentacije</strong> i
-                    @if($prihvacenaVerzija)
-                        <strong>prihvaćene ponude</strong> (Ponuda_{{ $prihvacenaVerzija }}).
-                    @else
-                        poslednje ponude (ako nema označene prihvaćene).
-                    @endif
-                </p>
-                @if($scanSources !== [])
-                    <ul class="small mb-2">
-                        @foreach($scanSources as $src)
-                            <li>
-                                <span class="badge bg-light text-dark">{{ $src['label'] ?? 'izvor' }}</span>
-                                <code>{{ $src['path'] ?? '' }}</code>
-                            </li>
-                        @endforeach
-                    </ul>
-                @else
-                    <p class="small mb-2">
-                        Primarni folder: <code>{{ $folderPath ?: '—' }}</code>
-                        @if(!empty($driveStatus['verzija_br']))
-                            <span class="text-muted">(Ponuda_{{ $driveStatus['verzija_br'] }})</span>
-                        @endif
-                    </p>
-                @endif
-            @endif
 
             @if(!empty($driveStatus['error']) && !$hasPredmerFiles)
                 <p class="small text-danger mb-2">{{ $driveStatus['error'] }}</p>
@@ -115,35 +67,29 @@
                                 <span class="text-muted">[{{ $f['source_label'] }}]</span>
                             @endif
                             {{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span>
+                            @if(!empty($processedFiles[mb_strtolower($f['name'])]))
+                                <span class="badge text-bg-success">Obrađen</span>
+                            @endif
                         </li>
                     @endforeach
                 </ul>
-            @elseif($isLocalPredmerSource)
-                <p class="mb-3">Još nema uploadovanog Excel/ZIP/PDF fajla. Uploadujte predmer ili predračun ispod.</p>
             @else
-                <p class="mb-3">Nema Excel/ZIP/PDF predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
+                <p class="mb-3">Nema predmera u dokumentaciji. Uploadujte dokument ispod — sačuvaćemo ga, a posle pripreme dobija oznaku Obrađen.</p>
             @endif
 
             <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
                 @csrf
                 <label class="form-label small fw-semibold">Upload predmera / predračuna (Excel, PDF ili ZIP)</label>
                 <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip,application/pdf">
-                @if($isLocalPredmerSource)
-                    <div class="form-text mb-2">
-                        Fajlovi se čuvaju lokalno za učitavanje sheet-ova
-                        @if(!empty($driveStatus['drive_ready']))
-                            i arhiviraju u <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code> na Drive projekta.
-                        @endif
-                    </div>
-                    <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
-                        <i class="bi bi-upload"></i> Upload Excel / PDF / ZIP
-                    </button>
-                @else
-                    <div class="form-text mb-2">Fajlovi idu u <code>{{ $folderPath }}</code> (poslednja verzija ponude, bez kreiranja nove verzije ako folder već postoji).</div>
-                    <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
-                        <i class="bi bi-cloud-upload"></i> Upload na Drive
-                    </button>
-                @endif
+                <div class="form-text mb-2">
+                    Fajl se čuva lokalno za učitavanje sheet-ova
+                    @if(!empty($driveStatus['drive_ready']))
+                        i u <code>{{ $driveStatus['drive_folder'] ?? 'Predmeri i predračuni' }}</code> na Drive projekta.
+                    @endif
+                </div>
+                <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
+                    <i class="bi bi-upload"></i> Sačuvaj dokument
+                </button>
             </form>
         </div>
     </div>
@@ -171,11 +117,7 @@
             </p>
             @if($sheetEntries === [])
                 <p class="small text-warning mb-0">
-                    @if($isLocalPredmerSource)
-                        Nema pronađenih sheet-ova ni PDF predmera. Uploadujte Excel/PDF/ZIP iznad, pa osvežite stranicu.
-                    @else
-                        Nema pronađenih sheet-ova ni PDF predmera na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.
-                    @endif
+                        Nema pronađenih sheet-ova. Sačuvajte dokument iznad, pa osvežite stranicu.
                 </p>
             @else
                     <div class="d-flex flex-wrap gap-2 mb-3">
@@ -432,9 +374,8 @@
                 </li>
                 <li>
                     <strong>Izvor:</strong>
-                    sa tenderom — tenderska dokumentacija / prihvaćena ponuda (Excel ili PDF);
-                    bez tendera — lokalni cache + folder arhive na project Drive-u.
-                    PDF: prvo native tekst, pa PaddleOCR za sken.
+                    dokumentacija tendera, bez ponuda. Ako dokumentacije nema, fajl se uploaduje i čuva
+                    u <code>Predmeri i predračuni</code>. Posle pripreme dokument dobija oznaku Obrađen.
                 </li>
                 <li>
                     <strong>Napomena vs izvor:</strong> u dinamiku, <em>napomena</em> = naziv sheet-a

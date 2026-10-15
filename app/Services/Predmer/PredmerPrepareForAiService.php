@@ -16,7 +16,6 @@ class PredmerPrepareForAiService
 {
     public function __construct(
         private readonly TenderStorage $storage,
-        private readonly TenderLatestPonudaPathResolver $pathResolver,
         private readonly TenderPredmerFileCollector $fileCollector,
         private readonly PredmerExcelReader $excelReader,
         private readonly PredmerZipExtractor $zipExtractor,
@@ -105,33 +104,24 @@ class PredmerPrepareForAiService
         $tender = $project->tender;
         $files = $this->resolveFiles($project);
         if ($files === []) {
-            if (! $tender) {
-                throw new \RuntimeException(
-                    'Nema Excel/ZIP/PDF predmera. Uploadujte fajl ispod (projekat nema tender — lokalni upload).'
-                );
-            }
-            $sources = $this->pathResolver->resolveSources($tender);
-            $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
-            throw new \RuntimeException('Nema Excel/ZIP/PDF predmera u: '.$paths);
+            throw new \RuntimeException(
+                'Nema predmera u dokumentaciji ni sačuvanog fajla. Uploadujte dokument ispod.'
+            );
         }
 
-        $sources = $tender
-            ? $this->pathResolver->resolveSources($tender)
-            : [
-                'scan_paths' => [[
-                    'label' => 'lokalni_upload',
-                    'path' => $this->localUpload->relativeDir($project),
-                ]],
-                'prihvacena_ponuda' => null,
-            ];
-        $resolved = $tender
-            ? $this->pathResolver->resolve($tender)
-            : [
-                'folder_path' => $this->localUpload->relativeDir($project),
-                'verzija_br' => null,
-                'source_label' => 'lokalni_upload',
-                'prihvacena' => false,
-            ];
+        $sources = [
+            'scan_paths' => [[
+                'label' => 'dokumentacija_i_arhiva',
+                'path' => $this->localUpload->relativeDir($project),
+            ]],
+            'prihvacena_ponuda' => null,
+        ];
+        $resolved = [
+            'folder_path' => $this->localUpload->relativeDir($project),
+            'verzija_br' => null,
+            'source_label' => 'dokumentacija_i_arhiva',
+            'prihvacena' => false,
+        ];
 
         $grupeById = GrupaRadova::query()
             ->orderBy('naziv')
@@ -292,12 +282,87 @@ class PredmerPrepareForAiService
      */
     private function resolveFiles(Project $project): array
     {
+        $files = $this->localUpload->listFiles($project);
         $tender = $project->tender;
-        if ($tender) {
-            return $this->collectPredmerFiles($tender);
+        if (! $tender) {
+            return $files;
         }
 
-        return $this->localUpload->listFiles($project);
+        $seen = [];
+        foreach ($files as $file) {
+            $seen[mb_strtolower((string) $file['name'])] = true;
+        }
+        foreach ($this->collectPredmerFiles($tender) as $file) {
+            $name = mb_strtolower((string) ($file['name'] ?? ''));
+            if ($name !== '' && isset($seen[$name])) {
+                continue;
+            }
+            $seen[$name] = true;
+            $files[] = $file;
+        }
+
+        return $files;
+    }
+
+    /**
+     * Dokumentacija tendera, bez foldera ponuda.
+     *
+     * @return array{files: list<array<string, mixed>>, scan_sources: list<array<string, mixed>>, error: ?string}
+     */
+    public function documentationStatus(Project $project): array
+    {
+        $tender = $project->tender;
+        if (! $tender) {
+            return ['files' => [], 'scan_sources' => [], 'error' => null];
+        }
+
+        $scan = [[
+            'path' => 'Tenderi/'.$tender->name,
+            'label' => 'dokumentacija',
+            'exclude_dirs' => ['Tenderske Ponude', 'ZapisniciSastanaka'],
+        ]];
+
+        try {
+            return [
+                'files' => $this->fileCollector->collectFromSources($scan),
+                'scan_sources' => $scan,
+                'error' => null,
+            ];
+        } catch (\Throwable $e) {
+            return ['files' => [], 'scan_sources' => $scan, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * @return array<string, true> imena fajlova koja su već prošla pripremu
+     */
+    public function processedFileNames(Project $project): array
+    {
+        if (! Schema::hasTable('predmer_prepare_draft_sources')) {
+            return [];
+        }
+
+        $draftIds = PredmerPrepareDraft::query()
+            ->where('project_id', $project->id)
+            ->pluck('id');
+        if ($draftIds->isEmpty()) {
+            return [];
+        }
+
+        $names = [];
+        $sources = PredmerPrepareDraftSource::query()
+            ->whereIn('predmer_prepare_draft_id', $draftIds)
+            ->get(['source_file', 'file_path']);
+        foreach ($sources as $source) {
+            foreach ([$source->source_file, $source->file_path] as $raw) {
+                $base = mb_strtolower(trim(basename((string) $raw)));
+                if ($base !== '' && $base !== '.' && $base !== '..') {
+                    $names[$base] = true;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -341,9 +406,11 @@ class PredmerPrepareForAiService
      */
     private function collectPredmerFiles($tender): array
     {
-        $sources = $this->pathResolver->resolveSources($tender);
-
-        return $this->fileCollector->collectFromSources($sources['scan_paths']);
+        return $this->fileCollector->collectFromSources([[
+            'path' => 'Tenderi/'.$tender->name,
+            'label' => 'dokumentacija',
+            'exclude_dirs' => ['Tenderske Ponude', 'ZapisniciSastanaka'],
+        ]]);
     }
 
     /**

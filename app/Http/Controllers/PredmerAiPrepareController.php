@@ -12,8 +12,6 @@ use App\Jobs\EnrichPredmerDraftJob;
 use App\Services\Kategorije\KategorijaQuickCreateService;
 use App\Services\Predmer\PredmerDinamikaMatcher;
 use App\Services\Predmer\PredmerDinamikaProposalService;
-use App\Services\Predmer\PredmerDriveUploadService;
-use App\Services\Predmer\PredmerLocalUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use App\Services\Predmer\PredmerProjectArchiveService;
 use App\Support\UserRoleAccess;
@@ -24,16 +22,19 @@ class PredmerAiPrepareController extends Controller
 {
     public function show(
         Project $project,
-        PredmerDriveUploadService $driveUpload,
         PredmerPrepareForAiService $service,
-        PredmerLocalUploadService $localUpload,
         PredmerProjectArchiveService $projectArchive
     ) {
         $this->authorizePredmerPrepare();
         $project->load('tender');
-        $driveStatus = $project->tender
-            ? $driveUpload->driveStatus($project->tender)
-            : $projectArchive->status($project);
+        $driveStatus = $projectArchive->status($project);
+        if ($project->tender) {
+            $docs = $service->documentationStatus($project);
+            $driveStatus['files'] = array_merge($docs['files'], $driveStatus['files'] ?? []);
+            $driveStatus['scan_sources'] = array_merge($docs['scan_sources'], $driveStatus['scan_sources'] ?? []);
+            $driveStatus['error'] = $docs['error'];
+        }
+        $processedFiles = $service->processedFileNames($project);
         $sheetCatalog = $service->discoverSheets($project);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $documentType = 'predmer';
@@ -49,11 +50,12 @@ class PredmerAiPrepareController extends Controller
             'latestDraft',
             'documentType',
             'isLocalPredmerSource',
-            'canManagePredmerArchive'
+            'canManagePredmerArchive',
+            'processedFiles'
         ));
     }
 
-    public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
+    public function upload(Request $request, Project $project, PredmerProjectArchiveService $archive)
     {
         $this->authorizePredmerPrepare();
         $request->validate([
@@ -62,7 +64,7 @@ class PredmerAiPrepareController extends Controller
         ]);
 
         try {
-            $result = $driveUpload->upload($project, $request->file('files', []));
+            $result = $archive->upload($project, $request->file('files', []));
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -87,20 +89,9 @@ class PredmerAiPrepareController extends Controller
                 $msg .= ' Sačuvano lokalno za pripremu — izaberite sheet-ove.';
             }
 
-            return redirect()
-                ->route('dinamika.predmer-prepare', $project)
-                ->with('success', $msg);
-        }
-
         return redirect()
             ->route('dinamika.predmer-prepare', $project)
-            ->with('success', sprintf(
-                'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
-                $result['uploaded'],
-                $result['folder_path'],
-                $result['verzija_br'],
-                $names
-            ));
+            ->with('success', $msg);
     }
 
     public function storeGrupa(Request $request, Project $project)
@@ -210,7 +201,7 @@ class PredmerAiPrepareController extends Controller
         return response()->json(['success' => true] + $payload);
     }
 
-    public function run(Request $request, Project $project, PredmerPrepareForAiService $service, PredmerDriveUploadService $driveUpload)
+    public function run(Request $request, Project $project, PredmerPrepareForAiService $service)
     {
         $this->authorizePredmerPrepare();
         $project->load('tender');
@@ -232,10 +223,6 @@ class PredmerAiPrepareController extends Controller
             && config('predmer.ai.agent', 'ollama') !== 'none';
 
         try {
-            if ($project->tender) {
-                $driveUpload->driveStatus($project->tender);
-            }
-
             $payload = $service->prepare(
                 $project,
                 false,
