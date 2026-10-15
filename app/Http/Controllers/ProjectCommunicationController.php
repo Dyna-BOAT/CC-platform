@@ -333,7 +333,13 @@ class ProjectCommunicationController extends Controller
     public function gmailReplies(Project $project, string $list, int $mail, GmailUpitReplyService $replies)
     {
         $row = $this->commMailForReplies($project, $list, $mail);
-        [$mailboxUser, $viewedAsOther] = $this->commMailMailbox($row);
+        $access = $this->commMailReplyAccess($row);
+        if (! $access) {
+            return response()->json([
+                'message' => 'Odgovore iz Gmail inboxa može pregledati korisnik koji je poslao poruku ili administrator.',
+            ], 403);
+        }
+        [$mailboxUser, $viewedAsOther] = $access;
 
         if (! filled($row->subject)) {
             return response()->json([
@@ -391,7 +397,11 @@ class ProjectCommunicationController extends Controller
     public function gmailReplyAttachment(Request $request, Project $project, string $list, int $mail, GmailUpitReplyService $replies)
     {
         $row = $this->commMailForReplies($project, $list, $mail);
-        [$mailboxUser] = $this->commMailMailbox($row);
+        $access = $this->commMailReplyAccess($row);
+        if (! $access) {
+            abort(403, 'Prilog može otvoriti korisnik koji je poslao poruku ili administrator.');
+        }
+        [$mailboxUser] = $access;
 
         $data = $request->validate([
             'message_id' => ['required', 'string', 'max:128'],
@@ -416,6 +426,112 @@ class ProjectCommunicationController extends Controller
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function importGmailReplyAttachments(Request $request, Project $project, string $list, int $mail, GmailUpitReplyService $replies)
+    {
+        $row = $this->commMailForReplies($project, $list, $mail);
+        $access = $this->commMailReplyAccess($row);
+        if (! $access) {
+            return response()->json([
+                'message' => 'Priloge može dodati korisnik koji je poslao poruku ili administrator.',
+            ], 403);
+        }
+        if (! $this->tableExists('project_comm_attachments')) {
+            return response()->json(['message' => 'Prilozi nisu dostupni (migracije nisu puštene).'], 422);
+        }
+
+        [$mailboxUser] = $access;
+        $data = $request->validate([
+            'attachments' => ['required', 'array', 'min:1', 'max:10'],
+            'attachments.*.message_id' => ['required', 'string', 'max:128'],
+            'attachments.*.attachment_id' => ['required', 'string', 'max:512'],
+            'attachments.*.name' => ['nullable', 'string', 'max:255'],
+            'attachments.*.mime' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $table = $this->listKeyToTable($list);
+        $label = $this->listKeyToLabel($list);
+        $folderKey = $label.'-'.str_pad((string) $row->id, 4, '0', STR_PAD_LEFT);
+        $driveFolder = trim($this->listKeyToDriveBaseFolder($list).'/'.$folderKey.'/ODGOVOR', '/');
+        $added = 0;
+        $updated = 0;
+
+        try {
+            foreach ($data['attachments'] as $selected) {
+                $attachment = $replies->attachmentForSubject(
+                    $mailboxUser,
+                    (string) $row->subject,
+                    $selected['message_id'],
+                    $selected['attachment_id'],
+                    $selected['name'] ?? null,
+                    $selected['mime'] ?? null
+                );
+                if ($attachment['size'] > 20 * 1024 * 1024) {
+                    throw new \RuntimeException('Prilog „'.$attachment['name'].'” je veći od 20 MB.');
+                }
+
+                $up = $this->uploadBytesToDrive(
+                    $project,
+                    $driveFolder,
+                    $attachment['name'],
+                    $attachment['mime'] ?: null,
+                    $attachment['data']
+                );
+                $values = [
+                    'original_name' => $attachment['name'],
+                    'mime' => $attachment['mime'] ?: null,
+                    'size' => $attachment['size'],
+                    'path' => '',
+                    'url' => $up['webViewLink'] ?? null,
+                ];
+                if ($this->cols('project_comm_attachments', ['source'])) {
+                    $values['source'] = 'drive';
+                }
+                if ($this->cols('project_comm_attachments', ['doc_type'])) {
+                    $values['doc_type'] = 'odgovor';
+                }
+                if ($this->cols('project_comm_attachments', ['drive_file_id'])) {
+                    $values['drive_file_id'] = $up['id'] ?? null;
+                }
+                if ($this->cols('project_comm_attachments', ['drive_folder_id'])) {
+                    $values['drive_folder_id'] = $up['folder_id'] ?? null;
+                }
+
+                $existing = ProjectCommAttachment::query()
+                    ->where('message_table', $table)
+                    ->where('message_id', $row->id)
+                    ->where('original_name', $attachment['name'])
+                    ->latest('id')
+                    ->first();
+                if ($existing) {
+                    $existing->update($values);
+                    $updated++;
+                } else {
+                    ProjectCommAttachment::create(array_merge($values, [
+                        'message_table' => $table,
+                        'message_id' => $row->id,
+                    ]));
+                    $added++;
+                }
+            }
+
+            return response()->json([
+                'message' => "Prilozi odgovora su sačuvani (novi: {$added}, ažurirani: {$updated}).",
+                'added' => $added,
+                'updated' => $updated,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Communication mail Gmail reply attachment import failed', [
+                'project_id' => $project->id,
+                'list' => $list,
+                'mail_id' => $row->id,
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     private function commMailForReplies(Project $project, string $list, int $mail): \Illuminate\Database\Eloquent\Model
@@ -445,14 +561,31 @@ class ProjectCommunicationController extends Controller
     }
 
     /**
-     * @return array{0: User, 1: bool}
+     * Pošiljalac čita svoj inbox. Administrator čita isti inbox pošiljaoca, samo za predmet te poruke.
+     *
+     * @return array{0: User, 1: bool}|null
      */
-    private function commMailMailbox(\Illuminate\Database\Eloquent\Model $row): array
+    private function commMailReplyAccess(\Illuminate\Database\Eloquent\Model $row): ?array
     {
-        $sender = User::query()->find((int) ($row->sent_by ?? 0));
-        abort_unless($sender, 422, 'Pošiljalac poruke više nije u sistemu, pa odgovori nisu dostupni.');
+        $viewer = Auth::user();
+        if (! $viewer) {
+            return null;
+        }
 
-        return [$sender, (int) $sender->id !== (int) Auth::id()];
+        $senderId = (int) ($row->sent_by ?? 0);
+        if ($senderId <= 0) {
+            return null;
+        }
+        if ($senderId === (int) $viewer->id) {
+            return [$viewer, false];
+        }
+        if (! $viewer->hasAnyRole(['admin', 'superadmin'])) {
+            return null;
+        }
+
+        $sender = User::query()->find($senderId);
+
+        return $sender ? [$sender, true] : null;
     }
 
     /** Članovi matrice koji su i dalje aktivni na projektu (za izbor primaoca maila). */

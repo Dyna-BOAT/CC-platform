@@ -697,6 +697,10 @@ Route::middleware('auth')->group(function () {
         ->where('list', 'rfi|rfc|ms|mts|trm|obavestenja|dopisi|td|dopunske_ponude')
         ->whereNumber('mail')
         ->name('projects.communication.mail.gmail-reply-attachment');
+    Route::post('/projects/{project}/komunikacija/{list}/{mail}/gmail-prilozi', [ProjectCommunicationController::class, 'importGmailReplyAttachments'])
+        ->where('list', 'rfi|rfc|ms|mts|trm|obavestenja|dopisi|td|dopunske_ponude')
+        ->whereNumber('mail')
+        ->name('projects.communication.mail.gmail-reply-attachments.import');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
     Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])->name('projects.communication.mail.drive-list');
     Route::post('/projects/{project}/komunikacija/drive-create-folder', [ProjectCommunicationController::class, 'driveCreateFolder'])->name('projects.communication.mail.drive-create-folder');

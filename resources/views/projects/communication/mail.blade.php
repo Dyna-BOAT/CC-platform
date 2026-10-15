@@ -591,11 +591,37 @@
                                             </td>
                                             <td>{{ $row->subject }}</td>
                                             <td>
-                                                @if(filled($row->subject))
+                                                @php
+                                                    $canSeeCommReplies = auth()->check()
+                                                        && filled($row->subject)
+                                                        && (
+                                                            (int) ($row->sent_by ?? 0) === (int) auth()->id()
+                                                            || auth()->user()->hasAnyRole(['admin', 'superadmin'])
+                                                        );
+                                                    $replyListLabel = match ($t['key']) {
+                                                        'rfi' => 'RFI',
+                                                        'rfc' => 'RFC',
+                                                        'ms' => 'MS',
+                                                        'mts' => 'MTS',
+                                                        'trm' => 'TRM',
+                                                        'obavestenja' => 'Obavestenja',
+                                                        'dopisi' => 'Dopisi',
+                                                        'td' => 'TD',
+                                                        'dopunske_ponude' => 'Dopunske ponude',
+                                                        default => strtoupper((string) $t['key']),
+                                                    };
+                                                    $replyFolderKey = $replyListLabel.'-'.str_pad((string) $row->id, 4, '0', STR_PAD_LEFT);
+                                                @endphp
+                                                @if($canSeeCommReplies)
                                                     <button type="button"
                                                             class="btn btn-outline-primary btn-sm js-gmail-replies"
                                                             data-url="{{ route('projects.communication.mail.gmail-replies', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
                                                             data-attachment-url="{{ route('projects.communication.mail.gmail-reply-attachment', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
+                                                            data-import-url="{{ route('projects.communication.mail.gmail-reply-attachments.import', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
+                                                            data-storage-destination="Drive projekta: folder {{ $replyListLabel }} / {{ $replyFolderKey }} / ODGOVOR"
+                                                            data-suggestion-title="Prilog iz odgovora može da se sačuva uz ovu poruku."
+                                                            data-select-label="Dodaj kao prilog odgovora"
+                                                            data-import-label="Dodaj označene priloge"
                                                             data-partner="{{ $row->to_name ?: $row->to_email }}"
                                                             data-bs-toggle="modal"
                                                             data-bs-target="#gmailRepliesModal">
