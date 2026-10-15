@@ -85,7 +85,7 @@
 
     <div class="alert alert-info py-2 small">
         Stavki za dinamiku: <strong>{{ $total }}</strong>.
-        Redovi Excela stoje u gridu onim redom kojim su u fajlu, uključujući naslov i rekapitulaciju.
+        Ovo nije poređenje dokumenata. U gridu je jedan predmer, red po red kao u Excelu, uključujući naslov i rekapitulaciju.
         Stavku kategorizuješ, a označene redove po potrebi spojiš u jednu poziciju pre predloga dinamike.
         Tipovi: Rad {{ $byTip['rad'] }} · Materijal {{ $byTip['materijal'] }} · RiM {{ $byTip['radimaterijal'] }}.
         @if(!empty($meta['loaded_sheets']))
