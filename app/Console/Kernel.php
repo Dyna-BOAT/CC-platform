@@ -24,6 +24,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/schedule-subcontractor-deadlines.log'));
 
+        $schedule->command('notify:morning-mail-replies')
+            ->dailyAt('06:00')
+            ->timezone('Europe/Belgrade')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/schedule-morning-mail-replies.log'));
+
         $schedule->command('notify:project-comm-reminders')
             ->dailyAt('08:00')
             ->withoutOverlapping()

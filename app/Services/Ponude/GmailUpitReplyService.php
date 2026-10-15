@@ -125,6 +125,88 @@ class GmailUpitReplyService
     }
 
     /**
+     * Inbox replies from the last day for the morning notice.
+     *
+     * @return list<array{id:string,thread_id:?string,from:string,subject:string,original_subject:string,date:string,gmail_url:string}>
+     */
+    public function recentInboxReplies(User $user, int $max = 25): array
+    {
+        if (! filled($user->google_refresh_token)) {
+            return [];
+        }
+
+        $gmail = $this->gmail($user);
+        try {
+            $result = $gmail->users_messages->listUsersMessages('me', [
+                'q' => 'in:inbox -in:sent -in:drafts -in:trash -in:spam newer_than:1d',
+                'maxResults' => min(50, max(1, $max)),
+            ]);
+        } catch (\Throwable $e) {
+            throw $this->readableException($e);
+        }
+
+        $replies = [];
+        foreach ($result->getMessages() ?? [] as $messageRef) {
+            if (count($replies) >= $max) {
+                break;
+            }
+            try {
+                $message = $gmail->users_messages->get('me', $messageRef->getId(), [
+                    'format' => 'metadata',
+                    'metadataHeaders' => ['From', 'Subject', 'Date', 'In-Reply-To', 'References'],
+                ]);
+            } catch (\Throwable $e) {
+                continue;
+            }
+
+            $labelIds = $message->getLabelIds() ?? [];
+            if (in_array('SENT', $labelIds, true) || $this->hasExcludedLabel($labelIds)) {
+                continue;
+            }
+
+            $headers = $this->headers($message->getPayload());
+            $subject = trim((string) ($headers['subject'] ?? ''));
+            $inReplyTo = trim((string) ($headers['in-reply-to'] ?? ''));
+            $references = trim((string) ($headers['references'] ?? ''));
+            if ($inReplyTo === '' && $references === '' && ! $this->subjectLooksLikeReply($subject)) {
+                continue;
+            }
+
+            $internalDate = (int) $message->getInternalDate();
+            $date = $internalDate > 0
+                ? Carbon::createFromTimestampMs($internalDate)->setTimezone(config('app.timezone'))->format('d.m.Y H:i')
+                : ($headers['date'] ?? '');
+
+            $replies[] = [
+                'id' => (string) $message->getId(),
+                'thread_id' => $message->getThreadId() ?: null,
+                'from' => $headers['from'] ?? 'Nepoznat pošiljalac',
+                'subject' => $subject !== '' ? $subject : '(bez predmeta)',
+                'original_subject' => $this->originalSubject($subject),
+                'date' => $date,
+                'gmail_url' => 'https://mail.google.com/mail/u/0/#inbox/'.($message->getThreadId() ?: $message->getId()),
+            ];
+        }
+
+        return $replies;
+    }
+
+    private function subjectLooksLikeReply(string $subject): bool
+    {
+        return (bool) preg_match('/^(re|odg|odgovor|aw|sv)\s*:/iu', trim($subject));
+    }
+
+    private function originalSubject(string $subject): string
+    {
+        $subject = trim($subject);
+        while (preg_match('/^(re|odg|odgovor|aw|sv|fw|fwd)\s*:\s*/iu', $subject)) {
+            $subject = trim((string) preg_replace('/^(re|odg|odgovor|aw|sv|fw|fwd)\s*:\s*/iu', '', $subject, 1));
+        }
+
+        return $subject !== '' ? $subject : '(bez predmeta)';
+    }
+
+    /**
      * @return array{name:string,mime:string,size:int,data:string}
      */
     public function attachment(
@@ -217,7 +299,7 @@ class GmailUpitReplyService
         $out = [];
         foreach ($payload?->getHeaders() ?? [] as $header) {
             $name = mb_strtolower((string) $header->getName());
-            if (in_array($name, ['from', 'subject', 'date'], true)) {
+            if (in_array($name, ['from', 'subject', 'date', 'in-reply-to', 'references'], true)) {
                 $out[$name] = (string) $header->getValue();
             }
         }
