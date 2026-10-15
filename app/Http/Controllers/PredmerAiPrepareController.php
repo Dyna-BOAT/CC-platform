@@ -88,10 +88,11 @@ class PredmerAiPrepareController extends Controller
             } else {
                 $msg .= ' Sačuvano lokalno za pripremu — izaberite sheet-ove.';
             }
+        }
 
         return redirect()
             ->route('dinamika.predmer-prepare', $project)
-            ->with('success', $msg);
+            ->with('success', $msg ?? 'Dokument je sačuvan.');
     }
 
     public function storeGrupa(Request $request, Project $project)
