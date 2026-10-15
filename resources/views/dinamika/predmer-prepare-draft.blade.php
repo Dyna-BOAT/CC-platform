@@ -1,6 +1,9 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
+<style>
+    .predmer-col-hidden { display: none !important; }
+</style>
 <div class="container-fluid py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
@@ -196,9 +199,25 @@
                     }
                 }
                 $sheetTitle = $groupRows[0]['source_sheet'] ?? 'Sheet';
+                $gridFilled = [];
+                foreach ($gridHeaders as $gridIndex => $gridHeader) {
+                    $gridFilled[$gridIndex] = false;
+                }
+                foreach ($groupRows as $filledRow) {
+                    $filledCells = array_values($filledRow['grid_values'] ?? []);
+                    foreach ($gridHeaders as $gridIndex => $gridHeader) {
+                        $filledValue = $filledCells[$gridIndex] ?? '';
+                        if (is_scalar($filledValue) && trim((string) $filledValue) !== '') {
+                            $gridFilled[$gridIndex] = true;
+                        }
+                    }
+                }
             @endphp
             <div class="predmer-grid-block mb-3" data-source-key="{{ $gridKey }}">
-                <div class="small fw-semibold mb-1">{{ $sheetTitle }}</div>
+                <div class="small fw-semibold mb-1">
+                    {{ $sheetTitle }}
+                    <button type="button" class="btn btn-link btn-sm p-0 ms-2 js-show-sheet-cols">Prikaži skrivene kolone</button>
+                </div>
         <div class="table-responsive border rounded" style="max-height: 70vh; overflow:auto;">
             <table class="table table-sm table-striped align-middle mb-0" style="font-size: 12px;">
                 <thead class="table-light sticky-top">
@@ -206,8 +225,10 @@
                         <th style="width:36px;"></th>
                         <th>#</th>
                         <th>Red</th>
-                        @foreach($gridHeaders as $gridHeader)
-                            <th style="min-width:90px;">{{ is_scalar($gridHeader) ? $gridHeader : '' }}</th>
+                        @foreach($gridHeaders as $gridIndex => $gridHeader)
+                            <th class="predmer-sheet-col {{ empty($gridFilled[$gridIndex]) ? 'predmer-col-hidden' : '' }}" style="min-width:90px;">
+                                <span>{{ is_scalar($gridHeader) ? $gridHeader : '' }}</span>
+                            </th>
                         @endforeach
                         <th>Šifra</th>
                         <th style="min-width:180px;">Opis</th>
@@ -271,7 +292,7 @@
                         <td class="text-muted">{{ $row['source_row'] ?? '' }}</td>
                         @php $gridCells = array_values($row['grid_values'] ?? []); @endphp
                         @foreach($gridHeaders as $gridIndex => $gridHeader)
-                            <td class="small" style="max-width:220px; white-space:pre-wrap;">{{ is_scalar($gridCells[$gridIndex] ?? null) ? $gridCells[$gridIndex] : '' }}</td>
+                            <td class="small predmer-sheet-col {{ empty($gridFilled[$gridIndex]) ? 'predmer-col-hidden' : '' }}" style="max-width:220px; white-space:pre-wrap;">{{ is_scalar($gridCells[$gridIndex] ?? null) ? $gridCells[$gridIndex] : '' }}</td>
                         @endforeach
                         <td>{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}</td>
                         <td>
@@ -526,6 +547,35 @@ document.addEventListener('DOMContentLoaded', function () {
         || '';
 
     const sels = () => [...document.querySelectorAll('.js-row-sel')];
+    document.querySelectorAll('.predmer-grid-block table').forEach(function (table) {
+        const head = table.querySelector('thead tr');
+        if (!head) return;
+        [...head.children].forEach(function (th, index) {
+            if (index === 0) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-link btn-sm p-0 ms-1 lh-1 js-hide-col';
+            btn.title = 'Sakrij kolonu ako nije relevantna';
+            btn.textContent = '×';
+            btn.addEventListener('click', function (event) {
+                event.preventDefault();
+                table.querySelectorAll('tr').forEach(function (tr) {
+                    const cell = tr.children[index];
+                    if (cell) cell.classList.add('predmer-col-hidden');
+                });
+            });
+            th.appendChild(btn);
+        });
+    });
+    document.querySelectorAll('.js-show-sheet-cols').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const table = btn.closest('.predmer-grid-block')?.querySelector('table');
+            if (!table) return;
+            table.querySelectorAll('.predmer-col-hidden').forEach(function (cell) {
+                cell.classList.remove('predmer-col-hidden');
+            });
+        });
+    });
     document.getElementById('sel-all')?.addEventListener('click', () => sels().forEach(c => c.checked = true));
     document.getElementById('sel-none')?.addEventListener('click', () => sels().forEach(c => c.checked = false));
     document.getElementById('sel-create')?.addEventListener('click', () => {
