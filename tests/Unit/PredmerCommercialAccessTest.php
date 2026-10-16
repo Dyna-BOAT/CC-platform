@@ -33,16 +33,17 @@ class PredmerCommercialAccessTest extends TestCase
         $this->assertNotContains('Koordinator radova za HVAC', $roles);
     }
 
-    public function test_prepare_prices_exclude_project_coordinator(): void
+    public function test_prepare_prices_include_coordinator_and_plan_analiza(): void
     {
         $roles = PredmerCommercialAccess::preparePriceRoles();
 
         $this->assertContains('admin', $roles);
         $this->assertContains('superadmin', $roles);
         $this->assertContains('Direktor', $roles);
+        $this->assertContains('Koordinator projekta', $roles);
+        $this->assertContains('Plan i analiza', $roles);
         $this->assertContains('Rukovodilac službe tehničke pripreme', $roles);
         $this->assertContains('Referent tehničke pripreme', $roles);
-        $this->assertNotContains('Koordinator projekta', $roles);
     }
 
     public function test_workbook_mask_clears_unit_price_and_total(): void

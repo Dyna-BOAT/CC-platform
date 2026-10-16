@@ -37,7 +37,7 @@ class PredmerCommercialAccess
     }
 
     /**
-     * Cene na pripremi predmera: tehnička priprema, direktori, admin i superadmin.
+     * Cene na pripremi predmera: koordinator projekta, plan i analiza, tehnička priprema, direktori, admin i superadmin.
      *
      * @return list<string>
      */
@@ -47,6 +47,9 @@ class PredmerCommercialAccess
             [
                 'admin',
                 'superadmin',
+                'Koordinator projekta',
+                'Plan i analiza',
+                'Plan i anlaiza',
                 'Rukovodilac službe tehničke pripreme',
                 'Rukovodilac službe tehnicke pripreme',
                 'Rukovodilac sluzbe tehničke pripreme',
