@@ -93,8 +93,19 @@
             <strong>Nova poruka</strong>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ route('projects.communication.mail.send', $project) }}" enctype="multipart/form-data">
+            <form method="POST" action="{{ route('projects.communication.mail.send', $project) }}" enctype="multipart/form-data" id="comm-mail-form">
                 @csrf
+
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="comm-tab-poruka" data-bs-toggle="tab" data-bs-target="#commPanePoruka" type="button" role="tab">Poruka</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="comm-tab-excel" data-bs-toggle="tab" data-bs-target="#commPaneExcel" type="button" role="tab">Excel tabela</button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                <div class="tab-pane fade show active" id="commPanePoruka" role="tabpanel">
 
                 @if(!empty($dopunskaPonudaMode))
                     <div class="alert alert-warning border-warning d-flex align-items-start gap-2 mb-3">
@@ -358,7 +369,8 @@
                             <span class="small text-muted" id="driveSourceHint">Označite fajlove pa kliknite „Dodaj u poruku” — linkovi idu u tekst pre potpisa.</span>
                         </div>
                         <div id="driveSelectedPreview" class="small mb-2 d-none"></div>
-                        <input type="file" class="form-control" name="attachments[]" multiple>
+                        <input type="file" class="form-control" name="attachments[]" id="comm-mail-attachments" multiple>
+                        <div id="excelAttachNote" class="small text-success mt-2 d-none"></div>
                         <div class="mt-3 p-3 border rounded bg-light">
                             <label class="form-label fw-semibold mb-1">Folder na Drive-u za čuvanje lokalnih priloga</label>
                             <input type="hidden" name="attachment_drive_path" id="attachmentDrivePath" value="{{ old('attachment_drive_path', '') }}">
@@ -463,6 +475,44 @@
                     <div class="col-12 text-end">
                         <button type="submit" class="btn btn-primary" id="js-comm-mail-send">Pošalji</button>
                     </div>
+                </div>
+                </div>
+
+                <div class="tab-pane fade" id="commPaneExcel" role="tabpanel">
+                    <div class="comm-mail-section">
+                        <div class="fw-semibold mb-1">Excel tabela za prilog</div>
+                        <div class="small text-muted mb-3">
+                            Popunite tabelu za RFC, MS, MTS ili drugi mail. <strong>Sačuvaj i priloži uz mail</strong> pravi .xlsx i kači ga na ovu poruku. Poruku i dalje šaljete dugmetom Pošalji na tabu Poruka.
+                        </div>
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold mb-1" for="excel-filename">Naziv fajla</label>
+                                <input type="text" class="form-control form-control-sm" id="excel-filename" value="tabela" maxlength="80">
+                            </div>
+                            <div class="col-12 col-md-6 d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="excel-add-row">Dodaj red</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="excel-add-col">Dodaj kolonu</button>
+                                <button type="button" class="btn btn-primary btn-sm" id="excel-save-attach">Sačuvaj i priloži uz mail</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive border rounded bg-white">
+                            <table class="table table-sm table-bordered align-middle mb-0" id="excel-grid">
+                                <thead class="table-light">
+                                    <tr id="excel-head-row">
+                                        <th><input class="form-control form-control-sm excel-head" value="R.br"></th>
+                                        <th><input class="form-control form-control-sm excel-head" value="Opis"></th>
+                                        <th><input class="form-control form-control-sm excel-head" value="Količina"></th>
+                                        <th><input class="form-control form-control-sm excel-head" value="Jed. mere"></th>
+                                        <th><input class="form-control form-control-sm excel-head" value="Napomena"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="excel-body"></tbody>
+                            </table>
+                        </div>
+                        <div id="excel-save-status" class="small mt-2"></div>
+                        <input type="file" name="attachments[]" id="excel-generated-file" class="d-none" tabindex="-1" aria-hidden="true">
+                    </div>
+                </div>
                 </div>
             </form>
         </div>
@@ -715,6 +765,120 @@
 </div>
 @include('ponuda.partials.gmail-replies-modal')
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const body = document.getElementById('excel-body');
+    const headRow = document.getElementById('excel-head-row');
+    const saveBtn = document.getElementById('excel-save-attach');
+    if (!body || !headRow || !saveBtn) return;
+
+    const maxRows = 80;
+    const maxCols = 12;
+
+    function colCount() {
+        return headRow.querySelectorAll('.excel-head').length;
+    }
+
+    function addRow() {
+        if (body.rows.length >= maxRows) return;
+        const tr = document.createElement('tr');
+        for (let i = 0; i < colCount(); i++) {
+            const td = document.createElement('td');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'form-control form-control-sm excel-cell';
+            td.appendChild(input);
+            tr.appendChild(td);
+        }
+        body.appendChild(tr);
+    }
+
+    for (let n = 0; n < 8; n++) addRow();
+
+    document.getElementById('excel-add-row').addEventListener('click', addRow);
+    document.getElementById('excel-add-col').addEventListener('click', function () {
+        if (colCount() >= maxCols) return;
+        const th = document.createElement('th');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control form-control-sm excel-head';
+        input.value = 'Kolona ' + (colCount() + 1);
+        th.appendChild(input);
+        headRow.appendChild(th);
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            const td = document.createElement('td');
+            const cell = document.createElement('input');
+            cell.type = 'text';
+            cell.className = 'form-control form-control-sm excel-cell';
+            td.appendChild(cell);
+            tr.appendChild(td);
+        });
+    });
+
+    saveBtn.addEventListener('click', async function () {
+        const status = document.getElementById('excel-save-status');
+        const headers = Array.prototype.map.call(headRow.querySelectorAll('.excel-head'), function (el) { return el.value; });
+        const rows = Array.prototype.map.call(body.rows, function (tr) {
+            return Array.prototype.map.call(tr.querySelectorAll('.excel-cell'), function (el) { return el.value; });
+        });
+        status.className = 'small mt-2 text-muted';
+        status.textContent = 'Čuvam tabelu…';
+        saveBtn.disabled = true;
+        try {
+            const res = await fetch(@json(route('projects.communication.mail.excel', $project)), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    filename: document.getElementById('excel-filename').value,
+                    headers: headers,
+                    rows: rows
+                })
+            });
+            if (!res.ok) {
+                let msg = 'Tabela nije sačuvana.';
+                try {
+                    const data = await res.json();
+                    msg = data.message || msg;
+                } catch (e) {}
+                status.className = 'small mt-2 text-danger';
+                status.textContent = msg;
+                return;
+            }
+            const blob = await res.blob();
+            let name = (document.getElementById('excel-filename').value || 'tabela').trim();
+            name = name.replace(/\.xlsx$/i, '').replace(/[\\/:*?"<>|]/g, '').trim() || 'tabela';
+            name += '.xlsx';
+            const file = new File([blob], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const input = document.getElementById('excel-generated-file');
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            const note = document.getElementById('excelAttachNote');
+            note.classList.remove('d-none');
+            note.textContent = 'Priloženo uz poruku: ' + name + '. Pošaljite mail da fajl ode primaocu.';
+            status.className = 'small mt-2 text-success';
+            status.textContent = 'Sačuvano i priloženo: ' + name + '.';
+            const porukaTab = document.getElementById('comm-tab-poruka');
+            if (porukaTab && window.bootstrap && window.bootstrap.Tab) {
+                window.bootstrap.Tab.getOrCreateInstance(porukaTab).show();
+            }
+        } catch (e) {
+            status.className = 'small mt-2 text-danger';
+            status.textContent = 'Tabela nije sačuvana.';
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+})();
+</script>
+@endpush
 
 @push('scripts')
 <script>

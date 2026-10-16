@@ -71,7 +71,8 @@ class TenderTeamNotificationTest extends TestCase
 
         Notification::assertSentTo($referent, TenderTimDodatNotification::class);
         Notification::assertSentTo($koordinator, TenderTimDodatNotification::class);
-        Notification::assertNotSentTo($pravnik, TenderTimDodatNotification::class);
+        Notification::assertSentTo($pravnik, TenderTimDodatNotification::class);
         Notification::assertNotSentTo($direktor, TenderTimDodatNotification::class);
+        Notification::assertNotSentTo($otvorio, TenderTimDodatNotification::class);
     }
 }

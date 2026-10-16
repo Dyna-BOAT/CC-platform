@@ -56,10 +56,8 @@ class TenderTeamNotifier
         try {
             $recipients = User::query()
                 ->active()
-                ->with('roles')
                 ->whereIn('id', $ids)
                 ->get()
-                ->filter(fn (User $user) => TenderDepartmentRoles::isReferentOrKoordinator($user))
                 ->reject(fn (User $user) => $actor && (int) $user->id === (int) $actor->id)
                 ->unique('id')
                 ->values();

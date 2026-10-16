@@ -1544,6 +1544,84 @@ class ProjectCommunicationController extends Controller
         return str_pad((string)($n + 1), 4, '0', STR_PAD_LEFT);
     }
 
+    public function buildExcelTable(Project $project, Request $request)
+    {
+        if (!Auth::check()) {
+            abort(403, 'Niste autorizovani.');
+        }
+        if (!$this->userCanAccess($project)) {
+            abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
+        }
+
+        $data = $request->validate([
+            'filename' => 'nullable|string|max:80',
+            'headers' => 'required|array|min:1|max:12',
+            'headers.*' => 'nullable|string|max:80',
+            'rows' => 'required|array|min:1|max:80',
+            'rows.*' => 'array|max:12',
+            'rows.*.*' => 'nullable|string|max:500',
+        ]);
+
+        $headers = array_values(array_map(fn ($h) => trim((string) $h), $data['headers']));
+        $width = count($headers);
+        $rows = [];
+        foreach ($data['rows'] as $row) {
+            $cells = array_values(array_map(fn ($c) => trim((string) $c), (array) $row));
+            $cells = array_pad(array_slice($cells, 0, $width), $width, '');
+            if (implode('', $cells) === '') {
+                continue;
+            }
+            $rows[] = $cells;
+        }
+        if ($rows === []) {
+            return response()->json(['message' => 'Unesite bar jedan red u tabelu.'], 422);
+        }
+
+        $base = trim((string) ($data['filename'] ?? ''));
+        $base = preg_replace('/\.xlsx$/i', '', $base) ?? '';
+        $base = preg_replace('/[^\p{L}\p{N}\-_ ]/u', '', $base) ?? '';
+        $base = trim($base);
+        if ($base === '') {
+            $base = 'tabela';
+        }
+        $downloadName = preg_replace('/[^A-Za-z0-9\-_ ]/', '', $base) ?: 'tabela';
+        $downloadName .= '.xlsx';
+
+        $sheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $ws = $sheet->getActiveSheet();
+        $ws->setTitle('Tabela');
+        foreach ($headers as $col => $header) {
+            $cell = $ws->getCell([$col + 1, 1]);
+            $cell->setValue($header !== '' ? $header : 'Kolona '.($col + 1));
+            $ws->getStyle($cell->getCoordinate())->getFont()->setBold(true);
+            $ws->getColumnDimensionByColumn($col + 1)->setAutoSize(true);
+        }
+        foreach ($rows as $r => $cells) {
+            foreach ($cells as $col => $value) {
+                $ws->setCellValue([$col + 1, $r + 2], $value);
+            }
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'comm-xlsx-');
+        if ($tmp === false) {
+            return response()->json(['message' => 'Tabela se ne može sačuvati.'], 500);
+        }
+        $path = $tmp.'.xlsx';
+        @unlink($tmp);
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($sheet))->save($path);
+        $binary = file_get_contents($path);
+        @unlink($path);
+        $sheet->disconnectWorksheets();
+        if ($binary === false) {
+            return response()->json(['message' => 'Tabela se ne može sačuvati.'], 500);
+        }
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="'.$downloadName.'"',
+        ]);
+    }
+
     public function send(Project $project, Request $request)
     {
         if (!Auth::check()) {

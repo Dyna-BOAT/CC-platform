@@ -702,6 +702,7 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('mail')
         ->name('projects.communication.mail.gmail-reply-attachments.import');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
+    Route::post('/projects/{project}/komunikacija/excel-tabela', [ProjectCommunicationController::class, 'buildExcelTable'])->name('projects.communication.mail.excel');
     Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])->name('projects.communication.mail.drive-list');
     Route::post('/projects/{project}/komunikacija/drive-create-folder', [ProjectCommunicationController::class, 'driveCreateFolder'])->name('projects.communication.mail.drive-create-folder');
     Route::post('/projects/{project}/komunikacija/status', [ProjectCommunicationController::class, 'setStatus'])->name('projects.communication.mail.status');
