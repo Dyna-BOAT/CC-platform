@@ -6,6 +6,7 @@
     <p class="text-muted">Projekat: <strong>{{ $project->name }}</strong>
         @if($project->tender) | Tender: {{ $project->tender->name }} @endif
     </p>
+    <p class="small text-muted">Cene na pripremi predmera vide tehnička priprema, direktori, admin i superadmin.</p>
 
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>

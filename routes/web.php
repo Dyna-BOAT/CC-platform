@@ -906,7 +906,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'planFiles'])->name('dinamika.plan-files');
         Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
-        Route::middleware('role:admin|superadmin|Koordinator projekta')->group(function () {
+        Route::middleware('role:'.implode('|', array_unique(array_merge(
+            \App\Support\PredmerCommercialAccess::preparePriceRoles(),
+            ['Koordinator projekta'],
+        ))))->group(function () {
             Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])
                 ->name('dinamika.predmer-prepare');
             Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])

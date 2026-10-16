@@ -36,6 +36,33 @@ class PredmerCommercialAccess
         return $user !== null && $user->hasAnyRole(self::priceViewerRoles());
     }
 
+    /**
+     * Cene na pripremi predmera: tehnička priprema, direktori, admin i superadmin.
+     *
+     * @return list<string>
+     */
+    public static function preparePriceRoles(): array
+    {
+        return array_values(array_unique(array_merge(
+            [
+                'admin',
+                'superadmin',
+                'Rukovodilac službe tehničke pripreme',
+                'Rukovodilac službe tehnicke pripreme',
+                'Rukovodilac sluzbe tehničke pripreme',
+                'Rukovodilac sluzbe tehnicke pripreme',
+                'Referent tehničke pripreme',
+                'Referent tehnicke pripreme',
+            ],
+            UserRoleAccess::DIRECTOR_ROLES,
+        )));
+    }
+
+    public static function canSeePreparePrices(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(self::preparePriceRoles());
+    }
+
     public static function tenderHasApprovedOutgoingOffer(?int $tenderId): bool
     {
         if (! $tenderId || ! Schema::hasTable('tender_ponudas')) {

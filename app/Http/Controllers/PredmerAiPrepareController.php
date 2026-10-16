@@ -384,7 +384,7 @@ class PredmerAiPrepareController extends Controller
         $pozicijeRadova = PozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'vrsta_radova_id', 'sifra', 'naziv']);
         $podpozicijeRadova = PodpozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'pozicija_radova_id', 'sifra', 'naziv']);
 
-        $hidePredmerPrices = ! PredmerCommercialAccess::canSeePrices(auth()->user());
+        $hidePredmerPrices = ! PredmerCommercialAccess::canSeePreparePrices(auth()->user());
 
         return view('dinamika.predmer-prepare-draft', compact(
             'project',

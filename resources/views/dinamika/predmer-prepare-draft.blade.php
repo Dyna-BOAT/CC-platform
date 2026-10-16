@@ -17,7 +17,7 @@
                 @endif
             </div>
             @if(!empty($hidePredmerPrices))
-                <div class="text-muted small">Tokom izvođenja jedinične cene i ukupne iznose predmera vide direktori, koordinator projekta, tehnička priprema, admin i superadmin.</div>
+                <div class="text-muted small">Cene na pripremi predmera vide tehnička priprema, direktori, admin i superadmin.</div>
             @endif
         </div>
         <div class="d-flex gap-2">
