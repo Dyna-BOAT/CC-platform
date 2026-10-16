@@ -14,7 +14,14 @@ class TenderIzvodjenjeDokument extends Model
         'path',
         'name',
         'file_id',
+        'za_izvodjenje',
+        'je_predmer',
         'marked_by',
+    ];
+
+    protected $casts = [
+        'za_izvodjenje' => 'boolean',
+        'je_predmer' => 'boolean',
     ];
 
     public function tender(): BelongsTo

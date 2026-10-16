@@ -14,6 +14,8 @@ return new class extends Migration
             $table->string('path', 500);
             $table->string('name');
             $table->string('file_id')->nullable();
+            $table->boolean('za_izvodjenje')->default(false);
+            $table->boolean('je_predmer')->default(false);
             $table->foreignId('marked_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->unique(['tender_id', 'path']);

@@ -971,7 +971,7 @@ Route::prefix('tenders')->group(function () {
     Route::delete('folders/delete', [TenderController::class, 'deleteFolder'])
         ->name('tenders.folder.delete');
 
-    Route::post('izvodjenje-dokument', [TenderController::class, 'toggleIzvodjenjeDokument'])
+    Route::post('izvodjenje-dokument', [TenderController::class, 'markIzvodjenjeDokumenta'])
         ->name('tenders.izvodjenje-dokument');
 });
 

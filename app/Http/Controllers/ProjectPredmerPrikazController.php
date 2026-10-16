@@ -23,15 +23,17 @@ class ProjectPredmerPrikazController extends Controller
         $canDefine = TenderIzvodjenjeDocs::canDefine($user);
         $finalPrefix = TenderIzvodjenjeDocs::finalOfferPrefix($tender);
 
-        $zaIzvodjenje = collect();
+        $oznake = collect();
         if (Schema::hasTable('tender_izvodjenje_dokumenta')) {
-            $zaIzvodjenje = TenderIzvodjenjeDokument::query()
+            $oznake = TenderIzvodjenjeDokument::query()
                 ->where('tender_id', $tender->id)
                 ->orderBy('name')
                 ->get()
                 ->reject(fn (TenderIzvodjenjeDokument $doc) => TenderIzvodjenjeDocs::isInsideFinalOffer($doc->path, $finalPrefix))
                 ->values();
         }
+        $predmerZaIzvodjenje = $oznake->where('je_predmer', true)->values();
+        $zaIzvodjenje = $oznake->where('za_izvodjenje', true)->values();
 
         $finalFiles = [];
         $finalError = null;
@@ -62,6 +64,7 @@ class ProjectPredmerPrikazController extends Controller
             'canDefine',
             'finalPrefix',
             'zaIzvodjenje',
+            'predmerZaIzvodjenje',
             'finalFiles',
             'finalError',
         ));

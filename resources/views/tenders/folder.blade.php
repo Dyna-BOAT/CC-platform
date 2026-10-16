@@ -102,16 +102,40 @@
             @if(!empty($insideFinalOffer))
                 <p class="small mb-2">Ovo je folder finalne ponude. Ovde se ništa ne označava. Predmer sa cenama ostaje u ovom folderu.</p>
             @elseif(!empty($canDefineIzvodjenje))
-                <p class="small text-muted mb-2">Označite dokumenta koja izvođenje sme da otvori. Folder finalne ponude se ne menja.</p>
+                <p class="small text-muted mb-2">Štikliraj fajlove, pa iznad primeni akciju na sve označene. Folder finalne ponude se ne menja.</p>
+                <form id="izvodjenje-oznake" method="POST" action="{{ route('tenders.izvodjenje-dokument') }}" class="d-flex flex-wrap gap-1 mb-3">
+                    @csrf
+                    <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                    <input type="hidden" name="return_path" value="{{ $currentPath }}">
+                    <button type="submit" name="akcija" value="izvodjenje" class="btn btn-sm btn-outline-success">Označi za izvođenje</button>
+                    <button type="submit" name="akcija" value="predmer" class="btn btn-sm btn-outline-primary">Označi predmer za izvođenje</button>
+                    <button type="submit" name="akcija" value="ukloni" class="btn btn-sm btn-outline-secondary">Ukloni oznaku</button>
+                </form>
             @endif
             @if(count($documents) > 0)
             <ul class="list-group">
-                @foreach($documents as $document)
+                @foreach($documents as $index => $document)
                 <li class="list-group-item">
-                    <div class="d-flex justify-content-between align-items-center gap-2">
-                    <a href="{{ $document['link'] }}" target="_blank" class="text-decoration-none text-truncate">
-                        📄 {{ $document['name'] }}
-                    </a>
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                    @if(!empty($canDefineIzvodjenje) && empty($insideFinalOffer))
+                        <input type="checkbox" class="form-check-input mt-1 js-izvodjenje-file" name="selected[]" value="{{ $index }}" form="izvodjenje-oznake" aria-label="Izaberi {{ $document['name'] }}">
+                        <input type="hidden" name="files[{{ $index }}][path]" value="{{ $document['path'] }}" form="izvodjenje-oznake">
+                        <input type="hidden" name="files[{{ $index }}][name]" value="{{ $document['name'] }}" form="izvodjenje-oznake">
+                        <input type="hidden" name="files[{{ $index }}][file_id]" value="{{ $document['file_id'] ?? '' }}" form="izvodjenje-oznake">
+                    @endif
+                    <div class="flex-grow-1">
+                        <a href="{{ $document['link'] }}" target="_blank" class="text-decoration-none">
+                            📄 {{ $document['name'] }}
+                        </a>
+                        <div class="mt-1">
+                            @if(!empty($document['za_izvodjenje']))
+                                <span class="badge text-bg-success">Za izvođenje</span>
+                            @endif
+                            @if(!empty($document['je_predmer']))
+                                <span class="badge text-bg-primary">Predmer za izvođenje</span>
+                            @endif
+                        </div>
+                    </div>
                     <form method="POST" action="{{ route('tenders.file.delete', $tender->id) }}" class="ms-2">
                         @csrf
                         @method('DELETE')
@@ -123,19 +147,6 @@
                         </button>
                     </form>
                     </div>
-                    @if(!empty($canDefineIzvodjenje) && empty($insideFinalOffer))
-                        <form method="POST" action="{{ route('tenders.izvodjenje-dokument') }}" class="mt-2">
-                            @csrf
-                            <input type="hidden" name="tender_id" value="{{ $tender->id }}">
-                            <input type="hidden" name="path" value="{{ $document['path'] }}">
-                            <input type="hidden" name="name" value="{{ $document['name'] }}">
-                            <input type="hidden" name="file_id" value="{{ $document['file_id'] ?? '' }}">
-                            <input type="hidden" name="return_path" value="{{ $currentPath }}">
-                            <button type="submit" class="btn btn-sm {{ !empty($document['za_izvodjenje']) ? 'btn-success' : 'btn-outline-secondary' }}">
-                                {{ !empty($document['za_izvodjenje']) ? 'Dostupno za izvođenje' : 'Označi za izvođenje' }}
-                            </button>
-                        </form>
-                    @endif
                 </li>
                 @endforeach
             </ul>
@@ -191,4 +202,12 @@
     </div>
 </div>
 
+<script>
+document.getElementById('izvodjenje-oznake')?.addEventListener('submit', function (event) {
+    if (!document.querySelector('.js-izvodjenje-file:checked')) {
+        event.preventDefault();
+        alert('Štikliraj bar jedan fajl.');
+    }
+});
+</script>
 @endsection

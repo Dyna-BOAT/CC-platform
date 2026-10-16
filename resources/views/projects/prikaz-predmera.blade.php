@@ -13,6 +13,27 @@
 
     <div class="card mb-3">
         <div class="card-body">
+            <h5 class="card-title">Predmer za izvođenje</h5>
+            <p class="small text-muted">Fajlovi koje je koordinator projekta označio kao predmer za izvođenje.</p>
+            @if($predmerZaIzvodjenje->isEmpty())
+                <p class="mb-0">Još nema predmera označenog za izvođenje.</p>
+            @else
+                <ul class="list-group">
+                    @foreach($predmerZaIzvodjenje as $doc)
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>{{ $doc->name }}</span>
+                            @if($doc->file_id)
+                                <a href="https://drive.google.com/file/d/{{ $doc->file_id }}/view" target="_blank" class="btn btn-sm btn-outline-primary">Otvori</a>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
             <h5 class="card-title">Dostupno za izvođenje</h5>
             <p class="small text-muted">Ovo su dokumenta tenderske dokumentacije koja je koordinator projekta označio. Folder finalne ponude nije među njima.</p>
             @if($zaIzvodjenje->isEmpty())
