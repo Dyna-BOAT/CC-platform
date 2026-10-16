@@ -108,7 +108,7 @@
                     <input type="hidden" name="tender_id" value="{{ $tender->id }}">
                     <input type="hidden" name="return_path" value="{{ $currentPath }}">
                     <button type="submit" name="akcija" value="izvodjenje" class="btn btn-sm btn-outline-success">Označi za izvođenje</button>
-                    <button type="submit" name="akcija" value="predmer" class="btn btn-sm btn-outline-primary">Označi predmer za izvođenje</button>
+                    <button type="submit" name="akcija" value="predmer" class="btn btn-sm btn-outline-primary" title="Cene neće biti prikazane.">Označi predmer za izvođenje</button>
                     <button type="submit" name="akcija" value="ukloni" class="btn btn-sm btn-outline-secondary">Ukloni oznaku</button>
                 </form>
             @endif
@@ -132,7 +132,7 @@
                                 <span class="badge text-bg-success">Za izvođenje</span>
                             @endif
                             @if(!empty($document['je_predmer']))
-                                <span class="badge text-bg-primary">Predmer za izvođenje</span>
+                                <span class="badge text-bg-primary" title="Cene neće biti prikazane.">Predmer za izvođenje</span>
                             @endif
                         </div>
                     </div>

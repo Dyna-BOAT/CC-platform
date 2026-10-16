@@ -13,7 +13,7 @@
 
     <div class="card mb-3">
         <div class="card-body">
-            <h5 class="card-title">Predmer za izvođenje</h5>
+            <h5 class="card-title" title="Cene neće biti prikazane.">Predmer za izvođenje</h5>
             <p class="small text-muted">Fajlovi koje je koordinator projekta označio kao predmer za izvođenje.</p>
             @if($predmerZaIzvodjenje->isEmpty())
                 <p class="mb-0">Još nema predmera označenog za izvođenje.</p>
