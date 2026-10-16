@@ -16,6 +16,8 @@ class MorningMailReplyNotification extends Notification
         private readonly string $originalSubject,
         private readonly string $date,
         private readonly string $gmailUrl,
+        private readonly string $kind,
+        private readonly string $about,
     ) {}
 
     public function via(object $notifiable): array
@@ -30,10 +32,15 @@ class MorningMailReplyNotification extends Notification
             $from = mb_substr($from, 0, 117).'…';
         }
 
+        $title = $this->kind === 'komunikacija'
+            ? 'Odgovor iz komunikacije'
+            : 'Odgovor na upit';
+
         return [
             'type' => 'morning_mail_reply',
-            'title' => 'Odgovor na mail',
-            'message' => 'Stigao je odgovor na „'.$this->originalSubject.'” od '.$from
+            'source' => $this->kind,
+            'title' => $title,
+            'message' => 'Stigao je odgovor na '.$this->about.' od '.$from
                 .($this->date !== '' ? ' ('.$this->date.')' : '').'.',
             'url' => $this->gmailUrl,
             'href' => $this->gmailUrl,
@@ -41,6 +48,7 @@ class MorningMailReplyNotification extends Notification
             'gmail_message_id' => $this->gmailMessageId,
             'subject' => $this->subject,
             'original_subject' => $this->originalSubject,
+            'about' => $this->about,
             'from' => $this->from,
         ];
     }

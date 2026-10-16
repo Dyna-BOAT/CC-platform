@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Notifications\MorningMailReplyNotification;
+use App\Services\Ponude\AppSentMailCatalog;
 use App\Services\Ponude\GmailUpitReplyService;
 use App\Support\NotificationSubscriptions;
 use Illuminate\Console\Command;
@@ -13,9 +14,9 @@ class NotifyMorningMailReplies extends Command
 {
     protected $signature = 'notify:morning-mail-replies';
 
-    protected $description = 'Jutarnje obaveštenje ako je u Gmail inboxu stigao odgovor na mail';
+    protected $description = 'Jutarnje obaveštenje ako je stigao odgovor na upit ili mejl iz komunikacije poslat iz aplikacije';
 
-    public function handle(GmailUpitReplyService $replies): int
+    public function handle(GmailUpitReplyService $replies, AppSentMailCatalog $sentMail): int
     {
         $users = User::query()
             ->whereNotNull('google_refresh_token')
@@ -58,6 +59,10 @@ class NotifyMorningMailReplies extends Command
                 if (isset($already[$reply['id']])) {
                     continue;
                 }
+                $hit = $sentMail->match((string) ($reply['original_subject'] ?? ''));
+                if ($hit === null) {
+                    continue;
+                }
                 $user->notify(new MorningMailReplyNotification(
                     gmailMessageId: $reply['id'],
                     from: $reply['from'],
@@ -65,6 +70,8 @@ class NotifyMorningMailReplies extends Command
                     originalSubject: $reply['original_subject'],
                     date: $reply['date'],
                     gmailUrl: $reply['gmail_url'],
+                    kind: $hit['kind'],
+                    about: $hit['about'],
                 ));
                 $already[$reply['id']] = true;
                 $sent++;
