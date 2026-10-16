@@ -262,13 +262,32 @@
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">Prikaz predmera</h5>
-                    <p class="card-text text-muted small flex-grow-1">
-                        Dokumenta koja je koordinator projekta označio za izvođenje, i predmer finalne ponude.
-                    </p>
-                    <a href="{{ route('projects.prikaz-predmera', $project) }}" class="btn btn-outline-dark btn-sm">
-                        Otvori prikaz predmera
-                    </a>
+                    <h5 class="card-title">Tenderska dokumentacija - Izvođenje</h5>
+                    <p class="card-text text-muted small">Dokumenta koja je koordinator projekta označio na tenderu.</p>
+                    @if(($tenderIzvodjenjeDokumenta ?? collect())->isEmpty())
+                        <p class="small text-muted mb-2">Još nema označenih dokumenata.</p>
+                    @else
+                        <ul class="list-group list-group-flush small mb-2" style="max-height: 220px; overflow: auto;">
+                            @foreach($tenderIzvodjenjeDokumenta as $doc)
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                                    <span @if($doc->je_predmer) title="Cene neće biti prikazane." @endif>
+                                        {{ $doc->name }}
+                                        @if($doc->je_predmer)
+                                            <span class="badge text-bg-primary" title="Cene neće biti prikazane.">Predmer</span>
+                                        @endif
+                                    </span>
+                                    @if($doc->file_id)
+                                        <a href="https://drive.google.com/file/d/{{ $doc->file_id }}/view" target="_blank" class="btn btn-sm btn-outline-primary" @if($doc->je_predmer) title="Cene neće biti prikazane." @endif>Otvori</a>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    @if(!empty($canDefineIzvodjenjeDocs) && $project->tender)
+                        <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}" class="btn btn-outline-dark btn-sm mt-auto">
+                            Označi dokumenta
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>

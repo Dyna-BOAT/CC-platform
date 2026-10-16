@@ -5,7 +5,7 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h4 class="mb-0">Prikaz predmera</h4>
+            <h4 class="mb-0">Tenderska dokumentacija - Izvođenje</h4>
             <div class="text-muted small">{{ $project->name }}</div>
         </div>
         <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Projekat</a>

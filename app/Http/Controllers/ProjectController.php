@@ -1057,6 +1057,21 @@ class ProjectController extends Controller
 
         $canAccessLicnaKarta = $user?->hasAnyRole($this->licnaKartaAllowedRoleNames());
         $canManageProjectAdministration = UserRoleAccess::canManageProjectAdministration($user);
+        $canDefineIzvodjenjeDocs = \App\Support\TenderIzvodjenjeDocs::canDefine($user);
+        $tenderIzvodjenjeDokumenta = collect();
+        if ($hasTender && Schema::hasTable('tender_izvodjenje_dokumenta')) {
+            $tenderModel = $project->relationLoaded('tender') ? $project->tender : $project->tender()->first();
+            $finalPrefix = $tenderModel ? \App\Support\TenderIzvodjenjeDocs::finalOfferPrefix($tenderModel) : null;
+            $tenderIzvodjenjeDokumenta = \App\Models\TenderIzvodjenjeDokument::query()
+                ->where('tender_id', $project->tender_id)
+                ->where(function ($query) {
+                    $query->where('za_izvodjenje', true)->orWhere('je_predmer', true);
+                })
+                ->orderBy('name')
+                ->get()
+                ->reject(fn ($doc) => \App\Support\TenderIzvodjenjeDocs::isInsideFinalOffer($doc->path, $finalPrefix))
+                ->values();
+        }
 
         return view('projects.overview', compact(
             'project',
@@ -1067,6 +1082,8 @@ class ProjectController extends Controller
             'dinamikaGenerateContext',
             'canAccessLicnaKarta',
             'canManageProjectAdministration',
+            'canDefineIzvodjenjeDocs',
+            'tenderIzvodjenjeDokumenta',
         ));
     }
 
