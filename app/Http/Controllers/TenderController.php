@@ -19,6 +19,8 @@ use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderDepartmentRoles;
 use App\Support\TenderProcessAccess;
 use App\Support\TenderSektori;
+use App\Models\TenderIzvodjenjeDokument;
+use App\Support\TenderIzvodjenjeDocs;
 use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Exception;
 use Illuminate\Support\Str;
@@ -1029,19 +1032,98 @@ class TenderController extends Controller
             ])->values()->toArray() ?? [];
 
         // Dokumenti / fajlovi
+        $finalOfferPrefix = TenderIzvodjenjeDocs::finalOfferPrefix($tender);
+        $insideFinalOffer = TenderIzvodjenjeDocs::isInsideFinalOffer($currentPath, $finalOfferPrefix);
+        $canDefineIzvodjenje = TenderIzvodjenjeDocs::canDefine(auth()->user());
+        $markedPaths = [];
+        if ($canDefineIzvodjenje && Schema::hasTable('tender_izvodjenje_dokumenta')) {
+            $markedPaths = TenderIzvodjenjeDokument::query()
+                ->where('tender_id', $tender->id)
+                ->pluck('path')
+                ->all();
+        }
+        $markedLookup = array_fill_keys($markedPaths, true);
+
         $documents = $contents->filter(fn($item) => $item->type() === 'file')
-            ->map(fn($file) => [
-                'name' => basename($file->path()),
-                'path' => $file->path(),
-                'link' => 'https://drive.google.com/file/d/' . ($file->extraMetadata()['id'] ?? '#') . '/view'  ?? '#',
-                'last_modified' => (isset($file->lastModified) && $file->lastModified)
-                    ? \Carbon\Carbon::createFromTimestamp($file->lastModified)
-                    : null,
-            ])->values()->toArray() ?? [];
+            ->map(function ($file) use ($markedLookup) {
+                $fileId = $file->extraMetadata()['id'] ?? null;
+                $path = (string) $file->path();
+
+                return [
+                    'name' => basename($path),
+                    'path' => $path,
+                    'file_id' => is_string($fileId) ? $fileId : null,
+                    'link' => 'https://drive.google.com/file/d/'.($fileId ?? '#').'/view',
+                    'za_izvodjenje' => isset($markedLookup[$path]),
+                    'last_modified' => (isset($file->lastModified) && $file->lastModified)
+                        ? \Carbon\Carbon::createFromTimestamp($file->lastModified)
+                        : null,
+                ];
+            })->values()->toArray() ?? [];
 
         $canManageDocs = $this->canManageTenderDocsAndOffers(auth()->user(), $tender);
 
-        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents', 'canManageDocs', 'listingWarning'));
+        return view('tenders.folder', compact(
+            'tender',
+            'currentPath',
+            'folders',
+            'documents',
+            'canManageDocs',
+            'listingWarning',
+            'canDefineIzvodjenje',
+            'insideFinalOffer',
+            'finalOfferPrefix'
+        ));
+    }
+
+    public function toggleIzvodjenjeDokument(Request $request)
+    {
+        abort_unless(TenderIzvodjenjeDocs::canDefine(auth()->user()), 403, 'Dokumenta za izvođenje označava koordinator projekta.');
+        abort_unless(Schema::hasTable('tender_izvodjenje_dokumenta'), 404);
+
+        $data = $request->validate([
+            'tender_id' => 'required|exists:tenders,id',
+            'path' => 'required|string|max:500',
+            'name' => 'required|string|max:255',
+            'file_id' => 'nullable|string|max:255',
+            'return_path' => 'nullable|string|max:500',
+        ]);
+
+        $tender = Tender::findOrFail($data['tender_id']);
+        if (! $this->canViewTender($tender)) {
+            abort(403, 'Nemate pristup ovom tenderu.');
+        }
+
+        $path = trim($data['path'], '/');
+        $prefix = TenderIzvodjenjeDocs::finalOfferPrefix($tender);
+        if (TenderIzvodjenjeDocs::isInsideFinalOffer($path, $prefix)) {
+            return back()->with('warning', 'Folder finalne ponude se ne menja. Predmer sa cenama ostaje tamo.');
+        }
+
+        $existing = TenderIzvodjenjeDokument::query()
+            ->where('tender_id', $tender->id)
+            ->where('path', $path)
+            ->first();
+
+        if ($existing) {
+            $existing->delete();
+            $message = 'Dokument je uklonjen iz prikaza za izvođenje.';
+        } else {
+            TenderIzvodjenjeDokument::query()->create([
+                'tender_id' => $tender->id,
+                'path' => $path,
+                'name' => $data['name'],
+                'file_id' => $data['file_id'] ?: null,
+                'marked_by' => auth()->id(),
+            ]);
+            $message = 'Dokument je označen kao dostupan za izvođenje.';
+        }
+
+        $returnPath = trim((string) ($data['return_path'] ?? ''));
+
+        return redirect()
+            ->route('tender.folder', ['tender' => $tender->id, 'path' => $returnPath !== '' ? $returnPath : null])
+            ->with('success', $message);
     }
 
 

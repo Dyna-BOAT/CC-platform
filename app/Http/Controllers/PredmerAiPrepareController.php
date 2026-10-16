@@ -14,6 +14,7 @@ use App\Services\Predmer\PredmerDinamikaMatcher;
 use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use App\Services\Predmer\PredmerProjectArchiveService;
+use App\Support\PredmerCommercialAccess;
 use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -383,6 +384,8 @@ class PredmerAiPrepareController extends Controller
         $pozicijeRadova = PozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'vrsta_radova_id', 'sifra', 'naziv']);
         $podpozicijeRadova = PodpozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'pozicija_radova_id', 'sifra', 'naziv']);
 
+        $hidePredmerPrices = ! PredmerCommercialAccess::canSeePrices(auth()->user());
+
         return view('dinamika.predmer-prepare-draft', compact(
             'project',
             'draft',
@@ -392,6 +395,7 @@ class PredmerAiPrepareController extends Controller
             'vrsteRadova',
             'pozicijeRadova',
             'podpozicijeRadova',
+            'hidePredmerPrices',
         ));
     }
 
@@ -509,7 +513,11 @@ class PredmerAiPrepareController extends Controller
 
     private function authorizePredmerPrepare(): void
     {
-        abort_unless(UserRoleAccess::canPreparePredmer(auth()->user()), 403);
+        $user = auth()->user();
+        abort_unless(
+            UserRoleAccess::canPreparePredmer($user) || PredmerCommercialAccess::canSeePrices($user),
+            403
+        );
     }
 
     /**

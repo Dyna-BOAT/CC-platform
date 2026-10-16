@@ -1034,7 +1034,8 @@ class ProjectController extends Controller
         $hasTender = (bool) $project->tender_id;
         $hasDinamika = \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)->exists();
 
-        $canGenerateDinamika = \App\Support\UserRoleAccess::canPreparePredmer($user);
+        $canGenerateDinamika = \App\Support\UserRoleAccess::canPreparePredmer($user)
+            || \App\Support\PredmerCommercialAccess::canSeePrices($user);
 
         $canGeneratePlanNabavka = $hasDinamika && $user?->hasAnyRole(array_merge([
             'admin',

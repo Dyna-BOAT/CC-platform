@@ -776,6 +776,9 @@ Route::middleware('auth')->group(function () {
             ->name('folders.assignRoleStore');
     });
 
+    Route::get('/projects/{project}/prikaz-predmera', [\App\Http\Controllers\ProjectPredmerPrikazController::class, 'show'])
+        ->name('projects.prikaz-predmera');
+
     Route::get('/projects/{project}/folder/{path?}', [ProjectController::class, 'folder'])
         ->where('path', '.*')
         ->name('projects.folder');
@@ -967,6 +970,9 @@ Route::prefix('tenders')->group(function () {
 
     Route::delete('folders/delete', [TenderController::class, 'deleteFolder'])
         ->name('tenders.folder.delete');
+
+    Route::post('izvodjenje-dokument', [TenderController::class, 'toggleIzvodjenjeDokument'])
+        ->name('tenders.izvodjenje-dokument');
 });
 
 Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenderskaPonuda'])->name('tender-ponuda');

@@ -28,6 +28,7 @@ use App\Services\OfferComparison\OfferComparisonExcelWriter;
 use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use App\Services\Predmer\PredmerWorkbookPriceMask;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\CellNoteHistory;
@@ -35,6 +36,7 @@ use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
+use App\Support\PredmerCommercialAccess;
 use App\Support\StampPrice;
 use App\Support\TenderTeamAccess;
 use App\Support\UserRoleAccess;
@@ -813,6 +815,7 @@ class OfferComparisonController extends Controller
         $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
         $pecatIstorija = $this->pecatHistoryForView($comparison);
+        $hidePredmerPrices = $this->hidePredmerPrices($comparison);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -852,7 +855,8 @@ class OfferComparisonController extends Controller
             'sheetFilterSelected',
             'readySheetRecap',
             'stampedBidIds',
-            'pecatIstorija'
+            'pecatIstorija',
+            'hidePredmerPrices'
         ));
     }
 
@@ -2727,6 +2731,17 @@ class OfferComparisonController extends Controller
             ? ($draft->predracun_original_name ?: 'predracun.xlsx')
             : ($draft->predmer_original_name ?: 'predmer.xlsx');
 
+        if ($kind === 'predmer' && $this->hidePredmerPrices($comparison)) {
+            $tmp = tempnam(sys_get_temp_dir(), 'pmd');
+            $copy = $tmp.'.xlsx';
+            if ($tmp !== false) {
+                @unlink($tmp);
+            }
+            copy($path, $copy);
+
+            return $this->downloadMaskedIfNeeded($comparison, $copy, $name);
+        }
+
         return response()->download($path, $name);
     }
 
@@ -2990,7 +3005,7 @@ class OfferComparisonController extends Controller
         ], 'Obrada');
         $filename = $this->exportFilename($comparison, 'dokument-obrade');
 
-        return response()->download($path, $filename)->deleteFileAfterSend(true);
+        return $this->downloadMaskedIfNeeded($comparison, $path, $filename);
     }
 
     public function downloadStyledIzlazna(
@@ -3013,7 +3028,7 @@ class OfferComparisonController extends Controller
         $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, $kind))
             ?: 'izlazna-ponuda.zip';
 
-        return response()->download($path, $name)->deleteFileAfterSend(true);
+        return $this->downloadMaskedIfNeeded($comparison, $path, $name);
     }
 
     public function formIzlazna(
@@ -3122,7 +3137,7 @@ class OfferComparisonController extends Controller
             }
         }
 
-        return response()->download($path, $filename)->deleteFileAfterSend(true);
+        return $this->downloadMaskedIfNeeded($comparison, $path, $filename);
     }
 
     /**
@@ -4265,6 +4280,23 @@ class OfferComparisonController extends Controller
         }
 
         return false;
+    }
+
+    private function hidePredmerPrices(OfferComparison $comparison): bool
+    {
+        return PredmerCommercialAccess::hidePricesOnApprovedOffer(
+            Auth::user(),
+            $comparison->tender_id ? (int) $comparison->tender_id : null
+        );
+    }
+
+    private function downloadMaskedIfNeeded(OfferComparison $comparison, string $path, string $name): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        if ($this->hidePredmerPrices($comparison) && is_file($path)) {
+            app(PredmerWorkbookPriceMask::class)->maskPath($path);
+        }
+
+        return response()->download($path, $name)->deleteFileAfterSend(true);
     }
 
     private function canEditObrada(OfferComparison $comparison): bool

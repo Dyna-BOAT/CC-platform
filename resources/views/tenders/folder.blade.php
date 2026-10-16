@@ -99,10 +99,16 @@
         {{-- 📄 Dokumenti --}}
         <div class="col-md-4 bg-light p-3 rounded">
             <h5 class="fw-bold mb-3">📄 Dokumenti</h5>
+            @if(!empty($insideFinalOffer))
+                <p class="small mb-2">Ovo je folder finalne ponude. Ovde se ništa ne označava. Predmer sa cenama ostaje u ovom folderu.</p>
+            @elseif(!empty($canDefineIzvodjenje))
+                <p class="small text-muted mb-2">Označite dokumenta koja izvođenje sme da otvori. Folder finalne ponude se ne menja.</p>
+            @endif
             @if(count($documents) > 0)
             <ul class="list-group">
                 @foreach($documents as $document)
-                <li class="list-group-item d-flex justify-content-between align-items-center">
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
                     <a href="{{ $document['link'] }}" target="_blank" class="text-decoration-none text-truncate">
                         📄 {{ $document['name'] }}
                     </a>
@@ -116,6 +122,20 @@
                             ✖
                         </button>
                     </form>
+                    </div>
+                    @if(!empty($canDefineIzvodjenje) && empty($insideFinalOffer))
+                        <form method="POST" action="{{ route('tenders.izvodjenje-dokument') }}" class="mt-2">
+                            @csrf
+                            <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                            <input type="hidden" name="path" value="{{ $document['path'] }}">
+                            <input type="hidden" name="name" value="{{ $document['name'] }}">
+                            <input type="hidden" name="file_id" value="{{ $document['file_id'] ?? '' }}">
+                            <input type="hidden" name="return_path" value="{{ $currentPath }}">
+                            <button type="submit" class="btn btn-sm {{ !empty($document['za_izvodjenje']) ? 'btn-success' : 'btn-outline-secondary' }}">
+                                {{ !empty($document['za_izvodjenje']) ? 'Dostupno za izvođenje' : 'Označi za izvođenje' }}
+                            </button>
+                        </form>
+                    @endif
                 </li>
                 @endforeach
             </ul>

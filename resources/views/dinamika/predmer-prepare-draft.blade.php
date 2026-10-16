@@ -16,6 +16,9 @@
                     | Dinamika v{{ $draft->dinamika_verzija_br }}
                 @endif
             </div>
+            @if(!empty($hidePredmerPrices))
+                <div class="text-muted small">Tokom izvođenja jedinične cene i ukupne iznose predmera vide direktori, koordinator projekta, tehnička priprema, admin i superadmin.</div>
+            @endif
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('projects.presek-podugovaranja', $project) }}" class="btn btn-outline-primary btn-sm">Presek podugovaranja</a>
@@ -226,6 +229,10 @@
                         <th>#</th>
                         <th>Red</th>
                         @foreach($gridHeaders as $gridIndex => $gridHeader)
+                            @php
+                                $gridKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($gridHeader));
+                            @endphp
+                            @continue(!empty($hidePredmerPrices) && in_array($gridKind, ['cena', 'ukupno'], true))
                             <th class="predmer-sheet-col {{ empty($gridFilled[$gridIndex]) ? 'predmer-col-hidden' : '' }}" style="min-width:90px;">
                                 <span>{{ is_scalar($gridHeader) ? $gridHeader : '' }}</span>
                             </th>
@@ -241,8 +248,10 @@
                         <th>Kat.</th>
                         <th>JM</th>
                         <th style="min-width:100px;">Količina</th>
+                        @if(empty($hidePredmerPrices))
                         <th style="min-width:100px;">Cena</th>
                         <th style="min-width:110px;">Ukupno</th>
+                        @endif
                         <th style="min-width:130px;">Tip (Rad/Mat/RiM)</th>
                         <th style="min-width:120px;">Akcija</th>
                         <th style="min-width:160px;">Napomena (faza, …)</th>
@@ -292,6 +301,10 @@
                         <td class="text-muted">{{ $row['source_row'] ?? '' }}</td>
                         @php $gridCells = array_values($row['grid_values'] ?? []); @endphp
                         @foreach($gridHeaders as $gridIndex => $gridHeader)
+                            @php
+                                $gridKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($gridHeader));
+                            @endphp
+                            @continue(!empty($hidePredmerPrices) && in_array($gridKind, ['cena', 'ukupno'], true))
                             <td class="small predmer-sheet-col {{ empty($gridFilled[$gridIndex]) ? 'predmer-col-hidden' : '' }}" style="max-width:220px; white-space:pre-wrap;">{{ is_scalar($gridCells[$gridIndex] ?? null) ? $gridCells[$gridIndex] : '' }}</td>
                         @endforeach
                         <td>{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}</td>
@@ -439,6 +452,7 @@
                                    placeholder="0"
                                    style="min-width:90px;">
                         </td>
+                        @if(empty($hidePredmerPrices))
                         <td>
                             @php
                                 $cenaVal = $row['cena'] ?? '';
@@ -465,6 +479,7 @@
                                    readonly
                                    style="min-width:100px;background:#f8f9fa;">
                         </td>
+                        @endif
                         <td>
                             <select name="rows[{{ $idx }}][tip_angazovanja]" class="form-select form-select-sm js-tip">
                                 <option value="rad" @selected($tip === 'rad')>Rad</option>

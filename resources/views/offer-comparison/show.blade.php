@@ -216,6 +216,9 @@
                 @if($comparison->project) · Projekat: {{ $comparison->project->name }}@endif
                 · {{ optional($comparison->created_at)->format('d.m.Y H:i') }}
             </p>
+            @if(!empty($hidePredmerPrices))
+                <p class="small mb-0">Izlazna ponuda je konačno odobrena. Predmer je otvoren bez jediničnih cena i ukupnih iznosa.</p>
+            @endif
             @php
                 $predmerDocsHeader = is_array($comparison->meta['predmer_drive_docs'] ?? null)
                     ? $comparison->meta['predmer_drive_docs']
@@ -988,7 +991,7 @@
                     </button>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
-                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Ukupna vrednost izabranih pozicija sa maržom">{{ $fmtPrice($tdValueWithMargin) }}</span>
+                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Ukupna vrednost izabranih pozicija sa maržom">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice($tdValueWithMargin) }}</span>
                         <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
                         @if($aiStatus !== 'done')
                             <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
@@ -1073,7 +1076,7 @@
                             <input class="form-check-input js-oc-file-filter mt-0" type="checkbox" value="{{ $fileOpt }}" checked>
                             <span class="form-check-label fw-semibold text-break" title="{{ $fileOpt }}">{{ $fileOpt }}</span>
                             <span class="badge {{ $ffBadge }} js-oc-file-fill" data-file-key="{{ $fileOpt }}">Popunjeno {{ $ff['filled'] }}/{{ $ff['total'] }} · {{ $ffPct }}%</span>
-                            <span class="badge text-bg-dark js-oc-file-sum" data-file-key="{{ $fileOpt }}" title="Zbir izabranih pozicija">{{ $fmtPrice(($selectedValue['by_file'][$fileOpt] ?? 0)) }}</span>
+                            <span class="badge text-bg-dark js-oc-file-sum" data-file-key="{{ $fileOpt }}" title="Zbir izabranih pozicija">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice(($selectedValue['by_file'][$fileOpt] ?? 0)) }}</span>
                             <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="{{ $fileOpt }}" @if(! $ffDone) hidden @endif>POPUNJENO</span>
                             @if(! $aiFileDone)
                                 <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI u toku' : 'AI nije odrađeno' }}</span>
@@ -1208,7 +1211,7 @@
                     <span class="form-check-label d-inline-flex flex-wrap align-items-center gap-1">
                         <span>Ostalo / bez fajla</span>
                         <span class="badge {{ $ffOtherBadge }} js-oc-file-fill" data-file-key="__other__">Popunjeno {{ $ffOther['filled'] }}/{{ $ffOther['total'] }} · {{ $ffOtherPct }}%</span>
-                        <span class="badge text-bg-dark js-oc-file-sum" data-file-key="__other__" title="Zbir izabranih pozicija">{{ $fmtPrice(($selectedValue['by_file']['__other__'] ?? 0)) }}</span>
+                        <span class="badge text-bg-dark js-oc-file-sum" data-file-key="__other__" title="Zbir izabranih pozicija">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice(($selectedValue['by_file']['__other__'] ?? 0)) }}</span>
                         <span class="badge text-bg-success js-oc-file-popunjeno" data-file-key="__other__" @if(! $ffOtherDone) hidden @endif>POPUNJENO</span>
                     </span>
                 </label>
@@ -1235,18 +1238,18 @@
                                                     data-file-key="{{ $recap['file'] }}"
                                                     data-sheet-key="{{ $recap['sheet'] }}"
                                                     data-sheet-short="{{ $recap['short'] }}"
-                                                    data-recap-value="{{ $recap['value'] }}">
+                                                    data-recap-value="{{ !empty($hidePredmerPrices) ? '' : $recap['value'] }}">
                                                     <td class="text-break">{{ $recap['file'] }}</td>
                                                     <td>{{ $recap['short'] }}</td>
                                                     <td class="js-oc-recap-fill">{{ $recap['filled'] }}/{{ $recap['total'] }}</td>
-                                                    <td class="text-end js-oc-recap-value">{{ $fmtPrice($recap['value']) }}</td>
+                                                    <td class="text-end js-oc-recap-value">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice($recap['value']) }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
                                         <tfoot>
                                             <tr>
                                                 <th colspan="3">Ukupno spremni sheetovi</th>
-                                                <th class="text-end" id="oc-sheet-recap-sum">{{ $fmtPrice(array_sum(array_column($readySheetRecap, 'value'))) }}</th>
+                                                <th class="text-end" id="oc-sheet-recap-sum">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice(array_sum(array_column($readySheetRecap, 'value'))) }}</th>
                                             </tr>
                                         </tfoot>
                                     </table>
@@ -1304,7 +1307,8 @@
                  data-stamp-url="{{ route('offer-comparison.stamp', $comparison) }}"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
-                 data-price-format="{{ $priceFormat }}">
+                 data-price-format="{{ $priceFormat }}"
+                 data-hide-predmer-prices="{{ !empty($hidePredmerPrices) ? '1' : '0' }}">
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
@@ -1694,7 +1698,7 @@
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
-                            data-ukupno-marza="{{ $rowUkupnoMarza }}">
+                            data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
                                     @php
@@ -1728,7 +1732,10 @@
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : null);
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
-                                        if ($isUkupnoCell && ! $predmerPicked) {
+                                        if (! empty($hidePredmerPrices) && $isPriceCell) {
+                                            $originalPrice = '—';
+                                            $displayPrice = '—';
+                                        } elseif ($isUkupnoCell && ! $predmerPicked) {
                                             $unitForPredmer = $marginedUnit;
                                             if ($unitForPredmer === null && $composedCenaRaw !== null) {
                                                 $unitForPredmer = ($marginDefined ?? false)
@@ -1840,6 +1847,12 @@
                                     : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
                                 $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
+                                if (! empty($hidePredmerPrices)) {
+                                    $origCena = '—';
+                                    $origUkupno = '—';
+                                    $dispCena = '—';
+                                    $dispUkupno = '—';
+                                }
                             @endphp
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-5"
@@ -2626,7 +2639,13 @@
         return n.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function predmerPricesHidden() {
+        const el = document.getElementById('oc-cmp-scroll');
+        return !!(el && el.getAttribute('data-hide-predmer-prices') === '1');
+    }
+
     function paintStampedPredmer(data) {
+        if (predmerPricesHidden()) return;
         const rows = (data && data.predmer) || [];
         const bidId = String((data && data.bid_id) || stampBidId || '');
         const slot = (data && data.slot) || 'puna';
@@ -2940,6 +2959,7 @@ document.addEventListener('click', function (e) {
                         materijal: data.izmena_materijal
                     });
                 }
+                if (!predmerPricesHidden()) {
                 if (typeof window.ocSyncPredmer === 'function') {
                     window.ocSyncPredmer(tr, composed);
                 } else {
@@ -2954,6 +2974,7 @@ document.addEventListener('click', function (e) {
                 }
                 const ukupno = composed.ukupno;
                 tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
+                }
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
@@ -2969,7 +2990,7 @@ document.addEventListener('click', function (e) {
                 if (ukEl) ukEl.textContent = ukText;
             }
         }
-        if (data && data.predmer) {
+        if (data && data.predmer && !predmerPricesHidden()) {
             const tr = host.closest('tr');
             if (tr) {
                 const jcText = (data.predmer_cena === null || data.predmer_cena === undefined || data.predmer_cena === '') ? '—' : fmtPrice(data.predmer_cena);
@@ -3502,7 +3523,8 @@ document.addEventListener('click', function (e) {
             if (lineCountEl) lineCountEl.textContent = String(total);
             if (fillPercentEl) fillPercentEl.textContent = String(pct);
             const sumEl = document.getElementById('oc-tender-docs-sum');
-            if (sumEl) sumEl.textContent = fmt(valueWithMargin);
+            const hidePrices = gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1';
+            if (sumEl && !hidePrices) sumEl.textContent = fmt(valueWithMargin);
             document.querySelectorAll('.js-oc-sheet-fill').forEach((el) => {
                 const file = el.getAttribute('data-file-key') || '';
                 const raw = el.getAttribute('data-sheet-key') || '';
@@ -3525,14 +3547,16 @@ document.addEventListener('click', function (e) {
                 if (Number.isNaN(value)) value = 0;
                 if (s) {
                     if (fillCell) fillCell.textContent = s.filled + '/' + s.total;
-                    value = s.value || 0;
-                    row.setAttribute('data-recap-value', String(value));
-                    if (valueCell) valueCell.textContent = fmt(value);
+                    if (!hidePrices) {
+                        value = s.value || 0;
+                        row.setAttribute('data-recap-value', String(value));
+                        if (valueCell) valueCell.textContent = fmt(value);
+                    }
                 }
-                recapSum += value;
+                if (!hidePrices) recapSum += value;
             });
             const recapTotal = document.getElementById('oc-sheet-recap-sum');
-            if (recapTotal) recapTotal.textContent = fmt(recapSum);
+            if (recapTotal && !hidePrices) recapTotal.textContent = fmt(recapSum);
         }
 
         function recountIncludedFiles() {
@@ -3923,6 +3947,7 @@ document.addEventListener('click', function (e) {
         }
 
         function syncPredmerFromComposed(tr, composed) {
+            if (gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1') return;
             const pickedOffer = !!(composed && composed.source_bid_id);
             tr.querySelectorAll('.js-oc-pick-value[data-oc-predmer-kind]').forEach((el) => {
                 const kind = el.getAttribute('data-oc-predmer-kind');
@@ -4195,7 +4220,7 @@ document.addEventListener('click', function (e) {
                             }
                         });
                     }
-                    if (data.selected_total !== undefined) {
+                    if (data.selected_total !== undefined && !(gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1')) {
                         const byFile = data.selected_by_file || {};
                         document.querySelectorAll('.js-oc-file-sum').forEach((el) => {
                             const key = el.getAttribute('data-file-key') || '';

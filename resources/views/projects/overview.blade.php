@@ -258,6 +258,21 @@
             </div>
         </div>
         @endif
+        @if($project->tender_id)
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Prikaz predmera</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Dokumenta koja je koordinator projekta označio za izvođenje, i predmer finalne ponude.
+                    </p>
+                    <a href="{{ route('projects.prikaz-predmera', $project) }}" class="btn btn-outline-dark btn-sm">
+                        Otvori prikaz predmera
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
         @if(!empty($canGenerateDinamika))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
