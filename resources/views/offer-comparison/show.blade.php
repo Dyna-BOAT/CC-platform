@@ -1794,6 +1794,7 @@
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
+                                            'digitron' => $isCenaCell,
                                         ])
                                     </td>
                                 @endforeach
@@ -1847,7 +1848,7 @@
                                       data-oc-predmer-kind="cena"
                                       data-oc-original="{{ $origCena }}"
                                       title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell])
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell, 'digitron' => true])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"
@@ -2041,6 +2042,7 @@
             Dupli klik na vrednost predmera vraća cenu investitora.
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
             Na ponudi za ručnu kalkulaciju, digitron računa izraz na = i čuva celu formulu. Broj posle znaka = je jedinična cena.
+            Na jediničnoj ceni predmera, isti digitron čuva formulu. Broj posle znaka = je jedinična cena predmera, a ukupno je ta cena puta količina.
             Strelice levo/desno skroluju široku tabelu.
             Plus na redu otvara unos naknadne pozicije odmah ispod tog reda. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
@@ -2965,6 +2967,22 @@ document.addEventListener('click', function (e) {
                 const ukText = (data.rucna_ukupno === null || data.rucna_ukupno === undefined || data.rucna_ukupno === '') ? '—' : fmtPrice(data.rucna_ukupno);
                 if (jcEl) jcEl.textContent = jcText;
                 if (ukEl) ukEl.textContent = ukText;
+            }
+        }
+        if (data && data.predmer) {
+            const tr = host.closest('tr');
+            if (tr) {
+                const jcText = (data.predmer_cena === null || data.predmer_cena === undefined || data.predmer_cena === '') ? '—' : fmtPrice(data.predmer_cena);
+                const ukText = (data.predmer_ukupno === null || data.predmer_ukupno === undefined || data.predmer_ukupno === '') ? '—' : fmtPrice(data.predmer_ukupno);
+                tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
+                    el.textContent = jcText;
+                    el.setAttribute('data-oc-original', jcText);
+                });
+                tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                    el.textContent = ukText;
+                    el.setAttribute('data-oc-original', ukText);
+                });
+                if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
     }
