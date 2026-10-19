@@ -1777,8 +1777,13 @@
                                         if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                             if ($predmerKind === 'cena') {
                                                 $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
-                                            } elseif ($predmerKind === 'ukupno' && isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
-                                                $displayPrice = $fmtPrice((float) $predmerJcIzmena['ukupno']);
+                                            } elseif ($predmerKind === 'ukupno') {
+                                                $izmenaUkupno = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
+                                                    ? (float) $predmerJcIzmena['ukupno']
+                                                    : (($formulaQty !== null) ? round($formulaQty * (float) $predmerJcIzmena['cena'], 4) : null);
+                                                if ($izmenaUkupno !== null) {
+                                                    $displayPrice = $fmtPrice($izmenaUkupno);
+                                                }
                                             }
                                         }
                                     @endphp
@@ -3039,7 +3044,7 @@ document.addEventListener('click', function (e) {
             if (tr) {
                 let uk = data.predmer_ukupno;
                 const jc = data.predmer_cena;
-                if ((uk === null || uk === undefined || uk === '') && jc !== null && jc !== undefined && jc !== '') {
+                if (jc !== null && jc !== undefined && jc !== '') {
                     let qtyText = String(tr.getAttribute('data-oc-kolicina') || '').replace(/\u00a0/g, '').replace(/\s/g, '');
                     if (qtyText.indexOf(',') >= 0) qtyText = qtyText.replace(/\./g, '').replace(',', '.');
                     const qty = Number(qtyText);
