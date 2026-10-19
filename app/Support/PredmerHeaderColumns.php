@@ -161,4 +161,26 @@ class PredmerHeaderColumns
 
         return 'other';
     }
+
+    /** Polje ručne pozicije: vrsta kolone, pa šifra i redni broj. */
+    public static function field(string $label): string
+    {
+        $kind = self::kind($label);
+        if ($kind !== 'other') {
+            return $kind;
+        }
+
+        $slug = \Illuminate\Support\Str::slug(mb_strtolower(trim($label)), '_');
+        if ($slug === '') {
+            return 'other';
+        }
+        if (str_contains($slug, 'sifr')) {
+            return 'sifra';
+        }
+        if ($slug === 'rb' || str_contains($slug, 'redni')) {
+            return 'redni_broj';
+        }
+
+        return 'other';
+    }
 }

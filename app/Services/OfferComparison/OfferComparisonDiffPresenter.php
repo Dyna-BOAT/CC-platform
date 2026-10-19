@@ -56,7 +56,16 @@ class OfferComparisonDiffPresenter
                     return $sheet;
                 }
 
-                return ((int) $rx) <=> ((int) $ry);
+                $rowCmp = ((int) $rx) <=> ((int) $ry);
+                if ($rowCmp !== 0) {
+                    return $rowCmp;
+                }
+                $sortCmp = ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
+                if ($sortCmp !== 0) {
+                    return $sortCmp;
+                }
+
+                return ((int) ($x['line_id'] ?? 0)) <=> ((int) ($y['line_id'] ?? 0));
             }
             return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
         });

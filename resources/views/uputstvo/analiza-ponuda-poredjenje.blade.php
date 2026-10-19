@@ -168,7 +168,7 @@
                                     <ul class="mb-0">
                                         <li>Količina je iz predmera. Unesite jediničnu. Ukupno u prozoru se popuni samo (jedinična × količina).</li>
                                         <li>Ako je ta ponuda već izabrana na poziciji, predmer odmah uzme novu jediničnu i obračuna maržu i ukupno.</li>
-                                        <li>Plus na početku reda ubacuje naknadnu poziciju odmah ispod tog reda.</li>
+                                        <li>Plus na početku reda ubacuje naknadnu poziciju odmah ispod tog reda. Unos ima iste kolone kao taj predmer.</li>
                                     </ul>
                                 </div>
                             </div>

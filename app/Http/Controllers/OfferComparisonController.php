@@ -2462,31 +2462,74 @@ class OfferComparisonController extends Controller
         $data = $request->validate([
             'sifra' => 'nullable|string|max:128',
             'redni_broj' => 'nullable|string|max:64',
-            'opis' => 'required|string|max:5000',
+            'opis' => 'nullable|string|max:5000',
             'jm' => 'nullable|string|max:64',
             'kolicina' => 'nullable|numeric',
             'cena' => 'nullable|numeric',
             'isporuka' => 'nullable|string|max:255',
             'naknadni_radovi' => 'nullable|boolean',
             'after_line_id' => 'nullable|integer',
+            'source_file' => 'nullable|string|max:255',
+            'source_sheet' => 'nullable|string|max:255',
+            'cells' => 'nullable|array|max:80',
+            'cells.*' => 'nullable|string|max:5000',
         ]);
 
-        $opis = trim($data['opis']);
-        $sifra = isset($data['sifra']) ? trim((string) $data['sifra']) : null;
-        $rb = isset($data['redni_broj']) ? trim((string) $data['redni_broj']) : null;
-        $sifra = $sifra !== '' ? $sifra : null;
-        $rb = $rb !== '' ? $rb : null;
-
-        $kolicina = isset($data['kolicina']) && $data['kolicina'] !== '' ? (float) $data['kolicina'] : null;
-        $cena = isset($data['cena']) && $data['cena'] !== '' ? (float) $data['cena'] : null;
-        $ukupno = ($kolicina !== null && $cena !== null) ? round($kolicina * $cena, 4) : null;
-        $isporuka = isset($data['isporuka']) ? trim((string) $data['isporuka']) : null;
-        $isporuka = $isporuka !== '' ? $isporuka : null;
+        $after = $this->manualInsertAnchor($comparison, isset($data['after_line_id']) ? (int) $data['after_line_id'] : 0);
+        $sourceFile = $after ? trim((string) ($after->source_file ?? '')) : trim((string) ($data['source_file'] ?? ''));
+        $sourceSheet = $after ? trim((string) ($after->source_sheet ?? '')) : trim((string) ($data['source_sheet'] ?? ''));
+        if ($sourceFile === '__other__') {
+            $sourceFile = '';
+        }
+        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        if (! $after && ! isset($grids[$sourceFile.'||'.$sourceSheet])) {
+            $sourceFile = '';
+            $sourceSheet = '';
+        }
+        $probe = new OfferComparisonLine([
+            'source_file' => $sourceFile !== '' ? $sourceFile : null,
+            'source_sheet' => $sourceSheet !== '' ? $sourceSheet : null,
+        ]);
+        $sheetGrid = $this->excelGridForLine($comparison, $probe);
+        $sheetHeaders = is_array($sheetGrid['headers'] ?? null) ? array_values($sheetGrid['headers']) : [];
+        $gridCells = null;
+        if ($sheetHeaders !== [] && is_array($data['cells'] ?? null)) {
+            $mapped = $this->predmerCellsForManualLine(
+                $sheetHeaders,
+                $data['cells'],
+                $this->predmerColumnIndex($comparison, $probe, 'kolicina'),
+                $this->predmerColumnIndex($comparison, $probe, 'cena'),
+                $this->predmerColumnIndex($comparison, $probe, 'ukupno')
+            );
+            $opis = $mapped['fields']['opis'];
+            $sifra = $mapped['fields']['sifra'];
+            $rb = $mapped['fields']['redni_broj'];
+            $kolicina = $mapped['fields']['kolicina'];
+            $cena = $mapped['fields']['cena'];
+            $ukupno = $mapped['fields']['ukupno'];
+            $isporuka = $mapped['fields']['isporuka'];
+            $jm = $mapped['fields']['jm'];
+            $gridCells = $mapped['cells'];
+        } else {
+            $opis = trim((string) ($data['opis'] ?? ''));
+            $sifra = isset($data['sifra']) ? trim((string) $data['sifra']) : null;
+            $rb = isset($data['redni_broj']) ? trim((string) $data['redni_broj']) : null;
+            $sifra = $sifra !== '' ? $sifra : null;
+            $rb = $rb !== '' ? $rb : null;
+            $kolicina = isset($data['kolicina']) && $data['kolicina'] !== '' ? (float) $data['kolicina'] : null;
+            $cena = isset($data['cena']) && $data['cena'] !== '' ? (float) $data['cena'] : null;
+            $ukupno = ($kolicina !== null && $cena !== null) ? round($kolicina * $cena, 4) : null;
+            $isporuka = isset($data['isporuka']) ? trim((string) $data['isporuka']) : null;
+            $isporuka = $isporuka !== '' ? $isporuka : null;
+            $jm = isset($data['jm']) && trim((string) $data['jm']) !== '' ? trim((string) $data['jm']) : null;
+        }
+        if ($opis === '') {
+            return back()->withInput()->withErrors(['opis' => 'Unesi opis pozicije.']);
+        }
         $naknadni = $request->boolean('naknadni_radovi', true);
 
         $prefix = $naknadni ? 'manual:naknadni:' : 'manual:plain:';
         $matchKey = $prefix.md5(mb_strtolower($opis).'|'.($sifra ?? '').'|'.($rb ?? '').'|'.uniqid('', true));
-        $after = $this->manualInsertAnchor($comparison, isset($data['after_line_id']) ? (int) $data['after_line_id'] : 0);
         $sortOrder = $after
             ? $this->openSortSlotAfter($comparison, $after)
             : ((int) $comparison->lines()->max('sort_order') + 1);
@@ -2497,18 +2540,18 @@ class OfferComparisonController extends Controller
             'sifra' => $sifra,
             'redni_broj' => $rb,
             'opis' => $opis,
-            'jm' => isset($data['jm']) && trim((string) $data['jm']) !== '' ? trim((string) $data['jm']) : null,
+            'jm' => $jm,
             'predmer_kolicina' => $kolicina,
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
             'in_predmer' => true,
             'sort_order' => $sortOrder,
         ];
-        if ($after && Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
-            $payload['source_sheet'] = $after->source_sheet;
+        if (Schema::hasColumn('offer_comparison_lines', 'source_sheet') && ($after || $sourceSheet !== '')) {
+            $payload['source_sheet'] = $after ? $after->source_sheet : $sourceSheet;
         }
-        if ($after && Schema::hasColumn('offer_comparison_lines', 'source_file')) {
-            $payload['source_file'] = $after->source_file;
+        if (Schema::hasColumn('offer_comparison_lines', 'source_file') && ($after || $sourceFile !== '')) {
+            $payload['source_file'] = $after ? $after->source_file : $sourceFile;
         }
         if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
             $payload['predmer_isporuka'] = $isporuka;
@@ -2523,7 +2566,8 @@ class OfferComparisonController extends Controller
             'kolicina' => $kolicina,
             'cena' => $cena,
             'ukupno' => $ukupno,
-        ]);
+            'isporuka' => $isporuka,
+        ], $gridCells);
 
         foreach ($comparison->bids as $bid) {
             OfferComparisonLineValue::updateOrCreate(
@@ -2580,9 +2624,10 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $fields
+     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka?: ?string}  $fields
+     * @param  list<string>|null  $cells
      */
-    private function rememberManualInsert(OfferComparison $comparison, OfferComparisonLine $line, ?OfferComparisonLine $after, array $fields): void
+    private function rememberManualInsert(OfferComparison $comparison, OfferComparisonLine $line, ?OfferComparisonLine $after, array $fields, ?array $cells = null): void
     {
         $meta = $comparison->meta ?? [];
         $places = is_array($meta['manual_insert_after'] ?? null) ? $meta['manual_insert_after'] : [];
@@ -2595,8 +2640,19 @@ class OfferComparisonController extends Controller
         $sheet = trim((string) ($line->source_sheet ?? ''));
         $sheetMeta = is_array($meta['excel_grids'][$file.'||'.$sheet] ?? null) ? $meta['excel_grids'][$file.'||'.$sheet] : [];
         $headers = is_array($sheetMeta['headers'] ?? null) ? array_values($sheetMeta['headers']) : [];
+        $storedCells = $cells ?? $this->manualGridCells(
+            $headers,
+            $fields,
+            $this->predmerColumnIndex($comparison, $line, 'cena'),
+            $this->predmerColumnIndex($comparison, $line, 'ukupno'),
+            $this->predmerColumnIndex($comparison, $line, 'kolicina')
+        );
+        if ($headers !== []) {
+            $storedCells = array_values($storedCells);
+            $storedCells = array_pad(array_slice($storedCells, 0, count($headers)), count($headers), '');
+        }
         $grids[(string) $line->match_key] = [
-            'cells' => $this->manualGridCells($headers, $fields, $sheetMeta['cena_index'] ?? null, $sheetMeta['ukupno_index'] ?? null),
+            'cells' => $storedCells,
             'images' => [],
             'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? null) : null,
             'height_px' => null,
@@ -2607,42 +2663,117 @@ class OfferComparisonController extends Controller
 
     /**
      * @param  list<mixed>  $headers
-     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float}  $fields
+     * @param  array<int|string, mixed>  $rawCells
+     * @return array{fields: array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka: ?string}, cells: list<string>}
+     */
+    private function predmerCellsForManualLine(array $headers, array $rawCells, ?int $kolicinaIndex, ?int $cenaIndex, ?int $ukupnoIndex): array
+    {
+        $cells = [];
+        $fields = [
+            'sifra' => null,
+            'redni_broj' => null,
+            'opis' => '',
+            'jm' => null,
+            'kolicina' => null,
+            'cena' => null,
+            'ukupno' => null,
+            'isporuka' => null,
+        ];
+        foreach (array_values($headers) as $index => $label) {
+            $text = trim((string) ($rawCells[$index] ?? $rawCells[(string) $index] ?? ''));
+            $role = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($label));
+            if ($kolicinaIndex !== null && (int) $index === (int) $kolicinaIndex) {
+                $role = 'kolicina';
+            }
+            if ($cenaIndex !== null && (int) $index === (int) $cenaIndex) {
+                $role = 'cena';
+            }
+            if ($ukupnoIndex !== null && (int) $index === (int) $ukupnoIndex) {
+                $role = 'ukupno';
+            }
+            if (in_array($role, ['kolicina', 'cena', 'ukupno'], true)) {
+                $number = \App\Support\LocalizedNumber::parse($text);
+                if ($role === 'kolicina' && ($fields['kolicina'] === null || ($kolicinaIndex !== null && (int) $index === (int) $kolicinaIndex))) {
+                    $fields['kolicina'] = $number;
+                }
+                if ($role === 'cena' && ($fields['cena'] === null || ($cenaIndex !== null && (int) $index === (int) $cenaIndex))) {
+                    $fields['cena'] = $number;
+                }
+                if ($role === 'ukupno' && ($fields['ukupno'] === null || ($ukupnoIndex !== null && (int) $index === (int) $ukupnoIndex))) {
+                    $fields['ukupno'] = $number;
+                }
+                $cells[] = $number === null ? $text : $this->plainAmount($number);
+            } else {
+                if ($role === 'opis' && $fields['opis'] === '') {
+                    $fields['opis'] = $text;
+                } elseif ($role === 'jm' && $fields['jm'] === null) {
+                    $fields['jm'] = $text !== '' ? $text : null;
+                } elseif ($role === 'sifra' && $fields['sifra'] === null) {
+                    $fields['sifra'] = $text !== '' ? $text : null;
+                } elseif ($role === 'redni_broj' && $fields['redni_broj'] === null) {
+                    $fields['redni_broj'] = $text !== '' ? $text : null;
+                } elseif ($role === 'isporuka' && $fields['isporuka'] === null) {
+                    $fields['isporuka'] = $text !== '' ? $text : null;
+                }
+                $cells[] = $text;
+            }
+        }
+        if ($fields['kolicina'] !== null && $fields['cena'] !== null) {
+            $fields['ukupno'] = round($fields['kolicina'] * $fields['cena'], 4);
+            if ($ukupnoIndex !== null && array_key_exists((int) $ukupnoIndex, $cells)) {
+                $cells[(int) $ukupnoIndex] = $this->plainAmount($fields['ukupno']);
+            }
+        }
+
+        return ['fields' => $fields, 'cells' => $cells];
+    }
+
+    private function plainAmount(float $number): string
+    {
+        $text = rtrim(rtrim(number_format($number, 4, '.', ''), '0'), '.');
+
+        return $text === '' ? '0' : $text;
+    }
+
+    /**
+     * @param  list<mixed>  $headers
+     * @param  array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka?: ?string}  $fields
      * @return list<string>
      */
-    private function manualGridCells(array $headers, array $fields, mixed $cenaIndex, mixed $ukupnoIndex): array
+    private function manualGridCells(array $headers, array $fields, mixed $cenaIndex, mixed $ukupnoIndex, mixed $kolicinaIndex = null): array
     {
         $cells = array_fill(0, max(1, count($headers)), '');
-        $opisCol = null;
+        $written = [];
         foreach ($headers as $index => $label) {
-            $name = mb_strtolower(trim((string) $label));
-            if ($name === '') {
+            $role = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($label));
+            if ($kolicinaIndex !== null && $kolicinaIndex !== '' && (int) $index === (int) $kolicinaIndex) {
+                $role = 'kolicina';
+            }
+            if ($cenaIndex !== null && $cenaIndex !== '' && (int) $index === (int) $cenaIndex) {
+                $role = 'cena';
+            }
+            if ($ukupnoIndex !== null && $ukupnoIndex !== '' && (int) $index === (int) $ukupnoIndex) {
+                $role = 'ukupno';
+            }
+            if ($role === 'other' || isset($written[$role])) {
                 continue;
             }
-            if (str_contains($name, 'opis') || str_contains($name, 'naziv')) {
-                $opisCol = (int) $index;
-            }
-            if ($name === 'jm' || str_contains($name, 'jedinic') || $name === 'j.m.' || $name === 'j.m') {
-                $cells[(int) $index] = (string) ($fields['jm'] ?? '');
-            }
-            if (str_contains($name, 'šifr') || str_contains($name, 'sifr') || $name === 'rb' || str_contains($name, 'redni')) {
-                $cells[(int) $index] = trim((string) ($fields['sifra'] ?? '').' '.(string) ($fields['redni_broj'] ?? ''));
-            }
-            if (str_contains($name, 'koli')) {
-                $cells[(int) $index] = $fields['kolicina'] === null ? '' : (string) $fields['kolicina'];
-            }
+            $value = match ($role) {
+                'opis' => (string) ($fields['opis'] ?? ''),
+                'jm' => (string) ($fields['jm'] ?? ''),
+                'sifra' => (string) ($fields['sifra'] ?? ''),
+                'redni_broj' => (string) ($fields['redni_broj'] ?? ''),
+                'kolicina' => $fields['kolicina'] === null ? '' : (string) $fields['kolicina'],
+                'cena' => $fields['cena'] === null ? '' : (string) $fields['cena'],
+                'ukupno' => $fields['ukupno'] === null ? '' : (string) $fields['ukupno'],
+                'isporuka' => (string) ($fields['isporuka'] ?? ''),
+                default => '',
+            };
+            $cells[(int) $index] = $value;
+            $written[$role] = true;
         }
-        if ($cenaIndex !== null && $cenaIndex !== '' && isset($cells[(int) $cenaIndex])) {
-            $cells[(int) $cenaIndex] = $fields['cena'] === null ? '' : (string) $fields['cena'];
-        }
-        if ($ukupnoIndex !== null && $ukupnoIndex !== '' && isset($cells[(int) $ukupnoIndex])) {
-            $cells[(int) $ukupnoIndex] = $fields['ukupno'] === null ? '' : (string) $fields['ukupno'];
-        }
-        $opis = (string) ($fields['opis'] ?? '');
-        if ($opisCol !== null && isset($cells[$opisCol])) {
-            $cells[$opisCol] = $opis;
-        } elseif ($cells !== []) {
-            $cells[0] = trim($cells[0].' '.$opis);
+        if (! isset($written['opis']) && $cells !== []) {
+            $cells[0] = trim($cells[0].' '.(string) ($fields['opis'] ?? ''));
         }
 
         return array_map(fn ($value) => trim((string) $value), $cells);
