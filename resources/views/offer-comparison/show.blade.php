@@ -150,6 +150,17 @@
         box-shadow: inset 0 0 0 2px #198754;
         background: #e8f6ee !important;
     }
+    #oc-cmp-scroll.oc-copy-mode .js-oc-stamp {
+        pointer-events: none;
+        opacity: 0.35;
+    }
+    #oc-cmp-scroll.oc-stamp-mode .oc-stamp-target {
+        cursor: pointer;
+    }
+    td.oc-stamp-sel {
+        box-shadow: inset 0 0 0 2px #212529;
+        background: #eceff1 !important;
+    }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
     .oc-picked {
         outline: 2px solid #0d6efd;
@@ -1333,6 +1344,11 @@
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
             <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
         </div>
+        <div id="oc-stamp-bar" class="alert alert-dark py-2 d-none d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span id="oc-stamp-bar-label" class="me-auto"></span>
+            <button type="button" class="btn btn-sm btn-outline-light" id="oc-stamp-cancel">Otkaži</button>
+            <button type="button" class="btn btn-sm btn-light" id="oc-stamp-review">Potvrdi pečat</button>
+        </div>
         <div class="oc-table-scroll-wrap">
             <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
                 <i class="bi bi-chevron-left"></i>
@@ -2270,7 +2286,11 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Pregled selektovanih redova. Procenat obračunava izlaznu jediničnu cenu: jedinična ponude puta (1 + procenat / 100).</p>
+                <p class="small text-muted mb-2">Pregled jediničnih cena za pečat. Procenat obračunava izlaznu jediničnu: jedinična ponude puta (1 + procenat / 100).</p>
+                <div id="oc-stamp-all" class="border rounded p-2 mb-2 d-none">
+                    <p class="small mb-2">Nijedna jedinična nije označena.</p>
+                    <button type="button" class="btn btn-sm btn-outline-dark" id="oc-stamp-all-btn">Sve jedinične ove ponude</button>
+                </div>
                 <div class="mb-3" style="max-width: 16rem;">
                     <label class="form-label small mb-1" for="oc-stamp-margin">Procenat za izlaznu jediničnu</label>
                     <div class="input-group">
@@ -2510,6 +2530,7 @@
     }
 
     function setMode(next) {
+        if (next && grid.classList.contains('oc-stamp-mode')) return;
         on = next;
         grid.classList.toggle('oc-copy-mode', on);
         if (!on) {
@@ -2655,7 +2676,7 @@
 
     function blockGridEvent(e) {
         if (!on || !grid.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('#oc-copy-cells, .js-oc-stamp')) return;
+        if (e.target.closest && e.target.closest('#oc-copy-cells')) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -2819,26 +2840,86 @@
         };
     }
 
-    function rowsForBid(bidId) {
+    function unitCells(bidId, onlyMarked, onlyPriced) {
         const id = String(bidId);
-        const selected = Array.from(grid.querySelectorAll('td.oc-copy-sel[data-bid-kind="cena"][data-bid-col="' + id + '"]')).filter(function (td) {
-            return rowIsOnScreen(td.closest('tr.js-cmp-row'));
-        });
-        const useSelected = selected.length > 0;
-        const cells = useSelected
-            ? selected
-            : Array.from(grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + id + '"]'));
+        const selector = (onlyMarked ? 'td.oc-stamp-sel' : 'td') + '[data-bid-kind="cena"][data-bid-col="' + id + '"]';
         const seen = new Set();
         const out = [];
-        cells.forEach(function (td) {
+        grid.querySelectorAll(selector).forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
-            if (!tr || seen.has(tr)) return;
-            const row = rowFromUnitCell(td, useSelected);
+            if (!tr || seen.has(tr) || !rowIsOnScreen(tr)) return;
+            const row = rowFromUnitCell(td, !onlyPriced);
             if (!row) return;
             seen.add(tr);
             out.push(row);
         });
-        return { rows: out, selected: useSelected && out.length > 0 };
+        return out;
+    }
+
+    const stampBar = document.getElementById('oc-stamp-bar');
+    const stampBarLabel = document.getElementById('oc-stamp-bar-label');
+    const stampCancelBtn = document.getElementById('oc-stamp-cancel');
+    const stampReviewBtn = document.getElementById('oc-stamp-review');
+    const stampAllBox = document.getElementById('oc-stamp-all');
+    const stampAllBtn = document.getElementById('oc-stamp-all-btn');
+    const copyBtn = document.getElementById('oc-copy-cells');
+    let stampLabel = '';
+
+    function stampMarkCount() {
+        let n = 0;
+        grid.querySelectorAll('td.oc-stamp-sel').forEach(function (td) {
+            if (rowIsOnScreen(td.closest('tr.js-cmp-row'))) n++;
+        });
+        return n;
+    }
+
+    function stampCountWord(n) {
+        if (n % 10 === 1 && n % 100 !== 11) return 'jedinična';
+        if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return 'jedinične';
+        return 'jediničnih';
+    }
+
+    function paintStampBar() {
+        if (!stampBarLabel) return;
+        const n = stampMarkCount();
+        stampBarLabel.textContent = 'Pečat za ' + (stampLabel || 'ponudu') + ' · ' + n + ' ' + stampCountWord(n);
+    }
+
+    function clearStampMarks() {
+        grid.querySelectorAll('.oc-stamp-target, .oc-stamp-sel').forEach(function (td) {
+            td.classList.remove('oc-stamp-target', 'oc-stamp-sel');
+        });
+    }
+
+    function endStampMode() {
+        clearStampMarks();
+        grid.classList.remove('oc-stamp-mode');
+        if (stampBar) stampBar.classList.add('d-none');
+        if (copyBtn) {
+            copyBtn.disabled = false;
+            copyBtn.removeAttribute('title');
+        }
+    }
+
+    function startStampMode(btn) {
+        if (grid.classList.contains('oc-copy-mode')) return;
+        const nextId = btn.getAttribute('data-bid-id') || '';
+        if (nextId === '') return;
+        clearStampMarks();
+        stampBidId = nextId;
+        stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
+        stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
+        grid.classList.add('oc-stamp-mode');
+        grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
+            if (rowIsOnScreen(td.closest('tr.js-cmp-row'))) td.classList.add('oc-stamp-target');
+        });
+        if (stampBar) stampBar.classList.remove('d-none');
+        if (copyBtn) {
+            copyBtn.disabled = true;
+            copyBtn.title = 'Prvo otkaži pečat.';
+        }
+        paintStampBar();
+        if (stampBar) stampBar.scrollIntoView({ block: 'nearest' });
     }
 
     function lastMarginForBid(bidId) {
@@ -2901,20 +2982,15 @@
         if (emptyEl) emptyEl.classList.toggle('d-none', pricedCount > 0);
     }
 
-    function openStamp(btn) {
-        stampBidId = btn.getAttribute('data-bid-id') || '';
-        stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
-        if (titleEl) titleEl.textContent = btn.getAttribute('data-bid-label') || 'ponuda';
-        const picked = rowsForBid(stampBidId);
-        stampRows = picked.rows;
-        if (!picked.selected) {
-            stampRows.forEach(function (row) {
-                if (row.td) row.td.classList.add('oc-copy-sel');
-            });
+    function openStampReview(useAll) {
+        if (titleEl) titleEl.textContent = stampLabel || 'ponuda';
+        stampRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
+        if (stampAllBox) stampAllBox.classList.toggle('d-none', useAll || stampMarkCount() > 0);
+        if (!useAll) {
+            const defined = grid.getAttribute('data-margin-defined') === '1';
+            const earlierMargin = lastMarginForBid(stampBidId);
+            marginInput.value = earlierMargin !== '' ? earlierMargin : (defined ? (grid.getAttribute('data-margin-percent') || '') : '');
         }
-        const defined = grid.getAttribute('data-margin-defined') === '1';
-        const earlierMargin = lastMarginForBid(stampBidId);
-        marginInput.value = earlierMargin !== '' ? earlierMargin : (defined ? (grid.getAttribute('data-margin-percent') || '') : '');
         showNote(errorEl, '');
         showNote(okEl, '');
         showNote(restoredEl, '');
@@ -2928,7 +3004,29 @@
         if (!btn || !grid.contains(btn)) return;
         e.preventDefault();
         e.stopPropagation();
-        openStamp(btn);
+        startStampMode(btn);
+    });
+
+    grid.addEventListener('click', function (e) {
+        if (!grid.classList.contains('oc-stamp-mode')) return;
+        if (e.target.closest('.js-oc-stamp')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const td = e.target.closest('td.oc-stamp-target');
+        if (!td || !rowIsOnScreen(td.closest('tr.js-cmp-row'))) return;
+        td.classList.toggle('oc-stamp-sel');
+        paintStampBar();
+    }, true);
+
+    if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
+    if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { openStampReview(false); });
+    if (stampAllBtn) stampAllBtn.addEventListener('click', function () { openStampReview(true); });
+    document.addEventListener('keydown', function (e) {
+        if (!grid.classList.contains('oc-stamp-mode')) return;
+        if (e.key !== 'Escape') return;
+        const typing = e.target && e.target.closest && e.target.closest('input, textarea, select');
+        if (typing) return;
+        endStampMode();
     });
 
     marginInput.addEventListener('input', paintRows);
@@ -2992,6 +3090,7 @@
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"]').forEach(function (btn) {
                 btn.title = 'Pečatirano — pregled izbora i procenat izlazne jedinične';
             });
+            endStampMode();
             saveBtn.disabled = true;
         }).catch(function () {
             showNote(errorEl, 'Pečat nije sačuvan.');
@@ -4191,6 +4290,7 @@ document.addEventListener('click', function (e) {
         window.ocRecountFileFill = recountFileFill;
 
         gridRoot.addEventListener('dblclick', function (e) {
+            if (gridRoot.classList.contains('oc-stamp-mode')) return;
             if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {

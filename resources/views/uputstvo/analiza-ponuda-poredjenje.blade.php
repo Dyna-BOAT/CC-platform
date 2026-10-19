@@ -190,7 +190,7 @@
                                         <li>Dugme tada piše <code>Kopiraj (broj)</code> i stavlja oznaku u clipboard, tako da Excel dobije jednu ćeliju po polju.</li>
                                         <li><code>Prekini kopiranje</code> ili Escape gasi režim bez kopiranja.</li>
                                     </ul>
-                                    <p class="mb-0">Ikona clipboard u zaglavlju kolone, van tog režima, kopira celu kolonu svih redova. Pečat pored naziva ponude uzima samo označene ćelije jedinične ili ukupne te ponude i polje za procenat. Taj procenat obračunava izlaznu jediničnu od jedinične te ponude. <code>Potvrdi pečat</code> to upisuje u istoriju te ponude.</p>
+                                    <p class="mb-0">Ikona clipboard u zaglavlju kolone, van tog režima, kopira celu kolonu svih redova. Zelena selekcija je samo za kopiranje. Pečat pored naziva ponude otvara svoj izbor: označavaju se jedinične cene te ponude, tamnim okvirom, pa <code>Potvrdi pečat</code>. Dok traje pečat, kopiranje je neaktivno, i obrnuto. Ako nijedna jedinična nije označena, u prozoru stoji <em>Sve jedinične ove ponude</em>.</p>
                                 </div>
                             </div>
                         </div>
