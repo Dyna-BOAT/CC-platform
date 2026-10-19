@@ -1453,6 +1453,11 @@ class OfferComparisonController extends Controller
             ];
         }
         $meta['pecat_linije'] = $pecatLinije;
+        $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
+        foreach ($predmerLines as $predmerLine) {
+            unset($predmerJcIzmena[(string) $predmerLine['line_id']]);
+        }
+        $meta['predmer_jc_izmena'] = $predmerJcIzmena;
         $stampAt = now()->format('d.m.Y H:i');
         $stampEvent = [
             'at' => $stampAt,
@@ -1864,19 +1869,83 @@ class OfferComparisonController extends Controller
             return [];
         }
 
-        $qty = $this->quantityForTotal($comparison, $line, null);
+        $qty = $this->predmerQuantity($comparison, $line);
         $ukupno = ($cena !== null && $qty !== null) ? round($cena * $qty, 4) : null;
         $line->update([
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
         ]);
         $this->writePredmerGridPrice($comparison, $line, $cena, $ukupno);
+        $this->storePredmerColumnEdit($comparison, $line, $cena, $ukupno);
 
         return [
             'predmer' => true,
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
         ];
+    }
+
+    private function storePredmerColumnEdit(OfferComparison $comparison, OfferComparisonLine $line, ?float $cena, ?float $ukupno): void
+    {
+        $comparison->refresh();
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $map = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
+        $key = (string) $line->id;
+        if ($cena === null) {
+            unset($map[$key]);
+        } else {
+            $map[$key] = [
+                'cena' => $cena,
+                'ukupno' => $ukupno,
+            ];
+        }
+        $meta['predmer_jc_izmena'] = $map;
+        $comparison->update(['meta' => $meta]);
+    }
+
+    private function predmerQuantity(OfferComparison $comparison, OfferComparisonLine $line): ?float
+    {
+        $qty = $this->quantityForTotal($comparison, $line, null);
+        if ($qty !== null) {
+            return $qty;
+        }
+
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
+        if (! is_array($cells) || $headers === []) {
+            return null;
+        }
+        $cells = array_values($cells);
+        foreach ($headers as $index => $label) {
+            if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($label)) !== 'kolicina') {
+                continue;
+            }
+            $parsed = $this->gridCellNumber($cells[$index] ?? null);
+            if ($parsed !== null) {
+                return $parsed;
+            }
+        }
+
+        return null;
+    }
+
+    private function gridCellNumber(mixed $raw): ?float
+    {
+        if (is_array($raw)) {
+            $parts = [];
+            array_walk_recursive($raw, function ($item) use (&$parts) {
+                if (is_string($item) || is_numeric($item)) {
+                    $text = trim((string) $item);
+                    if ($text !== '') {
+                        $parts[] = $text;
+                    }
+                }
+            });
+            $raw = trim(implode(' ', $parts));
+        }
+
+        return LocalizedNumber::parse(is_scalar($raw) ? $raw : null);
     }
 
     private function isPredmerUnitPriceCell(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey): bool
@@ -1952,6 +2021,19 @@ class OfferComparisonController extends Controller
         $cells = array_values($row['cells']);
         $cenaIndex = is_array($choice) && isset($choice['cena']) && $choice['cena'] !== '' ? (int) $choice['cena'] : null;
         $ukupnoIndex = is_array($choice) && isset($choice['ukupno']) && $choice['ukupno'] !== '' ? (int) $choice['ukupno'] : null;
+        if ($cenaIndex === null || $ukupnoIndex === null) {
+            $grid = $this->excelGridForLine($comparison, $line);
+            $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+            foreach ($headers as $index => $label) {
+                $kind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($label));
+                if ($cenaIndex === null && $kind === 'cena') {
+                    $cenaIndex = (int) $index;
+                }
+                if ($ukupnoIndex === null && $kind === 'ukupno') {
+                    $ukupnoIndex = (int) $index;
+                }
+            }
+        }
         if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
             $cells[$cenaIndex] = $cena === null ? '' : OfferPriceFormat::format($cena, $format);
         }

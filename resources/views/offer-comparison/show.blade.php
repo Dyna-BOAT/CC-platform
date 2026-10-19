@@ -1674,6 +1674,15 @@
                                     ? (float) $pecatLinija['ukupno']
                                     : $marginedTotal;
                             }
+                            $predmerJcIzmena = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
+                                ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
+                                : null;
+                            if (is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                $marginedUnit = (float) $predmerJcIzmena['cena'];
+                                $marginedTotal = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
+                                    ? (float) $predmerJcIzmena['ukupno']
+                                    : (($formulaQty !== null) ? round($formulaQty * $marginedUnit, 4) : null);
+                            }
                             $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
                             $rowUkupnoMarza = '';
@@ -1765,6 +1774,13 @@
                                                 $displayPrice = $fmtPrice(round($rawQty * $rawJc, 4));
                                             }
                                         }
+                                        if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                            if ($predmerKind === 'cena') {
+                                                $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                            } elseif ($predmerKind === 'ukupno' && isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
+                                                $displayPrice = $fmtPrice((float) $predmerJcIzmena['ukupno']);
+                                            }
+                                        }
                                     @endphp
                                     <td class="{{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
@@ -1848,6 +1864,12 @@
                                     : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
                                 $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
+                                if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                    $dispCena = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                    if (isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
+                                        $dispUkupno = $fmtPrice((float) $predmerJcIzmena['ukupno']);
+                                    }
+                                }
                                 if (! empty($hidePredmerPrices)) {
                                     $origCena = '—';
                                     $origUkupno = '—';
@@ -3015,8 +3037,16 @@ document.addEventListener('click', function (e) {
         if (data && data.predmer && !predmerPricesHidden()) {
             const tr = host.closest('tr');
             if (tr) {
-                const jcText = (data.predmer_cena === null || data.predmer_cena === undefined || data.predmer_cena === '') ? '—' : fmtPrice(data.predmer_cena);
-                const ukText = (data.predmer_ukupno === null || data.predmer_ukupno === undefined || data.predmer_ukupno === '') ? '—' : fmtPrice(data.predmer_ukupno);
+                let uk = data.predmer_ukupno;
+                const jc = data.predmer_cena;
+                if ((uk === null || uk === undefined || uk === '') && jc !== null && jc !== undefined && jc !== '') {
+                    let qtyText = String(tr.getAttribute('data-oc-kolicina') || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+                    if (qtyText.indexOf(',') >= 0) qtyText = qtyText.replace(/\./g, '').replace(',', '.');
+                    const qty = Number(qtyText);
+                    if (Number.isFinite(qty)) uk = Math.round(Number(jc) * qty * 10000) / 10000;
+                }
+                const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
+                const ukText = (uk === null || uk === undefined || uk === '') ? '—' : fmtPrice(uk);
                 tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
                     el.textContent = jcText;
                     el.setAttribute('data-oc-original', jcText);
@@ -3025,6 +3055,7 @@ document.addEventListener('click', function (e) {
                     el.textContent = ukText;
                     el.setAttribute('data-oc-original', ukText);
                 });
+                tr.setAttribute('data-ukupno-marza', (uk === null || uk === undefined || uk === '') ? '' : String(uk));
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }

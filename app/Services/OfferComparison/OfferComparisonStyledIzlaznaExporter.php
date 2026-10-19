@@ -85,6 +85,17 @@ class OfferComparisonStyledIzlaznaExporter
                 } elseif ($row['ukupno'] !== null && $row['ukupno'] !== '') {
                     $total = OfferPriceFormat::round((float) $row['ukupno'] * $lineFactor, $priceFormat);
                 }
+                $manualPredmer = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
+                    ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
+                    : null;
+                if (is_array($manualPredmer) && isset($manualPredmer['cena']) && is_numeric($manualPredmer['cena'])) {
+                    $priced = (float) $manualPredmer['cena'];
+                    if (isset($manualPredmer['ukupno']) && is_numeric($manualPredmer['ukupno'])) {
+                        $total = (float) $manualPredmer['ukupno'];
+                    } elseif ($qty !== null) {
+                        $total = OfferPriceFormat::round($qty * $priced, $priceFormat);
+                    }
+                }
                 $row['cena'] = $priced;
                 $row['ukupno'] = $total;
                 $priceByLine[$lineId] = $row;
