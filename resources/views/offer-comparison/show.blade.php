@@ -1816,7 +1816,7 @@
                                                   data-oc-original="{{ $originalPrice }}"
                                                   title="Dupli klik: zadrži cenu iz predmera investitora">{{ $displayPrice }}</span>
                                         @else
-                                            <span class="js-oc-cell-value">{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted">—</span>@endif
+                                            <span class="js-oc-cell-value" @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted">—</span>@endif
                                         @endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,
@@ -3044,18 +3044,21 @@ document.addEventListener('click', function (e) {
             if (tr) {
                 let uk = data.predmer_ukupno;
                 const jc = data.predmer_cena;
-                if (jc !== null && jc !== undefined && jc !== '') {
-                    let qtyText = String(tr.getAttribute('data-oc-kolicina') || '').replace(/\u00a0/g, '').replace(/\s/g, '');
-                    if (qtyText.indexOf(',') >= 0) qtyText = qtyText.replace(/\./g, '').replace(',', '.');
-                    const qty = Number(qtyText);
-                    if (Number.isFinite(qty)) uk = Math.round(Number(jc) * qty * 10000) / 10000;
+                const qtyEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+                let qtyText = String((qtyEl ? qtyEl.textContent : '') || tr.getAttribute('data-oc-kolicina') || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+                if (qtyText.indexOf(',') >= 0) qtyText = qtyText.replace(/\./g, '').replace(',', '.');
+                else if ((qtyText.match(/\./g) || []).length > 1) qtyText = qtyText.replace(/\./g, '');
+                const qty = Number(qtyText);
+                if (jc !== null && jc !== undefined && jc !== '' && Number.isFinite(qty)) {
+                    uk = Math.round(Number(jc) * qty * 10000) / 10000;
                 }
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
                 const ukText = (uk === null || uk === undefined || uk === '') ? '—' : fmtPrice(uk);
-                tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
-                    el.textContent = jcText;
-                    el.setAttribute('data-oc-original', jcText);
-                });
+                const ownCena = host.querySelector('[data-oc-predmer-kind="cena"]');
+                if (ownCena) {
+                    ownCena.textContent = jcText;
+                    ownCena.setAttribute('data-oc-original', jcText);
+                }
                 tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                     el.textContent = ukText;
                     el.setAttribute('data-oc-original', ukText);

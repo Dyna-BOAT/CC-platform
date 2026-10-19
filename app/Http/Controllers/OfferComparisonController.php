@@ -1928,8 +1928,9 @@ class OfferComparisonController extends Controller
         };
         $formulaLabel = trim((string) ($formula[$formulaKey] ?? ''));
         if ($formulaLabel !== '' && $formulaLabel !== 'jedinicna_x_kolicina') {
+            $wanted = $this->headerSlug($formulaLabel);
             foreach ($headers as $index => $header) {
-                if ($this->scalarHeaderLabel($header) === $formulaLabel) {
+                if ($wanted !== '' && $this->headerSlug($header) === $wanted) {
                     return (int) $index;
                 }
             }
@@ -4754,6 +4755,16 @@ class OfferComparisonController extends Controller
             'unique_headers' => $uniqueHeaders,
             'recap_sheets' => $recapSheets,
         ];
+    }
+
+    private function headerSlug(mixed $value): string
+    {
+        $text = $this->scalarHeaderLabel($value);
+        if ($text === '') {
+            return '';
+        }
+
+        return \Illuminate\Support\Str::slug(mb_strtolower($text), '_');
     }
 
     private function scalarHeaderLabel(mixed $value): string
