@@ -28,7 +28,7 @@ class NotifyMorningMailReplies extends Command
 
         foreach ($users as $user) {
             try {
-                $found = $replies->recentInboxReplies($user);
+                $found = $replies->recentInboxReplies($user, $sentMail->subjects());
             } catch (\Throwable $e) {
                 Log::warning('Morning mail replies skipped user', [
                     'user_id' => $user->id,

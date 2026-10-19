@@ -7,6 +7,12 @@ use PHPUnit\Framework\TestCase;
 
 class AppSentMailCatalogTest extends TestCase
 {
+    public function test_kratak_predmet_se_ne_vezuje_za_ceo_inbox(): void
+    {
+        $this->assertFalse(AppSentMailCatalog::canMatch('Re: Ok'));
+        $this->assertTrue(AppSentMailCatalog::canMatch('Re: Upit za ponudu'));
+    }
+
     public function test_skida_odgovor_iz_predmeta(): void
     {
         $this->assertSame(

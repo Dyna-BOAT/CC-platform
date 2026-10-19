@@ -30,7 +30,7 @@ class AppSentMailCatalog
     public function match(string $originalSubject): ?array
     {
         $key = self::normalize($originalSubject);
-        if ($key === '' || $key === '(bez predmeta)') {
+        if (! self::canMatch($key)) {
             return null;
         }
 
@@ -56,6 +56,32 @@ class AppSentMailCatalog
         $subject = preg_replace('/\s+/u', ' ', $subject) ?? $subject;
 
         return trim($subject);
+    }
+
+    public static function canMatch(string $subject): bool
+    {
+        $key = self::normalize($subject);
+
+        return $key !== '' && $key !== '(bez predmeta)' && mb_strlen($key) >= 6;
+    }
+
+    /**
+     * Predmeti poslati iz komunikacije i liste upita, za pretragu inboxa.
+     *
+     * @return list<string>
+     */
+    public function subjects(): array
+    {
+        $subjects = [];
+        foreach ($this->index() as $row) {
+            $subject = trim((string) ($row['subject'] ?? ''));
+            if (! self::canMatch($subject)) {
+                continue;
+            }
+            $subjects[$subject] = true;
+        }
+
+        return array_keys($subjects);
     }
 
     /**

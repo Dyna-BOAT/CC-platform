@@ -82,6 +82,9 @@ class GmailUpitReplyService
 
             $payload = $message->getPayload();
             $headers = $this->headers($payload);
+            if (AppSentMailCatalog::normalize($subject) !== AppSentMailCatalog::normalize((string) ($headers['subject'] ?? ''))) {
+                continue;
+            }
             $body = $this->plainBody($payload);
             if ($body === '') {
                 $body = trim((string) $message->getSnippet());
@@ -125,70 +128,121 @@ class GmailUpitReplyService
     }
 
     /**
-     * Inbox replies from the last day for the morning notice.
+     * Odgovori iz inboxa za poslednji dan, samo na predmetima poslatih upita i komunikacije.
      *
+     * @param  list<string>  $subjects
      * @return list<array{id:string,thread_id:?string,from:string,subject:string,original_subject:string,date:string,gmail_url:string}>
      */
-    public function recentInboxReplies(User $user, int $max = 25): array
+    public function recentInboxReplies(User $user, array $subjects, int $max = 25): array
     {
         if (! filled($user->google_refresh_token)) {
             return [];
         }
 
-        $gmail = $this->gmail($user);
-        try {
-            $result = $gmail->users_messages->listUsersMessages('me', [
-                'q' => 'in:inbox -in:sent -in:drafts -in:trash -in:spam newer_than:1d',
-                'maxResults' => min(50, max(1, $max)),
-            ]);
-        } catch (\Throwable $e) {
-            throw $this->readableException($e);
+        $subjects = array_values(array_unique(array_filter(array_map(
+            fn ($subject) => trim((string) $subject),
+            $subjects
+        ), fn (string $subject) => AppSentMailCatalog::canMatch($subject))));
+        if ($subjects === []) {
+            return [];
         }
 
+        $gmail = $this->gmail($user);
         $replies = [];
-        foreach ($result->getMessages() ?? [] as $messageRef) {
+        $seen = [];
+        foreach ($this->subjectQueryBatches($subjects) as $query) {
             if (count($replies) >= $max) {
                 break;
             }
             try {
-                $message = $gmail->users_messages->get('me', $messageRef->getId(), [
-                    'format' => 'metadata',
-                    'metadataHeaders' => ['From', 'Subject', 'Date', 'In-Reply-To', 'References'],
+                $result = $gmail->users_messages->listUsersMessages('me', [
+                    'q' => $query,
+                    'maxResults' => min(50, max(1, $max)),
                 ]);
             } catch (\Throwable $e) {
-                continue;
+                throw $this->readableException($e);
             }
 
-            $labelIds = $message->getLabelIds() ?? [];
-            if (in_array('SENT', $labelIds, true) || $this->hasExcludedLabel($labelIds)) {
-                continue;
+            foreach ($result->getMessages() ?? [] as $messageRef) {
+                if (count($replies) >= $max) {
+                    break;
+                }
+                $id = (string) $messageRef->getId();
+                if (isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+                try {
+                    $message = $gmail->users_messages->get('me', $id, [
+                        'format' => 'metadata',
+                        'metadataHeaders' => ['From', 'Subject', 'Date', 'In-Reply-To', 'References'],
+                    ]);
+                } catch (\Throwable $e) {
+                    continue;
+                }
+
+                $labelIds = $message->getLabelIds() ?? [];
+                if (in_array('SENT', $labelIds, true) || $this->hasExcludedLabel($labelIds)) {
+                    continue;
+                }
+
+                $headers = $this->headers($message->getPayload());
+                $subject = trim((string) ($headers['subject'] ?? ''));
+                if (! AppSentMailCatalog::canMatch($subject)) {
+                    continue;
+                }
+                $inReplyTo = trim((string) ($headers['in-reply-to'] ?? ''));
+                $references = trim((string) ($headers['references'] ?? ''));
+                if ($inReplyTo === '' && $references === '' && ! $this->subjectLooksLikeReply($subject)) {
+                    continue;
+                }
+
+                $internalDate = (int) $message->getInternalDate();
+                $date = $internalDate > 0
+                    ? Carbon::createFromTimestampMs($internalDate)->setTimezone(config('app.timezone'))->format('d.m.Y H:i')
+                    : ($headers['date'] ?? '');
+
+                $replies[] = [
+                    'id' => $id,
+                    'thread_id' => $message->getThreadId() ?: null,
+                    'from' => $headers['from'] ?? 'Nepoznat pošiljalac',
+                    'subject' => $subject,
+                    'original_subject' => $this->originalSubject($subject),
+                    'date' => $date,
+                    'gmail_url' => 'https://mail.google.com/mail/u/0/#inbox/'.($message->getThreadId() ?: $id),
+                ];
             }
-
-            $headers = $this->headers($message->getPayload());
-            $subject = trim((string) ($headers['subject'] ?? ''));
-            $inReplyTo = trim((string) ($headers['in-reply-to'] ?? ''));
-            $references = trim((string) ($headers['references'] ?? ''));
-            if ($inReplyTo === '' && $references === '' && ! $this->subjectLooksLikeReply($subject)) {
-                continue;
-            }
-
-            $internalDate = (int) $message->getInternalDate();
-            $date = $internalDate > 0
-                ? Carbon::createFromTimestampMs($internalDate)->setTimezone(config('app.timezone'))->format('d.m.Y H:i')
-                : ($headers['date'] ?? '');
-
-            $replies[] = [
-                'id' => (string) $message->getId(),
-                'thread_id' => $message->getThreadId() ?: null,
-                'from' => $headers['from'] ?? 'Nepoznat pošiljalac',
-                'subject' => $subject !== '' ? $subject : '(bez predmeta)',
-                'original_subject' => $this->originalSubject($subject),
-                'date' => $date,
-                'gmail_url' => 'https://mail.google.com/mail/u/0/#inbox/'.($message->getThreadId() ?: $message->getId()),
-            ];
         }
 
         return $replies;
+    }
+
+    /**
+     * @param  list<string>  $subjects
+     * @return list<string>
+     */
+    private function subjectQueryBatches(array $subjects): array
+    {
+        $batches = [];
+        $current = [];
+        $length = 0;
+        foreach ($subjects as $subject) {
+            $quoted = '"'.str_replace(['"', "\r", "\n"], ['', ' ', ' '], $subject).'"';
+            $piece = 'subject:'.$quoted;
+            $add = strlen($piece) + 4;
+            if ($current !== [] && $length + $add > 1400) {
+                $batches[] = 'in:inbox -in:sent -in:drafts -in:trash -in:spam newer_than:1d ('.implode(' OR ', $current).')';
+                $current = [];
+                $length = 0;
+            }
+            $current[] = $piece;
+            $length += $add;
+        }
+        if ($current !== []) {
+            $batches[] = 'in:inbox -in:sent -in:drafts -in:trash -in:spam newer_than:1d ('.implode(' OR ', $current).')';
+        }
+
+        return $batches;
     }
 
     private function subjectLooksLikeReply(string $subject): bool
