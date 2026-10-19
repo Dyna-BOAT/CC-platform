@@ -798,6 +798,24 @@ class TenderStorage
         }
     }
 
+    public function deleteFolderIfExists(string $folderPath): bool
+    {
+        $folderPath = trim($folderPath, '/');
+        if ($folderPath === '') {
+            return false;
+        }
+
+        $service = new GoogleServiceDrive($this->getGoogleClient());
+        $folderId = $this->getFolderIdByPath($service, $folderPath);
+        if (! $folderId) {
+            return false;
+        }
+
+        $service->files->delete($folderId, ['supportsAllDrives' => true]);
+
+        return true;
+    }
+
     public function deleteFolder(string $folderPath)
     {
         $client = $this->getGoogleClient();

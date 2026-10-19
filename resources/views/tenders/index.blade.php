@@ -444,6 +444,15 @@
                                         </button>
                                     </form>
                                 @endif
+                                @if(auth()->user()?->hasRole('superadmin') && $tender->name !== 'CONFIG')
+                                    <form method="POST" action="{{ route('tenders.purge', $tender) }}" class="tender-delete-action" onsubmit="return confirm('Obrisati SVE za tender „{{ $tender->name }}”? Skida se tender, folder na Drive-u, lista upita i ponuda sa dokumentima i analiza ponuda. Aktivni projekat ostaje, bez veze ka tenderu. Ovo se ne može poništiti.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-danger w-100">
+                                            <i class="bi bi-trash"></i><span>Obriši sve za tender</span>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     </div>

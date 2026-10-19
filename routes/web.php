@@ -61,6 +61,7 @@ use App\Http\NabavkeController as HttpNabavkeController;
 
 // index je namerno na /lista-tendera (auth grupa) kao tenders.index — ne duplirati sa GET /tenders
 Route::resource('tenders', TenderController::class)->except(['index']);
+Route::delete('/tenders/{tender}/obrisi-sve', [TenderController::class, 'purge'])->name('tenders.purge');
 
 //  Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 

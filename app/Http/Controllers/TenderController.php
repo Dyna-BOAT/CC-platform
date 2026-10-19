@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Adapter\TenderStorage;
+use App\Models\AnalizaFile;
 use App\Models\CommunicationPlan;
 use App\Models\ListaPonuda;
+use App\Models\OfferComparison;
+use App\Models\OfferComparisonIzlaznaDraft;
+use App\Models\PonudaDokument;
 use App\Models\Project;
 use App\Models\Tender;
-use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Models\User;
@@ -955,6 +958,197 @@ class TenderController extends Controller
         return redirect()
             ->route('tenders.index')
             ->with('success', 'Tender je obrisan.');
+    }
+
+    /**
+     * Test brisanje: tender, Drive folder, lista upita i ponuda, dokumenta i analiza.
+     * Aktivni projekat ostaje, samo se skida veza ka tenderu.
+     */
+    public function purge(Tender $tender)
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->hasRole('superadmin')) {
+            abort(403, 'Samo superadmin može da obriše sve vezano za tender.');
+        }
+        if ($tender->name === 'CONFIG') {
+            abort(403, 'CONFIG tender se ne briše.');
+        }
+
+        $tenderId = (int) $tender->id;
+        $tenderName = (string) $tender->name;
+        $driveIds = $this->tenderDriveFileIds($tenderId);
+        $localFiles = $this->tenderLocalDraftFiles($tenderId);
+
+        try {
+            DB::transaction(function () use ($tender, $tenderId) {
+                $this->purgeTenderRecords($tender, $tenderId);
+            });
+        } catch (Exception $e) {
+            return redirect()
+                ->route('tenders.index')
+                ->with('error', 'Brisanje nije uspelo: '.$e->getMessage());
+        }
+
+        $driveNote = $this->purgeTenderFiles($tenderName, $driveIds, $localFiles);
+
+        return redirect()
+            ->route('tenders.index')
+            ->with('success', 'Obrisano je sve vezano za tender „'.$tenderName.'”. Aktivni projekat, ako postoji, ostaje.'.$driveNote);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tenderDriveFileIds(int $tenderId): array
+    {
+        $ids = [];
+        if (Schema::hasTable('ponuda_dokuments') && Schema::hasTable('lista_ponudas')) {
+            $ponudaIds = ListaPonuda::query()->where('tender_id', $tenderId)->pluck('id');
+            if ($ponudaIds->isNotEmpty()) {
+                $columns = array_values(array_filter(
+                    ['google_file_id', 'saglasnost_google_file_id', 'revizija_google_file_id', 'odbijena_google_file_id'],
+                    fn (string $column) => Schema::hasColumn('ponuda_dokuments', $column)
+                ));
+                $docs = $columns === []
+                    ? collect()
+                    : PonudaDokument::query()->whereIn('lista_ponuda_id', $ponudaIds)->get($columns);
+                foreach ($docs as $doc) {
+                    foreach ($columns as $column) {
+                        if (isset($doc->{$column}) && is_string($doc->{$column}) && trim($doc->{$column}) !== '') {
+                            $ids[] = trim($doc->{$column});
+                        }
+                    }
+                }
+            }
+        }
+        if (Schema::hasTable('analiza_files')) {
+            $ids = array_merge($ids, AnalizaFile::query()
+                ->where('tender_id', $tenderId)
+                ->pluck('google_file_id')
+                ->filter(fn ($id) => is_string($id) && trim($id) !== '')
+                ->map(fn ($id) => trim($id))
+                ->all());
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tenderLocalDraftFiles(int $tenderId): array
+    {
+        if (! Schema::hasTable('offer_comparisons') || ! Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            return [];
+        }
+
+        $comparisonIds = OfferComparison::query()->where('tender_id', $tenderId)->pluck('id');
+        if ($comparisonIds->isEmpty()) {
+            return [];
+        }
+
+        $paths = [];
+        $drafts = OfferComparisonIzlaznaDraft::query()->whereIn('offer_comparison_id', $comparisonIds)->get();
+        foreach ($drafts as $draft) {
+            $zip = is_array($draft->snapshot_json) ? ($draft->snapshot_json['izlazna_zip_path'] ?? null) : null;
+            foreach ([$draft->predmer_disk_path, $draft->predracun_disk_path, $zip] as $relative) {
+                if (is_string($relative) && $relative !== '') {
+                    $paths[] = $relative;
+                }
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    private function purgeTenderRecords(Tender $tender, int $tenderId): void
+    {
+        if (Schema::hasTable('offer_comparisons')) {
+            OfferComparison::query()->where('tender_id', $tenderId)->delete();
+        }
+
+        $ponudaIds = Schema::hasTable('lista_ponudas')
+            ? ListaPonuda::query()->where('tender_id', $tenderId)->pluck('id')
+            : collect();
+
+        if ($ponudaIds->isNotEmpty()) {
+            if (Schema::hasTable('plan_ugovaranjas') && Schema::hasColumn('plan_ugovaranjas', 'odobrena_lista_ponuda_id')) {
+                DB::table('plan_ugovaranjas')->whereIn('odobrena_lista_ponuda_id', $ponudaIds)->update(['odobrena_lista_ponuda_id' => null]);
+            }
+            if (Schema::hasTable('dinamika_izvodjenjas') && Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')) {
+                DB::table('dinamika_izvodjenjas')->whereIn('odobrena_lista_ponuda_id', $ponudaIds)->update(['odobrena_lista_ponuda_id' => null]);
+            }
+            if (Schema::hasTable('plan_ugovaranjas') && Schema::hasColumn('plan_ugovaranjas', 'odobrena_ponuda_id') && Schema::hasTable('ponuda_dokuments')) {
+                $docIds = PonudaDokument::query()->whereIn('lista_ponuda_id', $ponudaIds)->pluck('id');
+                if ($docIds->isNotEmpty()) {
+                    DB::table('plan_ugovaranjas')->whereIn('odobrena_ponuda_id', $docIds)->update(['odobrena_ponuda_id' => null]);
+                }
+            }
+            if (Schema::hasTable('predmer_prepare_drafts') && Schema::hasColumn('predmer_prepare_drafts', 'ponuda_dokument_id') && Schema::hasTable('ponuda_dokuments')) {
+                $docIds = PonudaDokument::query()->whereIn('lista_ponuda_id', $ponudaIds)->pluck('id');
+                if ($docIds->isNotEmpty()) {
+                    DB::table('predmer_prepare_drafts')->whereIn('ponuda_dokument_id', $docIds)->update(['ponuda_dokument_id' => null]);
+                }
+            }
+            if (Schema::hasTable('analiza_file_ponuda')) {
+                DB::table('analiza_file_ponuda')->whereIn('lista_ponuda_id', $ponudaIds)->delete();
+            }
+        }
+
+        if (Schema::hasTable('analiza_files')) {
+            $fileIds = AnalizaFile::query()->where('tender_id', $tenderId)->pluck('id');
+            if ($fileIds->isNotEmpty() && Schema::hasTable('analiza_file_ponuda')) {
+                DB::table('analiza_file_ponuda')->whereIn('analiza_file_id', $fileIds)->delete();
+            }
+            AnalizaFile::query()->where('tender_id', $tenderId)->delete();
+        }
+
+        if ($ponudaIds->isNotEmpty()) {
+            ListaPonuda::query()->whereIn('id', $ponudaIds)->delete();
+        }
+
+        if (Schema::hasTable('ai_documents') && Schema::hasColumn('ai_documents', 'tender_id')) {
+            DB::table('ai_documents')->where('tender_id', $tenderId)->update(['tender_id' => null]);
+        }
+
+        Project::where('tender_id', $tenderId)->update(['tender_id' => null]);
+        CommunicationPlan::where('tender_id', $tenderId)->delete();
+        $tender->delete();
+    }
+
+    /**
+     * @param  list<string>  $driveIds
+     * @param  list<string>  $localFiles
+     */
+    private function purgeTenderFiles(string $tenderName, array $driveIds, array $localFiles): string
+    {
+        foreach ($localFiles as $relative) {
+            if (Storage::disk('local')->exists($relative)) {
+                Storage::disk('local')->delete($relative);
+            }
+        }
+
+        $storage = app(TenderStorage::class);
+        $failed = 0;
+        foreach ($driveIds as $fileId) {
+            try {
+                $storage->deleteFileById($fileId);
+            } catch (\Throwable $e) {
+                $failed++;
+                \Log::warning('Tender purge drive file failed', ['file_id' => $fileId, 'error' => $e->getMessage()]);
+            }
+        }
+
+        try {
+            $storage->deleteFolderIfExists('Tenderi/'.trim($tenderName, '/'));
+        } catch (\Throwable $e) {
+            $failed++;
+            \Log::warning('Tender purge drive folder failed', ['tender' => $tenderName, 'error' => $e->getMessage()]);
+        }
+
+        return $failed > 0
+            ? ' Neki fajlovi na Drive-u nisu obrisani ('.$failed.').'
+            : '';
     }
 
     public function folder(Tender $tender, $path = '')
