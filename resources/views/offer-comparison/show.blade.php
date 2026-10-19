@@ -1556,6 +1556,7 @@
                                         <button type="button"
                                                 class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
                                                 data-bid-id="{{ $bid->id }}"
+                                                data-bid-rucna="{{ $bid->isRucnaKalkulacija() ? '1' : '0' }}"
                                                 data-bid-label="{{ $bid->displayLabel() }}"
                                                 title="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečatirano — pregled izbora i procenat izlazne jedinične' : 'Pečat — pregled izbora i procenat izlazne jedinične' }}"
                                                 aria-label="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečat postoji' : 'Pečat, pregled izbora' }}">
@@ -2181,7 +2182,7 @@
                         <span class="input-group-text">%</span>
                     </div>
                 </div>
-                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Na prikazanim sheetovima ova ponuda nema jediničnih cena za pečat.</div>
+                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema jediničnih cena za pečat. Potvrda je neaktivna.</div>
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle mb-0">
                         <thead class="table-light">
@@ -2599,6 +2600,7 @@
     const titleEl = document.getElementById('oc-stamp-title');
     if (!grid || !modalEl || !rowsBody || !marginInput || !saveBtn) return;
     let stampBidId = '';
+    let stampBidRucna = false;
     let stampRows = [];
     const historyBox = document.getElementById('oc-stamp-history');
     const restoredEl = document.getElementById('oc-stamp-restored');
@@ -2630,10 +2632,12 @@
 
     function cellAmount(td) {
         if (!td) return null;
-        const note = td.querySelector('.js-oc-izmena-pick');
-        if (note && !note.classList.contains('d-none')) {
-            const fromNote = parseAmount(note.textContent);
-            if (fromNote !== null) return fromNote;
+        if (stampBidRucna) {
+            const note = td.querySelector('.js-oc-izmena-pick');
+            if (note && !note.classList.contains('d-none')) {
+                const fromNote = parseAmount(note.textContent);
+                if (fromNote !== null) return fromNote;
+            }
         }
         const value = td.querySelector('.js-oc-pick-value, .js-oc-cell-value');
         return parseAmount(value ? value.textContent : '');
@@ -2697,14 +2701,14 @@
         el.classList.remove('d-none');
     }
 
-    function rowFromUnitCell(td) {
+    function rowFromUnitCell(td, allowEmpty) {
         const tr = td.closest('tr.js-cmp-row');
         if (!tr || !rowIsOnScreen(tr)) return null;
         if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return null;
         const lineId = tr.getAttribute('data-line-id') || '';
         if (lineId === '') return null;
         const cena = cellAmount(td);
-        if (cena === null) return null;
+        if (cena === null && !allowEmpty) return null;
         return {
             lineId: lineId,
             sifra: tr.getAttribute('data-oc-sifra') || '',
@@ -2720,7 +2724,8 @@
         const selected = Array.from(grid.querySelectorAll('td.oc-copy-sel[data-bid-kind="cena"][data-bid-col="' + id + '"]')).filter(function (td) {
             return rowIsOnScreen(td.closest('tr.js-cmp-row'));
         });
-        const cells = selected.length
+        const useSelected = selected.length > 0;
+        const cells = useSelected
             ? selected
             : Array.from(grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + id + '"]'));
         const seen = new Set();
@@ -2728,12 +2733,12 @@
         cells.forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || seen.has(tr)) return;
-            const row = rowFromUnitCell(td);
+            const row = rowFromUnitCell(td, useSelected);
             if (!row) return;
             seen.add(tr);
             out.push(row);
         });
-        return { rows: out, selected: selected.length > 0 && out.length > 0 };
+        return { rows: out, selected: useSelected && out.length > 0 };
     }
 
     function lastMarginForBid(bidId) {
@@ -2791,13 +2796,14 @@
             });
             rowsBody.appendChild(tr);
         });
-        const priced = stampRows.some(function (row) { return row.cena !== null; });
-        saveBtn.disabled = stampRows.length === 0 || !priced || margin === null;
-        if (emptyEl) emptyEl.classList.toggle('d-none', stampRows.length > 0);
+        const pricedCount = stampRows.filter(function (row) { return row.cena !== null; }).length;
+        saveBtn.disabled = pricedCount === 0 || margin === null;
+        if (emptyEl) emptyEl.classList.toggle('d-none', pricedCount > 0);
     }
 
     function openStamp(btn) {
         stampBidId = btn.getAttribute('data-bid-id') || '';
+        stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         if (titleEl) titleEl.textContent = btn.getAttribute('data-bid-label') || 'ponuda';
         const picked = rowsForBid(stampBidId);
         stampRows = picked.rows;
@@ -2812,7 +2818,6 @@
         showNote(errorEl, '');
         showNote(okEl, '');
         showNote(restoredEl, '');
-        saveBtn.disabled = false;
         paintRows();
         paintHistory(stampBidId);
         if (window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -2831,10 +2836,16 @@
     saveBtn.addEventListener('click', function () {
         const url = grid.getAttribute('data-stamp-url') || '';
         const margin = parseAmount(marginInput.value);
+        const pricedRows = stampRows.filter(function (row) { return row.cena !== null; });
         showNote(errorEl, '');
         showNote(okEl, '');
-        if (url === '' || stampBidId === '' || margin === null || stampRows.length === 0) {
-            showNote(errorEl, 'Unesi procenat. Nema jediničnih cena za pečat.');
+        if (pricedRows.length === 0) {
+            saveBtn.disabled = true;
+            showNote(errorEl, 'Nema jediničnih cena za pečat.');
+            return;
+        }
+        if (url === '' || stampBidId === '' || margin === null) {
+            showNote(errorEl, 'Unesi procenat.');
             return;
         }
         saveBtn.disabled = true;
@@ -2862,8 +2873,8 @@
                 paintRows();
                 return;
             }
-            showNote(okEl, 'Izlazna cena u ponudi iz tenderske dokumentacije je preračunata ovim procentom.');
             const saved = out.data || {};
+            showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
             paintStampedPredmer(saved);
             if (saved.istorija) pecatHistory.unshift(saved.istorija);
             (saved.predmer || []).forEach(function (row) {

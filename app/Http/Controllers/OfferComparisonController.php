@@ -1365,6 +1365,7 @@ class OfferComparisonController extends Controller
         $predmerLines = [];
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
         $cellHistory = [];
+        $withoutUnit = 0;
 
         foreach ($lineIds as $lineId) {
             $line = $lines->get($lineId);
@@ -1373,6 +1374,7 @@ class OfferComparisonController extends Controller
             }
             $unit = $this->stampUnitPrice($comparison, $line, $bid);
             if ($unit === null) {
+                $withoutUnit++;
                 continue;
             }
             $qty = $line->predmer_kolicina !== null && $line->predmer_kolicina !== ''
@@ -1426,8 +1428,15 @@ class OfferComparisonController extends Controller
             ];
         }
 
+        $pricedCount = count($stavke);
+        $summary = $this->stampRenamedPhrase($pricedCount);
+        if ($withoutUnit > 0) {
+            $summary .= ' Bez jedinične cene: '.$withoutUnit.'.';
+        }
+
         if ($stavke === []) {
             return response()->json([
+                'ok' => false,
                 'message' => 'Selektovani redovi nemaju jediničnu cenu.',
             ], 422);
         }
@@ -1463,7 +1472,6 @@ class OfferComparisonController extends Controller
         );
         $comparison->update(['meta' => $meta]);
 
-        $summary = 'Procenat '.rtrim(rtrim(number_format($margin, 4, ',', ''), '0'), ',').'% za izlaznu jediničnu, '.count($stavke).' cena.';
         $full = $summary."\n".implode("\n", $linesText);
         $savedOnPonuda = false;
         if ($bid->lista_ponuda_id) {
@@ -1489,7 +1497,9 @@ class OfferComparisonController extends Controller
 
         return response()->json([
             'ok' => true,
-            'count' => count($stavke),
+            'count' => $pricedCount,
+            'skipped' => $withoutUnit,
+            'message' => $summary,
             'saved_on_ponuda' => $savedOnPonuda,
             'stavke' => $stavke,
             'predmer' => $predmerLines,
@@ -1497,6 +1507,20 @@ class OfferComparisonController extends Controller
             'bid_id' => (int) $bid->id,
             'istorija' => $stampEvent,
         ]);
+    }
+
+    private function stampRenamedPhrase(int $count): string
+    {
+        $mod10 = $count % 10;
+        $mod100 = $count % 100;
+        if ($mod10 === 1 && $mod100 !== 11) {
+            return $count.' cena je preimenovana.';
+        }
+        if ($mod10 >= 2 && $mod10 <= 4 && ($mod100 < 12 || $mod100 > 14)) {
+            return $count.' cene su preimenovane.';
+        }
+
+        return $count.' cena je preimenovano.';
     }
 
     private function stampUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, OfferComparisonBid $bid): ?float
