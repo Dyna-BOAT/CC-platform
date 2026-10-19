@@ -3166,7 +3166,7 @@ document.addEventListener('click', function (e) {
             eyeBtn.classList.toggle('d-none', !hasHistory);
             if (!priceLike) note.classList.toggle('d-none', saved === '');
             const icon = eyeBtn.querySelector('i');
-            if (icon) icon.className = 'bi bi-eye';
+            if (icon) icon.className = 'bi bi-stopwatch';
             eyeBtn.title = 'Istorija izmena';
         }
         if (data && data.recalculated) {

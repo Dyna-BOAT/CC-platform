@@ -28,7 +28,7 @@
             @endif
         @endif
         <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $hasHistory ? '' : 'd-none' }}" title="Istorija izmena">
-            <i class="bi bi-eye"></i>
+            <i class="bi bi-stopwatch"></i>
         </button>
     </div>
     <div class="js-oc-cell-note oc-cell-note {{ $isJcPick ? 'js-oc-izmena-pick' : '' }} {{ ($izmenaActive ?? false) ? 'oc-izmena-picked' : '' }} {{ $noteText === '' || ! $isJcPick ? 'd-none' : '' }}"

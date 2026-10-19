@@ -141,14 +141,14 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-olovka">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-olovka">
-                                    7. Olovka i oko (izmena ćelije)
+                                    7. Olovka i stoperica (izmena ćelije)
                                 </button>
                             </h2>
                             <div id="ap-c-olovka" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
                                     <ul class="mb-0">
                                         <li><strong>Olovka</strong> otvara polje na toj ćeliji. Tekst se čuva čim izađete iz polja ili pritisnete Enter. Escape vraća prethodni tekst. <code>Otkaži</code> zatvara unos bez čuvanja.</li>
-                                        <li><strong>Oko</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
+                                        <li><strong>Stoperica</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
                                         <li>Ako je izmena broj na jediničnoj ceni već izabrane ponude, predmer se preračuna: marža na tu jediničnu, ukupno iz količine predmera.</li>
                                         <li>Dupli klik na tu brojčanu izmenu bira nju kao cenu, umesto iznosa iz fajla ponude.</li>
                                     </ul>
@@ -182,7 +182,7 @@
                             </h2>
                             <div id="ap-c-kopiraj" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p><code>Selektuj ćelije</code> uključuje režim označavanja. Dok traje, olovka, oko, unos, dupli klik za cenu i kopiranje cele kolone ne rade, da se ništa slučajno ne izmeni.</p>
+                                    <p><code>Selektuj ćelije</code> uključuje režim označavanja. Dok traje, olovka, stoperica, unos, dupli klik za cenu i kopiranje cele kolone ne rade, da se ništa slučajno ne izmeni.</p>
                                     <ul class="mb-3">
                                         <li>Jedan klik označava ćeliju.</li>
                                         <li>Shift pravi pravougaonik od prve do ove ćelije.</li>
