@@ -1342,7 +1342,7 @@ class OfferComparisonController extends Controller
         $data = $request->validate([
             'bid_id' => 'required|integer',
             'margin_percent' => 'required|numeric|min:-100|max:1000',
-            'line_ids' => 'required|array|min:1|max:300',
+            'line_ids' => 'required|array|min:1|max:5000',
             'line_ids.*' => 'integer',
         ]);
 

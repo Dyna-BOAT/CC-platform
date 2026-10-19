@@ -482,14 +482,22 @@
                     <div class="comm-mail-section">
                         <div class="fw-semibold mb-1">Excel tabela za prilog</div>
                         <div class="small text-muted mb-3">
-                            Popunite tabelu za RFC, MS, MTS ili drugi mail. <strong>Sačuvaj i priloži uz mail</strong> pravi .xlsx i kači ga na ovu poruku. Poruku i dalje šaljete dugmetom Pošalji na tabu Poruka.
+                            Popunite tabelu za RFC, MS, MTS ili drugi mail. Kad je označeno <strong>RFC</strong> ili <strong>MS</strong>, svaki red ima status <strong>A</strong> ili <strong>B</strong> i filter po tom statusu. <strong>Sačuvaj i priloži uz mail</strong> čuva .xlsx na Drive i u tekst poruke ubacuje link koji se otvara. Poruku i dalje šaljete dugmetom Pošalji na tabu Poruka.
                         </div>
                         <div class="row g-2 align-items-end mb-3">
                             <div class="col-12 col-md-6">
                                 <label class="form-label fw-semibold mb-1" for="excel-filename">Naziv fajla</label>
                                 <input type="text" class="form-control form-control-sm" id="excel-filename" value="tabela" maxlength="80">
                             </div>
-                            <div class="col-12 col-md-6 d-flex flex-wrap gap-2">
+                            <div class="col-12 col-md-3 d-none" id="excel-status-filter-wrap">
+                                <label class="form-label fw-semibold mb-1" for="excel-status-filter">Filter statusa</label>
+                                <select class="form-select form-select-sm" id="excel-status-filter">
+                                    <option value="">Svi</option>
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-3 d-flex flex-wrap gap-2">
                                 <button type="button" class="btn btn-outline-secondary btn-sm" id="excel-add-row">Dodaj red</button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm" id="excel-add-col">Dodaj kolonu</button>
                                 <button type="button" class="btn btn-primary btn-sm" id="excel-save-attach">Sačuvaj i priloži uz mail</button>
@@ -499,6 +507,7 @@
                             <table class="table table-sm table-bordered align-middle mb-0" id="excel-grid">
                                 <thead class="table-light">
                                     <tr id="excel-head-row">
+                                        <th style="width:88px;" id="excel-status-head" class="d-none">Status</th>
                                         <th><input class="form-control form-control-sm excel-head" value="R.br"></th>
                                         <th><input class="form-control form-control-sm excel-head" value="Opis"></th>
                                         <th><input class="form-control form-control-sm excel-head" value="Količina"></th>
@@ -510,7 +519,6 @@
                             </table>
                         </div>
                         <div id="excel-save-status" class="small mt-2"></div>
-                        <input type="file" name="attachments[]" id="excel-generated-file" class="d-none" tabindex="-1" aria-hidden="true">
                     </div>
                 </div>
                 </div>
@@ -781,9 +789,59 @@
         return headRow.querySelectorAll('.excel-head').length;
     }
 
+    function statusValue(tr) {
+        const sel = tr.querySelector('.excel-status');
+        return sel && sel.value === 'B' ? 'B' : 'A';
+    }
+
+    function rfcOrMsChecked() {
+        const rfc = document.querySelector('input[name="log_rfc"]');
+        const ms = document.querySelector('input[name="log_ms"]');
+        return !!((rfc && rfc.checked) || (ms && ms.checked));
+    }
+
+    function applyStatusFilter() {
+        const on = rfcOrMsChecked();
+        const filter = on ? ((document.getElementById('excel-status-filter') || {}).value || '') : '';
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            tr.classList.toggle('d-none', filter !== '' && statusValue(tr) !== filter);
+        });
+    }
+
+    function syncStatusMode() {
+        const on = rfcOrMsChecked();
+        const wrap = document.getElementById('excel-status-filter-wrap');
+        const head = document.getElementById('excel-status-head');
+        if (wrap) wrap.classList.toggle('d-none', !on);
+        if (head) head.classList.toggle('d-none', !on);
+        Array.prototype.forEach.call(body.querySelectorAll('.excel-status-cell'), function (td) {
+            td.classList.toggle('d-none', !on);
+        });
+        if (!on) {
+            const filter = document.getElementById('excel-status-filter');
+            if (filter) filter.value = '';
+        }
+        applyStatusFilter();
+    }
+
     function addRow() {
         if (body.rows.length >= maxRows) return;
         const tr = document.createElement('tr');
+        const statusTd = document.createElement('td');
+        statusTd.className = 'excel-status-cell' + (rfcOrMsChecked() ? '' : ' d-none');
+        const sel = document.createElement('select');
+        sel.className = 'form-select form-select-sm excel-status';
+        ['A', 'B'].forEach(function (value) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            sel.appendChild(option);
+        });
+        const filter = (document.getElementById('excel-status-filter') || {}).value || '';
+        sel.value = filter === 'B' ? 'B' : 'A';
+        sel.addEventListener('change', applyStatusFilter);
+        statusTd.appendChild(sel);
+        tr.appendChild(statusTd);
         for (let i = 0; i < colCount(); i++) {
             const td = document.createElement('td');
             const input = document.createElement('input');
@@ -793,9 +851,16 @@
             tr.appendChild(td);
         }
         body.appendChild(tr);
+        applyStatusFilter();
     }
 
     for (let n = 0; n < 8; n++) addRow();
+    document.getElementById('excel-status-filter').addEventListener('change', applyStatusFilter);
+    ['log_rfc', 'log_ms'].forEach(function (name) {
+        const box = document.querySelector('input[name="' + name + '"]');
+        if (box) box.addEventListener('change', syncStatusMode);
+    });
+    syncStatusMode();
 
     document.getElementById('excel-add-row').addEventListener('click', addRow);
     document.getElementById('excel-add-col').addEventListener('click', function () {
@@ -823,6 +888,7 @@
         const rows = Array.prototype.map.call(body.rows, function (tr) {
             return Array.prototype.map.call(tr.querySelectorAll('.excel-cell'), function (el) { return el.value; });
         });
+        const statuses = Array.prototype.map.call(body.rows, statusValue);
         status.className = 'small mt-2 text-muted';
         status.textContent = 'Čuvam tabelu…';
         saveBtn.disabled = true;
@@ -831,40 +897,66 @@
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Accept': 'application/json, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify({
                     filename: document.getElementById('excel-filename').value,
                     headers: headers,
-                    rows: rows
+                    rows: rows,
+                    statuses: rfcOrMsChecked() ? statuses : [],
+                    with_status: rfcOrMsChecked(),
+                    list: (function () {
+                        const order = ['rfc', 'ms', 'mts', 'rfi', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
+                        for (let i = 0; i < order.length; i++) {
+                            const box = document.querySelector('input[name="log_' + order[i] + '"]');
+                            if (box && box.checked) return order[i];
+                        }
+                        return 'rfc';
+                    })(),
+                    attachment_drive_path: (document.getElementById('attachmentDrivePath') || {}).value || ''
                 })
             });
-            if (!res.ok) {
-                let msg = 'Tabela nije sačuvana.';
-                try {
-                    const data = await res.json();
-                    msg = data.message || msg;
-                } catch (e) {}
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok || !data.url || !data.id) {
                 status.className = 'small mt-2 text-danger';
-                status.textContent = msg;
+                status.textContent = data.message || 'Tabela nije sačuvana.';
                 return;
             }
-            const blob = await res.blob();
-            let name = (document.getElementById('excel-filename').value || 'tabela').trim();
-            name = name.replace(/\.xlsx$/i, '').replace(/[\\/:*?"<>|]/g, '').trim() || 'tabela';
-            name += '.xlsx';
-            const file = new File([blob], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-            const input = document.getElementById('excel-generated-file');
-            const dt = new DataTransfer();
-            dt.items.add(file);
-            input.files = dt.files;
+            const name = data.name || 'tabela.xlsx';
+            const url = data.url;
+            const form = document.getElementById('comm-mail-form');
+            if (form) {
+                let hidden = form.querySelector('input[data-excel-drive="1"]');
+                if (!hidden) {
+                    hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'drive_doc_ids[]';
+                    hidden.setAttribute('data-excel-drive', '1');
+                    form.appendChild(hidden);
+                }
+                hidden.value = data.id;
+            }
+            const safeName = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const safeUrl = String(url).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            const block = '<p><strong>Prilog:</strong> <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a></p>';
+            const editor = window.communicationMailEditor;
+            if (editor && typeof editor.getData === 'function' && typeof editor.setData === 'function') {
+                const current = String(editor.getData() || '').replace(/<p>\s*<strong>\s*Prilog:\s*<\/strong>[\s\S]*?<\/p>/gi, '').trim();
+                editor.setData((current ? current + '\n' : '') + block);
+            } else {
+                const ta = document.getElementById('communication_mail_body');
+                if (ta) {
+                    const current = String(ta.value || '').replace(/<p>\s*<strong>\s*Prilog:\s*<\/strong>[\s\S]*?<\/p>/gi, '').trim();
+                    ta.value = (current ? current + '\n' : '') + block;
+                }
+            }
             const note = document.getElementById('excelAttachNote');
             note.classList.remove('d-none');
-            note.textContent = 'Priloženo uz poruku: ' + name + '. Pošaljite mail da fajl ode primaocu.';
+            note.innerHTML = 'Prilog u poruci: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
             status.className = 'small mt-2 text-success';
-            status.textContent = 'Sačuvano i priloženo: ' + name + '.';
+            status.innerHTML = 'Sačuvano. Link priloga: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
             const porukaTab = document.getElementById('comm-tab-poruka');
             if (porukaTab && window.bootstrap && window.bootstrap.Tab) {
                 window.bootstrap.Tab.getOrCreateInstance(porukaTab).show();

@@ -289,7 +289,7 @@ class ProjectCommunicationController extends Controller
                 'size' => $file->getSize(),
                 // Some DBs have legacy NOT NULL path column
                 'path' => '',
-                'url' => $up['webViewLink'] ?? null,
+                'url' => $this->driveSharingUrl($up['id'] ?? null, $up['webViewLink'] ?? null),
             ];
             if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
             if ($this->cols('project_comm_attachments', ['doc_type'])) $row['doc_type'] = $docType;
@@ -483,7 +483,7 @@ class ProjectCommunicationController extends Controller
                     'mime' => $attachment['mime'] ?: null,
                     'size' => $attachment['size'],
                     'path' => '',
-                    'url' => $up['webViewLink'] ?? null,
+                    'url' => $this->driveSharingUrl($up['id'] ?? null, $up['webViewLink'] ?? null),
                 ];
                 if ($this->cols('project_comm_attachments', ['source'])) {
                     $values['source'] = 'drive';
@@ -1473,7 +1473,7 @@ class ProjectCommunicationController extends Controller
                     'mime' => $item['mime'] ?? null,
                     'size' => $item['size'] ?? null,
                     'path' => '',
-                    'url' => $item['webViewLink'] ?? null,
+                    'url' => $this->driveSharingUrl($item['id'] ?? null, $item['webViewLink'] ?? null),
                 ];
                 if (! empty($item['failed'])) {
                     if ($this->cols('project_comm_attachments', ['source'])) {
@@ -1509,6 +1509,17 @@ class ProjectCommunicationController extends Controller
      * Bezbedno: ako fajl već ima istu permision-u ili korisnik nema prava da je menja,
      * ne ruši slanje poruke nego loguje upozorenje.
      */
+    private function driveSharingUrl(?string $fileId, ?string $webViewLink = null): ?string
+    {
+        $id = trim((string) $fileId);
+        if ($id !== '') {
+            return 'https://drive.google.com/file/d/'.$id.'/view?usp=sharing';
+        }
+        $link = trim((string) $webViewLink);
+
+        return $link !== '' ? $link : null;
+    }
+
     private function ensureAnyoneWithLinkCanView($service, ?string $fileId): void
     {
         if (!$fileId) {
@@ -1560,16 +1571,30 @@ class ProjectCommunicationController extends Controller
             'rows' => 'required|array|min:1|max:80',
             'rows.*' => 'array|max:12',
             'rows.*.*' => 'nullable|string|max:500',
+            'statuses' => 'nullable|array|max:80',
+            'statuses.*' => 'nullable|string|in:A,B,a,b',
+            'with_status' => 'nullable|boolean',
+            'list' => 'nullable|string|max:40',
+            'attachment_drive_path' => 'nullable|string|max:500',
         ]);
 
         $headers = array_values(array_map(fn ($h) => trim((string) $h), $data['headers']));
         $width = count($headers);
+        $withStatus = (bool) ($data['with_status'] ?? false)
+            && in_array((string) ($data['list'] ?? ''), ['rfc', 'ms'], true);
+        if ($withStatus) {
+            $headers = array_merge(['Status'], $headers);
+        }
         $rows = [];
-        foreach ($data['rows'] as $row) {
+        foreach ($data['rows'] as $index => $row) {
             $cells = array_values(array_map(fn ($c) => trim((string) $c), (array) $row));
             $cells = array_pad(array_slice($cells, 0, $width), $width, '');
             if (implode('', $cells) === '') {
                 continue;
+            }
+            if ($withStatus) {
+                $status = strtoupper(trim((string) ($data['statuses'][$index] ?? 'A')));
+                $cells = array_merge([$status === 'B' ? 'B' : 'A'], $cells);
             }
             $rows[] = $cells;
         }
@@ -1584,8 +1609,7 @@ class ProjectCommunicationController extends Controller
         if ($base === '') {
             $base = 'tabela';
         }
-        $downloadName = preg_replace('/[^A-Za-z0-9\-_ ]/', '', $base) ?: 'tabela';
-        $downloadName .= '.xlsx';
+        $filename = $base.'.xlsx';
 
         $sheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $ws = $sheet->getActiveSheet();
@@ -1600,6 +1624,10 @@ class ProjectCommunicationController extends Controller
             foreach ($cells as $col => $value) {
                 $ws->setCellValue([$col + 1, $r + 2], $value);
             }
+        }
+        if ($withStatus) {
+            $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+            $ws->setAutoFilter('A1:'.$lastCol.(count($rows) + 1));
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'comm-xlsx-');
@@ -1616,9 +1644,33 @@ class ProjectCommunicationController extends Controller
             return response()->json(['message' => 'Tabela se ne može sačuvati.'], 500);
         }
 
-        return response($binary, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="'.$downloadName.'"',
+        $allowedLists = ['rfi', 'rfc', 'ms', 'mts', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
+        $listKey = in_array((string) ($data['list'] ?? ''), $allowedLists, true) ? (string) $data['list'] : 'rfc';
+        $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
+        if ($customPath !== null) {
+            if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
+                return response()->json(['message' => 'Nemate pristup izabranom Drive folderu za prilog.'], 403);
+            }
+            $driveFolder = $customPath;
+        } else {
+            $driveFolder = $this->listKeyToDriveBaseFolder($listKey);
+        }
+
+        try {
+            $up = $this->uploadBytesToDrive($project, $driveFolder, $filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $binary);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Tabela nije sačuvana na Drive: '.$e->getMessage()], 500);
+        }
+
+        $url = $this->driveSharingUrl($up['id'] ?? null, $up['webViewLink'] ?? null);
+        if (! $url) {
+            return response()->json(['message' => 'Tabela je sačuvana, ali Drive nije vratio link za prilog.'], 500);
+        }
+
+        return response()->json([
+            'id' => $up['id'] ?? null,
+            'name' => $up['name'] ?? $filename,
+            'url' => $url,
         ]);
     }
 
@@ -1791,10 +1843,13 @@ class ProjectCommunicationController extends Controller
             foreach ($pickedDocIds as $fid) {
                 try {
                     $f = $service->files->get($fid, ['fields' => 'id,name,webViewLink']);
-                    if ($f && $f->webViewLink) {
+                    if ($f && $f->id) {
                         // Osiguraj da link otvara svako sa linkom (Viewer), inače primaoci dobijaju pristupne greške.
                         $this->ensureAnyoneWithLinkCanView($service, $f->id);
-                        $pickedDriveLinks[] = ['id' => $f->id, 'name' => $f->name, 'url' => $f->webViewLink];
+                        $shareUrl = $this->driveSharingUrl($f->id, $f->webViewLink);
+                        if ($shareUrl) {
+                            $pickedDriveLinks[] = ['id' => $f->id, 'name' => $f->name, 'url' => $shareUrl];
+                        }
                     }
                 } catch (\Throwable $e) {
                     // ignore

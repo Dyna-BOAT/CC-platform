@@ -2181,7 +2181,7 @@
                         <span class="input-group-text">%</span>
                     </div>
                 </div>
-                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Nema selektovanih ćelija cene ove ponude. Uključi <strong>Selektuj ćelije</strong> i označi jediničnu ili ukupno u kolonama ove ponude.</div>
+                <div id="oc-stamp-empty" class="alert alert-light border small d-none mb-2">Na prikazanim sheetovima ova ponuda nema jediničnih cena za pečat.</div>
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle mb-0">
                         <thead class="table-light">
@@ -2630,8 +2630,19 @@
 
     function cellAmount(td) {
         if (!td) return null;
+        const note = td.querySelector('.js-oc-izmena-pick');
+        if (note && !note.classList.contains('d-none')) {
+            const fromNote = parseAmount(note.textContent);
+            if (fromNote !== null) return fromNote;
+        }
         const value = td.querySelector('.js-oc-pick-value, .js-oc-cell-value');
-        return parseAmount(value ? value.textContent : td.textContent);
+        return parseAmount(value ? value.textContent : '');
+    }
+
+    function rowIsOnScreen(tr) {
+        if (!tr || tr.style.display === 'none') return false;
+        const block = tr.closest('.js-oc-sheet-block');
+        return !block || block.style.display !== 'none';
     }
 
     function fmtMoney(n) {
@@ -2686,47 +2697,43 @@
         el.classList.remove('d-none');
     }
 
-    function rowsForBid(bidId) {
-        const id = String(bidId);
-        const seen = new Set();
-        const out = [];
-        grid.querySelectorAll('td.oc-copy-sel[data-bid-col="' + id + '"]').forEach(function (td) {
-            const kind = td.getAttribute('data-bid-kind') || '';
-            if (kind !== 'cena' && kind !== 'ukupno') return;
-            const tr = td.closest('tr.js-cmp-row');
-            if (!tr || seen.has(tr)) return;
-            seen.add(tr);
-            const lineId = tr.getAttribute('data-line-id') || '';
-            if (lineId === '') return;
-            const cenaTd = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"]');
-            out.push({
-                lineId: lineId,
-                sifra: tr.getAttribute('data-oc-sifra') || '',
-                opis: tr.getAttribute('data-oc-opis') || '',
-                cena: cellAmount(cenaTd),
-                kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || '')
-            });
-        });
-        return out;
+    function rowFromUnitCell(td) {
+        const tr = td.closest('tr.js-cmp-row');
+        if (!tr || !rowIsOnScreen(tr)) return null;
+        if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return null;
+        const lineId = tr.getAttribute('data-line-id') || '';
+        if (lineId === '') return null;
+        const cena = cellAmount(td);
+        if (cena === null) return null;
+        return {
+            lineId: lineId,
+            sifra: tr.getAttribute('data-oc-sifra') || '',
+            opis: tr.getAttribute('data-oc-opis') || '',
+            cena: cena,
+            kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || ''),
+            td: td
+        };
     }
 
-    function rowsFromEarlierStamp(bidId) {
-        const out = [];
-        Object.keys(pecatLinije).forEach(function (lineId) {
-            const item = pecatLinije[lineId];
-            if (!item || String(item.bid_id) !== String(bidId)) return;
-            const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + lineId + '"]');
-            if (!tr) return;
-            const cenaTd = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"]');
-            out.push({
-                lineId: lineId,
-                sifra: tr.getAttribute('data-oc-sifra') || '',
-                opis: tr.getAttribute('data-oc-opis') || '',
-                cena: cellAmount(cenaTd),
-                kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || '')
-            });
+    function rowsForBid(bidId) {
+        const id = String(bidId);
+        const selected = Array.from(grid.querySelectorAll('td.oc-copy-sel[data-bid-kind="cena"][data-bid-col="' + id + '"]')).filter(function (td) {
+            return rowIsOnScreen(td.closest('tr.js-cmp-row'));
         });
-        return out;
+        const cells = selected.length
+            ? selected
+            : Array.from(grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + id + '"]'));
+        const seen = new Set();
+        const out = [];
+        cells.forEach(function (td) {
+            const tr = td.closest('tr.js-cmp-row');
+            if (!tr || seen.has(tr)) return;
+            const row = rowFromUnitCell(td);
+            if (!row) return;
+            seen.add(tr);
+            out.push(row);
+        });
+        return { rows: out, selected: selected.length > 0 && out.length > 0 };
     }
 
     function lastMarginForBid(bidId) {
@@ -2792,15 +2799,19 @@
     function openStamp(btn) {
         stampBidId = btn.getAttribute('data-bid-id') || '';
         if (titleEl) titleEl.textContent = btn.getAttribute('data-bid-label') || 'ponuda';
-        stampRows = rowsForBid(stampBidId);
-        const restored = stampRows.length === 0;
-        if (restored) stampRows = rowsFromEarlierStamp(stampBidId);
+        const picked = rowsForBid(stampBidId);
+        stampRows = picked.rows;
+        if (!picked.selected) {
+            stampRows.forEach(function (row) {
+                if (row.td) row.td.classList.add('oc-copy-sel');
+            });
+        }
         const defined = grid.getAttribute('data-margin-defined') === '1';
         const earlierMargin = lastMarginForBid(stampBidId);
         marginInput.value = earlierMargin !== '' ? earlierMargin : (defined ? (grid.getAttribute('data-margin-percent') || '') : '');
         showNote(errorEl, '');
         showNote(okEl, '');
-        showNote(restoredEl, restored && stampRows.length ? 'Prikazan je raniji izbor pečata za ovu ponudu.' : '');
+        showNote(restoredEl, '');
         saveBtn.disabled = false;
         paintRows();
         paintHistory(stampBidId);
@@ -2823,7 +2834,7 @@
         showNote(errorEl, '');
         showNote(okEl, '');
         if (url === '' || stampBidId === '' || margin === null || stampRows.length === 0) {
-            showNote(errorEl, 'Unesi procenat i označi ćelije cene ove ponude.');
+            showNote(errorEl, 'Unesi procenat. Nema jediničnih cena za pečat.');
             return;
         }
         saveBtn.disabled = true;
