@@ -5,10 +5,24 @@
 <div class="container" style="max-width: 1100px;">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
-            <h2 class="fw-bold mb-1">Analiza / poređenje ponuda</h2>
+            <h2 class="fw-bold mb-1">
+                @if($tender)
+                    Analiza ponuda — {{ $tender->name }}
+                @elseif($project)
+                    Analiza ponuda — {{ $project->name }}
+                @else
+                    Analiza / poređenje ponuda
+                @endif
+            </h2>
             <p class="text-muted mb-0 small">
-                Tender ili projekat su opcioni. Dokumente (predmer / ponude) moraš dodati ručno — upload ili Drive link —
-                ili ih učitati sa liste ako izabereš kontekst.
+                @if($tender)
+                    Poređenja ovog tendera. Predmer se uzima iz tenderske dokumentacije, ponude sa liste upita.
+                @elseif($project)
+                    Poređenja ovog projekta.
+                @else
+                    Tender ili projekat su opcioni. Dokumente (predmer / ponude) moraš dodati ručno — upload ili Drive link —
+                    ili ih učitati sa liste ako izabereš kontekst.
+                @endif
             </p>
         </div>
     </div>
@@ -78,7 +92,15 @@
     </div>
 
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <h5 class="mb-0">Postojeća poređenja</h5>
+        <h5 class="mb-0">
+            @if($tender)
+                Poređenja tendera {{ $tender->name }}
+            @elseif($project)
+                Poređenja projekta {{ $project->name }}
+            @else
+                Postojeća poređenja
+            @endif
+        </h5>
         @if($tenderId || $projectId)
             <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-secondary btn-sm">Prikaži sva</a>
         @endif
@@ -91,14 +113,6 @@
             {{ $izlaznaInProgressCount }} {{ $izlaznaInProgressCount === 1 ? 'analizi' : 'analizama' }}
             (neobjavljen draft ili sheet-ovi označeni kao spremni).
         </div>
-    @endif
-
-    @if($tender || $project)
-        <p class="small text-muted">
-            Filter:
-            @if($tender) tender <strong>{{ $tender->name }}</strong> @endif
-            @if($project) · projekat <strong>{{ $project->name }}</strong> @endif
-        </p>
     @endif
 
     <div class="card">
@@ -182,7 +196,7 @@
                                                                 <option value="0">Bez dodatnih</option>
                                                                 <option value="1">Sa dodatnim</option>
                                                             </select>
-                                                            <button type="submit" class="btn btn-sm btn-success text-nowrap">
+                                                            <button type="submit" class="btn btn-sm btn-success text-nowrap" title="Objavi znači potvrdu verzije.">
                                                                 <i class="bi bi-send"></i> Objavi
                                                             </button>
                                                         </form>

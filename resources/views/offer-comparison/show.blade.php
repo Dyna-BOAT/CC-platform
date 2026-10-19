@@ -34,12 +34,52 @@
     .oc-cell-opis { background: #ffebee; }
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
+    .js-cmp-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .js-cmp-table th,
+    .js-cmp-table td {
+        border-top-width: 0;
+        border-left-width: 0;
+    }
+    .js-cmp-table tr > :first-child {
+        border-left-width: 1px;
+    }
     .js-cmp-table thead th {
         position: sticky;
         z-index: 4;
         background-color: #f8f9fa;
         background-clip: padding-box;
         box-shadow: inset 0 -1px 0 #dee2e6;
+    }
+    .js-cmp-table .oc-pin {
+        position: sticky;
+        background-clip: padding-box;
+    }
+    .js-cmp-table thead th.oc-pin {
+        z-index: 7;
+        background-color: #f8f9fa;
+    }
+    .js-cmp-table tbody td.oc-pin {
+        z-index: 3;
+        background-color: #fff;
+    }
+    .js-cmp-table .oc-pin-opis {
+        min-width: 14rem;
+        max-width: 18rem;
+        width: 16rem;
+    }
+    .js-cmp-table .oc-pin-sifra,
+    .js-cmp-table .oc-pin-redni {
+        min-width: 4.5rem;
+        max-width: 8rem;
+    }
+    .js-cmp-table .oc-pin-last {
+        box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
+    }
+    .js-cmp-table thead th.oc-pin-last {
+        box-shadow: inset 0 -1px 0 #dee2e6, 2px 0 4px rgba(0, 0, 0, 0.08);
     }
     .js-cmp-table thead tr:first-child th { top: 0; }
     .js-cmp-table thead tr:nth-child(2) th { top: var(--oc-th1-h, 2.75rem); }
@@ -256,9 +296,9 @@
                             {{ $pf['name'] }}
                         @endif
                     @endforeach
-                    · klikni na cenu da je izabereš za izlaznu ponudu
                 </div>
             @endif
+            <p class="small mt-1 mb-0">Cena se dodaje jedna po jedna, ili se označi više jediničnih cena te ponude i potvrdi pečatom.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
@@ -389,7 +429,7 @@
                                 <option value="0">Bez dodatnih pozicija</option>
                                 <option value="1">Sa dodatnim pozicijama</option>
                             </select>
-                            <button type="submit" class="btn btn-success">Objavi v{{ $openDraft->version_no }}</button>
+                            <button type="submit" class="btn btn-success" title="Objavi znači potvrdu verzije.">Objavi v{{ $openDraft->version_no }}</button>
                         </form>
                     @endif
                     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -1466,6 +1506,23 @@
             @php
                 $excelHeaders = $block['headers'];
                 $useExcelGrid = $excelHeaders !== [];
+                $pinIndexes = [];
+                if ($useExcelGrid) {
+                    $opisPinned = false;
+                    foreach ($excelHeaders as $pinHeaderIndex => $pinHeaderLabel) {
+                        $pinField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($pinHeaderLabel));
+                        if ($pinField === 'sifra' || $pinField === 'redni_broj') {
+                            $pinIndexes[(int) $pinHeaderIndex] = $pinField === 'sifra' ? 'sifra' : 'redni';
+                        } elseif ($pinField === 'opis' && ! $opisPinned) {
+                            $pinIndexes[(int) $pinHeaderIndex] = 'opis';
+                            $opisPinned = true;
+                        }
+                    }
+                    if (! $opisPinned) {
+                        $opisAt = \App\Support\PredmerHeaderColumns::opisIndex($excelHeaders);
+                        $pinIndexes[(int) ($opisAt ?? 0)] = 'opis';
+                    }
+                }
                 $bidColumns = $block['bid_columns'] ?? \App\Support\PredmerHeaderColumns::legacyBidColumns();
                 $bidColCount = max(1, count($bidColumns));
                 $blockCenaIndexes = array_map('intval', $block['cena_indexes'] ?? []);
@@ -1533,7 +1590,7 @@
                                         $headerField = 'ukupno';
                                     }
                                 @endphp
-                                <th rowspan="2" data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
+                                <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
                                     <span class="d-inline-flex align-items-start gap-1">
                                         <span>
                                             {{ is_scalar($headerLabel) ? $headerLabel : '' }}
@@ -1549,7 +1606,7 @@
                             @endforeach
                         @else
                         @foreach(['Oznaka', 'Šifra / rb', 'Opis predmer', 'JM', 'Predmer kol.', 'Predmer jc', 'Predmer uk.', 'Isporuka predmer'] as $legacyIndex => $legacyLabel)
-                        <th @if($legacyIndex === 1) class="oc-sticky" @endif>
+                        <th @if($legacyIndex === 1) class="oc-pin oc-pin-sifra" data-oc-pin="p-1" @elseif($legacyIndex === 2) class="oc-pin oc-pin-opis" data-oc-pin="p-2" @endif>
                             <span class="d-inline-flex align-items-start gap-1">
                                 <span>{{ $legacyLabel }}</span>
                                 <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu za Excel">
@@ -1594,8 +1651,8 @@
                     <tr>
                         @unless($useExcelGrid)
                         <th></th>
-                        <th class="oc-sticky"></th>
-                        <th></th>
+                        <th class="oc-pin oc-pin-sifra" data-oc-pin="p-1"></th>
+                        <th class="oc-pin oc-pin-opis" data-oc-pin="p-2"></th>
                         <th></th>
                         <th></th>
                         <th></th>
@@ -1798,8 +1855,9 @@
                                             }
                                         }
                                     @endphp
-                                    <td class="{{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
+                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
+                                        @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
                                         @if($isPriceCell) data-bid-id="" @endif>
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
                                             <div>
@@ -1852,7 +1910,7 @@
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td class="oc-sticky" data-oc-col="p-1">
+                            <td class="oc-pin oc-pin-sifra" data-oc-col="p-1" data-oc-pin="p-1">
                                 <span class="js-oc-cell-value d-none">{{ trim(($row['sifra'] ?: '').((! empty($row['redni_broj'])) ? ' '.$row['redni_broj'] : '')) }}</span>
                                 <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
                                 @if(! empty($row['redni_broj']))
@@ -1860,7 +1918,7 @@
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
-                            <td style="min-width:180px;max-width:320px;" data-oc-col="p-2"
+                            <td class="oc-pin oc-pin-opis" style="min-width:180px;max-width:320px;" data-oc-col="p-2" data-oc-pin="p-2"
                                 @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif><span class="js-oc-cell-value">{!! $row['opis_html'] !!}</span>
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
@@ -3768,6 +3826,9 @@ document.addEventListener('click', function (e) {
                 const hasRow = Array.from(block.querySelectorAll('.js-cmp-row')).some((tr) => tr.style.display !== 'none');
                 block.style.display = hasRow ? '' : 'none';
             });
+            if (window.ocPinIdentityColumns) {
+                requestAnimationFrame(window.ocPinIdentityColumns);
+            }
         }
 
         filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
@@ -4583,7 +4644,26 @@ document.addEventListener('click', function (e) {
     if (scrollEl && btnLeft && btnRight) {
         const step = () => Math.max(280, Math.floor(scrollEl.clientWidth * 0.7));
 
+        function pinIdentityColumns() {
+            document.querySelectorAll('.js-cmp-table').forEach(function (table) {
+                const headPins = Array.from(table.querySelectorAll('thead tr:first-child > th.oc-pin'));
+                let left = 0;
+                headPins.forEach(function (th, index) {
+                    const key = th.getAttribute('data-oc-pin');
+                    const isLast = index === headPins.length - 1;
+                    if (!key) return;
+                    table.querySelectorAll('[data-oc-pin="' + key + '"]').forEach(function (cell) {
+                        cell.style.left = left + 'px';
+                        cell.classList.toggle('oc-pin-last', isLast);
+                    });
+                    left += Math.ceil(th.getBoundingClientRect().width);
+                });
+            });
+        }
+        window.ocPinIdentityColumns = pinIdentityColumns;
+
         function syncTheadMetrics() {
+            pinIdentityColumns();
             const thead = document.querySelector('.js-oc-sheet-block:not([style*="display: none"]) .js-cmp-table thead')
                 || document.querySelector('.js-cmp-table thead');
             const row1 = thead && thead.rows[0] ? thead.rows[0] : null;
