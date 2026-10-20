@@ -203,6 +203,7 @@ class OfferComparisonDiffPresenter
             'source_sheet' => $line->source_sheet ?? null,
             'source_file' => $line->source_file ?? null,
             'excel_row' => is_array($gridRow) ? ($gridRow['row'] ?? null) : null,
+            'grid_section' => is_array($gridRow) && ($gridRow['section'] ?? '') === 'recap' ? 'recap' : 'predmer',
             'row_height_px' => is_array($gridRow) && isset($gridRow['height_px']) ? (int) $gridRow['height_px'] : null,
             'grid_cells' => is_array($gridRow) && is_array($gridRow['cells'] ?? null) ? array_values($gridRow['cells']) : null,
             'grid_formulas' => is_array($gridRow) && is_array($gridRow['formulas'] ?? null) ? array_values($gridRow['formulas']) : [],

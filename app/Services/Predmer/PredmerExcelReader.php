@@ -5,6 +5,9 @@ namespace App\Services\Predmer;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\BaseDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
@@ -45,29 +48,50 @@ class PredmerExcelReader
                 $gridHeaders[] = 'Kolona '.($c + 1);
             }
             $headerHeightPx = $this->rowHeightPx($sheet, $hi + 1);
+            $recapAt = $this->recapStartIndex($rows, $hi);
+            $recapWidth = $gridCount;
+            $recapTable = null;
+            if ($recapAt !== null) {
+                $recapWidth = max($gridCount, $this->usedWidth($sheet, $recapAt + 1, count($rows)));
+                $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth);
+            }
+            $recapAttached = false;
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
+                $isRecap = $recapAt !== null && $i >= $recapAt;
+                $count = $isRecap ? $recapWidth : $gridCount;
                 $assoc = $this->assoc($headers, $headerRow, $row);
                 $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
-                $gridValues = $this->gridValues($row, $gridCount);
-                $gridFormulas = $this->formulaValues($sheet, $i + 1, $gridCount);
+                $gridValues = $this->gridValues($row, $count);
+                $gridFormulas = $this->formulaValues($sheet, $i + 1, $count);
+                $gridRaw = $this->rawValues($sheet, $i + 1, $count);
                 $rowImages = $imagesByRow[$i + 1] ?? [];
-                if ($this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
+                if (! $isRecap && $this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
                     continue;
                 }
-                $out[] = [
+                if ($isRecap && ! $this->gridHasText($gridValues) && $gridFormulas === [] && $rowImages === []) {
+                    continue;
+                }
+                $item = [
                     'sheet' => $sheet->getTitle(),
                     'row_number' => $i + 1,
+                    'grid_section' => $isRecap ? 'recap' : 'predmer',
                     'cells' => $assoc,
                     'grid_headers' => $gridHeaders,
                     'grid_values' => $gridValues,
                     'grid_formulas' => $gridFormulas,
+                    'grid_raw' => $gridRaw,
                     'grid_images' => $rowImages,
                     'grid_row_height_px' => $this->rowHeightPx($sheet, $i + 1),
                     'grid_header_height_px' => $headerHeightPx,
                     'grid_cena_index' => $columnMap['cena'] ?? null,
                     'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
                 ];
+                if ($recapTable !== null && ! $recapAttached) {
+                    $item['recap_table'] = $recapTable;
+                    $recapAttached = true;
+                }
+                $out[] = $item;
             }
         }
 
@@ -897,8 +921,12 @@ class PredmerExcelReader
                 $vals[] = '';
                 continue;
             }
-            if (is_string($raw) && str_starts_with(ltrim($raw), '=')) {
-                $vals[] = ltrim($raw);
+            if ($sheet->getCell([$c, $excelRow])->isFormula()) {
+                $formula = ltrim((string) $raw);
+                if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                    $formula = '='.$formula;
+                }
+                $vals[] = $formula;
                 $any = true;
                 continue;
             }
@@ -906,6 +934,40 @@ class PredmerExcelReader
         }
 
         return $any ? $vals : [];
+    }
+
+    /**
+     * Sirova vrednost ćelije (broj ili tekst), bez prikaza. Formule ostaju prazne.
+     *
+     * @return list<int|float|string|null>
+     */
+    private function rawValues(Worksheet $sheet, int $excelRow, int $count): array
+    {
+        $vals = [];
+        for ($c = 1; $c <= $count; $c++) {
+            try {
+                $cell = $sheet->getCell([$c, $excelRow]);
+            } catch (\Throwable) {
+                $vals[] = null;
+                continue;
+            }
+            if ($cell->isFormula()) {
+                $vals[] = null;
+                continue;
+            }
+            $raw = $cell->getValue();
+            if ($raw instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) {
+                $vals[] = $raw->getPlainText();
+                continue;
+            }
+            if (is_int($raw) || is_float($raw) || is_string($raw)) {
+                $vals[] = $raw;
+                continue;
+            }
+            $vals[] = null;
+        }
+
+        return $vals;
     }
 
     /**
@@ -951,6 +1013,285 @@ class PredmerExcelReader
         }
 
         return $h;
+    }
+
+    /**
+     * @param  list<list<mixed>>  $rows
+     */
+    private function recapStartIndex(array $rows, int $headerIndex): ?int
+    {
+        $n = count($rows);
+        for ($i = $headerIndex + 1; $i < $n; $i++) {
+            if ($this->rowMentionsRecap($rows[$i] ?? [])) {
+                return $i;
+            }
+        }
+        for ($i = $headerIndex + 6; $i < $n; $i++) {
+            if ($this->scoreHeaderRow($rows[$i] ?? []) >= 3) {
+                return $i;
+            }
+        }
+        for ($i = $headerIndex + 6; $i < $n; $i++) {
+            if (! $this->rowIsBlank($rows[$i] ?? [])) {
+                continue;
+            }
+            $j = $i + 1;
+            while ($j < $n && $this->rowIsBlank($rows[$j] ?? [])) {
+                $j++;
+            }
+            if ($this->looksLikeRecapBody($rows[$j] ?? []) && $this->looksLikeRecapBody($rows[$j + 1] ?? [])) {
+                return $j;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<mixed> $row */
+    private function rowMentionsRecap(array $row): bool
+    {
+        $line = mb_strtolower(implode(' ', array_map(static fn ($cell) => trim((string) $cell), $row)));
+
+        return str_contains($line, 'rekapitulac') || preg_match('/\brekap\b/u', $line) === 1;
+    }
+
+    /** @param list<mixed> $row */
+    private function rowIsBlank(array $row): bool
+    {
+        foreach ($row as $cell) {
+            if (trim((string) $cell) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param list<mixed> $row */
+    private function looksLikeRecapBody(array $row): bool
+    {
+        $vals = [];
+        foreach ($row as $cell) {
+            $text = trim((string) $cell);
+            if ($text === '') {
+                continue;
+            }
+            $vals[] = $text;
+            if (count($vals) >= 2) {
+                break;
+            }
+        }
+        if (count($vals) < 2) {
+            return false;
+        }
+
+        return preg_match('/^\d{1,4}(?:[.,]\d{2,4})+/', $vals[0]) === 1
+            && preg_match('/\p{L}/u', $vals[1]) === 1;
+    }
+
+    private function usedWidth(Worksheet $sheet, int $startExcelRow, int $lastExcelRow): int
+    {
+        $max = 1;
+        $highest = min(40, Coordinate::columnIndexFromString($sheet->getHighestColumn() ?: 'A'));
+        $mergeEnd = $startExcelRow;
+        foreach ($sheet->getMergeCells() as $range) {
+            [$start, $end] = Coordinate::rangeBoundaries($range);
+            if ((int) $end[1] < $startExcelRow || (int) $start[1] > $lastExcelRow) {
+                continue;
+            }
+            $max = max($max, (int) $end[0]);
+            $mergeEnd = max($mergeEnd, (int) $end[1]);
+        }
+        $last = max($startExcelRow, min($lastExcelRow, max($mergeEnd, $lastExcelRow)));
+        for ($r = $startExcelRow; $r <= $last; $r++) {
+            for ($c = $highest; $c >= 1; $c--) {
+                $value = $sheet->getCell([$c, $r])->getValue();
+                if ($value !== null && $value !== '') {
+                    $max = max($max, $c);
+                    break;
+                }
+            }
+        }
+
+        return min(40, $max);
+    }
+
+    /**
+     * @param  list<list<mixed>>  $rows
+     * @return array{cols: list<int>, merges: list<array{r: int, c: int, rs: int, cs: int}>, rows: list<array<string, mixed>>}|null
+     */
+    private function recapTable(Worksheet $sheet, array $rows, int $startIndex, int $width): ?array
+    {
+        $lastIndex = count($rows) - 1;
+        while ($lastIndex > $startIndex && $this->rowIsBlank($rows[$lastIndex] ?? [])) {
+            $lastIndex--;
+        }
+        if ($lastIndex < $startIndex) {
+            return null;
+        }
+        $startExcel = $startIndex + 1;
+        $endExcel = $lastIndex + 1;
+        $skip = [];
+        $origin = [];
+        foreach ($sheet->getMergeCells() as $range) {
+            [$start, $end] = Coordinate::rangeBoundaries($range);
+            $r1 = (int) $start[1];
+            $c1 = (int) $start[0];
+            $r2 = (int) $end[1];
+            $c2 = (int) $end[0];
+            if ($r2 < $startExcel || $r1 > $endExcel || $c1 > $width) {
+                continue;
+            }
+            $r1 = max($r1, $startExcel);
+            $c1 = max($c1, 1);
+            $r2 = min($r2, $endExcel);
+            $c2 = min($c2, $width);
+            $origin[$r1.':'.$c1] = ['rs' => $r2 - $r1 + 1, 'cs' => $c2 - $c1 + 1];
+            for ($r = $r1; $r <= $r2; $r++) {
+                for ($c = $c1; $c <= $c2; $c++) {
+                    if ($r === $r1 && $c === $c1) {
+                        continue;
+                    }
+                    $skip[$r.':'.$c] = true;
+                }
+            }
+        }
+        $tableRows = [];
+        for ($index = $startIndex; $index <= $lastIndex; $index++) {
+            $excelRow = $index + 1;
+            $cells = [];
+            $source = $rows[$index] ?? [];
+            for ($c = 1; $c <= $width; $c++) {
+                if (isset($skip[$excelRow.':'.$c])) {
+                    $cells[] = ['skip' => 1];
+                    continue;
+                }
+                $formula = '';
+                try {
+                    $cell = $sheet->getCell([$c, $excelRow]);
+                    if ($cell->isFormula()) {
+                        $formula = ltrim((string) $cell->getValue());
+                        if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                            $formula = '='.$formula;
+                        }
+                    }
+                } catch (\Throwable) {
+                    $formula = '';
+                }
+                $text = trim((string) ($source[$c - 1] ?? ''));
+                $entry = [
+                    't' => $text,
+                    'formula' => $formula,
+                    'style' => $this->cellStyle($sheet, $c, $excelRow),
+                ];
+                if (isset($origin[$excelRow.':'.$c])) {
+                    $entry['rs'] = $origin[$excelRow.':'.$c]['rs'];
+                    $entry['cs'] = $origin[$excelRow.':'.$c]['cs'];
+                }
+                $cells[] = $entry;
+            }
+            $tableRows[] = [
+                'excel_row' => $excelRow,
+                'h' => $this->rowHeightPx($sheet, $excelRow),
+                'cells' => $cells,
+            ];
+        }
+        if ($tableRows === []) {
+            return null;
+        }
+        $cols = [];
+        for ($c = 1; $c <= $width; $c++) {
+            $widthPx = 72;
+            try {
+                $excelWidth = $sheet->getColumnDimensionByColumn($c)->getWidth();
+                if (is_numeric($excelWidth) && (float) $excelWidth > 0) {
+                    $widthPx = max(28, (int) round(((float) $excelWidth) * 8));
+                }
+            } catch (\Throwable) {
+                $widthPx = 72;
+            }
+            $cols[] = $widthPx;
+        }
+
+        return [
+            'cols' => $cols,
+            'rows' => $tableRows,
+        ];
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function cellStyle(Worksheet $sheet, int $column, int $row): array
+    {
+        try {
+            $style = $sheet->getStyle([$column, $row]);
+        } catch (\Throwable) {
+            return [];
+        }
+        $out = [];
+        $font = $style->getFont();
+        if ($font->getBold()) {
+            $out['b'] = 1;
+        }
+        if ($font->getItalic()) {
+            $out['i'] = 1;
+        }
+        $size = $font->getSize();
+        if (is_numeric($size) && abs(((float) $size) - 11) > 0.1) {
+            $out['sz'] = (float) $size;
+        }
+        $fg = $this->rgb($font->getColor()->getRGB());
+        if ($fg !== null && $fg !== '000000') {
+            $out['fg'] = $fg;
+        }
+        $fill = $style->getFill();
+        $fillType = (string) $fill->getFillType();
+        if ($fillType !== '' && $fillType !== Fill::FILL_NONE) {
+            $bg = $this->rgb($fill->getStartColor()->getRGB());
+            if ($bg !== null && $bg !== 'FFFFFF') {
+                $out['bg'] = $bg;
+            }
+        }
+        $align = $style->getAlignment();
+        $horizontal = (string) $align->getHorizontal();
+        if ($horizontal !== '' && $horizontal !== Alignment::HORIZONTAL_GENERAL) {
+            $out['h'] = $horizontal;
+        }
+        $vertical = (string) $align->getVertical();
+        if ($vertical !== '' && $vertical !== Alignment::VERTICAL_BOTTOM) {
+            $out['v'] = $vertical;
+        }
+        if ($align->getWrapText()) {
+            $out['wrap'] = 1;
+        }
+        $borders = $style->getBorders();
+        foreach ([$borders->getLeft(), $borders->getRight(), $borders->getTop(), $borders->getBottom()] as $border) {
+            $borderStyle = (string) $border->getBorderStyle();
+            if ($borderStyle !== '' && $borderStyle !== Border::BORDER_NONE) {
+                $out['bd'] = 1;
+                break;
+            }
+        }
+        $format = (string) $style->getNumberFormat()->getFormatCode();
+        if ($format !== '' && $format !== 'General' && $format !== '@') {
+            $out['nf'] = $format;
+        }
+
+        return $out;
+    }
+
+    private function rgb(mixed $rgb): ?string
+    {
+        $hex = strtoupper(preg_replace('/[^0-9A-F]/', '', (string) $rgb) ?? '');
+        if (strlen($hex) === 8) {
+            $hex = substr($hex, 2);
+        }
+        if (strlen($hex) !== 6) {
+            return null;
+        }
+
+        return $hex;
     }
 
     private function empty(array $a): bool

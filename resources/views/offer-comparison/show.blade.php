@@ -21,6 +21,8 @@
 <style>
     .oc-cell-ok { background: #ffffff; }
     .oc-xl-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.68rem; line-height: 1.2; color: #0f5132; white-space: normal; word-break: break-all; }
+    .oc-recap { border-collapse: collapse; background: #fff; }
+    .oc-recap td { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1715,6 +1717,9 @@
                 </thead>
                 <tbody>
                     @foreach($block['rows'] as $row)
+                        @if(($row['grid_section'] ?? '') === 'recap')
+                            @continue
+                        @endif
                         @php
                             $kind = $row['kind'] ?? 'ok';
                             $lineId = (int) ($row['line_id'] ?? 0);
@@ -2198,6 +2203,29 @@
                     @endforeach
                 </tbody>
             </table>
+            @php
+                $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
+                $recapTables = is_array($comparison->meta['excel_recap_tables'] ?? null) ? $comparison->meta['excel_recap_tables'] : [];
+                $recapTable = is_array($recapTables[$recapKey] ?? null) ? $recapTables[$recapKey] : null;
+                $recapCalc = [];
+                $recapLines = [];
+                foreach ($block['rows'] as $recapRow) {
+                    if (($recapRow['grid_section'] ?? '') !== 'recap') {
+                        continue;
+                    }
+                    $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
+                    if ($recapExcelRow < 1) {
+                        continue;
+                    }
+                    $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
+                    $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                }
+            @endphp
+            @include('offer-comparison.partials.recap-table', [
+                'recapTable' => $recapTable,
+                'recapCalc' => $recapCalc,
+                'recapLines' => $recapLines,
+            ])
             </div>
             @endforeach
             </div>

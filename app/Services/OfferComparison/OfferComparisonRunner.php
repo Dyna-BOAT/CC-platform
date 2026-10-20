@@ -304,6 +304,7 @@ class OfferComparisonRunner
 
             $excelGrids = [];
             $excelGridRows = [];
+            $excelRecapTables = [];
             $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
@@ -332,8 +333,13 @@ class OfferComparisonRunner
                         break;
                     }
                 }
+                if (is_array($item['recap_table'] ?? null)) {
+                    $excelRecapTables[$gridKey] = $item['recap_table'];
+                }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
+                    'raw' => is_array($item['grid_raw'] ?? null) ? array_values($item['grid_raw']) : [],
+                    'section' => ($item['grid_section'] ?? '') === 'recap' ? 'recap' : 'predmer',
                     'formulas' => $hasFormula ? $formulaCells : [],
                     'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
                     'row' => $item['row_number'] ?? null,
@@ -357,6 +363,7 @@ class OfferComparisonRunner
             $meta = $comparison->meta ?? [];
             $meta['excel_grids'] = $excelGrids;
             $meta['excel_grid_rows'] = $excelGridRows;
+            $meta['excel_recap_tables'] = $excelRecapTables;
             $meta['available_sheets'] = [
                 'predmer' => $predmerAvailable,
                 'bids' => $bidAvailableSheets,
@@ -770,8 +777,12 @@ class OfferComparisonRunner
     {
         $rawRows = $this->reader->readFile($path, $onlySheets);
         $out = [];
+        $pendingRecap = null;
 
         foreach ($rawRows as $raw) {
+            if (is_array($raw['recap_table'] ?? null)) {
+                $pendingRecap = $raw['recap_table'];
+            }
             $norm = $this->normalizer->normalize($raw['cells'] ?? [], [
                 'source_sheet' => $raw['sheet'] ?? null,
                 'row_number' => $raw['row_number'] ?? null,
@@ -827,12 +838,18 @@ class OfferComparisonRunner
                 'grid_headers' => $gridHeaders,
                 'grid_values' => $gridValues,
                 'grid_formulas' => is_array($raw['grid_formulas'] ?? null) ? array_values($raw['grid_formulas']) : [],
+                'grid_raw' => is_array($raw['grid_raw'] ?? null) ? array_values($raw['grid_raw']) : [],
                 'grid_images' => $gridImages,
                 'grid_row_height_px' => $raw['grid_row_height_px'] ?? null,
                 'grid_header_height_px' => $raw['grid_header_height_px'] ?? null,
                 'grid_cena_index' => isset($raw['grid_cena_index']) ? $raw['grid_cena_index'] : null,
                 'grid_ukupno_index' => isset($raw['grid_ukupno_index']) ? $raw['grid_ukupno_index'] : null,
+                'grid_section' => ($raw['grid_section'] ?? '') === 'recap' ? 'recap' : 'predmer',
             ];
+            if ($pendingRecap !== null) {
+                $out[array_key_last($out)]['recap_table'] = $pendingRecap;
+                $pendingRecap = null;
+            }
         }
 
         usort($out, function ($a, $b) {
