@@ -47,10 +47,18 @@
             <table class="oc-recap mb-0">
                 @if($recapCols !== [])
                     <colgroup>
-                        @foreach($recapCols as $colWidth)
-                            <col style="width: {{ (int) $colWidth }}px">
+                        @foreach($recapCols as $colMeta)
+                            @php $colWidth = is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta; @endphp
+                            <col style="width: {{ $colWidth }}px">
                         @endforeach
                     </colgroup>
+                    <thead>
+                        <tr>
+                            @foreach($recapCols as $colMeta)
+                                <th>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
                 @endif
                 <tbody>
                     @foreach($recapRows as $recapRow)
@@ -69,7 +77,9 @@
                                     $style = is_array($cell['style'] ?? null) ? $cell['style'] : [];
                                     $formula = is_string($cell['formula'] ?? null) ? $cell['formula'] : '';
                                     $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
-                                    $calcRaw = $calculated[$cellIndex] ?? '';
+                                    $gridIndex = isset($cell['i']) ? (int) $cell['i'] : (int) $cellIndex;
+                                    $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
+                                    $calcRaw = $calculated[$gridIndex] ?? '';
                                     if ($formula !== '' && is_numeric($calcRaw)) {
                                         $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
                                         $text = $formatCode !== ''
@@ -77,10 +87,14 @@
                                             : $fmtPrice((float) $calcRaw);
                                     }
                                 @endphp
-                                <td data-oc-col="g-{{ (int) $cellIndex }}"
+                                <td data-oc-col="g-{{ $gridIndex }}"
+                                    @if($address !== '') data-oc-addr="{{ $address }}" @endif
                                     @if((int) ($cell['rs'] ?? 1) > 1) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
+                                    @if($address !== '')
+                                        <span class="oc-recap-addr">{{ $address }}</span>
+                                    @endif
                                     <span class="js-oc-cell-value">{{ $text }}</span>
                                     @if($formula !== '')
                                         <div class="oc-xl-formula">{{ $formula }}</div>

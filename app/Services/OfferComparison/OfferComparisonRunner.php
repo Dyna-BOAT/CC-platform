@@ -123,7 +123,15 @@ class OfferComparisonRunner
                 'sheets' => $firstFileSheets,
             ]];
 
-            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label);
+            $originalGridSheets = $this->recapMarkedSheetTitles($comparison);
+            if (is_array($predmerSheets)) {
+                foreach ($originalGridSheets as $recapSheetTitle) {
+                    if (! in_array($recapSheetTitle, $predmerSheets, true)) {
+                        $predmerSheets[] = $recapSheetTitle;
+                    }
+                }
+            }
+            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets);
             $seenKeys = [];
             foreach ($predmerItems as $item) {
                 $seenKeys[$item['match_key']] = true;
@@ -151,7 +159,7 @@ class OfferComparisonRunner
                     'sheets' => $labeledSheets,
                 ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
-                foreach ($this->parseOfferItems($extraPath, null, $extraFileLabel) as $item) {
+                foreach ($this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets) as $item) {
                     $key = $item['match_key'];
                     if (isset($seenKeys[$key])) {
                         continue;
@@ -305,6 +313,7 @@ class OfferComparisonRunner
             $excelGrids = [];
             $excelGridRows = [];
             $excelRecapTables = [];
+            $excelSheetGrids = [];
             $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
@@ -336,6 +345,9 @@ class OfferComparisonRunner
                 if (is_array($item['recap_table'] ?? null)) {
                     $excelRecapTables[$gridKey] = $item['recap_table'];
                 }
+                if (is_array($item['sheet_grid'] ?? null)) {
+                    $excelSheetGrids[$gridKey] = $item['sheet_grid'];
+                }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
                     'raw' => is_array($item['grid_raw'] ?? null) ? array_values($item['grid_raw']) : [],
@@ -364,6 +376,7 @@ class OfferComparisonRunner
             $meta['excel_grids'] = $excelGrids;
             $meta['excel_grid_rows'] = $excelGridRows;
             $meta['excel_recap_tables'] = $excelRecapTables;
+            $meta['excel_sheet_grids'] = $excelSheetGrids;
             $meta['available_sheets'] = [
                 'predmer' => $predmerAvailable,
                 'bids' => $bidAvailableSheets,
@@ -744,12 +757,39 @@ class OfferComparisonRunner
     }
 
     /**
+     * @return list<string>
+     */
+    private function recapMarkedSheetTitles(OfferComparison $comparison): array
+    {
+        $roles = is_array($comparison->meta['sheet_roles'] ?? null) ? $comparison->meta['sheet_roles'] : [];
+        $titles = [];
+        foreach ($roles as $key => $role) {
+            if ($role !== 'rekapitulacija') {
+                continue;
+            }
+            $parts = explode('||', (string) $key, 2);
+            $sheet = trim((string) ($parts[1] ?? ''));
+            if (preg_match('/^F\d+:\s*(.+)$/u', $sheet, $match)) {
+                $sheet = trim($match[1]);
+            }
+            if ($sheet !== '') {
+                $titles[] = $sheet;
+            }
+        }
+
+        return array_values(array_unique($titles));
+    }
+
+    /**
      * Excel ili PDF ponuda/predmer.
      *
      * @param  list<string>|null  $onlySheets
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    public function parseOfferItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null): array
+    /**
+     * @param  list<string>  $originalGridSheets
+     */
+    public function parseOfferItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null, array $originalGridSheets = []): array
     {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
         if ($ext === 'pdf') {
@@ -766,22 +806,29 @@ class OfferComparisonRunner
             return $items;
         }
 
-        return $this->parseExcelItems($path, $onlySheets, $sourceFile);
+        return $this->parseExcelItems($path, $onlySheets, $sourceFile, $originalGridSheets);
     }
 
     /**
      * @param  list<string>|null  $onlySheets
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    public function parseExcelItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null): array
+    /**
+     * @param  list<string>  $originalGridSheets
+     */
+    public function parseExcelItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null, array $originalGridSheets = []): array
     {
-        $rawRows = $this->reader->readFile($path, $onlySheets);
+        $rawRows = $this->reader->readFile($path, $onlySheets, $originalGridSheets);
         $out = [];
         $pendingRecap = null;
+        $pendingSheetGrid = null;
 
         foreach ($rawRows as $raw) {
             if (is_array($raw['recap_table'] ?? null)) {
                 $pendingRecap = $raw['recap_table'];
+            }
+            if (is_array($raw['sheet_grid'] ?? null)) {
+                $pendingSheetGrid = $raw['sheet_grid'];
             }
             $norm = $this->normalizer->normalize($raw['cells'] ?? [], [
                 'source_sheet' => $raw['sheet'] ?? null,
@@ -849,6 +896,10 @@ class OfferComparisonRunner
             if ($pendingRecap !== null) {
                 $out[array_key_last($out)]['recap_table'] = $pendingRecap;
                 $pendingRecap = null;
+            }
+            if ($pendingSheetGrid !== null) {
+                $out[array_key_last($out)]['sheet_grid'] = $pendingSheetGrid;
+                $pendingSheetGrid = null;
             }
         }
 

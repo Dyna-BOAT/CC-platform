@@ -2,6 +2,8 @@
 
 namespace App\Services\Predmer;
 
+use App\Support\ExcelSheetFormulaMap;
+use App\Support\PredmerSheetClassifier;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -19,12 +21,16 @@ class PredmerExcelReader
      * @param  list<string>|null  $onlySheets  null = svi sheet-ovi
      * @return list<array{sheet: string, row_number: int, cells: array<string, mixed>}>
      */
-    public function readFile(string $path, ?array $onlySheets = null): array
+    /**
+     * @param  list<string>  $originalGridSheets  sheetovi označeni kao rekapitulacija, pored onih kojima ime samo kaže da jesu
+     */
+    public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = []): array
     {
         if (str_ends_with(strtolower($path), '.csv')) {
             return $this->readCsv($path);
         }
         $out = [];
+        $formulaMaps = ExcelSheetFormulaMap::fromFile($path);
         $ss = IOFactory::load($path);
         $inCellImages = $this->inCellImagesBySheet($path);
         foreach ($ss->getAllSheets() as $sheet) {
@@ -32,7 +38,10 @@ class PredmerExcelReader
             if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
                 continue;
             }
+            $formulaByCell = $formulaMaps[trim($title)] ?? [];
             $rows = $sheet->toArray(null, true, true, false);
+            $keepOriginalGrid = PredmerSheetClassifier::isRecapOrNonPositionSheet($title)
+                || in_array($title, $originalGridSheets, true);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
                 continue;
@@ -53,17 +62,29 @@ class PredmerExcelReader
             $recapTable = null;
             if ($recapAt !== null) {
                 $recapWidth = max($gridCount, $this->usedWidth($sheet, $recapAt + 1, count($rows)));
-                $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth);
+                $recapWidth = max($recapWidth, $this->formulaWidth($formulaByCell, $recapAt + 1, count($rows)));
+                $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth, $formulaByCell);
             }
+            $sheetGrid = null;
+            $sheetWidth = $gridCount;
+            if ($keepOriginalGrid && $rows !== []) {
+                $sheetWidth = max($gridCount, $this->usedWidth($sheet, 1, count($rows)));
+                $sheetWidth = max($sheetWidth, $this->formulaWidth($formulaByCell, 1, count($rows)));
+                $sheetGrid = $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell);
+            }
+            $sheetGridAttached = false;
             $recapAttached = false;
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $isRecap = $recapAt !== null && $i >= $recapAt;
                 $count = $isRecap ? $recapWidth : $gridCount;
+                if ($sheetGrid !== null) {
+                    $count = max($count, $sheetWidth);
+                }
                 $assoc = $this->assoc($headers, $headerRow, $row);
                 $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
                 $gridValues = $this->gridValues($row, $count);
-                $gridFormulas = $this->formulaValues($sheet, $i + 1, $count);
+                $gridFormulas = $this->formulaValues($sheet, $i + 1, $count, $formulaByCell);
                 $gridRaw = $this->rawValues($sheet, $i + 1, $count);
                 $rowImages = $imagesByRow[$i + 1] ?? [];
                 if (! $isRecap && $this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
@@ -90,6 +111,10 @@ class PredmerExcelReader
                 if ($recapTable !== null && ! $recapAttached) {
                     $item['recap_table'] = $recapTable;
                     $recapAttached = true;
+                }
+                if ($sheetGrid !== null && ! $sheetGridAttached) {
+                    $item['sheet_grid'] = $sheetGrid;
+                    $sheetGridAttached = true;
                 }
                 $out[] = $item;
             }
@@ -910,11 +935,20 @@ class PredmerExcelReader
      *
      * @return list<string>
      */
-    private function formulaValues(Worksheet $sheet, int $excelRow, int $count): array
+    /**
+     * @param  array<string, string>  $formulaByCell
+     */
+    private function formulaValues(Worksheet $sheet, int $excelRow, int $count, array $formulaByCell = []): array
     {
         $vals = [];
         $any = false;
         for ($c = 1; $c <= $count; $c++) {
+            $coord = Coordinate::stringFromColumnIndex($c).$excelRow;
+            if (isset($formulaByCell[$coord]) && str_starts_with($formulaByCell[$coord], '=')) {
+                $vals[] = $formulaByCell[$coord];
+                $any = true;
+                continue;
+            }
             try {
                 $raw = $sheet->getCell([$c, $excelRow])->getValue();
             } catch (\Throwable) {
@@ -1120,7 +1154,36 @@ class PredmerExcelReader
      * @param  list<list<mixed>>  $rows
      * @return array{cols: list<int>, merges: list<array{r: int, c: int, rs: int, cs: int}>, rows: list<array<string, mixed>>}|null
      */
-    private function recapTable(Worksheet $sheet, array $rows, int $startIndex, int $width): ?array
+    /**
+     * @param  array<string, string>  $formulaByCell
+     */
+    private function formulaWidth(array $formulaByCell, int $startExcelRow, int $lastExcelRow): int
+    {
+        $max = 1;
+        foreach ($formulaByCell as $coord => $formula) {
+            if (! is_string($formula) || ! str_starts_with($formula, '=')) {
+                continue;
+            }
+            try {
+                [$col, $row] = Coordinate::indexesFromString($coord);
+            } catch (\Throwable) {
+                continue;
+            }
+            if ((int) $row < $startExcelRow || (int) $row > $lastExcelRow) {
+                continue;
+            }
+            $max = max($max, (int) $col);
+        }
+
+        return min(40, $max);
+    }
+
+    /**
+     * @param  list<list<mixed>>  $rows
+     * @param  array<string, string>  $formulaByCell
+     * @return array{cols: list<int>, rows: list<array<string, mixed>>}|null
+     */
+    private function recapTable(Worksheet $sheet, array $rows, int $startIndex, int $width, array $formulaByCell = []): ?array
     {
         $lastIndex = count($rows) - 1;
         while ($lastIndex > $startIndex && $this->rowIsBlank($rows[$lastIndex] ?? [])) {
@@ -1131,6 +1194,34 @@ class PredmerExcelReader
         }
         $startExcel = $startIndex + 1;
         $endExcel = $lastIndex + 1;
+        $fromCol = $width;
+        $toCol = 1;
+        for ($index = $startIndex; $index <= $lastIndex; $index++) {
+            $excelRow = $index + 1;
+            $source = $rows[$index] ?? [];
+            for ($c = 1; $c <= $width; $c++) {
+                $coord = Coordinate::stringFromColumnIndex($c).$excelRow;
+                $hasFormula = isset($formulaByCell[$coord]) && is_string($formulaByCell[$coord]) && str_starts_with($formulaByCell[$coord], '=');
+                $hasText = trim((string) ($source[$c - 1] ?? '')) !== '';
+                if (! $hasFormula && ! $hasText) {
+                    continue;
+                }
+                $fromCol = min($fromCol, $c);
+                $toCol = max($toCol, $c);
+            }
+        }
+        foreach ($sheet->getMergeCells() as $range) {
+            [$start, $end] = Coordinate::rangeBoundaries($range);
+            if ((int) $end[1] < $startExcel || (int) $start[1] > $endExcel) {
+                continue;
+            }
+            $fromCol = min($fromCol, max(1, (int) $start[0]));
+            $toCol = max($toCol, min($width, (int) $end[0]));
+        }
+        if ($fromCol > $toCol) {
+            $fromCol = 1;
+            $toCol = $width;
+        }
         $skip = [];
         $origin = [];
         foreach ($sheet->getMergeCells() as $range) {
@@ -1139,13 +1230,13 @@ class PredmerExcelReader
             $c1 = (int) $start[0];
             $r2 = (int) $end[1];
             $c2 = (int) $end[0];
-            if ($r2 < $startExcel || $r1 > $endExcel || $c1 > $width) {
+            if ($r2 < $startExcel || $r1 > $endExcel || $c1 > $toCol || $c2 < $fromCol) {
                 continue;
             }
             $r1 = max($r1, $startExcel);
-            $c1 = max($c1, 1);
+            $c1 = max($c1, $fromCol);
             $r2 = min($r2, $endExcel);
-            $c2 = min($c2, $width);
+            $c2 = min($c2, $toCol);
             $origin[$r1.':'.$c1] = ['rs' => $r2 - $r1 + 1, 'cs' => $c2 - $c1 + 1];
             for ($r = $r1; $r <= $r2; $r++) {
                 for ($c = $c1; $c <= $c2; $c++) {
@@ -1161,25 +1252,31 @@ class PredmerExcelReader
             $excelRow = $index + 1;
             $cells = [];
             $source = $rows[$index] ?? [];
-            for ($c = 1; $c <= $width; $c++) {
+            for ($c = $fromCol; $c <= $toCol; $c++) {
                 if (isset($skip[$excelRow.':'.$c])) {
                     $cells[] = ['skip' => 1];
                     continue;
                 }
-                $formula = '';
-                try {
-                    $cell = $sheet->getCell([$c, $excelRow]);
-                    if ($cell->isFormula()) {
-                        $formula = ltrim((string) $cell->getValue());
-                        if ($formula !== '' && ! str_starts_with($formula, '=')) {
-                            $formula = '='.$formula;
-                        }
-                    }
-                } catch (\Throwable) {
+                $coord = Coordinate::stringFromColumnIndex($c).$excelRow;
+                $formula = $formulaByCell[$coord] ?? '';
+                if (! is_string($formula) || ! str_starts_with($formula, '=')) {
                     $formula = '';
+                    try {
+                        $cell = $sheet->getCell([$c, $excelRow]);
+                        if ($cell->isFormula()) {
+                            $formula = ltrim((string) $cell->getValue());
+                            if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                                $formula = '='.$formula;
+                            }
+                        }
+                    } catch (\Throwable) {
+                        $formula = '';
+                    }
                 }
                 $text = trim((string) ($source[$c - 1] ?? ''));
                 $entry = [
+                    'a' => $coord,
+                    'i' => $c - 1,
                     't' => $text,
                     'formula' => $formula,
                     'style' => $this->cellStyle($sheet, $c, $excelRow),
@@ -1200,7 +1297,7 @@ class PredmerExcelReader
             return null;
         }
         $cols = [];
-        for ($c = 1; $c <= $width; $c++) {
+        for ($c = $fromCol; $c <= $toCol; $c++) {
             $widthPx = 72;
             try {
                 $excelWidth = $sheet->getColumnDimensionByColumn($c)->getWidth();
@@ -1210,7 +1307,10 @@ class PredmerExcelReader
             } catch (\Throwable) {
                 $widthPx = 72;
             }
-            $cols[] = $widthPx;
+            $cols[] = [
+                'letter' => Coordinate::stringFromColumnIndex($c),
+                'w' => $widthPx,
+            ];
         }
 
         return [

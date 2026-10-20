@@ -18,6 +18,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 class ExcelRecapFormulaLinker
 {
+    /** @var array<string, string> */
+    private array $titleMap = [];
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, list<string>>
@@ -264,10 +266,17 @@ class ExcelRecapFormulaLinker
 
         $spreadsheet = new Spreadsheet;
         $spreadsheet->removeSheetByIndex(0);
+        $this->titleMap = [];
+        $usedTitles = [];
+        foreach (array_keys($bySheet) as $title) {
+            $actual = $this->uniqueTitle($title, $usedTitles);
+            $this->titleMap[$title] = $actual;
+            $usedTitles[$actual] = true;
+        }
         $sheets = [];
         foreach ($bySheet as $title => $sheetRows) {
             $worksheet = $spreadsheet->createSheet();
-            $worksheet->setTitle($this->uniqueTitle($title, $sheets));
+            $worksheet->setTitle($this->titleMap[$title]);
             $sheets[$title] = $worksheet;
             foreach ($sheetRows as $sheetRow) {
                 $this->writeRow($worksheet, $sheetRow);
@@ -312,7 +321,7 @@ class ExcelRecapFormulaLinker
                 continue;
             }
             if ($hasFormula) {
-                $worksheet->setCellValue($coordinate, $formula);
+                $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
                 continue;
             }
             if ($ukupnoIndex !== null && (int) $index === (int) $ukupnoIndex && $sheetRow['ukupno'] !== null) {
@@ -463,6 +472,26 @@ class ExcelRecapFormulaLinker
         return null;
     }
 
+    private function rewriteFormulaSheets(string $formula): string
+    {
+        $map = $this->titleMap;
+        uksort($map, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        foreach ($map as $from => $to) {
+            if ($from === '' || $from === $to) {
+                continue;
+            }
+            $quotedTo = "'".str_replace("'", "''", $to)."'!";
+            $formula = str_replace("'".str_replace("'", "''", $from)."'!", $quotedTo, $formula);
+            $formula = preg_replace(
+                '/(?<![\'\p{L}\p{N}_])'.preg_quote($from, '/').'!/u',
+                $quotedTo,
+                $formula
+            ) ?? $formula;
+        }
+
+        return $formula;
+    }
+
     private function sheetTitle(string $sheet): string
     {
         $sheet = trim($sheet);
@@ -474,9 +503,9 @@ class ExcelRecapFormulaLinker
     }
 
     /**
-     * @param  array<string, Worksheet>  $existing
+     * @param  array<string, true>  $usedTitles
      */
-    private function uniqueTitle(string $title, array $existing): string
+    private function uniqueTitle(string $title, array $usedTitles): string
     {
         $clean = str_replace([':', '\\', '/', '?', '*', '[', ']'], ' ', $title);
         $clean = trim(preg_replace('/\s+/u', ' ', $clean) ?? '');
@@ -484,10 +513,7 @@ class ExcelRecapFormulaLinker
             $clean = 'Sheet';
         }
         $clean = mb_substr($clean, 0, 31);
-        $used = [];
-        foreach ($existing as $worksheet) {
-            $used[$worksheet->getTitle()] = true;
-        }
+        $used = $usedTitles;
         $candidate = $clean;
         $n = 2;
         while (isset($used[$candidate])) {

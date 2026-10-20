@@ -22,7 +22,9 @@
     .oc-cell-ok { background: #ffffff; }
     .oc-xl-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.68rem; line-height: 1.2; color: #0f5132; white-space: normal; word-break: break-all; }
     .oc-recap { border-collapse: collapse; background: #fff; }
-    .oc-recap td { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
+    .oc-recap td, .oc-recap th { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
+    .oc-recap th { font-size: 0.68rem; color: #6c757d; text-align: center; font-weight: 600; background: #f8f9fa; }
+    .oc-recap-addr { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.62rem; line-height: 1.1; color: #6c757d; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1610,6 +1612,33 @@
                     {{ $block['file'] }} · {{ $block['sheet'] }}
                 </div>
             @endif
+            @php
+                $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
+                $sheetRoleNow = $comparison->sheetRole($block['file'] ?? '', $block['sheet'] ?? '');
+                $isRecapDocument = $sheetRoleNow === 'rekapitulacija'
+                    || \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet((string) ($block['sheet'] ?? ''));
+                $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
+                $originalGrid = ($isRecapDocument && is_array($sheetGrids[$recapKey] ?? null)) ? $sheetGrids[$recapKey] : null;
+            @endphp
+            @if($originalGrid)
+                @php
+                    $recapCalc = [];
+                    $recapLines = [];
+                    foreach ($block['rows'] as $recapRow) {
+                        $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
+                        if ($recapExcelRow < 1) {
+                            continue;
+                        }
+                        $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
+                        $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                    }
+                @endphp
+                @include('offer-comparison.partials.recap-table', [
+                    'recapTable' => $originalGrid,
+                    'recapCalc' => $recapCalc,
+                    'recapLines' => $recapLines,
+                ])
+            @else
             <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
                    @if($loop->first) id="cmp-table" @endif
                    data-select-url="{{ $selectUrlTpl }}">
@@ -2226,6 +2255,7 @@
                 'recapCalc' => $recapCalc,
                 'recapLines' => $recapLines,
             ])
+            @endif
             </div>
             @endforeach
             </div>
