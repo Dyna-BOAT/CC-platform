@@ -3254,6 +3254,7 @@ class OfferComparisonController extends Controller
             'selected_by_file' => $selectedNow['by_file'],
             'izlazna_zip_ready' => $comparison->lines->isNotEmpty()
                 && $comparison->lines->every(fn ($l) => $comparison->lineIsFullyCovered($l)),
+            'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison, $line),
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $fillStats['filled'],
@@ -3262,6 +3263,23 @@ class OfferComparisonController extends Controller
                 'missing_materijal_count' => $missingMaterijalCount,
             ],
         ]);
+    }
+
+    /**
+     * @return list<array{line_id: int, index: int, formatted: string}>
+     */
+    private function formulaCellsAfterPriceChoice(OfferComparison $comparison, OfferComparisonLine $line): array
+    {
+        try {
+            return app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
+                $comparison->fresh(),
+                [(string) ($line->source_sheet ?? '')]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     public function downloadObradaDokument(

@@ -4462,6 +4462,7 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
+                    if (typeof window.ocPaintFormulaCells === 'function') window.ocPaintFormulaCells(data.formula_cells);
                     const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {
                         tr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));

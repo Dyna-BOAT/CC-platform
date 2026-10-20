@@ -3,6 +3,10 @@
 namespace App\Support;
 
 use App\Models\OfferComparison;
+use App\Models\OfferComparisonLine;
+use App\Models\Project;
+use App\Models\Tender;
+use App\Services\OfferComparison\OfferComparisonComposer;
 use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -102,6 +106,12 @@ class ExcelRecapFormulaLinker
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $pecat = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
         $izmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
+        $chosen = $this->chosenPrices($comparison);
+        $linesById = [];
+        $comparison->loadMissing('lines');
+        foreach ($comparison->lines as $line) {
+            $linesById[(int) $line->id] = $line;
+        }
         $prepared = [];
         $anyFormula = false;
 
@@ -121,10 +131,12 @@ class ExcelRecapFormulaLinker
             }
             $columns = $this->priceColumns($comparison, (string) ($row['source_file'] ?? ''), (string) ($row['source_sheet'] ?? ''));
             $lineId = (int) ($row['line_id'] ?? 0);
-            $overlay = is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null;
-            if (! is_array($overlay) || ! isset($overlay['cena']) || ! is_numeric($overlay['cena'])) {
-                $overlay = is_array($izmena[(string) $lineId] ?? null) ? $izmena[(string) $lineId] : null;
-            }
+            $overlay = $this->priceOverlay(
+                $linesById[$lineId] ?? null,
+                is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null,
+                is_array($izmena[(string) $lineId] ?? null) ? $izmena[(string) $lineId] : null,
+                $chosen[$lineId] ?? null
+            );
             $prepared[] = [
                 'match_key' => (string) ($row['match_key'] ?? ''),
                 'sheet' => $sheet,
@@ -139,6 +151,94 @@ class ExcelRecapFormulaLinker
         }
 
         return $anyFormula ? $prepared : [];
+    }
+
+    /**
+     * Broj koji formule vide u koloni jedinične: ručna izmena ćelije, pečat ako je ta ponuda i dalje izabrana, inače izabrana cena sa maržom.
+     *
+     * @param  array<string, mixed>|null  $pecat
+     * @param  array<string, mixed>|null  $izmena
+     * @param  array{cena: float, ukupno: float|null}|null  $chosen
+     * @return array<string, mixed>|null
+     */
+    private function priceOverlay(?OfferComparisonLine $line, ?array $pecat, ?array $izmena, ?array $chosen): ?array
+    {
+        if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
+            return $izmena;
+        }
+        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
+        $selected = $line instanceof OfferComparisonLine
+            ? array_filter([
+                (int) ($line->selected_bid_id ?? 0),
+                (int) ($line->selected_rad_bid_id ?? 0),
+                (int) ($line->selected_materijal_bid_id ?? 0),
+            ])
+            : [];
+        if (is_array($pecat) && isset($pecat['cena']) && is_numeric($pecat['cena']) && $pecatBid > 0 && in_array($pecatBid, $selected, true)) {
+            return $pecat;
+        }
+        if (is_array($chosen) && isset($chosen['cena']) && is_numeric($chosen['cena'])) {
+            return $chosen;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, array{cena: float, ukupno: float|null}>
+     */
+    private function chosenPrices(OfferComparison $comparison): array
+    {
+        $factor = $this->marginFactor($comparison);
+        if ($factor === null) {
+            return [];
+        }
+        $comparison->loadMissing(['lines.values', 'bids']);
+        $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $out = [];
+        foreach (app(OfferComparisonComposer::class)->compose($comparison)['lines'] as $row) {
+            if (empty($row['source_bid_id']) || ! is_numeric($row['cena'] ?? null)) {
+                continue;
+            }
+            $cena = OfferPriceFormat::round(((float) $row['cena']) * $factor, $format);
+            if ($cena === null) {
+                continue;
+            }
+            $qty = is_numeric($row['kolicina'] ?? null) ? (float) $row['kolicina'] : null;
+            $out[(int) ($row['line_id'] ?? 0)] = [
+                'cena' => $cena,
+                'ukupno' => $qty !== null ? round($qty * $cena, 4) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    private function marginFactor(OfferComparison $comparison): ?float
+    {
+        $raw = $this->tenderMarginRaw($comparison);
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        return 1 + (round((float) $raw, 4) / 100);
+    }
+
+    private function tenderMarginRaw(OfferComparison $comparison): mixed
+    {
+        $tenderId = (int) ($comparison->tender_id ?? 0);
+        if ($tenderId <= 0 && $comparison->project_id) {
+            $tenderId = (int) (Project::query()->whereKey($comparison->project_id)->value('tender_id') ?? 0);
+        }
+        if ($tenderId <= 0) {
+            return null;
+        }
+        $tender = $comparison->relationLoaded('tender') ? $comparison->tender : null;
+        if ($tender instanceof Tender && (int) $tender->id === $tenderId && array_key_exists('tep0_marza_percent', $tender->getAttributes())) {
+            return $tender->tep0_marza_percent;
+        }
+
+        return Tender::query()->whereKey($tenderId)->value('tep0_marza_percent');
     }
 
     /**
