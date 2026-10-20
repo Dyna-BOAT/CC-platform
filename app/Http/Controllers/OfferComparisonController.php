@@ -2857,6 +2857,9 @@ class OfferComparisonController extends Controller
             'bid_sheets' => 'nullable|array',
             'bid_sheets.*' => 'nullable|array',
             'bid_sheets.*.*' => 'string|max:191',
+            'bid_sheet_scope' => 'nullable|array',
+            'bid_sheet_scope.*' => 'integer',
+            'bid_sheet_pair' => 'nullable|array',
         ]);
 
         $meta = $comparison->meta ?? [];
@@ -2868,9 +2871,24 @@ class OfferComparisonController extends Controller
         }
         $comparison->update(['meta' => $meta]);
 
+        $scope = array_map('intval', $data['bid_sheet_scope'] ?? []);
+        $pairsIn = is_array($request->input('bid_sheet_pair')) ? $request->input('bid_sheet_pair') : [];
         foreach ($comparison->bids as $bid) {
-            $sheets = $this->normalizeSheetList($data['bid_sheets'][(string) $bid->id] ?? $data['bid_sheets'][$bid->id] ?? null);
-            $bid->update(['selected_sheets' => $sheets]);
+            $bidId = (int) $bid->id;
+            if (! in_array($bidId, $scope, true)) {
+                continue;
+            }
+            $rawSheets = $data['bid_sheets'][(string) $bidId] ?? $data['bid_sheets'][$bidId] ?? [];
+            $selected = $this->normalizeSheetList(is_array($rawSheets) ? $rawSheets : []) ?? [];
+            $bidMeta = is_array($bid->meta) ? $bid->meta : [];
+            $bidMeta['sheet_pairs'] = $this->normalizeBidSheetPairs(
+                $pairsIn[(string) $bidId] ?? $pairsIn[$bidId] ?? [],
+                $selected
+            );
+            $bid->update([
+                'selected_sheets' => $selected,
+                'meta' => $bidMeta,
+            ]);
         }
 
         $sheetNames = array_slice($predmerSheets ?? [], 0, 12);
@@ -2879,7 +2897,7 @@ class OfferComparisonController extends Controller
         try {
             $runner->run($comparison->fresh(['bids']));
 
-            return back()->with('success', 'Sheet filter primenjen — poređenje ponovo izračunato. Izbor cena je resetovan.');
+            return back()->with('success', 'Sheetovi ponuda su filtrirani i upareni. Poređenje je ponovo izračunato. Izbor cena je resetovan.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Greška: '.$e->getMessage());
         }
@@ -5448,6 +5466,35 @@ class OfferComparisonController extends Controller
         ), static fn ($s) => $s !== '')));
 
         return $sheets === [] ? null : $sheets;
+    }
+
+    /**
+     * @param  mixed  $rows
+     * @param  list<string>  $selectedSheets
+     * @return array<string, string>
+     */
+    private function normalizeBidSheetPairs($rows, array $selectedSheets): array
+    {
+        if (! is_array($rows)) {
+            return [];
+        }
+        $pairs = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            $predmer = trim((string) ($row['predmer'] ?? ''));
+            if ($sheet === '' || $predmer === '' || mb_strlen($sheet) > 191 || mb_strlen($predmer) > 191) {
+                continue;
+            }
+            if (! in_array($sheet, $selectedSheets, true)) {
+                continue;
+            }
+            $pairs[$sheet] = $predmer;
+        }
+
+        return $pairs;
     }
 
     private function ensureSelectedBidColumn(): void

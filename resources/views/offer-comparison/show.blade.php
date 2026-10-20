@@ -670,6 +670,13 @@
             $sheetStatusMap = $sheetStatusMap ?? [];
             $sheetReadyUrl = route('offer-comparison.sheet-ready', $comparison);
             $hasBidSheets = collect($bidAvail)->flatten()->isNotEmpty();
+            $offerHasManySheets = false;
+            foreach ($comparison->bids as $sheetBid) {
+                if (count($bidAvail[(string) $sheetBid->id] ?? []) > 1) {
+                    $offerHasManySheets = true;
+                    break;
+                }
+            }
         @endphp
         @if(!empty($predmerAvail) || $hasBidSheets)
             <form method="POST" action="{{ route('offer-comparison.sheets', $comparison) }}" id="oc-sheet-filter-form" class="d-none">
@@ -679,7 +686,7 @@
         @if($hasBidSheets)
         <div class="card mb-3 border-secondary">
             <div class="card-header py-2 small fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-sheet-panel-toggle" data-bs-toggle="collapse" data-bs-target="#oc-sheet-panel" aria-expanded="false" aria-controls="oc-sheet-panel">
+                <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 {{ $offerHasManySheets ? '' : 'collapsed' }}" id="oc-sheet-panel-toggle" data-bs-toggle="collapse" data-bs-target="#oc-sheet-panel" aria-expanded="{{ $offerHasManySheets ? 'true' : 'false' }}" aria-controls="oc-sheet-panel">
                     Sheetovi ponuda
                     <i class="bi bi-chevron-down"></i>
                 </button>
@@ -697,9 +704,9 @@
                     Spremano {{ $readyCount }}/{{ $totalSheets }}
                 </span>
             </div>
-            <div class="collapse" id="oc-sheet-panel">
+            <div class="collapse {{ $offerHasManySheets ? 'show' : '' }}" id="oc-sheet-panel">
             <div class="card-body py-2 small">
-                <p class="text-muted mb-2">Sheetovi Excel ponuda. Podrazumevano su svi uključeni. Sheetovi predmera investitora su u Tenderskoj dokumentaciji, po fajlu.</p>
+                <p class="text-muted mb-2">Isključi sheet ponude koji ne ulazi u poređenje. Ako Excel ima više sheetova, upari svaki sa sheetom predmera — stavke tog sheeta porede se samo sa tim delom predmera. Prazan izbor znači ceo predmer.</p>
 
                 @foreach($comparison->bids as $bid)
                     @php
@@ -708,6 +715,12 @@
                         $bidFileName = (string) ($bidFileMeta['file_name'] ?? $bid->file_name ?? '');
                     @endphp
                     @continue(empty($sheets))
+                    @php
+                        $savedBidSheets = $bid->selected_sheets;
+                        $bidSheetsChosen = is_array($savedBidSheets);
+                        $savedSheetPairs = is_array($bid->meta['sheet_pairs'] ?? null) ? $bid->meta['sheet_pairs'] : [];
+                    @endphp
+                    <input form="oc-sheet-filter-form" type="hidden" name="bid_sheet_scope[]" value="{{ $bid->id }}">
                     <div class="mb-3">
                         <div class="fw-semibold mb-1">
                             {{ $bid->displayLabel() }} — sheet-ovi
@@ -721,16 +734,31 @@
                             </div>
                         @endif
                         <div class="d-flex flex-column gap-2">
-                            @foreach($sheets as $sheet)
+                            @foreach($sheets as $sheetIndex => $sheet)
                                 @php
                                     $stKey = \App\Models\OfferComparisonSheetStatus::lookupKey(\App\Models\OfferComparisonSheetStatus::bidKey($bid->id), $sheet);
                                     $st = $sheetStatusMap[$stKey] ?? null;
                                     $isReady = (bool) ($st?->is_ready);
+                                    $sheetOn = ! $bidSheetsChosen || in_array((string) $sheet, array_map('strval', $savedBidSheets), true);
+                                    $pairedPredmer = (string) ($savedSheetPairs[$sheet] ?? '');
                                 @endphp
                                 <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                     <label class="form-check mb-0">
-                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}" checked>
+                                        <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}" @checked($sheetOn)>
                                         <span class="form-check-label">{{ $sheet }}</span>
+                                    </label>
+                                    <input form="oc-sheet-filter-form" type="hidden" name="bid_sheet_pair[{{ $bid->id }}][{{ $sheetIndex }}][sheet]" value="{{ $sheet }}">
+                                    <label class="d-flex align-items-center gap-1 mb-0 text-muted">
+                                        <span>Upari sa</span>
+                                        <select form="oc-sheet-filter-form" name="bid_sheet_pair[{{ $bid->id }}][{{ $sheetIndex }}][predmer]" class="form-select form-select-sm" style="width:auto;max-width:16rem;">
+                                            <option value="">Ceo predmer</option>
+                                            @foreach($predmerAvail as $predmerSheet)
+                                                @php
+                                                    $predmerShort = preg_match('/^F\d+:\s*(.+)$/u', (string) $predmerSheet, $pm) ? $pm[1] : $predmerSheet;
+                                                @endphp
+                                                <option value="{{ $predmerSheet }}" @selected($pairedPredmer === (string) $predmerSheet)>{{ $predmerShort }}</option>
+                                            @endforeach
+                                        </select>
                                     </label>
                                     <form method="POST" action="{{ $sheetReadyUrl }}" class="ms-auto">
                                         @csrf
@@ -755,8 +783,8 @@
                 @endforeach
 
                 <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark"
-                        onclick="return confirm('Primeniti sheet filter i ponovo uporediti? Izbor cena se resetuje.');">
-                    Primeni sheet-ove i ponovo uporedi
+                        onclick="return confirm('Primeniti izabrane sheetove ponuda i uparivanje sa predmerom? Poređenje se računa ponovo i izbor cena se resetuje.');">
+                    Primeni sheet-ove i upari
                 </button>
             </div>
             </div>

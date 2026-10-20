@@ -281,8 +281,9 @@ class OfferComparisonRunner
                         $bidAvailableSheets[(string) $bid->id] = [];
                         continue;
                     } else {
-                        $bidSheets = is_array($bid->selected_sheets) && $bid->selected_sheets !== []
-                            ? array_values(array_map('strval', $bid->selected_sheets))
+                        $rawBidSheets = $bid->selected_sheets;
+                        $bidSheets = is_array($rawBidSheets)
+                            ? array_values(array_map('strval', $rawBidSheets))
                             : null;
                         $sheetsForBid = $this->listExcelSheetsSafe($path);
                         $bidAvailableSheets[(string) $bid->id] = $sheetsForBid;
@@ -353,7 +354,23 @@ class OfferComparisonRunner
             ];
             $comparison->update(['meta' => $meta]);
 
-            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots, $selectionByKey) {
+            $predmerSheetTargets = [];
+            foreach ($predmerByFile as $file) {
+                $fileName = (string) ($file['file_name'] ?? '');
+                foreach ($file['sheets'] ?? [] as $label) {
+                    $label = (string) $label;
+                    $short = $label;
+                    if (preg_match('/^F\d+:\s*(.+)$/u', $label, $m)) {
+                        $short = trim((string) $m[1]);
+                    }
+                    $predmerSheetTargets[$label] = [
+                        'file' => $fileName,
+                        'sheet' => $short,
+                    ];
+                }
+            }
+
+            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots, $selectionByKey, $predmerSheetTargets) {
                 $comparison->lines()->each(function (OfferComparisonLine $line) {
                     $line->values()->delete();
                 });
@@ -404,11 +421,36 @@ class OfferComparisonRunner
 
                 $predmerAliases = $this->predmerKeyAliases($linesByKey);
                 $predmerOpisIndex = $this->predmerOpisIndex($linesByKey);
+                $pairedScope = [];
 
                 foreach ($bids as $bid) {
                     $usedKeys = [];
+                    $sheetPairs = is_array($bid->meta['sheet_pairs'] ?? null) ? $bid->meta['sheet_pairs'] : [];
                     foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $key = $this->resolveItemMatchKey($item, $linesByKey, $usedKeys, $predmerAliases, $predmerOpisIndex);
+                        $offerSheet = trim((string) ($item['source_sheet'] ?? ''));
+                        $pairLabel = $offerSheet !== '' ? trim((string) ($sheetPairs[$offerSheet] ?? '')) : '';
+                        $matchLines = $linesByKey;
+                        $matchAliases = $predmerAliases;
+                        $matchOpis = $predmerOpisIndex;
+                        if ($pairLabel !== '' && isset($predmerSheetTargets[$pairLabel])) {
+                            if (! isset($pairedScope[$pairLabel])) {
+                                $scoped = [];
+                                foreach ($linesByKey as $lineKey => $line) {
+                                    if ($line->in_predmer && $this->lineMatchesSheetTarget($line, $predmerSheetTargets[$pairLabel])) {
+                                        $scoped[$lineKey] = $line;
+                                    }
+                                }
+                                $pairedScope[$pairLabel] = [
+                                    'lines' => $scoped,
+                                    'aliases' => $this->predmerKeyAliases($scoped),
+                                    'opis' => $this->predmerOpisIndex($scoped),
+                                ];
+                            }
+                            $matchLines = $pairedScope[$pairLabel]['lines'];
+                            $matchAliases = $pairedScope[$pairLabel]['aliases'];
+                            $matchOpis = $pairedScope[$pairLabel]['opis'];
+                        }
+                        $key = $this->resolveItemMatchKey($item, $matchLines, $usedKeys, $matchAliases, $matchOpis);
                         $usedKeys[$key] = true;
 
                         if (! isset($linesByKey[$key])) {
@@ -520,6 +562,25 @@ class OfferComparisonRunner
                 }
             }
         }
+    }
+
+    /**
+     * @param  array{file: string, sheet: string}  $target
+     */
+    private function lineMatchesSheetTarget(OfferComparisonLine $line, array $target): bool
+    {
+        $sheet = trim((string) ($line->source_sheet ?? ''));
+        $wanted = trim((string) ($target['sheet'] ?? ''));
+        if ($wanted === '' || $sheet !== $wanted) {
+            return false;
+        }
+        $file = trim((string) ($target['file'] ?? ''));
+        $lineFile = trim((string) ($line->source_file ?? ''));
+        if ($file === '' || $lineFile === '') {
+            return true;
+        }
+
+        return $lineFile === $file;
     }
 
     /**
