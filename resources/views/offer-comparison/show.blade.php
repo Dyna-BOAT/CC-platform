@@ -20,6 +20,8 @@
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
+    .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
+    .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
     #oc-tender-docs-toggle .bi,
     #oc-bid-docs-toggle .bi,
@@ -620,7 +622,7 @@
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
             <div class="mb-3">
-                <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
+                <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                     Dodaj ponudu za ručnu kalkulaciju
                 </button>
             </div>
