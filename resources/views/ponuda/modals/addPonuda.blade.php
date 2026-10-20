@@ -185,7 +185,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (!data || !data.length) {
                         const empty = document.createElement('div');
                         empty.style.cssText = 'padding:6px 10px;';
-                        empty.textContent = 'Nema rezultata';
+                        empty.appendChild(document.createTextNode('Nema rezultata. '));
+                        const link = document.createElement('a');
+                        link.href = @json(route('partners.create'));
+                        link.target = '_blank';
+                        link.rel = 'noopener';
+                        link.textContent = 'Dodaj poslovnog partnera';
+                        empty.appendChild(link);
                         dd.appendChild(empty);
                         partnerInput.parentElement.style.position = 'relative';
                         partnerInput.parentElement.appendChild(dd);
@@ -219,7 +225,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.addEventListener('click', function(e) {
-        if (!e.target.closest('#poslovniPartnerSearchNew')) removeDropdown();
+        if (e.target.closest('#poslovniPartnerSearchNew') || e.target.closest('.autocomplete-dropdown')) return;
+        removeDropdown();
     });
 
     /* ---------- Tip angažovanja: prikaz blokova ---------- */
