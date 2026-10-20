@@ -20,6 +20,7 @@
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
+    .oc-xl-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.68rem; line-height: 1.2; color: #0f5132; white-space: normal; word-break: break-all; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1843,6 +1844,8 @@
                                         } else {
                                             $gridCell = '';
                                         }
+                                        $formulaRaw = is_array($row['grid_formulas'] ?? null) ? ($row['grid_formulas'][$cellIndex] ?? '') : '';
+                                        $formulaText = is_string($formulaRaw) && str_starts_with(ltrim($formulaRaw), '=') ? ltrim($formulaRaw) : '';
                                         $headerKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
                                         $isUkupnoCell = $headerKind === 'ukupno'
                                             || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk && ! in_array($headerKind, ['kolicina', 'cena', 'opis', 'jm'], true));
@@ -1900,6 +1903,13 @@
                                                 }
                                             }
                                         }
+                                        $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
+                                        $recapFormulaNumber = is_numeric($recapFormulaRaw) ? (float) $recapFormulaRaw : null;
+                                        if ($formulaText !== '' && $recapFormulaNumber !== null && \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sourceSheet) && empty($hidePredmerPrices)) {
+                                            $linkedPrice = $fmtPrice($recapFormulaNumber);
+                                            $displayPrice = $linkedPrice;
+                                            $gridCell = $linkedPrice;
+                                        }
                                     @endphp
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
@@ -1932,6 +1942,9 @@
                                                   title="Dupli klik: zadrži cenu iz predmera investitora">{{ $displayPrice }}</span>
                                         @else
                                             <span class="js-oc-cell-value" @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted">—</span>@endif
+                                        @endif
+                                        @if($formulaText !== '')
+                                            <div class="oc-xl-formula" title="Formula iz Excela">{{ $formulaText }}</div>
                                         @endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,

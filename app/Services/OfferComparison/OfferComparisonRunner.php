@@ -321,8 +321,20 @@ class OfferComparisonRunner
                         'header_height_px' => $item['grid_header_height_px'] ?? null,
                     ];
                 }
+                $formulaCells = array_values(array_map(
+                    static fn ($formula) => is_string($formula) ? $formula : '',
+                    is_array($item['grid_formulas'] ?? null) ? $item['grid_formulas'] : []
+                ));
+                $hasFormula = false;
+                foreach ($formulaCells as $formulaCell) {
+                    if (str_starts_with(ltrim($formulaCell), '=')) {
+                        $hasFormula = true;
+                        break;
+                    }
+                }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
+                    'formulas' => $hasFormula ? $formulaCells : [],
                     'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
                     'row' => $item['row_number'] ?? null,
                     'height_px' => $item['grid_row_height_px'] ?? null,
@@ -335,6 +347,7 @@ class OfferComparisonRunner
                 $kept = is_array($snap['grid'] ?? null) ? $snap['grid'] : [];
                 $excelGridRows[$manualKey] = [
                     'cells' => is_array($kept['cells'] ?? null) ? array_values($kept['cells']) : [],
+                    'formulas' => is_array($kept['formulas'] ?? null) ? array_values($kept['formulas']) : [],
                     'images' => [],
                     'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? ($kept['row'] ?? null)) : ($kept['row'] ?? null),
                     'height_px' => null,
@@ -813,6 +826,7 @@ class OfferComparisonRunner
                 'row_number' => $rowNo > 0 ? $rowNo : null,
                 'grid_headers' => $gridHeaders,
                 'grid_values' => $gridValues,
+                'grid_formulas' => is_array($raw['grid_formulas'] ?? null) ? array_values($raw['grid_formulas']) : [],
                 'grid_images' => $gridImages,
                 'grid_row_height_px' => $raw['grid_row_height_px'] ?? null,
                 'grid_header_height_px' => $raw['grid_header_height_px'] ?? null,

@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
+use App\Services\Partners\NoviPoslovniPartnerNotifier;
 use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Support\PoslovniPartnerTaxonomy;
 use Illuminate\Support\Collection;
@@ -149,6 +150,7 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                         'snapshot' => $this->activity->partnerSnapshot($partner),
                     ], null, $this->actorUserId);
                     $this->partnersCreated++;
+                    app(NoviPoslovniPartnerNotifier::class)->notify($partner);
                 }
 
                 $kontaktIme = $this->s($row['kontakt_ime'] ?? null);

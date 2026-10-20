@@ -50,6 +50,7 @@ class PredmerExcelReader
                 $assoc = $this->assoc($headers, $headerRow, $row);
                 $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
                 $gridValues = $this->gridValues($row, $gridCount);
+                $gridFormulas = $this->formulaValues($sheet, $i + 1, $gridCount);
                 $rowImages = $imagesByRow[$i + 1] ?? [];
                 if ($this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
                     continue;
@@ -60,6 +61,7 @@ class PredmerExcelReader
                     'cells' => $assoc,
                     'grid_headers' => $gridHeaders,
                     'grid_values' => $gridValues,
+                    'grid_formulas' => $gridFormulas,
                     'grid_images' => $rowImages,
                     'grid_row_height_px' => $this->rowHeightPx($sheet, $i + 1),
                     'grid_header_height_px' => $headerHeightPx,
@@ -877,6 +879,33 @@ class PredmerExcelReader
         }
 
         return $out;
+    }
+
+    /**
+     * Tekst formule (=...) po koloni. Prazan niz ako red nema nijednu formulu.
+     *
+     * @return list<string>
+     */
+    private function formulaValues(Worksheet $sheet, int $excelRow, int $count): array
+    {
+        $vals = [];
+        $any = false;
+        for ($c = 1; $c <= $count; $c++) {
+            try {
+                $raw = $sheet->getCell([$c, $excelRow])->getValue();
+            } catch (\Throwable) {
+                $vals[] = '';
+                continue;
+            }
+            if (is_string($raw) && str_starts_with(ltrim($raw), '=')) {
+                $vals[] = ltrim($raw);
+                $any = true;
+                continue;
+            }
+            $vals[] = '';
+        }
+
+        return $any ? $vals : [];
     }
 
     /**

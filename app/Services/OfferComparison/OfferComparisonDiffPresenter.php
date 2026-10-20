@@ -6,6 +6,7 @@ use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
+use App\Support\ExcelRecapFormulaLinker;
 use App\Support\PredmerPositionKey;
 use Illuminate\Support\Collection;
 
@@ -69,6 +70,12 @@ class OfferComparisonDiffPresenter
             }
             return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
         });
+
+        $linkedRecap = app(ExcelRecapFormulaLinker::class)->valuesForRecapRows($rows);
+        foreach ($rows as $index => $row) {
+            $key = (string) ($row['match_key'] ?? '');
+            $rows[$index]['grid_formula_values'] = $linkedRecap[$key] ?? [];
+        }
 
         $missingMaterijalCount = 0;
         foreach ($rows as $row) {
@@ -198,6 +205,7 @@ class OfferComparisonDiffPresenter
             'excel_row' => is_array($gridRow) ? ($gridRow['row'] ?? null) : null,
             'row_height_px' => is_array($gridRow) && isset($gridRow['height_px']) ? (int) $gridRow['height_px'] : null,
             'grid_cells' => is_array($gridRow) && is_array($gridRow['cells'] ?? null) ? array_values($gridRow['cells']) : null,
+            'grid_formulas' => is_array($gridRow) && is_array($gridRow['formulas'] ?? null) ? array_values($gridRow['formulas']) : [],
             'grid_images' => is_array($gridRow) && is_array($gridRow['images'] ?? null) ? $gridRow['images'] : [],
             'bids' => $bidCells,
         ];

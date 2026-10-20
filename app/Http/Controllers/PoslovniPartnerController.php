@@ -10,6 +10,7 @@ use App\Models\KontaktOsoba;
 use App\Models\PartnerRating;
 use App\Models\PoslovniPartner;
 use App\Support\PoslovniPartnerTaxonomy;
+use App\Services\Partners\NoviPoslovniPartnerNotifier;
 use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
 use Illuminate\Http\Request;
@@ -353,6 +354,7 @@ class PoslovniPartnerController extends Controller
         }
 
         $this->createKontaktiFromRequest($partner, $request);
+        app(NoviPoslovniPartnerNotifier::class)->notify($partner);
 
         if ($partner->tip === PoslovniPartner::TIP_OSTALO) {
             return redirect()
