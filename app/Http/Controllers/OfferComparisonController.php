@@ -1297,11 +1297,24 @@ class OfferComparisonController extends Controller
             $recalc = [];
         }
 
+        $formulaCells = [];
+        if ($predmer !== [] || $recalc !== []) {
+            try {
+                $formulaCells = app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
+                    $comparison->fresh(),
+                    array_filter([(string) ($line->source_sheet ?? '')])
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
+            'formula_cells' => $formulaCells,
         ], $recalc, $rucna, $predmer));
     }
 
@@ -1500,6 +1513,20 @@ class OfferComparisonController extends Controller
             'broj' => (string) count($stavke),
         ]);
 
+        $stampSheets = [];
+        foreach ($lines as $stampedLine) {
+            $stampSheets[] = (string) ($stampedLine->source_sheet ?? '');
+        }
+        $formulaCells = [];
+        try {
+            $formulaCells = app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
+                $comparison->fresh(),
+                $stampSheets
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'ok' => true,
             'count' => $pricedCount,
@@ -1511,6 +1538,7 @@ class OfferComparisonController extends Controller
             'slot' => $slot,
             'bid_id' => (int) $bid->id,
             'istorija' => $stampEvent,
+            'formula_cells' => $formulaCells,
         ]);
     }
 

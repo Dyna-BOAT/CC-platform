@@ -1905,7 +1905,7 @@
                                         }
                                         $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
                                         $recapFormulaNumber = is_numeric($recapFormulaRaw) ? (float) $recapFormulaRaw : null;
-                                        if ($formulaText !== '' && $recapFormulaNumber !== null && \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sourceSheet) && empty($hidePredmerPrices)) {
+                                        if ($formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
                                             $gridCell = $linkedPrice;
@@ -3117,6 +3117,7 @@
             const saved = out.data || {};
             showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
             paintStampedPredmer(saved);
+            if (typeof window.ocPaintFormulaCells === 'function') window.ocPaintFormulaCells(saved.formula_cells);
             if (saved.istorija) pecatHistory.unshift(saved.istorija);
             (saved.predmer || []).forEach(function (row) {
                 pecatLinije[String(row.line_id)] = {
@@ -3141,6 +3142,19 @@
         });
     });
 })();
+window.ocPaintFormulaCells = function (list) {
+    const grid = document.getElementById('oc-cmp-scroll');
+    if (!grid || !Array.isArray(list)) return;
+    list.forEach(function (cell) {
+        if (!cell || cell.line_id === undefined || cell.index === undefined) return;
+        const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + cell.line_id + '"]');
+        if (!tr) return;
+        const td = tr.querySelector('td[data-oc-col="g-' + cell.index + '"]');
+        if (!td) return;
+        const value = td.querySelector('.js-oc-cell-value');
+        if (value && cell.formatted) value.textContent = cell.formatted;
+    });
+};
 document.addEventListener('click', function (e) {
     const thumb = e.target.closest('.js-oc-grid-image');
     if (!thumb) return;
@@ -3281,6 +3295,9 @@ document.addEventListener('click', function (e) {
                 tr.setAttribute('data-ukupno-marza', (uk === null || uk === undefined || uk === '') ? '' : String(uk));
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
+        }
+        if (data && Array.isArray(data.formula_cells) && typeof window.ocPaintFormulaCells === 'function') {
+            window.ocPaintFormulaCells(data.formula_cells);
         }
     }
 

@@ -71,10 +71,10 @@ class OfferComparisonDiffPresenter
             return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
         });
 
-        $linkedRecap = app(ExcelRecapFormulaLinker::class)->valuesForRecapRows($rows);
+        $linkedFormulas = app(ExcelRecapFormulaLinker::class)->values($comparison, $rows);
         foreach ($rows as $index => $row) {
             $key = (string) ($row['match_key'] ?? '');
-            $rows[$index]['grid_formula_values'] = $linkedRecap[$key] ?? [];
+            $rows[$index]['grid_formula_values'] = $linkedFormulas[$key] ?? [];
         }
 
         $missingMaterijalCount = 0;
