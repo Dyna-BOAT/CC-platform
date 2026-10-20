@@ -2274,6 +2274,16 @@
             Plus na redu otvara unos naknadne pozicije odmah ispod tog reda, sa kolonama tog predmera. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
+        @if(! empty($formulaErrors))
+            <div class="alert alert-warning mt-3 mb-0 small">
+                <div class="fw-semibold mb-1">Formule nisu izračunate</div>
+                <ul class="mb-0">
+                    @foreach($formulaErrors as $formulaError)
+                        <li>{{ $formulaError }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     @elseif($comparison->status === 'processing')
         <div class="alert alert-warning">Obrada u toku — osveži stranicu za trenutak.</div>
     @else

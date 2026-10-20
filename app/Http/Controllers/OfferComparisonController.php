@@ -762,6 +762,7 @@ class OfferComparisonController extends Controller
         }
 
         $diff = $diffPresenter->present($comparison);
+        $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
         $composed = $composer->compose($comparison);
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
@@ -856,7 +857,8 @@ class OfferComparisonController extends Controller
             'readySheetRecap',
             'stampedBidIds',
             'pecatIstorija',
-            'hidePredmerPrices'
+            'hidePredmerPrices',
+            'formulaErrors'
         ));
     }
 

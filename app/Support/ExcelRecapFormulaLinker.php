@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -20,18 +21,30 @@ class ExcelRecapFormulaLinker
 {
     /** @var array<string, string> */
     private array $titleMap = [];
+
+    /** @var list<string> */
+    private array $errors = [];
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, list<string>>
      */
     public function values(OfferComparison $comparison, array $rows): array
     {
+        $this->errors = [];
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === []) {
             return [];
         }
 
         return $this->calculate($prepared);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function errors(): array
+    {
+        return $this->errors;
     }
 
     /**
@@ -295,8 +308,8 @@ class ExcelRecapFormulaLinker
                     }
                 }
             }
-        } catch (\Throwable) {
-            return [];
+        } catch (\Throwable $e) {
+            $this->rememberError($e->getMessage());
         } finally {
             $spreadsheet->disconnectWorksheets();
         }
@@ -321,7 +334,11 @@ class ExcelRecapFormulaLinker
                 continue;
             }
             if ($hasFormula) {
-                $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
+                try {
+                    $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
+                } catch (\Throwable $e) {
+                    $this->rememberError($this->cellAddress($sheetRow, (int) $index).': '.$e->getMessage().' — '.$formula);
+                }
                 continue;
             }
             if ($ukupnoIndex !== null && (int) $index === (int) $ukupnoIndex && $sheetRow['ukupno'] !== null) {
@@ -415,9 +432,11 @@ class ExcelRecapFormulaLinker
                 $values[] = '';
                 continue;
             }
+            $address = $this->cellAddress($sheetRow, (int) $index);
             try {
                 $calculated = $worksheet->getCell([(int) $index + 1, (int) $sheetRow['excel_row']])->getCalculatedValue();
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                $this->rememberError($address.': '.$e->getMessage().' — '.$formula);
                 $values[] = '';
                 continue;
             }
@@ -426,10 +445,38 @@ class ExcelRecapFormulaLinker
                 $any = true;
                 continue;
             }
+            if (is_string($calculated) && str_starts_with($calculated, '#')) {
+                $this->rememberError($address.': '.$calculated.' — '.$formula);
+            }
             $values[] = '';
         }
 
         return $any ? $values : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $sheetRow
+     */
+    private function cellAddress(array $sheetRow, int $index): string
+    {
+        $sheet = (string) ($sheetRow['sheet'] ?? '');
+        $row = (int) ($sheetRow['excel_row'] ?? 0);
+        try {
+            $coord = Coordinate::stringFromColumnIndex($index + 1).$row;
+        } catch (\Throwable) {
+            $coord = 'C'.($index + 1).'R'.$row;
+        }
+
+        return $sheet !== '' ? $sheet.'!'.$coord : $coord;
+    }
+
+    private function rememberError(string $message): void
+    {
+        $message = trim($message);
+        if ($message === '' || count($this->errors) >= 40 || in_array($message, $this->errors, true)) {
+            return;
+        }
+        $this->errors[] = $message;
     }
 
     /**
