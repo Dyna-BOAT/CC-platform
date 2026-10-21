@@ -1640,6 +1640,7 @@
                     $recapLines = [];
                     $offerByExcel = [];
                     $canWriteOffer = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
+                    $sheetIsRecap = $comparison->sheetRole($block['file'] ?? '', $block['sheet'] ?? '') === 'rekapitulacija';
                     foreach ($block['rows'] as $recapRow) {
                         $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
                         if ($recapExcelRow < 1) {
@@ -1647,7 +1648,7 @@
                         }
                         $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
                         $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
-                        if (empty($showPositionTracking)) {
+                        if ($sheetIsRecap || empty($showPositionTracking)) {
                             continue;
                         }
                         if (($recapRow['grid_section'] ?? '') === 'recap' || ($recapRow['grid_layout'] ?? '') === 'exception') {
@@ -1748,9 +1749,10 @@
                     'recapCalc' => $recapCalc,
                     'recapLines' => $recapLines,
                     'recapHeading' => '',
-                    'offerCols' => ! empty($showPositionTracking),
+                    'offerCols' => ! empty($showPositionTracking) && ! $sheetIsRecap,
                     'offerByExcel' => $offerByExcel,
-                    'offerCenaIndex' => $blockFormulaCena,
+                    'offerCenaIndex' => $sheetIsRecap ? null : $blockFormulaCena,
+                    'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
                 ])
             @endif

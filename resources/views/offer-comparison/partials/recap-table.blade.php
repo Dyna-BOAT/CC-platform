@@ -7,6 +7,7 @@
     $offerCols = ! empty($offerCols);
     $offerByExcel = is_array($offerByExcel ?? null) ? $offerByExcel : [];
     $offerCenaIndex = isset($offerCenaIndex) && $offerCenaIndex !== '' && $offerCenaIndex !== null ? (int) $offerCenaIndex : null;
+    $formulaCellsOnly = ! empty($formulaCellsOnly);
     $offerBids = ($offerCols && isset($bids)) ? $bids : collect();
     $offerBidColumns = ($offerCols && isset($bidColumns) && is_array($bidColumns)) ? $bidColumns : [];
     $offerHead = $offerCols && $offerBids->isNotEmpty() && $offerBidColumns !== [];
@@ -166,7 +167,12 @@
                                     $formulaCalculates = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1
                                         || preg_match('/[+\-*\/]/', $formula) === 1;
                                     $keepImportedFormat = $formula === '' && ! is_numeric($calcRaw) && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
-                                    if (! $keepImportedFormat && is_numeric($calcRaw) && ($formula !== '' || ! \App\Support\PredmerSifra::isCellCode($text))) {
+                                    $paintFormula = is_numeric($calcRaw) && (
+                                        $formulaCellsOnly
+                                            ? $formula !== ''
+                                            : (! $keepImportedFormat && ($formula !== '' || ! \App\Support\PredmerSifra::isCellCode($text)))
+                                    );
+                                    if ($paintFormula) {
                                         $text = $formatCode !== ''
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
                                             : $fmtPrice((float) $calcRaw);
@@ -175,7 +181,7 @@
                                     if ($formula !== '') {
                                         $hover = trim($address.' — '.$formula);
                                     }
-                                    $isUnitPrice = $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
+                                    $isUnitPrice = ! $formulaCellsOnly && $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
                                     $unitOriginal = $text;
                                     if ($isUnitPrice && is_array($offer) && is_string($offer['cena_fill'] ?? null) && $offer['cena_fill'] !== '') {
                                         $text = $offer['cena_fill'];
