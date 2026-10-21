@@ -1752,6 +1752,7 @@
                     'offerCols' => ! empty($showPositionTracking) && ! $sheetIsRecap,
                     'offerByExcel' => $offerByExcel,
                     'offerCenaIndex' => $sheetIsRecap ? null : $blockFormulaCena,
+                    'offerUkupnoIndex' => $sheetIsRecap ? null : $blockFormulaUk,
                     'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
                 ])
@@ -2110,7 +2111,7 @@
                                                 $excelAddr = '';
                                             }
                                         }
-                                        if (! $keepImportedFormat && ! $keepSelectedPrice && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
+                                        if (! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
                                             $gridCell = $linkedPrice;

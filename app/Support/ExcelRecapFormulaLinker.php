@@ -230,7 +230,7 @@ class ExcelRecapFormulaLinker
                 if (! is_numeric($raw)) {
                     continue;
                 }
-                if ($priceColumns['cena'] !== null && (int) $index === (int) $priceColumns['cena']) {
+                if ($this->skipUnitPricePaint($priceColumns, (int) $index)) {
                     continue;
                 }
                 $role = $roles[(int) $index] ?? 'value';
@@ -260,7 +260,7 @@ class ExcelRecapFormulaLinker
                     if (! is_numeric($raw)) {
                         continue;
                     }
-                    if ($priceColumns['cena'] !== null && (int) $index === (int) $priceColumns['cena']) {
+                    if ($this->skipUnitPricePaint($priceColumns, (int) $index)) {
                         continue;
                     }
                     $out[] = [
@@ -1136,6 +1136,8 @@ class ExcelRecapFormulaLinker
         $values = [];
         $any = false;
         $cenaIndex = $sheetRow['cena_index'];
+        $ukupnoIndex = $sheetRow['ukupno_index'] ?? null;
+        $excelRow = (int) ($sheetRow['excel_row'] ?? 0);
         $last = -1;
         foreach ($sheetRow['cells'] as $index => $value) {
             $last = max($last, (int) $index);
@@ -1144,22 +1146,64 @@ class ExcelRecapFormulaLinker
         foreach ($formulas as $index => $formula) {
             $last = max($last, (int) $index);
         }
-        if ($last < 0) {
+        $indexes = [];
+        for ($index = 0; $index <= $last; $index++) {
+            $indexes[$index] = true;
+        }
+        if ($excelRow > 0) {
+            foreach ($worksheet->getCellCollection()->getCoordinates() as $coord) {
+                try {
+                    [$column, $row] = Coordinate::indexesFromString((string) $coord);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ($row === $excelRow) {
+                    $indexes[$column - 1] = true;
+                }
+            }
+        }
+        if ($indexes === [] || $excelRow < 1) {
             return [];
         }
-        for ($index = 0; $index <= $last; $index++) {
+        ksort($indexes);
+        foreach (array_keys($indexes) as $index) {
             $formula = $formulas[$index] ?? '';
             $formula = is_string($formula) ? ltrim($formula) : '';
-            if (! str_starts_with($formula, '=') || ($cenaIndex !== null && (int) $index === (int) $cenaIndex && $sheetRow['cena'] !== null)) {
-                $values[$index] = '';
+            try {
+                $coord = Coordinate::stringFromColumnIndex(((int) $index) + 1).$excelRow;
+            } catch (\Throwable) {
+                continue;
+            }
+            if (! $worksheet->getCellCollection()->has($coord)) {
+                continue;
+            }
+            try {
+                $cell = $worksheet->getCell($coord);
+            } catch (\Throwable) {
+                continue;
+            }
+            if (! str_starts_with($formula, '=')) {
+                try {
+                    if ($cell->isFormula()) {
+                        $formula = ltrim((string) $cell->getValue());
+                        if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                            $formula = '='.$formula;
+                        }
+                    }
+                } catch (\Throwable) {
+                    $formula = '';
+                }
+            }
+            $ownsTotal = $this->formulaOwnsTotal($formula);
+            $isTotalColumn = $ukupnoIndex !== null && $ukupnoIndex !== '' && (int) $index === (int) $ukupnoIndex;
+            if (! str_starts_with($formula, '=') || (! $ownsTotal && ! $isTotalColumn && $cenaIndex !== null && (int) $index === (int) $cenaIndex && $sheetRow['cena'] !== null)) {
                 continue;
             }
             $address = $this->cellAddress($sheetRow, $index);
             try {
-                $calculated = $worksheet->getCell([$index + 1, (int) $sheetRow['excel_row']])->getCalculatedValue();
+                $calculated = $cell->getCalculatedValue();
             } catch (\Throwable $e) {
                 $this->rememberError($address.': '.$e->getMessage().' — '.$formula);
-                $values[$index] = '';
                 continue;
             }
             if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
@@ -1170,10 +1214,23 @@ class ExcelRecapFormulaLinker
             if (is_string($calculated) && str_starts_with($calculated, '#')) {
                 $this->rememberError($address.': '.$calculated.' — '.$formula);
             }
-            $values[$index] = '';
         }
 
         return $any ? $values : [];
+    }
+
+    /**
+     * Jedinična bez formule ostaje upisana cena. Kolona ukupno i formula zbira se prikazuju.
+     *
+     * @param  array{cena: ?int, ukupno: ?int, kolicina: ?int}  $priceColumns
+     */
+    private function skipUnitPricePaint(array $priceColumns, int $index): bool
+    {
+        if ($priceColumns['cena'] === null || $index !== (int) $priceColumns['cena']) {
+            return false;
+        }
+
+        return $priceColumns['ukupno'] === null || $index !== (int) $priceColumns['ukupno'];
     }
 
     /**
