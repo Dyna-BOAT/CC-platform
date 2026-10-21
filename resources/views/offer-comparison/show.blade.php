@@ -4149,6 +4149,10 @@ document.addEventListener('click', function (e) {
         function applyRowVisibility() {
             const files = allowedFiles();
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
+                if (tr.closest('.oc-recap-sheet')) {
+                    tr.style.display = '';
+                    return;
+                }
                 const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
                 const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
                 const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
@@ -4156,6 +4160,12 @@ document.addEventListener('click', function (e) {
                 tr.style.display = (kindOk && fileOk) ? '' : 'none';
             });
             document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
+                if (block.querySelector('.oc-recap-sheet')) {
+                    const fileKey = block.getAttribute('data-file') || '__other__';
+                    const fileOk = !files || files.has(fileKey);
+                    block.style.display = fileOk ? '' : 'none';
+                    return;
+                }
                 const hasRow = Array.from(block.querySelectorAll('.js-cmp-row')).some((tr) => tr.style.display !== 'none');
                 block.style.display = hasRow ? '' : 'none';
             });
