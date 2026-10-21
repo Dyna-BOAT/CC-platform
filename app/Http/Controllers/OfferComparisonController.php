@@ -1397,10 +1397,16 @@ class OfferComparisonController extends Controller
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
         $cellHistory = [];
         $withoutUnit = 0;
+        $alreadyStamped = 0;
 
         foreach ($lineIds as $lineId) {
             $line = $lines->get($lineId);
             if (! $line) {
+                continue;
+            }
+            $previous = is_array($previousPecat[(string) $line->id] ?? null) ? $previousPecat[(string) $line->id] : null;
+            if (is_array($previous) && (int) ($previous['bid_id'] ?? 0) === (int) $bid->id) {
+                $alreadyStamped++;
                 continue;
             }
             $unit = $this->stampUnitPrice($comparison, $line, $bid);
@@ -1412,7 +1418,6 @@ class OfferComparisonController extends Controller
                 ? (float) $line->predmer_kolicina
                 : null;
             $priced = StampPrice::apply($unit, $margin, $qty, $format);
-            $previous = is_array($previousPecat[(string) $line->id] ?? null) ? $previousPecat[(string) $line->id] : null;
             $previousPriced = null;
             if (is_array($previous) && isset($previous['margin_percent'])) {
                 $previousPriced = StampPrice::apply($unit, (float) $previous['margin_percent'], $qty, $format);
@@ -1464,11 +1469,16 @@ class OfferComparisonController extends Controller
         if ($withoutUnit > 0) {
             $summary .= ' Bez jedinične cene: '.$withoutUnit.'.';
         }
+        if ($alreadyStamped > 0) {
+            $summary .= ' Već pečatirane, bez izmene: '.$alreadyStamped.'.';
+        }
 
         if ($stavke === []) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Selektovani redovi nemaju jediničnu cenu.',
+                'message' => $alreadyStamped > 0
+                    ? 'Ove pozicije su već pečatirane. Marža na njima ostaje.'
+                    : 'Selektovani redovi nemaju jediničnu cenu.',
             ], 422);
         }
 

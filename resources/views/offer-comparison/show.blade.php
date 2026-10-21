@@ -2959,6 +2959,11 @@
         };
     }
 
+    function lineStampedForBid(lineId, bidId) {
+        const saved = pecatLinije[String(lineId)];
+        return !!(saved && String(saved.bid_id) === String(bidId));
+    }
+
     function unitCells(bidId, onlyMarked, onlyPriced) {
         const id = String(bidId);
         const selector = (onlyMarked ? 'td.oc-stamp-sel' : 'td') + '[data-bid-kind="cena"][data-bid-col="' + id + '"]';
@@ -3030,7 +3035,10 @@
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
         grid.classList.add('oc-stamp-mode');
         grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
-            if (rowIsOnScreen(td.closest('tr.js-cmp-row'))) td.classList.add('oc-stamp-target');
+            const tr = td.closest('tr.js-cmp-row');
+            if (!tr || !rowIsOnScreen(tr)) return;
+            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
+            td.classList.add('oc-stamp-target');
         });
         if (stampBar) stampBar.classList.remove('d-none');
         if (copyBtn) {
@@ -3103,7 +3111,9 @@
 
     function openStampReview(useAll) {
         if (titleEl) titleEl.textContent = stampLabel || 'ponuda';
-        stampRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
+        const pickedRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
+        const skippedStamped = pickedRows.filter(function (row) { return lineStampedForBid(row.lineId, stampBidId); }).length;
+        stampRows = pickedRows.filter(function (row) { return !lineStampedForBid(row.lineId, stampBidId); });
         if (stampAllBox) stampAllBox.classList.toggle('d-none', useAll || stampMarkCount() > 0);
         if (!useAll) {
             const defined = grid.getAttribute('data-margin-defined') === '1';
@@ -3114,6 +3124,13 @@
         showNote(okEl, '');
         showNote(restoredEl, '');
         paintRows();
+        if (skippedStamped > 0) {
+            const freshCount = stampRows.filter(function (row) { return row.cena !== null; }).length;
+            showNote(restoredEl, freshCount === 0
+                ? 'Ove pozicije su već pečatirane. Marža na njima ostaje.'
+                : 'Već pečatirane pozicije ostaju sa svojom maržom: ' + skippedStamped + '.');
+            if (freshCount === 0 && emptyEl) emptyEl.classList.add('d-none');
+        }
         paintHistory(stampBidId);
         if (window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
