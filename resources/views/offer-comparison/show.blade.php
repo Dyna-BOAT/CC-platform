@@ -1610,12 +1610,6 @@
                     return \App\Support\LocalizedNumber::parse(is_scalar($raw) ? $raw : null);
                 };
             @endphp
-            <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}">
-            @if($useExcelGrid)
-                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
-                    {{ $block['file'] }} · {{ $block['sheet'] }}
-                </div>
-            @endif
             @php
                 $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
                 $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
@@ -1626,9 +1620,18 @@
                     $formulaGrid = \App\Support\ExcelSheetCopy::find($formulaGrids, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
                     $excelCopy = is_array($formulaGrid) ? \App\Support\ExcelSheetCopy::fromFormulaGrid($formulaGrid) : null;
                 }
+                if ($sheetIsRecap && ! \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : [])) {
+                    $excelCopy = \App\Support\ExcelSheetCopy::fromComparisonRows(is_array($block['rows'] ?? null) ? $block['rows'] : []);
+                }
                 $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
                 $showTrackingTable = ! $showExcelCopy && ! $sheetIsRecap;
             @endphp
+            <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
+            @if($useExcelGrid)
+                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
+                    {{ $block['file'] }} · {{ $block['sheet'] }}
+                </div>
+            @endif
             @if($showExcelCopy)
                 @php
                     $recapCalc = [];
@@ -4092,7 +4095,7 @@ document.addEventListener('click', function (e) {
                 tr.style.display = (kindOk && fileOk) ? '' : 'none';
             });
             document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
-                if (block.querySelector('.oc-recap-sheet')) {
+                if (block.querySelector('.oc-recap-sheet') || block.getAttribute('data-oc-keep-sheet') === '1') {
                     const fileKey = block.getAttribute('data-file') || '__other__';
                     const fileOk = !files || files.has(fileKey);
                     block.style.display = fileOk ? '' : 'none';
