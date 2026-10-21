@@ -3,7 +3,6 @@
 namespace App\Services\Predmer;
 
 use App\Support\ExcelSheetFormulaMap;
-use App\Support\PredmerSheetClassifier;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -22,7 +21,7 @@ class PredmerExcelReader
      * @return list<array{sheet: string, row_number: int, cells: array<string, mixed>}>
      */
     /**
-     * @param  list<string>  $originalGridSheets  sheetovi označeni kao rekapitulacija, pored onih kojima ime samo kaže da jesu
+     * @param  list<string>  $originalGridSheets  zadržano zbog poziva; ceo sheet se kopira uvek
      */
     public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = []): array
     {
@@ -43,8 +42,6 @@ class PredmerExcelReader
             }
             $formulaByCell = $formulaMaps[trim($title)] ?? [];
             $rows = $sheet->toArray(null, true, true, false);
-            $keepOriginalGrid = PredmerSheetClassifier::isRecapOrNonPositionSheet($title)
-                || in_array($title, $originalGridSheets, true);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
                 $orphan = $this->formulaGrid($sheet, $rows, $formulaByCell);
@@ -74,13 +71,12 @@ class PredmerExcelReader
             }
             $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell);
             $formulaGridAttached = false;
-            $sheetGrid = null;
-            $sheetWidth = $gridCount;
-            if ($keepOriginalGrid && $rows !== []) {
-                $sheetWidth = max($gridCount, $this->usedWidth($sheet, 1, count($rows)));
-                $sheetWidth = max($sheetWidth, $this->formulaWidth($formulaByCell, 1, count($rows)));
-                $sheetGrid = $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell);
-            }
+            $sheetWidth = max(
+                $gridCount,
+                $this->usedWidth($sheet, 1, count($rows)),
+                $this->formulaWidth($formulaByCell, 1, count($rows))
+            );
+            $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell) : null;
             $sheetGridAttached = false;
             $recapAttached = false;
             $sheetUsedWidth = max(

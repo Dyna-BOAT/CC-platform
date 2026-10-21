@@ -34,17 +34,25 @@
             $css[] = 'white-space:normal';
         }
         if (! empty($style['bd'])) {
-            $css[] = 'border:1px solid #7d7d7d';
+            $css[] = 'border:1px solid #000';
         }
 
         return implode(';', $css);
     };
 @endphp
 @if($recapRows !== [])
+    @php
+        $recapWidth = 0;
+        foreach ($recapCols as $colMeta) {
+            $recapWidth += is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta;
+        }
+    @endphp
     <div class="mt-3">
-        <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">Rekapitulacija</div>
-        <div class="table-responsive border">
-            <table class="oc-recap mb-0">
+        @if(($recapHeading ?? 'Rekapitulacija') !== '')
+            <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">{{ $recapHeading ?? 'Rekapitulacija' }}</div>
+        @endif
+        <div class="border" style="overflow:auto;">
+            <table class="oc-recap oc-recap-sheet mb-0" @if($recapWidth > 0) style="width: {{ $recapWidth }}px;" @endif>
                 @if($recapCols !== [])
                     <colgroup>
                         @foreach($recapCols as $colMeta)
@@ -52,13 +60,6 @@
                             <col style="width: {{ $colWidth }}px">
                         @endforeach
                     </colgroup>
-                    <thead>
-                        <tr>
-                            @foreach($recapCols as $colMeta)
-                                <th>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
-                            @endforeach
-                        </tr>
-                    </thead>
                 @endif
                 <tbody>
                     @foreach($recapRows as $recapRow)
@@ -79,6 +80,13 @@
                                     $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
                                     $gridIndex = isset($cell['i']) ? (int) $cell['i'] : (int) $cellIndex;
                                     $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
+                                    if ($address === '' && $excelRow > 0) {
+                                        try {
+                                            $address = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($gridIndex + 1).$excelRow;
+                                        } catch (\Throwable) {
+                                            $address = '';
+                                        }
+                                    }
                                     $calcRaw = $calculated[$gridIndex] ?? '';
                                     $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
                                     $formulaCalculates = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1
@@ -89,19 +97,18 @@
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
                                             : $fmtPrice((float) $calcRaw);
                                     }
+                                    $hover = $address;
+                                    if ($formula !== '') {
+                                        $hover = trim($address.' — '.$formula);
+                                    }
                                 @endphp
                                 <td data-oc-col="g-{{ $gridIndex }}"
+                                    @if($hover !== '') title="{{ $hover }}" @endif
                                     @if($address !== '') data-oc-addr="{{ $address }}" @endif
                                     @if((int) ($cell['rs'] ?? 1) > 1) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
-                                    @if($address !== '')
-                                        <span class="oc-recap-addr">{{ $address }}</span>
-                                    @endif
-                                    <span class="js-oc-cell-value">{{ $text }}</span>
-                                    @if($formula !== '')
-                                        <div class="oc-xl-formula">{{ $formula }}</div>
-                                    @endif
+                                    <span class="js-oc-cell-value" @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
                                 </td>
                             @endforeach
                         </tr>

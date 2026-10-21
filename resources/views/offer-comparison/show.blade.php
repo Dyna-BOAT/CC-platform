@@ -24,7 +24,8 @@
     .oc-recap { border-collapse: collapse; background: #fff; }
     .oc-recap td, .oc-recap th { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
     .oc-recap th { font-size: 0.68rem; color: #6c757d; text-align: center; font-weight: 600; background: #f8f9fa; }
-    .oc-recap-addr { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.62rem; line-height: 1.1; color: #6c757d; }
+    .oc-recap.oc-recap-sheet { table-layout: fixed; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11pt; background: #fff; }
+    .oc-recap.oc-recap-sheet td { border: none; padding: 0 2px; font-size: 11pt; line-height: 1.15; font-family: Calibri, "Segoe UI", Arial, sans-serif; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1618,9 +1619,10 @@
                 $isRecapDocument = $sheetRoleNow === 'rekapitulacija'
                     || \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet((string) ($block['sheet'] ?? ''));
                 $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
-                $originalGrid = ($isRecapDocument && is_array($sheetGrids[$recapKey] ?? null)) ? $sheetGrids[$recapKey] : null;
+                $excelCopy = is_array($sheetGrids[$recapKey] ?? null) ? $sheetGrids[$recapKey] : null;
+                $showTrackingTable = empty($excelCopy) || (! empty($showPositionTracking) && ! $isRecapDocument);
             @endphp
-            @if($originalGrid)
+            @if($excelCopy)
                 @php
                     $recapCalc = [];
                     $recapLines = [];
@@ -1634,11 +1636,13 @@
                     }
                 @endphp
                 @include('offer-comparison.partials.recap-table', [
-                    'recapTable' => $originalGrid,
+                    'recapTable' => $excelCopy,
                     'recapCalc' => $recapCalc,
                     'recapLines' => $recapLines,
+                    'recapHeading' => '',
                 ])
-            @else
+            @endif
+            @if($showTrackingTable)
             <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
                    @if($loop->first) id="cmp-table" @endif
                    data-select-url="{{ $selectUrlTpl }}">
@@ -1787,13 +1791,23 @@
                                                         if ($layoutFormula !== '' && is_numeric($layoutCalc) && ($layoutCalculates || ! \App\Support\PredmerSifra::isCellCode($layoutText))) {
                                                             $layoutText = $fmtPrice((float) $layoutCalc);
                                                         }
+                                                        $layoutAddr = '';
+                                                        $layoutRowNo = (int) ($row['excel_row'] ?? 0);
+                                                        if ($layoutRowNo > 0) {
+                                                            try {
+                                                                $layoutAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($layoutIndex + 1).$layoutRowNo;
+                                                            } catch (\Throwable) {
+                                                                $layoutAddr = '';
+                                                            }
+                                                        }
                                                     @endphp
                                                     <td data-oc-col="g-{{ $layoutIndex }}"
+                                                        @if($layoutAddr !== '') title="{{ $layoutAddr }}" data-oc-addr="{{ $layoutAddr }}" @endif
                                                         @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
                                                         @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
-                                                        <span class="js-oc-cell-value">{{ $layoutText }}</span>
+                                                        <span class="js-oc-cell-value" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutText }}</span>
                                                         @if($layoutFormula !== '')
-                                                            <div class="oc-xl-formula">{{ $layoutFormula }}</div>
+                                                            <div class="oc-xl-formula" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutFormula }}</div>
                                                         @endif
                                                     </td>
                                                 @endforeach
@@ -2006,6 +2020,15 @@
                                             || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
                                         );
                                         $keepSelectedPrice = $isCenaCell && $composedCena !== null && ! empty($writeSelectedToPredmer);
+                                        $excelAddr = '';
+                                        $excelRowNo = (int) ($row['excel_row'] ?? 0);
+                                        if ($useExcelGrid && $excelRowNo > 0) {
+                                            try {
+                                                $excelAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(((int) $cellIndex) + 1).$excelRowNo;
+                                            } catch (\Throwable) {
+                                                $excelAddr = '';
+                                            }
+                                        }
                                         if (! $keepImportedFormat && ! $keepSelectedPrice && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
@@ -2014,6 +2037,7 @@
                                     @endphp
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
+                                        @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
                                         @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
                                         @if($isPriceCell) data-bid-id="" @endif>
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
@@ -2040,12 +2064,12 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  title="Dupli klik: zadrži cenu iz predmera investitora">{{ $displayPrice }}</span>
+                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>
                                         @else
-                                            <span class="js-oc-cell-value" @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted">—</span>@endif
+                                            <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
                                         @endif
                                         @if($formulaText !== '')
-                                            <div class="oc-xl-formula" title="Formula iz Excela">{{ $formulaText }}</div>
+                                            <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
                                         @endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,
@@ -2319,11 +2343,13 @@
                     $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
                 }
             @endphp
+            @if(empty($excelCopy))
             @include('offer-comparison.partials.recap-table', [
                 'recapTable' => $recapTable,
                 'recapCalc' => $recapCalc,
                 'recapLines' => $recapLines,
             ])
+            @endif
             @endif
             </div>
             @endforeach
