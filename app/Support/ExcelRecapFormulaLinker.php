@@ -606,7 +606,7 @@ class ExcelRecapFormulaLinker
         if ($literal === '' && is_string($cell['t'] ?? null)) {
             $literal = trim($cell['t']);
         }
-        if ($forceNumber && $role !== 'sifra') {
+        if ($forceNumber && $role !== 'sifra' && ! PredmerSifra::isCellCode($literal)) {
             $forced = is_numeric($cell['v'] ?? null) ? (float) $cell['v'] : LocalizedNumber::parse($literal !== '' ? $literal : null);
             if ($forced !== null) {
                 $worksheet->setCellValue($coordinate, $forced);
@@ -614,7 +614,7 @@ class ExcelRecapFormulaLinker
                 return;
             }
         }
-        if ($role === 'number') {
+        if ($role === 'number' && ! PredmerSifra::isCellCode($literal)) {
             $number = is_numeric($cell['v'] ?? null) ? (float) $cell['v'] : LocalizedNumber::parse($literal !== '' ? $literal : null);
             if ($number !== null) {
                 $worksheet->setCellValue($coordinate, $number);
@@ -622,7 +622,7 @@ class ExcelRecapFormulaLinker
                 return;
             }
         }
-        if (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null) && $role !== 'sifra' && $role !== 'label') {
+        if (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null) && $role !== 'sifra' && $role !== 'label' && ! PredmerSifra::isCellCode($literal)) {
             $worksheet->setCellValue($coordinate, (float) $cell['v']);
 
             return;

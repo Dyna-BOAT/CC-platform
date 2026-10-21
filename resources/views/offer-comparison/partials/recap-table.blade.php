@@ -169,7 +169,8 @@
                                         || preg_match('/[+\-*\/]/', $formula) === 1;
                                     $isTotalColumn = $offerUkupnoIndex !== null && $gridIndex === $offerUkupnoIndex;
                                     $keepImportedFormat = $formula === '' && ! is_numeric($calcRaw) && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
-                                    $paintFormula = is_numeric($calcRaw) && (
+                                    $spacedCode = \App\Support\PredmerSifra::isSpacedCode($text);
+                                    $paintFormula = ! $spacedCode && is_numeric($calcRaw) && (
                                         $formulaCellsOnly
                                             ? $formula !== ''
                                             : ($formula !== '' || $isTotalColumn || (! $keepImportedFormat && ! \App\Support\PredmerSifra::isCellCode($text)))

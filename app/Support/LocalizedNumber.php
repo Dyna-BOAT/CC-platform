@@ -25,6 +25,9 @@ final class LocalizedNumber
         }
 
         $s = trim((string) $value);
+        if (PredmerSifra::isSpacedCode($s)) {
+            return null;
+        }
         $s = str_replace(["\xc2\xa0", "\u{00A0}", ' '], '', $s);
         if ($s === '' || preg_match('/^[-–—]$/u', $s)) {
             return null;

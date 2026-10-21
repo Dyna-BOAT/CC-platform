@@ -1959,7 +1959,7 @@
                                                         $layoutCalc = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$layoutIndex] ?? '') : '';
                                                         $layoutIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $layoutFormula) === 1;
                                                         $layoutCalculates = $layoutIsSum || preg_match('/[+\-*\/]/', $layoutFormula) === 1;
-                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ($layoutCalculates || ! \App\Support\PredmerSifra::isCellCode($layoutText))) {
+                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ! \App\Support\PredmerSifra::isSpacedCode($layoutText) && ($layoutCalculates || ! \App\Support\PredmerSifra::isCellCode($layoutText))) {
                                                             $layoutText = $fmtPrice((float) $layoutCalc);
                                                         }
                                                         $layoutAddr = '';
@@ -2167,7 +2167,7 @@
                                                 $excelAddr = '';
                                             }
                                         }
-                                        if (! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
+                                        if (! \App\Support\PredmerSifra::isSpacedCode($gridCell) && ! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
                                             $gridCell = $linkedPrice;
@@ -3300,6 +3300,11 @@ window.ocPaintFormulaCells = function (list) {
             if (!td) return;
             const value = td.querySelector('.js-oc-cell-value');
             if (!value || value.getAttribute('data-oc-predmer-kind') === 'cena') return;
+            const current = (value.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+            const parts = current.split(' ');
+            const spacedCode = parts.length > 1 && parts.every(function (part) { return /^\d{1,4}$/.test(part); })
+                && parts.slice(1).some(function (part) { return part.length !== 3; });
+            if (spacedCode) return;
             value.textContent = cell.formatted;
         };
         if (cell.addr) {

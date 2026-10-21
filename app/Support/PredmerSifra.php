@@ -28,7 +28,28 @@ final class PredmerSifra
         }
 
         return (bool) preg_match('/^\d{1,4}(?:\.\d{1,4}){2,}(?:,\d{2})?$/u', $value)
-            || (bool) preg_match('/^\d{1,4}\.\d{3}(?:,\d{2})?$/u', $value);
+            || (bool) preg_match('/^\d{1,4}\.\d{3}(?:,\d{2})?$/u', $value)
+            || self::isSpacedCode($value);
+    }
+
+    /** Šifra sa razmacima, npr. 2 1 2. Nije hiljadarka 1 250. */
+    public static function isSpacedCode(string $value): bool
+    {
+        $value = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', trim($value));
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+        if (! preg_match('/^\d{1,4}(?: \d{1,4})+$/u', $value)) {
+            return false;
+        }
+        $parts = explode(' ', $value);
+        $thousands = strlen($parts[0]) <= 3;
+        for ($i = 1, $n = count($parts); $i < $n; $i++) {
+            if (strlen($parts[$i]) !== 3) {
+                $thousands = false;
+                break;
+            }
+        }
+
+        return ! $thousands;
     }
 
     /** @return int[] */
