@@ -80,8 +80,9 @@
                                     $gridIndex = isset($cell['i']) ? (int) $cell['i'] : (int) $cellIndex;
                                     $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
                                     $calcRaw = $calculated[$gridIndex] ?? '';
-                                    if ($formula !== '' && is_numeric($calcRaw)) {
-                                        $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
+                                    $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
+                                    $keepImportedFormat = $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
+                                    if (! $keepImportedFormat && $formula !== '' && is_numeric($calcRaw)) {
                                         $text = $formatCode !== ''
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
                                             : $fmtPrice((float) $calcRaw);

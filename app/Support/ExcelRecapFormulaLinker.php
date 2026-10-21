@@ -98,8 +98,15 @@ class ExcelRecapFormulaLinker
             if ($lineId <= 0) {
                 continue;
             }
+            $roles = $this->columnRoles($comparison, (string) ($row['source_file'] ?? ''), (string) ($row['source_sheet'] ?? ''));
+            $cells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
             foreach ($calculated[$key] ?? [] as $index => $raw) {
                 if (! is_numeric($raw)) {
+                    continue;
+                }
+                $role = $roles[(int) $index] ?? 'value';
+                $original = trim((string) ($cells[$index] ?? $cells[(string) $index] ?? ''));
+                if (in_array($role, ['sifra', 'label'], true) || ($role !== 'number' && PredmerSifra::isCellCode($original))) {
                     continue;
                 }
                 $out[] = [
@@ -124,7 +131,7 @@ class ExcelRecapFormulaLinker
         $izmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
         $chosen = $this->chosenPrices($comparison);
         $storedRows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
-        $textColumns = [];
+        $columnRoles = [];
         $linesById = [];
         $comparison->loadMissing('lines');
         foreach ($comparison->lines as $line) {
@@ -150,7 +157,7 @@ class ExcelRecapFormulaLinker
             $file = (string) ($row['source_file'] ?? '');
             $sourceSheet = (string) ($row['source_sheet'] ?? '');
             $columnKey = trim($file).'||'.trim($sourceSheet);
-            $textColumns[$columnKey] ??= $this->textColumnIndexes($comparison, $file, $sourceSheet);
+            $columnRoles[$columnKey] ??= $this->columnRoles($comparison, $file, $sourceSheet);
             $columns = $this->priceColumns($comparison, $file, $sourceSheet);
             $stored = is_array($storedRows[(string) ($row['match_key'] ?? '')] ?? null) ? $storedRows[(string) ($row['match_key'] ?? '')] : [];
             $lineId = (int) ($row['line_id'] ?? 0);
@@ -166,7 +173,7 @@ class ExcelRecapFormulaLinker
                 'excel_row' => $excelRow,
                 'cells' => $cells,
                 'raw' => is_array($stored['raw'] ?? null) ? array_values($stored['raw']) : [],
-                'text_columns' => $textColumns[$columnKey],
+                'column_roles' => $columnRoles[$columnKey],
                 'formulas' => $formulas,
                 'cena_index' => $columns['cena'],
                 'ukupno_index' => $columns['ukupno'],
@@ -345,75 +352,88 @@ class ExcelRecapFormulaLinker
                 $worksheet->setCellValue($coordinate, $sheetRow['ukupno']);
                 continue;
             }
-            $textColumns = is_array($sheetRow['text_columns'] ?? null) ? $sheetRow['text_columns'] : [];
+            $roles = is_array($sheetRow['column_roles'] ?? null) ? $sheetRow['column_roles'] : [];
             $rawList = is_array($sheetRow['raw'] ?? null) ? $sheetRow['raw'] : [];
             $raw = array_key_exists($index, $rawList) ? $rawList[$index] : null;
-            if (isset($textColumns[(int) $index])) {
-                $literal = is_string($raw) ? $raw : (is_scalar($value) ? (string) $value : '');
-                $worksheet->setCellValueExplicit($coordinate, $this->sifraLiteral($literal), DataType::TYPE_STRING);
-                continue;
-            }
-            if (is_int($raw) || is_float($raw)) {
-                $worksheet->setCellValue($coordinate, (float) $raw);
-                continue;
-            }
-            if (is_string($raw) && $raw !== '' && LocalizedNumber::parse($raw) === null) {
-                $worksheet->setCellValueExplicit($coordinate, $raw, DataType::TYPE_STRING);
-                continue;
-            }
-            $number = LocalizedNumber::parse($raw ?? $value);
-            if ($number !== null && ! $this->looksLikeSifra(is_scalar($value) ? (string) $value : '')) {
-                $worksheet->setCellValue($coordinate, $number);
-                continue;
-            }
-            $worksheet->setCellValueExplicit($coordinate, is_scalar($value) ? (string) $value : '', DataType::TYPE_STRING);
+            $this->writeStoredCell($worksheet, $coordinate, $raw, $value, $roles[(int) $index] ?? 'value');
         }
     }
 
+    private function writeStoredCell(Worksheet $worksheet, array $coordinate, mixed $raw, mixed $value, string $role): void
+    {
+        $display = is_scalar($value) ? trim((string) $value) : '';
+        $rawText = is_string($raw) ? trim($raw) : '';
+
+        if ($role === 'sifra' || $role === 'label') {
+            $literal = $rawText !== '' ? $rawText : $display;
+            if ($literal === '') {
+                return;
+            }
+            $worksheet->setCellValueExplicit($coordinate, $literal, DataType::TYPE_STRING);
+
+            return;
+        }
+
+        $asText = $rawText !== '' ? $rawText : $display;
+        if ($role !== 'number' && PredmerSifra::isCellCode($asText)) {
+            $worksheet->setCellValueExplicit($coordinate, $asText, DataType::TYPE_STRING);
+
+            return;
+        }
+
+        if (is_int($raw) || is_float($raw)) {
+            $worksheet->setCellValue($coordinate, (float) $raw);
+
+            return;
+        }
+
+        $number = LocalizedNumber::parse($rawText !== '' ? $rawText : ($display !== '' ? $display : null));
+        if ($number !== null) {
+            $worksheet->setCellValue($coordinate, $number);
+
+            return;
+        }
+
+        $literal = $rawText !== '' ? $rawText : $display;
+        if ($literal === '') {
+            return;
+        }
+        $worksheet->setCellValueExplicit($coordinate, $literal, DataType::TYPE_STRING);
+    }
+
     /**
-     * @return array<int, true>
+     * Šifra i natpisi ostaju tekst. Redni broj, količina i cena idu kao broj.
+     *
+     * @return array<int, string>
      */
-    private function textColumnIndexes(OfferComparison $comparison, string $file, string $sheet): array
+    private function columnRoles(OfferComparison $comparison, string $file, string $sheet): array
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_grids'] ?? null) ? $meta['excel_grids'] : [];
         $grid = is_array($grids[trim($file).'||'.trim($sheet)] ?? null) ? $grids[trim($file).'||'.trim($sheet)] : [];
         $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
-        $indexes = [];
+        $roles = [];
         foreach ($headers as $index => $header) {
             $label = PredmerHeaderColumns::scalarLabel($header);
             $field = PredmerHeaderColumns::field($label);
             $kind = PredmerHeaderColumns::kind($label);
-            if (in_array($field, ['sifra', 'redni_broj', 'opis', 'jm', 'isporuka'], true) || in_array($kind, ['opis', 'jm', 'isporuka'], true)) {
-                $indexes[(int) $index] = true;
+            if ($field === 'sifra') {
+                $roles[(int) $index] = 'sifra';
+            } elseif (in_array($field, ['kolicina', 'cena', 'ukupno'], true) || in_array($kind, ['kolicina', 'cena', 'ukupno'], true)) {
+                $roles[(int) $index] = 'number';
+            } elseif (in_array($field, ['opis', 'jm', 'isporuka'], true) || in_array($kind, ['opis', 'jm', 'isporuka'], true)) {
+                $roles[(int) $index] = 'label';
             }
         }
-        if ($headers !== []) {
+        if ($headers !== [] && ! isset($roles[0])) {
             $firstKind = PredmerHeaderColumns::kind(PredmerHeaderColumns::scalarLabel($headers[0]));
-            if (! in_array($firstKind, ['kolicina', 'cena', 'ukupno'], true)) {
-                $indexes[0] = true;
+            $firstField = PredmerHeaderColumns::field(PredmerHeaderColumns::scalarLabel($headers[0]));
+            if ($firstField !== 'redni_broj' && ! in_array($firstKind, ['kolicina', 'cena', 'ukupno'], true)) {
+                $roles[0] = 'sifra';
             }
         }
 
-        return $indexes;
-    }
-
-    private function looksLikeSifra(string $value): bool
-    {
-        $value = trim($value);
-
-        return (bool) preg_match('/^\d{1,4}(?:\.\d{1,4}){2,}(?:,\d{2})?$/', $value)
-            || (bool) preg_match('/^\d{1,4}(?:\.\d{1,4})+,00$/', $value);
-    }
-
-    private function sifraLiteral(string $value): string
-    {
-        $value = trim($value);
-        if (preg_match('/^(\d{1,4}(?:\.\d{1,4})+),00$/', $value, $match)) {
-            return $match[1];
-        }
-
-        return $value;
+        return $roles;
     }
 
     /**

@@ -1939,7 +1939,10 @@
                                         }
                                         $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
                                         $recapFormulaNumber = is_numeric($recapFormulaRaw) ? (float) $recapFormulaRaw : null;
-                                        if ($formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
+                                        $headerField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
+                                        $keepImportedFormat = in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
+                                            || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell));
+                                        if (! $keepImportedFormat && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
                                             $gridCell = $linkedPrice;

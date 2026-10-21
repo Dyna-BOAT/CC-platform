@@ -19,6 +19,18 @@ final class PredmerSifra
         return $c === '' ? null : $c;
     }
 
+    /** Tekst šifre iz ćelije, npr. 30.301 ili 30.301,00. Ne pretvara se u broj. */
+    public static function isCellCode(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+
+        return (bool) preg_match('/^\d{1,4}(?:\.\d{1,4}){2,}(?:,\d{2})?$/u', $value)
+            || (bool) preg_match('/^\d{1,4}\.\d{3}(?:,\d{2})?$/u', $value);
+    }
+
     /** @return int[] */
     /** Hijerarhijska šifra predmera, npr. 7.1 ili 7.1.2 — nije običan RB. */
     public static function isHierarchical(?string $code): bool
