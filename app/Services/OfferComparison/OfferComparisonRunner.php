@@ -319,10 +319,26 @@ class OfferComparisonRunner
             $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
+                $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
+                if ($gridKey !== '||') {
+                    if (is_array($item['sheet_grid'] ?? null)) {
+                        $excelSheetGrids[$gridKey] = $item['sheet_grid'];
+                    }
+                    if (is_array($item['formula_grid'] ?? null)) {
+                        $excelFormulaGrids[$gridKey] = $item['formula_grid'];
+                    }
+                    if (is_array($item['extra_formula_grids'] ?? null)) {
+                        foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
+                            if (! is_array($extraGrid)) {
+                                continue;
+                            }
+                            $excelFormulaGrids[(string) ($item['source_file'] ?? '').'||'.(string) $extraSheet] = $extraGrid;
+                        }
+                    }
+                }
                 if ($headers === []) {
                     continue;
                 }
-                $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
                 if (! isset($excelGrids[$gridKey])) {
                     $excelGrids[$gridKey] = [
                         'file' => (string) ($item['source_file'] ?? ''),
@@ -347,22 +363,8 @@ class OfferComparisonRunner
                 if (is_array($item['recap_table'] ?? null)) {
                     $excelRecapTables[$gridKey] = $item['recap_table'];
                 }
-                if (is_array($item['sheet_grid'] ?? null)) {
-                    $excelSheetGrids[$gridKey] = $item['sheet_grid'];
-                }
-                if (is_array($item['formula_grid'] ?? null)) {
-                    $excelFormulaGrids[$gridKey] = $item['formula_grid'];
-                }
                 if (is_array($item['defined_names'] ?? null)) {
                     $excelDefinedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
-                }
-                if (is_array($item['extra_formula_grids'] ?? null)) {
-                    foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
-                        if (! is_array($extraGrid)) {
-                            continue;
-                        }
-                        $excelFormulaGrids[(string) ($item['source_file'] ?? '').'||'.(string) $extraSheet] = $extraGrid;
-                    }
                 }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
@@ -910,6 +912,7 @@ class OfferComparisonRunner
                     break;
                 }
             }
+            $hasPendingGrid = $pendingSheetGrid !== null || $pendingFormulaGrid !== null || $pendingRecap !== null;
             $isException = $norm === null || $this->rowSumsPositions($gridFormulas, $layoutCells);
             if (! $isException && ($norm['kolicina'] ?? null) === null) {
                 foreach ($layoutCells as $layoutCell) {
@@ -923,7 +926,7 @@ class OfferComparisonRunner
                     }
                 }
             }
-            if ($norm === null && ! $hasGridText && $gridImages === [] && ! $hasFormula) {
+            if ($norm === null && ! $hasGridText && $gridImages === [] && ! $hasFormula && ! $hasPendingGrid) {
                 continue;
             }
             if ($norm === null) {
@@ -946,7 +949,7 @@ class OfferComparisonRunner
                     }
                 }
             }
-            if (! $hasGridText && $gridImages === [] && ! $hasFormula && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
+            if (! $hasGridText && $gridImages === [] && ! $hasFormula && ! $hasPendingGrid && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
                 continue;
             }
             $key = 'xl:'.md5(($sourceFile ?? '').'|'.$sheetName.'|'.$rowNo);

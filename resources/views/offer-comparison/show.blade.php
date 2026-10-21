@@ -1619,20 +1619,15 @@
             @php
                 $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
                 $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
-                $excelCopy = is_array($sheetGrids[$recapKey] ?? null) ? $sheetGrids[$recapKey] : null;
-                $showExcelCopy = false;
-                foreach (is_array($excelCopy['rows'] ?? null) ? $excelCopy['rows'] : [] as $excelCopyRow) {
-                    foreach (is_array($excelCopyRow['cells'] ?? null) ? $excelCopyRow['cells'] : [] as $excelCopyCell) {
-                        if (! is_array($excelCopyCell) || ! empty($excelCopyCell['skip'])) {
-                            continue;
-                        }
-                        if (trim((string) ($excelCopyCell['t'] ?? '')) !== '' || trim((string) ($excelCopyCell['formula'] ?? '')) !== '') {
-                            $showExcelCopy = true;
-                            break 2;
-                        }
-                    }
+                $formulaGrids = is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [];
+                $sheetIsRecap = \App\Support\ExcelSheetCopy::isRecapSheet($comparison, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
+                $excelCopy = \App\Support\ExcelSheetCopy::find($sheetGrids, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
+                if ($sheetIsRecap && ! \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : [])) {
+                    $formulaGrid = \App\Support\ExcelSheetCopy::find($formulaGrids, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
+                    $excelCopy = is_array($formulaGrid) ? \App\Support\ExcelSheetCopy::fromFormulaGrid($formulaGrid) : null;
                 }
-                $showTrackingTable = ! $showExcelCopy;
+                $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
+                $showTrackingTable = ! $showExcelCopy && ! $sheetIsRecap;
             @endphp
             @if($showExcelCopy)
                 @php
@@ -1640,7 +1635,6 @@
                     $recapLines = [];
                     $offerByExcel = [];
                     $canWriteOffer = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
-                    $sheetIsRecap = $comparison->sheetRole($block['file'] ?? '', $block['sheet'] ?? '') === 'rekapitulacija';
                     foreach ($block['rows'] as $recapRow) {
                         $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
                         if ($recapExcelRow < 1) {
@@ -1725,8 +1719,15 @@
                     }
                     $sheetFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
                     $sheetFormulaTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
+                    $sheetFormulaShort = preg_replace('/^f\d+:\s*/u', '', $sheetFormulaTitle) ?? $sheetFormulaTitle;
                     foreach ($sheetFormulaValues as $formulaSheetTitle => $formulaSheetRows) {
-                        if (mb_strtolower(trim((string) $formulaSheetTitle)) !== $sheetFormulaTitle || ! is_array($formulaSheetRows)) {
+                        $formulaSheetNorm = mb_strtolower(trim((string) $formulaSheetTitle));
+                        $formulaSheetShort = preg_replace('/^f\d+:\s*/u', '', $formulaSheetNorm) ?? $formulaSheetNorm;
+                        $formulaSheetMatches = $formulaSheetNorm === $sheetFormulaTitle
+                            || $formulaSheetNorm === $sheetFormulaShort
+                            || $formulaSheetShort === $sheetFormulaTitle
+                            || $formulaSheetShort === $sheetFormulaShort;
+                        if (! $formulaSheetMatches || ! is_array($formulaSheetRows)) {
                             continue;
                         }
                         foreach ($formulaSheetRows as $formulaExcelRow => $formulaCols) {
@@ -1756,6 +1757,9 @@
                     'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
                 ])
+            @endif
+            @if($sheetIsRecap && ! $showExcelCopy)
+                <div class="small text-muted p-2 border bg-white">Kopija ovog sheeta nije sačuvana. Primeni sheetove da se učita kakav jeste. Izbor cena se tada resetuje.</div>
             @endif
             @if($showTrackingTable)
             <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
