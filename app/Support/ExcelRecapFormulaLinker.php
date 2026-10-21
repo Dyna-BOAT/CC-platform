@@ -507,6 +507,16 @@ class ExcelRecapFormulaLinker
                 $forceNumber = $role !== 'sifra' && isset($numericCols[$title][$index]);
                 $this->writeGridCell($worksheet, (string) $coord, $cell, $overrides[$title][$coord] ?? null, $role, $forceNumber);
             }
+            foreach ($overrides[$title] ?? [] as $coord => $number) {
+                if (isset($cells[$coord]) || ! is_int($number) && ! is_float($number)) {
+                    continue;
+                }
+                try {
+                    $worksheet->setCellValue((string) $coord, (float) $number);
+                } catch (\Throwable $e) {
+                    $this->rememberError((string) $coord.': '.$e->getMessage());
+                }
+            }
         }
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
 
@@ -577,12 +587,12 @@ class ExcelRecapFormulaLinker
             }
         }
         $coordinate = [$column, $row];
-        if (is_int($override) || is_float($override)) {
+        $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+        if ((is_int($override) || is_float($override)) && ! $this->formulaOwnsTotal($formula)) {
             $worksheet->setCellValue($coordinate, (float) $override);
 
             return;
         }
-        $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
         if (str_starts_with($formula, '=')) {
             try {
                 $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
@@ -745,7 +755,7 @@ class ExcelRecapFormulaLinker
             $formula = is_string($formula) ? ltrim($formula) : '';
             $hasFormula = str_starts_with($formula, '=');
             $coordinate = [(int) $index + 1, (int) $sheetRow['excel_row']];
-            if ($cenaIndex !== null && (int) $index === (int) $cenaIndex && $sheetRow['cena'] !== null) {
+            if ($cenaIndex !== null && (int) $index === (int) $cenaIndex && $sheetRow['cena'] !== null && ! $this->formulaOwnsTotal($formula)) {
                 $worksheet->setCellValue($coordinate, $sheetRow['cena']);
                 continue;
             }
@@ -1052,6 +1062,18 @@ class ExcelRecapFormulaLinker
         }
 
         return $out;
+    }
+
+    private function formulaOwnsTotal(string $formula): bool
+    {
+        if ($formula === '' || ! str_starts_with($formula, '=')) {
+            return false;
+        }
+        if (preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1) {
+            return true;
+        }
+
+        return str_contains($formula, '*');
     }
 
     /**
