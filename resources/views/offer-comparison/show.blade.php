@@ -25,8 +25,8 @@
     .oc-recap td, .oc-recap th { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
     .oc-recap th { font-size: 0.68rem; color: #6c757d; text-align: center; font-weight: 600; background: #f8f9fa; }
     .oc-recap.oc-recap-sheet { table-layout: fixed; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11pt; background: #fff; border-collapse: collapse; }
-    .oc-recap.oc-recap-sheet td, .oc-recap.oc-recap-sheet th { border: 1px solid #d4d4d4; padding: 0 3px; font-size: 11pt; line-height: 1.15; font-family: Calibri, "Segoe UI", Arial, sans-serif; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
-    .oc-recap.oc-recap-sheet th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
+    .oc-recap.oc-recap-sheet td, .oc-recap.oc-recap-sheet th { border: 1px solid #d4d4d4; padding: 1px 4px; font-size: 11pt; line-height: 1.2; font-family: Calibri, "Segoe UI", Arial, sans-serif; white-space: nowrap; vertical-align: bottom; }
+    .oc-recap.oc-recap-sheet thead th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
     .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 1; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 36px; width: 36px; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
@@ -1619,7 +1619,18 @@
                 $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
                 $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
                 $excelCopy = is_array($sheetGrids[$recapKey] ?? null) ? $sheetGrids[$recapKey] : null;
-                $showExcelCopy = is_array($excelCopy['rows'] ?? null) && $excelCopy['rows'] !== [];
+                $showExcelCopy = false;
+                foreach (is_array($excelCopy['rows'] ?? null) ? $excelCopy['rows'] : [] as $excelCopyRow) {
+                    foreach (is_array($excelCopyRow['cells'] ?? null) ? $excelCopyRow['cells'] : [] as $excelCopyCell) {
+                        if (! is_array($excelCopyCell) || ! empty($excelCopyCell['skip'])) {
+                            continue;
+                        }
+                        if (trim((string) ($excelCopyCell['t'] ?? '')) !== '' || trim((string) ($excelCopyCell['formula'] ?? '')) !== '') {
+                            $showExcelCopy = true;
+                            break 2;
+                        }
+                    }
+                }
                 $showTrackingTable = ! $showExcelCopy;
             @endphp
             @if($showExcelCopy)

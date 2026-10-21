@@ -81,7 +81,7 @@
                             $calculated = is_array($recapCalc[$excelRow] ?? null) ? $recapCalc[$excelRow] : [];
                             $cells = is_array($recapRow['cells'] ?? null) ? $recapRow['cells'] : [];
                         @endphp
-                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}" @if($lineId > 0) data-line-id="{{ $lineId }}" @endif @if(! empty($recapRow['h'])) style="height: {{ (int) $recapRow['h'] }}px;" @endif>
+                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}" @if($lineId > 0) data-line-id="{{ $lineId }}" @endif>
                             <th class="oc-xl-rowhead">{{ $excelRow > 0 ? $excelRow : '' }}</th>
                             @foreach($cells as $cellIndex => $cell)
                                 @if(! empty($cell['skip']))

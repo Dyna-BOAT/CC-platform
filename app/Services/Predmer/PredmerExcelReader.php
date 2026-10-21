@@ -1407,7 +1407,7 @@ class PredmerExcelReader
         $startExcel = $startIndex + 1;
         $endExcel = $lastIndex + 1;
         $fromCol = 1;
-        $toCol = max(1, $width);
+        $toCol = 1;
         for ($index = $startIndex; $index <= $lastIndex; $index++) {
             $excelRow = $index + 1;
             $source = $rows[$index] ?? [];
