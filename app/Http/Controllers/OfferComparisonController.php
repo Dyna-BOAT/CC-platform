@@ -32,6 +32,7 @@ use App\Services\Predmer\PredmerWorkbookPriceMask;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
 use App\Support\CellNoteHistory;
+use App\Support\ExcelSheetCopy;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferPriceFormat;
@@ -4344,6 +4345,32 @@ class OfferComparisonController extends Controller
                 ];
             }
         }
+        foreach (ExcelSheetCopy::listedSheets($comparison) as $extra) {
+            $file = $extra['file'];
+            $sheet = $extra['sheet'];
+            $duplicate = false;
+            foreach ($rows as $row) {
+                if (ExcelSheetCopy::sameSheet($row['file'], $row['sheet'], $file, $sheet)) {
+                    $duplicate = true;
+                    break;
+                }
+            }
+            if ($duplicate || ($file === '' && $sheet === '')) {
+                continue;
+            }
+            $rows[] = [
+                'file' => $file,
+                'sheet' => $sheet,
+                'rows' => 0,
+                'key' => $this->packSheet($file, $sheet),
+                'role' => 'rekapitulacija',
+            ];
+        }
+        foreach ($rows as $index => $row) {
+            if (ExcelSheetCopy::isRecapSheet($comparison, (string) $row['file'], (string) $row['sheet'])) {
+                $rows[$index]['role'] = 'rekapitulacija';
+            }
+        }
         usort($rows, function (array $a, array $b) use ($order) {
             $ia = $order[$a['file'].'||'.$a['sheet']] ?? 100000;
             $ib = $order[$b['file'].'||'.$b['sheet']] ?? 100000;
@@ -4496,7 +4523,12 @@ class OfferComparisonController extends Controller
                             $w->whereNull('source_sheet')->orWhere('source_sheet', '');
                         });
                     } else {
-                        $q->where('source_sheet', $name);
+                        $short = ExcelSheetCopy::shortSheet($name);
+                        $names = array_values(array_unique(array_filter(
+                            [$name, $short],
+                            static fn (string $value) => $value !== ''
+                        )));
+                        $q->whereIn('source_sheet', $names);
                     }
                 });
             }

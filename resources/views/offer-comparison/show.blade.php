@@ -1362,8 +1362,13 @@
             <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:280px;"
                     data-base-url="{{ route('offer-comparison.show', $comparison) }}">
                 @forelse(($sheetFilterOptions ?? []) as $sheetOpt)
+                    @php
+                        $sheetOptName = ($sheetOpt['sheet'] ?? '') !== '' ? (string) $sheetOpt['sheet'] : 'Bez sheeta';
+                        $sheetOptShort = mb_strtolower(\App\Support\ExcelSheetCopy::shortSheet($sheetOptName));
+                        $sheetOptRecap = ($sheetOpt['role'] ?? '') === 'rekapitulacija' && ! str_contains($sheetOptShort, 'rekap');
+                    @endphp
                     <option value="{{ $sheetOpt['key'] }}" @selected(($sheetFilterSelected ?? '') === $sheetOpt['key'])>
-                        {{ ($sheetOpt['file'] ?? '') !== '' ? $sheetOpt['file'].' · ' : '' }}{{ ($sheetOpt['sheet'] ?? '') !== '' ? $sheetOpt['sheet'] : 'Bez sheeta' }}
+                        {{ ($sheetOpt['file'] ?? '') !== '' ? $sheetOpt['file'].' · ' : '' }}{{ $sheetOptName }}{{ $sheetOptRecap ? ' · Rekapitulacija' : '' }}
                         ({{ (int) ($sheetOpt['rows'] ?? 0) }})
                     </option>
                 @empty
@@ -1555,6 +1560,44 @@
                         'rows' => $rows,
                     ];
                 }
+                $selectedSheetOpt = null;
+                foreach (($sheetFilterOptions ?? []) as $sheetOpt) {
+                    if (($sheetOpt['key'] ?? '') !== '' && ($sheetOpt['key'] ?? '') === ($sheetFilterSelected ?? '')) {
+                        $selectedSheetOpt = $sheetOpt;
+                        break;
+                    }
+                }
+                if (is_array($selectedSheetOpt)) {
+                    $selectedFile = trim((string) ($selectedSheetOpt['file'] ?? ''));
+                    $selectedSheetName = trim((string) ($selectedSheetOpt['sheet'] ?? ''));
+                    $selectedBlockExists = false;
+                    foreach ($sheetBlocks as $existingBlock) {
+                        if (\App\Support\ExcelSheetCopy::sameSheet(
+                            (string) ($existingBlock['file'] ?? ''),
+                            (string) ($existingBlock['sheet'] ?? ''),
+                            $selectedFile,
+                            $selectedSheetName
+                        )) {
+                            $selectedBlockExists = true;
+                            break;
+                        }
+                    }
+                    if (! $selectedBlockExists && ($selectedFile !== '' || $selectedSheetName !== '')) {
+                        unset($sheetBlocks['__legacy__']);
+                        $sheetBlocks[$selectedFile.'||'.$selectedSheetName] = [
+                            'file' => $selectedFile,
+                            'sheet' => $selectedSheetName,
+                            'headers' => [],
+                            'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                            'cena_index' => null,
+                            'kolicina_index' => null,
+                            'ukupno_index' => null,
+                            'cena_indexes' => [],
+                            'header_height_px' => null,
+                            'rows' => [],
+                        ];
+                    }
+                }
                 $composedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
             @endphp
             @foreach($sheetBlocks as $block)
@@ -1611,25 +1654,29 @@
                 };
             @endphp
             @php
-                $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
-                $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
-                $formulaGrids = is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [];
                 $sheetIsRecap = \App\Support\ExcelSheetCopy::isRecapSheet($comparison, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
-                $excelCopy = \App\Support\ExcelSheetCopy::find($sheetGrids, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
-                if ($sheetIsRecap && ! \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : [])) {
-                    $formulaGrid = \App\Support\ExcelSheetCopy::find($formulaGrids, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
-                    $excelCopy = is_array($formulaGrid) ? \App\Support\ExcelSheetCopy::fromFormulaGrid($formulaGrid) : null;
-                }
-                if ($sheetIsRecap && ! \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : [])) {
-                    $excelCopy = \App\Support\ExcelSheetCopy::fromComparisonRows(is_array($block['rows'] ?? null) ? $block['rows'] : []);
-                }
+                $excelCopy = $sheetIsRecap
+                    ? \App\Support\ExcelSheetCopy::resolve(
+                        $comparison,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($block['rows'] ?? null) ? $block['rows'] : []
+                    )
+                    : \App\Support\ExcelSheetCopy::find(
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? '')
+                    );
                 $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
                 $showTrackingTable = ! $showExcelCopy && ! $sheetIsRecap;
             @endphp
             <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
-            @if($useExcelGrid)
+            @if($useExcelGrid || $sheetIsRecap)
                 <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
-                    {{ $block['file'] }} · {{ $block['sheet'] }}
+                    {{ $block['file'] }}{{ ($block['file'] ?? '') !== '' && ($block['sheet'] ?? '') !== '' ? ' · ' : '' }}{{ $block['sheet'] }}
+                    @if($sheetIsRecap)
+                        <span class="badge text-bg-secondary ms-1">Rekapitulacija</span>
+                    @endif
                 </div>
             @endif
             @if($showExcelCopy)
@@ -1762,7 +1809,9 @@
                 ])
             @endif
             @if($sheetIsRecap && ! $showExcelCopy)
-                <div class="small text-muted p-2 border bg-white">Kopija ovog sheeta nije sačuvana. Primeni sheetove da se učita kakav jeste. Izbor cena se tada resetuje.</div>
+                <div class="alert alert-light border m-2 mb-0">
+                    Sheet <strong>{{ $block['sheet'] }}</strong> je označen kao rekapitulacija. Kopija iz Excela nije sačuvana u ovom poređenju, zato se tabela ovde ne vidi. Primeni sheetove da se učita kakav jeste. Izbor cena se tada resetuje.
+                </div>
             @endif
             @if($showTrackingTable)
             <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
@@ -4097,7 +4146,8 @@ document.addEventListener('click', function (e) {
             document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
                 if (block.querySelector('.oc-recap-sheet') || block.getAttribute('data-oc-keep-sheet') === '1') {
                     const fileKey = block.getAttribute('data-file') || '__other__';
-                    const fileOk = !files || files.has(fileKey);
+                    const knownFile = Array.from(document.querySelectorAll('.js-oc-file-filter')).some((box) => box.value === fileKey);
+                    const fileOk = !files || files.has(fileKey) || !knownFile;
                     block.style.display = fileOk ? '' : 'none';
                     return;
                 }

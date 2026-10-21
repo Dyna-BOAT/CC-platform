@@ -69,6 +69,124 @@ class ExcelSheetCopy
         return null;
     }
 
+    public static function sameSheet(string $fileA, string $sheetA, string $fileB, string $sheetB): bool
+    {
+        $fileA = trim($fileA);
+        $fileB = trim($fileB);
+        if ($fileA !== '' && $fileB !== '' && $fileA !== $fileB) {
+            return false;
+        }
+        $sheetA = trim($sheetA);
+        $sheetB = trim($sheetB);
+        $shortA = self::shortSheet($sheetA);
+        $shortB = self::shortSheet($sheetB);
+
+        return $sheetA === $sheetB
+            || ($shortB !== '' && $sheetA === $shortB)
+            || ($shortA !== '' && $shortA === $sheetB)
+            || ($shortA !== '' && $shortA === $shortB);
+    }
+
+    /**
+     * Sheetovi označeni kao rekapitulacija, i njihove sačuvane kopije, i kad nema redova poređenja.
+     *
+     * @return list<array{file: string, sheet: string, role: string}>
+     */
+    public static function listedSheets(OfferComparison $comparison): array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $candidates = [];
+        $roles = is_array($meta['sheet_roles'] ?? null) ? $meta['sheet_roles'] : [];
+        foreach ($roles as $key => $role) {
+            if ($role !== 'rekapitulacija') {
+                continue;
+            }
+            $parts = explode('||', (string) $key, 2);
+            $candidates[] = [trim((string) ($parts[0] ?? '')), trim((string) ($parts[1] ?? ''))];
+        }
+        foreach (['excel_sheet_grids', 'excel_formula_grids'] as $metaKey) {
+            $grids = is_array($meta[$metaKey] ?? null) ? $meta[$metaKey] : [];
+            foreach ($grids as $key => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $parts = explode('||', (string) $key, 2);
+                $file = trim((string) ($parts[0] ?? ''));
+                $sheet = trim((string) ($parts[1] ?? ''));
+                if ($sheet === '') {
+                    $sheet = trim((string) ($grid['sheet'] ?? ''));
+                }
+                $candidates[] = [$file, $sheet];
+            }
+        }
+
+        $listed = [];
+        foreach ($candidates as [$file, $sheet]) {
+            if (($file === '' && $sheet === '') || ! self::isRecapSheet($comparison, $file, $sheet)) {
+                continue;
+            }
+            $duplicate = false;
+            foreach ($listed as $row) {
+                if (self::sameSheet($row['file'], $row['sheet'], $file, $sheet)) {
+                    $duplicate = true;
+                    break;
+                }
+            }
+            if ($duplicate) {
+                continue;
+            }
+            $listed[] = [
+                'file' => $file,
+                'sheet' => $sheet,
+                'role' => 'rekapitulacija',
+            ];
+        }
+
+        return $listed;
+    }
+
+    /**
+     * Puna kopija sheeta, pa formula grid, pa uvezeni redovi.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{cols: list<array{letter: string, w: int}>, rows: list<array<string, mixed>>}|null
+     */
+    public static function resolve(OfferComparison $comparison, string $file, string $sheet, array $rows = []): ?array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $sheetGrids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
+        $formulaGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        foreach (self::fileTries($file) as $fileTry) {
+            $found = self::find($sheetGrids, $fileTry, $sheet);
+            if (is_array($found) && self::hasContent($found)) {
+                return $found;
+            }
+        }
+        foreach (self::fileTries($file) as $fileTry) {
+            $formulaGrid = self::find($formulaGrids, $fileTry, $sheet);
+            $table = is_array($formulaGrid) ? self::fromFormulaGrid($formulaGrid) : null;
+            if (is_array($table) && self::hasContent($table)) {
+                return $table;
+            }
+        }
+        $fromRows = self::fromComparisonRows($rows);
+        if (is_array($fromRows) && self::hasContent($fromRows)) {
+            return $fromRows;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function fileTries(string $file): array
+    {
+        $file = trim($file);
+
+        return $file === '' ? [''] : [$file, ''];
+    }
+
     /**
      * @param  array<string, mixed>  $table
      */
@@ -184,7 +302,16 @@ class ExcelSheetCopy
             }
             $excelRow = (int) ($row['excel_row'] ?? 0);
             if ($excelRow < 1) {
-                continue;
+                $excelRow = (int) ($row['row_number'] ?? 0);
+            }
+            if ($excelRow < 1) {
+                $excelRow = (int) ($row['sort_order'] ?? 0);
+            }
+            if ($excelRow < 1) {
+                $excelRow = count($byRow) + 1;
+            }
+            while (isset($byRow[$excelRow])) {
+                $excelRow++;
             }
             $layout = is_array($row['layout_cells'] ?? null) ? $row['layout_cells'] : [];
             $cells = [];
@@ -269,7 +396,7 @@ class ExcelSheetCopy
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
-    private static function shortSheet(string $sheet): string
+    public static function shortSheet(string $sheet): string
     {
         $sheet = trim($sheet);
 
