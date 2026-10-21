@@ -83,11 +83,17 @@ class PredmerExcelReader
             }
             $sheetGridAttached = false;
             $recapAttached = false;
-            $layoutWidth = max($gridCount, $recapWidth);
+            $sheetUsedWidth = max(
+                $gridCount,
+                $recapWidth,
+                $this->usedWidth($sheet, 1, count($rows)),
+                $this->formulaWidth($formulaByCell, 1, count($rows))
+            );
+            $layoutWidth = $sheetUsedWidth;
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $isRecap = $recapAt !== null && $i >= $recapAt;
-                $count = $isRecap ? $recapWidth : $gridCount;
+                $count = max($isRecap ? $recapWidth : $gridCount, $sheetUsedWidth);
                 if ($sheetGrid !== null) {
                     $count = max($count, $sheetWidth);
                 }
@@ -97,7 +103,7 @@ class PredmerExcelReader
                 $gridFormulas = $this->formulaValues($sheet, $i + 1, $count, $formulaByCell);
                 $gridRaw = $this->rawValues($sheet, $i + 1, $count);
                 $rowImages = $imagesByRow[$i + 1] ?? [];
-                if (! $isRecap && $this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === []) {
+                if (! $isRecap && $this->empty($assoc) && ! $this->gridHasText($gridValues) && $rowImages === [] && ! $this->rowHasFormula($formulaByCell, $i + 1)) {
                     continue;
                 }
                 if ($isRecap && ! $this->gridHasText($gridValues) && $gridFormulas === [] && $rowImages === []) {
@@ -1247,25 +1253,25 @@ class PredmerExcelReader
                 return $i;
             }
         }
-        for ($i = $headerIndex + 6; $i < $n; $i++) {
-            if ($this->scoreHeaderRow($rows[$i] ?? []) >= 3) {
-                return $i;
-            }
-        }
-        for ($i = $headerIndex + 6; $i < $n; $i++) {
-            if (! $this->rowIsBlank($rows[$i] ?? [])) {
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $formulaByCell
+     */
+    private function rowHasFormula(array $formulaByCell, int $excelRow): bool
+    {
+        foreach ($formulaByCell as $coord => $formula) {
+            if (! is_string($formula) || ! str_starts_with($formula, '=')) {
                 continue;
             }
-            $j = $i + 1;
-            while ($j < $n && $this->rowIsBlank($rows[$j] ?? [])) {
-                $j++;
-            }
-            if ($this->looksLikeRecapBody($rows[$j] ?? []) && $this->looksLikeRecapBody($rows[$j + 1] ?? [])) {
-                return $j;
+            if (preg_match('/(\d+)$/', (string) $coord, $match) && (int) $match[1] === $excelRow) {
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     /** @param list<mixed> $row */

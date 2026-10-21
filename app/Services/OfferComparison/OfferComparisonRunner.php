@@ -832,6 +832,30 @@ class OfferComparisonRunner
     }
 
     /**
+     * @param  list<mixed>  $formulas
+     * @param  list<mixed>  $layoutCells
+     */
+    private function rowSumsPositions(array $formulas, array $layoutCells): bool
+    {
+        $texts = $formulas;
+        foreach ($layoutCells as $cell) {
+            if (is_array($cell) && is_string($cell['formula'] ?? null)) {
+                $texts[] = $cell['formula'];
+            }
+        }
+        foreach ($texts as $formula) {
+            if (! is_string($formula)) {
+                continue;
+            }
+            if (preg_match('/\bSUM(?:IF)?\s*\(/i', $formula)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param  list<string>|null  $onlySheets
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
@@ -886,7 +910,7 @@ class OfferComparisonRunner
                     break;
                 }
             }
-            $isException = $norm === null;
+            $isException = $norm === null || $this->rowSumsPositions($gridFormulas, $layoutCells);
             if (! $isException && ($norm['kolicina'] ?? null) === null) {
                 foreach ($layoutCells as $layoutCell) {
                     if (! is_array($layoutCell)) {
