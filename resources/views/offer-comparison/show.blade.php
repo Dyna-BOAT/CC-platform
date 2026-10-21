@@ -1694,6 +1694,7 @@
                         </th>
                         @endforeach
                         @endif
+                        @if(! empty($showPositionTracking))
                         @foreach($bids as $bid)
                             <th colspan="{{ $bidColCount }}" class="text-center" data-bid-col="{{ $bid->id }}">
                                 <span class="d-inline-flex align-items-center justify-content-center gap-1">
@@ -1725,6 +1726,7 @@
                                 @endif
                             </th>
                         @endforeach
+                        @endif
                     </tr>
                     <tr>
                         @unless($useExcelGrid)
@@ -1737,17 +1739,69 @@
                         <th></th>
                         <th></th>
                         @endunless
+                        @if(! empty($showPositionTracking))
                         @foreach($bids as $bid)
                             @foreach($bidColumns as $bidCol)
                                 <th data-bid-col="{{ $bid->id }}">{{ $bidCol['label'] }}</th>
                             @endforeach
                         @endforeach
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($block['rows'] as $row)
                         @if(($row['grid_section'] ?? '') === 'recap')
                             @continue
+                        @endif
+                        @if(($row['grid_layout'] ?? '') === 'exception')
+                            @php
+                                $layoutCells = is_array($row['layout_cells'] ?? null) ? $row['layout_cells'] : [];
+                                $exceptionSpan = $useExcelGrid ? count($excelHeaders) : 8;
+                                if (! empty($showPositionTracking)) {
+                                    foreach ($bids as $exceptionBid) {
+                                        $exceptionSpan += count($bidColumns);
+                                    }
+                                }
+                            @endphp
+                            @if($layoutCells !== [])
+                                <tr class="oc-xl-exception"
+                                    data-line-id="{{ (int) ($row['line_id'] ?? 0) }}"
+                                    data-nije-pozicija="1"
+                                    data-van-obrade="1"
+                                    data-source-sheet="{{ trim((string) ($row['source_sheet'] ?? '')) }}"
+                                    data-predmer-file="{{ trim((string) ($row['source_file'] ?? '')) !== '' ? trim((string) ($row['source_file'] ?? '')) : '__other__' }}">
+                                    <td colspan="{{ max(1, $exceptionSpan) }}">
+                                        <table class="oc-recap mb-0">
+                                            <tr @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif>
+                                                @foreach($layoutCells as $layoutCell)
+                                                    @if(! empty($layoutCell['skip']))
+                                                        @continue
+                                                    @endif
+                                                    @php
+                                                        $layoutText = trim((string) ($layoutCell['t'] ?? ''));
+                                                        $layoutFormula = trim((string) ($layoutCell['formula'] ?? ''));
+                                                        $layoutIndex = (int) ($layoutCell['i'] ?? 0);
+                                                        $layoutCalc = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$layoutIndex] ?? '') : '';
+                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ! \App\Support\PredmerSifra::isCellCode($layoutText)) {
+                                                            $layoutText = $fmtPrice((float) $layoutCalc);
+                                                        }
+                                                    @endphp
+                                                    <td @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
+                                                        @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
+                                                        <span class="js-oc-cell-value">{{ $layoutText }}</span>
+                                                        @if($layoutFormula !== '')
+                                                            <div class="oc-xl-formula">{{ $layoutFormula }}</div>
+                                                        @endif
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                @if(empty($showPositionTracking))
+                                    @continue
+                                @endif
+                            @endif
                         @endif
                         @php
                             $kind = $row['kind'] ?? 'ok';
@@ -2070,6 +2124,7 @@
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @endif
+                            @if(! empty($showPositionTracking))
                             @foreach($bids as $bid)
                                 @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
                                 @if(! $v)
@@ -2232,6 +2287,7 @@
                                     @endforeach
                                 @endif
                             @endforeach
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

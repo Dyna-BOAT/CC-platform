@@ -372,6 +372,10 @@ class OfferComparisonRunner
                     'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
                     'row' => $item['row_number'] ?? null,
                     'height_px' => $item['grid_row_height_px'] ?? null,
+                    'layout' => ($item['grid_layout'] ?? '') === 'exception' ? 'exception' : 'position',
+                    'layout_cells' => ($item['grid_layout'] ?? '') === 'exception' && is_array($item['layout_cells'] ?? null)
+                        ? array_values($item['layout_cells'])
+                        : [],
                 ];
             }
             foreach ($manualLineSnapshots as $snap) {
@@ -865,7 +869,37 @@ class OfferComparisonRunner
                 'row_number' => $raw['row_number'] ?? null,
             ]);
             $gridImages = is_array($raw['grid_images'] ?? null) ? $raw['grid_images'] : [];
-            if ($norm === null && $gridImages === []) {
+            $gridValues = is_array($raw['grid_values'] ?? null) ? array_values($raw['grid_values']) : [];
+            $gridFormulas = is_array($raw['grid_formulas'] ?? null) ? array_values($raw['grid_formulas']) : [];
+            $layoutCells = is_array($raw['layout_cells'] ?? null) ? array_values($raw['layout_cells']) : [];
+            $hasGridText = false;
+            foreach ($gridValues as $gridValue) {
+                if (trim((string) $gridValue) !== '') {
+                    $hasGridText = true;
+                    break;
+                }
+            }
+            $hasFormula = false;
+            foreach ($gridFormulas as $gridFormula) {
+                if (is_string($gridFormula) && str_starts_with(ltrim($gridFormula), '=')) {
+                    $hasFormula = true;
+                    break;
+                }
+            }
+            $isException = $norm === null;
+            if (! $isException && ($norm['kolicina'] ?? null) === null) {
+                foreach ($layoutCells as $layoutCell) {
+                    if (! is_array($layoutCell)) {
+                        continue;
+                    }
+                    $layoutFormula = (string) ($layoutCell['formula'] ?? '');
+                    if ((int) ($layoutCell['cs'] ?? 1) > 1 || preg_match('/\bSUM\s*\(/i', $layoutFormula)) {
+                        $isException = true;
+                        break;
+                    }
+                }
+            }
+            if ($norm === null && ! $hasGridText && $gridImages === [] && ! $hasFormula) {
                 continue;
             }
             if ($norm === null) {
@@ -876,18 +910,19 @@ class OfferComparisonRunner
             $poz = $norm['pozicija_predmera'] ?? null;
             $opis = $norm['opis_aktivnosti'] ?? null;
             $cells = is_array($raw['cells'] ?? null) ? $raw['cells'] : [];
-            $gridValues = is_array($raw['grid_values'] ?? null) ? array_values($raw['grid_values']) : [];
             $gridHeaders = is_array($raw['grid_headers'] ?? null) ? array_values($raw['grid_headers']) : [];
             $sheetName = isset($raw['sheet']) ? (string) $raw['sheet'] : '';
             $rowNo = isset($raw['row_number']) ? (int) $raw['row_number'] : 0;
-            $hasGridText = false;
-            foreach ($gridValues as $gridValue) {
-                if (trim((string) $gridValue) !== '') {
-                    $hasGridText = true;
-                    break;
+            if ($isException && ($opis === null || $opis === '')) {
+                foreach ($layoutCells as $layoutCell) {
+                    $layoutText = trim((string) (is_array($layoutCell) ? ($layoutCell['t'] ?? '') : ''));
+                    if ($layoutText !== '') {
+                        $opis = $layoutText;
+                        break;
+                    }
                 }
             }
-            if (! $hasGridText && $gridImages === [] && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
+            if (! $hasGridText && $gridImages === [] && ! $hasFormula && ($opis === null || $opis === '') && $sifra === null && $rb === null) {
                 continue;
             }
             $key = 'xl:'.md5(($sourceFile ?? '').'|'.$sheetName.'|'.$rowNo);
@@ -895,6 +930,11 @@ class OfferComparisonRunner
             $kolicina = isset($norm['kolicina']) ? (float) $norm['kolicina'] : null;
             $cena = isset($norm['cena']) ? (float) $norm['cena'] : null;
             $ukupno = isset($norm['vrednost_izlazna_ponuda']) ? (float) $norm['vrednost_izlazna_ponuda'] : null;
+            if ($isException) {
+                $kolicina = null;
+                $cena = null;
+                $ukupno = null;
+            }
             if ($ukupno === null && $kolicina !== null && $cena !== null) {
                 $ukupno = round($kolicina * $cena, 4);
             }
@@ -904,7 +944,7 @@ class OfferComparisonRunner
                 'sifra' => $sifra,
                 'redni_broj' => $rb !== null ? (string) $rb : ($poz !== null ? (string) $poz : null),
                 'opis' => $opis,
-                'jm' => $norm['jedinica_mere'] ?? null,
+                'jm' => $isException ? null : ($norm['jedinica_mere'] ?? null),
                 'kolicina' => $kolicina,
                 'cena' => $cena,
                 'ukupno' => $ukupno,
@@ -914,7 +954,9 @@ class OfferComparisonRunner
                 'row_number' => $rowNo > 0 ? $rowNo : null,
                 'grid_headers' => $gridHeaders,
                 'grid_values' => $gridValues,
-                'grid_formulas' => is_array($raw['grid_formulas'] ?? null) ? array_values($raw['grid_formulas']) : [],
+                'grid_formulas' => $gridFormulas,
+                'grid_layout' => $isException ? 'exception' : 'position',
+                'layout_cells' => $isException ? $layoutCells : [],
                 'grid_raw' => is_array($raw['grid_raw'] ?? null) ? array_values($raw['grid_raw']) : [],
                 'grid_images' => $gridImages,
                 'grid_row_height_px' => $raw['grid_row_height_px'] ?? null,

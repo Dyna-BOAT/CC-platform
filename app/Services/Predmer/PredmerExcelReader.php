@@ -83,6 +83,7 @@ class PredmerExcelReader
             }
             $sheetGridAttached = false;
             $recapAttached = false;
+            $layoutWidth = max($gridCount, $recapWidth);
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $isRecap = $recapAt !== null && $i >= $recapAt;
@@ -116,6 +117,7 @@ class PredmerExcelReader
                     'grid_header_height_px' => $headerHeightPx,
                     'grid_cena_index' => $columnMap['cena'] ?? null,
                     'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
+                    'layout_cells' => $this->layoutCells($sheet, $i + 1, max($count, $layoutWidth), $formulaByCell, $row),
                 ];
                 if ($recapTable !== null && ! $recapAttached) {
                     $item['recap_table'] = $recapTable;
@@ -988,6 +990,67 @@ class PredmerExcelReader
         }
 
         return $any ? $vals : [];
+    }
+
+    /**
+     * Ćelije jednog reda onako kako stoje u Excelu, sa spajanjem. Nisu vezane za header predmera.
+     *
+     * @param  list<mixed>  $sourceRow
+     * @param  array<string, string>  $formulaByCell
+     * @return list<array<string, mixed>>
+     */
+    private function layoutCells(Worksheet $sheet, int $excelRow, int $width, array $formulaByCell, array $sourceRow): array
+    {
+        $skip = [];
+        $span = [];
+        foreach ($sheet->getMergeCells() as $range) {
+            try {
+                [$start, $end] = Coordinate::rangeBoundaries($range);
+            } catch (\Throwable) {
+                continue;
+            }
+            $r1 = (int) $start[1];
+            $r2 = (int) $end[1];
+            $c1 = (int) $start[0];
+            $c2 = (int) $end[0];
+            if ($excelRow < $r1 || $excelRow > $r2 || $c1 > $width) {
+                continue;
+            }
+            $c2 = min($width, $c2);
+            if ($excelRow === $r1) {
+                $span[$c1] = ['cs' => $c2 - $c1 + 1, 'rs' => $r2 - $r1 + 1];
+            }
+            for ($c = $c1; $c <= $c2; $c++) {
+                if (! ($excelRow === $r1 && $c === $c1)) {
+                    $skip[$c] = true;
+                }
+            }
+        }
+        $cells = [];
+        for ($c = 1; $c <= $width; $c++) {
+            if (isset($skip[$c])) {
+                $cells[] = ['skip' => 1];
+                continue;
+            }
+            $coord = Coordinate::stringFromColumnIndex($c).$excelRow;
+            $formula = $formulaByCell[$coord] ?? '';
+            if (! is_string($formula) || ! str_starts_with($formula, '=')) {
+                $formula = '';
+            }
+            $text = trim((string) ($sourceRow[$c - 1] ?? ''));
+            $entry = ['i' => $c - 1, 't' => $text, 'formula' => $formula];
+            if (isset($span[$c])) {
+                if ($span[$c]['cs'] > 1) {
+                    $entry['cs'] = $span[$c]['cs'];
+                }
+                if ($span[$c]['rs'] > 1) {
+                    $entry['rs'] = $span[$c]['rs'];
+                }
+            }
+            $cells[] = $entry;
+        }
+
+        return $cells;
     }
 
     /**

@@ -817,6 +817,10 @@ class OfferComparisonController extends Controller
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
         $pecatIstorija = $this->pecatHistoryForView($comparison);
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
+        $trackingUser = Auth::user();
+        $showPositionTracking = $trackingUser
+            && method_exists($trackingUser, 'hasAnyRole')
+            && $trackingUser->hasAnyRole(['admin', 'superadmin']);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -858,7 +862,8 @@ class OfferComparisonController extends Controller
             'stampedBidIds',
             'pecatIstorija',
             'hidePredmerPrices',
-            'formulaErrors'
+            'formulaErrors',
+            'showPositionTracking'
         ));
     }
 
