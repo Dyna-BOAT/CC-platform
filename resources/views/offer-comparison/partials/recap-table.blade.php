@@ -46,6 +46,9 @@
         foreach ($recapCols as $colMeta) {
             $recapWidth += is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta;
         }
+        if ($recapCols !== []) {
+            $recapWidth += 36;
+        }
     @endphp
     <div class="mt-3">
         @if(($recapHeading ?? 'Rekapitulacija') !== '')
@@ -55,11 +58,20 @@
             <table class="oc-recap oc-recap-sheet mb-0" @if($recapWidth > 0) style="width: {{ $recapWidth }}px;" @endif>
                 @if($recapCols !== [])
                     <colgroup>
+                        <col style="width: 36px">
                         @foreach($recapCols as $colMeta)
                             @php $colWidth = is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta; @endphp
                             <col style="width: {{ $colWidth }}px">
                         @endforeach
                     </colgroup>
+                    <thead>
+                        <tr>
+                            <th class="oc-xl-rowhead"></th>
+                            @foreach($recapCols as $colMeta)
+                                <th>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
                 @endif
                 <tbody>
                     @foreach($recapRows as $recapRow)
@@ -70,6 +82,7 @@
                             $cells = is_array($recapRow['cells'] ?? null) ? $recapRow['cells'] : [];
                         @endphp
                         <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}" @if($lineId > 0) data-line-id="{{ $lineId }}" @endif @if(! empty($recapRow['h'])) style="height: {{ (int) $recapRow['h'] }}px;" @endif>
+                            <th class="oc-xl-rowhead">{{ $excelRow > 0 ? $excelRow : '' }}</th>
                             @foreach($cells as $cellIndex => $cell)
                                 @if(! empty($cell['skip']))
                                     @continue
