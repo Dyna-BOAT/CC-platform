@@ -1722,6 +1722,26 @@
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
                         ];
                     }
+                    $sheetFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
+                    $sheetFormulaTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
+                    foreach ($sheetFormulaValues as $formulaSheetTitle => $formulaSheetRows) {
+                        if (mb_strtolower(trim((string) $formulaSheetTitle)) !== $sheetFormulaTitle || ! is_array($formulaSheetRows)) {
+                            continue;
+                        }
+                        foreach ($formulaSheetRows as $formulaExcelRow => $formulaCols) {
+                            if (! is_array($formulaCols)) {
+                                continue;
+                            }
+                            $formulaRowNo = (int) $formulaExcelRow;
+                            $existingFormula = is_array($recapCalc[$formulaRowNo] ?? null) ? $recapCalc[$formulaRowNo] : [];
+                            foreach ($formulaCols as $formulaIndex => $formulaRaw) {
+                                if (! isset($existingFormula[$formulaIndex]) || $existingFormula[$formulaIndex] === '' || $existingFormula[$formulaIndex] === null) {
+                                    $existingFormula[$formulaIndex] = $formulaRaw;
+                                }
+                            }
+                            $recapCalc[$formulaRowNo] = $existingFormula;
+                        }
+                    }
                 @endphp
                 @include('offer-comparison.partials.recap-table', [
                     'recapTable' => $excelCopy,
@@ -3199,13 +3219,27 @@ window.ocPaintFormulaCells = function (list) {
     const grid = document.getElementById('oc-cmp-scroll');
     if (!grid || !Array.isArray(list)) return;
     list.forEach(function (cell) {
-        if (!cell || cell.line_id === undefined || cell.index === undefined) return;
-        grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + cell.line_id + '"]').forEach(function (tr) {
-            const td = tr.querySelector('td[data-oc-col="g-' + cell.index + '"]');
+        if (!cell || !cell.formatted) return;
+        const paint = function (td) {
             if (!td) return;
             const value = td.querySelector('.js-oc-cell-value');
-            if (value && cell.formatted) value.textContent = cell.formatted;
-        });
+            if (!value || value.getAttribute('data-oc-predmer-kind') === 'cena') return;
+            value.textContent = cell.formatted;
+        };
+        if (cell.addr) {
+            const sheet = cell.sheet ? String(cell.sheet) : '';
+            const root = sheet
+                ? (grid.querySelector('.js-oc-sheet-block[data-sheet="' + sheet.replace(/"/g, '\\"') + '"]') || grid)
+                : grid;
+            root.querySelectorAll('[data-oc-addr="' + String(cell.addr).replace(/"/g, '') + '"]').forEach(function (td) {
+                paint(td);
+            });
+        }
+        if (cell.line_id && cell.index !== undefined) {
+            grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + cell.line_id + '"]').forEach(function (tr) {
+                paint(tr.querySelector('td[data-oc-col="g-' + cell.index + '"]'));
+            });
+        }
     });
 };
 document.addEventListener('click', function (e) {

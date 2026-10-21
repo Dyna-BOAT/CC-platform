@@ -165,8 +165,8 @@
                                     $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
                                     $formulaCalculates = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1
                                         || preg_match('/[+\-*\/]/', $formula) === 1;
-                                    $keepImportedFormat = ! $formulaCalculates && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
-                                    if (! $keepImportedFormat && $formula !== '' && is_numeric($calcRaw)) {
+                                    $keepImportedFormat = $formula === '' && ! is_numeric($calcRaw) && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
+                                    if (! $keepImportedFormat && is_numeric($calcRaw) && ($formula !== '' || ! \App\Support\PredmerSifra::isCellCode($text))) {
                                         $text = $formatCode !== ''
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
                                             : $fmtPrice((float) $calcRaw);

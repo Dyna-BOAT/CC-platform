@@ -26,6 +26,9 @@ class ExcelRecapFormulaLinker
     /** @var list<string> */
     private array $errors = [];
 
+    /** @var array<string, array<int, array<int, string>>> */
+    private array $sheetFormulaValues = [];
+
     private bool $gridMode = false;
     /**
      * @param  list<array<string, mixed>>  $rows
@@ -34,6 +37,7 @@ class ExcelRecapFormulaLinker
     public function values(OfferComparison $comparison, array $rows): array
     {
         $this->errors = [];
+        $this->sheetFormulaValues = [];
         $this->gridMode = $this->hasFormulaGrid($comparison);
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === [] && ! $this->gridMode) {
@@ -165,6 +169,14 @@ class ExcelRecapFormulaLinker
      * @param  list<string>  $sheets  prazno = svi sheetovi; rekapitulacija ulazi uvek
      * @return list<array{line_id: int, index: int, formatted: string}>
      */
+    /**
+     * @return array<string, array<int, array<int, string>>>
+     */
+    public function sheetFormulaValues(): array
+    {
+        return $this->sheetFormulaValues;
+    }
+
     public function responseCells(OfferComparison $comparison, array $sheets = []): array
     {
         $comparison->loadMissing('lines');
@@ -229,7 +241,36 @@ class ExcelRecapFormulaLinker
                     'line_id' => $lineId,
                     'index' => (int) $index,
                     'formatted' => OfferPriceFormat::format((float) $raw, $format),
+                    'addr' => $this->columnAddress((int) $index, (int) ($row['excel_row'] ?? 0)),
+                    'sheet' => $sheet,
                 ];
+            }
+        }
+        foreach ($this->sheetFormulaValues as $sheet => $byRow) {
+            $isRecap = PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet);
+            if ($limit !== [] && ! $isRecap && ! isset($limit[$sheet])) {
+                continue;
+            }
+            $priceColumns = $this->priceColumnsForSheet($comparison, $sheet);
+            foreach ($byRow as $excelRow => $cols) {
+                if (! is_array($cols)) {
+                    continue;
+                }
+                foreach ($cols as $index => $raw) {
+                    if (! is_numeric($raw)) {
+                        continue;
+                    }
+                    if ($priceColumns['cena'] !== null && (int) $index === (int) $priceColumns['cena']) {
+                        continue;
+                    }
+                    $out[] = [
+                        'line_id' => 0,
+                        'index' => (int) $index,
+                        'formatted' => OfferPriceFormat::format((float) $raw, $format),
+                        'addr' => $this->columnAddress((int) $index, (int) $excelRow),
+                        'sheet' => $sheet,
+                    ];
+                }
             }
         }
 
@@ -472,20 +513,44 @@ class ExcelRecapFormulaLinker
         $out = [];
         try {
             Calculation::getInstance($spreadsheet)->clearCalculationCache();
+            $seenRows = [];
             foreach ($rows as $row) {
                 $worksheet = $sheets[$row['sheet']] ?? null;
                 if (! $worksheet instanceof Worksheet) {
                     continue;
                 }
                 $excelRow = (int) ($row['excel_row'] ?? 0);
+                $seenRows[$row['sheet']][$excelRow] = true;
                 $merged = is_array($row['formulas'] ?? null) ? $row['formulas'] : [];
                 foreach ($formulaIndex[$row['sheet']][$excelRow] ?? [] as $index => $formula) {
                     $merged[(int) $index] = $formula;
                 }
                 $row['formulas'] = $merged;
                 $values = $this->calculatedFormulas($worksheet, $row);
+                $this->rememberSheetFormula((string) $row['sheet'], $excelRow, $values);
                 if ($row['match_key'] !== '' && $values !== []) {
                     $out[$row['match_key']] = $values;
+                }
+            }
+            foreach ($formulaIndex as $sheet => $byRow) {
+                $worksheet = $sheets[$sheet] ?? null;
+                if (! $worksheet instanceof Worksheet || ! is_array($byRow)) {
+                    continue;
+                }
+                foreach ($byRow as $excelRow => $formulas) {
+                    if (isset($seenRows[$sheet][(int) $excelRow]) || ! is_array($formulas)) {
+                        continue;
+                    }
+                    $values = $this->calculatedFormulas($worksheet, [
+                        'sheet' => $sheet,
+                        'excel_row' => (int) $excelRow,
+                        'formulas' => $formulas,
+                        'cells' => [],
+                        'cena' => null,
+                        'cena_index' => null,
+                        'match_key' => '',
+                    ]);
+                    $this->rememberSheetFormula($sheet, (int) $excelRow, $values);
                 }
             }
         } catch (\Throwable $e) {
@@ -654,6 +719,7 @@ class ExcelRecapFormulaLinker
                 $worksheet = $sheets[$title];
                 foreach ($sheetRows as $sheetRow) {
                     $values = $this->calculatedFormulas($worksheet, $sheetRow);
+                    $this->rememberSheetFormula((string) $title, (int) ($sheetRow['excel_row'] ?? 0), $values);
                     if ($sheetRow['match_key'] !== '' && $values !== []) {
                         $out[$sheetRow['match_key']] = $values;
                     }
@@ -817,6 +883,56 @@ class ExcelRecapFormulaLinker
         }
 
         return $bySheet;
+    }
+
+    /**
+     * @param  array<int, string>  $values
+     */
+    private function rememberSheetFormula(string $sheet, int $row, array $values): void
+    {
+        if ($sheet === '' || $row < 1) {
+            return;
+        }
+        foreach ($values as $index => $raw) {
+            if (! is_numeric($raw)) {
+                continue;
+            }
+            $this->sheetFormulaValues[$sheet][$row][(int) $index] = (string) $raw;
+        }
+    }
+
+    private function columnAddress(int $index, int $row): string
+    {
+        if ($row < 1 || $index < 0) {
+            return '';
+        }
+        try {
+            return Coordinate::stringFromColumnIndex($index + 1).$row;
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * @return array{cena: ?int, ukupno: ?int, kolicina: ?int}
+     */
+    private function priceColumnsForSheet(OfferComparison $comparison, string $sheet): array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $grids = is_array($meta['excel_grids'] ?? null) ? $meta['excel_grids'] : [];
+        $wanted = $this->sheetTitle($sheet);
+        foreach ($grids as $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            if ($this->sheetTitle((string) ($grid['sheet'] ?? '')) !== $wanted) {
+                continue;
+            }
+
+            return $this->priceColumns($comparison, (string) ($grid['file'] ?? ''), (string) ($grid['sheet'] ?? ''));
+        }
+
+        return ['cena' => null, 'ukupno' => null, 'kolicina' => null];
     }
 
     /**

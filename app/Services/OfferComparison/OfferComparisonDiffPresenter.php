@@ -94,6 +94,7 @@ class OfferComparisonDiffPresenter
             'rows' => $rows,
             'missing_materijal_count' => $missingMaterijalCount,
             'formula_errors' => $formulaErrors,
+            'formula_sheet_values' => $formulaLinker->sheetFormulaValues(),
         ];
     }
 
