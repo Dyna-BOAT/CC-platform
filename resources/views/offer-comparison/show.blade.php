@@ -1615,12 +1615,9 @@
             @endif
             @php
                 $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
-                $sheetRoleNow = $comparison->sheetRole($block['file'] ?? '', $block['sheet'] ?? '');
-                $isRecapDocument = $sheetRoleNow === 'rekapitulacija'
-                    || \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet((string) ($block['sheet'] ?? ''));
                 $sheetGrids = is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [];
                 $excelCopy = is_array($sheetGrids[$recapKey] ?? null) ? $sheetGrids[$recapKey] : null;
-                $showTrackingTable = empty($excelCopy) || (! empty($showPositionTracking) && ! $isRecapDocument);
+                $showTrackingTable = empty($excelCopy);
             @endphp
             @if($excelCopy)
                 @php

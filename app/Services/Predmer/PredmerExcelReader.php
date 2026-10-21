@@ -44,9 +44,32 @@ class PredmerExcelReader
             $rows = $sheet->toArray(null, true, true, false);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
-                $orphan = $this->formulaGrid($sheet, $rows, $formulaByCell);
-                if (($orphan['cells'] ?? []) !== []) {
-                    $orphanGrids[$title] = $orphan;
+                $width = max(
+                    $this->usedWidth($sheet, 1, max(1, count($rows))),
+                    $this->formulaWidth($formulaByCell, 1, max(1, count($rows)))
+                );
+                $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $width, $formulaByCell) : null;
+                $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell);
+                if ($sheetGrid !== null || ($formulaGrid['cells'] ?? []) !== []) {
+                    $item = [
+                        'sheet' => $sheet->getTitle(),
+                        'row_number' => 1,
+                        'grid_section' => 'predmer',
+                        'cells' => [],
+                        'grid_headers' => [],
+                        'grid_values' => [' '],
+                        'grid_formulas' => [],
+                        'grid_raw' => [],
+                        'grid_images' => [],
+                        'layout_cells' => [],
+                    ];
+                    if ($sheetGrid !== null) {
+                        $item['sheet_grid'] = $sheetGrid;
+                    }
+                    if (($formulaGrid['cells'] ?? []) !== []) {
+                        $item['formula_grid'] = $formulaGrid;
+                    }
+                    $out[] = $item;
                 }
                 continue;
             }
@@ -1315,7 +1338,7 @@ class PredmerExcelReader
     private function usedWidth(Worksheet $sheet, int $startExcelRow, int $lastExcelRow): int
     {
         $max = 1;
-        $highest = min(40, Coordinate::columnIndexFromString($sheet->getHighestColumn() ?: 'A'));
+        $highest = min(256, Coordinate::columnIndexFromString($sheet->getHighestColumn() ?: 'A'));
         $mergeEnd = $startExcelRow;
         foreach ($sheet->getMergeCells() as $range) {
             [$start, $end] = Coordinate::rangeBoundaries($range);
@@ -1336,7 +1359,7 @@ class PredmerExcelReader
             }
         }
 
-        return min(40, $max);
+        return min(256, $max);
     }
 
     /**
@@ -1364,7 +1387,7 @@ class PredmerExcelReader
             $max = max($max, (int) $col);
         }
 
-        return min(40, $max);
+        return min(256, $max);
     }
 
     /**
@@ -1383,8 +1406,8 @@ class PredmerExcelReader
         }
         $startExcel = $startIndex + 1;
         $endExcel = $lastIndex + 1;
-        $fromCol = $width;
-        $toCol = 1;
+        $fromCol = 1;
+        $toCol = max(1, $width);
         for ($index = $startIndex; $index <= $lastIndex; $index++) {
             $excelRow = $index + 1;
             $source = $rows[$index] ?? [];
@@ -1395,7 +1418,6 @@ class PredmerExcelReader
                 if (! $hasFormula && ! $hasText) {
                     continue;
                 }
-                $fromCol = min($fromCol, $c);
                 $toCol = max($toCol, $c);
             }
         }
