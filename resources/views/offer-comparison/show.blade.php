@@ -1764,7 +1764,7 @@
                                 }
                             @endphp
                             @if($layoutCells !== [])
-                                <tr class="oc-xl-exception"
+                                <tr class="oc-xl-exception js-cmp-row"
                                     data-line-id="{{ (int) ($row['line_id'] ?? 0) }}"
                                     data-nije-pozicija="1"
                                     data-van-obrade="1"
@@ -1782,11 +1782,14 @@
                                                         $layoutFormula = trim((string) ($layoutCell['formula'] ?? ''));
                                                         $layoutIndex = (int) ($layoutCell['i'] ?? 0);
                                                         $layoutCalc = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$layoutIndex] ?? '') : '';
-                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ! \App\Support\PredmerSifra::isCellCode($layoutText)) {
+                                                        $layoutIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $layoutFormula) === 1;
+                                                        $layoutCalculates = $layoutIsSum || preg_match('/[+\-*\/]/', $layoutFormula) === 1;
+                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ($layoutCalculates || ! \App\Support\PredmerSifra::isCellCode($layoutText))) {
                                                             $layoutText = $fmtPrice((float) $layoutCalc);
                                                         }
                                                     @endphp
-                                                    <td @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
+                                                    <td data-oc-col="g-{{ $layoutIndex }}"
+                                                        @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
                                                         @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
                                                         <span class="js-oc-cell-value">{{ $layoutText }}</span>
                                                         @if($layoutFormula !== '')
@@ -1994,8 +1997,14 @@
                                         $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
                                         $recapFormulaNumber = is_numeric($recapFormulaRaw) ? (float) $recapFormulaRaw : null;
                                         $headerField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
-                                        $keepImportedFormat = in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
-                                            || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell));
+                                        $formulaCalculates = $formulaText !== '' && (
+                                            preg_match('/\bSUM(?:IF)?\s*\(/i', $formulaText) === 1
+                                            || preg_match('/[+\-*\/]/', $formulaText) === 1
+                                        );
+                                        $keepImportedFormat = ! $formulaCalculates && (
+                                            in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
+                                            || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
+                                        );
                                         $keepSelectedPrice = $isCenaCell && $composedCena !== null && ! empty($writeSelectedToPredmer);
                                         if (! $keepImportedFormat && ! $keepSelectedPrice && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
@@ -3275,12 +3284,12 @@ window.ocPaintFormulaCells = function (list) {
     if (!grid || !Array.isArray(list)) return;
     list.forEach(function (cell) {
         if (!cell || cell.line_id === undefined || cell.index === undefined) return;
-        const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + cell.line_id + '"]');
-        if (!tr) return;
-        const td = tr.querySelector('td[data-oc-col="g-' + cell.index + '"]');
-        if (!td) return;
-        const value = td.querySelector('.js-oc-cell-value');
-        if (value && cell.formatted) value.textContent = cell.formatted;
+        grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + cell.line_id + '"]').forEach(function (tr) {
+            const td = tr.querySelector('td[data-oc-col="g-' + cell.index + '"]');
+            if (!td) return;
+            const value = td.querySelector('.js-oc-cell-value');
+            if (value && cell.formatted) value.textContent = cell.formatted;
+        });
     });
 };
 document.addEventListener('click', function (e) {

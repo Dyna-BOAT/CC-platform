@@ -81,7 +81,9 @@
                                     $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
                                     $calcRaw = $calculated[$gridIndex] ?? '';
                                     $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
-                                    $keepImportedFormat = $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
+                                    $formulaCalculates = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1
+                                        || preg_match('/[+\-*\/]/', $formula) === 1;
+                                    $keepImportedFormat = ! $formulaCalculates && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
                                     if (! $keepImportedFormat && $formula !== '' && is_numeric($calcRaw)) {
                                         $text = $formatCode !== ''
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
