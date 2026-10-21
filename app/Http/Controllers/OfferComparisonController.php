@@ -1843,7 +1843,7 @@ class OfferComparisonController extends Controller
         }
 
         $cena = $text === '' ? null : ManualCalcPrice::fromText($text);
-        $kolicina = $line->predmer_kolicina !== null ? (float) $line->predmer_kolicina : null;
+        $kolicina = $this->predmerQuantity($comparison, $line);
         $ukupno = ($cena !== null && $kolicina !== null) ? round($cena * $kolicina, 4) : null;
         $status = OfferComparisonLineValue::STATUS_OK;
         if ($cena !== null && $line->predmer_cena !== null && abs((float) $line->predmer_cena - $cena) > 0.01) {
@@ -2115,12 +2115,8 @@ class OfferComparisonController extends Controller
         $format = OfferPriceFormat::normalize($meta['price_format'] ?? null);
         $cells = array_values($row['cells']);
         $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
-        $ukupnoIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
         if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
             $cells[$cenaIndex] = $cena === null ? '' : OfferPriceFormat::format($cena, $format);
-        }
-        if ($ukupnoIndex !== null && $ukupnoIndex !== $cenaIndex && array_key_exists($ukupnoIndex, $cells)) {
-            $cells[$ukupnoIndex] = $ukupno === null ? '' : OfferPriceFormat::format($ukupno, $format);
         }
         $row['cells'] = $cells;
         $grids[(string) $line->match_key] = $row;
@@ -2445,7 +2441,7 @@ class OfferComparisonController extends Controller
             $ukupnoRaw = $row['ukupno'] ?? null;
             $cena = ($cenaRaw === null || $cenaRaw === '') ? null : (float) $cenaRaw;
             $ukupno = ($ukupnoRaw === null || $ukupnoRaw === '') ? null : (float) $ukupnoRaw;
-            $kolicina = $line->predmer_kolicina !== null ? (float) $line->predmer_kolicina : null;
+            $kolicina = $this->predmerQuantity($comparison, $line);
 
             if ($cena === null && $ukupno === null) {
                 OfferComparisonLineValue::updateOrCreate(

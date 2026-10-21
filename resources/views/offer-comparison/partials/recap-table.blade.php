@@ -4,6 +4,13 @@
     $recapCols = is_array($recapTable['cols'] ?? null) ? $recapTable['cols'] : [];
     $recapCalc = is_array($recapCalc ?? null) ? $recapCalc : [];
     $recapLines = is_array($recapLines ?? null) ? $recapLines : [];
+    $offerCols = ! empty($offerCols);
+    $offerByExcel = is_array($offerByExcel ?? null) ? $offerByExcel : [];
+    $offerCenaIndex = isset($offerCenaIndex) && $offerCenaIndex !== '' && $offerCenaIndex !== null ? (int) $offerCenaIndex : null;
+    $offerBids = ($offerCols && isset($bids)) ? $bids : collect();
+    $offerBidColumns = ($offerCols && isset($bidColumns) && is_array($bidColumns)) ? $bidColumns : [];
+    $offerHead = $offerCols && $offerBids->isNotEmpty() && $offerBidColumns !== [];
+    $offerColCount = $offerHead ? ($offerBids->count() * count($offerBidColumns)) : 0;
     $ocRecapCss = function (array $style): string {
         $css = [];
         if (! empty($style['b'])) {
@@ -49,6 +56,7 @@
         if ($recapCols !== []) {
             $recapWidth += 36;
         }
+        $recapWidth += $offerColCount * 120;
     @endphp
     <div class="mt-3">
         @if(($recapHeading ?? 'Rekapitulacija') !== '')
@@ -63,14 +71,55 @@
                             @php $colWidth = is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta; @endphp
                             <col style="width: {{ $colWidth }}px">
                         @endforeach
+                        @if($offerHead)
+                            @foreach($offerBids as $offerBid)
+                                @foreach($offerBidColumns as $offerBidCol)
+                                    <col style="width: 120px">
+                                @endforeach
+                            @endforeach
+                        @endif
                     </colgroup>
                     <thead>
                         <tr>
-                            <th class="oc-xl-rowhead"></th>
+                            <th class="oc-xl-rowhead" @if($offerHead) rowspan="2" @endif></th>
                             @foreach($recapCols as $colMeta)
-                                <th>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
+                                <th @if($offerHead) rowspan="2" @endif>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
                             @endforeach
+                            @if($offerHead)
+                                @foreach($offerBids as $offerBid)
+                                    <th colspan="{{ count($offerBidColumns) }}" class="text-center" data-bid-col="{{ $offerBid->id }}">
+                                        <span class="d-inline-flex align-items-center justify-content-center gap-1">
+                                            <span>{{ $offerBid->displayLabel() }}</span>
+                                            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                                <button type="button"
+                                                        class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
+                                                        data-bid-id="{{ $offerBid->id }}"
+                                                        data-bid-rucna="{{ $offerBid->isRucnaKalkulacija() ? '1' : '0' }}"
+                                                        data-bid-label="{{ $offerBid->displayLabel() }}"
+                                                        title="{{ ! empty($stampedBidIds[(int) $offerBid->id]) ? 'Pečatirano — pregled izbora i procenat izlazne jedinične' : 'Pečat — pregled izbora i procenat izlazne jedinične' }}"
+                                                        aria-label="{{ ! empty($stampedBidIds[(int) $offerBid->id]) ? 'Pečat postoji' : 'Pečat, pregled izbora' }}">
+                                                    <svg class="oc-stamp-svg {{ ! empty($stampedBidIds[(int) $offerBid->id]) ? 'is-solid' : '' }}" viewBox="0 0 512 512" aria-hidden="true">
+                                                        <path d="M312 201.8c0-17.4 9.2-33.2 19.9-47C344.5 138.5 352 118.1 352 96c0-53-43-96-96-96s-96 43-96 96c0 22.1 7.5 42.5 20.1 58.8c10.7 13.8 19.9 29.6 19.9 47c0 29.9-24.3 54.2-54.2 54.2H112C50.1 256 0 306.1 0 368c0 20.9 13.4 38.7 32 45.3V464c0 26.5 21.5 48 48 48H432c26.5 0 48-21.5 48-48V413.3c18.6-6.6 32-24.4 32-45.3c0-61.9-50.1-112-112-112H366.2c-29.9 0-54.2-24.3-54.2-54.2zM416 416v32H96V416H416z"/>
+                                                    </svg>
+                                                </button>
+                                            @endif
+                                        </span>
+                                        @if($offerBid->isRucnaKalkulacija())
+                                            <div><span class="badge text-bg-dark">Ručna kalkulacija</span></div>
+                                        @endif
+                                    </th>
+                                @endforeach
+                            @endif
                         </tr>
+                        @if($offerHead)
+                            <tr>
+                                @foreach($offerBids as $offerBid)
+                                    @foreach($offerBidColumns as $offerBidCol)
+                                        <th data-bid-col="{{ $offerBid->id }}">{{ $offerBidCol['label'] }}</th>
+                                    @endforeach
+                                @endforeach
+                            </tr>
+                        @endif
                     </thead>
                 @endif
                 <tbody>
@@ -80,8 +129,20 @@
                             $lineId = (int) ($recapLines[$excelRow] ?? 0);
                             $calculated = is_array($recapCalc[$excelRow] ?? null) ? $recapCalc[$excelRow] : [];
                             $cells = is_array($recapRow['cells'] ?? null) ? $recapRow['cells'] : [];
+                            $offer = is_array($offerByExcel[$excelRow] ?? null) ? $offerByExcel[$excelRow] : null;
                         @endphp
-                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}" @if($lineId > 0) data-line-id="{{ $lineId }}" @endif>
+                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}"
+                            @if($lineId > 0) data-line-id="{{ $lineId }}" @endif
+                            @if(is_array($offer))
+                                data-selected-bid="{{ $offer['selected_bid'] ?? '' }}"
+                                data-selected-rad="{{ $offer['selected_rad'] ?? '' }}"
+                                data-selected-mat="{{ $offer['selected_mat'] ?? '' }}"
+                                data-izmena-puna="{{ (int) ($offer['izmena']['puna'] ?? 0) ?: '' }}"
+                                data-izmena-rad="{{ (int) ($offer['izmena']['rad'] ?? 0) ?: '' }}"
+                                data-izmena-materijal="{{ (int) ($offer['izmena']['materijal'] ?? 0) ?: '' }}"
+                                data-predmer-file="{{ ($offer['file'] ?? '') !== '' ? $offer['file'] : '__other__' }}"
+                                data-source-sheet="{{ $offer['sheet'] ?? '' }}"
+                            @endif>
                             <th class="oc-xl-rowhead">{{ $excelRow > 0 ? $excelRow : '' }}</th>
                             @foreach($cells as $cellIndex => $cell)
                                 @if(! empty($cell['skip']))
@@ -114,6 +175,11 @@
                                     if ($formula !== '') {
                                         $hover = trim($address.' — '.$formula);
                                     }
+                                    $isUnitPrice = $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
+                                    $unitOriginal = $text;
+                                    if ($isUnitPrice && is_array($offer) && is_string($offer['cena_fill'] ?? null) && $offer['cena_fill'] !== '') {
+                                        $text = $offer['cena_fill'];
+                                    }
                                 @endphp
                                 <td data-oc-col="g-{{ $gridIndex }}"
                                     @if($hover !== '') title="{{ $hover }}" @endif
@@ -121,9 +187,27 @@
                                     @if((int) ($cell['rs'] ?? 1) > 1) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
-                                    <span class="js-oc-cell-value" @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
+                                    <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
+                                          @if($isUnitPrice) data-oc-predmer-kind="cena" data-oc-original="{{ $unitOriginal }}" @endif
+                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
                                 </td>
                             @endforeach
+                            @if($offerHead)
+                                @if(is_array($offer))
+                                    @include('offer-comparison.partials.bid-cells', [
+                                        'row' => $offer['row'],
+                                        'rowNotes' => $offer['notes'] ?? [],
+                                        'matchKey' => $offer['match_key'] ?? '',
+                                        'selectedBid' => $offer['selected_bid'] ?? null,
+                                        'selectedRad' => $offer['selected_rad'] ?? null,
+                                        'selectedMat' => $offer['selected_mat'] ?? null,
+                                        'izmenaPicks' => is_array($offer['izmena'] ?? null) ? $offer['izmena'] : [],
+                                        'canWriteCell' => $canWriteOffer ?? false,
+                                    ])
+                                @else
+                                    <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>
+                                @endif
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

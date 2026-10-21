@@ -426,13 +426,6 @@ class ExcelRecapFormulaLinker
                     $overrides[$sheet][$coord] = (float) $row['cena'];
                 }
             }
-            if ($row['ukupno'] !== null && $row['ukupno_index'] !== null && ! isset($formulaIndex[$sheet][$excelRow][(int) $row['ukupno_index']])) {
-                try {
-                    $coord = Coordinate::stringFromColumnIndex(((int) $row['ukupno_index']) + 1).$excelRow;
-                    $overrides[$sheet][$coord] = (float) $row['ukupno'];
-                } catch (\Throwable) {
-                }
-            }
         }
 
         $spreadsheet = new Spreadsheet;
@@ -681,7 +674,6 @@ class ExcelRecapFormulaLinker
     private function writeRow(Worksheet $worksheet, array $sheetRow): void
     {
         $cenaIndex = $sheetRow['cena_index'];
-        $ukupnoIndex = $sheetRow['ukupno_index'];
         foreach ($sheetRow['cells'] as $index => $value) {
             $formula = $sheetRow['formulas'][$index] ?? '';
             $formula = is_string($formula) ? ltrim($formula) : '';
@@ -697,10 +689,6 @@ class ExcelRecapFormulaLinker
                 } catch (\Throwable $e) {
                     $this->rememberError($this->cellAddress($sheetRow, (int) $index).': '.$e->getMessage().' — '.$formula);
                 }
-                continue;
-            }
-            if ($ukupnoIndex !== null && (int) $index === (int) $ukupnoIndex && $sheetRow['ukupno'] !== null) {
-                $worksheet->setCellValue($coordinate, $sheetRow['ukupno']);
                 continue;
             }
             $roles = is_array($sheetRow['column_roles'] ?? null) ? $sheetRow['column_roles'] : [];

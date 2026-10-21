@@ -26,6 +26,7 @@
     .oc-recap th { font-size: 0.68rem; color: #6c757d; text-align: center; font-weight: 600; background: #f8f9fa; }
     .oc-recap.oc-recap-sheet { table-layout: fixed; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11pt; background: #fff; border-collapse: collapse; }
     .oc-recap.oc-recap-sheet td, .oc-recap.oc-recap-sheet th { border: 1px solid #d4d4d4; padding: 1px 4px; font-size: 11pt; line-height: 1.2; font-family: Calibri, "Segoe UI", Arial, sans-serif; white-space: nowrap; vertical-align: bottom; }
+    .oc-recap.oc-recap-sheet td.oc-tip, .oc-recap.oc-recap-sheet td.oc-offer-cell { white-space: normal; vertical-align: top; background: #fff; }
     .oc-recap.oc-recap-sheet thead th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
     .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 1; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 36px; width: 36px; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
@@ -1637,6 +1638,8 @@
                 @php
                     $recapCalc = [];
                     $recapLines = [];
+                    $offerByExcel = [];
+                    $canWriteOffer = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
                     foreach ($block['rows'] as $recapRow) {
                         $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
                         if ($recapExcelRow < 1) {
@@ -1644,6 +1647,80 @@
                         }
                         $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
                         $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                        if (empty($showPositionTracking)) {
+                            continue;
+                        }
+                        if (($recapRow['grid_section'] ?? '') === 'recap' || ($recapRow['grid_layout'] ?? '') === 'exception') {
+                            continue;
+                        }
+                        if (! empty($recapRow['nije_pozicija']) || ! empty($recapRow['van_obrade'])) {
+                            continue;
+                        }
+                        $offerLineId = (int) ($recapRow['line_id'] ?? 0);
+                        if ($offerLineId < 1) {
+                            continue;
+                        }
+                        $offerSelectedBid = $recapRow['selected_bid_id'] ?? null;
+                        $offerSelectedRad = $recapRow['selected_rad_bid_id'] ?? null;
+                        $offerSelectedMat = $recapRow['selected_materijal_bid_id'] ?? null;
+                        $offerPickedPredmer = $offerSelectedBid === null && $offerSelectedRad === null && $offerSelectedMat === null;
+                        $offerMatch = (string) ($recapRow['match_key'] ?? '');
+                        $offerIzmena = is_array($comparison->meta['jc_izmena_pick'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['jc_izmena_pick'][(string) $offerLineId]
+                            : [];
+                        $offerComposed = $composedByLine->get($offerLineId);
+                        $offerCenaRaw = is_array($offerComposed) && ($offerComposed['cena'] ?? null) !== null && ($offerComposed['cena'] ?? '') !== ''
+                            ? (float) $offerComposed['cena']
+                            : null;
+                        $offerPecatMap = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+                        $offerPecat = is_array($offerPecatMap[(string) $offerLineId] ?? null) ? $offerPecatMap[(string) $offerLineId] : null;
+                        $offerPecatBid = (int) ($offerPecat['bid_id'] ?? 0);
+                        $offerPecatOn = $offerPecatBid > 0 && (
+                            (int) ($offerSelectedBid ?? 0) === $offerPecatBid
+                            || (int) ($offerSelectedRad ?? 0) === $offerPecatBid
+                            || (int) ($offerSelectedMat ?? 0) === $offerPecatBid
+                        );
+                        $offerMargin = ($offerPecatOn && isset($offerPecat['margin_percent']))
+                            ? (float) $offerPecat['margin_percent']
+                            : (float) ($marginPercent ?? 0);
+                        $offerFactor = ($offerPecatOn || ($marginDefined ?? false)) ? (1 + ($offerMargin / 100)) : 1.0;
+                        $offerUnit = (! $offerPickedPredmer && $offerCenaRaw !== null && ($offerPecatOn || ($marginDefined ?? false)))
+                            ? \App\Support\OfferPriceFormat::round($offerCenaRaw * $offerFactor, $priceFormat)
+                            : null;
+                        if ($offerPecatOn && isset($offerPecat['cena']) && is_numeric($offerPecat['cena'])) {
+                            $offerUnit = (float) $offerPecat['cena'];
+                        }
+                        $offerPencil = is_array($comparison->meta['predmer_jc_izmena'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['predmer_jc_izmena'][(string) $offerLineId]
+                            : null;
+                        if (is_array($offerPencil) && isset($offerPencil['cena']) && is_numeric($offerPencil['cena'])) {
+                            $offerUnit = (float) $offerPencil['cena'];
+                        }
+                        $offerQty = null;
+                        $offerQtyCells = is_array($recapRow['grid_cells'] ?? null) ? $recapRow['grid_cells'] : [];
+                        if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
+                            $offerQty = $ocGridNumber($offerQtyCells[$blockFormulaKol] ?? $offerQtyCells[(string) $blockFormulaKol] ?? null);
+                        }
+                        if ($offerQty === null && $recapRow['predmer_kolicina'] !== null && $recapRow['predmer_kolicina'] !== '') {
+                            $offerQty = (float) $recapRow['predmer_kolicina'];
+                        }
+                        $offerRowView = $recapRow;
+                        if ($offerQty !== null) {
+                            $offerRowView['formula_kolicina'] = $offerQty;
+                        }
+                        $offerByExcel[$recapExcelRow] = [
+                            'row' => $offerRowView,
+                            'line_id' => $offerLineId,
+                            'match_key' => $offerMatch,
+                            'selected_bid' => $offerSelectedBid ?? '',
+                            'selected_rad' => $offerSelectedRad ?? '',
+                            'selected_mat' => $offerSelectedMat ?? '',
+                            'notes' => is_array(($cellNotes ?? [])[$offerMatch] ?? null) ? $cellNotes[$offerMatch] : [],
+                            'izmena' => $offerIzmena,
+                            'file' => trim((string) ($recapRow['source_file'] ?? '')),
+                            'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
+                            'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
+                        ];
                     }
                 @endphp
                 @include('offer-comparison.partials.recap-table', [
@@ -1651,6 +1728,10 @@
                     'recapCalc' => $recapCalc,
                     'recapLines' => $recapLines,
                     'recapHeading' => '',
+                    'offerCols' => ! empty($showPositionTracking),
+                    'offerByExcel' => $offerByExcel,
+                    'offerCenaIndex' => $blockFormulaCena,
+                    'canWriteOffer' => $canWriteOffer,
                 ])
             @endif
             @if($showTrackingTable)
@@ -1978,45 +2059,12 @@
                                         if (! empty($hidePredmerPrices) && $isPriceCell) {
                                             $originalPrice = '—';
                                             $displayPrice = '—';
-                                        } elseif ($isUkupnoCell && ! $predmerPicked) {
-                                            $unitForPredmer = $marginedUnit;
-                                            if ($unitForPredmer === null && $composedCenaRaw !== null) {
-                                                $unitForPredmer = ($marginDefined ?? false)
-                                                    ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
-                                                    : $composedCenaRaw;
-                                            }
-                                            $qtyForPredmer = $formulaQty;
-                                            if ($qtyForPredmer === null && $blockFormulaKol !== null) {
-                                                $qtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
-                                                $qtyForPredmer = $ocGridNumber($qtyCells[$blockFormulaKol] ?? $qtyCells[(string) $blockFormulaKol] ?? null);
-                                            }
-                                            if ($unitForPredmer !== null && $qtyForPredmer !== null) {
-                                                $displayPrice = $fmtPrice(round($qtyForPredmer * $unitForPredmer, 4));
-                                            }
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
                                             $displayPrice = $composedCena;
-                                        } elseif ($isUkupnoCell) {
-                                            $formulaCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
-                                            $rawQty = ($blockFormulaKol !== null)
-                                                ? $ocGridNumber($formulaCells[$blockFormulaKol] ?? $formulaCells[(string) $blockFormulaKol] ?? null)
-                                                : null;
-                                            $rawJc = ($blockFormulaCena !== null)
-                                                ? $ocGridNumber($formulaCells[$blockFormulaCena] ?? $formulaCells[(string) $blockFormulaCena] ?? null)
-                                                : null;
-                                            if ($rawQty !== null && $rawJc !== null) {
-                                                $displayPrice = $fmtPrice(round($rawQty * $rawJc, 4));
-                                            }
                                         }
                                         if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                             if ($predmerKind === 'cena') {
                                                 $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
-                                            } elseif ($predmerKind === 'ukupno') {
-                                                $izmenaUkupno = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
-                                                    ? (float) $predmerJcIzmena['ukupno']
-                                                    : (($formulaQty !== null) ? round($formulaQty * (float) $predmerJcIzmena['cena'], 4) : null);
-                                                if ($izmenaUkupno !== null) {
-                                                    $displayPrice = $fmtPrice($izmenaUkupno);
-                                                }
                                             }
                                         }
                                         $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
@@ -2132,12 +2180,9 @@
                                     ? $fmtPrice($calcPredmerUkupno)
                                     : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
-                                $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
+                                $dispUkupno = $origUkupno;
                                 if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                     $dispCena = $fmtPrice((float) $predmerJcIzmena['cena']);
-                                    if (isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
-                                        $dispUkupno = $fmtPrice((float) $predmerJcIzmena['ukupno']);
-                                    }
                                 }
                                 if (! empty($hidePredmerPrices)) {
                                     $origCena = '—';
@@ -2168,170 +2213,7 @@
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @endif
-                            @if(! empty($showPositionTracking))
-                            @foreach($bids as $bid)
-                                @php $v = $row['bids'][(int) $bid->id] ?? null; @endphp
-                                @if(! $v)
-                                    <td class="oc-cell-missing oc-tip" colspan="{{ $bidColCount }}" data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bid->hoverTitle() }}" title="{{ $bid->hoverTitle() }}">—
-                                        @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':nema', 'note' => $rowNotes['b:'.$bid->id.':nema'] ?? null, 'canWrite' => $canWriteCell])
-                                    </td>
-                                @else
-                                    @php
-                                        $canPick = empty($v['missing']);
-                                        $pickedCombined = $canPick && $selectedBid && (int) $selectedBid === (int) $bid->id;
-                                        $pickedRad = $canPick && $selectedRad && (int) $selectedRad === (int) $bid->id;
-                                        $pickedMat = $canPick && $selectedMat && (int) $selectedMat === (int) $bid->id;
-                                        $picked = $pickedCombined || $pickedRad || $pickedMat;
-                                        $pickClass = $canPick ? 'js-oc-pick' : '';
-                                        $pickedClass = $pickedCombined ? 'oc-picked' : ($pickedRad ? 'oc-picked-rad' : ($pickedMat ? 'oc-picked-mat' : ''));
-                                        $bidHover = $bid->hoverTitle();
-                                        $pickTitle = $canPick
-                                            ? ('Dupli klik na vrednost: '.($picked ? 'deselektuj · ' : 'izaberi · ').$bidHover)
-                                            : $bidHover;
-                                        $qtyChanged = ! empty($v['qty_diff']);
-                                        $qtyTip = $qtyChanged
-                                            ? ('Izmenjena količina na istoj poziciji. Predmer: '.$fmt($row['predmer_kolicina'] ?? null).' · Ponuda: '.$fmt($v['kolicina'] ?? null).' · '.$pickTitle)
-                                            : $pickTitle;
-                                        $bidQtyForTotal = ($v['kolicina'] ?? null);
-                                        if ($bidQtyForTotal === null || $bidQtyForTotal === '') {
-                                            $bidQtyForTotal = $row['predmer_kolicina'] ?? null;
-                                        }
-                                        $bidJcForTotal = \App\Support\LocalizedNumber::parse(is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null);
-                                        if ($bidJcForTotal === null && ($v['cena'] ?? null) !== null && ($v['cena'] ?? '') !== '') {
-                                            $bidJcForTotal = (float) $v['cena'];
-                                        }
-                                        $bidUkupnoCalc = ($bidJcForTotal !== null && $bidQtyForTotal !== null && $bidQtyForTotal !== '')
-                                            ? round((float) $bidJcForTotal * (float) $bidQtyForTotal, 4)
-                                            : null;
-                                    @endphp
-                                    @foreach($bidColumns as $bidCol)
-                                        @php $kind = $bidCol['kind'] ?? 'other'; @endphp
-                                        @if($kind === 'opis')
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}"
-                                                style="min-width:160px;max-width:280px;">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    @if($bid->isRucnaKalkulacija())
-                                                        {!! $row['opis_html'] ?? '—' !!}
-                                                    @elseif($v['missing'])
-                                                        <span class="small">nema</span>
-                                                    @elseif($v['added'])
-                                                        {!! $v['opis_html'] !!}
-                                                    @elseif($v['opis_changed'])
-                                                        {!! $v['opis_html'] !!}
-                                                    @else
-                                                        <span class="text-muted">isto</span>
-                                                    @endif
-                                                </span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':opis', 'note' => $rowNotes['b:'.$bid->id.':opis'] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @elseif($kind === 'kolicina')
-                                            <td class="{{ $v['css'] }} {{ $qtyChanged ? 'fw-semibold' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-bid-kind="kolicina" data-oc-tip="{{ $qtyTip }}"
-                                                @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
-                                                @php
-                                                    $kolShow = $v['kolicina'] ?? null;
-                                                    if (($kolShow === null || $kolShow === '') && $bid->isRucnaKalkulacija()) {
-                                                        $kolShow = $row['predmer_kolicina'] ?? null;
-                                                    }
-                                                @endphp
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $qtyTip }}" @endif>{{ $fmt($kolShow) }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @elseif($kind === 'cena')
-                                            @php
-                                                $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
-                                                $jcNotePrice = $bid->isRucnaKalkulacija()
-                                                    ? \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null)
-                                                    : \App\Support\LocalizedNumber::parse($jcNoteRaw);
-                                                $jcPickable = $canPick || $jcNotePrice !== null;
-                                            @endphp
-                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} oc-tip"
-                                                @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-oc-tip="{{ $jcNotePrice !== null ? 'Dupli klik na izmenu bira tu jediničnu cenu i ovu ponudu. '.$pickTitle : $pickTitle }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    {{ $fmtPrice($v['cena'] ?? null) }}
-                                                </span>
-                                                @include('offer-comparison.partials.cell-note', [
-                                                    'matchKey' => $matchKey,
-                                                    'cellKey' => 'b:'.$bid->id.':jc',
-                                                    'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null,
-                                                    'canWrite' => $canWriteCell,
-                                                    'pickBidId' => $bid->id,
-                                                    'rucna' => $bid->isRucnaKalkulacija(),
-                                                    'digitron' => $bid->isRucnaKalkulacija(),
-                                                    'izmenaActive' => (int) ($izmenaPicks['puna'] ?? 0) === (int) $bid->id
-                                                        || (int) ($izmenaPicks['rad'] ?? 0) === (int) $bid->id
-                                                        || (int) ($izmenaPicks['materijal'] ?? 0) === (int) $bid->id,
-                                                ])
-                                            </td>
-                                        @elseif($kind === 'ukupno')
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-bid-kind="ukupno" data-oc-tip="{{ $pickTitle }}"
-                                                @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
-                                                <span class="js-oc-bid-ukupno {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    {{ $fmtPrice($v['ukupno'] ?? null) }}
-                                                </span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @elseif($kind === 'isporuka')
-                                            <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
-                                                    @if($v['missing'])
-                                                        —
-                                                    @elseif(! empty($v['isporuka_diff']))
-                                                        <div class="small"><del>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</del></div>
-                                                        <div>{{ ($v['isporuka'] ?? '') !== '' ? $v['isporuka'] : '—' }}</div>
-                                                    @else
-                                                        @php
-                                                            $ispShow = ($v['isporuka'] ?? '') !== '' ? (string) $v['isporuka'] : '';
-                                                            if ($ispShow === '' && $bid->isRucnaKalkulacija() && ($row['predmer_isporuka'] ?? '') !== '') {
-                                                                $ispShow = (string) $row['predmer_isporuka'];
-                                                            }
-                                                        @endphp
-                                                        {{ $ispShow !== '' ? $ispShow : '—' }}
-                                                    @endif
-                                                </span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':isp', 'note' => $rowNotes['b:'.$bid->id.':isp'] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @elseif($kind === 'jm')
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>{{ ($row['jm'] ?? '') !== '' && ($row['jm'] ?? null) !== null ? $row['jm'] : '—' }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jm', 'note' => $rowNotes['b:'.$bid->id.':jm'] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @else
-                                            @php
-                                                $otherText = '—';
-                                                if ($bid->isRucnaKalkulacija()) {
-                                                    $gridCells = $row['grid_cells'] ?? null;
-                                                    $gridIndex = $bidCol['index'] ?? null;
-                                                    if (is_array($gridCells) && $gridIndex !== null && array_key_exists((int) $gridIndex, $gridCells)) {
-                                                        $gridCell = $gridCells[(int) $gridIndex];
-                                                        $otherText = is_scalar($gridCell) ? trim((string) $gridCell) : '';
-                                                        if ($otherText === '') {
-                                                            $otherText = '—';
-                                                        }
-                                                    }
-                                                }
-                                            @endphp
-                                            <td class="{{ $v['css'] }} {{ $pickClass }} {{ $pickedClass }} oc-tip {{ $otherText === '—' ? 'text-muted' : '' }}"
-                                                @if($canPick) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $pickTitle }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>{{ $otherText }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':c'.$bidCol['index'], 'note' => $rowNotes['b:'.$bid->id.':c'.$bidCol['index']] ?? null, 'canWrite' => $canWriteCell])
-                                            </td>
-                                        @endif
-                                    @endforeach
-                                @endif
-                            @endforeach
-                            @endif
+                            @include('offer-comparison.partials.bid-cells')
                         </tr>
                     @endforeach
                 </tbody>
@@ -3007,9 +2889,6 @@
                 tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
                     el.textContent = fmtMoney(row.cena);
                 });
-                tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
-                    el.textContent = fmtMoney(row.ukupno);
-                });
                 if (row.ukupno !== null && row.ukupno !== undefined) {
                     tr.setAttribute('data-ukupno-marza', String(row.ukupno));
                 }
@@ -3456,16 +3335,11 @@ document.addEventListener('click', function (e) {
                     uk = Math.round(Number(jc) * qty * 10000) / 10000;
                 }
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
-                const ukText = (uk === null || uk === undefined || uk === '') ? '—' : fmtPrice(uk);
                 const ownCena = host.querySelector('[data-oc-predmer-kind="cena"]');
                 if (ownCena) {
                     ownCena.textContent = jcText;
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
-                tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
-                    el.textContent = ukText;
-                    el.setAttribute('data-oc-original', ukText);
-                });
                 tr.setAttribute('data-ukupno-marza', (uk === null || uk === undefined || uk === '') ? '' : String(uk));
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
@@ -4433,13 +4307,8 @@ document.addEventListener('click', function (e) {
                 const kind = el.getAttribute('data-oc-predmer-kind');
                 const original = el.getAttribute('data-oc-original');
                 let text = original !== null ? original : '—';
-                if (pickedOffer) {
-                    // Server već šalje cenu/ukupno sa uračunatom maržom u composed posle izbora.
-                    if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
-                        text = fmt(composed.cena);
-                    } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
-                        text = fmt(composed.ukupno);
-                    }
+                if (pickedOffer && kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                    text = fmt(composed.cena);
                 }
                 el.textContent = text === '' || text === null ? '—' : String(text);
             });
