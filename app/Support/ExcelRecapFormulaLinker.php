@@ -10,6 +10,7 @@ use App\Services\OfferComparison\OfferComparisonComposer;
 use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\DefinedName;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -24,6 +25,8 @@ class ExcelRecapFormulaLinker
 
     /** @var list<string> */
     private array $errors = [];
+
+    private bool $gridMode = false;
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, list<string>>
@@ -31,12 +34,117 @@ class ExcelRecapFormulaLinker
     public function values(OfferComparison $comparison, array $rows): array
     {
         $this->errors = [];
+        $this->gridMode = $this->hasFormulaGrid($comparison);
         $prepared = $this->prepare($comparison, $rows);
-        if ($prepared === []) {
+        if ($prepared === [] && ! $this->gridMode) {
             return [];
+        }
+        if ($this->gridMode) {
+            return $this->calculateFromGrids($comparison, $prepared);
         }
 
         return $this->calculate($prepared);
+    }
+
+    /**
+     * Izmena ćelije postaje vrednost te Excel adrese. Formula u toj ćeliji se sklanja.
+     */
+    public function storeCellValue(OfferComparison $comparison, string $matchKey, int $columnIndex, string $text): bool
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $grids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        $lines = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
+        $lineGrid = is_array($lines[$matchKey] ?? null) ? $lines[$matchKey] : null;
+        $line = $comparison->lines->firstWhere('match_key', $matchKey);
+        if (! $line instanceof OfferComparisonLine || $grids === []) {
+            return false;
+        }
+        $excelRow = (int) (is_array($lineGrid) ? ($lineGrid['row'] ?? 0) : 0);
+        if ($excelRow < 1) {
+            return false;
+        }
+        $key = trim((string) $line->source_file).'||'.trim((string) $line->source_sheet);
+        $grid = is_array($grids[$key] ?? null) ? $grids[$key] : null;
+        if ($grid === null) {
+            $sheetTitle = $this->sheetTitle((string) $line->source_sheet);
+            foreach ($grids as $gridKey => $candidate) {
+                if (! is_array($candidate)) {
+                    continue;
+                }
+                if ($this->sheetTitle((string) ($candidate['sheet'] ?? '')) === $sheetTitle) {
+                    $key = (string) $gridKey;
+                    $grid = $candidate;
+                    break;
+                }
+            }
+        }
+        if (! is_array($grid)) {
+            return false;
+        }
+        try {
+            $coord = Coordinate::stringFromColumnIndex($columnIndex + 1).$excelRow;
+        } catch (\Throwable) {
+            return false;
+        }
+        $cells = is_array($grid['cells'] ?? null) ? $grid['cells'] : [];
+        $current = is_array($cells[$coord] ?? null) ? $cells[$coord] : ['i' => $columnIndex, 'r' => $excelRow];
+        $text = trim($text);
+        if ($text === '') {
+            if (isset($current['fo']) && is_string($current['fo']) && str_starts_with($current['fo'], '=')) {
+                $current['f'] = $current['fo'];
+                unset($current['v'], $current['ty']);
+            } else {
+                unset($current['f'], $current['v'], $current['ty'], $current['t']);
+            }
+        } else {
+            if (! isset($current['fo']) && isset($current['f']) && is_string($current['f']) && str_starts_with($current['f'], '=')) {
+                $current['fo'] = $current['f'];
+            }
+            unset($current['f']);
+            $number = PredmerSifra::isCellCode($text) ? null : ManualCalcPrice::fromText($text);
+            if ($number !== null) {
+                $current['ty'] = 'n';
+                $current['v'] = $number;
+            } else {
+                $current['ty'] = 's';
+                $current['v'] = $text;
+            }
+            $current['t'] = $text;
+            $current['i'] = $columnIndex;
+            $current['r'] = $excelRow;
+        }
+        $cells[$coord] = $current;
+        $grid['cells'] = $cells;
+        $grids[$key] = $grid;
+        $meta['excel_formula_grids'] = $grids;
+        if (is_array($lineGrid)) {
+            $rowCells = is_array($lineGrid['cells'] ?? null) ? array_values($lineGrid['cells']) : [];
+            $rowRaw = is_array($lineGrid['raw'] ?? null) ? array_values($lineGrid['raw']) : [];
+            $rowFormulas = is_array($lineGrid['formulas'] ?? null) ? array_values($lineGrid['formulas']) : [];
+            if (array_key_exists($columnIndex, $rowCells) || $text !== '') {
+                $rowCells[$columnIndex] = $text;
+            }
+            if ($text === '') {
+                $rowRaw[$columnIndex] = null;
+            } elseif (($current['ty'] ?? '') === 'n') {
+                $rowRaw[$columnIndex] = $current['v'];
+            } else {
+                $rowRaw[$columnIndex] = $text;
+            }
+            if (isset($current['f']) && is_string($current['f'])) {
+                $rowFormulas[$columnIndex] = $current['f'];
+            } elseif (array_key_exists($columnIndex, $rowFormulas)) {
+                $rowFormulas[$columnIndex] = '';
+            }
+            $lineGrid['cells'] = $rowCells;
+            $lineGrid['raw'] = $rowRaw;
+            $lineGrid['formulas'] = $rowFormulas;
+            $lines[$matchKey] = $lineGrid;
+            $meta['excel_grid_rows'] = $lines;
+        }
+        $comparison->update(['meta' => $meta]);
+
+        return true;
     }
 
     /**
@@ -99,9 +207,13 @@ class ExcelRecapFormulaLinker
                 continue;
             }
             $roles = $this->columnRoles($comparison, (string) ($row['source_file'] ?? ''), (string) ($row['source_sheet'] ?? ''));
+            $priceColumns = $this->priceColumns($comparison, (string) ($row['source_file'] ?? ''), (string) ($row['source_sheet'] ?? ''));
             $cells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
             foreach ($calculated[$key] ?? [] as $index => $raw) {
                 if (! is_numeric($raw)) {
+                    continue;
+                }
+                if ($priceColumns['cena'] !== null && (int) $index === (int) $priceColumns['cena']) {
                     continue;
                 }
                 $role = $roles[(int) $index] ?? 'value';
@@ -271,6 +383,189 @@ class ExcelRecapFormulaLinker
         }
 
         return Tender::query()->whereKey($tenderId)->value('tep0_marza_percent');
+    }
+
+    private function hasFormulaGrid(OfferComparison $comparison): bool
+    {
+        $grids = is_array($comparison->meta) ? ($comparison->meta['excel_formula_grids'] ?? null) : null;
+
+        return is_array($grids) && $grids !== [];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, list<string>>
+     */
+    private function calculateFromGrids(OfferComparison $comparison, array $rows): array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        $names = is_array($meta['excel_defined_names'] ?? null) ? $meta['excel_defined_names'] : [];
+        $overrides = [];
+        foreach ($rows as $row) {
+            if ($row['cena'] === null || $row['cena_index'] === null || (int) $row['excel_row'] < 1) {
+                continue;
+            }
+            try {
+                $coord = Coordinate::stringFromColumnIndex(((int) $row['cena_index']) + 1).((int) $row['excel_row']);
+            } catch (\Throwable) {
+                continue;
+            }
+            $overrides[$row['sheet']][$coord] = (float) $row['cena'];
+        }
+
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->removeSheetByIndex(0);
+        $this->titleMap = [];
+        $usedTitles = [];
+        $sheets = [];
+        foreach ($stored as $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $title = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+            if ($title === '' || isset($sheets[$title])) {
+                continue;
+            }
+            $actual = $this->uniqueTitle($title, $usedTitles);
+            $this->titleMap[$title] = $actual;
+            $usedTitles[$actual] = true;
+            $worksheet = $spreadsheet->createSheet();
+            $worksheet->setTitle($actual);
+            $sheets[$title] = $worksheet;
+            $cells = is_array($grid['cells'] ?? null) ? $grid['cells'] : [];
+            foreach ($cells as $coord => $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $this->writeGridCell($worksheet, (string) $coord, $cell, $overrides[$title][$coord] ?? null);
+            }
+        }
+        $this->writeDefinedNames($spreadsheet, $sheets, $names);
+
+        $out = [];
+        try {
+            Calculation::getInstance($spreadsheet)->clearCalculationCache();
+            foreach ($rows as $row) {
+                $worksheet = $sheets[$row['sheet']] ?? null;
+                if (! $worksheet instanceof Worksheet) {
+                    continue;
+                }
+                $values = $this->calculatedFormulas($worksheet, $row);
+                if ($row['match_key'] !== '' && $values !== []) {
+                    $out[$row['match_key']] = $values;
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->rememberError($e->getMessage());
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cell
+     */
+    private function writeGridCell(Worksheet $worksheet, string $coord, array $cell, mixed $override): void
+    {
+        $column = ((int) ($cell['i'] ?? 0)) + 1;
+        $row = (int) ($cell['r'] ?? 0);
+        if ($row < 1) {
+            try {
+                [$column, $row] = Coordinate::indexesFromString($coord);
+            } catch (\Throwable) {
+                return;
+            }
+        }
+        $coordinate = [$column, $row];
+        if (is_int($override) || is_float($override)) {
+            $worksheet->setCellValue($coordinate, (float) $override);
+
+            return;
+        }
+        $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+        if (str_starts_with($formula, '=')) {
+            try {
+                $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
+            } catch (\Throwable $e) {
+                $this->rememberError($coord.': '.$e->getMessage().' — '.$formula);
+            }
+
+            return;
+        }
+        if (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)) {
+            $worksheet->setCellValue($coordinate, (float) $cell['v']);
+
+            return;
+        }
+        $literal = is_string($cell['v'] ?? null) ? trim($cell['v']) : '';
+        if ($literal === '' && is_string($cell['t'] ?? null)) {
+            $literal = trim($cell['t']);
+        }
+        if ($literal === '') {
+            return;
+        }
+        if (($cell['ty'] ?? '') !== 's' && ! PredmerSifra::isCellCode($literal)) {
+            $number = LocalizedNumber::parse($literal);
+            if ($number !== null) {
+                $worksheet->setCellValue($coordinate, $number);
+
+                return;
+            }
+        }
+        $worksheet->setCellValueExplicit($coordinate, $literal, DataType::TYPE_STRING);
+    }
+
+    /**
+     * @param  array<string, Worksheet>  $sheets
+     * @param  array<string, mixed>  $namesByFile
+     */
+    private function writeDefinedNames(Spreadsheet $spreadsheet, array $sheets, array $namesByFile): void
+    {
+        $seen = [];
+        $first = null;
+        foreach ($sheets as $worksheet) {
+            $first = $worksheet;
+            break;
+        }
+        if (! $first instanceof Worksheet) {
+            return;
+        }
+        foreach ($namesByFile as $fileNames) {
+            if (! is_array($fileNames)) {
+                continue;
+            }
+            foreach ($fileNames as $defined) {
+                if (! is_array($defined)) {
+                    continue;
+                }
+                $name = trim((string) ($defined['n'] ?? ''));
+                $value = trim((string) ($defined['v'] ?? ''));
+                if ($name === '' || $value === '' || isset($seen[$name])) {
+                    continue;
+                }
+                $scopeTitle = $this->sheetTitle((string) ($defined['sheet'] ?? ''));
+                $scope = $scopeTitle !== '' ? ($sheets[$scopeTitle] ?? null) : null;
+                $local = ! empty($defined['local']);
+                if ($local && ! $scope instanceof Worksheet) {
+                    continue;
+                }
+                try {
+                    $spreadsheet->addDefinedName(DefinedName::createInstance(
+                        $name,
+                        $scope instanceof Worksheet ? $scope : $first,
+                        $this->rewriteFormulaSheets($value),
+                        $local,
+                        $scope instanceof Worksheet ? $scope : null
+                    ));
+                    $seen[$name] = true;
+                } catch (\Throwable $e) {
+                    $this->rememberError($name.': '.$e->getMessage());
+                }
+            }
+        }
     }
 
     /**

@@ -32,6 +32,9 @@ class PredmerExcelReader
         $out = [];
         $formulaMaps = ExcelSheetFormulaMap::fromFile($path);
         $ss = IOFactory::load($path);
+        $definedNames = $this->definedNames($ss);
+        $definedNamesAttached = false;
+        $orphanGrids = [];
         $inCellImages = $this->inCellImagesBySheet($path);
         foreach ($ss->getAllSheets() as $sheet) {
             $title = (string) $sheet->getTitle();
@@ -44,6 +47,10 @@ class PredmerExcelReader
                 || in_array($title, $originalGridSheets, true);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
+                $orphan = $this->formulaGrid($sheet, $rows, $formulaByCell);
+                if (($orphan['cells'] ?? []) !== []) {
+                    $orphanGrids[$title] = $orphan;
+                }
                 continue;
             }
             $headerRow = $rows[$hi] ?? [];
@@ -65,6 +72,8 @@ class PredmerExcelReader
                 $recapWidth = max($recapWidth, $this->formulaWidth($formulaByCell, $recapAt + 1, count($rows)));
                 $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth, $formulaByCell);
             }
+            $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell);
+            $formulaGridAttached = false;
             $sheetGrid = null;
             $sheetWidth = $gridCount;
             if ($keepOriginalGrid && $rows !== []) {
@@ -116,8 +125,19 @@ class PredmerExcelReader
                     $item['sheet_grid'] = $sheetGrid;
                     $sheetGridAttached = true;
                 }
+                if (! $formulaGridAttached && ($formulaGrid['cells'] ?? []) !== []) {
+                    $item['formula_grid'] = $formulaGrid;
+                    $formulaGridAttached = true;
+                }
+                if (! $definedNamesAttached && $definedNames !== []) {
+                    $item['defined_names'] = $definedNames;
+                    $definedNamesAttached = true;
+                }
                 $out[] = $item;
             }
+        }
+        if ($out !== [] && $orphanGrids !== []) {
+            $out[0]['extra_formula_grids'] = $orphanGrids;
         }
 
         return $out;
@@ -968,6 +988,110 @@ class PredmerExcelReader
         }
 
         return $any ? $vals : [];
+    }
+
+    /**
+     * Ceo korišćeni opseg sheeta: adresa, tip, vrednost, formula i format.
+     * Prazna ćelija se ne upisuje, pa je formula vidi kao praznu.
+     *
+     * @param  list<list<mixed>>  $rows
+     * @param  array<string, string>  $formulaByCell
+     * @return array{sheet: string, rows: int, cols: int, cells: array<string, array<string, mixed>>}
+     */
+    private function formulaGrid(Worksheet $sheet, array $rows, array $formulaByCell): array
+    {
+        $highestRow = min(5000, max(1, (int) $sheet->getHighestRow()));
+        $width = max(
+            $this->usedWidth($sheet, 1, $highestRow),
+            $this->formulaWidth($formulaByCell, 1, $highestRow)
+        );
+        $cells = [];
+        for ($row = 1; $row <= $highestRow; $row++) {
+            for ($col = 1; $col <= $width; $col++) {
+                $coord = Coordinate::stringFromColumnIndex($col).$row;
+                try {
+                    $cell = $sheet->getCell([$col, $row]);
+                } catch (\Throwable) {
+                    continue;
+                }
+                $formula = $formulaByCell[$coord] ?? '';
+                if (! is_string($formula) || ! str_starts_with($formula, '=')) {
+                    $formula = '';
+                    if ($cell->isFormula()) {
+                        $formula = ltrim((string) $cell->getValue());
+                        if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                            $formula = '='.$formula;
+                        }
+                    }
+                }
+                $dataType = (string) $cell->getDataType();
+                $raw = $formula !== '' ? null : $cell->getValue();
+                if ($raw instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) {
+                    $raw = $raw->getPlainText();
+                    $dataType = 's';
+                }
+                $text = trim((string) ($rows[$row - 1][$col - 1] ?? ''));
+                if ($formula === '' && ($raw === null || $raw === '') && $text === '') {
+                    continue;
+                }
+                $entry = ['i' => $col - 1, 'r' => $row];
+                if ($formula !== '') {
+                    $entry['f'] = $formula;
+                } elseif ($dataType === 'n' || is_int($raw) || is_float($raw)) {
+                    $entry['ty'] = 'n';
+                    $entry['v'] = (float) $raw;
+                } elseif (is_string($raw) && $raw !== '') {
+                    $entry['ty'] = 's';
+                    $entry['v'] = $raw;
+                } elseif ($text !== '') {
+                    $entry['ty'] = 's';
+                    $entry['v'] = $text;
+                }
+                if ($text !== '') {
+                    $entry['t'] = $text;
+                }
+                try {
+                    $format = (string) $cell->getStyle()->getNumberFormat()->getFormatCode();
+                } catch (\Throwable) {
+                    $format = '';
+                }
+                if ($format !== '' && $format !== 'General') {
+                    $entry['nf'] = $format;
+                }
+                $cells[$coord] = $entry;
+            }
+        }
+
+        return [
+            'sheet' => (string) $sheet->getTitle(),
+            'rows' => $highestRow,
+            'cols' => $width,
+            'cells' => $cells,
+        ];
+    }
+
+    /**
+     * @return list<array{n: string, v: string, local: bool, sheet: string}>
+     */
+    private function definedNames(\PhpOffice\PhpSpreadsheet\Spreadsheet $spreadsheet): array
+    {
+        $out = [];
+        foreach ($spreadsheet->getDefinedNames() as $defined) {
+            $name = trim($defined->getName());
+            $value = trim($defined->getValue());
+            if ($name === '' || $value === '' || str_starts_with($name, '_xlnm.')) {
+                continue;
+            }
+            $scope = $defined->getScope();
+            $out[] = [
+                'n' => $name,
+                'v' => $value,
+                'local' => $defined->getLocalOnly(),
+                'sheet' => $scope instanceof Worksheet ? (string) $scope->getTitle() : '',
+            ];
+        }
+
+        return $out;
     }
 
     /**

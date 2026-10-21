@@ -314,6 +314,8 @@ class OfferComparisonRunner
             $excelGridRows = [];
             $excelRecapTables = [];
             $excelSheetGrids = [];
+            $excelFormulaGrids = [];
+            $excelDefinedNames = [];
             $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
@@ -348,6 +350,20 @@ class OfferComparisonRunner
                 if (is_array($item['sheet_grid'] ?? null)) {
                     $excelSheetGrids[$gridKey] = $item['sheet_grid'];
                 }
+                if (is_array($item['formula_grid'] ?? null)) {
+                    $excelFormulaGrids[$gridKey] = $item['formula_grid'];
+                }
+                if (is_array($item['defined_names'] ?? null)) {
+                    $excelDefinedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
+                }
+                if (is_array($item['extra_formula_grids'] ?? null)) {
+                    foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
+                        if (! is_array($extraGrid)) {
+                            continue;
+                        }
+                        $excelFormulaGrids[(string) ($item['source_file'] ?? '').'||'.(string) $extraSheet] = $extraGrid;
+                    }
+                }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
                     'raw' => is_array($item['grid_raw'] ?? null) ? array_values($item['grid_raw']) : [],
@@ -377,6 +393,8 @@ class OfferComparisonRunner
             $meta['excel_grid_rows'] = $excelGridRows;
             $meta['excel_recap_tables'] = $excelRecapTables;
             $meta['excel_sheet_grids'] = $excelSheetGrids;
+            $meta['excel_formula_grids'] = $excelFormulaGrids;
+            $meta['excel_defined_names'] = $excelDefinedNames;
             $meta['available_sheets'] = [
                 'predmer' => $predmerAvailable,
                 'bids' => $bidAvailableSheets,
@@ -822,6 +840,9 @@ class OfferComparisonRunner
         $out = [];
         $pendingRecap = null;
         $pendingSheetGrid = null;
+        $pendingFormulaGrid = null;
+        $pendingDefinedNames = null;
+        $pendingExtraGrids = null;
 
         foreach ($rawRows as $raw) {
             if (is_array($raw['recap_table'] ?? null)) {
@@ -829,6 +850,15 @@ class OfferComparisonRunner
             }
             if (is_array($raw['sheet_grid'] ?? null)) {
                 $pendingSheetGrid = $raw['sheet_grid'];
+            }
+            if (is_array($raw['formula_grid'] ?? null)) {
+                $pendingFormulaGrid = $raw['formula_grid'];
+            }
+            if (is_array($raw['defined_names'] ?? null)) {
+                $pendingDefinedNames = $raw['defined_names'];
+            }
+            if (is_array($raw['extra_formula_grids'] ?? null)) {
+                $pendingExtraGrids = $raw['extra_formula_grids'];
             }
             $norm = $this->normalizer->normalize($raw['cells'] ?? [], [
                 'source_sheet' => $raw['sheet'] ?? null,
@@ -900,6 +930,18 @@ class OfferComparisonRunner
             if ($pendingSheetGrid !== null) {
                 $out[array_key_last($out)]['sheet_grid'] = $pendingSheetGrid;
                 $pendingSheetGrid = null;
+            }
+            if ($pendingFormulaGrid !== null) {
+                $out[array_key_last($out)]['formula_grid'] = $pendingFormulaGrid;
+                $pendingFormulaGrid = null;
+            }
+            if ($pendingDefinedNames !== null) {
+                $out[array_key_last($out)]['defined_names'] = $pendingDefinedNames;
+                $pendingDefinedNames = null;
+            }
+            if ($pendingExtraGrids !== null) {
+                $out[array_key_last($out)]['extra_formula_grids'] = $pendingExtraGrids;
+                $pendingExtraGrids = null;
             }
         }
 

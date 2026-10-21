@@ -1299,8 +1299,22 @@ class OfferComparisonController extends Controller
             $recalc = [];
         }
 
+        $editedGrid = false;
+        if (preg_match('/^g:(\d+)$/', $cellKey, $gridMatch)) {
+            try {
+                $editedGrid = app(\App\Support\ExcelRecapFormulaLinker::class)->storeCellValue(
+                    $comparison->fresh(),
+                    $matchKey,
+                    (int) $gridMatch[1],
+                    $text
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $formulaCells = [];
-        if ($predmer !== [] || $recalc !== []) {
+        if ($predmer !== [] || $recalc !== [] || $editedGrid) {
             try {
                 $formulaCells = app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
                     $comparison->fresh(),

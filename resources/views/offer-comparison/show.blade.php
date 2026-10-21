@@ -1942,7 +1942,8 @@
                                         $headerField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
                                         $keepImportedFormat = in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
                                             || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell));
-                                        if (! $keepImportedFormat && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
+                                        $keepSelectedPrice = $isCenaCell && $composedCena !== null && ! empty($writeSelectedToPredmer);
+                                        if (! $keepImportedFormat && ! $keepSelectedPrice && $formulaText !== '' && $recapFormulaNumber !== null && empty($hidePredmerPrices)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
                                             $gridCell = $linkedPrice;
