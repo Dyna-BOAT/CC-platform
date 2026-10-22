@@ -1679,6 +1679,18 @@
                 $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
             @endphp
             <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
+            @php
+                $manualHeaderJson = [];
+                foreach ($excelHeaders as $manualHeaderIndex => $manualHeaderLabel) {
+                    $manualHeaderText = \App\Support\PredmerHeaderColumns::scalarLabel($manualHeaderLabel);
+                    $manualHeaderJson[] = [
+                        'index' => (int) $manualHeaderIndex,
+                        'label' => $manualHeaderText !== '' ? $manualHeaderText : ('Kolona '.((int) $manualHeaderIndex + 1)),
+                        'field' => \App\Support\PredmerHeaderColumns::field($manualHeaderText),
+                    ];
+                }
+            @endphp
+            <script type="application/json" class="js-oc-predmer-headers">@json($manualHeaderJson)</script>
             @if($useExcelGrid || $sheetIsRecap)
                 <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
                     {{ $block['file'] }}{{ ($block['file'] ?? '') !== '' && ($block['sheet'] ?? '') !== '' ? ' · ' : '' }}{{ $block['sheet'] }}
@@ -2353,7 +2365,7 @@
             Na ponudi za ručnu kalkulaciju, digitron računa izraz na = i čuva celu formulu. Broj posle znaka = je jedinična cena.
             Na jediničnoj ceni predmera, isti digitron čuva formulu. Broj posle znaka = je jedinična cena predmera, a ukupno je ta cena puta količina.
             Strelice levo/desno skroluju široku tabelu.
-            Plus na redu otvara unos naknadne pozicije odmah ispod tog reda, sa kolonama tog predmera. Sačuvan red je sivo-plav.
+            Plus na broju reda otvara unos naknadne pozicije: forma je već popunjena tim redom i ubacuje se odmah ispod njega. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
         </div>
         @if(! empty($formulaErrors))
@@ -2601,14 +2613,13 @@
             @csrf
             <input type="hidden" name="after_line_id" id="oc-after-line-id" value="">
             <div class="modal-header">
-                <h5 class="modal-title">Nova pozicija</h5>
+                <h5 class="modal-title">Naknadna pozicija</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                    <span class="badge text-bg-dark">Naknadna pozicija</span>
-                    <span class="small text-muted" id="oc-after-line-label">Na kraj tabele</span>
-                    <button type="button" class="btn btn-link btn-sm p-0 js-oc-insert-end">Na kraj</button>
+                <div class="alert alert-warning mb-3" id="oc-insert-banner">
+                    <div class="fw-semibold">Ubaciće se odmah ispod ovog reda</div>
+                    <div id="oc-after-line-label" class="mt-1"></div>
                 </div>
                 <input type="hidden" name="naknadni_radovi" value="0">
                 <input class="form-check-input d-none" type="checkbox" name="naknadni_radovi" value="1" id="oc-naknadni-check" checked>
@@ -4832,12 +4843,41 @@ document.addEventListener('click', function (e) {
     const manualColumnsEl = document.getElementById('oc-ml-columns');
     const manualFixedEl = document.getElementById('oc-ml-fixed');
     const manualColumnsNote = document.getElementById('oc-ml-columns-note');
-    function setInsertAnchor(lineId) {
+    function cellPlain(td) {
+        if (!td) return '';
+        const value = td.querySelector('.js-oc-cell-value');
+        let text = value ? value.textContent : '';
+        text = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+        return text === '—' ? '' : text;
+    }
+    function valuesFromRow(tr) {
+        const map = {};
+        if (!tr) return map;
+        tr.querySelectorAll(':scope > td[data-oc-col]').forEach(function (td) {
+            const match = String(td.getAttribute('data-oc-col') || '').match(/^g-(\d+)$/);
+            if (!match) return;
+            map[match[1]] = cellPlain(td);
+        });
+        return map;
+    }
+    function describeRow(tr) {
+        if (!tr) return '';
+        const head = tr.querySelector('th.oc-xl-rowhead');
+        const rowNo = head ? String(head.innerText || '').replace(/\s+/g, ' ').trim() : '';
+        const texts = [];
+        tr.querySelectorAll(':scope > td[data-oc-col^="g-"] .js-oc-cell-value').forEach(function (el) {
+            const text = String(el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+            if (text && text !== '—' && texts.length < 3) texts.push(text);
+        });
+        const preview = texts.join(' · ');
+        const short = preview.length > 180 ? preview.slice(0, 177) + '…' : preview;
+        const place = rowNo ? ('reda ' + rowNo) : 'izabranog reda';
+        return 'Odmah ispod ' + place + (short ? (': ' + short) : '') + '.';
+    }
+    function setInsertAnchor(lineId, tr) {
         if (!afterLineInput) return;
         afterLineInput.value = lineId || '';
-        if (afterLineLabel) {
-            afterLineLabel.textContent = lineId ? 'Odmah ispod izabranog reda' : 'Na kraj tabele';
-        }
+        if (afterLineLabel) afterLineLabel.textContent = describeRow(tr);
     }
     function visibleSheetBlock() {
         return document.querySelector('.js-oc-sheet-block:not([style*="display: none"])')
@@ -4876,7 +4916,38 @@ document.addEventListener('click', function (e) {
         if (cena) cena.addEventListener('input', refresh);
         refresh();
     }
-    function fillManualColumns(block) {
+    function headersFor(block, tr) {
+        const node = block ? block.querySelector('.js-oc-predmer-headers') : null;
+        let headers = [];
+        if (node) {
+            try {
+                const parsed = JSON.parse(node.textContent || '[]');
+                if (Array.isArray(parsed)) headers = parsed;
+            } catch (e) {
+                headers = [];
+            }
+        }
+        if (!headers.length) headers = predmerHeadersFrom(block);
+        const known = {};
+        headers.forEach(function (header) { known[String(header.index)] = true; });
+        if (tr) {
+            tr.querySelectorAll(':scope > td[data-oc-col]').forEach(function (td) {
+                const match = String(td.getAttribute('data-oc-col') || '').match(/^g-(\d+)$/);
+                if (!match || known[match[1]]) return;
+                const addr = String(td.getAttribute('data-oc-addr') || '');
+                const letter = addr.replace(/[0-9]/g, '');
+                headers.push({
+                    index: match[1],
+                    label: letter || ('Kolona ' + (Number(match[1]) + 1)),
+                    field: 'other'
+                });
+                known[match[1]] = true;
+            });
+        }
+        headers.sort(function (a, b) { return Number(a.index) - Number(b.index); });
+        return headers.slice(0, 80);
+    }
+    function fillManualColumns(block, tr) {
         if (!manualColumnsEl || !manualFixedEl) return;
         const fileInput = document.getElementById('oc-ml-source-file');
         const sheetInput = document.getElementById('oc-ml-source-sheet');
@@ -4884,7 +4955,8 @@ document.addEventListener('click', function (e) {
         const sheet = block ? (block.getAttribute('data-sheet') || '') : '';
         if (fileInput) fileInput.value = file === '__other__' ? '' : file;
         if (sheetInput) sheetInput.value = sheet;
-        const headers = predmerHeadersFrom(block);
+        const copied = valuesFromRow(tr);
+        const headers = headersFor(block, tr);
         manualColumnsEl.innerHTML = '';
         const fixedOpis = manualFixedEl.querySelector('[name="opis"]');
         if (!headers.length) {
@@ -4893,19 +4965,30 @@ document.addEventListener('click', function (e) {
             if (manualColumnsNote) manualColumnsNote.classList.add('d-none');
             manualFixedEl.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = false; });
             if (fixedOpis) fixedOpis.required = true;
+            const sifra = tr ? (tr.getAttribute('data-oc-sifra') || '') : '';
+            const opis = tr ? (tr.getAttribute('data-oc-opis') || '') : '';
+            const sifraInput = manualFixedEl.querySelector('[name="sifra"]');
+            if (sifraInput) sifraInput.value = sifra;
+            if (fixedOpis) fixedOpis.value = opis;
             return;
         }
         manualFixedEl.classList.add('d-none');
         manualFixedEl.querySelectorAll('input, textarea').forEach(function (el) { el.disabled = true; });
         if (fixedOpis) fixedOpis.required = false;
         manualColumnsEl.classList.remove('d-none');
-        if (manualColumnsNote) manualColumnsNote.classList.remove('d-none');
+        if (manualColumnsNote) {
+            manualColumnsNote.textContent = 'Prepisano je iz reda iznad. Izmeni šta treba, pa sačuvaj. Red se ubacuje odmah ispod.';
+            manualColumnsNote.classList.remove('d-none');
+        }
         const amountIndex = { kolicina: null, cena: null };
         headers.forEach(function (header) {
             if (header.field !== 'kolicina' && header.field !== 'cena') return;
-            if (amountIndex[header.field] === null || header.formula === header.field) amountIndex[header.field] = header.index;
+            if (amountIndex[header.field] === null || header.formula === header.field) amountIndex[header.field] = String(header.index);
         });
+        let copiedUkupno = '';
         headers.forEach(function (header) {
+            const copiedValue = copied[String(header.index)] || '';
+            if (header.field === 'ukupno' && copiedValue) copiedUkupno = copiedValue;
             const col = document.createElement('div');
             col.className = header.field === 'opis' ? 'col-12' : 'col-md-4';
             const label = document.createElement('label');
@@ -4917,7 +5000,7 @@ document.addEventListener('click', function (e) {
                 input = document.createElement('div');
                 input.className = 'form-control form-control-sm bg-light';
                 input.setAttribute('data-oc-amount', 'ukupno');
-                input.textContent = '—';
+                input.textContent = copiedValue || '—';
             } else if (header.field === 'opis') {
                 input = document.createElement('textarea');
                 input.name = 'cells[' + header.index + ']';
@@ -4925,30 +5008,31 @@ document.addEventListener('click', function (e) {
                 input.rows = 3;
                 input.required = true;
                 input.maxLength = 5000;
+                input.value = copiedValue;
             } else {
                 input = document.createElement('input');
                 input.name = 'cells[' + header.index + ']';
                 input.className = 'form-control form-control-sm';
                 input.maxLength = 5000;
-                if (header.field === 'kolicina' || header.field === 'cena') {
-                    input.type = 'number';
-                    input.step = 'any';
-                    if (amountIndex[header.field] === header.index) {
-                        input.setAttribute('data-oc-amount', header.field);
-                    }
-                } else {
-                    input.type = 'text';
+                input.type = 'text';
+                input.value = copiedValue;
+                if ((header.field === 'kolicina' || header.field === 'cena') && amountIndex[header.field] === String(header.index)) {
+                    input.setAttribute('data-oc-amount', header.field);
                 }
             }
             col.appendChild(input);
             manualColumnsEl.appendChild(col);
         });
         bindManualTotals(manualColumnsEl);
+        const uk = manualColumnsEl.querySelector('[data-oc-amount="ukupno"]');
+        if (uk && copiedUkupno) uk.textContent = copiedUkupno;
     }
     function openManualLineModal(lineId, fromEl) {
-        setInsertAnchor(lineId);
+        if (!lineId) return;
+        const sourceRow = (fromEl && fromEl.closest) ? fromEl.closest('tr') : null;
+        setInsertAnchor(lineId, sourceRow);
         const block = (fromEl && fromEl.closest) ? fromEl.closest('.js-oc-sheet-block') : visibleSheetBlock();
-        fillManualColumns(block);
+        fillManualColumns(block, sourceRow);
         if (!manualLineModalEl || !window.bootstrap) return;
         bootstrap.Modal.getOrCreateInstance(manualLineModalEl).show();
         setTimeout(function () {
@@ -4965,19 +5049,10 @@ document.addEventListener('click', function (e) {
             openManualLineModal(btn.getAttribute('data-line-id') || '', btn);
         });
     });
-    document.querySelectorAll('.js-oc-insert-end').forEach((btn) => {
-        btn.addEventListener('click', function (e) {
-            e.preventDefault();
-            setInsertAnchor('');
-            fillManualColumns(visibleSheetBlock());
-        });
-    });
-
     const focusBtn = document.getElementById('oc-focus-manual-line');
     if (focusBtn) {
         focusBtn.addEventListener('click', function (e) {
             e.preventDefault();
-            openManualLineModal('', null);
         });
     }
 
