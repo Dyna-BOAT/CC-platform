@@ -199,7 +199,7 @@
                                 <td data-oc-col="g-{{ $gridIndex }}"
                                     @if($hover !== '') title="{{ $hover }}" @endif
                                     @if($address !== '') data-oc-addr="{{ $address }}" @endif
-                                    @if((int) ($cell['rs'] ?? 1) > 1) rowspan="{{ (int) $cell['rs'] }}" @endif
+                                    @if((int) ($cell['rs'] ?? 1) > 1 && empty($recapRow['inserts'])) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
@@ -224,6 +224,68 @@
                                 @endif
                             @endif
                         </tr>
+                        @foreach(is_array($recapRow['inserts'] ?? null) ? $recapRow['inserts'] : [] as $insert)
+                            @php
+                                $insertLineId = (int) ($insert['line_id'] ?? 0);
+                                $insertCells = is_array($insert['cells'] ?? null) ? $insert['cells'] : [];
+                                $insertOffer = is_array($insert['offer'] ?? null) ? $insert['offer'] : null;
+                            @endphp
+                            <tr class="js-cmp-row oc-naknadni-inline"
+                                @if($insertLineId > 0) data-line-id="{{ $insertLineId }}" @endif
+                                data-cmp-kinds="naknadni"
+                                @if(is_array($insertOffer))
+                                    data-selected-bid="{{ $insertOffer['selected_bid'] ?? '' }}"
+                                    data-selected-rad="{{ $insertOffer['selected_rad'] ?? '' }}"
+                                    data-selected-mat="{{ $insertOffer['selected_mat'] ?? '' }}"
+                                    data-izmena-puna="{{ (int) ($insertOffer['izmena']['puna'] ?? 0) ?: '' }}"
+                                    data-izmena-rad="{{ (int) ($insertOffer['izmena']['rad'] ?? 0) ?: '' }}"
+                                    data-izmena-materijal="{{ (int) ($insertOffer['izmena']['materijal'] ?? 0) ?: '' }}"
+                                    data-predmer-file="{{ ($insertOffer['file'] ?? '') !== '' ? $insertOffer['file'] : '__other__' }}"
+                                    data-source-sheet="{{ $insertOffer['sheet'] ?? '' }}"
+                                @endif>
+                                <th class="oc-xl-rowhead">
+                                    @if($allowInsert && $insertLineId > 0)
+                                        <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $insertLineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
+                                    @endif
+                                    <span class="oc-naknadni-mark">N</span>
+                                    {{ $excelRow > 0 ? $excelRow : '' }}
+                                </th>
+                                @foreach($insertCells as $insertCell)
+                                    @if(! empty($insertCell['skip']))
+                                        @continue
+                                    @endif
+                                    @php
+                                        $insertIndex = (int) ($insertCell['i'] ?? 0);
+                                        $insertText = is_scalar($insertCell['t'] ?? null) ? (string) $insertCell['t'] : '';
+                                        $insertIsUnit = ! $formulaCellsOnly && $offerCenaIndex !== null && $insertIndex === $offerCenaIndex;
+                                        if ($insertIsUnit && is_array($insertOffer) && is_string($insertOffer['cena_fill'] ?? null) && $insertOffer['cena_fill'] !== '') {
+                                            $insertText = $insertOffer['cena_fill'];
+                                        }
+                                    @endphp
+                                    <td data-oc-col="g-{{ $insertIndex }}"
+                                        @if((int) ($insertCell['cs'] ?? 1) > 1) colspan="{{ (int) $insertCell['cs'] }}" @endif>
+                                        <span class="js-oc-cell-value {{ $insertIsUnit ? 'js-oc-pick-value' : '' }}"
+                                              @if($insertIsUnit) data-oc-predmer-kind="cena" data-oc-original="{{ is_scalar($insertCell['t'] ?? null) ? $insertCell['t'] : '' }}" @endif>{{ $insertText }}</span>
+                                    </td>
+                                @endforeach
+                                @if($offerHead)
+                                    @if(is_array($insertOffer))
+                                        @include('offer-comparison.partials.bid-cells', [
+                                            'row' => $insertOffer['row'],
+                                            'rowNotes' => $insertOffer['notes'] ?? [],
+                                            'matchKey' => $insertOffer['match_key'] ?? '',
+                                            'selectedBid' => $insertOffer['selected_bid'] ?? null,
+                                            'selectedRad' => $insertOffer['selected_rad'] ?? null,
+                                            'selectedMat' => $insertOffer['selected_mat'] ?? null,
+                                            'izmenaPicks' => is_array($insertOffer['izmena'] ?? null) ? $insertOffer['izmena'] : [],
+                                            'canWriteCell' => $canWriteOffer ?? false,
+                                        ])
+                                    @else
+                                        <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>
+                                    @endif
+                                @endif
+                            </tr>
+                        @endforeach
                     @endforeach
                 </tbody>
             </table>

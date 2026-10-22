@@ -30,6 +30,9 @@
     .oc-recap.oc-recap-sheet thead th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
     .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 3; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 44px; width: 44px; }
     .oc-recap.oc-recap-sheet thead th.oc-xl-rowhead { z-index: 4; }
+    .oc-recap.oc-recap-sheet tr.oc-naknadni-inline > th,
+    .oc-recap.oc-recap-sheet tr.oc-naknadni-inline > td { background: #d5e0ea !important; }
+    .oc-naknadni-mark { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; color: #13243a; }
     .oc-insert-below {
         display: flex;
         align-items: center;
@@ -1700,6 +1703,7 @@
                 }
                 $onlyNaknadniRows = $showExcelCopy && ! $sheetIsRecap && $blockHasNaknadni;
                 $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
+                $placedNaknadniIds = [];
             @endphp
             <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
             @php
@@ -1728,13 +1732,25 @@
                     $recapLines = [];
                     $offerByExcel = [];
                     $canWriteOffer = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
+                    $naknadniPending = [];
                     foreach ($block['rows'] as $recapRow) {
                         $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
                         if ($recapExcelRow < 1) {
                             continue;
                         }
-                        $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
-                        $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                        $isManualInsert = ! empty($recapRow['naknadni_radovi']);
+                        if ($isManualInsert) {
+                            $naknadniPending[] = [
+                                'excel_row' => $recapExcelRow,
+                                'sort' => (int) ($recapRow['sort_order'] ?? 0),
+                                'line_id' => (int) ($recapRow['line_id'] ?? 0),
+                                'values' => is_array($recapRow['grid_cells'] ?? null) ? array_values($recapRow['grid_cells']) : [],
+                                'offer' => null,
+                            ];
+                        } else {
+                            $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
+                            $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                        }
                         if ($sheetIsRecap || empty($showPositionTracking)) {
                             continue;
                         }
@@ -1796,7 +1812,7 @@
                         if ($offerQty !== null) {
                             $offerRowView['formula_kolicina'] = $offerQty;
                         }
-                        $offerByExcel[$recapExcelRow] = [
+                        $builtOffer = [
                             'row' => $offerRowView,
                             'line_id' => $offerLineId,
                             'match_key' => $offerMatch,
@@ -1809,6 +1825,16 @@
                             'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
                         ];
+                        if ($isManualInsert) {
+                            foreach ($naknadniPending as $pendingIndex => $pendingRow) {
+                                if ((int) $pendingRow['line_id'] === $offerLineId && (int) $pendingRow['excel_row'] === $recapExcelRow) {
+                                    $naknadniPending[$pendingIndex]['offer'] = $builtOffer;
+                                    break;
+                                }
+                            }
+                        } else {
+                            $offerByExcel[$recapExcelRow] = $builtOffer;
+                        }
                     }
                     $sheetFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
                     $sheetFormulaTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
@@ -1837,10 +1863,90 @@
                             $recapCalc[$formulaRowNo] = $existingFormula;
                         }
                     }
+                    $insertTemplates = [];
+                    foreach (is_array($excelCopy['rows'] ?? null) ? $excelCopy['rows'] : [] as $copyRow) {
+                        $insertTemplates[(int) ($copyRow['excel_row'] ?? 0)] = is_array($copyRow['cells'] ?? null) ? $copyRow['cells'] : [];
+                    }
+                    usort($naknadniPending, function (array $a, array $b): int {
+                        $sort = $a['sort'] <=> $b['sort'];
+
+                        return $sort !== 0 ? $sort : ($a['line_id'] <=> $b['line_id']);
+                    });
+                    $insertsByRow = [];
+                    foreach ($naknadniPending as $pendingRow) {
+                        $pendingExcelRow = (int) $pendingRow['excel_row'];
+                        $templateCells = $insertTemplates[$pendingExcelRow] ?? null;
+                        if (! is_array($templateCells)) {
+                            continue;
+                        }
+                        $pendingValues = is_array($pendingRow['values']) ? $pendingRow['values'] : [];
+                        $builtCells = [];
+                        $hasText = false;
+                        foreach ($templateCells as $templateCell) {
+                            if (! is_array($templateCell)) {
+                                continue;
+                            }
+                            if (! empty($templateCell['skip'])) {
+                                $builtCells[] = ['skip' => 1];
+                                continue;
+                            }
+                            $cellIndex = (int) ($templateCell['i'] ?? count($builtCells));
+                            $rawValue = $pendingValues[$cellIndex] ?? $pendingValues[(string) $cellIndex] ?? '';
+                            $cellText = is_scalar($rawValue) ? trim((string) $rawValue) : '';
+                            if ($cellText !== '') {
+                                $hasText = true;
+                            }
+                            $builtCell = [
+                                'i' => $cellIndex,
+                                't' => $cellText,
+                                'formula' => '',
+                                'style' => [],
+                            ];
+                            if ((int) ($templateCell['cs'] ?? 1) > 1) {
+                                $builtCell['cs'] = (int) $templateCell['cs'];
+                            }
+                            $builtCells[] = $builtCell;
+                        }
+                        if (! $hasText && $pendingValues !== []) {
+                            $cursor = 0;
+                            foreach ($builtCells as $builtIndex => $builtCell) {
+                                if (! empty($builtCell['skip'])) {
+                                    continue;
+                                }
+                                $rawValue = $pendingValues[$cursor] ?? '';
+                                $builtCells[$builtIndex]['t'] = is_scalar($rawValue) ? trim((string) $rawValue) : '';
+                                $cursor++;
+                            }
+                        }
+                        $insertsByRow[$pendingExcelRow][] = [
+                            'line_id' => (int) $pendingRow['line_id'],
+                            'cells' => $builtCells,
+                            'offer' => is_array($pendingRow['offer'] ?? null) ? $pendingRow['offer'] : null,
+                        ];
+                        $placedNaknadniIds[(int) $pendingRow['line_id']] = true;
+                    }
+                    if (is_array($excelCopy['rows'] ?? null)) {
+                        foreach ($excelCopy['rows'] as $copyIndex => $copyRow) {
+                            $copyExcelRow = (int) ($copyRow['excel_row'] ?? 0);
+                            $excelCopy['rows'][$copyIndex]['inserts'] = $insertsByRow[$copyExcelRow] ?? [];
+                        }
+                    }
+                    $unplacedNaknadni = false;
+                    foreach ($block['rows'] as $naknadniProbe) {
+                        if (empty($naknadniProbe['naknadni_radovi'])) {
+                            continue;
+                        }
+                        if (! isset($placedNaknadniIds[(int) ($naknadniProbe['line_id'] ?? 0)])) {
+                            $unplacedNaknadni = true;
+                            break;
+                        }
+                    }
+                    $onlyNaknadniRows = $unplacedNaknadni;
+                    $showTrackingTable = $unplacedNaknadni;
                 @endphp
                 @if(! $sheetIsRecap && $canWriteOffer)
                     <div class="small px-2 py-1 border border-bottom-0" style="background:#fff6d8;">
-                        Žuti plus pored broja reda ubacuje naknadnu poziciju odmah ispod tog reda. Forma je već popunjena tim redom.
+                        Žuti plus ubacuje naknadnu poziciju odmah ispod tog reda. Sačuvan red je sivo-plav, na tom mestu.
                     </div>
                 @endif
                 @include('offer-comparison.partials.recap-table', [
@@ -1977,7 +2083,7 @@
                 </thead>
                 <tbody>
                     @foreach($block['rows'] as $row)
-                        @if(! empty($onlyNaknadniRows) && empty($row['naknadni_radovi']))
+                        @if(! empty($onlyNaknadniRows) && (empty($row['naknadni_radovi']) || isset($placedNaknadniIds[(int) ($row['line_id'] ?? 0)])))
                             @continue
                         @endif
                         @if(($row['grid_section'] ?? '') === 'recap')
