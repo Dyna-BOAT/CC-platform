@@ -57,7 +57,7 @@
             $recapWidth += is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta;
         }
         if ($recapCols !== []) {
-            $recapWidth += 36;
+            $recapWidth += 44;
         }
         $recapWidth += $offerColCount * 120;
     @endphp
@@ -69,7 +69,7 @@
             <table class="oc-recap oc-recap-sheet mb-0" @if($recapWidth > 0) style="width: {{ $recapWidth }}px;" @endif>
                 @if($recapCols !== [])
                     <colgroup>
-                        <col style="width: 36px">
+                        <col style="width: 44px">
                         @foreach($recapCols as $colMeta)
                             @php $colWidth = is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta; @endphp
                             <col style="width: {{ $colWidth }}px">
@@ -148,7 +148,7 @@
                             @endif>
                             <th class="oc-xl-rowhead">
                                 @if($allowInsert && $lineId > 0)
-                                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after d-block mx-auto" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
+                                    <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                 @endif
                                 {{ $excelRow > 0 ? $excelRow : '' }}
                             </th>

@@ -28,7 +28,30 @@
     .oc-recap.oc-recap-sheet td, .oc-recap.oc-recap-sheet th { border: 1px solid #d4d4d4; padding: 1px 4px; font-size: 11pt; line-height: 1.2; font-family: Calibri, "Segoe UI", Arial, sans-serif; white-space: nowrap; vertical-align: bottom; }
     .oc-recap.oc-recap-sheet td.oc-tip, .oc-recap.oc-recap-sheet td.oc-offer-cell { white-space: normal; vertical-align: top; background: #fff; }
     .oc-recap.oc-recap-sheet thead th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
-    .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 1; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 36px; width: 36px; }
+    .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 3; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 44px; width: 44px; }
+    .oc-recap.oc-recap-sheet thead th.oc-xl-rowhead { z-index: 4; }
+    .oc-insert-below {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        margin: 2px auto 0;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: #13243a;
+        color: #ffd400;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .oc-insert-below:hover,
+    .oc-insert-below:focus {
+        background: #ffd400;
+        color: #13243a;
+    }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1815,6 +1838,11 @@
                         }
                     }
                 @endphp
+                @if(! $sheetIsRecap && $canWriteOffer)
+                    <div class="small px-2 py-1 border border-bottom-0" style="background:#fff6d8;">
+                        Žuti plus pored broja reda ubacuje naknadnu poziciju odmah ispod tog reda. Forma je već popunjena tim redom.
+                    </div>
+                @endif
                 @include('offer-comparison.partials.recap-table', [
                     'recapTable' => $excelCopy,
                     'recapCalc' => $recapCalc,
@@ -2222,7 +2250,7 @@
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
                                             @if($canWriteCell)
-                                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
+                                                <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
                                         @endif
                                         @if($isPriceCell)
@@ -2255,7 +2283,7 @@
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
                                 @endif
                                 @if($canWriteCell)
-                                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
+                                    <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                 @endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
