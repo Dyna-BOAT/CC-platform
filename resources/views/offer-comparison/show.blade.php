@@ -1668,7 +1668,15 @@
                         (string) ($block['sheet'] ?? '')
                     );
                 $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
-                $showTrackingTable = ! $showExcelCopy && ! $sheetIsRecap;
+                $blockHasNaknadni = false;
+                foreach ($block['rows'] as $naknadniProbe) {
+                    if (! empty($naknadniProbe['naknadni_radovi'])) {
+                        $blockHasNaknadni = true;
+                        break;
+                    }
+                }
+                $onlyNaknadniRows = $showExcelCopy && ! $sheetIsRecap && $blockHasNaknadni;
+                $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
             @endphp
             <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
             @if($useExcelGrid || $sheetIsRecap)
@@ -1806,6 +1814,7 @@
                     'offerUkupnoIndex' => $sheetIsRecap ? null : $blockFormulaUk,
                     'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
+                    'allowInsert' => ! $sheetIsRecap && $canWriteOffer,
                 ])
             @endif
             @if($sheetIsRecap && ! $showExcelCopy)
@@ -1814,8 +1823,11 @@
                 </div>
             @endif
             @if($showTrackingTable)
-            <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first) @endif"
-                   @if($loop->first) id="cmp-table" @endif
+            @if(! empty($onlyNaknadniRows))
+                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0 mt-3">Naknadne pozicije</div>
+            @endif
+            <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first && empty($onlyNaknadniRows)) @endif"
+                   @if($loop->first && empty($onlyNaknadniRows)) id="cmp-table" @endif
                    data-select-url="{{ $selectUrlTpl }}">
                 <thead class="table-light">
                     <tr>
@@ -1925,6 +1937,9 @@
                 </thead>
                 <tbody>
                     @foreach($block['rows'] as $row)
+                        @if(! empty($onlyNaknadniRows) && empty($row['naknadni_radovi']))
+                            @continue
+                        @endif
                         @if(($row['grid_section'] ?? '') === 'recap')
                             @continue
                         @endif

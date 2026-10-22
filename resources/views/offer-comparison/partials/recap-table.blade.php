@@ -9,6 +9,7 @@
     $offerCenaIndex = isset($offerCenaIndex) && $offerCenaIndex !== '' && $offerCenaIndex !== null ? (int) $offerCenaIndex : null;
     $offerUkupnoIndex = isset($offerUkupnoIndex) && $offerUkupnoIndex !== '' && $offerUkupnoIndex !== null ? (int) $offerUkupnoIndex : null;
     $formulaCellsOnly = ! empty($formulaCellsOnly);
+    $allowInsert = ! empty($allowInsert);
     $offerBids = ($offerCols && isset($bids)) ? $bids : collect();
     $offerBidColumns = ($offerCols && isset($bidColumns) && is_array($bidColumns)) ? $bidColumns : [];
     $offerHead = $offerCols && $offerBids->isNotEmpty() && $offerBidColumns !== [];
@@ -145,7 +146,12 @@
                                 data-predmer-file="{{ ($offer['file'] ?? '') !== '' ? $offer['file'] : '__other__' }}"
                                 data-source-sheet="{{ $offer['sheet'] ?? '' }}"
                             @endif>
-                            <th class="oc-xl-rowhead">{{ $excelRow > 0 ? $excelRow : '' }}</th>
+                            <th class="oc-xl-rowhead">
+                                @if($allowInsert && $lineId > 0)
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-insert-after d-block mx-auto" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod"><i class="bi bi-plus-lg"></i></button>
+                                @endif
+                                {{ $excelRow > 0 ? $excelRow : '' }}
+                            </th>
                             @foreach($cells as $cellIndex => $cell)
                                 @if(! empty($cell['skip']))
                                     @continue
