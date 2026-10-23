@@ -165,6 +165,6 @@ class ExcelSheetFormulaMap
             return $formula;
         }
 
-        return ReferenceHelper::getInstance()->updateFormulaReferences($formula, 'A1', $colDelta, $rowDelta);
+        return ReferenceHelper::getInstance()->updateFormulaReferencesAnyWorksheet($formula, $colDelta, $rowDelta);
     }
 }

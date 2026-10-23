@@ -11,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\DefinedName;
+use PhpOffice\PhpSpreadsheet\ReferenceHelper;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -446,6 +447,7 @@ class ExcelRecapFormulaLinker
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        $stored = $this->repairUnshiftedCrossSheetFormulas($stored);
         $names = is_array($meta['excel_defined_names'] ?? null) ? $meta['excel_defined_names'] : [];
         $formulaIndex = $this->formulasByRow($stored);
         $overrides = [];
@@ -572,6 +574,72 @@ class ExcelRecapFormulaLinker
         }
 
         return $out;
+    }
+
+    /**
+     * Deljena formula prema drugom sheetu je sačuvana ista u svakom redu.
+     * Gornja ćelija ostaje, ostale se pomeraju kao u Excelu. Apsolutna referenca ostaje.
+     *
+     * @param  array<string, mixed>  $stored
+     * @return array<string, mixed>
+     */
+    private function repairUnshiftedCrossSheetFormulas(array $stored): array
+    {
+        foreach ($stored as $key => $grid) {
+            if (! is_array($grid) || ! is_array($grid['cells'] ?? null)) {
+                continue;
+            }
+            $cells = $grid['cells'];
+            $groups = [];
+            foreach ($cells as $coord => $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+                if (! str_starts_with($formula, '=') || ! str_contains($formula, '!')) {
+                    continue;
+                }
+                $groups[$formula][] = (string) $coord;
+            }
+            foreach ($groups as $formula => $coords) {
+                if (count($coords) < 2) {
+                    continue;
+                }
+                usort($coords, function (string $a, string $b): int {
+                    try {
+                        [$aCol, $aRow] = Coordinate::indexesFromString($a);
+                        [$bCol, $bRow] = Coordinate::indexesFromString($b);
+                    } catch (\Throwable) {
+                        return 0;
+                    }
+
+                    return $aRow <=> $bRow ?: $aCol <=> $bCol;
+                });
+                try {
+                    [$masterCol, $masterRow] = Coordinate::indexesFromString($coords[0]);
+                } catch (\Throwable) {
+                    continue;
+                }
+                foreach (array_slice($coords, 1) as $coord) {
+                    try {
+                        [$col, $row] = Coordinate::indexesFromString($coord);
+                    } catch (\Throwable) {
+                        continue;
+                    }
+                    $shifted = ReferenceHelper::getInstance()->updateFormulaReferencesAnyWorksheet(
+                        $formula,
+                        $col - $masterCol,
+                        $row - $masterRow
+                    );
+                    if ($shifted !== $formula && is_array($cells[$coord] ?? null)) {
+                        $cells[$coord]['f'] = $shifted;
+                    }
+                }
+            }
+            $stored[$key]['cells'] = $cells;
+        }
+
+        return $stored;
     }
 
     /**
