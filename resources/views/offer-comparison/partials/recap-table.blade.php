@@ -93,6 +93,7 @@
                                     <th colspan="{{ count($offerBidColumns) }}" class="text-center" data-bid-col="{{ $offerBid->id }}">
                                         <span class="d-inline-flex align-items-center justify-content-center gap-1">
                                             <span>{{ $offerBid->displayLabel() }}</span>
+                                            @include('offer-comparison.partials.bid-diff-icons', ['bid' => $offerBid])
                                             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                                 <button type="button"
                                                         class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"

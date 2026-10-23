@@ -17,6 +17,41 @@
     $predmerLines = $predmerLines ?? $comparison->lines->where('in_predmer', true)->values();
     $manualBids = $bids->filter(fn ($b) => $b->isManualEntry() && ! $b->isRucnaKalkulacija());
     $bidTipMap = $bids->mapWithKeys(fn ($b) => [(string) $b->id => ($b->tipAngazovanja() ?: 'radimaterijal')])->all();
+    $bidDiffInfo = [];
+    foreach ($bids as $bid) {
+        $bidDiffInfo[(int) $bid->id] = ['missing' => 0, 'added' => 0, 'opis' => 0, 'cena' => 0, 'qty' => 0];
+    }
+    foreach ($rows as $diffRow) {
+        if (! is_array($diffRow)) {
+            continue;
+        }
+        $inPredmer = ! empty($diffRow['in_predmer']);
+        $cellsByBid = is_array($diffRow['bids'] ?? null) ? $diffRow['bids'] : [];
+        foreach ($bidDiffInfo as $bidId => $_) {
+            $cell = $cellsByBid[$bidId] ?? $cellsByBid[(string) $bidId] ?? null;
+            if (! is_array($cell)) {
+                if ($inPredmer) {
+                    $bidDiffInfo[$bidId]['missing']++;
+                }
+                continue;
+            }
+            if ($inPredmer && ! empty($cell['missing'])) {
+                $bidDiffInfo[$bidId]['missing']++;
+            }
+            if (! empty($cell['added'])) {
+                $bidDiffInfo[$bidId]['added']++;
+            }
+            if (! empty($cell['opis_changed'])) {
+                $bidDiffInfo[$bidId]['opis']++;
+            }
+            if (! empty($cell['cena_diff'])) {
+                $bidDiffInfo[$bidId]['cena']++;
+            }
+            if (! empty($cell['qty_diff'])) {
+                $bidDiffInfo[$bidId]['qty']++;
+            }
+        }
+    }
 @endphp
 <style>
     .oc-cell-ok { background: #ffffff; }
@@ -55,6 +90,26 @@
         background: #ffd400;
         color: #13243a;
     }
+    .oc-bid-info {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        margin: 0;
+        padding: 0 2px;
+        border: 0;
+        background: transparent;
+        color: #13243a;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: help;
+    }
+    .oc-bid-info i { font-size: 13px; }
+    .oc-bid-info.is-missing { color: #6c757d; }
+    .oc-bid-info.is-added { color: #0f5132; }
+    .oc-bid-info.is-opis { color: #b02a37; }
+    .oc-bid-info.is-cena { color: #997404; }
+    .oc-bid-info.is-qty { color: #0d6efd; }
     .oc-btn-rucna { background: #0f5132; border-color: #0f5132; color: #fff; }
     .oc-btn-rucna:hover, .oc-btn-rucna:focus { background: #0c4128; border-color: #0c4128; color: #fff; }
     #oc-sheet-panel-toggle .bi,
@@ -1402,11 +1457,6 @@
                 @endforelse
             </select>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
-            <button type="button" class="btn btn-sm btn-outline-primary" data-cmp-filter="qty">Δ količina ({{ (int) ($counts['qty_diff'] ?? 0) }})</button>
             {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             --}}
@@ -2032,6 +2082,7 @@
                             <th colspan="{{ $bidColCount }}" class="text-center" data-bid-col="{{ $bid->id }}">
                                 <span class="d-inline-flex align-items-center justify-content-center gap-1">
                                     <span>{{ $bid->displayLabel() }}</span>
+                                    @include('offer-comparison.partials.bid-diff-icons', ['bid' => $bid])
                                     @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                         <button type="button"
                                                 class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
@@ -4680,7 +4731,7 @@ document.addEventListener('click', function (e) {
 
         gridRoot.addEventListener('dblclick', function (e) {
             if (gridRoot.classList.contains('oc-stamp-mode')) return;
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .oc-bid-info')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {
                 e.preventDefault();
