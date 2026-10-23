@@ -31,7 +31,7 @@ class PredmerExcelReader
         $out = [];
         $formulaMaps = ExcelSheetFormulaMap::fromFile($path);
         $ss = IOFactory::load($path);
-        $definedNames = $this->definedNames($ss);
+        $definedNames = $this->definedNames($path, $ss);
         $definedNamesAttached = false;
         $orphanGrids = [];
         $inCellImages = $this->inCellImagesBySheet($path);
@@ -1161,13 +1161,17 @@ class PredmerExcelReader
     /**
      * @return list<array{n: string, v: string, local: bool, sheet: string}>
      */
-    private function definedNames(\PhpOffice\PhpSpreadsheet\Spreadsheet $spreadsheet): array
+    private function definedNames(string $path, \PhpOffice\PhpSpreadsheet\Spreadsheet $spreadsheet): array
     {
+        $fromXml = $this->definedNamesFromXml($path);
+        if ($fromXml !== []) {
+            return $fromXml;
+        }
         $out = [];
         foreach ($spreadsheet->getDefinedNames() as $defined) {
             $name = trim($defined->getName());
             $value = trim($defined->getValue());
-            if ($name === '' || $value === '' || str_starts_with($name, '_xlnm.')) {
+            if ($name === '' || $value === '' || $value === '#REF!' || str_starts_with($name, '_xlnm.')) {
                 continue;
             }
             $scope = $defined->getScope();
@@ -1176,6 +1180,52 @@ class PredmerExcelReader
                 'v' => $value,
                 'local' => $defined->getLocalOnly(),
                 'sheet' => $scope instanceof Worksheet ? (string) $scope->getTitle() : '',
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return list<array{n: string, v: string, local: bool, sheet: string}>
+     */
+    private function definedNamesFromXml(string $path): array
+    {
+        $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        if (! in_array($ext, ['xlsx', 'xlsm'], true) || ! is_file($path)) {
+            return [];
+        }
+        $zip = new \ZipArchive;
+        if ($zip->open($path) !== true) {
+            return [];
+        }
+        $workbook = $zip->getFromName('xl/workbook.xml');
+        $zip->close();
+        if (! is_string($workbook) || $workbook === '') {
+            return [];
+        }
+        $xml = simplexml_load_string($workbook);
+        if ($xml === false) {
+            return [];
+        }
+        $xml->registerXPathNamespace('m', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+        $titles = [];
+        foreach ($xml->xpath('//m:sheets/m:sheet') ?: [] as $sheet) {
+            $titles[] = trim((string) $sheet['name']);
+        }
+        $out = [];
+        foreach ($xml->xpath('//m:definedNames/m:definedName') ?: [] as $node) {
+            $name = trim((string) $node['name']);
+            $value = trim((string) $node);
+            if ($name === '' || $value === '' || str_starts_with($name, '_xlnm.')) {
+                continue;
+            }
+            $localId = trim((string) $node['localSheetId']);
+            $out[] = [
+                'n' => $name,
+                'v' => $value,
+                'local' => $localId !== '',
+                'sheet' => $localId !== '' ? (string) ($titles[(int) $localId] ?? '') : '',
             ];
         }
 

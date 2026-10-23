@@ -602,6 +602,11 @@ class ExcelRecapFormulaLinker
 
             return;
         }
+        if ($role !== 'sifra' && $role !== 'label' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
+            $worksheet->setCellValue($coordinate, (float) $cell['v']);
+
+            return;
+        }
         $literal = is_string($cell['v'] ?? null) ? trim($cell['v']) : '';
         if ($literal === '' && is_string($cell['t'] ?? null)) {
             $literal = trim($cell['t']);
@@ -621,11 +626,6 @@ class ExcelRecapFormulaLinker
 
                 return;
             }
-        }
-        if (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null) && $role !== 'sifra' && $role !== 'label' && ! PredmerSifra::isCellCode($literal)) {
-            $worksheet->setCellValue($coordinate, (float) $cell['v']);
-
-            return;
         }
         if ($literal === '') {
             return;
@@ -667,7 +667,7 @@ class ExcelRecapFormulaLinker
                 }
                 $name = trim((string) ($defined['n'] ?? ''));
                 $value = trim((string) ($defined['v'] ?? ''));
-                if ($name === '' || $value === '' || isset($seen[$name])) {
+                if ($name === '' || $value === '' || $value === '#REF!' || isset($seen[$name])) {
                     continue;
                 }
                 $scopeTitle = $this->sheetTitle((string) ($defined['sheet'] ?? ''));
@@ -676,11 +676,13 @@ class ExcelRecapFormulaLinker
                 if ($local && ! $scope instanceof Worksheet) {
                     continue;
                 }
+                $value = $this->rewriteFormulaSheets($value);
+                $namedSheet = $this->worksheetNamedInFormula($value, $sheets);
                 try {
                     $spreadsheet->addDefinedName(DefinedName::createInstance(
                         $name,
-                        $scope instanceof Worksheet ? $scope : $first,
-                        $this->rewriteFormulaSheets($value),
+                        $scope instanceof Worksheet ? $scope : ($namedSheet ?? $first),
+                        $value,
                         $local,
                         $scope instanceof Worksheet ? $scope : null
                     ));
@@ -690,6 +692,33 @@ class ExcelRecapFormulaLinker
                 }
             }
         }
+    }
+
+    /**
+     * @param  array<string, Worksheet>  $sheets
+     */
+    private function worksheetNamedInFormula(string $formula, array $sheets): ?Worksheet
+    {
+        $best = null;
+        $bestLen = 0;
+        foreach ($sheets as $worksheet) {
+            if (! $worksheet instanceof Worksheet) {
+                continue;
+            }
+            $title = (string) $worksheet->getTitle();
+            if ($title === '') {
+                continue;
+            }
+            $quoted = "'".str_replace("'", "''", $title)."'!";
+            $plain = $title.'!';
+            $len = str_contains($formula, $quoted) ? strlen($quoted) : (str_contains($formula, $plain) ? strlen($plain) : 0);
+            if ($len > $bestLen) {
+                $best = $worksheet;
+                $bestLen = $len;
+            }
+        }
+
+        return $best;
     }
 
     /**

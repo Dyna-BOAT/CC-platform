@@ -336,6 +336,9 @@ class OfferComparisonRunner
                         }
                     }
                 }
+                if (is_array($item['defined_names'] ?? null)) {
+                    $excelDefinedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
+                }
                 if ($headers === []) {
                     continue;
                 }
@@ -362,9 +365,6 @@ class OfferComparisonRunner
                 }
                 if (is_array($item['recap_table'] ?? null)) {
                     $excelRecapTables[$gridKey] = $item['recap_table'];
-                }
-                if (is_array($item['defined_names'] ?? null)) {
-                    $excelDefinedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
                 }
                 $excelGridRows[(string) $item['match_key']] = [
                     'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
