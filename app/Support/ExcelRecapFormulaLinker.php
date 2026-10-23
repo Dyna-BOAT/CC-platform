@@ -481,6 +481,7 @@ class ExcelRecapFormulaLinker
             }
         }
         $numericCols = $this->numericColumns($formulaIndex);
+        $this->addNamedRangeColumns($numericCols, $names);
         $sheets = [];
         foreach ($stored as $grid) {
             if (! is_array($grid)) {
@@ -518,6 +519,7 @@ class ExcelRecapFormulaLinker
                 }
             }
         }
+        $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
 
         $out = [];
@@ -602,7 +604,7 @@ class ExcelRecapFormulaLinker
 
             return;
         }
-        if ($role !== 'sifra' && $role !== 'label' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
+        if ($role !== 'sifra' && ($role !== 'label' || $forceNumber) && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
             $worksheet->setCellValue($coordinate, (float) $cell['v']);
 
             return;
@@ -611,18 +613,10 @@ class ExcelRecapFormulaLinker
         if ($literal === '' && is_string($cell['t'] ?? null)) {
             $literal = trim($cell['t']);
         }
-        if ($forceNumber && $role !== 'sifra' && ! PredmerSifra::isCellCode($literal)) {
-            $forced = is_numeric($cell['v'] ?? null) ? (float) $cell['v'] : LocalizedNumber::parse($literal !== '' ? $literal : null);
-            if ($forced !== null) {
-                $worksheet->setCellValue($coordinate, $forced);
-
-                return;
-            }
-        }
-        if ($role === 'number' && ! PredmerSifra::isCellCode($literal)) {
-            $number = is_numeric($cell['v'] ?? null) ? (float) $cell['v'] : LocalizedNumber::parse($literal !== '' ? $literal : null);
-            if ($number !== null) {
-                $worksheet->setCellValue($coordinate, $number);
+        if ($role === 'number' || ($forceNumber && $role !== 'sifra')) {
+            $parsed = $this->asFormulaNumber($cell['v'] ?? null, $literal);
+            if ($parsed !== null) {
+                $worksheet->setCellValue($coordinate, $parsed);
 
                 return;
             }
@@ -1000,6 +994,112 @@ class ExcelRecapFormulaLinker
         }
 
         return $columns;
+    }
+
+    /**
+     * @param  array<string, array<int, true>>  $columns
+     * @param  array<string, mixed>  $namesByFile
+     */
+    private function addNamedRangeColumns(array &$columns, array $namesByFile): void
+    {
+        foreach ($namesByFile as $fileNames) {
+            if (! is_array($fileNames)) {
+                continue;
+            }
+            foreach ($fileNames as $defined) {
+                if (! is_array($defined)) {
+                    continue;
+                }
+                $value = trim((string) ($defined['v'] ?? ''));
+                if ($value === '' || $value === '#REF!') {
+                    continue;
+                }
+                foreach ($this->columnsInExpr($value, '') as [$target, $index]) {
+                    if ($target !== '' && $index >= 0) {
+                        $columns[$target][$index] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  array<string, mixed>  $namesByFile
+     * @param  array<string, Worksheet>  $sheets
+     */
+    private function rememberMissingSheets(array $formulaIndex, array $namesByFile, array $sheets): void
+    {
+        $known = [];
+        foreach ($sheets as $title => $worksheet) {
+            $known[mb_strtolower((string) $title)] = true;
+            if ($worksheet instanceof Worksheet) {
+                $known[mb_strtolower($worksheet->getTitle())] = true;
+            }
+        }
+        $wanted = [];
+        foreach ($formulaIndex as $sheet => $rows) {
+            if (! is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $formulas) {
+                if (! is_array($formulas)) {
+                    continue;
+                }
+                foreach ($formulas as $formula) {
+                    if (! is_string($formula)) {
+                        continue;
+                    }
+                    foreach ($this->columnsInExpr($formula, (string) $sheet) as [$target]) {
+                        if ($target !== '' && mb_strtolower($target) !== mb_strtolower((string) $sheet)) {
+                            $wanted[$target] = true;
+                        }
+                    }
+                }
+            }
+        }
+        foreach ($namesByFile as $fileNames) {
+            if (! is_array($fileNames)) {
+                continue;
+            }
+            foreach ($fileNames as $defined) {
+                if (! is_array($defined)) {
+                    continue;
+                }
+                $value = trim((string) ($defined['v'] ?? ''));
+                if ($value === '' || $value === '#REF!') {
+                    continue;
+                }
+                foreach ($this->columnsInExpr($value, '') as [$target]) {
+                    if ($target !== '') {
+                        $wanted[$target] = true;
+                    }
+                }
+            }
+        }
+        foreach (array_keys($wanted) as $target) {
+            if (! isset($known[mb_strtolower((string) $target)])) {
+                $this->rememberError('Sheet „'.$target.'” nije učitan, pa formula ne vidi njegove vrednosti.');
+            }
+        }
+    }
+
+    private function asFormulaNumber(mixed $raw, string $literal): ?float
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return (float) $raw;
+        }
+        if ($literal === '' || PredmerSifra::isSpacedCode($literal)) {
+            return null;
+        }
+        if (preg_match('/^\d{1,4}(?:\.\d{1,4}){2,}(?:,\d{2})?$/u', $literal) === 1) {
+            return null;
+        }
+        if (is_string($raw) && $literal === trim($raw) && is_numeric($raw) && ! PredmerSifra::isCellCode($raw)) {
+            return (float) $raw;
+        }
+
+        return LocalizedNumber::parse($literal);
     }
 
     /**

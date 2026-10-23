@@ -1595,7 +1595,7 @@ class ProjectController extends Controller
 
         $currentPath = trim($path, '/');
 
-        if ($currentPath !== '' && !$this->canAccessFolder(Auth::user(), $currentPath, $project)) {
+        if ($currentPath !== '' && !$this->canViewFolder(Auth::user(), $currentPath, $project)) {
             abort(403, 'Nemate pristup ovom folderu.');
         }
 
@@ -1796,12 +1796,23 @@ class ProjectController extends Controller
         return $this->canAccessFolder($user, $folderPath, $project);
     }
 
+    /** Član matrice komunikacije vidi dokumentaciju. Izmena ostaje na ulozi foldera. */
+    private function canViewFolder($user, string $folderPath, ?Project $project = null): bool
+    {
+        if ($this->canAccessFolder($user, $folderPath, $project)) {
+            return true;
+        }
+
+        return $project instanceof Project
+            && CommunicationMatrixAccess::isOnProjectMatrix($user, $project);
+    }
+
     /** Filtriranje po korisniku mora biti van keša (keš je po projektu, ne po ulozi). */
     private function filterFolderListingForUser(array $data, Project $project): array
     {
         $user = Auth::user();
         $data['folders'] = collect($data['folders'] ?? [])
-            ->filter(fn ($folder) => $this->canAccessFolder($user, $folder['path'] ?? $folder['name'], $project))
+            ->filter(fn ($folder) => $this->canViewFolder($user, $folder['path'] ?? $folder['name'], $project))
             ->map(function ($folder) use ($user, $project) {
                 $path = $folder['path'] ?? $folder['name'] ?? '';
                 $folder['can_manage'] = $this->canAccessFolder($user, $path, $project);
