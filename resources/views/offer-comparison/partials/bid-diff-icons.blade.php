@@ -24,7 +24,7 @@
     @php $count = (int) ($info[$mark['key']] ?? 0); @endphp
     @if($count > 0)
         @php $title = sprintf($mark['text'], $count, $pozicija($count)); @endphp
-        <button type="button" class="oc-bid-info {{ $mark['class'] }}" title="{{ $title }}" aria-label="{{ $title }}">
+        <button type="button" class="oc-bid-info {{ $mark['class'] }}" data-bid-id="{{ (int) $bid->id }}" data-mark="{{ $mark['key'] }}" aria-label="{{ $title }}">
             <i class="bi {{ $mark['icon'] }}" aria-hidden="true"></i>
             <span>{{ $count }}</span>
         </button>

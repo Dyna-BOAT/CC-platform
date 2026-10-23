@@ -18,37 +18,58 @@
     $manualBids = $bids->filter(fn ($b) => $b->isManualEntry() && ! $b->isRucnaKalkulacija());
     $bidTipMap = $bids->mapWithKeys(fn ($b) => [(string) $b->id => ($b->tipAngazovanja() ?: 'radimaterijal')])->all();
     $bidDiffInfo = [];
+    $bidDiffLines = [];
     foreach ($bids as $bid) {
         $bidDiffInfo[(int) $bid->id] = ['missing' => 0, 'added' => 0, 'opis' => 0, 'cena' => 0, 'qty' => 0];
+        $bidDiffLines[(int) $bid->id] = ['missing' => [], 'added' => [], 'opis' => [], 'cena' => [], 'qty' => []];
     }
     foreach ($rows as $diffRow) {
         if (! is_array($diffRow)) {
             continue;
         }
         $inPredmer = ! empty($diffRow['in_predmer']);
+        $diffLineId = (int) ($diffRow['line_id'] ?? 0);
         $cellsByBid = is_array($diffRow['bids'] ?? null) ? $diffRow['bids'] : [];
         foreach ($bidDiffInfo as $bidId => $_) {
             $cell = $cellsByBid[$bidId] ?? $cellsByBid[(string) $bidId] ?? null;
             if (! is_array($cell)) {
                 if ($inPredmer) {
                     $bidDiffInfo[$bidId]['missing']++;
+                    if ($diffLineId > 0) {
+                        $bidDiffLines[$bidId]['missing'][] = $diffLineId;
+                    }
                 }
                 continue;
             }
             if ($inPredmer && ! empty($cell['missing'])) {
                 $bidDiffInfo[$bidId]['missing']++;
+                if ($diffLineId > 0) {
+                    $bidDiffLines[$bidId]['missing'][] = $diffLineId;
+                }
             }
             if (! empty($cell['added'])) {
                 $bidDiffInfo[$bidId]['added']++;
+                if ($diffLineId > 0) {
+                    $bidDiffLines[$bidId]['added'][] = $diffLineId;
+                }
             }
             if (! empty($cell['opis_changed'])) {
                 $bidDiffInfo[$bidId]['opis']++;
+                if ($diffLineId > 0) {
+                    $bidDiffLines[$bidId]['opis'][] = $diffLineId;
+                }
             }
             if (! empty($cell['cena_diff'])) {
                 $bidDiffInfo[$bidId]['cena']++;
+                if ($diffLineId > 0) {
+                    $bidDiffLines[$bidId]['cena'][] = $diffLineId;
+                }
             }
             if (! empty($cell['qty_diff'])) {
                 $bidDiffInfo[$bidId]['qty']++;
+                if ($diffLineId > 0) {
+                    $bidDiffLines[$bidId]['qty'][] = $diffLineId;
+                }
             }
         }
     }
@@ -102,9 +123,25 @@
         font-size: 11px;
         font-weight: 700;
         line-height: 1;
-        cursor: help;
+        cursor: pointer;
     }
     .oc-bid-info i { font-size: 13px; }
+    .oc-bid-info.is-on { background: #fde8ef; border-radius: 4px; box-shadow: inset 0 0 0 1px #d6336c; }
+    #oc-cmp-scroll tr.oc-bid-mark > td,
+    #oc-cmp-scroll tr.oc-bid-mark > th { background-color: #fde8ef !important; }
+    .oc-bid-tip {
+        position: fixed;
+        z-index: 1080;
+        max-width: 280px;
+        padding: 6px 8px;
+        background: #13243a;
+        color: #fff;
+        font-size: 12px;
+        line-height: 1.35;
+        border-radius: 4px;
+        pointer-events: none;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
     .oc-bid-info.is-missing { color: #6c757d; }
     .oc-bid-info.is-added { color: #0f5132; }
     .oc-bid-info.is-opis { color: #b02a37; }
@@ -2867,9 +2904,74 @@
         </div>
     </div>
 </div>
+<script type="application/json" id="oc-bid-diff-lines">@json($bidDiffLines)</script>
 @endsection
 
 @push('scripts')
+<script>
+(function () {
+    const grid = document.getElementById('oc-cmp-scroll');
+    const raw = document.getElementById('oc-bid-diff-lines');
+    if (!grid || !raw) return;
+    let lines = {};
+    try { lines = JSON.parse(raw.textContent || '{}'); } catch (e) { lines = {}; }
+    let activeBtn = null;
+    const tip = document.createElement('div');
+    tip.className = 'oc-bid-tip';
+    tip.hidden = true;
+    document.body.appendChild(tip);
+
+    function hideTip() { tip.hidden = true; }
+
+    function clearBidMark() {
+        grid.querySelectorAll('tr.oc-bid-mark').forEach(function (tr) { tr.classList.remove('oc-bid-mark'); });
+        if (activeBtn) activeBtn.classList.remove('is-on');
+        activeBtn = null;
+    }
+
+    function showBidMark(btn) {
+        const bidId = String(btn.getAttribute('data-bid-id') || '');
+        const mark = String(btn.getAttribute('data-mark') || '');
+        const ids = new Set(((lines[bidId] && lines[bidId][mark]) || []).map(function (id) { return String(id); }));
+        clearBidMark();
+        if (!ids.size) return;
+        grid.querySelectorAll('tr[data-line-id]').forEach(function (tr) {
+            if (ids.has(String(tr.getAttribute('data-line-id') || ''))) tr.classList.add('oc-bid-mark');
+        });
+        btn.classList.add('is-on');
+        activeBtn = btn;
+    }
+
+    grid.addEventListener('mouseover', function (e) {
+        const btn = e.target.closest('.oc-bid-info');
+        if (!btn || !grid.contains(btn)) return;
+        tip.textContent = btn.getAttribute('aria-label') || '';
+        tip.hidden = false;
+        const box = btn.getBoundingClientRect();
+        tip.style.left = Math.max(8, box.left) + 'px';
+        tip.style.top = (box.bottom + 6) + 'px';
+    });
+    grid.addEventListener('mouseout', function (e) {
+        const btn = e.target.closest('.oc-bid-info');
+        if (!btn) return;
+        const next = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.oc-bid-info') : null;
+        if (next === btn) return;
+        hideTip();
+    });
+    grid.addEventListener('click', function (e) {
+        const btn = e.target.closest('.oc-bid-info');
+        if (btn && grid.contains(btn)) {
+            e.preventDefault();
+            e.stopPropagation();
+            hideTip();
+            if (btn === activeBtn) clearBidMark();
+            else showBidMark(btn);
+            return;
+        }
+        if (activeBtn) clearBidMark();
+    });
+})();
+</script>
 <script>
 (function () {
     const grid = document.getElementById('oc-cmp-scroll');
