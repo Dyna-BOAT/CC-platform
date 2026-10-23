@@ -4,6 +4,7 @@
 @section('content')
 @php
     $canManageDocumentation = $canManageDocumentation ?? \App\Support\ProjectFolderAccess::canAccess(auth()->user(), $project, $path ?? '');
+    $canCreateDocumentation = $canCreateDocumentation ?? \App\Support\ProjectFolderAccess::canCreate(auth()->user(), $project, $path ?? '');
 @endphp
 <div class="container">
     <div class="col-md-12 mb-3" style="overflow:hidden">
@@ -11,10 +12,12 @@
             data-bs-target="#alarmModalDokument">
             <small style="font-weight:500;">Dodaj dokument <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📄</span></small>
         </button>
+        @if(!empty($canCreateDocumentation))
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalFolder">
             <small style="font-weight:500;">Napravi folder <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📁</span></small>
         </button>
+        @endif
         @include('projects.partials.documentation-stats')
     </div>
 </div>
@@ -83,7 +86,7 @@
                                 @endphp
 
                                 @if($fileId)
-                                    <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $fileId]) }}"
+                                    <a href="{{ !empty($file['link']) ? $file['link'] : route('projects.file.view', ['project' => $project->id, 'fileId' => $fileId]) }}"
                                         target="_blank"
                                         class="d-block text-truncate text-decoration-none"
                                         data-bs-toggle="tooltip"
@@ -176,7 +179,7 @@
                         <div class="fs-4 me-2">📄</div>
                         <div class="flex-grow-1">
                             @if($docId)
-                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $docId]) }}"
+                            <a href="{{ !empty($document['link']) ? $document['link'] : route('projects.file.view', ['project' => $project->id, 'fileId' => $docId]) }}"
                                 target="_blank"
                                 class="text-decoration-none text-truncate d-block">
                                 {{ $document['name'] }}

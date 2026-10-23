@@ -5,7 +5,7 @@
     $canManage = $canManage ?? \App\Support\UserRoleAccess::canManage(auth()->user());
     $canView = \App\Support\UserRoleAccess::canView(auth()->user());
 @endphp
-<div class="container">
+<div class="container-fluid px-3 px-lg-4 users-page">
     <h1>Korisnici i role</h1>
 @if($canView)
     @if(!$canManage)
@@ -167,14 +167,18 @@
                 .users-assign-table th,
                 .users-assign-table td { vertical-align: top; }
                 .users-assign-table .col-role {
-                    width: 36%;
-                    min-width: 280px;
-                    font-size: 0.92rem;
+                    width: 36rem;
+                    min-width: 36rem;
+                    font-size: 0.95rem;
                 }
                 .users-assign-table .col-role select[multiple] {
-                    width: 100%;
-                    min-height: 9.5rem;
+                    width: 36rem;
+                    min-width: 36rem;
+                    max-width: none;
+                    min-height: 12rem;
+                    font-size: 0.95rem;
                 }
+                .users-page .table-responsive { overflow-x: auto; }
             </style>
             <div class="table-responsive">
             <table class="table table-hover users-assign-table">

@@ -1713,6 +1713,7 @@ class ProjectController extends Controller
             'folders' => $foldersOut,
             'documents' => $documentsOut,
             'canManageDocumentation' => $this->userCanAccessFolder(Auth::user(), $currentPath, $project),
+            'canCreateDocumentation' => $this->userCanCreateFolder(Auth::user(), $currentPath, $project),
         ]);
     }
 
@@ -1796,7 +1797,14 @@ class ProjectController extends Controller
         return $this->canAccessFolder($user, $folderPath, $project);
     }
 
-    /** Član matrice komunikacije vidi dokumentaciju. Izmena ostaje na ulozi foldera. */
+    /** Kreiranje foldera tamo gde korisnik sme da uđe. Finansijski folderi ostaju zatvoreni. */
+    public function userCanCreateFolder($user, string $folderPath, ?Project $project = null): bool
+    {
+        return $project instanceof Project
+            && $this->canViewFolder($user, $folderPath, $project);
+    }
+
+    /** Član matrice vidi dokumentaciju. Finansijski folderi ostaju na ulozi koja ih već ima. */
     private function canViewFolder($user, string $folderPath, ?Project $project = null): bool
     {
         if ($this->canAccessFolder($user, $folderPath, $project)) {
@@ -1804,7 +1812,8 @@ class ProjectController extends Controller
         }
 
         return $project instanceof Project
-            && CommunicationMatrixAccess::isOnProjectMatrix($user, $project);
+            && CommunicationMatrixAccess::isOnProjectMatrix($user, $project)
+            && ! $this->isFinancialDocumentationPath($folderPath);
     }
 
     /** Filtriranje po korisniku mora biti van keša (keš je po projektu, ne po ulozi). */
@@ -1856,11 +1865,19 @@ class ProjectController extends Controller
             return true;
         }
 
+        if ($this->financialFolderClosedForOpremaCoordinator($user, $folderPath, $userRoleNames)) {
+            return false;
+        }
+
         if ($this->folderAllowedByAccessRules($folderPath, $user)) {
             return true;
         }
 
         // Podfolder (3.+ nivo): ako vidiš roditelja, vidiš i ovaj folder — bez upisa u config/panel.
+        // Računi i situacije ne prelaze sa „4.0 Izvođenje” na koordinatora opremanja.
+        if ($this->financialFolderClosedForOpremaCoordinator($user, $folderPath, $userRoleNames)) {
+            return false;
+        }
         if (str_contains($folderPath, '/')) {
             $parent = trim(dirname($folderPath), '/\\');
             if ($parent !== '' && $parent !== '.' && $parent !== $folderPath) {
@@ -1928,6 +1945,78 @@ class ProjectController extends Controller
                     }
                 }
             } elseif (in_array($requiredRole, $userRoleNames, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Koordinator opremanja vidi 4.0 Izvođenje. Računi, situacije i finansije ostaju
+     * ulozi koja ih ima svojim pravilom ili upisom na folder.
+     *
+     * @param  list<string>  $userRoleNames
+     */
+    private function financialFolderClosedForOpremaCoordinator($user, string $folderPath, array $userRoleNames): bool
+    {
+        if (! $this->isFinancialDocumentationPath($folderPath) || ! $this->userHasOpremaCoordinatorRole($userRoleNames)) {
+            return false;
+        }
+
+        foreach (config('access-rules.access_rules', []) as $rule) {
+            $roles = is_array($rule['roles'] ?? null) ? $rule['roles'] : [];
+            if (! $this->userMatchesRuleRoles($this->rolesExceptOpremaCoordinator($roles), $userRoleNames)) {
+                continue;
+            }
+            foreach ($rule['folders'] ?? [] as $allowed) {
+                if (FolderConfigAccessResolver::folderMatchesAllowed($folderPath, (string) $allowed)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** @param  list<string>  $userRoleNames */
+    private function userHasOpremaCoordinatorRole(array $userRoleNames): bool
+    {
+        $wanted = [
+            'koordinator radova na gradilistu opremanje',
+        ];
+        foreach ($userRoleNames as $name) {
+            $name = mb_strtolower(trim((string) $name));
+            $name = strtr($name, ['š' => 's', 'č' => 'c', 'ć' => 'c', 'ž' => 'z', 'đ' => 'dj']);
+            if (in_array($name, $wanted, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @return list<string>
+     */
+    private function rolesExceptOpremaCoordinator(array $roles): array
+    {
+        return array_values(array_filter($roles, function ($role) {
+            return ! $this->userHasOpremaCoordinatorRole([(string) $role]);
+        }));
+    }
+
+    private function isFinancialDocumentationPath(string $folderPath): bool
+    {
+        $folderPath = trim(str_replace('\\', '/', $folderPath), '/');
+        if ($folderPath === '') {
+            return false;
+        }
+        foreach (explode('/', $folderPath) as $segment) {
+            $name = mb_strtolower($segment);
+            $name = strtr($name, ['š' => 's', 'č' => 'c', 'ć' => 'c', 'ž' => 'z', 'đ' => 'dj']);
+            if (str_contains($name, 'racun') || str_contains($name, 'situacij') || str_contains($name, 'finans')) {
                 return true;
             }
         }

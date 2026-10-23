@@ -47,7 +47,10 @@ class FileProxyController extends Controller
             $service = new Google_Service_Drive($client);
 
             // Dohvati metadata fajla
-            $file = $service->files->get($fileId, ['fields' => 'name, mimeType, size']);
+            $file = $service->files->get($fileId, ['fields' => 'name, mimeType, size, webViewLink']);
+            if ($this->opensInDrive((string) $file->getMimeType())) {
+                return redirect()->away($this->driveOpenUrl($fileId, (string) $file->getMimeType(), $file->getWebViewLink()));
+            }
 
             // Preuzmi fajl sadržaj
             $response = $service->files->get($fileId, ['alt' => 'media']);
@@ -111,5 +114,35 @@ class FileProxyController extends Controller
         } catch (\Exception $e) {
             abort(500, 'Greška pri preuzimanju fajla: ' . $e->getMessage());
         }
+    }
+
+    private function opensInDrive(string $mime): bool
+    {
+        $mime = strtolower($mime);
+        if (str_starts_with($mime, 'application/vnd.google-apps.')) {
+            return true;
+        }
+
+        return str_contains($mime, 'spreadsheet')
+            || str_contains($mime, 'excel')
+            || str_contains($mime, 'wordprocessing')
+            || str_contains($mime, 'presentation')
+            || str_contains($mime, 'msword')
+            || str_contains($mime, 'ms-powerpoint')
+            || $mime === 'text/csv';
+    }
+
+    private function driveOpenUrl(string $fileId, string $mime, ?string $webViewLink): string
+    {
+        $link = trim((string) $webViewLink);
+        if ($link !== '') {
+            return $link;
+        }
+        $mime = strtolower($mime);
+        if (str_contains($mime, 'spreadsheet') || str_contains($mime, 'excel') || $mime === 'text/csv') {
+            return 'https://docs.google.com/spreadsheets/d/'.$fileId.'/edit';
+        }
+
+        return 'https://drive.google.com/file/d/'.$fileId.'/view';
     }
 }

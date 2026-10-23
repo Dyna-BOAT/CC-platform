@@ -50,11 +50,15 @@ class CreateFolderController extends Controller
             return back()->with('error', 'Projekat nije pronađen.');
         }
 
-        $this->authorizeProjectFolderAccess($project, $currentPath);
-        
+        $fullPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
+        $folderAccess = app(ProjectController::class);
+        if (! $folderAccess->userCanCreateFolder(auth()->user(), $currentPath, $project)
+            || ! $folderAccess->userCanCreateFolder(auth()->user(), $fullPath, $project)) {
+            return back()->with('error', 'Nemate pravo da pravite folder na ovom mestu.');
+        }
+
         try {
             $disk = (new ProjectStorage())->getDiskForProject($project);
-            $fullPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
 
             // Direktno kreiraj folder
             $disk->makeDirectory($fullPath);

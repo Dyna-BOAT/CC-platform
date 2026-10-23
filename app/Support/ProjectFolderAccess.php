@@ -18,6 +18,15 @@ class ProjectFolderAccess
         return app(ProjectController::class)->userCanAccessFolder($user, $folderPath, $project);
     }
 
+    public static function canCreate(?User $user, Project $project, string $folderPath = ''): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return app(ProjectController::class)->userCanCreateFolder($user, $folderPath, $project);
+    }
+
     public static function authorize(?User $user, Project $project, string $folderPath = ''): void
     {
         abort_unless(

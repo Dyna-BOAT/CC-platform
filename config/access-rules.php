@@ -111,6 +111,15 @@ return [
                 '7.03 Zapisnici o otklanjanju nedostataka',
             ]
         ],
+        'Koordinator opremanja' => [
+            'roles' => [
+                'Koordinator radova na gradilištu opremanje',
+                'Koordinator radova na gradilistu opremanje',
+            ],
+            'folders' => [
+                '4.0 Izvođenje',
+            ],
+        ],
         'Koordinatori' => [
             'roles' => ['Koordinator projekta', 'admin', 'Menadžer gradilišne dokumentacije'],
             'folders' => [
