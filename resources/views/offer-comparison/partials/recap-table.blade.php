@@ -172,14 +172,15 @@
                                     }
                                     $calcRaw = $calculated[$gridIndex] ?? '';
                                     $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
-                                    $formulaCalculates = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1
-                                        || preg_match('/[+\-*\/]/', $formula) === 1;
                                     $isTotalColumn = $offerUkupnoIndex !== null && $gridIndex === $offerUkupnoIndex;
                                     $keepImportedFormat = $formula === '' && ! is_numeric($calcRaw) && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);
                                     $spacedCode = \App\Support\PredmerSifra::isSpacedCode($text);
-                                    $paintFormula = ! $spacedCode && is_numeric($calcRaw) && (
+                                    $calcIsZero = is_numeric($calcRaw) && abs((float) $calcRaw) < 0.0000001;
+                                    $importedParsed = \App\Support\LocalizedNumber::parse($text);
+                                    $importedNonZero = $importedParsed !== null && abs($importedParsed) >= 0.0000001 && ! $spacedCode;
+                                    $paintFormula = ! $spacedCode && is_numeric($calcRaw) && ! ($formulaCellsOnly && $calcIsZero && $importedNonZero) && (
                                         $formulaCellsOnly
-                                            ? $formula !== ''
+                                            ? ($formula !== '' || ! $calcIsZero)
                                             : ($formula !== '' || $isTotalColumn || (! $keepImportedFormat && ! \App\Support\PredmerSifra::isCellCode($text)))
                                     );
                                     if ($paintFormula) {

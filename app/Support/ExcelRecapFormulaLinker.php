@@ -449,6 +449,7 @@ class ExcelRecapFormulaLinker
         $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $stored = $this->repairUnshiftedCrossSheetFormulas($stored);
         $names = is_array($meta['excel_defined_names'] ?? null) ? $meta['excel_defined_names'] : [];
+        $stored = $this->bindFormulaSheets($stored, $names);
         $formulaIndex = $this->formulasByRow($stored);
         $overrides = [];
         foreach ($rows as $row) {
@@ -640,6 +641,268 @@ class ExcelRecapFormulaLinker
         }
 
         return $stored;
+    }
+
+    /**
+     * Formula kaže Hidrotehnika, a sheet u fajlu je 04. Hidrotehnika, HIDROTEHNIKA ili [1]Hidrotehnika.
+     * Ta referenca se veže na učitani sheet pre računanja. Argumenti sa tačka-zarezom postaju zarez.
+     *
+     * @param  array<string, mixed>  $stored
+     * @param  array<string, mixed>  $names
+     * @return array<string, mixed>
+     */
+    private function bindFormulaSheets(array $stored, array &$names): array
+    {
+        $titles = [];
+        foreach ($stored as $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $title = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+            if ($title !== '') {
+                $titles[$title] = $title;
+            }
+        }
+        $tokens = [];
+        foreach ($stored as $grid) {
+            if (! is_array($grid) || ! is_array($grid['cells'] ?? null)) {
+                continue;
+            }
+            foreach ($grid['cells'] as $cell) {
+                if (! is_array($cell) || ! is_string($cell['f'] ?? null)) {
+                    continue;
+                }
+                foreach ($this->formulaSheetTokens($cell['f']) as $token) {
+                    $tokens[$token] = true;
+                }
+            }
+        }
+        foreach ($names as $fileNames) {
+            if (! is_array($fileNames)) {
+                continue;
+            }
+            foreach ($fileNames as $defined) {
+                if (! is_array($defined) || ! is_string($defined['v'] ?? null)) {
+                    continue;
+                }
+                foreach ($this->formulaSheetTokens($defined['v']) as $token) {
+                    $tokens[$token] = true;
+                }
+            }
+        }
+        $map = [];
+        foreach (array_keys($tokens) as $token) {
+            $resolved = $this->resolveSheetToken($token, $titles);
+            if ($resolved !== null && $resolved !== $token) {
+                $map[$token] = $resolved;
+            }
+        }
+        if ($map === []) {
+            foreach ($stored as $key => $grid) {
+                if (! is_array($grid) || ! is_array($grid['cells'] ?? null)) {
+                    continue;
+                }
+                foreach ($grid['cells'] as $coord => $cell) {
+                    if (! is_array($cell) || ! is_string($cell['f'] ?? null) || ! str_contains($cell['f'], ';')) {
+                        continue;
+                    }
+                    $stored[$key]['cells'][$coord]['f'] = $this->normalizeFormulaSeparators($cell['f']);
+                }
+            }
+            foreach ($names as $file => $fileNames) {
+                if (! is_array($fileNames)) {
+                    continue;
+                }
+                foreach ($fileNames as $index => $defined) {
+                    if (! is_array($defined) || ! is_string($defined['v'] ?? null) || ! str_contains($defined['v'], ';')) {
+                        continue;
+                    }
+                    $names[$file][$index]['v'] = $this->normalizeFormulaSeparators($defined['v']);
+                }
+            }
+
+            return $stored;
+        }
+        foreach ($stored as $key => $grid) {
+            if (! is_array($grid) || ! is_array($grid['cells'] ?? null)) {
+                continue;
+            }
+            foreach ($grid['cells'] as $coord => $cell) {
+                if (! is_array($cell) || ! is_string($cell['f'] ?? null)) {
+                    continue;
+                }
+                $formula = $this->replaceSheetTokens($this->normalizeFormulaSeparators($cell['f']), $map);
+                if ($formula !== $cell['f']) {
+                    $stored[$key]['cells'][$coord]['f'] = $formula;
+                }
+            }
+        }
+        foreach ($names as $file => $fileNames) {
+            if (! is_array($fileNames)) {
+                continue;
+            }
+            foreach ($fileNames as $index => $defined) {
+                if (! is_array($defined) || ! is_string($defined['v'] ?? null)) {
+                    continue;
+                }
+                $value = $this->replaceSheetTokens($this->normalizeFormulaSeparators($defined['v']), $map);
+                if ($value !== $defined['v']) {
+                    $names[$file][$index]['v'] = $value;
+                }
+            }
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function formulaSheetTokens(string $formula): array
+    {
+        $out = [];
+        if (preg_match_all("/'((?:[^']|'')*)'!/u", $formula, $quoted)) {
+            foreach ($quoted[1] as $name) {
+                $name = trim(str_replace("''", "'", (string) $name));
+                if ($name !== '') {
+                    $out[$name] = true;
+                }
+            }
+        }
+        if (preg_match_all('/(?<![\'\p{L}\p{N}_])([\p{L}_][\p{L}\p{N}_.\-]*)!/u', $formula, $bare)) {
+            foreach ($bare[1] as $name) {
+                $name = trim((string) $name);
+                if ($name !== '') {
+                    $out[$name] = true;
+                }
+            }
+        }
+
+        return array_keys($out);
+    }
+
+    /**
+     * @param  array<string, string>  $titles
+     */
+    private function resolveSheetToken(string $token, array $titles): ?string
+    {
+        $wanted = $this->bareSheetToken($token);
+        if ($wanted === '' || $titles === []) {
+            return null;
+        }
+        $folded = $this->foldSheet($wanted);
+        $exact = [];
+        foreach ($titles as $title) {
+            if ($this->foldSheet($title) === $folded) {
+                $exact[] = $title;
+            }
+        }
+        if ($exact !== []) {
+            return $exact[0];
+        }
+        $coreWanted = $this->sheetCore($folded);
+        if (mb_strlen($coreWanted) < 4) {
+            return null;
+        }
+        $loose = [];
+        foreach ($titles as $title) {
+            $core = $this->sheetCore($this->foldSheet($title));
+            if ($core === '' || mb_strlen($core) < 4) {
+                continue;
+            }
+            if ($core === $coreWanted || str_contains($core, $coreWanted) || str_contains($coreWanted, $core)) {
+                $loose[] = $title;
+            }
+        }
+
+        return count($loose) === 1 ? $loose[0] : null;
+    }
+
+    private function bareSheetToken(string $token): string
+    {
+        $token = trim($token);
+        if (preg_match('/\[(?:[^\]]*)\](.*)$/u', $token, $match)) {
+            $token = trim((string) $match[1]);
+        }
+
+        return $token;
+    }
+
+    private function foldSheet(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+        $value = strtr($value, [
+            'š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z',
+        ]);
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+
+        return trim($value);
+    }
+
+    private function sheetCore(string $folded): string
+    {
+        $core = preg_replace('/^\d+(?:[.\-]\d+)*[\s.\-_]*/u', '', $folded) ?? $folded;
+
+        return trim($core);
+    }
+
+    /**
+     * @param  array<string, string>  $map
+     */
+    private function replaceSheetTokens(string $formula, array $map): string
+    {
+        if ($map === []) {
+            return $formula;
+        }
+        uksort($map, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        $formula = preg_replace_callback(
+            "/'((?:[^']|'')*)'!/u",
+            function (array $match) use ($map): string {
+                $name = str_replace("''", "'", $match[1]);
+                $to = $map[$name] ?? null;
+                if ($to === null || $to === $name) {
+                    return $match[0];
+                }
+
+                return "'".str_replace("'", "''", $to)."'!";
+            },
+            $formula
+        ) ?? $formula;
+
+        return preg_replace_callback(
+            '/(?<![\'\p{L}\p{N}_])([\p{L}_][\p{L}\p{N}_.\-]*)!/u',
+            function (array $match) use ($map): string {
+                $name = $match[1];
+                $to = $map[$name] ?? null;
+                if ($to === null || $to === $name) {
+                    return $match[0];
+                }
+
+                return "'".str_replace("'", "''", $to)."'!";
+            },
+            $formula
+        ) ?? $formula;
+    }
+
+    private function normalizeFormulaSeparators(string $formula): string
+    {
+        if (! str_contains($formula, ';')) {
+            return $formula;
+        }
+        $out = '';
+        $quote = false;
+        $length = strlen($formula);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $formula[$i];
+            if ($char === '"') {
+                $quote = ! $quote;
+                $out .= $char;
+                continue;
+            }
+            $out .= (! $quote && $char === ';') ? ',' : $char;
+        }
+
+        return $out;
     }
 
     /**
@@ -1231,7 +1494,7 @@ class ExcelRecapFormulaLinker
     private function columnsInExpr(string $expr, string $defaultSheet): array
     {
         $out = [];
-        $pattern = "/(?:(?:'((?:[^']|'')*)'|([A-Za-z0-9_.\\-]+))!)?\\$?([A-Z]{1,3})\\$?(\\d+)?/i";
+        $pattern = "/(?:(?:'((?:[^']|'')*)'|([\\p{L}_][\\p{L}\\p{N}_.\\-]*))!)?\\$?([A-Z]{1,3})\\$?(\\d+)?/iu";
         if (! preg_match_all($pattern, $expr, $matches, PREG_OFFSET_CAPTURE)) {
             return [];
         }
@@ -1266,7 +1529,7 @@ class ExcelRecapFormulaLinker
         if ($formula === '' || ! str_starts_with($formula, '=')) {
             return false;
         }
-        if (preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1) {
+        if (preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1 || str_contains($formula, '!')) {
             return true;
         }
 
@@ -1403,13 +1666,31 @@ class ExcelRecapFormulaLinker
                 $this->rememberError($address.': '.$e->getMessage().' — '.$formula);
                 continue;
             }
+            if (is_array($calculated)) {
+                $calculated = count($calculated) === 1 ? reset($calculated) : null;
+                if (is_array($calculated)) {
+                    $calculated = count($calculated) === 1 ? reset($calculated) : null;
+                }
+            }
             if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
                 $values[$index] = (string) $calculated;
                 $any = true;
                 continue;
             }
-            if (is_string($calculated) && str_starts_with($calculated, '#')) {
-                $this->rememberError($address.': '.$calculated.' — '.$formula);
+            if (is_string($calculated)) {
+                $trimmed = trim($calculated);
+                $compact = str_replace(["\xc2\xa0", "\u{00A0}", ' '], '', $trimmed);
+                $decimalPrice = preg_match('/^\d{1,3}(?:\.\d{3})*,\d{1,2}$/', $compact) === 1
+                    || preg_match('/^\d+,\d{1,2}$/', $compact) === 1;
+                $parsed = ($decimalPrice || ! PredmerSifra::isCellCode($trimmed)) ? LocalizedNumber::parse($trimmed) : null;
+                if ($parsed !== null) {
+                    $values[$index] = (string) $parsed;
+                    $any = true;
+                    continue;
+                }
+                if (str_starts_with($trimmed, '#')) {
+                    $this->rememberError($address.': '.$trimmed.' — '.$formula);
+                }
             }
         }
 
