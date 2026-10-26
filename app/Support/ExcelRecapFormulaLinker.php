@@ -1749,8 +1749,11 @@ class ExcelRecapFormulaLinker
     private function referencedNumber(array $sheets, string $sheet, string $range, int $formulaColumn): ?float
     {
         $worksheet = $this->worksheetForTitle($sheets, $sheet);
-        if (! $worksheet instanceof Worksheet || $range === '') {
+        if ($range === '') {
             return null;
+        }
+        if (! $worksheet instanceof Worksheet) {
+            return $this->amountFromRangeMemory($sheet, $range, $formulaColumn);
         }
         if (! str_contains($range, ':')) {
             $range .= ':'.$range;
@@ -2151,8 +2154,68 @@ class ExcelRecapFormulaLinker
             }
         }
         $resolved = $this->resolveSheetToken($token, $titles) ?? $token;
+        $range = str_replace('$', '', (string) $match[3]);
+        $fromMemory = $this->amountFromRangeMemory($resolved, $range, $columnIndex + 1);
+        if ($fromMemory !== null) {
+            return $fromMemory;
+        }
 
-        return $this->referencedNumber($this->calcSheets, $resolved, str_replace('$', '', (string) $match[3]), $columnIndex + 1);
+        return $this->referencedNumber($this->calcSheets, $resolved, $range, $columnIndex + 1);
+    }
+
+    private function amountFromRangeMemory(string $sheet, string $range, int $formulaColumn): ?float
+    {
+        $range = str_replace('$', '', $range);
+        if (! preg_match('/^([A-Z]{1,3})(\d+)(?::([A-Z]{1,3})(\d+))?/i', $range, $match)) {
+            return null;
+        }
+        try {
+            $startColumn = Coordinate::columnIndexFromString(strtoupper($match[1]));
+            $endColumn = isset($match[3]) && $match[3] !== ''
+                ? Coordinate::columnIndexFromString(strtoupper($match[3]))
+                : $startColumn;
+        } catch (\Throwable) {
+            return null;
+        }
+        $row = (int) $match[2];
+        $column = ($formulaColumn >= $startColumn && $formulaColumn <= $endColumn) ? $formulaColumn : $startColumn;
+        $saved = $this->calculatedSheetNumber($sheet, $column - 1, $row);
+        if ($saved !== null) {
+            return $saved;
+        }
+        try {
+            $coord = Coordinate::stringFromColumnIndex($column).$row;
+        } catch (\Throwable) {
+            $coord = '';
+        }
+        if ($coord !== '') {
+            $indexed = $this->indexedNumber($sheet, $coord);
+            if ($indexed !== null) {
+                return $indexed;
+            }
+        }
+
+        return $this->rowDominantNumber($sheet, $row);
+    }
+
+    private function calculatedSheetNumber(string $sheet, int $columnIndex, int $row): ?float
+    {
+        if ($row < 1 || $columnIndex < 0) {
+            return null;
+        }
+        $wanted = $this->sheetKey($sheet);
+        $core = $this->sheetCore($wanted);
+        foreach ($this->sheetFormulaValues as $title => $rows) {
+            if (! is_array($rows) || ! $this->sameMoneySheet($this->sheetKey((string) $title), $wanted, $core)) {
+                continue;
+            }
+            $raw = $rows[$row][$columnIndex] ?? null;
+            if (is_numeric($raw) && abs((float) $raw) >= 0.0000001) {
+                return (float) $raw;
+            }
+        }
+
+        return null;
     }
 
     private function firstScalar(mixed $calculated): mixed
@@ -2517,6 +2580,9 @@ class ExcelRecapFormulaLinker
             $calculated = $scalar;
             if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
                 if (abs((float) $calculated) < 0.0000001) {
+                    if (str_contains($formula, '!')) {
+                        continue;
+                    }
                     $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
                     if ($cached !== null) {
                         $calculated = $cached;
