@@ -710,6 +710,7 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
+        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),

@@ -14,6 +14,7 @@ use App\Services\Predmer\PredmerRowNormalizer;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
 use App\Support\PredmerPositionKey;
 use App\Support\PredmerSifra;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -1450,6 +1451,365 @@ class OfferComparisonRunner
         }
 
         return null;
+    }
+
+    /**
+     * Ponovo čita predmer i upisuje deljene formule na ceo opseg.
+     * Izbor cena, pečat i redovi poređenja ostaju.
+     */
+    public function refreshSharedFormulas(OfferComparison $comparison): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        if (! empty($meta['shared_formulas_expanded'])) {
+            return;
+        }
+        if (! $this->hasCrossSheetFormula($meta)) {
+            $meta['shared_formulas_expanded'] = 1;
+            $comparison->update(['meta' => $meta]);
+
+            return;
+        }
+
+        @set_time_limit(120);
+        $temp = [];
+        try {
+            $files = $this->downloadPredmerFiles($comparison);
+            foreach ($files as $file) {
+                if (is_string($file['path'] ?? null)) {
+                    $temp[] = $file['path'];
+                }
+            }
+            $formulaGrids = [];
+            $definedNames = [];
+            $patches = [];
+            $original = $this->recapMarkedSheetTitles($comparison);
+            foreach ($files as $index => $file) {
+                $path = (string) ($file['path'] ?? '');
+                if ($path === '' || ! is_file($path)) {
+                    continue;
+                }
+                $only = $index === 0 ? $comparison->predmerSheets() : null;
+                if (is_array($only)) {
+                    foreach ($original as $title) {
+                        if (! in_array($title, $only, true)) {
+                            $only[] = $title;
+                        }
+                    }
+                }
+                foreach ($this->parseExcelItems($path, $only, (string) ($file['label'] ?? ''), $original) as $item) {
+                    $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
+                    if ($gridKey === '||') {
+                        continue;
+                    }
+                    if (is_array($item['formula_grid'] ?? null)) {
+                        $formulaGrids[$gridKey] = $item['formula_grid'];
+                        $this->collectFormulaPatch($patches, (string) ($item['formula_grid']['sheet'] ?? ''), $item['formula_grid']);
+                    }
+                    if (is_array($item['defined_names'] ?? null) && $item['defined_names'] !== []) {
+                        $definedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
+                    }
+                    if (is_array($item['sheet_grid'] ?? null)) {
+                        $this->collectSheetPatch($patches, (string) ($item['source_sheet'] ?? ''), $item['sheet_grid']);
+                    }
+                }
+            }
+            if ($formulaGrids !== []) {
+                $existingGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+                $meta['excel_formula_grids'] = array_replace($existingGrids, $formulaGrids);
+                if ($definedNames !== []) {
+                    $meta['excel_defined_names'] = $definedNames;
+                }
+                $meta['excel_sheet_grids'] = $this->patchVisualGrids(
+                    is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [],
+                    $patches
+                );
+                $meta['excel_recap_tables'] = $this->patchVisualGrids(
+                    is_array($meta['excel_recap_tables'] ?? null) ? $meta['excel_recap_tables'] : [],
+                    $patches
+                );
+                $meta['excel_grid_rows'] = $this->patchGridRowFormulas(
+                    $comparison,
+                    is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [],
+                    $patches
+                );
+            }
+            $meta['shared_formulas_expanded'] = 1;
+            $comparison->update(['meta' => $meta]);
+        } catch (\Throwable $e) {
+            Log::warning('Deljene formule nisu osvežene: '.$e->getMessage());
+        } finally {
+            foreach ($temp as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function hasCrossSheetFormula(array $meta): bool
+    {
+        $formulaGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        foreach ($formulaGrids as $grid) {
+            if (! is_array($grid['cells'] ?? null)) {
+                continue;
+            }
+            foreach ($grid['cells'] as $cell) {
+                $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+                if (str_starts_with($formula, '=') && str_contains($formula, '!')) {
+                    return true;
+                }
+            }
+        }
+        $sheetGrids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
+        foreach ($sheetGrids as $grid) {
+            if (! is_array($grid['rows'] ?? null)) {
+                continue;
+            }
+            foreach ($grid['rows'] as $row) {
+                foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                    $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                    if (str_starts_with($formula, '=') && str_contains($formula, '!')) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, array<string, array{formula?: string, t?: string}>>  $patches
+     * @param  array<string, mixed>  $grid
+     */
+    private function collectFormulaPatch(array &$patches, string $sheet, array $grid): void
+    {
+        $sheet = trim($sheet);
+        if ($sheet === '' || ! is_array($grid['cells'] ?? null)) {
+            return;
+        }
+        foreach ($grid['cells'] as $coord => $cell) {
+            if (! is_array($cell)) {
+                continue;
+            }
+            $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+            $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+            if (! str_starts_with($formula, '=') && $text === '') {
+                continue;
+            }
+            $key = strtoupper((string) $coord);
+            if (str_starts_with($formula, '=')) {
+                $patches[$sheet][$key]['formula'] = $formula;
+            }
+            if ($text !== '' && ! $this->displayIsZero($text)) {
+                $patches[$sheet][$key]['t'] = $text;
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, array<string, array{formula?: string, t?: string}>>  $patches
+     * @param  array<string, mixed>  $table
+     */
+    private function collectSheetPatch(array &$patches, string $sheet, array $table): void
+    {
+        $sheet = trim($sheet);
+        if ($sheet === '' || ! is_array($table['rows'] ?? null)) {
+            return;
+        }
+        foreach ($table['rows'] as $row) {
+            $excelRow = (int) ($row['excel_row'] ?? 0);
+            foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                if (! is_array($cell) || ! empty($cell['skip'])) {
+                    continue;
+                }
+                $coord = is_string($cell['a'] ?? null) ? strtoupper($cell['a']) : '';
+                if ($coord === '' && $excelRow > 0 && isset($cell['i'])) {
+                    try {
+                        $coord = Coordinate::stringFromColumnIndex(((int) $cell['i']) + 1).$excelRow;
+                    } catch (\Throwable) {
+                        $coord = '';
+                    }
+                }
+                if ($coord === '') {
+                    continue;
+                }
+                $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+                if (str_starts_with($formula, '=')) {
+                    $patches[$sheet][$coord]['formula'] = $formula;
+                }
+                if ($text !== '' && ! $this->displayIsZero($text)) {
+                    $patches[$sheet][$coord]['t'] = $text;
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $grids
+     * @param  array<string, array<string, array{formula?: string, t?: string}>>  $patches
+     * @return array<string, mixed>
+     */
+    private function patchVisualGrids(array $grids, array $patches): array
+    {
+        foreach ($grids as $key => $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $sheet = trim((string) ($grid['sheet'] ?? ''));
+            if ($sheet === '' && str_contains((string) $key, '||')) {
+                $sheet = trim((string) explode('||', (string) $key, 2)[1]);
+            }
+            $patch = $this->sheetPatch($patches, $sheet);
+            if ($patch === [] || ! is_array($grid['rows'] ?? null)) {
+                continue;
+            }
+            foreach ($grid['rows'] as $rowIndex => $row) {
+                if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
+                    continue;
+                }
+                $excelRow = (int) ($row['excel_row'] ?? 0);
+                foreach ($row['cells'] as $cellIndex => $cell) {
+                    if (! is_array($cell) || ! empty($cell['skip'])) {
+                        continue;
+                    }
+                    $coord = is_string($cell['a'] ?? null) ? strtoupper($cell['a']) : '';
+                    if ($coord === '' && $excelRow > 0 && isset($cell['i'])) {
+                        try {
+                            $coord = Coordinate::stringFromColumnIndex(((int) $cell['i']) + 1).$excelRow;
+                        } catch (\Throwable) {
+                            $coord = '';
+                        }
+                    }
+                    if ($coord === '' || ! isset($patch[$coord])) {
+                        continue;
+                    }
+                    $grids[$key]['rows'][$rowIndex]['cells'][$cellIndex] = $this->applyCellPatch($cell, $patch[$coord]);
+                }
+            }
+        }
+
+        return $grids;
+    }
+
+    /**
+     * @param  array<string, mixed>  $rows
+     * @param  array<string, array<string, array{formula?: string, t?: string}>>  $patches
+     * @return array<string, mixed>
+     */
+    private function patchGridRowFormulas(OfferComparison $comparison, array $rows, array $patches): array
+    {
+        $comparison->loadMissing('lines');
+        foreach ($comparison->lines as $line) {
+            $key = (string) $line->match_key;
+            $row = is_array($rows[$key] ?? null) ? $rows[$key] : null;
+            if ($row === null) {
+                continue;
+            }
+            $excelRow = (int) ($row['row'] ?? 0);
+            if ($excelRow < 1) {
+                continue;
+            }
+            $patch = $this->sheetPatch($patches, (string) ($line->source_sheet ?? ''));
+            if ($patch === []) {
+                continue;
+            }
+            $formulas = is_array($row['formulas'] ?? null) ? $row['formulas'] : [];
+            $cells = is_array($row['cells'] ?? null) ? $row['cells'] : [];
+            foreach ($patch as $coord => $cellPatch) {
+                try {
+                    [$column, $rowNumber] = Coordinate::indexesFromString($coord);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ((int) $rowNumber !== $excelRow) {
+                    continue;
+                }
+                $index = (int) $column - 1;
+                $formula = is_string($cellPatch['formula'] ?? null) ? $cellPatch['formula'] : '';
+                if (str_starts_with($formula, '=')) {
+                    $formulas[$index] = $formula;
+                }
+                $text = is_string($cellPatch['t'] ?? null) ? $cellPatch['t'] : '';
+                $current = is_scalar($cells[$index] ?? null) ? trim((string) $cells[$index]) : '';
+                if ($text !== '' && $this->displayIsZero($current)) {
+                    $cells[$index] = $text;
+                }
+            }
+            if ($formulas !== []) {
+                ksort($formulas);
+                $last = max(array_keys($formulas));
+                for ($i = 0; $i <= $last; $i++) {
+                    $formulas[$i] = $formulas[$i] ?? '';
+                }
+                ksort($formulas);
+            }
+            $row['formulas'] = $formulas;
+            $row['cells'] = $cells;
+            $rows[$key] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, array<string, array{formula?: string, t?: string}>>  $patches
+     * @return array<string, array{formula?: string, t?: string}>
+     */
+    private function sheetPatch(array $patches, string $sheet): array
+    {
+        $wanted = $this->shortSheetKey($sheet);
+        if ($wanted === '') {
+            return [];
+        }
+        foreach ($patches as $title => $cells) {
+            if ($this->shortSheetKey((string) $title) === $wanted && is_array($cells)) {
+                return $cells;
+            }
+        }
+
+        return [];
+    }
+
+    private function shortSheetKey(string $sheet): string
+    {
+        $sheet = trim($sheet);
+        if (preg_match('/^F\d+:\s*(.+)$/u', $sheet, $match)) {
+            $sheet = trim($match[1]);
+        }
+
+        return mb_strtolower($sheet);
+    }
+
+    /**
+     * @param  array{formula?: string, t?: string}  $patch
+     * @param  array<string, mixed>  $cell
+     * @return array<string, mixed>
+     */
+    private function applyCellPatch(array $cell, array $patch): array
+    {
+        $formula = is_string($patch['formula'] ?? null) ? $patch['formula'] : '';
+        if (str_starts_with($formula, '=')) {
+            $cell['formula'] = $formula;
+        }
+        $text = is_string($patch['t'] ?? null) ? $patch['t'] : '';
+        $current = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+        if ($text !== '' && $this->displayIsZero($current)) {
+            $cell['t'] = $text;
+        }
+
+        return $cell;
+    }
+
+    private function displayIsZero(string $text): bool
+    {
+        $text = str_replace(["\xc2\xa0", "\u{00A0}", ' '], '', trim($text));
+
+        return $text === '' || preg_match('/^0+(?:[.,]0+)?$/', $text) === 1;
     }
 
     public function storeUploadedTemp(UploadedFile $file): string

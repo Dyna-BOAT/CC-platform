@@ -29,7 +29,9 @@ class PredmerExcelReader
             return $this->readCsv($path);
         }
         $out = [];
-        $formulaMaps = ExcelSheetFormulaMap::fromFile($path);
+        $formulaPack = ExcelSheetFormulaMap::read($path);
+        $formulaMaps = $formulaPack['formulas'];
+        $cachedMaps = $formulaPack['cached'];
         $ss = IOFactory::load($path);
         $definedNames = $this->definedNames($path, $ss);
         $definedNamesAttached = false;
@@ -41,6 +43,7 @@ class PredmerExcelReader
                 continue;
             }
             $formulaByCell = $formulaMaps[trim($title)] ?? [];
+            $cachedByCell = $cachedMaps[trim($title)] ?? [];
             $rows = $sheet->toArray(null, true, true, false);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
@@ -48,8 +51,8 @@ class PredmerExcelReader
                     $this->usedWidth($sheet, 1, max(1, count($rows))),
                     $this->formulaWidth($formulaByCell, 1, max(1, count($rows)))
                 );
-                $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $width, $formulaByCell) : null;
-                $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell);
+                $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $width, $formulaByCell, $cachedByCell) : null;
+                $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell, $cachedByCell);
                 if ($sheetGrid !== null || ($formulaGrid['cells'] ?? []) !== []) {
                     $item = [
                         'sheet' => $sheet->getTitle(),
@@ -90,16 +93,16 @@ class PredmerExcelReader
             if ($recapAt !== null) {
                 $recapWidth = max($gridCount, $this->usedWidth($sheet, $recapAt + 1, count($rows)));
                 $recapWidth = max($recapWidth, $this->formulaWidth($formulaByCell, $recapAt + 1, count($rows)));
-                $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth, $formulaByCell);
+                $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth, $formulaByCell, $cachedByCell);
             }
-            $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell);
+            $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell, $cachedByCell);
             $formulaGridAttached = false;
             $sheetWidth = max(
                 $gridCount,
                 $this->usedWidth($sheet, 1, count($rows)),
                 $this->formulaWidth($formulaByCell, 1, count($rows))
             );
-            $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell) : null;
+            $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell, $cachedByCell) : null;
             $sheetGridAttached = false;
             $recapAttached = false;
             $sheetUsedWidth = max(
@@ -142,7 +145,7 @@ class PredmerExcelReader
                     'grid_header_height_px' => $headerHeightPx,
                     'grid_cena_index' => $columnMap['cena'] ?? null,
                     'grid_ukupno_index' => $columnMap['ukupno'] ?? null,
-                    'layout_cells' => $this->layoutCells($sheet, $i + 1, max($count, $layoutWidth), $formulaByCell, $row),
+                    'layout_cells' => $this->layoutCells($sheet, $i + 1, max($count, $layoutWidth), $formulaByCell, $row, $cachedByCell),
                 ];
                 if ($recapTable !== null && ! $recapAttached) {
                     $item['recap_table'] = $recapTable;
@@ -1024,7 +1027,7 @@ class PredmerExcelReader
      * @param  array<string, string>  $formulaByCell
      * @return list<array<string, mixed>>
      */
-    private function layoutCells(Worksheet $sheet, int $excelRow, int $width, array $formulaByCell, array $sourceRow): array
+    private function layoutCells(Worksheet $sheet, int $excelRow, int $width, array $formulaByCell, array $sourceRow, array $cachedByCell = []): array
     {
         $skip = [];
         $span = [];
@@ -1062,7 +1065,7 @@ class PredmerExcelReader
             if (! is_string($formula) || ! str_starts_with($formula, '=')) {
                 $formula = '';
             }
-            $text = trim((string) ($sourceRow[$c - 1] ?? ''));
+            $text = $this->applyCachedText(trim((string) ($sourceRow[$c - 1] ?? '')), $coord, $cachedByCell, $formula);
             $entry = ['i' => $c - 1, 't' => $text, 'formula' => $formula];
             if (isset($span[$c])) {
                 if ($span[$c]['cs'] > 1) {
@@ -1079,14 +1082,41 @@ class PredmerExcelReader
     }
 
     /**
+     * @param  array<string, float|int>  $cachedByCell
+     */
+    private function applyCachedText(string $text, string $coord, array $cachedByCell, string $formula): string
+    {
+        if ($formula === '' || ! str_starts_with($formula, '=')) {
+            return $text;
+        }
+        $cached = $cachedByCell[$coord] ?? null;
+        if (! is_int($cached) && ! is_float($cached)) {
+            return $text;
+        }
+        if (abs((float) $cached) < 0.0000001 || ! $this->displayIsZero($text)) {
+            return $text;
+        }
+
+        return number_format((float) $cached, 2, ',', '.');
+    }
+
+    private function displayIsZero(string $text): bool
+    {
+        $text = str_replace(["\xc2\xa0", "\u{00A0}", ' '], '', trim($text));
+
+        return $text === '' || preg_match('/^0+(?:[.,]0+)?$/', $text) === 1;
+    }
+
+    /**
      * Ceo korišćeni opseg sheeta: adresa, tip, vrednost, formula i format.
      * Prazna ćelija se ne upisuje, pa je formula vidi kao praznu.
      *
      * @param  list<list<mixed>>  $rows
      * @param  array<string, string>  $formulaByCell
+     * @param  array<string, float>  $cachedByCell
      * @return array{sheet: string, rows: int, cols: int, cells: array<string, array<string, mixed>>}
      */
-    private function formulaGrid(Worksheet $sheet, array $rows, array $formulaByCell): array
+    private function formulaGrid(Worksheet $sheet, array $rows, array $formulaByCell, array $cachedByCell = []): array
     {
         $highestRow = min(5000, max(1, (int) $sheet->getHighestRow()));
         $width = max(
@@ -1118,13 +1148,18 @@ class PredmerExcelReader
                     $raw = $raw->getPlainText();
                     $dataType = 's';
                 }
-                $text = trim((string) ($rows[$row - 1][$col - 1] ?? ''));
+                $text = $this->applyCachedText(trim((string) ($rows[$row - 1][$col - 1] ?? '')), $coord, $cachedByCell, $formula);
+                $cached = $cachedByCell[$coord] ?? null;
                 if ($formula === '' && ($raw === null || $raw === '') && $text === '') {
                     continue;
                 }
                 $entry = ['i' => $col - 1, 'r' => $row];
                 if ($formula !== '') {
                     $entry['f'] = $formula;
+                    if (is_int($cached) || is_float($cached)) {
+                        $entry['ty'] = 'n';
+                        $entry['v'] = (float) $cached;
+                    }
                 } elseif ($dataType === 'n' || is_int($raw) || is_float($raw)) {
                     $entry['ty'] = 'n';
                     $entry['v'] = (float) $raw;
@@ -1445,7 +1480,7 @@ class PredmerExcelReader
      * @param  array<string, string>  $formulaByCell
      * @return array{cols: list<int>, rows: list<array<string, mixed>>}|null
      */
-    private function recapTable(Worksheet $sheet, array $rows, int $startIndex, int $width, array $formulaByCell = []): ?array
+    private function recapTable(Worksheet $sheet, array $rows, int $startIndex, int $width, array $formulaByCell = [], array $cachedByCell = []): ?array
     {
         $lastIndex = count($rows) - 1;
         while ($lastIndex > $startIndex && $this->rowIsBlank($rows[$lastIndex] ?? [])) {
@@ -1534,7 +1569,7 @@ class PredmerExcelReader
                         $formula = '';
                     }
                 }
-                $text = trim((string) ($source[$c - 1] ?? ''));
+                $text = $this->applyCachedText(trim((string) ($source[$c - 1] ?? '')), $coord, $cachedByCell, $formula);
                 $entry = [
                     'a' => $coord,
                     'i' => $c - 1,

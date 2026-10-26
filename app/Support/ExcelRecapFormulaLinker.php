@@ -935,11 +935,14 @@ class ExcelRecapFormulaLinker
         }
         if (str_starts_with($formula, '=')) {
             $cachedText = is_string($cell['t'] ?? null) ? trim($cell['t']) : '';
-            if ($this->writingSheet !== '' && $this->isDecimalPrice($cachedText)) {
+            $cachedNumber = null;
+            if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
+                $cachedNumber = (float) $cell['v'];
+            } elseif ($this->isDecimalPrice($cachedText)) {
                 $cachedNumber = LocalizedNumber::parse($cachedText);
-                if ($cachedNumber !== null && abs($cachedNumber) >= 0.0000001) {
-                    $this->cachedFormulaNumbers[$this->writingSheet][$coord] = $cachedNumber;
-                }
+            }
+            if ($this->writingSheet !== '' && $cachedNumber !== null && abs($cachedNumber) >= 0.0000001) {
+                $this->cachedFormulaNumbers[$this->writingSheet][$coord] = $cachedNumber;
             }
             try {
                 $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
