@@ -552,6 +552,7 @@ class ExcelRecapFormulaLinker
         $this->fillValuesFromSheetCopies($comparison, $spreadsheet, $sheets, $usedTitles);
         $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
+        $this->applyCachedFormulaValues($spreadsheet, $sheets);
 
         $out = [];
         try {
@@ -889,6 +890,11 @@ class ExcelRecapFormulaLinker
                         } catch (\Throwable) {
                             continue;
                         }
+                        $shown = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+                        $shownNumber = $this->visibleNumber($shown);
+                        if ($shownNumber !== null && abs($shownNumber) >= 0.0000001) {
+                            $this->cachedFormulaNumbers[$sheet][$coord] = $shownNumber;
+                        }
                         if (str_starts_with($formula, '=')) {
                             if (! $existing->isFormula()) {
                                 $map = [];
@@ -911,8 +917,8 @@ class ExcelRecapFormulaLinker
                         if ($existing->isFormula()) {
                             continue;
                         }
-                        $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
-                        $number = $this->visibleNumber($text);
+                        $text = $shown;
+                        $number = $shownNumber;
                         if ($number === null || abs($number) < 0.0000001) {
                             continue;
                         }
@@ -923,6 +929,60 @@ class ExcelRecapFormulaLinker
                         $worksheet->setCellValue($coord, $number);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Formula koja izađe 0, a Excel je u ćeliji već imao broj, postaje taj broj.
+     * Zbir na rekapitulaciji onda vidi D170, ne nulu.
+     *
+     * @param  array<string, Worksheet>  $sheets
+     */
+    private function applyCachedFormulaValues(Spreadsheet $spreadsheet, array $sheets): void
+    {
+        for ($pass = 0; $pass < 2; $pass++) {
+            $applied = 0;
+            foreach ($this->cachedFormulaNumbers as $sheet => $cells) {
+                $worksheet = $this->worksheetForTitle($sheets, (string) $sheet);
+                if (! $worksheet instanceof Worksheet || ! is_array($cells)) {
+                    continue;
+                }
+                foreach ($cells as $coord => $number) {
+                    if (! is_numeric($number) || abs((float) $number) < 0.0000001) {
+                        continue;
+                    }
+                    $coord = (string) $coord;
+                    try {
+                        $cell = $worksheet->getCell($coord);
+                    } catch (\Throwable) {
+                        continue;
+                    }
+                    if (! $cell->isFormula()) {
+                        continue;
+                    }
+                    $calculated = null;
+                    try {
+                        $calculated = $cell->getCalculatedValue();
+                    } catch (\Throwable) {
+                        $calculated = null;
+                    }
+                    if (is_array($calculated)) {
+                        $calculated = count($calculated) === 1 ? reset($calculated) : null;
+                        if (is_array($calculated)) {
+                            $calculated = count($calculated) === 1 ? reset($calculated) : null;
+                        }
+                    }
+                    if (is_numeric($calculated) && abs((float) $calculated) >= 0.0000001) {
+                        continue;
+                    }
+                    $worksheet->setCellValue($coord, (float) $number);
+                    $applied++;
+                }
+            }
+            Calculation::getInstance($spreadsheet)->clearCalculationCache();
+            if ($applied === 0) {
+                break;
             }
         }
     }
@@ -1134,8 +1194,8 @@ class ExcelRecapFormulaLinker
             $cachedNumber = null;
             if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
                 $cachedNumber = (float) $cell['v'];
-            } elseif ($this->isDecimalPrice($cachedText)) {
-                $cachedNumber = LocalizedNumber::parse($cachedText);
+            } else {
+                $cachedNumber = $this->visibleNumber($cachedText);
             }
             if ($this->writingSheet !== '' && $cachedNumber !== null && abs($cachedNumber) >= 0.0000001) {
                 $this->cachedFormulaNumbers[$this->writingSheet][$coord] = $cachedNumber;
