@@ -712,16 +712,27 @@ class ExcelSheetCopy
     private static function gridMatchesSheet(string $file, string $sheetToken, string $key, array $grid): bool
     {
         $parts = explode('||', $key, 2);
-        $storedFile = trim((string) ($parts[0] ?? ''));
-        if ($file !== '' && $storedFile !== '' && $storedFile !== $file) {
-            return false;
-        }
         $storedSheet = trim((string) ($parts[1] ?? ''));
         if ($storedSheet === '') {
             $storedSheet = trim((string) ($grid['sheet'] ?? ''));
         }
-
         return $storedSheet !== '' && self::sameFormulaSheet($sheetToken, $storedSheet);
+    }
+
+    /**
+     * @param  array<string, mixed>  $sheetGrids
+     * @param  array<string, mixed>  $formulaGrids
+     * @param  array<string, mixed>  $calculated
+     */
+    public static function amountForFormula(string $formula, int $formulaColumn, string $file, array $sheetGrids, array $formulaGrids, array $calculated): ?float
+    {
+        $pattern = '/^=\s*(?:\'((?:[^\']|\'\')*)\'|([^!]+))!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)\s*$/iu';
+        if (preg_match($pattern, ltrim($formula), $match) !== 1) {
+            return null;
+        }
+        $token = ($match[1] ?? '') !== '' ? str_replace("''", "'", $match[1]) : trim((string) ($match[2] ?? ''));
+
+        return self::amountAtFormulaRange($file, $token, (string) $match[3], $formulaColumn, $sheetGrids, $formulaGrids, $calculated);
     }
 
     private static function shownAmount(mixed $text, mixed $value): ?float

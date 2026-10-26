@@ -2054,6 +2054,12 @@
                     'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
                     'allowInsert' => ! $sheetIsRecap && $canWriteOffer,
+                    'crossSheetLookup' => [
+                        'file' => (string) ($block['file'] ?? ''),
+                        'sheets' => is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        'formulas' => is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        'calculated' => is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [],
+                    ],
                 ])
             @endif
             @if($sheetIsRecap && ! $showExcelCopy)
@@ -2608,6 +2614,13 @@
                 'recapTable' => $recapTable,
                 'recapCalc' => $recapCalc,
                 'recapLines' => $recapLines,
+                'formulaCellsOnly' => true,
+                'crossSheetLookup' => [
+                    'file' => (string) ($block['file'] ?? ''),
+                    'sheets' => is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                    'formulas' => is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                    'calculated' => is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [],
+                ],
             ])
             @endif
             @endif

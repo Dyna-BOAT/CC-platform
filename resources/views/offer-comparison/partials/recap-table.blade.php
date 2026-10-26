@@ -196,7 +196,7 @@
                                     $calcIsZero = is_numeric($calcRaw) && abs((float) $calcRaw) < 0.0000001;
                                     $importedParsed = \App\Support\LocalizedNumber::parse($text);
                                     $importedNonZero = $importedParsed !== null && abs($importedParsed) >= 0.0000001 && ! $spacedCode;
-                                    $paintFormula = ! $spacedCode && is_numeric($calcRaw) && ! ($formulaCellsOnly && $calcIsZero && $importedNonZero) && (
+                                    $paintFormula = ! $spacedCode && is_numeric($calcRaw) && ! $calcIsZero && ! ($formulaCellsOnly && $calcIsZero && $importedNonZero) && (
                                         $formulaCellsOnly
                                             ? ($formula !== '' || ! $calcIsZero)
                                             : ($formula !== '' || $isTotalColumn || (! $keepImportedFormat && ! \App\Support\PredmerSifra::isCellCode($text)))
@@ -205,6 +205,20 @@
                                         $text = $formatCode !== ''
                                             ? \PhpOffice\PhpSpreadsheet\Style\NumberFormat::toFormattedString((float) $calcRaw, $formatCode)
                                             : $fmtPrice((float) $calcRaw);
+                                    }
+                                    $textIsZero = trim($text) === '' || preg_match('/^0+(?:[.,]0+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1;
+                                    if ($formulaCellsOnly && $textIsZero && str_contains($formula, '!') && is_array($crossSheetLookup ?? null)) {
+                                        $linkedAmount = \App\Support\ExcelSheetCopy::amountForFormula(
+                                            $formula,
+                                            (int) ($gridIndex + 1),
+                                            (string) ($crossSheetLookup['file'] ?? ''),
+                                            is_array($crossSheetLookup['sheets'] ?? null) ? $crossSheetLookup['sheets'] : [],
+                                            is_array($crossSheetLookup['formulas'] ?? null) ? $crossSheetLookup['formulas'] : [],
+                                            is_array($crossSheetLookup['calculated'] ?? null) ? $crossSheetLookup['calculated'] : []
+                                        );
+                                        if ($linkedAmount !== null) {
+                                            $text = number_format($linkedAmount, 2, ',', '.');
+                                        }
                                     }
                                     $hover = $address;
                                     if ($formula !== '') {
