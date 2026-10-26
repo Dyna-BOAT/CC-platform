@@ -159,7 +159,13 @@
                                 @endif
                                 @php
                                     $style = is_array($cell['style'] ?? null) ? $cell['style'] : [];
-                                    $formula = is_string($cell['formula'] ?? null) ? $cell['formula'] : '';
+                                    $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                                    if ($formula === '' && is_string($cell['f'] ?? null)) {
+                                        $formula = ltrim($cell['f']);
+                                    }
+                                    if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                                        $formula = '='.$formula;
+                                    }
                                     $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
                                     $gridIndex = isset($cell['i']) ? (int) $cell['i'] : (int) $cellIndex;
                                     $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
@@ -219,6 +225,9 @@
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
                                           @if($isUnitPrice) data-oc-predmer-kind="cena" data-oc-original="{{ $unitOriginal }}" @endif
                                           @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
+                                    @if($formulaCellsOnly && $hover !== '' && ($formula !== '' || preg_match('/^-?\d+(?:[.,]\d+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1))
+                                        <div class="oc-xl-formula">{{ $hover }}</div>
+                                    @endif
                                 </td>
                             @endforeach
                             @if($offerHead)
