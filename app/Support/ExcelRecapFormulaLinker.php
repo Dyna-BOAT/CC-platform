@@ -36,6 +36,9 @@ class ExcelRecapFormulaLinker
     /** @var array<string, array<string, float>> */
     private array $visibleCellNumbers = [];
 
+    /** @var array<string, Worksheet> */
+    private array $calcSheets = [];
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -49,6 +52,7 @@ class ExcelRecapFormulaLinker
         $this->sheetFormulaValues = [];
         $this->cachedFormulaNumbers = [];
         $this->visibleCellNumbers = [];
+        $this->calcSheets = [];
         $this->gridMode = $this->hasFormulaGrid($comparison);
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === [] && ! $this->gridMode) {
@@ -559,51 +563,15 @@ class ExcelRecapFormulaLinker
         $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
         $this->applyCachedFormulaValues($spreadsheet, $sheets);
+        $this->calcSheets = $sheets;
         $this->pinCrossSheetReferences($spreadsheet, $sheets);
 
         $out = [];
         try {
+            $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
+            $this->pinCrossSheetReferences($spreadsheet, $sheets);
             Calculation::getInstance($spreadsheet)->clearCalculationCache();
-            $seenRows = [];
-            foreach ($rows as $row) {
-                $worksheet = $sheets[$row['sheet']] ?? null;
-                if (! $worksheet instanceof Worksheet) {
-                    continue;
-                }
-                $excelRow = (int) ($row['excel_row'] ?? 0);
-                $seenRows[$row['sheet']][$excelRow] = true;
-                $merged = is_array($row['formulas'] ?? null) ? $row['formulas'] : [];
-                foreach ($formulaIndex[$row['sheet']][$excelRow] ?? [] as $index => $formula) {
-                    $merged[(int) $index] = $formula;
-                }
-                $row['formulas'] = $merged;
-                $values = $this->calculatedFormulas($worksheet, $row);
-                $this->rememberSheetFormula((string) $row['sheet'], $excelRow, $values);
-                if ($row['match_key'] !== '' && $values !== []) {
-                    $out[$row['match_key']] = $values;
-                }
-            }
-            foreach ($formulaIndex as $sheet => $byRow) {
-                $worksheet = $sheets[$sheet] ?? null;
-                if (! $worksheet instanceof Worksheet || ! is_array($byRow)) {
-                    continue;
-                }
-                foreach ($byRow as $excelRow => $formulas) {
-                    if (isset($seenRows[$sheet][(int) $excelRow]) || ! is_array($formulas)) {
-                        continue;
-                    }
-                    $values = $this->calculatedFormulas($worksheet, [
-                        'sheet' => $sheet,
-                        'excel_row' => (int) $excelRow,
-                        'formulas' => $formulas,
-                        'cells' => [],
-                        'cena' => null,
-                        'cena_index' => null,
-                        'match_key' => '',
-                    ]);
-                    $this->rememberSheetFormula($sheet, (int) $excelRow, $values);
-                }
-            }
+            $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
         } catch (\Throwable $e) {
             $this->rememberError($e->getMessage());
         } finally {
@@ -2131,12 +2099,12 @@ class ExcelRecapFormulaLinker
         }
         if ($cell->isFormula()) {
             try {
-                $calculated = $this->firstScalar($cell->getCalculatedValue());
+                $calculated = $this->oneNumber($cell->getCalculatedValue());
             } catch (\Throwable) {
                 $calculated = null;
             }
-            if (is_numeric($calculated)) {
-                return $this->storedAmount((float) $calculated);
+            if ($calculated !== null) {
+                return $this->storedAmount($calculated);
             }
         }
         try {
@@ -2146,6 +2114,45 @@ class ExcelRecapFormulaLinker
         }
 
         return ($shown !== null && abs($shown) >= 0.0000001) ? $shown : null;
+    }
+
+    private function oneNumber(mixed $calculated): ?float
+    {
+        if (is_array($calculated)) {
+            $numbers = [];
+            array_walk_recursive($calculated, function ($item) use (&$numbers): void {
+                if (is_int($item) || is_float($item) || (is_string($item) && is_numeric($item))) {
+                    $numbers[] = (float) $item;
+                }
+            });
+            if (count($numbers) !== 1) {
+                return null;
+            }
+            $calculated = $numbers[0];
+        }
+        if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
+            return (float) $calculated;
+        }
+
+        return null;
+    }
+
+    private function crossSheetAmount(string $formula, int $columnIndex): ?float
+    {
+        $pattern = '/^=\s*(?:\'((?:[^\']|\'\')*)\'|([^!]+))!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)\s*$/iu';
+        if (! preg_match($pattern, ltrim($formula), $match) || $this->calcSheets === []) {
+            return null;
+        }
+        $token = ($match[1] ?? '') !== '' ? str_replace("''", "'", $match[1]) : trim((string) ($match[2] ?? ''));
+        $titles = [];
+        foreach ($this->calcSheets as $title => $worksheet) {
+            if ($worksheet instanceof Worksheet) {
+                $titles[(string) $title] = (string) $title;
+            }
+        }
+        $resolved = $this->resolveSheetToken($token, $titles) ?? $token;
+
+        return $this->referencedNumber($this->calcSheets, $resolved, str_replace('$', '', (string) $match[3]), $columnIndex + 1);
     }
 
     private function firstScalar(mixed $calculated): mixed
@@ -2342,6 +2349,66 @@ class ExcelRecapFormulaLinker
     }
 
     /**
+     * @param  array<string, Worksheet>  $sheets
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, array<int, string>>
+     */
+    private function evaluateStoredFormulas(array $sheets, array $formulaIndex, array $rows): array
+    {
+        foreach ($sheets as $worksheet) {
+            $parent = $worksheet->getParent();
+            if ($parent instanceof Spreadsheet) {
+                Calculation::getInstance($parent)->clearCalculationCache();
+            }
+            break;
+        }
+        $out = [];
+        $seenRows = [];
+        foreach ($rows as $row) {
+            $worksheet = $sheets[$row['sheet']] ?? null;
+            if (! $worksheet instanceof Worksheet) {
+                continue;
+            }
+            $excelRow = (int) ($row['excel_row'] ?? 0);
+            $seenRows[$row['sheet']][$excelRow] = true;
+            $merged = is_array($row['formulas'] ?? null) ? $row['formulas'] : [];
+            foreach ($formulaIndex[$row['sheet']][$excelRow] ?? [] as $index => $formula) {
+                $merged[(int) $index] = $formula;
+            }
+            $row['formulas'] = $merged;
+            $values = $this->calculatedFormulas($worksheet, $row);
+            $this->rememberSheetFormula((string) $row['sheet'], $excelRow, $values);
+            if ($row['match_key'] !== '' && $values !== []) {
+                $out[$row['match_key']] = $values;
+            }
+        }
+        foreach ($formulaIndex as $sheet => $byRow) {
+            $worksheet = $sheets[$sheet] ?? null;
+            if (! $worksheet instanceof Worksheet || ! is_array($byRow)) {
+                continue;
+            }
+            foreach ($byRow as $excelRow => $formulas) {
+                if (isset($seenRows[$sheet][(int) $excelRow]) || ! is_array($formulas)) {
+                    continue;
+                }
+                $values = $this->calculatedFormulas($worksheet, [
+                    'sheet' => $sheet,
+                    'excel_row' => (int) $excelRow,
+                    'formulas' => $formulas,
+                    'cells' => [],
+                    'cena' => null,
+                    'cena_index' => null,
+                    'match_key' => '',
+                ]);
+                $this->rememberSheetFormula($sheet, (int) $excelRow, $values);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  array<string, mixed>  $sheetRow
      * @return array<int, string>
      */
@@ -2417,6 +2484,16 @@ class ExcelRecapFormulaLinker
             try {
                 $calculated = $cell->getCalculatedValue();
             } catch (\Throwable $e) {
+                $pinned = str_contains($formula, '!') ? $this->crossSheetAmount($formula, (int) $index) : null;
+                if ($pinned !== null && abs($pinned) >= 0.0000001) {
+                    try {
+                        $worksheet->setCellValue($coord, $pinned);
+                    } catch (\Throwable) {
+                    }
+                    $values[$index] = (string) $pinned;
+                    $any = true;
+                    continue;
+                }
                 $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
                 if ($cached !== null) {
                     $values[$index] = (string) $cached;
@@ -2426,12 +2503,18 @@ class ExcelRecapFormulaLinker
                 $this->rememberError($address.': '.$e->getMessage().' — '.$formula);
                 continue;
             }
-            if (is_array($calculated)) {
-                $calculated = count($calculated) === 1 ? reset($calculated) : null;
-                if (is_array($calculated)) {
-                    $calculated = count($calculated) === 1 ? reset($calculated) : null;
+            $scalar = $this->oneNumber($calculated);
+            if (($scalar === null || abs($scalar) < 0.0000001) && str_contains($formula, '!')) {
+                $pinned = $this->crossSheetAmount($formula, (int) $index);
+                if ($pinned !== null && abs($pinned) >= 0.0000001) {
+                    $scalar = $pinned;
+                    try {
+                        $worksheet->setCellValue($coord, $pinned);
+                    } catch (\Throwable) {
+                    }
                 }
             }
+            $calculated = $scalar;
             if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
                 if (abs((float) $calculated) < 0.0000001) {
                     $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
