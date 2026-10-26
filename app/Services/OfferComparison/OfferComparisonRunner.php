@@ -1460,11 +1460,11 @@ class OfferComparisonRunner
     public function refreshSharedFormulas(OfferComparison $comparison): void
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        if (! empty($meta['shared_formulas_expanded'])) {
+        if (! empty($meta['recap_source_reread'])) {
             return;
         }
-        if (! $this->hasCrossSheetFormula($meta)) {
-            $meta['shared_formulas_expanded'] = 1;
+        if (! $this->recapSheetNeedsReread($comparison, $meta)) {
+            $meta['recap_source_reread'] = 1;
             $comparison->update(['meta' => $meta]);
 
             return;
@@ -1488,15 +1488,7 @@ class OfferComparisonRunner
                 if ($path === '' || ! is_file($path)) {
                     continue;
                 }
-                $only = $index === 0 ? $comparison->predmerSheets() : null;
-                if (is_array($only)) {
-                    foreach ($original as $title) {
-                        if (! in_array($title, $only, true)) {
-                            $only[] = $title;
-                        }
-                    }
-                }
-                foreach ($this->parseExcelItems($path, $only, (string) ($file['label'] ?? ''), $original) as $item) {
+                foreach ($this->parseExcelItems($path, null, (string) ($file['label'] ?? ''), $original) as $item) {
                     $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
                     if ($gridKey === '||') {
                         continue;
@@ -1534,6 +1526,7 @@ class OfferComparisonRunner
                 );
             }
             $meta['shared_formulas_expanded'] = 1;
+            $meta['recap_source_reread'] = 1;
             $comparison->update(['meta' => $meta]);
         } catch (\Throwable $e) {
             Log::warning('Deljene formule nisu osvežene: '.$e->getMessage());
@@ -1547,32 +1540,65 @@ class OfferComparisonRunner
     }
 
     /**
+     * Rekapitulacija bez sačuvane reference na drugi sheet treba ponovo da se pročita iz predmera.
+     *
      * @param  array<string, mixed>  $meta
      */
-    private function hasCrossSheetFormula(array $meta): bool
+    private function recapSheetNeedsReread(OfferComparison $comparison, array $meta): bool
     {
+        $titles = $this->recapMarkedSheetTitles($comparison);
+        if ($titles === []) {
+            return false;
+        }
+        foreach ($titles as $title) {
+            if (! $this->sheetHasCrossSheetFormula($meta, $title)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function sheetHasCrossSheetFormula(array $meta, string $sheet): bool
+    {
+        $wanted = $this->shortSheetKey($sheet);
+        if ($wanted === '') {
+            return false;
+        }
         $formulaGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
-        foreach ($formulaGrids as $grid) {
-            if (! is_array($grid['cells'] ?? null)) {
+        foreach ($formulaGrids as $key => $grid) {
+            if (! is_array($grid) || $this->shortSheetKey((string) ($grid['sheet'] ?? $key)) !== $wanted) {
                 continue;
             }
-            foreach ($grid['cells'] as $cell) {
+            foreach (is_array($grid['cells'] ?? null) ? $grid['cells'] : [] as $cell) {
                 $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
                 if (str_starts_with($formula, '=') && str_contains($formula, '!')) {
                     return true;
                 }
             }
         }
-        $sheetGrids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
-        foreach ($sheetGrids as $grid) {
-            if (! is_array($grid['rows'] ?? null)) {
-                continue;
-            }
-            foreach ($grid['rows'] as $row) {
-                foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
-                    $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
-                    if (str_starts_with($formula, '=') && str_contains($formula, '!')) {
-                        return true;
+        foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
+            $grids = is_array($meta[$metaKey] ?? null) ? $meta[$metaKey] : [];
+            foreach ($grids as $key => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $title = (string) ($grid['sheet'] ?? '');
+                if ($title === '' && str_contains((string) $key, '||')) {
+                    $title = (string) explode('||', (string) $key, 2)[1];
+                }
+                if ($this->shortSheetKey($title) !== $wanted || ! is_array($grid['rows'] ?? null)) {
+                    continue;
+                }
+                foreach ($grid['rows'] as $row) {
+                    foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                        $formula = is_string($cell['formula'] ?? null) ? ltrim((string) $cell['formula']) : '';
+                        if (str_starts_with($formula, '=') && str_contains($formula, '!')) {
+                            return true;
+                        }
                     }
                 }
             }

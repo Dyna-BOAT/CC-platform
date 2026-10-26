@@ -498,21 +498,40 @@ class ExcelRecapFormulaLinker
                 continue;
             }
             $title = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
-            if ($title === '' || isset($sheets[$title])) {
+            if ($title === '') {
                 continue;
             }
-            $actual = $this->uniqueTitle($title, $usedTitles);
-            $this->titleMap[$title] = $actual;
-            $usedTitles[$actual] = true;
-            $worksheet = $spreadsheet->createSheet();
-            $worksheet->setTitle($actual);
-            $sheets[$title] = $worksheet;
+            $already = isset($sheets[$title]);
+            if (! $already) {
+                $actual = $this->uniqueTitle($title, $usedTitles);
+                $this->titleMap[$title] = $actual;
+                $usedTitles[$actual] = true;
+                $worksheet = $spreadsheet->createSheet();
+                $worksheet->setTitle($actual);
+                $sheets[$title] = $worksheet;
+            }
+            $worksheet = $sheets[$title];
             $cells = is_array($grid['cells'] ?? null) ? $grid['cells'] : [];
             $roles = $rolesBySheet[$title] ?? [];
             $this->writingSheet = $title;
             foreach ($cells as $coord => $cell) {
                 if (! is_array($cell)) {
                     continue;
+                }
+                if ($already) {
+                    $incomingFormula = is_string($cell['f'] ?? null) && str_starts_with(ltrim($cell['f']), '=');
+                    try {
+                        $existing = $worksheet->getCell((string) $coord);
+                        $current = $existing->getValue();
+                        $currentNumber = is_int($current) || is_float($current) || (is_string($current) && is_numeric($current));
+                        if ($existing->isFormula() && ! $incomingFormula) {
+                            continue;
+                        }
+                        if (! $incomingFormula && $currentNumber && abs((float) $current) >= 0.0000001) {
+                            continue;
+                        }
+                    } catch (\Throwable) {
+                    }
                 }
                 $index = (int) ($cell['i'] ?? 0);
                 $role = $roles[$index] ?? 'value';
