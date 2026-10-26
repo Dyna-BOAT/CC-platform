@@ -3640,6 +3640,26 @@
 window.ocPaintFormulaCells = function (list) {
     const grid = document.getElementById('oc-cmp-scroll');
     if (!grid || !Array.isArray(list)) return;
+    const sheetKey = function (name) {
+        return String(name || '').replace(/^F\d+:\s*/i, '').trim().toLowerCase();
+    };
+    const asNumber = function (text) {
+        let raw = String(text || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+        if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
+        const number = Number(raw);
+        return Number.isFinite(number) ? number : null;
+    };
+    const sheetRoot = function (sheet) {
+        if (!sheet) return grid;
+        const exact = grid.querySelector('.js-oc-sheet-block[data-sheet="' + sheet.replace(/"/g, '\\"') + '"]');
+        if (exact) return exact;
+        const wanted = sheetKey(sheet);
+        const blocks = grid.querySelectorAll('.js-oc-sheet-block');
+        for (let i = 0; i < blocks.length; i++) {
+            if (sheetKey(blocks[i].getAttribute('data-sheet') || '') === wanted) return blocks[i];
+        }
+        return grid;
+    };
     list.forEach(function (cell) {
         if (!cell || !cell.formatted) return;
         const paint = function (td) {
@@ -3651,13 +3671,13 @@ window.ocPaintFormulaCells = function (list) {
             const spacedCode = parts.length > 1 && parts.every(function (part) { return /^\d{1,4}$/.test(part); })
                 && parts.slice(1).some(function (part) { return part.length !== 3; });
             if (spacedCode) return;
+            const next = asNumber(cell.formatted);
+            const previous = asNumber(current);
+            if (next === 0 && previous !== null && Math.abs(previous) >= 0.0000001) return;
             value.textContent = cell.formatted;
         };
         if (cell.addr) {
-            const sheet = cell.sheet ? String(cell.sheet) : '';
-            const root = sheet
-                ? (grid.querySelector('.js-oc-sheet-block[data-sheet="' + sheet.replace(/"/g, '\\"') + '"]') || grid)
-                : grid;
+            const root = sheetRoot(cell.sheet ? String(cell.sheet) : '');
             root.querySelectorAll('[data-oc-addr="' + String(cell.addr).replace(/"/g, '') + '"]').forEach(function (td) {
                 paint(td);
             });

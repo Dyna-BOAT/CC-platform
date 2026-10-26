@@ -222,7 +222,7 @@ class ExcelRecapFormulaLinker
         $out = [];
         foreach ($rows as $row) {
             $sheet = $this->sheetTitle((string) ($row['source_sheet'] ?? ''));
-            $isRecap = PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet);
+            $isRecap = $this->sheetIsRecap($comparison, $sheet);
             if ($limit !== [] && ! $isRecap && ! isset($limit[$sheet])) {
                 continue;
             }
@@ -254,7 +254,7 @@ class ExcelRecapFormulaLinker
             }
         }
         foreach ($this->sheetFormulaValues as $sheet => $byRow) {
-            $isRecap = PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet);
+            $isRecap = $this->sheetIsRecap($comparison, $sheet);
             if ($limit !== [] && ! $isRecap && ! isset($limit[$sheet])) {
                 continue;
             }
@@ -453,6 +453,7 @@ class ExcelRecapFormulaLinker
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        $stored = $this->mergeRecapCopyFormulas($comparison, $stored);
         $stored = $this->repairUnshiftedCrossSheetFormulas($stored);
         $names = is_array($meta['excel_defined_names'] ?? null) ? $meta['excel_defined_names'] : [];
         $stored = $this->bindFormulaSheets($stored, $names);
@@ -1845,6 +1846,152 @@ class ExcelRecapFormulaLinker
         }
 
         return $formula;
+    }
+
+    /**
+     * Formule sa vidljive kopije rekapitulacije ulaze u obračun i kad formula-grid nema tu ćeliju.
+     *
+     * @param  array<string, mixed>  $stored
+     * @return array<string, mixed>
+     */
+    private function mergeRecapCopyFormulas(OfferComparison $comparison, array $stored): array
+    {
+        $copies = [];
+        foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
+            $grids = is_array($comparison->meta[$metaKey] ?? null) ? $comparison->meta[$metaKey] : [];
+            foreach ($grids as $gridKey => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $sheet = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+                if ($sheet === '' && str_contains((string) $gridKey, '||')) {
+                    $sheet = $this->sheetTitle((string) explode('||', (string) $gridKey, 2)[1]);
+                }
+                if ($sheet === '' || ! $this->sheetIsRecap($comparison, $sheet) || ! is_array($grid['rows'] ?? null)) {
+                    continue;
+                }
+                $copies[$this->sheetKey($sheet)] = ['sheet' => $sheet, 'grid' => $grid];
+            }
+        }
+        if ($copies === []) {
+            return $stored;
+        }
+
+        $indexBySheet = [];
+        foreach ($stored as $index => $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $sheet = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+            if ($sheet === '') {
+                continue;
+            }
+            $indexBySheet[$this->sheetKey($sheet)] ??= $index;
+        }
+
+        foreach ($copies as $key => $copy) {
+            $cells = $this->formulaCellsFromCopy($copy['grid']);
+            if ($cells === []) {
+                continue;
+            }
+            if (! isset($indexBySheet[$key])) {
+                $stored[] = ['sheet' => $copy['sheet'], 'cells' => $cells];
+                $indexBySheet[$key] = array_key_last($stored);
+
+                continue;
+            }
+            $gridIndex = $indexBySheet[$key];
+            $existing = is_array($stored[$gridIndex]['cells'] ?? null) ? $stored[$gridIndex]['cells'] : [];
+            foreach ($cells as $coord => $cell) {
+                $current = is_array($existing[$coord] ?? null) ? $existing[$coord] : null;
+                $currentFormula = is_string($current['f'] ?? null) ? ltrim($current['f']) : '';
+                if (str_starts_with($currentFormula, '=')) {
+                    continue;
+                }
+                $existing[$coord] = array_merge($current ?? [], $cell);
+            }
+            $stored[$gridIndex]['cells'] = $existing;
+            if (trim((string) ($stored[$gridIndex]['sheet'] ?? '')) === '') {
+                $stored[$gridIndex]['sheet'] = $copy['sheet'];
+            }
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @param  array<string, mixed>  $grid
+     * @return array<string, array<string, mixed>>
+     */
+    private function formulaCellsFromCopy(array $grid): array
+    {
+        $cells = [];
+        foreach ($grid['rows'] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $excelRow = (int) ($row['excel_row'] ?? 0);
+            foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                if (! is_array($cell) || ! empty($cell['skip'])) {
+                    continue;
+                }
+                $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                if (! str_starts_with($formula, '=')) {
+                    $formula = is_string($cell['f'] ?? null) ? ltrim($cell['f']) : '';
+                }
+                if (! str_starts_with($formula, '=')) {
+                    continue;
+                }
+                $coord = is_string($cell['a'] ?? null) ? strtoupper($cell['a']) : '';
+                $index = isset($cell['i']) ? (int) $cell['i'] : -1;
+                if ($coord === '' && $excelRow > 0 && $index >= 0) {
+                    try {
+                        $coord = Coordinate::stringFromColumnIndex($index + 1).$excelRow;
+                    } catch (\Throwable) {
+                        $coord = '';
+                    }
+                }
+                if ($coord === '') {
+                    continue;
+                }
+                if ($index < 0) {
+                    try {
+                        [$column, $parsedRow] = Coordinate::indexesFromString($coord);
+                        $index = (int) $column - 1;
+                        if ($excelRow < 1) {
+                            $excelRow = (int) $parsedRow;
+                        }
+                    } catch (\Throwable) {
+                        continue;
+                    }
+                }
+                $entry = ['i' => $index, 'r' => $excelRow > 0 ? $excelRow : (int) ($cell['r'] ?? 0), 'f' => $formula];
+                $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+                if ($text !== '') {
+                    $entry['t'] = $text;
+                }
+                $cells[$coord] = $entry;
+            }
+        }
+
+        return $cells;
+    }
+
+    private function sheetIsRecap(OfferComparison $comparison, string $sheet): bool
+    {
+        if (PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet)) {
+            return true;
+        }
+
+        return ExcelSheetCopy::isRecapSheet($comparison, '', $sheet);
+    }
+
+    private function sheetKey(string $sheet): string
+    {
+        $sheet = mb_strtolower($this->sheetTitle($sheet));
+        $sheet = strtr($sheet, ['š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z']);
+
+        return trim(preg_replace('/\s+/u', ' ', $sheet) ?? $sheet);
     }
 
     private function sheetTitle(string $sheet): string
