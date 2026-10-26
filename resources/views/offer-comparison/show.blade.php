@@ -1780,6 +1780,16 @@
                         (string) ($block['file'] ?? ''),
                         (string) ($block['sheet'] ?? '')
                     );
+                if ($sheetIsRecap && is_array($excelCopy)) {
+                    $excelCopy = \App\Support\ExcelSheetCopy::fillDisplayedCrossSheets(
+                        $excelCopy,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
+                    );
+                }
                 $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
                 $blockHasNaknadni = false;
                 foreach ($block['rows'] as $naknadniProbe) {
@@ -2546,6 +2556,16 @@
                 $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
                 $recapTables = is_array($comparison->meta['excel_recap_tables'] ?? null) ? $comparison->meta['excel_recap_tables'] : [];
                 $recapTable = is_array($recapTables[$recapKey] ?? null) ? $recapTables[$recapKey] : null;
+                if (is_array($recapTable)) {
+                    $recapTable = \App\Support\ExcelSheetCopy::fillDisplayedCrossSheets(
+                        $recapTable,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
+                    );
+                }
                 $recapCalc = [];
                 $recapLines = [];
                 foreach ($block['rows'] as $recapRow) {
