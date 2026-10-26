@@ -1924,15 +1924,8 @@
                         }
                     }
                     $sheetFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
-                    $sheetFormulaTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
-                    $sheetFormulaShort = preg_replace('/^f\d+:\s*/u', '', $sheetFormulaTitle) ?? $sheetFormulaTitle;
                     foreach ($sheetFormulaValues as $formulaSheetTitle => $formulaSheetRows) {
-                        $formulaSheetNorm = mb_strtolower(trim((string) $formulaSheetTitle));
-                        $formulaSheetShort = preg_replace('/^f\d+:\s*/u', '', $formulaSheetNorm) ?? $formulaSheetNorm;
-                        $formulaSheetMatches = $formulaSheetNorm === $sheetFormulaTitle
-                            || $formulaSheetNorm === $sheetFormulaShort
-                            || $formulaSheetShort === $sheetFormulaTitle
-                            || $formulaSheetShort === $sheetFormulaShort;
+                        $formulaSheetMatches = \App\Support\ExcelSheetCopy::sameFormulaSheet((string) ($block['sheet'] ?? ''), (string) $formulaSheetTitle);
                         if (! $formulaSheetMatches || ! is_array($formulaSheetRows)) {
                             continue;
                         }
@@ -2567,15 +2560,8 @@
                     $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
                 }
                 $fallbackFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
-                $fallbackSheetTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
-                $fallbackSheetShort = preg_replace('/^f\d+:\s*/u', '', $fallbackSheetTitle) ?? $fallbackSheetTitle;
                 foreach ($fallbackFormulaValues as $fallbackFormulaSheet => $fallbackFormulaRows) {
-                    $fallbackFormulaNorm = mb_strtolower(trim((string) $fallbackFormulaSheet));
-                    $fallbackFormulaShort = preg_replace('/^f\d+:\s*/u', '', $fallbackFormulaNorm) ?? $fallbackFormulaNorm;
-                    $fallbackMatches = $fallbackFormulaNorm === $fallbackSheetTitle
-                        || $fallbackFormulaNorm === $fallbackSheetShort
-                        || $fallbackFormulaShort === $fallbackSheetTitle
-                        || $fallbackFormulaShort === $fallbackSheetShort;
+                    $fallbackMatches = \App\Support\ExcelSheetCopy::sameFormulaSheet((string) ($block['sheet'] ?? ''), (string) $fallbackFormulaSheet);
                     if (! $fallbackMatches || ! is_array($fallbackFormulaRows)) {
                         continue;
                     }

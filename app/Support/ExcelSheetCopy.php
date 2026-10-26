@@ -159,7 +159,7 @@ class ExcelSheetCopy
         foreach (self::fileTries($file) as $fileTry) {
             $found = self::find($sheetGrids, $fileTry, $sheet);
             if (is_array($found) && self::hasContent($found)) {
-                return $found;
+                return self::overlayFormulaCache($found, self::formulaGridFor($formulaGrids, $file, $sheet));
             }
         }
         foreach (self::fileTries($file) as $fileTry) {
@@ -185,6 +185,110 @@ class ExcelSheetCopy
         $file = trim($file);
 
         return $file === '' ? [''] : [$file, ''];
+    }
+
+    public static function sameFormulaSheet(string $left, string $right): bool
+    {
+        $normalize = static function (string $name): string {
+            $name = mb_strtolower(trim($name));
+            $name = preg_replace('/^f\d+:\s*/u', '', $name) ?? $name;
+
+            return trim($name);
+        };
+        $leftName = $normalize($left);
+        $rightName = $normalize($right);
+        if ($leftName === '' || $rightName === '') {
+            return false;
+        }
+        if ($leftName === $rightName) {
+            return true;
+        }
+        $core = static function (string $name): string {
+            $name = preg_replace('/^\d+(?:[.\-]\d+)*[\s.\-_]*/u', '', $name) ?? $name;
+
+            return trim($name);
+        };
+        $leftCore = $core($leftName);
+        $rightCore = $core($rightName);
+
+        return $leftCore !== '' && $rightCore !== '' && mb_strlen($leftCore) >= 4 && $leftCore === $rightCore;
+    }
+
+    /**
+     * @param  array<string, mixed>  $grids
+     * @return array<string, mixed>|null
+     */
+    private static function formulaGridFor(array $grids, string $file, string $sheet): ?array
+    {
+        foreach (self::fileTries($file) as $fileTry) {
+            $found = self::find($grids, $fileTry, $sheet);
+            if (is_array($found)) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Keš iz formula-grida popunjava praznu ili nultu ćeliju kopije, i formulu ako kopija nema tekst formule.
+     *
+     * @param  array<string, mixed>  $table
+     * @param  array<string, mixed>|null  $formulaGrid
+     * @return array<string, mixed>
+     */
+    private static function overlayFormulaCache(array $table, ?array $formulaGrid): array
+    {
+        $sources = is_array($formulaGrid['cells'] ?? null) ? $formulaGrid['cells'] : [];
+        if ($sources === [] || ! is_array($table['rows'] ?? null)) {
+            return $table;
+        }
+        $byCoord = [];
+        foreach ($sources as $coord => $cell) {
+            if (is_array($cell)) {
+                $byCoord[strtoupper((string) $coord)] = $cell;
+            }
+        }
+        foreach ($table['rows'] as $rowIndex => $row) {
+            if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
+                continue;
+            }
+            $excelRow = (int) ($row['excel_row'] ?? 0);
+            foreach ($row['cells'] as $cellIndex => $cell) {
+                if (! is_array($cell) || ! empty($cell['skip'])) {
+                    continue;
+                }
+                $coord = strtoupper(trim((string) ($cell['a'] ?? '')));
+                if ($coord === '' && $excelRow > 0 && isset($cell['i'])) {
+                    try {
+                        $coord = Coordinate::stringFromColumnIndex(((int) $cell['i']) + 1).$excelRow;
+                    } catch (\Throwable) {
+                        $coord = '';
+                    }
+                }
+                $source = $byCoord[$coord] ?? null;
+                if (! is_array($source)) {
+                    continue;
+                }
+                $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                $sourceFormula = is_string($source['f'] ?? null) ? ltrim($source['f']) : '';
+                if (! str_starts_with($formula, '=') && str_starts_with($sourceFormula, '=')) {
+                    $cell['formula'] = $sourceFormula;
+                }
+                $cached = null;
+                if ((is_int($source['v'] ?? null) || is_float($source['v'] ?? null)) && abs((float) $source['v']) >= 0.0000001) {
+                    $cached = (float) $source['v'];
+                }
+                $current = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+                $currentBlank = $current === '' || preg_match('/^0+(?:[.,]0+)?$/', str_replace(["\xc2\xa0", ' '], '', $current)) === 1;
+                if ($cached !== null && $currentBlank) {
+                    $cell['t'] = number_format($cached, 2, ',', '.');
+                }
+                $table['rows'][$rowIndex]['cells'][$cellIndex] = $cell;
+            }
+        }
+
+        return $table;
     }
 
     /**

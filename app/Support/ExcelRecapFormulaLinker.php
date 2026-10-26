@@ -456,7 +456,7 @@ class ExcelRecapFormulaLinker
         $stored = $this->mergeRecapCopyFormulas($comparison, $stored);
         $stored = $this->repairUnshiftedCrossSheetFormulas($stored);
         $names = is_array($meta['excel_defined_names'] ?? null) ? $meta['excel_defined_names'] : [];
-        $stored = $this->bindFormulaSheets($stored, $names);
+        $stored = $this->bindFormulaSheets($stored, $names, $this->visualSheetTitles($comparison));
         $formulaIndex = $this->formulasByRow($stored);
         $overrides = [];
         foreach ($rows as $row) {
@@ -530,6 +530,7 @@ class ExcelRecapFormulaLinker
                 }
             }
         }
+        $this->fillValuesFromSheetCopies($comparison, $spreadsheet, $sheets, $usedTitles);
         $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
 
@@ -659,9 +660,21 @@ class ExcelRecapFormulaLinker
      * @param  array<string, mixed>  $names
      * @return array<string, mixed>
      */
-    private function bindFormulaSheets(array $stored, array &$names): array
+    /**
+     * @param  list<string>  $extraTitles
+     * @param  array<string, mixed>  $stored
+     * @param  array<string, mixed>  $names
+     * @return array<string, mixed>
+     */
+    private function bindFormulaSheets(array $stored, array &$names, array $extraTitles = []): array
     {
         $titles = [];
+        foreach ($extraTitles as $title) {
+            $title = $this->sheetTitle((string) $title);
+            if ($title !== '') {
+                $titles[$title] = $title;
+            }
+        }
         foreach ($stored as $grid) {
             if (! is_array($grid)) {
                 continue;
@@ -761,6 +774,169 @@ class ExcelRecapFormulaLinker
         }
 
         return $stored;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function visualSheetTitles(OfferComparison $comparison): array
+    {
+        $titles = [];
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
+            $grids = is_array($meta[$metaKey] ?? null) ? $meta[$metaKey] : [];
+            foreach ($grids as $gridKey => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $sheet = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+                if ($sheet === '' && str_contains((string) $gridKey, '||')) {
+                    $sheet = $this->sheetTitle((string) explode('||', (string) $gridKey, 2)[1]);
+                }
+                if ($sheet !== '') {
+                    $titles[$sheet] = $sheet;
+                }
+            }
+        }
+
+        return array_values($titles);
+    }
+
+    /**
+     * Cene koje se vide na kopiji sheeta ulaze u obračun i kad formula-grid ima nulu.
+     *
+     * @param  array<string, Worksheet>  $sheets
+     * @param  array<string, true>  $usedTitles
+     */
+    private function fillValuesFromSheetCopies(OfferComparison $comparison, Spreadsheet $spreadsheet, array &$sheets, array &$usedTitles): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $titles = [];
+        foreach ($sheets as $title => $worksheet) {
+            if ($worksheet instanceof Worksheet) {
+                $titles[(string) $title] = (string) $title;
+            }
+        }
+        foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
+            $grids = is_array($meta[$metaKey] ?? null) ? $meta[$metaKey] : [];
+            foreach ($grids as $gridKey => $grid) {
+                if (! is_array($grid) || ! is_array($grid['rows'] ?? null)) {
+                    continue;
+                }
+                $sheet = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+                if ($sheet === '' && str_contains((string) $gridKey, '||')) {
+                    $sheet = $this->sheetTitle((string) explode('||', (string) $gridKey, 2)[1]);
+                }
+                if ($sheet === '') {
+                    continue;
+                }
+                $worksheet = $this->worksheetForTitle($sheets, $sheet);
+                if (! $worksheet instanceof Worksheet) {
+                    $actual = $this->uniqueTitle($sheet, $usedTitles);
+                    $this->titleMap[$sheet] = $actual;
+                    $usedTitles[$actual] = true;
+                    $worksheet = $spreadsheet->createSheet();
+                    $worksheet->setTitle($actual);
+                    $sheets[$sheet] = $worksheet;
+                    $titles[$sheet] = $sheet;
+                }
+                foreach ($grid['rows'] as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $excelRow = (int) ($row['excel_row'] ?? 0);
+                    foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                        if (! is_array($cell) || ! empty($cell['skip'])) {
+                            continue;
+                        }
+                        $coord = strtoupper(trim((string) ($cell['a'] ?? '')));
+                        $index = isset($cell['i']) ? (int) $cell['i'] : -1;
+                        if ($coord === '' && $excelRow > 0 && $index >= 0) {
+                            try {
+                                $coord = Coordinate::stringFromColumnIndex($index + 1).$excelRow;
+                            } catch (\Throwable) {
+                                $coord = '';
+                            }
+                        }
+                        if ($coord === '') {
+                            continue;
+                        }
+                        $formula = is_string($cell['formula'] ?? null) ? ltrim($cell['formula']) : '';
+                        if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                            $formula = '='.$formula;
+                        }
+                        try {
+                            $existing = $worksheet->getCell($coord);
+                        } catch (\Throwable) {
+                            continue;
+                        }
+                        if (str_starts_with($formula, '=')) {
+                            if (! $existing->isFormula()) {
+                                $map = [];
+                                foreach ($this->formulaSheetTokens($formula) as $token) {
+                                    $resolved = $this->resolveSheetToken($token, $titles);
+                                    if ($resolved !== null && $resolved !== $token) {
+                                        $map[$token] = $resolved;
+                                    }
+                                }
+                                $formula = $this->rewriteFormulaSheets($this->replaceSheetTokens($formula, $map));
+                                try {
+                                    $worksheet->setCellValue($coord, $formula);
+                                } catch (\Throwable $e) {
+                                    $this->rememberError($coord.': '.$e->getMessage());
+                                }
+                            }
+
+                            continue;
+                        }
+                        if ($existing->isFormula()) {
+                            continue;
+                        }
+                        $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+                        $number = $this->visibleNumber($text);
+                        if ($number === null || abs($number) < 0.0000001) {
+                            continue;
+                        }
+                        $current = $existing->getValue();
+                        if ((is_int($current) || is_float($current) || (is_string($current) && is_numeric($current))) && abs((float) $current) >= 0.0000001) {
+                            continue;
+                        }
+                        $worksheet->setCellValue($coord, $number);
+                    }
+                }
+            }
+        }
+    }
+
+    private function worksheetForTitle(array $sheets, string $sheet): ?Worksheet
+    {
+        $wanted = $this->sheetKey($sheet);
+        if ($wanted === '') {
+            return null;
+        }
+        foreach ($sheets as $title => $worksheet) {
+            if ($worksheet instanceof Worksheet && $this->sheetKey((string) $title) === $wanted) {
+                return $worksheet;
+            }
+        }
+
+        return null;
+    }
+
+    private function visibleNumber(string $text): ?float
+    {
+        $text = trim($text);
+        if ($text === '' || PredmerSifra::isSpacedCode($text)) {
+            return null;
+        }
+        if ($this->isDecimalPrice($text)) {
+            return LocalizedNumber::parse($text);
+        }
+        if (PredmerSifra::isCellCode($text)) {
+            return null;
+        }
+
+        return LocalizedNumber::parse($text);
     }
 
     /**
