@@ -1851,12 +1851,13 @@ class ExcelRecapFormulaLinker
                 if (! is_array($cell)) {
                     continue;
                 }
-                $number = null;
-                if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
-                    $number = (float) $cell['v'];
-                } else {
-                    $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
-                    $number = $this->visibleNumber($text);
+                $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
+                $number = $this->moneyAmount($text);
+                if ($number === null && trim($text) === '' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null))) {
+                    $raw = (float) $cell['v'];
+                    if (abs($raw) >= 0.0000001 && abs($raw - round($raw)) >= 0.001) {
+                        $number = $raw;
+                    }
                 }
                 $this->rememberVisibleNumber($sheet, strtoupper((string) $coord), $number);
             }
@@ -1893,7 +1894,7 @@ class ExcelRecapFormulaLinker
                             continue;
                         }
                         $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
-                        $number = $this->visibleNumber($text);
+                        $number = $this->moneyAmount($text);
                         $this->rememberVisibleNumber($sheet, $coord, $number);
                         $span = (int) ($cell['cs'] ?? 1);
                         if ($span < 2 || $number === null) {
@@ -1929,6 +1930,37 @@ class ExcelRecapFormulaLinker
         if ($existing === null || abs($number) > abs((float) $existing)) {
             $this->visibleCellNumbers[$key][$coord] = $number;
         }
+    }
+
+    /**
+     * Iznos sa dve decimale, npr. 535.50 ili 4,504.50. Šifra 03 01 00 i 5.2 nisu iznos.
+     */
+    private function moneyAmount(string $text): ?float
+    {
+        $compact = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', trim($text));
+        if ($compact === '' || $compact === '-' || $this->isCodeText($compact)) {
+            return null;
+        }
+        if (preg_match('/^0?\d{1,2}\.\d{1}$/', str_replace(' ', '', $compact)) === 1) {
+            return null;
+        }
+        $normalized = str_replace(' ', '', $compact);
+        $isMoney = preg_match('/^-?\d{1,3}(?:\.\d{3})*,\d{2}$/', $normalized) === 1
+            || preg_match('/^-?\d{1,3}(?:,\d{3})*\.\d{2}$/', $normalized) === 1
+            || preg_match('/^-?\d+[.,]\d{2}$/', $normalized) === 1;
+        if (! $isMoney) {
+            return null;
+        }
+        $parsed = LocalizedNumber::parse($normalized);
+
+        return $parsed !== null && abs($parsed) >= 0.0000001 ? $parsed : null;
+    }
+
+    private function isCodeText(string $text): bool
+    {
+        $compact = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', trim($text));
+
+        return $compact !== '' && (PredmerSifra::isSpacedCode($compact) || PredmerSifra::isCellCode($compact));
     }
 
     private function rowDominantNumber(string $sheet, int $row): ?float
@@ -1975,10 +2007,14 @@ class ExcelRecapFormulaLinker
         }
         $value = $cell->getValue();
         if (is_int($value) || is_float($value)) {
-            return abs($value) >= 0.0000001 ? (float) $value : null;
+            if (abs($value) < 0.0000001 || (abs($value - round($value)) < 0.001 && abs($value) >= 1000)) {
+                return null;
+            }
+
+            return (float) $value;
         }
         if (is_string($value) && ! str_starts_with(ltrim($value), '=')) {
-            $parsed = $this->visibleNumber($value);
+            $parsed = $this->moneyAmount($value);
             if ($parsed !== null && abs($parsed) >= 0.0000001) {
                 return $parsed;
             }
@@ -1990,11 +2026,16 @@ class ExcelRecapFormulaLinker
                 $calculated = null;
             }
             if (is_numeric($calculated) && abs((float) $calculated) >= 0.0000001) {
-                return (float) $calculated;
+                $calculated = (float) $calculated;
+                if (abs($calculated - round($calculated)) < 0.001 && abs($calculated) >= 1000) {
+                    return null;
+                }
+
+                return $calculated;
             }
         }
         try {
-            $shown = $this->visibleNumber(trim((string) $cell->getFormattedValue()));
+            $shown = $this->moneyAmount(trim((string) $cell->getFormattedValue()));
         } catch (\Throwable) {
             $shown = null;
         }
