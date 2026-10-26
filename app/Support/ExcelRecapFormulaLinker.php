@@ -1011,7 +1011,7 @@ class ExcelRecapFormulaLinker
     private function visibleNumber(string $text): ?float
     {
         $text = trim($text);
-        if ($text === '' || PredmerSifra::isSpacedCode($text)) {
+        if ($text === '' || $this->isCodeText($text)) {
             return null;
         }
         if ($this->isDecimalPrice($text)) {
@@ -1197,12 +1197,7 @@ class ExcelRecapFormulaLinker
         }
         if (str_starts_with($formula, '=')) {
             $cachedText = is_string($cell['t'] ?? null) ? trim($cell['t']) : '';
-            $cachedNumber = null;
-            if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
-                $cachedNumber = (float) $cell['v'];
-            } else {
-                $cachedNumber = $this->visibleNumber($cachedText);
-            }
+            $cachedNumber = $this->isCodeText($cachedText) ? null : $this->cellAmount($cell);
             if ($this->writingSheet !== '' && $cachedNumber !== null && abs($cachedNumber) >= 0.0000001) {
                 $this->cachedFormulaNumbers[$this->writingSheet][$coord] = $cachedNumber;
             }
@@ -1214,7 +1209,9 @@ class ExcelRecapFormulaLinker
 
             return;
         }
-        if ($role !== 'sifra' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
+        $shownText = is_string($cell['t'] ?? null) ? trim($cell['t']) : '';
+        $codeText = $this->isCodeText($shownText) || (is_string($cell['v'] ?? null) && $this->isCodeText((string) $cell['v']));
+        if (! $codeText && $role !== 'sifra' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
             $worksheet->setCellValue($coordinate, (float) $cell['v']);
 
             return;
@@ -1234,7 +1231,7 @@ class ExcelRecapFormulaLinker
         if ($literal === '') {
             return;
         }
-        $keepText = $role === 'sifra' || $role === 'label' || PredmerSifra::isCellCode($literal);
+        $keepText = $role === 'sifra' || $role === 'label' || PredmerSifra::isCellCode($literal) || $this->isCodeText($literal);
         if (! $keepText) {
             $number = LocalizedNumber::parse($literal);
             if ($number !== null) {
@@ -1851,12 +1848,7 @@ class ExcelRecapFormulaLinker
                 if (! is_array($cell)) {
                     continue;
                 }
-                $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
-                $number = $this->moneyAmount($text);
-                if ($number === null && ! $this->isCodeText($text) && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null))) {
-                    $number = $this->storedAmount((float) $cell['v']);
-                }
-                $this->rememberVisibleNumber($sheet, strtoupper((string) $coord), $number);
+                $this->rememberVisibleNumber($sheet, strtoupper((string) $coord), $this->cellAmount($cell));
             }
         }
         foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
@@ -1890,8 +1882,7 @@ class ExcelRecapFormulaLinker
                         if ($coord === '') {
                             continue;
                         }
-                        $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
-                        $number = $this->moneyAmount($text);
+                        $number = $this->cellAmount($cell);
                         $this->rememberVisibleNumber($sheet, $coord, $number);
                         $span = (int) ($cell['cs'] ?? 1);
                         if ($span < 2 || $number === null) {
@@ -1927,6 +1918,28 @@ class ExcelRecapFormulaLinker
         if ($existing === null || abs($number) > abs((float) $existing)) {
             $this->visibleCellNumbers[$key][$coord] = $number;
         }
+    }
+
+    /**
+     * Isti način kao za šifru: sačuvani broj ćelije, pa vidljiv tekst.
+     * Ćelija šifre se preskače, pa na redu ostaje iznos.
+     *
+     * @param  array<string, mixed>  $cell
+     */
+    private function cellAmount(array $cell): ?float
+    {
+        $text = is_scalar($cell['t'] ?? null) ? trim((string) $cell['t']) : '';
+        if ($text === '' && is_string($cell['v'] ?? null)) {
+            $text = trim($cell['v']);
+        }
+        if ($this->isCodeText($text)) {
+            return null;
+        }
+        if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
+            return (float) $cell['v'];
+        }
+
+        return $this->visibleNumber($text);
     }
 
     /**
@@ -1973,6 +1986,9 @@ class ExcelRecapFormulaLinker
     private function storedAmount(float $raw): ?float
     {
         if (abs($raw) < 0.0000001) {
+            return null;
+        }
+        if (abs($raw - round($raw, 2)) > 0.0001) {
             return null;
         }
         $whole = abs($raw - round($raw)) < 0.001;
@@ -2030,23 +2046,10 @@ class ExcelRecapFormulaLinker
                 if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row) {
                     continue;
                 }
-                if (is_numeric($number) && abs((float) $number) >= 0.0000001) {
-                    $numbers[] = (float) $number;
-                }
-            }
-        }
-        foreach ($this->cachedFormulaNumbers as $key => $cells) {
-            if (! is_array($cells) || ! $this->sameMoneySheet($this->sheetKey((string) $key), $wanted, $core)) {
-                continue;
-            }
-            foreach ($cells as $coord => $number) {
-                if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row || ! is_numeric($number)) {
+                if (! is_numeric($number) || abs((float) $number) < 0.0000001) {
                     continue;
                 }
-                $amount = $this->storedAmount((float) $number);
-                if ($amount !== null) {
-                    $numbers[] = $amount;
-                }
+                $numbers[] = (float) $number;
             }
         }
         if ($numbers === []) {
@@ -2139,7 +2142,7 @@ class ExcelRecapFormulaLinker
         if (is_int($raw) || is_float($raw)) {
             return (float) $raw;
         }
-        if ($literal === '' || PredmerSifra::isSpacedCode($literal)) {
+        if ($literal === '' || $this->isCodeText($literal)) {
             return null;
         }
         if (preg_match('/^\d{1,4}(?:\.\d{1,4}){2,}(?:,\d{2})?$/u', $literal) === 1) {
