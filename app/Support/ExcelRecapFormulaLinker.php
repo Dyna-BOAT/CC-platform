@@ -553,6 +553,7 @@ class ExcelRecapFormulaLinker
         $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
         $this->applyCachedFormulaValues($spreadsheet, $sheets);
+        $this->pinCrossSheetReferences($spreadsheet, $sheets);
 
         $out = [];
         try {
@@ -1690,9 +1691,190 @@ class ExcelRecapFormulaLinker
 
     private function cachedFormulaNumber(string $sheet, string $coord): ?float
     {
+        $coord = strtoupper($coord);
         $cached = $this->cachedFormulaNumbers[$sheet][$coord] ?? null;
+        if (is_int($cached) || is_float($cached)) {
+            return (float) $cached;
+        }
+        $wanted = $this->sheetKey($sheet);
+        foreach ($this->cachedFormulaNumbers as $title => $cells) {
+            if (! is_array($cells) || $this->sheetKey((string) $title) !== $wanted) {
+                continue;
+            }
+            $cached = $cells[$coord] ?? null;
+            if (is_int($cached) || is_float($cached)) {
+                return (float) $cached;
+            }
+        }
 
-        return is_int($cached) || is_float($cached) ? (float) $cached : null;
+        return null;
+    }
+
+    /**
+     * ='3-Hidrotehnika'!D170:D170 i ='1-Arhitektura i gradjevina'!D274:E274
+     * na rekapitulaciji postaju broj iz te ćelije. Opseg od dve kolone inače ostane 0.
+     *
+     * @param  array<string, Worksheet>  $sheets
+     */
+    private function pinCrossSheetReferences(Spreadsheet $spreadsheet, array $sheets): void
+    {
+        $titles = [];
+        foreach ($sheets as $title => $worksheet) {
+            if ($worksheet instanceof Worksheet) {
+                $titles[(string) $title] = (string) $title;
+            }
+        }
+        $pattern = '/^=\s*(?:\'((?:[^\']|\'\')*)\'|([^!]+))!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)\s*$/iu';
+        foreach ($sheets as $worksheet) {
+            if (! $worksheet instanceof Worksheet) {
+                continue;
+            }
+            foreach ($worksheet->getCellCollection()->getCoordinates() as $coord) {
+                try {
+                    $cell = $worksheet->getCell($coord);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if (! $cell->isFormula()) {
+                    continue;
+                }
+                $formula = ltrim((string) $cell->getValue());
+                if ($formula !== '' && ! str_starts_with($formula, '=')) {
+                    $formula = '='.$formula;
+                }
+                if (! preg_match($pattern, $formula, $match)) {
+                    continue;
+                }
+                $token = ($match[1] ?? '') !== '' ? str_replace("''", "'", $match[1]) : trim((string) ($match[2] ?? ''));
+                $resolved = $this->resolveSheetToken($token, $titles) ?? $token;
+                try {
+                    [$formulaColumn] = Coordinate::indexesFromString((string) $coord);
+                } catch (\Throwable) {
+                    continue;
+                }
+                $number = $this->referencedNumber($sheets, $resolved, str_replace('$', '', (string) $match[3]), (int) $formulaColumn);
+                if ($number === null || abs($number) < 0.0000001) {
+                    continue;
+                }
+                $current = null;
+                try {
+                    $current = $cell->getCalculatedValue();
+                } catch (\Throwable) {
+                    $current = null;
+                }
+                $current = $this->firstScalar($current);
+                if (is_numeric($current) && abs((float) $current) >= 0.0000001) {
+                    continue;
+                }
+                $worksheet->setCellValue((string) $coord, $number);
+            }
+        }
+        Calculation::getInstance($spreadsheet)->clearCalculationCache();
+    }
+
+    /**
+     * @param  array<string, Worksheet>  $sheets
+     */
+    private function referencedNumber(array $sheets, string $sheet, string $range, int $formulaColumn): ?float
+    {
+        $worksheet = $this->worksheetForTitle($sheets, $sheet);
+        if (! $worksheet instanceof Worksheet || $range === '') {
+            return null;
+        }
+        if (! str_contains($range, ':')) {
+            $range .= ':'.$range;
+        }
+        try {
+            [$start, $end] = Coordinate::rangeBoundaries($range);
+        } catch (\Throwable) {
+            return null;
+        }
+        $c1 = (int) $start[0];
+        $r1 = (int) $start[1];
+        $c2 = (int) $end[0];
+        $r2 = (int) $end[1];
+        if ($c2 < $c1 || $r2 < $r1 || ($r2 - $r1 + 1) * ($c2 - $c1 + 1) > 8) {
+            return null;
+        }
+        $prefer = ($formulaColumn >= $c1 && $formulaColumn <= $c2) ? $formulaColumn : $c1;
+        $preferred = null;
+        $only = null;
+        $nonzero = 0;
+        for ($row = $r1; $row <= $r2; $row++) {
+            for ($col = $c1; $col <= $c2; $col++) {
+                try {
+                    $coord = Coordinate::stringFromColumnIndex($col).$row;
+                } catch (\Throwable) {
+                    continue;
+                }
+                $number = $this->cellNumber($worksheet, $sheet, $coord);
+                if ($col === $prefer && $row === $r1) {
+                    $preferred = $number;
+                }
+                if ($number !== null && abs($number) >= 0.0000001) {
+                    $only = $number;
+                    $nonzero++;
+                }
+            }
+        }
+        if ($preferred !== null && abs($preferred) >= 0.0000001) {
+            return $preferred;
+        }
+
+        return $nonzero === 1 ? $only : null;
+    }
+
+    private function cellNumber(Worksheet $worksheet, string $sheet, string $coord): ?float
+    {
+        $cached = $this->cachedFormulaNumber($sheet, $coord);
+        if ($cached !== null && abs($cached) >= 0.0000001) {
+            return $cached;
+        }
+        try {
+            $cell = $worksheet->getCell($coord);
+        } catch (\Throwable) {
+            return null;
+        }
+        $value = $cell->getValue();
+        if (is_int($value) || is_float($value)) {
+            return abs($value) >= 0.0000001 ? (float) $value : null;
+        }
+        if (is_string($value) && ! str_starts_with(ltrim($value), '=')) {
+            $parsed = $this->visibleNumber($value);
+            if ($parsed !== null && abs($parsed) >= 0.0000001) {
+                return $parsed;
+            }
+        }
+        if ($cell->isFormula()) {
+            try {
+                $calculated = $this->firstScalar($cell->getCalculatedValue());
+            } catch (\Throwable) {
+                $calculated = null;
+            }
+            if (is_numeric($calculated) && abs((float) $calculated) >= 0.0000001) {
+                return (float) $calculated;
+            }
+        }
+        try {
+            $shown = $this->visibleNumber(trim((string) $cell->getFormattedValue()));
+        } catch (\Throwable) {
+            $shown = null;
+        }
+
+        return ($shown !== null && abs($shown) >= 0.0000001) ? $shown : null;
+    }
+
+    private function firstScalar(mixed $calculated): mixed
+    {
+        if (! is_array($calculated)) {
+            return $calculated;
+        }
+        if (count($calculated) !== 1) {
+            return null;
+        }
+        $one = reset($calculated);
+
+        return is_array($one) ? (count($one) === 1 ? reset($one) : null) : $one;
     }
 
     private function isDecimalPrice(string $literal): bool
