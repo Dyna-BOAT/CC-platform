@@ -1943,7 +1943,10 @@
                             $formulaRowNo = (int) $formulaExcelRow;
                             $existingFormula = is_array($recapCalc[$formulaRowNo] ?? null) ? $recapCalc[$formulaRowNo] : [];
                             foreach ($formulaCols as $formulaIndex => $formulaRaw) {
-                                if (! isset($existingFormula[$formulaIndex]) || $existingFormula[$formulaIndex] === '' || $existingFormula[$formulaIndex] === null) {
+                                $existingRaw = $existingFormula[$formulaIndex] ?? null;
+                                $existingBlank = $existingRaw === null || $existingRaw === '' || (is_numeric($existingRaw) && abs((float) $existingRaw) < 0.0000001);
+                                $incomingNumber = is_numeric($formulaRaw) && abs((float) $formulaRaw) >= 0.0000001;
+                                if ($existingBlank && ($incomingNumber || $existingRaw === null || $existingRaw === '')) {
                                     $existingFormula[$formulaIndex] = $formulaRaw;
                                 }
                             }
@@ -2562,6 +2565,36 @@
                     }
                     $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
                     $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                }
+                $fallbackFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
+                $fallbackSheetTitle = mb_strtolower(trim((string) ($block['sheet'] ?? '')));
+                $fallbackSheetShort = preg_replace('/^f\d+:\s*/u', '', $fallbackSheetTitle) ?? $fallbackSheetTitle;
+                foreach ($fallbackFormulaValues as $fallbackFormulaSheet => $fallbackFormulaRows) {
+                    $fallbackFormulaNorm = mb_strtolower(trim((string) $fallbackFormulaSheet));
+                    $fallbackFormulaShort = preg_replace('/^f\d+:\s*/u', '', $fallbackFormulaNorm) ?? $fallbackFormulaNorm;
+                    $fallbackMatches = $fallbackFormulaNorm === $fallbackSheetTitle
+                        || $fallbackFormulaNorm === $fallbackSheetShort
+                        || $fallbackFormulaShort === $fallbackSheetTitle
+                        || $fallbackFormulaShort === $fallbackSheetShort;
+                    if (! $fallbackMatches || ! is_array($fallbackFormulaRows)) {
+                        continue;
+                    }
+                    foreach ($fallbackFormulaRows as $fallbackExcelRow => $fallbackCols) {
+                        if (! is_array($fallbackCols)) {
+                            continue;
+                        }
+                        $fallbackRowNo = (int) $fallbackExcelRow;
+                        $fallbackExisting = is_array($recapCalc[$fallbackRowNo] ?? null) ? $recapCalc[$fallbackRowNo] : [];
+                        foreach ($fallbackCols as $fallbackIndex => $fallbackRaw) {
+                            $fallbackCurrent = $fallbackExisting[$fallbackIndex] ?? null;
+                            $fallbackBlank = $fallbackCurrent === null || $fallbackCurrent === '' || (is_numeric($fallbackCurrent) && abs((float) $fallbackCurrent) < 0.0000001);
+                            $fallbackIncoming = is_numeric($fallbackRaw) && abs((float) $fallbackRaw) >= 0.0000001;
+                            if ($fallbackBlank && ($fallbackIncoming || $fallbackCurrent === null || $fallbackCurrent === '')) {
+                                $fallbackExisting[$fallbackIndex] = $fallbackRaw;
+                            }
+                        }
+                        $recapCalc[$fallbackRowNo] = $fallbackExisting;
+                    }
                 }
             @endphp
             @if(empty($showExcelCopy))

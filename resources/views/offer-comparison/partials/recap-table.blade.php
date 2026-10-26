@@ -171,6 +171,18 @@
                                         }
                                     }
                                     $calcRaw = $calculated[$gridIndex] ?? '';
+                                    if ($address !== '' && ($calcRaw === '' || $calcRaw === null || (is_numeric($calcRaw) && abs((float) $calcRaw) < 0.0000001))) {
+                                        try {
+                                            $addressColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString(
+                                                preg_replace('/\d+$/', '', $address) ?: 'A'
+                                            ) - 1;
+                                            $addressCalc = $calculated[$addressColumn] ?? '';
+                                            if (is_numeric($addressCalc) && abs((float) $addressCalc) >= 0.0000001) {
+                                                $calcRaw = $addressCalc;
+                                            }
+                                        } catch (\Throwable) {
+                                        }
+                                    }
                                     $formatCode = is_string($style['nf'] ?? null) ? $style['nf'] : '';
                                     $isTotalColumn = $offerUkupnoIndex !== null && $gridIndex === $offerUkupnoIndex;
                                     $keepImportedFormat = $formula === '' && ! is_numeric($calcRaw) && $formatCode === '' && \App\Support\PredmerSifra::isCellCode($text);

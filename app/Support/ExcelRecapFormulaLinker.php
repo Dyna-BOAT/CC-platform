@@ -30,6 +30,11 @@ class ExcelRecapFormulaLinker
     /** @var array<string, array<int, array<int, string>>> */
     private array $sheetFormulaValues = [];
 
+    /** @var array<string, array<string, float>> */
+    private array $cachedFormulaNumbers = [];
+
+    private string $writingSheet = '';
+
     private bool $gridMode = false;
     /**
      * @param  list<array<string, mixed>>  $rows
@@ -39,6 +44,7 @@ class ExcelRecapFormulaLinker
     {
         $this->errors = [];
         $this->sheetFormulaValues = [];
+        $this->cachedFormulaNumbers = [];
         $this->gridMode = $this->hasFormulaGrid($comparison);
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === [] && ! $this->gridMode) {
@@ -502,6 +508,7 @@ class ExcelRecapFormulaLinker
             $sheets[$title] = $worksheet;
             $cells = is_array($grid['cells'] ?? null) ? $grid['cells'] : [];
             $roles = $rolesBySheet[$title] ?? [];
+            $this->writingSheet = $title;
             foreach ($cells as $coord => $cell) {
                 if (! is_array($cell)) {
                     continue;
@@ -927,6 +934,13 @@ class ExcelRecapFormulaLinker
             return;
         }
         if (str_starts_with($formula, '=')) {
+            $cachedText = is_string($cell['t'] ?? null) ? trim($cell['t']) : '';
+            if ($this->writingSheet !== '' && $this->isDecimalPrice($cachedText)) {
+                $cachedNumber = LocalizedNumber::parse($cachedText);
+                if ($cachedNumber !== null && abs($cachedNumber) >= 0.0000001) {
+                    $this->cachedFormulaNumbers[$this->writingSheet][$coord] = $cachedNumber;
+                }
+            }
             try {
                 $worksheet->setCellValue($coordinate, $this->rewriteFormulaSheets($formula));
             } catch (\Throwable $e) {
@@ -935,7 +949,7 @@ class ExcelRecapFormulaLinker
 
             return;
         }
-        if ($role !== 'sifra' && ($role !== 'label' || $forceNumber) && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
+        if ($role !== 'sifra' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null) || (($cell['ty'] ?? '') === 'n' && is_numeric($cell['v'] ?? null)))) {
             $worksheet->setCellValue($coordinate, (float) $cell['v']);
 
             return;
@@ -944,7 +958,7 @@ class ExcelRecapFormulaLinker
         if ($literal === '' && is_string($cell['t'] ?? null)) {
             $literal = trim($cell['t']);
         }
-        if ($role === 'number' || ($forceNumber && $role !== 'sifra')) {
+        if ($role === 'number' || ($forceNumber && $role !== 'sifra') || ($role !== 'sifra' && $role !== 'label' && $this->isDecimalPrice($literal))) {
             $parsed = $this->asFormulaNumber($cell['v'] ?? null, $literal);
             if ($parsed !== null) {
                 $worksheet->setCellValue($coordinate, $parsed);
@@ -1415,6 +1429,21 @@ class ExcelRecapFormulaLinker
         }
     }
 
+    private function cachedFormulaNumber(string $sheet, string $coord): ?float
+    {
+        $cached = $this->cachedFormulaNumbers[$sheet][$coord] ?? null;
+
+        return is_int($cached) || is_float($cached) ? (float) $cached : null;
+    }
+
+    private function isDecimalPrice(string $literal): bool
+    {
+        $compact = str_replace(["\xc2\xa0", "\u{00A0}", ' '], '', trim($literal));
+
+        return preg_match('/^\d{1,3}(?:\.\d{3})*,\d{1,2}$/', $compact) === 1
+            || preg_match('/^\d+,\d{1,2}$/', $compact) === 1;
+    }
+
     private function asFormulaNumber(mixed $raw, string $literal): ?float
     {
         if (is_int($raw) || is_float($raw)) {
@@ -1663,6 +1692,12 @@ class ExcelRecapFormulaLinker
             try {
                 $calculated = $cell->getCalculatedValue();
             } catch (\Throwable $e) {
+                $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
+                if ($cached !== null) {
+                    $values[$index] = (string) $cached;
+                    $any = true;
+                    continue;
+                }
                 $this->rememberError($address.': '.$e->getMessage().' — '.$formula);
                 continue;
             }
@@ -1673,6 +1708,12 @@ class ExcelRecapFormulaLinker
                 }
             }
             if (is_int($calculated) || is_float($calculated) || (is_string($calculated) && is_numeric($calculated))) {
+                if (abs((float) $calculated) < 0.0000001) {
+                    $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
+                    if ($cached !== null) {
+                        $calculated = $cached;
+                    }
+                }
                 $values[$index] = (string) $calculated;
                 $any = true;
                 continue;
@@ -1689,6 +1730,12 @@ class ExcelRecapFormulaLinker
                     continue;
                 }
                 if (str_starts_with($trimmed, '#')) {
+                    $cached = $this->cachedFormulaNumber((string) ($sheetRow['sheet'] ?? ''), $coord);
+                    if ($cached !== null) {
+                        $values[$index] = (string) $cached;
+                        $any = true;
+                        continue;
+                    }
                     $this->rememberError($address.': '.$trimmed.' — '.$formula);
                 }
             }
