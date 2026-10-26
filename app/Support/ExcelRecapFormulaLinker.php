@@ -33,6 +33,9 @@ class ExcelRecapFormulaLinker
     /** @var array<string, array<string, float>> */
     private array $cachedFormulaNumbers = [];
 
+    /** @var array<string, array<string, float>> */
+    private array $visibleCellNumbers = [];
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -45,6 +48,7 @@ class ExcelRecapFormulaLinker
         $this->errors = [];
         $this->sheetFormulaValues = [];
         $this->cachedFormulaNumbers = [];
+        $this->visibleCellNumbers = [];
         $this->gridMode = $this->hasFormulaGrid($comparison);
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === [] && ! $this->gridMode) {
@@ -451,6 +455,7 @@ class ExcelRecapFormulaLinker
      */
     private function calculateFromGrids(OfferComparison $comparison, array $rows): array
     {
+        $this->indexVisibleNumbers($comparison);
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $stored = $this->mergeRecapCopyFormulas($comparison, $stored);
@@ -1820,12 +1825,145 @@ class ExcelRecapFormulaLinker
         if ($preferred !== null && abs($preferred) >= 0.0000001) {
             return $preferred;
         }
+        $dominant = $this->rowDominantNumber($sheet, $r1);
+        if ($dominant !== null) {
+            return $dominant;
+        }
 
         return $nonzero === 1 ? $only : null;
     }
 
+    /**
+     * Sačuvani prikaz ćelije, npr. 535.50 ili 4,504.50, i kad formula u toj koloni izađe 0.
+     */
+    private function indexVisibleNumbers(OfferComparison $comparison): void
+    {
+        $this->visibleCellNumbers = [];
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $formulaGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        foreach ($formulaGrids as $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $sheet = $this->sheetTitle((string) ($grid['sheet'] ?? ''));
+            $cells = is_array($grid['cells'] ?? null) ? $grid['cells'] : [];
+            foreach ($cells as $coord => $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $number = null;
+                if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
+                    $number = (float) $cell['v'];
+                } else {
+                    $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
+                    $number = $this->visibleNumber($text);
+                }
+                $this->rememberVisibleNumber($sheet, strtoupper((string) $coord), $number);
+            }
+        }
+        foreach (['excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
+            $tables = is_array($meta[$metaKey] ?? null) ? $meta[$metaKey] : [];
+            foreach ($tables as $key => $table) {
+                if (! is_array($table)) {
+                    continue;
+                }
+                $sheet = $this->sheetTitle((string) ($table['sheet'] ?? ''));
+                if ($sheet === '' && str_contains((string) $key, '||')) {
+                    $sheet = $this->sheetTitle((string) explode('||', (string) $key, 2)[1]);
+                }
+                foreach (is_array($table['rows'] ?? null) ? $table['rows'] : [] as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $excelRow = (int) ($row['excel_row'] ?? 0);
+                    foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                        if (! is_array($cell) || ! empty($cell['skip'])) {
+                            continue;
+                        }
+                        $coord = strtoupper(trim((string) ($cell['a'] ?? '')));
+                        $index = isset($cell['i']) ? (int) $cell['i'] : -1;
+                        if ($coord === '' && $excelRow > 0 && $index >= 0) {
+                            try {
+                                $coord = Coordinate::stringFromColumnIndex($index + 1).$excelRow;
+                            } catch (\Throwable) {
+                                $coord = '';
+                            }
+                        }
+                        if ($coord === '') {
+                            continue;
+                        }
+                        $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
+                        $number = $this->visibleNumber($text);
+                        $this->rememberVisibleNumber($sheet, $coord, $number);
+                        $span = (int) ($cell['cs'] ?? 1);
+                        if ($span < 2 || $number === null) {
+                            continue;
+                        }
+                        try {
+                            [$column] = Coordinate::indexesFromString($coord);
+                        } catch (\Throwable) {
+                            continue;
+                        }
+                        for ($offset = 1; $offset < $span; $offset++) {
+                            try {
+                                $covered = Coordinate::stringFromColumnIndex($column + $offset).$excelRow;
+                            } catch (\Throwable) {
+                                continue;
+                            }
+                            $this->rememberVisibleNumber($sheet, $covered, $number);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private function rememberVisibleNumber(string $sheet, string $coord, ?float $number): void
+    {
+        if ($sheet === '' || $coord === '' || $number === null || abs($number) < 0.0000001) {
+            return;
+        }
+        $key = $this->sheetKey($sheet);
+        $coord = strtoupper($coord);
+        $existing = $this->visibleCellNumbers[$key][$coord] ?? null;
+        if ($existing === null || abs($number) > abs((float) $existing)) {
+            $this->visibleCellNumbers[$key][$coord] = $number;
+        }
+    }
+
+    private function rowDominantNumber(string $sheet, int $row): ?float
+    {
+        if ($row < 1) {
+            return null;
+        }
+        $cells = $this->visibleCellNumbers[$this->sheetKey($sheet)] ?? [];
+        $numbers = [];
+        foreach ($cells as $coord => $number) {
+            if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row) {
+                continue;
+            }
+            if (is_numeric($number) && abs((float) $number) >= 0.0000001) {
+                $numbers[] = (float) $number;
+            }
+        }
+        if ($numbers === []) {
+            return null;
+        }
+        usort($numbers, fn (float $a, float $b): int => abs($b) <=> abs($a));
+        if (count($numbers) === 1 || abs($numbers[0]) > abs($numbers[1]) * 20) {
+            return $numbers[0];
+        }
+
+        return null;
+    }
+
     private function cellNumber(Worksheet $worksheet, string $sheet, string $coord): ?float
     {
+        $coord = strtoupper($coord);
+        $indexed = $this->visibleCellNumbers[$this->sheetKey($sheet)][$coord] ?? null;
+        if (is_numeric($indexed) && abs((float) $indexed) >= 0.0000001) {
+            return (float) $indexed;
+        }
         $cached = $this->cachedFormulaNumber($sheet, $coord);
         if ($cached !== null && abs($cached) >= 0.0000001) {
             return $cached;
