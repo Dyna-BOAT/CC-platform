@@ -1853,11 +1853,8 @@ class ExcelRecapFormulaLinker
                 }
                 $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
                 $number = $this->moneyAmount($text);
-                if ($number === null && trim($text) === '' && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null))) {
-                    $raw = (float) $cell['v'];
-                    if (abs($raw) >= 0.0000001 && abs($raw - round($raw)) >= 0.001) {
-                        $number = $raw;
-                    }
+                if ($number === null && ! $this->isCodeText($text) && (is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null))) {
+                    $number = $this->storedAmount((float) $cell['v']);
                 }
                 $this->rememberVisibleNumber($sheet, strtoupper((string) $coord), $number);
             }
@@ -1959,8 +1956,62 @@ class ExcelRecapFormulaLinker
     private function isCodeText(string $text): bool
     {
         $compact = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', trim($text));
+        $compact = preg_replace('/\s+/u', ' ', $compact) ?? $compact;
+        if ($compact === '') {
+            return false;
+        }
+        if (PredmerSifra::isSpacedCode($compact) || PredmerSifra::isCellCode($compact)) {
+            return true;
+        }
 
-        return $compact !== '' && (PredmerSifra::isSpacedCode($compact) || PredmerSifra::isCellCode($compact));
+        return preg_match('/^\d{1,2}(?:\.\d{1,2})?(?:\s+\d{1,4})+$/u', $compact) === 1;
+    }
+
+    /**
+     * Sačuvani broj formule. Cela šifra 30100 i oznaka 5.2 nisu iznos.
+     */
+    private function storedAmount(float $raw): ?float
+    {
+        if (abs($raw) < 0.0000001) {
+            return null;
+        }
+        $whole = abs($raw - round($raw)) < 0.001;
+        if ($whole && abs($raw) >= 1000) {
+            return null;
+        }
+        $oneDecimal = abs($raw - round($raw, 1)) < 0.0001;
+        if (! $whole && $oneDecimal && abs($raw) < 100) {
+            return null;
+        }
+
+        return $raw;
+    }
+
+    private function sameMoneySheet(string $key, string $wanted, string $core): bool
+    {
+        if ($key === $wanted) {
+            return true;
+        }
+
+        return mb_strlen($core) >= 4 && $this->sheetCore($key) === $core;
+    }
+
+    private function indexedNumber(string $sheet, string $coord): ?float
+    {
+        $coord = strtoupper($coord);
+        $wanted = $this->sheetKey($sheet);
+        $core = $this->sheetCore($wanted);
+        foreach ($this->visibleCellNumbers as $key => $cells) {
+            if (! is_array($cells) || ! $this->sameMoneySheet((string) $key, $wanted, $core)) {
+                continue;
+            }
+            $number = $cells[$coord] ?? null;
+            if (is_numeric($number) && abs((float) $number) >= 0.0000001) {
+                return (float) $number;
+            }
+        }
+
+        return null;
     }
 
     private function rowDominantNumber(string $sheet, int $row): ?float
@@ -1968,19 +2019,44 @@ class ExcelRecapFormulaLinker
         if ($row < 1) {
             return null;
         }
-        $cells = $this->visibleCellNumbers[$this->sheetKey($sheet)] ?? [];
         $numbers = [];
-        foreach ($cells as $coord => $number) {
-            if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row) {
+        $wanted = $this->sheetKey($sheet);
+        $core = $this->sheetCore($wanted);
+        foreach ($this->visibleCellNumbers as $key => $cells) {
+            if (! is_array($cells) || ! $this->sameMoneySheet((string) $key, $wanted, $core)) {
                 continue;
             }
-            if (is_numeric($number) && abs((float) $number) >= 0.0000001) {
-                $numbers[] = (float) $number;
+            foreach ($cells as $coord => $number) {
+                if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row) {
+                    continue;
+                }
+                if (is_numeric($number) && abs((float) $number) >= 0.0000001) {
+                    $numbers[] = (float) $number;
+                }
+            }
+        }
+        foreach ($this->cachedFormulaNumbers as $key => $cells) {
+            if (! is_array($cells) || ! $this->sameMoneySheet($this->sheetKey((string) $key), $wanted, $core)) {
+                continue;
+            }
+            foreach ($cells as $coord => $number) {
+                if (! preg_match('/(\d+)$/', (string) $coord, $match) || (int) $match[1] !== $row || ! is_numeric($number)) {
+                    continue;
+                }
+                $amount = $this->storedAmount((float) $number);
+                if ($amount !== null) {
+                    $numbers[] = $amount;
+                }
             }
         }
         if ($numbers === []) {
             return null;
         }
+        $unique = [];
+        foreach ($numbers as $number) {
+            $unique[number_format($number, 2, '.', '')] = $number;
+        }
+        $numbers = array_values($unique);
         usort($numbers, fn (float $a, float $b): int => abs($b) <=> abs($a));
         if (count($numbers) === 1 || abs($numbers[0]) > abs($numbers[1]) * 20) {
             return $numbers[0];
@@ -1992,13 +2068,16 @@ class ExcelRecapFormulaLinker
     private function cellNumber(Worksheet $worksheet, string $sheet, string $coord): ?float
     {
         $coord = strtoupper($coord);
-        $indexed = $this->visibleCellNumbers[$this->sheetKey($sheet)][$coord] ?? null;
-        if (is_numeric($indexed) && abs((float) $indexed) >= 0.0000001) {
-            return (float) $indexed;
+        $indexed = $this->indexedNumber($sheet, $coord);
+        if ($indexed !== null) {
+            return $indexed;
         }
         $cached = $this->cachedFormulaNumber($sheet, $coord);
-        if ($cached !== null && abs($cached) >= 0.0000001) {
-            return $cached;
+        if ($cached !== null) {
+            $cached = $this->storedAmount($cached);
+            if ($cached !== null) {
+                return $cached;
+            }
         }
         try {
             $cell = $worksheet->getCell($coord);
@@ -2007,11 +2086,7 @@ class ExcelRecapFormulaLinker
         }
         $value = $cell->getValue();
         if (is_int($value) || is_float($value)) {
-            if (abs($value) < 0.0000001 || (abs($value - round($value)) < 0.001 && abs($value) >= 1000)) {
-                return null;
-            }
-
-            return (float) $value;
+            return $this->storedAmount((float) $value);
         }
         if (is_string($value) && ! str_starts_with(ltrim($value), '=')) {
             $parsed = $this->moneyAmount($value);
@@ -2025,13 +2100,8 @@ class ExcelRecapFormulaLinker
             } catch (\Throwable) {
                 $calculated = null;
             }
-            if (is_numeric($calculated) && abs((float) $calculated) >= 0.0000001) {
-                $calculated = (float) $calculated;
-                if (abs($calculated - round($calculated)) < 0.001 && abs($calculated) >= 1000) {
-                    return null;
-                }
-
-                return $calculated;
+            if (is_numeric($calculated)) {
+                return $this->storedAmount((float) $calculated);
             }
         }
         try {
