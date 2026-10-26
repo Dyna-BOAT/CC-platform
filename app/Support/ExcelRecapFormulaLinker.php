@@ -456,6 +456,7 @@ class ExcelRecapFormulaLinker
     private function calculateFromGrids(OfferComparison $comparison, array $rows): array
     {
         $this->indexVisibleNumbers($comparison);
+        $this->indexPreparedRows($rows);
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $stored = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $stored = $this->mergeRecapCopyFormulas($comparison, $stored);
@@ -1935,11 +1936,48 @@ class ExcelRecapFormulaLinker
         if ($this->isCodeText($text)) {
             return null;
         }
+        $fromText = $this->visibleNumber($text);
+        if ($fromText !== null && abs($fromText) < 0.0000001) {
+            $fromText = null;
+        }
+        if ($fromText !== null) {
+            return $fromText;
+        }
         if ((is_int($cell['v'] ?? null) || is_float($cell['v'] ?? null)) && abs((float) $cell['v']) >= 0.0000001) {
-            return (float) $cell['v'];
+            return $this->storedAmount((float) $cell['v']);
         }
 
-        return $this->visibleNumber($text);
+        return null;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function indexPreparedRows(array $rows): void
+    {
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $sheet = $this->sheetTitle((string) ($row['sheet'] ?? ''));
+            $excelRow = (int) ($row['excel_row'] ?? 0);
+            if ($sheet === '' || $excelRow < 1) {
+                continue;
+            }
+            $cells = is_array($row['cells'] ?? null) ? $row['cells'] : [];
+            $raw = is_array($row['raw'] ?? null) ? $row['raw'] : [];
+            foreach ($cells as $index => $text) {
+                if (is_array($text)) {
+                    continue;
+                }
+                $coord = 'V'.((int) $index).'R'.$excelRow;
+                $cell = ['t' => is_scalar($text) ? (string) $text : ''];
+                if (isset($raw[$index]) && (is_int($raw[$index]) || is_float($raw[$index]))) {
+                    $cell['v'] = $raw[$index];
+                }
+                $this->rememberVisibleNumber($sheet, $coord, $this->cellAmount($cell));
+            }
+        }
     }
 
     /**
@@ -1992,9 +2030,6 @@ class ExcelRecapFormulaLinker
             return null;
         }
         $whole = abs($raw - round($raw)) < 0.001;
-        if ($whole && abs($raw) >= 1000) {
-            return null;
-        }
         $oneDecimal = abs($raw - round($raw, 1)) < 0.0001;
         if (! $whole && $oneDecimal && abs($raw) < 100) {
             return null;
@@ -2061,11 +2096,8 @@ class ExcelRecapFormulaLinker
         }
         $numbers = array_values($unique);
         usort($numbers, fn (float $a, float $b): int => abs($b) <=> abs($a));
-        if (count($numbers) === 1 || abs($numbers[0]) > abs($numbers[1]) * 20) {
-            return $numbers[0];
-        }
 
-        return null;
+        return $numbers[0];
     }
 
     private function cellNumber(Worksheet $worksheet, string $sheet, string $coord): ?float
