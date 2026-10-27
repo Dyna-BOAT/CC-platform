@@ -82,7 +82,16 @@
 
         @include('partners.partials._kategorije_radova', ['partner' => $partner])
 
-        <button type="submit" class="btn btn-primary mt-3">Ažuriraj</button>
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+            <button type="submit" class="btn btn-primary">Ažuriraj</button>
+            <a href="{{ route('poslovni-partner.panel', $partner) }}" class="btn btn-outline-secondary">Kartica</a>
+        </div>
+    </form>
+
+    <form method="POST" action="{{ route('partners.destroy', $partner) }}" class="mt-4"
+          onsubmit="return confirm('Obrisati partnera „{{ $partner->naziv }}”? Kontakti i ocene idu sa njim. Ako je vezan za ugovore/planove, brisanje neće proći.');">
+        @csrf
+        <button type="submit" class="btn btn-outline-danger btn-sm">Obriši partnera</button>
     </form>
 </div>
 

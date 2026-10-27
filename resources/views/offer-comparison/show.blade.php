@@ -1673,6 +1673,41 @@
                         'rows' => $rows,
                     ];
                 }
+                // Keep marked rekapitulacija sheets in the page so price picks can paint their formulas live.
+                foreach (\App\Support\ExcelSheetCopy::listedSheets($comparison) as $extraRecap) {
+                    $extraFile = (string) ($extraRecap['file'] ?? '');
+                    $extraSheet = (string) ($extraRecap['sheet'] ?? '');
+                    if ($extraFile === '' && $extraSheet === '') {
+                        continue;
+                    }
+                    $already = false;
+                    foreach ($sheetBlocks as $existingBlock) {
+                        if (\App\Support\ExcelSheetCopy::sameSheet(
+                            (string) ($existingBlock['file'] ?? ''),
+                            (string) ($existingBlock['sheet'] ?? ''),
+                            $extraFile,
+                            $extraSheet
+                        )) {
+                            $already = true;
+                            break;
+                        }
+                    }
+                    if ($already) {
+                        continue;
+                    }
+                    $sheetBlocks[$extraFile.'||'.$extraSheet] = [
+                        'file' => $extraFile,
+                        'sheet' => $extraSheet,
+                        'headers' => [],
+                        'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                        'cena_index' => null,
+                        'kolicina_index' => null,
+                        'ukupno_index' => null,
+                        'cena_indexes' => [],
+                        'header_height_px' => null,
+                        'rows' => [],
+                    ];
+                }
                 $selectedSheetOpt = null;
                 foreach (($sheetFilterOptions ?? []) as $sheetOpt) {
                     if (($sheetOpt['key'] ?? '') !== '' && ($sheetOpt['key'] ?? '') === ($sheetFilterSelected ?? '')) {

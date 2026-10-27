@@ -66,7 +66,7 @@ class PoslovniPartner extends Model
     /** Prikazan kao nominovani / ugovoreni kooperant u planu nabavke */
     public function planNabavke()
     {
-        return $this->hasMany(PlanNabavka::class, 'kooperant');
+        return $this->hasMany(PlanNabavka::class, 'poslovni_partner_id');
     }
     // public function planUgovaranja()
     // {

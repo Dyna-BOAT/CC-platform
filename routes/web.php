@@ -959,7 +959,10 @@ Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPrevie
 Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
 Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
 
-Route::prefix('tenders')->group(function () {
+Route::prefix('tenders')->middleware('auth')->group(function () {
+    Route::post('google-config', [TenderController::class, 'updateGoogleConfig'])
+        ->name('tenders.google-config');
+
     Route::get('{tender}/folders/{path?}', [TenderController::class, 'folder'])
         ->where('path', '.*')
         ->name('tenders.folder');
@@ -967,7 +970,7 @@ Route::prefix('tenders')->group(function () {
     Route::post('folders-create', [TenderController::class, 'createFolder'])
         ->name('tenders.folder.create');
 
-    Route::post('/tenders/{tender}/files/upload', [TenderController::class, 'uploadFile'])
+    Route::post('{tender}/files/upload', [TenderController::class, 'uploadFile'])
         ->name('tenders.file.upload'); // manualni upload dokumenata
 
     Route::delete('files/delete', [TenderController::class, 'deleteFile'])
@@ -1231,6 +1234,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/partners/import', [PoslovniPartnerController::class, 'import'])->name('partners.import');
     Route::get('/partners/{partner}/edit', [PoslovniPartnerController::class, 'edit'])->name('partners.edit');
     Route::put('/partners/{partner}', [PoslovniPartnerController::class, 'update'])->name('partners.update');
+    // POST path for Loopia/shared hosting where DELETE spoofing 404s.
+    Route::delete('/partners/{partner}', [PoslovniPartnerController::class, 'destroy']);
+    Route::post('/partners/{partner}/delete', [PoslovniPartnerController::class, 'destroy'])->name('partners.destroy');
     Route::get(
         '/poslovni-partner/{partner}',
         [PoslovniPartnerController::class, 'panel']
@@ -1286,15 +1292,28 @@ Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePon
 Route::post('/plan-ugovaranja/{plan}/files-upload', [PlanUgovaranjaController::class, 'uploadFiles'])
     ->name('plan.files.upload');
 
-Route::put('/kategorije/grupa/{grupa}', [KategorijeController::class, 'updateGrupa'])->name('kategorije.grupa.update');
-Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrsta'])->name('kategorije.vrsta.update');
-Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
-Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
+// POST paths (…/update, …/delete) for Loopia/shared hosting where PUT/DELETE spoofing 404s.
+Route::middleware(['auth'])->group(function () {
+    Route::put('/kategorije/grupa/{grupa}', [KategorijeController::class, 'updateGrupa']);
+    Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrsta']);
+    Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija']);
+    Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija']);
 
-Route::delete('/kategorije/grupa/{grupa}', [KategorijeController::class, 'deleteGrupa'])->name('kategorije.grupa.delete');
-Route::delete('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'deleteVrsta'])->name('kategorije.vrsta.delete');
-Route::delete('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'deletePozicija'])->name('kategorije.pozicija.delete');
-Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'deletePodpozicija'])->name('kategorije.podpozicija.delete');
+    Route::post('/kategorije/grupa/{grupa}/update', [KategorijeController::class, 'updateGrupa'])->name('kategorije.grupa.update');
+    Route::post('/kategorije/vrsta/{vrsta}/update', [KategorijeController::class, 'updateVrsta'])->name('kategorije.vrsta.update');
+    Route::post('/kategorije/pozicija/{pozicija}/update', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
+    Route::post('/kategorije/podpozicija/{podpozicija}/update', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
+
+    Route::delete('/kategorije/grupa/{grupa}', [KategorijeController::class, 'deleteGrupa']);
+    Route::delete('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'deleteVrsta']);
+    Route::delete('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'deletePozicija']);
+    Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'deletePodpozicija']);
+
+    Route::post('/kategorije/grupa/{grupa}/delete', [KategorijeController::class, 'deleteGrupa'])->name('kategorije.grupa.delete');
+    Route::post('/kategorije/vrsta/{vrsta}/delete', [KategorijeController::class, 'deleteVrsta'])->name('kategorije.vrsta.delete');
+    Route::post('/kategorije/pozicija/{pozicija}/delete', [KategorijeController::class, 'deletePozicija'])->name('kategorije.pozicija.delete');
+    Route::post('/kategorije/podpozicija/{podpozicija}/delete', [KategorijeController::class, 'deletePodpozicija'])->name('kategorije.podpozicija.delete');
+});
 
 Route::get('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-faktura-ulazna');
 Route::post('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('faktura-ulazna.store');

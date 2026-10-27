@@ -53,3 +53,6 @@ public/js/web-ifc*.worker.js
 
 # Lokalni predmer upload (projekti bez tendera)
 /storage/app/predmer_local
+
+# Loopia deploy artifacts (large; do not commit)
+/deploy/*.zip

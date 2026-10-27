@@ -220,6 +220,11 @@
                     <a href="{{ route('poslovni-partner.panel', $partner) }}" class="btn btn-sm btn-info">Prikaži</a>
                     @if(!empty($canManagePartners) && $canManagePartners)
                         <a href="{{ route('partners.edit', $partner) }}" class="btn btn-sm btn-warning">Izmeni</a>
+                        <form method="POST" action="{{ route('partners.destroy', $partner) }}" class="d-inline"
+                              onsubmit="return confirm('Obrisati partnera „{{ $partner->naziv }}”? Kontakti i ocene idu sa njim. Ako je vezan za ugovore/planove, brisanje neće proći.');">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši partnera">Obriši</button>
+                        </form>
                     @endif
                 </td>
             </tr>

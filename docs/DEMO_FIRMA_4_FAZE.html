@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8" />
+  <title>Collision Clean — Demo firma (4 faze)</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", "DejaVu Sans", Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.45;
+      color: #1a1f24;
+      margin: 0;
+    }
+    h1 {
+      font-size: 20pt;
+      margin: 0 0 6px;
+      color: #1e4d8c;
+    }
+    h2 {
+      font-size: 14pt;
+      margin: 22px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 2px solid #ffd400;
+      color: #1e4d8c;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 12pt;
+      margin: 14px 0 6px;
+      color: #333;
+      page-break-after: avoid;
+    }
+    .meta {
+      color: #555;
+      font-size: 10pt;
+      margin-bottom: 18px;
+    }
+    .meta a { color: #1e4d8c; }
+    .box {
+      background: #f5f7fa;
+      border-left: 4px solid #1e4d8c;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+    }
+    .warn {
+      background: #fff8e6;
+      border-left: 4px solid #ffd400;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px;
+      font-size: 10pt;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #e8eef6; }
+    ul, ol { margin: 6px 0 12px; padding-left: 1.3em; }
+    li { margin: 3px 0; }
+    .check { list-style: none; padding-left: 0; }
+    .check li {
+      margin: 5px 0;
+      padding-left: 1.6em;
+      position: relative;
+    }
+    .check li::before {
+      content: "☐";
+      position: absolute;
+      left: 0;
+      color: #1e4d8c;
+      font-size: 12pt;
+    }
+    .phase-num {
+      display: inline-block;
+      background: #1e4d8c;
+      color: #fff;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-right: 6px;
+      font-size: 10pt;
+    }
+    .done {
+      margin-top: 8px;
+      font-size: 10pt;
+      color: #333;
+    }
+    footer {
+      margin-top: 28px;
+      padding-top: 10px;
+      border-top: 1px solid #ccc;
+      font-size: 9pt;
+      color: #666;
+    }
+    .avoid-break { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+
+  <h1>Collision Clean — Demo firma</h1>
+  <p class="meta">
+    Uputstvo u <strong>4 faze</strong> za jednu firmu na produkciji<br />
+    App: <a href="https://collisionclean.tacticupster.com/login">https://collisionclean.tacticupster.com/login</a><br />
+    Repo: CC-platform · Datum: oktobar 2026
+  </p>
+
+  <div class="box">
+    <strong>Cilj:</strong> napuniti jednu firmu (ovu CC instalaciju) minimalnim, ali kompletnim demo podacima
+    i proći tender → projekat tok. Radi <em>polako</em>, fazu po fazu. Kad završiš fazu (ili sve),
+    javi agentu — može da proveri checklistu na live app-u.
+  </div>
+
+  <div class="warn">
+    <strong>Ne radi odmah:</strong> pun PSIT finance, AI/Docling/Whisper, 20 tendera odjednom,
+    sync sa Tacticupster platform firmom (to je kasnija faza).
+  </div>
+
+  <!-- FAZA 0 -->
+  <div class="avoid-break">
+    <h2><span class="phase-num">0</span> Priprema (15–30 min)</h2>
+    <ol>
+      <li>Prijavi se kao <strong>superadmin</strong> (Marijana ili Predrag).</li>
+      <li>Prođi Dashboard — uveri se da meni i navigacija rade.</li>
+      <li><strong>Admin → Korisnici:</strong> po želji dodaj 3–4 demo naloga sa ulogama
+        (npr. koordinator, nabavka, tehnicki, investitor). Lozinka tipa <code>Test123!</code> samo za demo.</li>
+      <li>Proveri šifrarnik <strong>kategorija radova</strong> (ako je prazan, dodaj nekoliko osnovnih).</li>
+      <li>Odluči: rad <strong>sa Google Drive</strong> ili <strong>bez</strong>
+        (bez Drive-a je lakše za prvi prolaz — folderi mogu biti ograničeni).</li>
+    </ol>
+    <p class="done"><strong>Gotovo kad:</strong> možeš da se uloguješ, vidiš meni, znaš da li ideš sa Drive-om ili bez.</p>
+    <ul class="check">
+      <li>Login OK</li>
+      <li>Demo korisnici / uloge (opciono)</li>
+      <li>Kategorije (ako treba)</li>
+      <li>Drive: da / ne</li>
+    </ul>
+  </div>
+
+  <!-- FAZA 1 -->
+  <div class="avoid-break">
+    <h2><span class="phase-num">1</span> Poslovni partneri</h2>
+    <p>Kreiraj <strong>minimalni set</strong> — ne treba 50 partnera.</p>
+    <table>
+      <thead>
+        <tr><th>Tip</th><th>Primer naziva</th><th>Zašto</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Investitor</td><td>Demo Invest d.o.o.</td><td>tender + projekat</td></tr>
+        <tr><td>Kooperant / podizvođač</td><td>Građevina A d.o.o.</td><td>upiti / ponude</td></tr>
+        <tr><td>Kooperant / podizvođač</td><td>Instalacije B d.o.o.</td><td>druga ponuda za poređenje</td></tr>
+        <tr><td>Dobavljač (opciono)</td><td>Materijali C d.o.o.</td><td>nabavka kasnije</td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li>Otvori modul <strong>Poslovni partneri</strong> (ili ekvivalent u meniju).</li>
+      <li>Za svakog: naziv, PIB (može fiktivan za demo), tip/uloga, kontakt email.</li>
+      <li>Po želji: pogledaj uputstvo u app-u
+        <code>/uputstvo/import-poslovnih-partnera</code>.</li>
+    </ol>
+    <p class="done"><strong>Gotovo kad:</strong> 1 investitor + najmanje 2 kooperanta postoje i mogu se izabrati u formama.</p>
+    <ul class="check">
+      <li>Investitor kreiran</li>
+      <li>Kooperant A</li>
+      <li>Kooperant B</li>
+      <li>Dobavljač (opciono)</li>
+    </ul>
+  </div>
+
+  <!-- FAZA 2 -->
+  <div class="avoid-break">
+    <h2><span class="phase-num">2</span> Tender (kičma procesa)</h2>
+    <p>Jedan tender, npr. <strong>„Demo objekat – adaptacija“</strong>.</p>
+    <ol>
+      <li><strong>Tenderi → Novi tender</strong> — naručilac = investitor iz Faze 1.</li>
+      <li>Popuni osnovno: tip, status „U pripremi“, rokove (može fiktivno).</li>
+      <li>Ubaci u folder tendra bar 1 dokument (PDF) i po mogućnosti predmer.</li>
+      <li>Dodeli <strong>tenderski tim</strong> (superadmin + koordinator ako postoji).</li>
+      <li><strong>Pošalji upit</strong> ka 2 kooperanta (mail na produkciji može ići u log — bitan je UI tok).</li>
+      <li>Unesi <strong>ulazne ponude</strong> od A i B.</li>
+      <li>Otvori <strong>analizu / poređenje</strong>, po potrebi odobri.</li>
+      <li>Status tendera → <strong>Dobijen</strong>.</li>
+      <li><strong>Konvertuj u projekat</strong>.</li>
+    </ol>
+    <p>Pomoć u app-u: <code>/uputstvo/tenderski-proces</code>, <code>/uputstvo/pracenje-ponuda</code>,
+      <code>/uputstvo/analiza-ponuda</code>.</p>
+    <p class="done"><strong>Gotovo kad:</strong> tender je „Dobijen“ i postoji konvertovani projekat.</p>
+    <ul class="check">
+      <li>Tender kreiran</li>
+      <li>Dokumentacija / folder</li>
+      <li>Upit kooperantima</li>
+      <li>2 ulazne ponude</li>
+      <li>Analiza / odobrenje</li>
+      <li>Status Dobijen</li>
+      <li>Konvertovan u projekat</li>
+    </ul>
+  </div>
+
+  <!-- FAZA 3 -->
+  <div class="avoid-break">
+    <h2><span class="phase-num">3</span> Projekat (posle pobede)</h2>
+    <p>Na konvertovanom projektu idi <strong>modul po modul</strong> (ne sve odjednom).</p>
+    <ol>
+      <li>Pregled / lična karta / pristup timu.</li>
+      <li>Dokumentacija — folder stablo, upload 1–2 fajla.</li>
+      <li><strong>Predmer / dinamika</strong> — import ili ručno 5–10 stavki.</li>
+      <li><strong>Plan ugovaranja</strong> + skica ugovora sa investitorom (ako modul traži).</li>
+      <li><strong>Plan nabavke</strong> → bar jedan nalog nabavke (dobavljač iz Faze 1).</li>
+      <li>Komunikacija / zapisnik — opciono.</li>
+      <li>Finansije / situacija — samo „otvori ekran“; pun PSIT nije obavezan.</li>
+      <li>IFC viewer — samo ako imaš mali <code>.ifc</code> fajl; inače preskoči.</li>
+    </ol>
+    <p class="done"><strong>Gotovo kad:</strong> na projektu rade pregled + predmer/dinamika + bar jedan od (nabavka ili ugovor).</p>
+    <ul class="check">
+      <li>Pregled projekta OK</li>
+      <li>Dokumentacija</li>
+      <li>Predmer / dinamika</li>
+      <li>Plan ugovaranja / ugovor (opciono)</li>
+      <li>Plan nabavke / nalog</li>
+      <li>Finansije smoke (otvoreno)</li>
+      <li>IFC (opciono)</li>
+    </ul>
+  </div>
+
+  <!-- FAZA 4 -->
+  <div class="avoid-break">
+    <h2><span class="phase-num">4</span> Provera uloga</h2>
+    <ol>
+      <li>Odjavi se.</li>
+      <li>Uloguj se kao <strong>koordinator</strong> (ili druga ne-superadmin uloga) — zabeleži šta vidi / šta ne.</li>
+      <li>Uloguj se kao <strong>investitor</strong> (ako postoji) — isto.</li>
+      <li>Vrati se kao superadmin.</li>
+    </ol>
+    <p class="done"><strong>Gotovo kad:</strong> dve uloge jasno vide različit meni / dugmad.</p>
+    <ul class="check">
+      <li>Koordinator — drugačiji pristup</li>
+      <li>Investitor — ograničen pristup</li>
+      <li>Lista „što ne radi na Loopia“ (Drive, mail, PSIT…)</li>
+    </ul>
+  </div>
+
+  <!-- DONE -->
+  <h2>Definition of done — cela firma</h2>
+  <ul class="check">
+    <li>1 investitor + ≥2 kooperanta</li>
+    <li>1 tender: upit → ponude → analiza → dobijen → projekat</li>
+    <li>Na projektu: predmer/dinamika + bar 1 nabavka ili ugovor</li>
+    <li>2 uloge vide različito</li>
+    <li>Zapisano šta ne radi u produkciji (za kasniji fix)</li>
+  </ul>
+
+  <div class="box">
+    <strong>Provera od agenta:</strong> kad završiš fazu ili sve, napiši u chat npr.
+    „Faza 2 gotova“ ili „sve gotovo — proveri“. U Agent mode agent može da otvori live app,
+    prođe checklistu i vrati: OK / fali / bug.
+  </div>
+
+  <footer>
+    Collision Clean · Tacticupster · Interno uputstvo za demo firmu · Ne deliti lozinke u PDF-u.
+  </footer>
+
+</body>
+</html>

@@ -12,9 +12,29 @@ class TenderStorage
 {
     private string $rootFolderId = '';
 
+    public function isConfigured(): bool
+    {
+        $config = Tender::where('name', 'CONFIG')->first();
+
+        return $config
+            && filled($config->google_client_id)
+            && filled($config->google_client_secret)
+            && filled($config->google_refresh_token);
+    }
+
     private function getGoogleClient(): GoogleClient
     {
-        $config = Tender::where('name', 'CONFIG')->firstOrFail();
+        $config = Tender::where('name', 'CONFIG')->first();
+        if (
+            ! $config
+            || blank($config->google_client_id)
+            || blank($config->google_client_secret)
+            || blank($config->google_refresh_token)
+        ) {
+            throw new \RuntimeException(
+                'Google Disk nije povezan. Za demo možeš da nastaviš bez Drive-a — dokumentaciju tendra preskoči. Drive povezujemo kasnije.'
+            );
+        }
 
         $client = new GoogleClient();
         $client->setClientId($config->google_client_id);

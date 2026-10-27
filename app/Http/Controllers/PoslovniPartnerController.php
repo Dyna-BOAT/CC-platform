@@ -9,6 +9,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\KontaktOsoba;
 use App\Models\PartnerRating;
 use App\Models\PoslovniPartner;
+use App\Models\PoslovniPartnerActivity;
 use App\Support\PoslovniPartnerTaxonomy;
 use App\Services\Partners\NoviPoslovniPartnerNotifier;
 use App\Services\Partners\PoslovniPartnerActivityLogger;
@@ -491,6 +492,76 @@ class PoslovniPartnerController extends Controller
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno ažuriran!');
     }
+
+    public function destroy(PoslovniPartner $partner)
+    {
+        $this->assertCanManagePartners();
+
+        $blocks = [];
+        try {
+            if ($partner->ugovoriInvestitora()->exists()) {
+                $blocks[] = 'ugovori sa investitorom';
+            }
+        } catch (\Throwable $e) {
+            // ignore schema mismatches on optional relations
+        }
+        try {
+            if ($partner->ugovoriKooperant()->exists()) {
+                $blocks[] = 'ugovori podizvođača';
+            }
+        } catch (\Throwable $e) {
+        }
+        try {
+            if ($partner->planUgovaranja()->exists()) {
+                $blocks[] = 'plan ugovaranja';
+            }
+        } catch (\Throwable $e) {
+        }
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('plan_nabavkas', 'poslovni_partner_id')
+                && $partner->planNabavke()->exists()) {
+                $blocks[] = 'plan nabavke';
+            }
+        } catch (\Throwable $e) {
+        }
+
+        if ($blocks !== []) {
+            return back()->with(
+                'error',
+                'Partner se ne može obrisati jer je povezan sa: '.implode(', ', $blocks).'.'
+            );
+        }
+
+        try {
+            DB::transaction(function () use ($partner) {
+                $partner->ratings()->delete();
+                if (\Illuminate\Support\Facades\Schema::hasTable('partner_kategorije_radova')) {
+                    $partner->kategorijeRadova()->delete();
+                }
+                $partner->emailUpitStats()->delete();
+                // Contacts cascade via FK; delete explicitly for clarity on hosts without FK enforce.
+                $partner->kontakti()->delete();
+                if (\Illuminate\Support\Facades\Schema::hasTable('poslovni_partner_activities')) {
+                    PoslovniPartnerActivity::query()
+                        ->where('poslovni_partner_id', $partner->id)
+                        ->delete();
+                }
+                $partner->delete();
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with(
+                'error',
+                'Partner se ne može obrisati (postoje vezani zapisi u drugim modulima).'
+            );
+        }
+
+        return redirect()
+            ->route('partners.index')
+            ->with('success', 'Poslovni partner je obrisan.');
+    }
+
     public function panel(PoslovniPartner $partner, PartnerEmailUpitStatsService $emailUpitStats)
     {
         $partner->load([

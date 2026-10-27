@@ -24,7 +24,8 @@
                     <button type="submit" class="btn btn-warning btn-sm">🔄 Osveži Refresh Token</button>
                 </form>
 
-                <form method="POST" action="{{ route('tenders.update', 1) }}">
+                @if($config)
+                <form method="POST" action="{{ route('tenders.update', $config) }}">
                     @csrf
                     @method('PUT')
                     <div class="mb-3">
@@ -48,6 +49,11 @@
                         <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj</button>
                     </div>
                 </form>
+                @else
+                <div class="alert alert-info mb-0">
+                    Google Disk još nije podešen (nema CONFIG zapis). Za demo Faze 2 to nije potrebno — kreiraj tender dugmetom „Upiši tender“ i preskoči dokumentaciju.
+                </div>
+                @endif
             </div>
         </div>
     </div>
@@ -62,7 +68,7 @@
                 <h5 class="modal-title">Dodaj novi tender</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ route('tenders.store') }}">
+            <form method="POST" action="{{ route('tenders.store') }}" id="createTenderForm">
                 @csrf
                 <div class="modal-body">
                     <div class="row g-3">
@@ -141,10 +147,22 @@
                         'Koordinator projekta',
                         'Istraživanje i razvoj'
                     ]))
-                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj tender</button>
+                    <button type="submit" class="btn btn-warning btn-outline-dark" id="createTenderSubmitBtn">Sačuvaj tender</button>
                     @endif
                 </div>
             </form>
+            <script>
+            (function () {
+                const form = document.getElementById('createTenderForm');
+                const btn = document.getElementById('createTenderSubmitBtn');
+                if (!form || !btn) return;
+                form.addEventListener('submit', function () {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    btn.innerText = 'Čuvam…';
+                });
+            })();
+            </script>
         </div>
     </div>
 </div>

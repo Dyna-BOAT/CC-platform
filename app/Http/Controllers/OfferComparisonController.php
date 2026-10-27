@@ -3297,9 +3297,9 @@ class OfferComparisonController extends Controller
     private function formulaCellsAfterPriceChoice(OfferComparison $comparison, OfferComparisonLine $line): array
     {
         try {
+            // Empty sheet filter = all formula grids, including rekapitulacija that SUM predmer sheets.
             return app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
-                $comparison->fresh(),
-                [(string) ($line->source_sheet ?? '')]
+                $comparison->fresh()
             );
         } catch (\Throwable $e) {
             report($e);

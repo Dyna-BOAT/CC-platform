@@ -1,0 +1,6 @@
+# Loopia: document root = subdomain folder (full Laravel tree inside).
+# Route all HTTP traffic into /public.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

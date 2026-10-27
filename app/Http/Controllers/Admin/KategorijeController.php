@@ -108,6 +108,9 @@ class KategorijeController extends Controller
             'naziv' => 'required|string|max:255',
         ]);
 
+        $pozicija = PozicijaRadova::query()->findOrFail($data['pozicija_radova_id']);
+        $data['vrsta_radova_id'] = $pozicija->vrsta_radova_id;
+
         PodpozicijaRadova::create($data);
 
         return back()->with('success', 'Podpozicija radova je uspešno sačuvana.');
@@ -138,25 +141,45 @@ class KategorijeController extends Controller
 
     public function deleteGrupa(GrupaRadova $grupa)
     {
-        $grupa->delete();
+        try {
+            $grupa->delete();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Grupa se ne može obrisati (postoje vezane vrste ili drugi zapisi).');
+        }
+
         return back()->with('success', 'Grupa radova je obrisana.');
     }
 
     public function deleteVrsta(VrstaRadova $vrsta)
     {
-        $vrsta->delete();
+        try {
+            $vrsta->delete();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Vrsta se ne može obrisati (postoje vezane pozicije ili drugi zapisi).');
+        }
+
         return back()->with('success', 'Vrsta radova je obrisana.');
     }
 
     public function deletePozicija(PozicijaRadova $pozicija)
     {
-        $pozicija->delete();
+        try {
+            $pozicija->delete();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Pozicija se ne može obrisati (postoje vezani zapisi).');
+        }
+
         return back()->with('success', 'Pozicija radova je obrisana.');
     }
 
     public function deletePodpozicija(PodpozicijaRadova $podpozicija)
     {
-        $podpozicija->delete();
+        try {
+            $podpozicija->delete();
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Podpozicija se ne može obrisati (postoje vezani zapisi).');
+        }
+
         return back()->with('success', 'Podpozicija radova je obrisana.');
     }
 

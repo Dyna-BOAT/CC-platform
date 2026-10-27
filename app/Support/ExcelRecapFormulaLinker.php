@@ -54,6 +54,11 @@ class ExcelRecapFormulaLinker
         $this->visibleCellNumbers = [];
         $this->calcSheets = [];
         $this->gridMode = $this->hasFormulaGrid($comparison);
+        // Price picks live on predmer lines; a recap-only view still needs those overlays
+        // so SUM formulas on rekapitulacija see the selected unit prices.
+        if ($this->gridMode) {
+            $rows = $this->allGridRows($comparison, $rows);
+        }
         $prepared = $this->prepare($comparison, $rows);
         if ($prepared === [] && ! $this->gridMode) {
             return [];
@@ -63,6 +68,50 @@ class ExcelRecapFormulaLinker
         }
 
         return $this->calculate($prepared);
+    }
+
+    /**
+     * Merge every comparison line that has a stored excel grid row into $rows.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function allGridRows(OfferComparison $comparison, array $rows): array
+    {
+        $gridRows = is_array($comparison->meta['excel_grid_rows'] ?? null) ? $comparison->meta['excel_grid_rows'] : [];
+        $byKey = [];
+        foreach ($rows as $row) {
+            $key = (string) ($row['match_key'] ?? '');
+            if ($key !== '') {
+                $byKey[$key] = $row;
+            }
+        }
+        // Query all lines (ignore sheet-filtered relation on the show page).
+        $lines = $comparison->lines()->get([
+            'id', 'match_key', 'source_sheet', 'source_file',
+            'selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id',
+        ]);
+        foreach ($lines as $line) {
+            $key = (string) $line->match_key;
+            if ($key === '' || isset($byKey[$key])) {
+                continue;
+            }
+            $grid = $gridRows[$key] ?? null;
+            if (! is_array($grid)) {
+                continue;
+            }
+            $byKey[$key] = [
+                'match_key' => $key,
+                'line_id' => (int) $line->id,
+                'source_sheet' => (string) ($line->source_sheet ?? ''),
+                'source_file' => (string) ($line->source_file ?? ''),
+                'excel_row' => (int) ($grid['row'] ?? 0),
+                'grid_cells' => is_array($grid['cells'] ?? null) ? array_values($grid['cells']) : [],
+                'grid_formulas' => is_array($grid['formulas'] ?? null) ? array_values($grid['formulas']) : [],
+            ];
+        }
+
+        return array_values($byKey);
     }
 
     /**
@@ -305,8 +354,11 @@ class ExcelRecapFormulaLinker
         $storedRows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
         $columnRoles = [];
         $linesById = [];
-        $comparison->loadMissing('lines');
-        foreach ($comparison->lines as $line) {
+        // Full line set — show page may have filtered $comparison->lines to one sheet.
+        foreach ($comparison->lines()->get([
+            'id', 'match_key', 'source_sheet', 'source_file',
+            'selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id',
+        ]) as $line) {
             $linesById[(int) $line->id] = $line;
         }
         $prepared = [];
@@ -398,10 +450,22 @@ class ExcelRecapFormulaLinker
         if ($factor === null) {
             return [];
         }
-        $comparison->loadMissing(['lines.values', 'bids']);
+        $comparison->loadMissing('bids');
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $previous = $comparison->relationLoaded('lines') ? $comparison->getRelation('lines') : null;
+        // Compose over every line so rekapitulacija sees picks from sheets not in the current view.
+        $comparison->setRelation('lines', $comparison->lines()->with('values')->get());
+        try {
+            $composedLines = app(OfferComparisonComposer::class)->compose($comparison)['lines'];
+        } finally {
+            if ($previous !== null) {
+                $comparison->setRelation('lines', $previous);
+            } else {
+                $comparison->unsetRelation('lines');
+            }
+        }
         $out = [];
-        foreach (app(OfferComparisonComposer::class)->compose($comparison)['lines'] as $row) {
+        foreach ($composedLines as $row) {
             if (empty($row['source_bid_id']) || ! is_numeric($row['cena'] ?? null)) {
                 continue;
             }

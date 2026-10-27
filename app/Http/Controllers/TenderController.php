@@ -384,8 +384,9 @@ class TenderController extends Controller
         $sortDir = $request->input('sortDir', 'desc');
         $this->applyTenderListSorting($query, $sortBy, $sortDir);
 
-        $tenders = $query->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
-        $config = Tender::where('name', 'CONFIG')->first();
+        // Keep list query light: teamMembers load lazily when accordion body renders.
+        $tenders = $query->with(['creator:id,name', 'tep0UpdatedBy:id,name'])->get();
+        $config = Tender::where('name', 'CONFIG')->first(['id', 'name', 'google_client_id', 'google_client_secret', 'google_refresh_token', 'google_folder_id']);
         $statusFilter = $request->input('statusFilter', '');
 
         return view('tenders.index', compact('tenders', 'config', 'statusFilter', 'sortBy', 'sortDir'));
@@ -843,9 +844,36 @@ class TenderController extends Controller
         $sektori = TenderSektori::sanitizeList($validated['sektori'] ?? []);
         $data = $this->applySektoriToTenderData($request->except(['sektori', '_token']), $sektori);
         $data['created_by'] = auth()->id();
+        if (blank($data['status'] ?? null)) {
+            $data['status'] = 'Aktivan';
+        }
+
+        // Guard against double-submit / browser retry creating many identical tenders.
+        $recent = Tender::query()
+            ->where('created_by', auth()->id())
+            ->where('name', $validated['name'])
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->orderByDesc('id')
+            ->first();
+        if ($recent) {
+            return redirect()->route('tenders.index')
+                ->with('success', 'Tender je već upisan (sprečeno duplo slanje).');
+        }
 
         $tender = Tender::create($data);
-        app(TenderTeamNotifier::class)->opened($tender, auth()->user());
+        $actorId = auth()->id();
+        // Defer notifications so the user is not blocked on a slow Loopia response.
+        dispatch(function () use ($tender, $actorId) {
+            try {
+                $actor = $actorId ? User::query()->find($actorId) : null;
+                app(TenderTeamNotifier::class)->opened($tender->fresh() ?? $tender, $actor);
+            } catch (\Throwable $e) {
+                \Log::warning('Tender opened notify failed', [
+                    'tender_id' => $tender->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
 
         return redirect()->route('tenders.index')
             ->with('success', 'Tender je uspešno upisan.');
@@ -1158,6 +1186,21 @@ class TenderController extends Controller
         }
 
         $storage = new \App\Http\Adapter\TenderStorage();
+
+        // Demo / Loopia: allow opening the page without Google Drive configured.
+        if (! $storage->isConfigured()) {
+            return view('tenders.folder', [
+                'tender' => $tender,
+                'currentPath' => 'Tenderi/'.$tender->name,
+                'folders' => [],
+                'documents' => [],
+                'canManageDocs' => false,
+                'canDefineIzvodjenje' => false,
+                'insideFinalOffer' => false,
+                'finalOfferPrefix' => '',
+                'listingWarning' => 'Google Disk nije povezan — dokumentacija tendra je za sada preskočena. Tender možeš normalno da koristiš (upiti, ponude, status). Drive povezujemo kasnije.',
+            ]);
+        }
 
         // Sanitize: ukloni nelegalne karaktere koji bi razbili Drive listing
         // (npr. zalutali "|" iz breadcrumb linka, kontrolni karakteri itd.)
