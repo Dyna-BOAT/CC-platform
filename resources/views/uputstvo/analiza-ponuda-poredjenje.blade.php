@@ -45,17 +45,17 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-marza">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-marza">
-                                    2. Marža iz TEP 0
+                                    2. FI iz TEP 0
                                 </button>
                             </h2>
                             <div id="ap-c-marza" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p>Polje <strong>Marža % (TEP 0)</strong> samo prikazuje procenat sa tendera. Ovde se ne kuca.</p>
+                                    <p>Polje <strong>FI % (TEP 0)</strong> samo prikazuje procenat sa tendera. Ovde se ne kuca.</p>
                                     <ul class="mb-0">
                                         <li>Dok piše <em>Nije uneta</em>, cena u predmeru se ne može izabrati.</li>
                                         <li>Link <code>Izmena na TEP 0</code> vodi na listu tendera, gde se procenat unosi.</li>
-                                        <li>Marža ide samo na jediničnu cenu. Ukupno je ta jedinična pomnožena količinom iz predmera.</li>
-                                        <li>Pored je format broja posle marže. Izmena se čuva odmah.</li>
+                                        <li>FI ide samo na jediničnu cenu. Ukupno je ta jedinična pomnožena količinom iz predmera.</li>
+                                        <li>Pored je format broja posle FI. Izmena se čuva odmah.</li>
                                     </ul>
                                 </div>
                             </div>
@@ -64,19 +64,20 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-formula">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-formula">
-                                    3. Formula obračuna i kolona za maržu
+                                    3. Formula obračuna i kolona za FI
                                 </button>
                             </h2>
                             <div id="ap-c-formula" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p>Iznad tabele, blok <strong>Kolone predmera za cenu</strong>.</p>
+                                    <p>Iznad tabele, blok <strong>Kolone predmera</strong> (opis, cena, formula).</p>
                                     <ul class="mb-0">
-                                        <li><strong>Jedinična cena</strong> — kolona predmera na koju se dodaje marža. Prvo su kolone koje liče na cenu, ispod su sve ostale.</li>
+                                        <li><strong>Opis pozicije</strong> — kolona po kojoj se <em>uparuju</em> predmer i ponuda (zatim šifra / redni broj). Prvo su kolone koje liče na opis / naziv, ispod ostale (npr. „Tekst radova“). Ako Excel nema standardan naziv, ovde izaberite pravu kolonu. Izmena ponovo uparuje stavke i čuva već izabrane cene.</li>
+                                        <li><strong>Jedinična cena</strong> — kolona predmera na koju se dodaje FI. Prvo su kolone koje liče na cenu, ispod su sve ostale.</li>
                                         <li><strong>Formula obračuna</strong> — tri kolone predmera tendera u gridu:
                                             jedinična (npr. PRICE / CENA), količina (npr. QUANTITY / KOLIČINA) i cena ukupno.
                                             U zaglavlju te kolone dobijaju iste oznake.</li>
-                                        <li>Jedinična u predmeru prima izabranu cenu sa maržom. Količina se samo čita. Cena ukupno u predmeru je njihov proizvod.</li>
-                                        <li>Ista kolona ukupno kod ponude ostaje iznos iz fajla ponude. Obračun sa maržom ne ide tamo.</li>
+                                        <li>Jedinična u predmeru prima izabranu cenu sa FI. Količina se samo čita. Cena ukupno u predmeru je njihov proizvod.</li>
+                                        <li>Ista kolona ukupno kod ponude ostaje iznos iz fajla ponude. Obračun sa FI ne ide tamo.</li>
                                         <li><strong>Sheetovi rekapitulacije</strong> — čekirajte kolone zbira na sheetu koji je rekapitulacija, ne pozicija.</li>
                                         <li>Svaka izmena u ovom bloku se čuva odmah i osveži tabelu.</li>
                                     </ul>
@@ -92,8 +93,9 @@
                             </h2>
                             <div id="ap-c-sheet" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
-                                    <p class="mb-2">Padajuća lista <strong>Sheet predmera</strong> iznad tabele menja koji sheet se gleda. Tabela i popunjenost u gridu važe za taj sheet. Rekapitulacija sabira sve sheetove označene kao spremni.</p>
-                                    <p class="mb-0">U bloku <strong>Tenderska dokumentacija</strong> po fajlu i sheetu stoje uloga sheeta, oznaka <em>Spreman</em> i komentar. Sheetovi <em>opis</em>, <em>legenda</em>, <em>prilog</em> i <em>rekapitulacija</em> nisu pozicije za izbor cene.</p>
+                                    <p class="mb-2">Padajuća lista <strong>Sheet predmera</strong> iznad tabele menja koji sheet ulazi u poređenje / filter. Tabela i popunjenost u gridu važe za taj izbor.</p>
+                                    <p class="mb-2">Iznad grida, kad ima više sheetova, stoje <strong>tabovi</strong> (jedan sheet po kliku). Podrazumevano je otvoren prvi sheet sa pozicijama, a <strong>rekapitulacija</strong> ostaje vidljiva. Dugme <code>Svi</code> prikazuje sve sheetove odjednom.</p>
+                                    <p class="mb-0">U bloku <strong>Tenderska dokumentacija</strong> po fajlu i sheetu stoje uloga sheeta, oznaka <em>Spreman</em> i komentar. Sheetovi <em>opis</em>, <em>legenda</em>, <em>prilog</em> i <em>rekapitulacija</em> nisu pozicije za izbor cene. Rekapitulacija sabira sheetove označene kao spremni.</p>
                                 </div>
                             </div>
                         </div>
@@ -119,9 +121,31 @@
                         </div>
 
                         <div class="accordion-item">
+                            <h2 class="accordion-header" id="ap-h-find">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-find">
+                                    6. Pretraga po vrednosti
+                                </button>
+                            </h2>
+                            <div id="ap-c-find" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
+                                <div class="accordion-body">
+                                    <p class="mb-2">Pored filtera je polje <strong>Pronađi vrednost…</strong> — traži tekst ili broj u ćelijama predmera i ponuda (kao Find u Excelu).</p>
+                                    <ul class="mb-0">
+                                        <li>Dok kucate, ćelije koje se poklapaju dobijaju <strong>svetložutu</strong> pozadinu (žuti okvir).</li>
+                                        <li><strong>Trenutni</strong> pogodak (na koji skočite) je <strong>svetloplav</strong> (plavi okvir). Brojač pored piše npr. <em>3 / 12</em>.</li>
+                                        <li><kbd>Ctrl</kbd>+<kbd>F</kbd> (ili <kbd>Cmd</kbd>+<kbd>F</kbd> na Macu) fokusira polje.</li>
+                                        <li><kbd>Enter</kbd> ili dugme ↓ / <kbd>F3</kbd> — sledeći pogodak. <kbd>Shift</kbd>+<kbd>Enter</kbd> / ↑ / <kbd>Shift</kbd>+<kbd>F3</kbd> — prethodni.</li>
+                                        <li><kbd>Escape</kbd> briše pretragu i skida oznake.</li>
+                                        <li>Brojevi se porede i kad su drugačije formatirani (npr. <code>1.234,56</code> i <code>1234.56</code>).</li>
+                                        <li>Ako je pogodak na drugom sheet tabu, taj tab se otvara automatski.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-izbor">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-izbor">
-                                    6. Izbor cene (dupli klik)
+                                    7. Izbor cene (dupli klik)
                                 </button>
                             </h2>
                             <div id="ap-c-izbor" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
@@ -130,8 +154,8 @@
                                         <li>Dupli klik na jediničnu cenu ponude bira tu ponudu za poziciju. Drugi dupli klik na istu je skida.</li>
                                         <li>Dupli klik na cenu predmera zadržava cenu investitora.</li>
                                         <li>Tip ponude određuje slot: puna ponuda, samo rad ili samo materijal. Rad i materijal mogu biti dve različite ponude.</li>
-                                        <li>Bez unete marže izbor ponude ne prolazi.</li>
-                                        <li>Posle izbora, jedinična i ukupno u predmeru se preračunaju, i rekapitulacija aktivnog sheeta.</li>
+                                        <li>Bez unetog FI izbor ponude ne prolazi.</li>
+                                        <li>Posle izbora, <strong>jedinična i ukupno</strong> u predmeru se odmah upišu (sa FI). Formule na drugim ćelijama i na <strong>rekapitulaciji</strong> se preračunaju u pozadini — kratko piše <em>Preračunavam formule…</em>, pa <em>Formule ažurirane</em>.</li>
                                         <li>Izbor se čuva odmah. Dugme <code>Sačuvaj verziju</code> pravi snimak, ne čeka se za sam izbor.</li>
                                     </ul>
                                 </div>
@@ -141,7 +165,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-olovka">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-olovka">
-                                    7. Olovka i stoperica (izmena ćelije)
+                                    8. Olovka i stoperica (izmena ćelije)
                                 </button>
                             </h2>
                             <div id="ap-c-olovka" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
@@ -149,7 +173,7 @@
                                     <ul class="mb-0">
                                         <li><strong>Olovka</strong> otvara polje na toj ćeliji. Tekst se čuva čim izađete iz polja ili pritisnete Enter. Escape vraća prethodni tekst. <code>Otkaži</code> zatvara unos bez čuvanja.</li>
                                         <li><strong>Stoperica</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
-                                        <li>Ako je izmena broj na jediničnoj ceni već izabrane ponude, predmer se preračuna: marža na tu jediničnu, ukupno iz količine predmera.</li>
+                                        <li>Ako je izmena broj na jediničnoj ceni već izabrane ponude, predmer se preračuna: FI na tu jediničnu, ukupno iz količine predmera.</li>
                                         <li>Dupli klik na tu brojčanu izmenu bira nju kao cenu, umesto iznosa iz fajla ponude.</li>
                                     </ul>
                                 </div>
@@ -159,7 +183,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-rucni">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-rucni">
-                                    8. Ručni unos jedinične cene
+                                    9. Ručni unos jedinične cene
                                 </button>
                             </h2>
                             <div id="ap-c-rucni" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
@@ -167,7 +191,7 @@
                                     <p class="mb-2">Blok <strong>Ručni unos cena (bez Excela)</strong> otvara prozor za ponudu koja nema Excel, ili za dopunu.</p>
                                     <ul class="mb-0">
                                         <li>Količina je iz predmera. Unesite jediničnu. Ukupno u prozoru se popuni samo (jedinična × količina).</li>
-                                        <li>Ako je ta ponuda već izabrana na poziciji, predmer odmah uzme novu jediničnu i obračuna maržu i ukupno.</li>
+                                        <li>Ako je ta ponuda već izabrana na poziciji, predmer odmah uzme novu jediničnu i obračuna FI i ukupno.</li>
                                         <li>Plus na početku reda ubacuje naknadnu poziciju odmah ispod tog reda. Unos ima iste kolone kao taj predmer.</li>
                                     </ul>
                                 </div>
@@ -177,7 +201,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-kopiraj">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-kopiraj">
-                                    9. Kopiranje ćelija i cele kolone
+                                    10. Kopiranje ćelija i cele kolone
                                 </button>
                             </h2>
                             <div id="ap-c-kopiraj" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
@@ -198,15 +222,15 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-td">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-td">
-                                    10. Tenderska dokumentacija i rekapitulacija
+                                    11. Tenderska dokumentacija i rekapitulacija
                                 </button>
                             </h2>
                             <div id="ap-c-td" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
                                     <ul class="mb-0">
-                                        <li>Blok <strong>Tenderska dokumentacija</strong> pokazuje fajlove predmera, popunjenost (izabrano / ukupno) i zbir sa maržom.</li>
+                                        <li>Blok <strong>Tenderska dokumentacija</strong> pokazuje fajlove predmera, popunjenost (izabrano / ukupno) i zbir sa FI.</li>
                                         <li>Oko pored fajla ili ponude sakriva tu kolonu u tabeli. Izbor se pamti za vas.</li>
-                                        <li><strong>Rekapitulacija spremnih sheetova</strong> lista svaki predmer sheet označen kao spreman, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa maržom. U podnožju je ukupno svih tih sheetova.</li>
+                                        <li><strong>Rekapitulacija spremnih sheetova</strong> lista svaki predmer sheet označen kao spreman, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>
@@ -216,7 +240,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-ponude">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-ponude">
-                                    11. Sheetovi ponuda i dodavanje ponude
+                                    12. Sheetovi ponuda i dodavanje ponude
                                 </button>
                             </h2>
                             <div id="ap-c-ponude" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
@@ -225,7 +249,7 @@
                                         <li><strong>Sheetovi ponuda</strong> — po sheetu dugme spremnosti i komentar. Značka gore broji koliko je sheetova spremno.</li>
                                         <li><strong>Dodaj ponudu u ovu obradu</strong> — dokumenti sa liste upita koji još nisu u poređenju. Izabrane cene ostaju.</li>
                                         <li><strong>Dodaj ponudu za ručnu kalkulaciju</strong> — dok izlazna nije objavljena. Prozor: oznaka, partner (opciono), tip Rad / Materijal / Rad i materijal. Kolona u gridu nosi bedž <em>Ručna kalkulacija</em>. Opis, jedinica i količina dolaze iz predmera tog sheeta; jedinična je prazna.</li>
-                                        <li>Na jediničnoj ceni te ponude <strong>olovka</strong> čuva tekst odmah. Broj posle poslednjeg znaka = je jedinična cena. <strong>Digitron</strong> pored olovke otvara kalkulator (brojevi, + − × ÷, zarez). <code>=</code> izračuna izraz, npr. 120+30=150. <code>Sačuvaj izraz</code> čuva celu formulu, a jedinična cena je broj posle znaka =. Ukupno je jedinična puta količina predmera. Formula ostaje ispod ćelije. Dupli klik bira tu ponudu za poziciju.</li>
+                                        <li>Na jediničnoj ceni te ponude <strong>olovka</strong> čuva tekst odmah. Broj posle poslednjeg znaka = je jedinična cena. <strong>Digitron</strong> pored olovke otvara kalkulator: brojevi, + − × ÷, <strong>zagrade ( )</strong>, zarez. <code>=</code> izračuna izraz, npr. <code>(120+30)×1,1=165</code>. <code>Sačuvaj izraz</code> čuva celu formulu, a jedinična cena je broj posle znaka =. Ukupno je jedinična puta količina predmera. Formula ostaje ispod ćelije. Isti digitron radi i na jediničnoj ceni predmera. Dupli klik bira tu ponudu za poziciju.</li>
                                         <li>Na kartici ponude može se ostaviti komentar ekipe.</li>
                                     </ul>
                                 </div>
@@ -235,13 +259,13 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ap-h-izlaz">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#ap-c-izlaz">
-                                    12. Izlazna ponuda
+                                    13. Izlazna ponuda
                                 </button>
                             </h2>
                             <div id="ap-c-izlaz" class="accordion-collapse collapse" data-bs-parent="#analizaPoredjenjeAccordion">
                                 <div class="accordion-body">
                                     <ul class="mb-0">
-                                        <li>Gore levo je <strong>Naša vrednost</strong>: količine investitora puta izabrane jedinične, sa maržom, i procenat popunjenosti aktivnog sheeta.</li>
+                                        <li>Gore levo je <strong>Naša vrednost</strong>: količine investitora puta izabrane jedinične, sa FI, i procenat popunjenosti aktivnog sheeta.</li>
                                         <li><code>Preuzmi izlaznu (ZIP)</code> daje Excel fajlove predmera. Sheetovi i izgled ostaju kao kod investitora, a upisane su izabrane cene. Izbor je <strong>bez dodatnih pozicija</strong> ili <strong>sa dodatnim pozicijama</strong> (ručno ubaceni redovi ulaze u sheet). Dostupno je kad je za svaku poziciju pokriven rad i materijal (jedna puna ponuda ili posebno rad i posebno materijal).</li>
                                         <li><code>Sačuvaj verziju</code> pravi snimak obrade. <code>Objavi</code> otvara formu izlazne ponude i prilaže ZIP te varijante na Upload ponude. Tu se ponuda čuva, ili čuva i šalje mejlom. Posle čuvanja izmene na toj analizi više ne prolaze.</li>
                                         <li><code>Preuzmi dokument obrade</code> skida pregled onoga što je trenutno vidljivo u tabeli.</li>

@@ -633,9 +633,12 @@ class ExcelRecapFormulaLinker
         $out = [];
         try {
             $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
-            $this->pinCrossSheetReferences($spreadsheet, $sheets);
-            Calculation::getInstance($spreadsheet)->clearCalculationCache();
-            $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
+            // Second pass only when cross-sheet refs need numbers from the first pass.
+            if ($this->formulaIndexHasCrossSheet($formulaIndex)) {
+                $this->pinCrossSheetReferences($spreadsheet, $sheets);
+                Calculation::getInstance($spreadsheet)->clearCalculationCache();
+                $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
+            }
         } catch (\Throwable $e) {
             $this->rememberError($e->getMessage());
         } finally {
@@ -643,6 +646,30 @@ class ExcelRecapFormulaLinker
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     */
+    private function formulaIndexHasCrossSheet(array $formulaIndex): bool
+    {
+        foreach ($formulaIndex as $byRow) {
+            if (! is_array($byRow)) {
+                continue;
+            }
+            foreach ($byRow as $formulas) {
+                if (! is_array($formulas)) {
+                    continue;
+                }
+                foreach ($formulas as $formula) {
+                    if (is_string($formula) && str_contains($formula, '!')) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

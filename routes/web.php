@@ -1147,6 +1147,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
         ->name('offer-comparison.lines.select');
+    Route::post('/poredjenje-ponuda/{comparison}/formule', [\App\Http\Controllers\OfferComparisonController::class, 'refreshFormulas'])
+        ->name('offer-comparison.formulas.refresh');
     Route::post('/poredjenje-ponuda/{comparison}/dokument-obrade', [\App\Http\Controllers\OfferComparisonController::class, 'downloadObradaDokument'])
         ->name('offer-comparison.obrada-dokument');
     Route::get('/poredjenje-ponuda/{comparison}/izlazna-zip', [\App\Http\Controllers\OfferComparisonController::class, 'downloadStyledIzlazna'])

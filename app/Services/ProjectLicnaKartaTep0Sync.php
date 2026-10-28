@@ -25,27 +25,30 @@ class ProjectLicnaKartaTep0Sync
         return $payload;
     }
 
-    public static function syncTep0ToProject(Project $project, ?int $updatedBy = null): ?ProjectLicnaKarta
+    public static function syncTep0ToProject(Project $project, ?int $updatedBy = null): ProjectLicnaKarta
     {
         $project->loadMissing('tender');
         $tender = $project->tender;
-        if (!$tender) {
-            return ProjectLicnaKarta::where('project_id', $project->id)->first();
+        // Always ensure a row exists so the lična karta view never gets null.
+        $licnaKarta = ProjectLicnaKarta::firstOrCreate(['project_id' => $project->id]);
+
+        if (! $tender) {
+            return $licnaKarta;
         }
 
         $payload = self::tep0PayloadFromTender($tender);
         if ($payload === []) {
-            return ProjectLicnaKarta::where('project_id', $project->id)->first();
+            return $licnaKarta;
         }
 
         if ($updatedBy !== null) {
             $payload['updated_by'] = $updatedBy;
         }
 
-        return ProjectLicnaKarta::updateOrCreate(
-            ['project_id' => $project->id],
-            $payload
-        );
+        $licnaKarta->fill($payload);
+        $licnaKarta->save();
+
+        return $licnaKarta->refresh();
     }
 
     public static function syncTep0ToLinkedProject(Tender $tender, ?int $updatedBy = null): void

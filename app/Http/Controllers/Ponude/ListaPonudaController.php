@@ -492,13 +492,9 @@ class ListaPonudaController extends Controller
             $data['rad'] = $request->has('rad');
         }
 
-        // derive project_id if missing (prefer neaktivan projekat na tenderu)
+        // derive project_id if missing (linked tender project; null OK before conversion)
         if (empty($data['project_id'])) {
-            $tender = Tender::with('project')->find($data['tender_id']);
-            $linkedProject = $tender?->project;
-            $data['project_id'] = ($linkedProject && $linkedProject->status === 'neaktivan')
-                ? $linkedProject->id
-                : $linkedProject?->id;
+            $data['project_id'] = $this->resolveListaProjectId((int) $data['tender_id'], null);
         } elseif (! empty($data['project_id'])) {
             $linked = Project::query()->find($data['project_id']);
             if ($linked && empty($linked->tender_id)) {
@@ -2002,7 +1998,8 @@ class ListaPonudaController extends Controller
             try {
                 $lista = ListaPonuda::create([
                     'tender_id' => $tenderId,
-                    'project_id' => $request->input('project_id') ?: null,
+                    // Tender-stage upiti may have no project yet (before conversion).
+                    'project_id' => $this->resolveListaProjectId($tenderId, $request->input('project_id')),
                     'poslovni_partner_id' => $partner->id ?? null,
                     'naziv_ponudjaca' => $partner->naziv ?? null,
                     'user_id' => $request->user_id,
@@ -2394,6 +2391,25 @@ class ListaPonudaController extends Controller
         }
 
         return $path;
+    }
+
+    /**
+     * Prefer explicit project_id, else linked tender project (neaktivan first). Null is OK for tender-only upiti.
+     */
+    private function resolveListaProjectId(int|string $tenderId, mixed $requestedProjectId): ?int
+    {
+        $requested = (int) ($requestedProjectId ?: 0);
+        if ($requested > 0 && Project::query()->whereKey($requested)->exists()) {
+            return $requested;
+        }
+
+        $tender = Tender::with('project')->find($tenderId);
+        $linked = $tender?->project;
+        if (! $linked) {
+            return null;
+        }
+
+        return (int) $linked->id;
     }
 
     // public function setFinal(Request $request)

@@ -878,10 +878,12 @@ class OfferComparisonController extends Controller
             'recap.*.key' => 'required|string|max:500',
             'recap.*.indexes' => 'nullable|array|max:80',
             'recap.*.indexes.*' => 'integer|min:0|max:80',
+            'formula_opis' => 'nullable|string|max:200',
             'formula_jedinicna' => 'nullable|string|max:200',
             'formula_kolicina' => 'nullable|string|max:200',
             'formula_ukupno' => 'nullable|string|max:200',
         ]);
+        $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
         $selectedNorms = [];
@@ -933,10 +935,12 @@ class OfferComparisonController extends Controller
                 }
             }
             $cenaIndexes = array_values(array_unique($cenaIndexes));
+            $formulaOpis = $this->headerIndexByLabel($headers, (string) ($data['formula_opis'] ?? ''));
             $formulaJc = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna'] ?? ''));
             $formulaKol = $this->headerIndexByLabel($headers, (string) ($data['formula_kolicina'] ?? ''));
             $formulaUk = $this->headerIndexByLabel($headers, (string) ($data['formula_ukupno'] ?? ''));
             $stored[(string) $key] = [
+                'opis' => $formulaOpis ?? $this->guessHeaderIndex($headers, 'opis'),
                 'kolicina' => $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
                 'cena' => $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
                 'cena_indexes' => $cenaIndexes,
@@ -953,6 +957,7 @@ class OfferComparisonController extends Controller
             $data['price_headers'] ?? []
         ), static fn ($label) => $label !== '')));
         $meta['price_formula'] = [
+            'opis' => $this->scalarHeaderLabel((string) ($data['formula_opis'] ?? '')),
             'jedinicna' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna'] ?? '')),
             'kolicina' => $this->scalarHeaderLabel((string) ($data['formula_kolicina'] ?? '')),
             'ukupno' => $this->scalarHeaderLabel((string) ($data['formula_ukupno'] ?? '')),
@@ -960,13 +965,32 @@ class OfferComparisonController extends Controller
         $comparison->update(['meta' => $meta]);
         $this->logPrep($comparison, 'kolone_vrednosti', implode(', ', array_slice($labels, 0, 8)));
 
-        $message = 'Sačuvane kolone predmera za cenu. Na njih ide procenat iz polja marža.';
+        $opisAfter = (string) ($meta['price_formula']['opis'] ?? '');
+        $rematched = false;
+        if ($opisAfter !== '' && $opisAfter !== $opisBefore) {
+            try {
+                app(\App\Services\OfferComparison\OfferComparisonRunner::class)
+                    ->run($comparison->fresh(), [], true);
+                $rematched = true;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $message = 'Sačuvane kolone predmera (opis, cena). Na cenu ide procenat iz polja FI.';
+        if ($opisAfter !== '' && $opisAfter !== $opisBefore) {
+            $message = $rematched
+                ? 'Sačuvana kolona opisa i ponovo uparene pozicije predmera i ponuda.'
+                : 'Sačuvana kolona opisa. Za novo uparivanje ponovo primeni sheet-ove ili pokreni poređenje.';
+        }
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
                 'value_columns' => $stored,
                 'price_column_headers' => $meta['price_column_headers'],
+                'opis_rematched' => $rematched,
+                'reload' => $rematched,
             ]);
         }
 
@@ -988,7 +1012,7 @@ class OfferComparisonController extends Controller
         $meta['price_format'] = $format;
         $comparison->update(['meta' => $meta]);
 
-        return back()->with('success', 'Format cene posle marže: '.OfferPriceFormat::option($format)['label']);
+        return back()->with('success', 'Format cene posle FI: '.OfferPriceFormat::option($format)['label']);
     }
 
     public function saveViewPrefs(Request $request, OfferComparison $comparison)
@@ -1317,24 +1341,15 @@ class OfferComparisonController extends Controller
             }
         }
 
-        $formulaCells = [];
-        if ($predmer !== [] || $recalc !== [] || $editedGrid) {
-            try {
-                $formulaCells = app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
-                    $comparison->fresh(),
-                    array_filter([(string) ($line->source_sheet ?? '')])
-                );
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
+        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid;
 
         return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
-            'formula_cells' => $formulaCells,
+            'formula_cells' => [],
+            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
         ], $recalc, $rucna, $predmer));
     }
 
@@ -1479,7 +1494,7 @@ class OfferComparisonController extends Controller
             return response()->json([
                 'ok' => false,
                 'message' => $alreadyStamped > 0
-                    ? 'Ove pozicije su već pečatirane. Marža na njima ostaje.'
+                    ? 'Ove pozicije su već pečatirane. FI na njima ostaje.'
                     : 'Selektovani redovi nemaju jediničnu cenu.',
             ], 422);
         }
@@ -1543,20 +1558,6 @@ class OfferComparisonController extends Controller
             'broj' => (string) count($stavke),
         ]);
 
-        $stampSheets = [];
-        foreach ($lines as $stampedLine) {
-            $stampSheets[] = (string) ($stampedLine->source_sheet ?? '');
-        }
-        $formulaCells = [];
-        try {
-            $formulaCells = app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
-                $comparison->fresh(),
-                $stampSheets
-            );
-        } catch (\Throwable $e) {
-            report($e);
-        }
-
         return response()->json([
             'ok' => true,
             'count' => $pricedCount,
@@ -1568,7 +1569,8 @@ class OfferComparisonController extends Controller
             'slot' => $slot,
             'bid_id' => (int) $bid->id,
             'istorija' => $stampEvent,
-            'formula_cells' => $formulaCells,
+            'formula_cells' => [],
+            'formula_pending' => $this->comparisonHasFormulaGrids($comparison),
         ]);
     }
 
@@ -2134,7 +2136,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Ručno uneta JC već izabrane ponude postaje cena u predmeru (sa maržom pri prikazu).
+     * Ručno uneta JC već izabrane ponude postaje cena u predmeru (sa FI pri prikazu).
      */
     private function applyManualPriceToSelectedPredmer(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, float $cena): void
     {
@@ -2177,7 +2179,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Izmena jedinične cene na već izabranoj ponudi: novi iznos, pa marža i ukupno.
+     * Manual unit price on an already selected bid: new amount, then FI and total.
      *
      * @return array<string, mixed>
      */
@@ -2220,7 +2222,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Marža i ukupno samo za ovu poziciju, bez učitavanja celog predmera.
+     * FI and total for this line only, without loading the full predmer.
      *
      * @return array{source_bid_id: int|null, cena: float|null, ukupno: float|null, margin_percent: float}
      */
@@ -2280,7 +2282,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Marža ide na jediničnu cenu. Ukupno je izabrana količina × ta jedinična cena.
+     * FI applies to the unit price. Total is selected quantity × that unit price.
      *
      * @return array{cena: float|null, ukupno: float|null, margin_percent: float}
      */
@@ -2977,7 +2979,7 @@ class OfferComparisonController extends Controller
                 'verzija' => (string) $draft->version_no,
             ]);
 
-            return back()->with('success', 'Verzija obrade v'.$draft->version_no.' je sačuvana. Izbori cena se čuvaju odmah; marža dolazi iz TEP 0.');
+            return back()->with('success', 'Verzija obrade v'.$draft->version_no.' je sačuvana. Izbori cena se čuvaju odmah; FI dolazi iz TEP 0.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Verzija nije sačuvana: '.$e->getMessage());
         }
@@ -3169,7 +3171,7 @@ class OfferComparisonController extends Controller
 
         if ($bidId !== null) {
             if (! $this->marginIsDefined($comparison)) {
-                return response()->json(['message' => 'Marža nije uneta. Unesi Marža % u TEP 0 na tenderu, pa ponovo izaberi cenu.'], 422);
+                return response()->json(['message' => 'FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.'], 422);
             }
             $bid = $comparison->bids()->whereKey($bidId)->first();
             if (! $bid) {
@@ -3280,7 +3282,10 @@ class OfferComparisonController extends Controller
             'selected_by_file' => $selectedNow['by_file'],
             'izlazna_zip_ready' => $comparison->lines->isNotEmpty()
                 && $comparison->lines->every(fn ($l) => $comparison->lineIsFullyCovered($l)),
-            'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison, $line),
+            // Defer full formula paint so the pick response stays fast; client
+            // paints composed cena/ukupno immediately then calls refreshFormulas.
+            'formula_cells' => [],
+            'formula_pending' => $this->comparisonHasFormulaGrids($comparison),
             'totals' => [
                 'ukupno' => $composed['total'],
                 'selected_count' => $fillStats['filled'],
@@ -3291,15 +3296,46 @@ class OfferComparisonController extends Controller
         ]);
     }
 
+    public function refreshFormulas(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        if (! auth()->check()) {
+            return response()->json(['message' => 'Prijava je obavezna.'], 401);
+        }
+        $comparison->load(['lines', 'bids']);
+
+        return response()->json([
+            'success' => true,
+            'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison),
+        ]);
+    }
+
+    private function comparisonHasFormulaGrids(OfferComparison $comparison): bool
+    {
+        $grids = $comparison->meta['excel_formula_grids'] ?? null;
+
+        return is_array($grids) && $grids !== [];
+    }
+
     /**
      * @return list<array{line_id: int, index: int, formatted: string}>
      */
-    private function formulaCellsAfterPriceChoice(OfferComparison $comparison, OfferComparisonLine $line): array
+    private function formulaCellsAfterPriceChoice(OfferComparison $comparison, ?OfferComparisonLine $line = null): array
     {
         try {
-            // Empty sheet filter = all formula grids, including rekapitulacija that SUM predmer sheets.
+            // Always recalculate the full workbook (recap SUMs need every sheet).
+            // Optional sheet hint only limits paint output for the active sheet + recap.
+            $sheets = [];
+            if ($line !== null) {
+                $title = trim((string) ($line->source_sheet ?? ''));
+                if ($title !== '') {
+                    $sheets[] = $title;
+                }
+            }
+
             return app(\App\Support\ExcelRecapFormulaLinker::class)->responseCells(
-                $comparison->fresh()
+                $comparison->fresh(),
+                $sheets
             );
         } catch (\Throwable $e) {
             report($e);
@@ -4386,7 +4422,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Zbir sa maržom za svaki predmer sheet označen kao spreman, ne samo za sheet u prikazu.
+     * Zbir sa FI za svaki predmer sheet označen kao spreman, ne samo za sheet u prikazu.
      *
      * @return list<array{file: string, sheet: string, short: string, filled: int, total: int, value: float}>
      */
@@ -4590,8 +4626,8 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Marža je uneta na TEP 0 (null/prazno = nije uneta; 0 je validan unos).
-     * Relacija tender se često učitava samo sa id,name — tada se marža čita posebno.
+     * FI % is set on TEP 0 (null/empty = missing; 0 is a valid value).
+     * Tender relation is often loaded with only id,name — then FI is read separately.
      */
     private function marginIsDefined(OfferComparison $comparison): bool
     {
@@ -4601,7 +4637,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Marža za obradu / izlaznu: uvek iz TEP 0 na tenderu (ne sa forme obrade).
+     * FI for processing / outgoing offer: always from tender TEP 0 (not from obrada form).
      */
     private function marginPercent(OfferComparison $comparison): float
     {
@@ -4873,6 +4909,7 @@ class OfferComparisonController extends Controller
                 'file' => (string) ($grid['file'] ?? ''),
                 'sheet' => (string) ($grid['sheet'] ?? ''),
                 'headers' => $headers,
+                'opis' => $this->chosenColumnIndex($choice, 'opis', $this->guessHeaderIndex($headers, 'opis')),
                 'kolicina' => $this->chosenColumnIndex($choice, 'kolicina', $this->guessHeaderIndex($headers, 'kolicina')),
                 'cena' => $this->chosenColumnIndex($choice, 'cena', isset($grid['cena_index']) ? (int) $grid['cena_index'] : null),
                 'ukupno' => $this->chosenColumnIndex($choice, 'ukupno', isset($grid['ukupno_index']) ? (int) $grid['ukupno_index'] : null),
@@ -5104,6 +5141,7 @@ class OfferComparisonController extends Controller
             $name = mb_strtolower(trim((string) $label));
             $slug = \Illuminate\Support\Str::slug($name, '_');
             $match = match ($kind) {
+                'opis' => \App\Support\PredmerHeaderColumns::kind($this->scalarHeaderLabel($label)) === 'opis',
                 'kolicina' => str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($name, 'količ'),
                 'cena' => str_contains($slug, 'cena') || str_contains($slug, 'jc'),
                 'ukupno' => str_contains($name, 'ukupno') || in_array($slug, ['vrednost', 'iznos'], true),

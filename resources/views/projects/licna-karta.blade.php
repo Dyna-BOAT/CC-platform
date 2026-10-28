@@ -198,11 +198,11 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="fw-semibold text-muted">Marža % (obrada / izlazna ponuda)</td>
+                        <td class="fw-semibold text-muted">FI % (obrada / izlazna ponuda)</td>
                         <td>
                             <input type="number" name="tep0_marza_percent" class="form-control form-control-sm"
                                    min="0" max="1000" step="1" inputmode="numeric"
-                                   value="{{ old('tep0_marza_percent', $licnaKarta->tep0_marza_percent !== null && $licnaKarta->tep0_marza_percent !== '' ? (int) round((float) $licnaKarta->tep0_marza_percent) : '') }}">
+                                   value="{{ old('tep0_marza_percent', ($licnaKarta?->tep0_marza_percent !== null && $licnaKarta?->tep0_marza_percent !== '') ? (int) round((float) $licnaKarta->tep0_marza_percent) : '') }}">
                         </td>
                     </tr>
                     @endif

@@ -181,7 +181,7 @@
                                     </p>
                                     <p class="mb-2">U koloni <strong>Fajlovi</strong>, uz svaki dokument:</p>
                                     <p class="mb-3">
-                                        Poređenje predmera i Excel ponuda (marža, formula, izbor cene, kopiranje ćelija)
+                                        Poređenje predmera i Excel ponuda (FI, formula, izbor cene, pretraga, digitron, kopiranje ćelija)
                                         opisano je posebno:
                                         <a href="{{ route('uputstvo.analiza-ponuda-poredjenje') }}">Analiza ponuda — poređenje Excela</a>.
                                     </p>

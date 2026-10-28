@@ -41,15 +41,12 @@ class PredmerExcelReader
             $title = (string) $sheet->getTitle();
             // Sheets outside the selected set still contribute formula grids so
             // rekapitulacija cross-sheet formulas can recalculate later.
+            // Skip full toArray() (evaluates every formula) — formulaGrid reads
+            // cells + formula/cached maps directly.
             if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
                 $formulaByCell = $formulaMaps[trim($title)] ?? [];
                 $cachedByCell = $cachedMaps[trim($title)] ?? [];
-                try {
-                    $orphanRows = $sheet->toArray(null, true, true, false);
-                } catch (\Throwable) {
-                    $orphanRows = [];
-                }
-                $formulaGrid = $this->formulaGrid($sheet, $orphanRows, $formulaByCell, $cachedByCell);
+                $formulaGrid = $this->formulaGrid($sheet, [], $formulaByCell, $cachedByCell);
                 if (($formulaGrid['cells'] ?? []) !== []) {
                     $orphanGrids[$title] = $formulaGrid;
                 }

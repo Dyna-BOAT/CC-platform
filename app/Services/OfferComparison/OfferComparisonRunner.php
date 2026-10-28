@@ -28,6 +28,9 @@ class OfferComparisonRunner
     private const PRICE_TOL_ABS = 0.01;
     private const PRICE_TOL_REL = 0.005; // 0.5%
 
+    /** @var array{label: string, by_sheet: array<string, int>} */
+    private array $opisColumnChoice = ['label' => '', 'by_sheet' => []];
+
     public function __construct(
         private readonly PredmerExcelReader $reader,
         private readonly PredmerRowNormalizer $normalizer,
@@ -64,6 +67,7 @@ class OfferComparisonRunner
         ]);
 
         $tempFiles = [];
+        $this->loadOpisColumnChoice($comparison);
 
         try {
             $project = $this->resolveProject($comparison);
@@ -941,6 +945,7 @@ class OfferComparisonRunner
             $gridHeaders = is_array($raw['grid_headers'] ?? null) ? array_values($raw['grid_headers']) : [];
             $sheetName = isset($raw['sheet']) ? (string) $raw['sheet'] : '';
             $rowNo = isset($raw['row_number']) ? (int) $raw['row_number'] : 0;
+            $opis = $this->opisFromChosenColumn($gridHeaders, $gridValues, $sourceFile, $sheetName, $opis);
             if ($isException && ($opis === null || $opis === '')) {
                 foreach ($layoutCells as $layoutCell) {
                     $layoutText = trim((string) (is_array($layoutCell) ? ($layoutCell['t'] ?? '') : ''));
@@ -1784,5 +1789,80 @@ class OfferComparisonRunner
         }
 
         return $path;
+    }
+
+    private function loadOpisColumnChoice(OfferComparison $comparison): void
+    {
+        $label = trim((string) ($comparison->meta['price_formula']['opis'] ?? ''));
+        $bySheet = [];
+        foreach (is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [] as $key => $choice) {
+            if (! is_array($choice) || ! array_key_exists('opis', $choice)) {
+                continue;
+            }
+            if ($choice['opis'] === null || $choice['opis'] === '') {
+                continue;
+            }
+            $bySheet[(string) $key] = (int) $choice['opis'];
+        }
+        $this->opisColumnChoice = ['label' => $label, 'by_sheet' => $bySheet];
+    }
+
+    /**
+     * @param  list<mixed>  $gridHeaders
+     * @param  list<mixed>  $gridValues
+     */
+    private function opisFromChosenColumn(
+        array $gridHeaders,
+        array $gridValues,
+        ?string $sourceFile,
+        string $sheetName,
+        mixed $fallback
+    ): ?string {
+        $index = $this->opisColumnIndex($gridHeaders, $sourceFile, $sheetName);
+        if ($index === null) {
+            $text = is_string($fallback) || is_numeric($fallback) ? trim((string) $fallback) : '';
+
+            return $text !== '' ? $text : null;
+        }
+        $text = trim((string) ($gridValues[$index] ?? ''));
+        if ($text === '' || $text === '—') {
+            $text = is_string($fallback) || is_numeric($fallback) ? trim((string) $fallback) : '';
+        }
+
+        return $text !== '' ? $text : null;
+    }
+
+    /**
+     * @param  list<mixed>  $gridHeaders
+     */
+    private function opisColumnIndex(array $gridHeaders, ?string $sourceFile, string $sheetName): ?int
+    {
+        $file = trim((string) $sourceFile);
+        $sheet = trim($sheetName);
+        $key = $file.'||'.$sheet;
+        if (isset($this->opisColumnChoice['by_sheet'][$key])) {
+            $index = $this->opisColumnChoice['by_sheet'][$key];
+
+            return $index >= 0 && $index < count($gridHeaders) ? $index : null;
+        }
+        $label = trim((string) ($this->opisColumnChoice['label'] ?? ''));
+        if ($label === '') {
+            return null;
+        }
+        $wanted = $this->normalizeHeaderForOpis($label);
+        foreach ($gridHeaders as $index => $header) {
+            if ($this->normalizeHeaderForOpis((string) $header) === $wanted) {
+                return (int) $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function normalizeHeaderForOpis(string $label): string
+    {
+        $label = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $label) ?? ''));
+
+        return \Illuminate\Support\Str::slug($label, '_');
     }
 }

@@ -226,8 +226,10 @@
     .oc-digitron-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
     .oc-digitron-keys button { font-size: 1.05rem; padding: 0.55rem 0; }
     .oc-digitron-keys .oc-span-2 { grid-column: span 2; }
-    .oc-digitron-keys .oc-digitron-eq { grid-column: 4; grid-row: 4 / span 2; }
     #oc-digitron-input { font-variant-numeric: tabular-nums; }
+    .oc-find-hit { outline: 2px solid #ffc107; background: #fff8e1 !important; }
+    .oc-find-current { outline: 2px solid #0d6efd !important; background: #cfe2ff !important; }
+    #oc-find-bar { max-width: 26rem; }
     .js-oc-izmena-pick { cursor: pointer; display: inline-block; margin-top: 0.15rem; padding: 0 0.2rem; border-radius: 0.2rem; user-select: none; -webkit-user-select: none; }
     .oc-izmena-picked { outline: 2px solid #0d6efd; background: #e7f1ff; font-weight: 700; }
     .oc-cell-note {
@@ -256,6 +258,28 @@
     .oc-stamp-svg.is-solid path {
         fill: currentColor;
         stroke: none;
+    }
+    #oc-sheet-tabs {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #f8f9fa;
+        border: 1px solid #dee2e6;
+        border-bottom: 0;
+        border-radius: 0.375rem 0.375rem 0 0;
+        padding: 0.35rem 0.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        align-items: center;
+    }
+    #oc-sheet-tabs .btn { font-size: 0.78rem; }
+    #oc-sheet-tabs .oc-tab-hint { font-size: 0.72rem; color: #6c757d; margin-left: auto; }
+    #oc-formula-status { font-size: 0.72rem; color: #6c757d; min-height: 1em; }
+    #oc-formula-status.is-busy { color: #0d6efd; }
+    .js-oc-sheet-block.oc-sheet-hidden {
+        display: none !important;
+        content-visibility: hidden;
     }
     .js-oc-pick { cursor: pointer; }
     .js-oc-pick:hover { filter: brightness(0.98); }
@@ -551,7 +575,7 @@
                     </div>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
-                        <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; marža dolazi iz TEP 0.">
+                        <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; FI dolazi iz TEP 0.">
                             Sačuvaj verziju
                         </button>
                     </form>
@@ -573,20 +597,20 @@
                         </form>
                     @endif
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="small text-muted mb-0">Marža % (TEP 0)</span>
+                        <span class="small text-muted mb-0">FI % (TEP 0)</span>
                         @if($marginDefined ?? false)
                             <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Dodaje se na izabranu cenu pri upisu u predmer">{{ (int) round((float) ($marginPercent ?? 0)) }}</span>
                         @else
-                            <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="Bez marže nije moguć izbor cene u predmer">Nije uneta</span>
+                            <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="Bez FI nije moguć izbor cene u predmer">Nije uneta</span>
                         @endif
                         @if($comparison->tender_id)
-                            <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi Marža % u TEP 0">Izmena na TEP 0</a>
+                            <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi FI % u TEP 0">Izmena na TEP 0</a>
                         @endif
                         <form method="POST" action="{{ route('offer-comparison.price-format', $comparison) }}" class="d-flex align-items-center gap-1">
                             @csrf
                             <label for="oc-price-format" class="small text-muted mb-0">Format cene</label>
                             <select name="price_format" id="oc-price-format" class="form-select form-select-sm" style="width:auto;max-width:22rem;"
-                                    title="Primenjuje se na cene i ukupno posle obračuna marže"
+                                    title="Primenjuje se na cene i ukupno posle obračuna FI"
                                     @if(!($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif
                                     onchange="this.form.submit()">
                                 @foreach(\App\Support\OfferPriceFormat::options() as $formatKey => $formatOpt)
@@ -617,10 +641,10 @@
                       data-autosave="1">
                     @csrf
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <div class="small fw-semibold mb-0">Kolone predmera za cenu na koje dodajemo procenat marže iz TEP 0.</div>
+                        <div class="small fw-semibold mb-0">Kolone predmera: opis (uparivanje), cena (FI) i formula obračuna.</div>
                         <span class="small text-muted js-oc-value-columns-hint">Čuva se odmah</span>
                     </div>
-                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Jedinična cena se bira iz padajuće liste: prvo cena / price, pa sve ostale kolone. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
+                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Opis pozicije i jedinična cena se biraju iz padajućih listi. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
 
                     @if($priceHeaders->isNotEmpty())
                         @php
@@ -676,11 +700,18 @@
 
                     @php
                         $formulaSaved = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+                        $formulaOpis = trim((string) ($formulaSaved['opis'] ?? ''));
                         $formulaJedinicna = trim((string) ($formulaSaved['jedinicna'] ?? ''));
                         $formulaKolicina = trim((string) ($formulaSaved['kolicina'] ?? ''));
                         $formulaUkupno = trim((string) ($formulaSaved['ukupno'] ?? ''));
                         if ($formulaUkupno === 'jedinicna_x_kolicina') {
                             $formulaUkupno = '';
+                        }
+                        $opisLikeHeaders = $priceHeaders->filter(function ($col) {
+                            return \App\Support\PredmerHeaderColumns::kind((string) ($col['label'] ?? '')) === 'opis';
+                        })->values();
+                        if ($formulaOpis === '') {
+                            $formulaOpis = (string) ($opisLikeHeaders->first()['label'] ?? '');
                         }
                         if ($formulaJedinicna === '') {
                             $formulaJedinicna = (string) ($priceLikeHeaders->firstWhere('checked', true)['label'] ?? $priceLikeHeaders->first()['label'] ?? '');
@@ -699,8 +730,36 @@
                         }
                     @endphp
                     <div class="border rounded p-2 mt-2 bg-light">
-                        <div class="small fw-semibold mb-2">Formula obračuna</div>
+                        <div class="small fw-semibold mb-2">Formula obračuna i uparivanje</div>
                         <div class="d-flex flex-wrap gap-3 mb-2">
+                            <label class="small mb-0">
+                                Opis pozicije
+                                <select name="formula_opis" class="form-select form-select-sm mt-1" style="min-width:14rem;"
+                                        title="Kolona po kojoj se uparuju predmer i ponuda"
+                                        @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                    <option value="">— kolona —</option>
+                                    @if($opisLikeHeaders->isNotEmpty())
+                                        <optgroup label="Opis / naziv">
+                                            @foreach($opisLikeHeaders as $colHeader)
+                                                <option value="{{ $colHeader['label'] }}" @selected($formulaOpis === $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                    @php
+                                        $opisOtherHeaders = $priceHeaders->filter(function ($col) use ($opisLikeHeaders) {
+                                            $label = (string) ($col['label'] ?? '');
+                                            return ! $opisLikeHeaders->contains(fn ($o) => ($o['label'] ?? '') === $label);
+                                        })->values();
+                                    @endphp
+                                    @if($opisOtherHeaders->isNotEmpty())
+                                        <optgroup label="Ostale kolone">
+                                            @foreach($opisOtherHeaders as $colHeader)
+                                                <option value="{{ $colHeader['label'] }}" @selected($formulaOpis === $colHeader['label'])>{{ $colHeader['label'] }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                </select>
+                            </label>
                             <label class="small mb-0">
                                 Jedinična cena
                                 <select name="formula_jedinicna" class="form-select form-select-sm mt-1" style="min-width:14rem;"
@@ -733,12 +792,17 @@
                             </label>
                         </div>
                         <div class="small mb-0" id="oc-price-formula">
+                            Uparivanje po opisu = <strong class="js-oc-formula-opis">{{ $formulaOpis !== '' ? $formulaOpis : '—' }}</strong><br>
                             Jedinična cena = <strong class="js-oc-formula-jc">{{ $formulaJedinicna !== '' ? $formulaJedinicna : '—' }}</strong><br>
                             Cena ukupno = <strong class="js-oc-formula-jc">{{ $formulaJedinicna !== '' ? $formulaJedinicna : 'jedinična cena' }}</strong>
                             × <strong class="js-oc-formula-kol">{{ $formulaKolicina !== '' ? $formulaKolicina : 'količina' }}</strong>,
                             upis u kolonu <strong class="js-oc-formula-uk">{{ $formulaUkupno !== '' ? $formulaUkupno : '—' }}</strong>
                         </div>
-                        <p class="small text-muted mb-0 mt-2">Iste tri kolone važe u predmeru tenderske dokumentacije u gridu: jedinična prima cenu sa maržom, količina se čita iz izabrane kolone, ukupno je njihov proizvod.</p>
+                        <p class="small text-muted mb-0 mt-2">
+                            <strong>Opis pozicije</strong> koristi se za uparivanje predmera i ponude (zatim šifra / rb).
+                            Jedinična prima cenu sa FI; količina se čita; ukupno je njihov proizvod.
+                            Izmena kolone opisa ponovo uparuje stavke (čuva izabrane cene).
+                        </p>
                     </div>
 
                 </form>
@@ -1199,7 +1263,7 @@
                     </button>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge {{ $tdBadge }}" id="oc-tender-docs-fill">Popunjeno {{ $tdFilled }}/{{ $tdTotal }} · {{ $tdPct }}%</span>
-                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Ukupna vrednost izabranih pozicija sa maržom">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice($tdValueWithMargin) }}</span>
+                        <span class="badge text-bg-dark" id="oc-tender-docs-sum" title="Ukupna vrednost izabranih pozicija sa FI">{{ !empty($hidePredmerPrices) ? '—' : $fmtPrice($tdValueWithMargin) }}</span>
                         <span class="text-muted fw-normal" id="oc-tender-docs-included">U predmeru: {{ $tdFileCount }}/{{ $tdFileCount }}</span>
                         @if($aiStatus !== 'done')
                             <span class="badge text-bg-warning">{{ $aiStatus === 'processing' ? 'AI analiza u toku' : 'AI analiza nije odrađena' }}</span>
@@ -1437,7 +1501,7 @@
                                                 <th>Fajl</th>
                                                 <th>Sheet</th>
                                                 <th>Popunjeno</th>
-                                                <th class="text-end">Vrednost sa maržom</th>
+                                                <th class="text-end">Vrednost sa FI</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1500,6 +1564,13 @@
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
             <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
+            <div class="input-group input-group-sm" id="oc-find-bar" title="Ctrl+F / Cmd+F">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" id="oc-find-input" class="form-control" placeholder="Pronađi vrednost…" autocomplete="off">
+                <button type="button" class="btn btn-outline-dark" id="oc-find-prev" title="Prethodno (Shift+F3)">↑</button>
+                <button type="button" class="btn btn-outline-dark" id="oc-find-next" title="Sledeće (F3)">↓</button>
+            </div>
+            <span class="small text-muted align-self-center" id="oc-find-count"></span>
         </div>
         <div id="oc-stamp-bar" class="alert alert-dark py-2 d-none d-flex flex-wrap align-items-center gap-2 mb-3">
             <span id="oc-stamp-bar-label" class="me-auto"></span>
@@ -1515,6 +1586,7 @@
             </button>
             <div class="table-responsive border rounded" id="oc-cmp-scroll"
                  data-select-url="{{ $selectUrlTpl }}"
+                 data-formula-url="{{ route('offer-comparison.formulas.refresh', $comparison) }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
                  data-cell-history-url="{{ route('offer-comparison.cell-history', $comparison) }}"
                  data-stamp-url="{{ route('offer-comparison.stamp', $comparison) }}"
@@ -1747,8 +1819,47 @@
                     }
                 }
                 $composedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+                $ocSheetTabItems = [];
+                $ocDefaultSheetTab = '__all__';
+                foreach ($sheetBlocks as $tabKey => $tabBlock) {
+                    $tabSheet = (string) ($tabBlock['sheet'] ?? '');
+                    $tabFile = (string) ($tabBlock['file'] ?? '');
+                    $tabIsRecap = \App\Support\ExcelSheetCopy::isRecapSheet($comparison, $tabFile, $tabSheet);
+                    $ocSheetTabItems[] = [
+                        'key' => (string) $tabKey,
+                        'label' => $tabSheet !== '' ? $tabSheet : 'Sheet',
+                        'file' => $tabFile,
+                        'recap' => $tabIsRecap,
+                        'rows' => count($tabBlock['rows'] ?? []),
+                    ];
+                    if ($ocDefaultSheetTab === '__all__' && ! $tabIsRecap) {
+                        $ocDefaultSheetTab = (string) $tabKey;
+                    }
+                }
+                if ($ocDefaultSheetTab === '__all__' && $ocSheetTabItems !== []) {
+                    $ocDefaultSheetTab = (string) $ocSheetTabItems[0]['key'];
+                }
             @endphp
-            @foreach($sheetBlocks as $block)
+            @if(count($ocSheetTabItems) > 1)
+                <div id="oc-sheet-tabs" data-active="{{ $ocDefaultSheetTab }}" role="tablist" aria-label="Sheetovi predmera">
+                    <button type="button" class="btn btn-sm btn-outline-dark" data-oc-sheet-tab="__all__">Svi</button>
+                    @foreach($ocSheetTabItems as $tabItem)
+                        <button type="button"
+                                class="btn btn-sm {{ $tabItem['key'] === $ocDefaultSheetTab ? 'btn-dark' : 'btn-outline-dark' }}"
+                                data-oc-sheet-tab="{{ $tabItem['key'] }}"
+                                data-oc-sheet-recap="{{ $tabItem['recap'] ? '1' : '0' }}"
+                                title="{{ $tabItem['file'] !== '' ? $tabItem['file'].' · ' : '' }}{{ $tabItem['label'] }}">
+                            {{ \Illuminate\Support\Str::limit($tabItem['label'], 28) }}
+                            @if($tabItem['recap'])
+                                <span class="badge text-bg-secondary">Rekap</span>
+                            @endif
+                        </button>
+                    @endforeach
+                    <span class="oc-tab-hint">Jedan sheet + rekapitulacija — brži prikaz</span>
+                </div>
+            @endif
+            <div id="oc-formula-status" class="px-2 py-1 border-bottom bg-white small" hidden></div>
+            @foreach($sheetBlocks as $blockKey => $block)
             @php
                 $excelHeaders = $block['headers'];
                 $useExcelGrid = $excelHeaders !== [];
@@ -1837,7 +1948,18 @@
                 $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
                 $placedNaknadniIds = [];
             @endphp
-            <div class="js-oc-sheet-block mb-3" data-sheet="{{ $block['sheet'] }}" data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}" @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
+            @php
+                $ocBlockKey = (string) $blockKey;
+                $ocBlockHidden = count($ocSheetTabItems) > 1
+                    && $ocDefaultSheetTab !== '__all__'
+                    && $ocBlockKey !== $ocDefaultSheetTab
+                    && ! $sheetIsRecap;
+            @endphp
+            <div class="js-oc-sheet-block mb-3{{ $ocBlockHidden ? ' oc-sheet-hidden' : '' }}"
+                 data-oc-sheet-key="{{ $ocBlockKey }}"
+                 data-sheet="{{ $block['sheet'] }}"
+                 data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}"
+                 @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
             @php
                 $manualHeaderJson = [];
                 foreach ($excelHeaders as $manualHeaderIndex => $manualHeaderLabel) {
@@ -2666,13 +2788,14 @@
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
-            Dupli klik na vrednost ponude bira tu cenu, dodaje maržu iz TEP 0 i upisuje je u istu kolonu predmera; bez unete marže izbor nije moguć.
+            Dupli klik na vrednost ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u istu kolonu predmera; bez unetog FI izbor nije moguć.
             Ponovni dupli klik deselektuje (vraća predmer).
             Dupli klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
-            Na ponudi za ručnu kalkulaciju, digitron računa izraz na = i čuva celu formulu. Broj posle znaka = je jedinična cena.
+            Na ponudi za ručnu kalkulaciju, digitron računa izraz na = (uključujući zagrade) i čuva celu formulu. Broj posle znaka = je jedinična cena.
             Na jediničnoj ceni predmera, isti digitron čuva formulu. Broj posle znaka = je jedinična cena predmera, a ukupno je ta cena puta količina.
+            Pretraga (Ctrl+F) traži tekst ili broj u ćelijama predmera i ponuda; F3 / Shift+F3 ide na sledeće / prethodno.
             Strelice levo/desno skroluju široku tabelu.
             Plus na broju reda otvara unos naknadne pozicije: forma je već popunjena tim redom i ubacuje se odmah ispod njega. Sačuvan red je sivo-plav.
             Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
@@ -2743,28 +2866,30 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Sastavi izraz tasterima. <strong>=</strong> ga izračuna. <strong>Sačuvaj izraz</strong> čuva celu formulu, a broj posle znaka = je jedinična cena.</p>
+                <p class="small text-muted mb-2">Sastavi izraz tasterima (uključujući <strong>( )</strong>). <strong>=</strong> ga izračuna. <strong>Sačuvaj izraz</strong> čuva celu formulu, a broj posle znaka = je jedinična cena.</p>
                 <input id="oc-digitron-input" class="form-control form-control-lg text-end mb-1" readonly placeholder="0" aria-label="Izraz">
                 <div id="oc-digitron-error" class="small text-danger mb-2 d-none"></div>
                 <div class="oc-digitron-keys" id="oc-digitron-keys">
                     <button type="button" class="btn btn-outline-secondary" data-oc-key="c">C</button>
                     <button type="button" class="btn btn-outline-secondary" data-oc-key="bs" aria-label="Obriši poslednji znak">⌫</button>
-                    <button type="button" class="btn btn-outline-secondary" data-oc-key="/">÷</button>
-                    <button type="button" class="btn btn-outline-secondary" data-oc-key="*">×</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="(">(</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key=")">)</button>
                     <button type="button" class="btn btn-light border" data-oc-key="7">7</button>
                     <button type="button" class="btn btn-light border" data-oc-key="8">8</button>
                     <button type="button" class="btn btn-light border" data-oc-key="9">9</button>
-                    <button type="button" class="btn btn-outline-secondary" data-oc-key="-">−</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="/">÷</button>
                     <button type="button" class="btn btn-light border" data-oc-key="4">4</button>
                     <button type="button" class="btn btn-light border" data-oc-key="5">5</button>
                     <button type="button" class="btn btn-light border" data-oc-key="6">6</button>
-                    <button type="button" class="btn btn-outline-secondary" data-oc-key="+">+</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="*">×</button>
                     <button type="button" class="btn btn-light border" data-oc-key="1">1</button>
                     <button type="button" class="btn btn-light border" data-oc-key="2">2</button>
                     <button type="button" class="btn btn-light border" data-oc-key="3">3</button>
-                    <button type="button" class="btn btn-dark oc-digitron-eq" data-oc-key="=">=</button>
-                    <button type="button" class="btn btn-light border oc-span-2" data-oc-key="0">0</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="-">−</button>
+                    <button type="button" class="btn btn-light border" data-oc-key="0">0</button>
                     <button type="button" class="btn btn-light border" data-oc-key=",">,</button>
+                    <button type="button" class="btn btn-outline-secondary" data-oc-key="+">+</button>
+                    <button type="button" class="btn btn-dark" data-oc-key="=">=</button>
                 </div>
             </div>
             <div class="modal-footer">
@@ -2806,7 +2931,7 @@
                     <button type="button" class="btn btn-sm btn-outline-dark" id="oc-stamp-all-btn">Sve jedinične ove ponude</button>
                 </div>
                 <div class="mb-3" style="max-width: 16rem;">
-                    <label class="form-label small mb-1" for="oc-stamp-margin">Procenat za izlaznu jediničnu</label>
+                    <label class="form-label small mb-1" for="oc-stamp-margin">FI % za pečat</label>
                     <div class="input-group">
                         <input type="number" step="any" class="form-control" id="oc-stamp-margin" placeholder="npr. 10">
                         <span class="input-group-text">%</span>
@@ -3583,8 +3708,8 @@
         if (skippedStamped > 0) {
             const freshCount = stampRows.filter(function (row) { return row.cena !== null; }).length;
             showNote(restoredEl, freshCount === 0
-                ? 'Ove pozicije su već pečatirane. Marža na njima ostaje.'
-                : 'Već pečatirane pozicije ostaju sa svojom maržom: ' + skippedStamped + '.');
+                ? 'Ove pozicije su već pečatirane. FI na njima ostaje.'
+                : 'Već pečatirane pozicije ostaju sa svojim FI: ' + skippedStamped + '.');
             if (freshCount === 0 && emptyEl) emptyEl.classList.add('d-none');
         }
         paintHistory(stampBidId);
@@ -3666,7 +3791,13 @@
             const saved = out.data || {};
             showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
             paintStampedPredmer(saved);
-            if (typeof window.ocPaintFormulaCells === 'function') window.ocPaintFormulaCells(saved.formula_cells);
+            if (Array.isArray(saved.formula_cells) && saved.formula_cells.length
+                && typeof window.ocPaintFormulaCells === 'function') {
+                window.ocPaintFormulaCells(saved.formula_cells);
+            }
+            if (saved.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+                window.ocScheduleFormulaRefresh();
+            }
             if (saved.istorija) pecatHistory.unshift(saved.istorija);
             (saved.predmer || []).forEach(function (row) {
                 pecatLinije[String(row.line_id)] = {
@@ -3879,8 +4010,12 @@ document.addEventListener('click', function (e) {
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
-        if (data && Array.isArray(data.formula_cells) && typeof window.ocPaintFormulaCells === 'function') {
+        if (data && Array.isArray(data.formula_cells) && data.formula_cells.length
+            && typeof window.ocPaintFormulaCells === 'function') {
             window.ocPaintFormulaCells(data.formula_cells);
+        }
+        if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+            window.ocScheduleFormulaRefresh();
         }
     }
 
@@ -3969,7 +4104,7 @@ document.addEventListener('click', function (e) {
     function evaluateArithmetic(raw) {
         let src = String(raw || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s/g, '');
         src = src.replace(/(\d),(\d)/g, '$1.$2');
-        if (src === '' || !/^[\d.+\-*/]+$/.test(src)) return null;
+        if (src === '' || !/^[\d.+\-*/()]+$/.test(src)) return null;
         let i = 0;
         function peek() { return src[i]; }
         function readNumber() {
@@ -3989,6 +4124,13 @@ document.addEventListener('click', function (e) {
         function factor() {
             if (peek() === '+') { i++; return factor(); }
             if (peek() === '-') { i++; const v = factor(); return v === null ? null : -v; }
+            if (peek() === '(') {
+                i++;
+                const v = expr();
+                if (v === null || peek() !== ')') return null;
+                i++;
+                return v;
+            }
             return readNumber();
         }
         function term() {
@@ -4044,6 +4186,15 @@ document.addEventListener('click', function (e) {
         return /[+\-×÷*/−]$/.test(text);
     }
 
+    function digitronOpenParens(text) {
+        let n = 0;
+        for (let k = 0; k < text.length; k++) {
+            if (text[k] === '(') n++;
+            else if (text[k] === ')') n--;
+        }
+        return n;
+    }
+
     function pressDigitron(key) {
         const current = digitronScreen();
         if (key === 'c') {
@@ -4066,6 +4217,22 @@ document.addEventListener('click', function (e) {
             digitronSet(left + '=' + shown, true);
             return;
         }
+        if (key === '(') {
+            let base = digitronFresh ? '' : current;
+            if (digitronFresh) digitronFresh = false;
+            if (base !== '' && !digitronEndsWithOp(base) && !/\($/.test(base)) {
+                base += '×';
+            }
+            digitronSet(base + '(', false);
+            return;
+        }
+        if (key === ')') {
+            let base = digitronFresh ? digitronLeft(current) : current;
+            if (digitronFresh) digitronFresh = false;
+            if (digitronOpenParens(base) <= 0 || digitronEndsWithOp(base) || /\($/.test(base)) return;
+            digitronSet(base + ')', false);
+            return;
+        }
         if (key === '+' || key === '-' || key === '*' || key === '/') {
             const symbol = key === '*' ? '×' : (key === '/' ? '÷' : (key === '-' ? '−' : '+'));
             let base = current;
@@ -4073,8 +4240,8 @@ document.addEventListener('click', function (e) {
                 const eq = current.lastIndexOf('=');
                 base = eq >= 0 ? current.slice(eq + 1) : current;
             }
-            if (base === '') {
-                if (key === '-') digitronSet('−', false);
+            if (base === '' || /\($/.test(base)) {
+                if (key === '-') digitronSet(base + '−', false);
                 return;
             }
             if (digitronEndsWithOp(base)) base = base.slice(0, -1);
@@ -4084,7 +4251,7 @@ document.addEventListener('click', function (e) {
         if (key === ',') {
             let base = digitronFresh ? '' : current;
             if (digitronFresh) digitronFresh = false;
-            if (digitronEndsWithOp(base) || base === '') base += '0';
+            if (digitronEndsWithOp(base) || base === '' || /\($/.test(base)) base += '0';
             const token = (base.match(/[\d,]+$/) || [''])[0];
             if (token.indexOf(',') !== -1) return;
             digitronSet(base + ',', false);
@@ -4092,6 +4259,7 @@ document.addEventListener('click', function (e) {
         }
         if (/^\d$/.test(key)) {
             let base = digitronFresh ? '' : current;
+            if (/\)$/.test(base)) base += '×';
             digitronSet(base + key, false);
         }
     }
@@ -4138,9 +4306,9 @@ document.addEventListener('click', function (e) {
                 return;
             }
             if (e.key === 'Escape') return;
-            const map = { '/': '/', '*': '*', '+': '+', '-': '-', ',': ',', '.': ',', '−': '-' };
+            const map = { '/': '/', '*': '*', '+': '+', '-': '-', ',': ',', '.': ',', '−': '-', '(': '(', ')': ')' };
             const key = map[e.key] || e.key;
-            if (/^\d$/.test(key) || key === ',' || key === '+' || key === '-' || key === '*' || key === '/') {
+            if (/^\d$/.test(key) || key === ',' || key === '+' || key === '-' || key === '*' || key === '/' || key === '(' || key === ')') {
                 e.preventDefault();
                 pressDigitron(key);
             }
@@ -4555,6 +4723,30 @@ document.addEventListener('click', function (e) {
             });
         });
 
+        function activeSheetTab() {
+            const tabs = document.getElementById('oc-sheet-tabs');
+            return tabs ? (tabs.getAttribute('data-active') || '__all__') : '__all__';
+        }
+        function applySheetTabVisibility(block, fileOk) {
+            const active = activeSheetTab();
+            if (active === '__all__') {
+                block.classList.remove('oc-sheet-hidden');
+                return fileOk;
+            }
+            const key = block.getAttribute('data-oc-sheet-key') || '';
+            const isRecap = block.getAttribute('data-oc-keep-sheet') === '1'
+                || !!block.querySelector('.oc-recap-sheet');
+            const activeBtn = document.querySelector('#oc-sheet-tabs [data-oc-sheet-tab="' + active.replace(/"/g, '\\"') + '"]');
+            const activeIsRecap = activeBtn && activeBtn.getAttribute('data-oc-sheet-recap') === '1';
+            let show;
+            if (activeIsRecap) {
+                show = key === active;
+            } else {
+                show = key === active || isRecap;
+            }
+            block.classList.toggle('oc-sheet-hidden', !show);
+            return fileOk && show;
+        }
         function applyRowVisibility() {
             const files = allowedFiles();
             document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
@@ -4573,16 +4765,35 @@ document.addEventListener('click', function (e) {
                     const fileKey = block.getAttribute('data-file') || '__other__';
                     const knownFile = Array.from(document.querySelectorAll('.js-oc-file-filter')).some((box) => box.value === fileKey);
                     const fileOk = !files || files.has(fileKey) || !knownFile;
-                    block.style.display = fileOk ? '' : 'none';
+                    const visible = applySheetTabVisibility(block, fileOk);
+                    block.style.display = visible ? '' : 'none';
                     return;
                 }
                 const hasRow = Array.from(block.querySelectorAll('.js-cmp-row')).some((tr) => tr.style.display !== 'none');
-                block.style.display = hasRow ? '' : 'none';
+                const visible = applySheetTabVisibility(block, hasRow);
+                block.style.display = visible ? '' : 'none';
             });
             if (window.ocPinIdentityColumns) {
                 requestAnimationFrame(window.ocPinIdentityColumns);
             }
         }
+
+        (function bindSheetTabs() {
+            const tabs = document.getElementById('oc-sheet-tabs');
+            if (!tabs) return;
+            tabs.addEventListener('click', function (e) {
+                const btn = e.target.closest('[data-oc-sheet-tab]');
+                if (!btn || !tabs.contains(btn)) return;
+                const key = btn.getAttribute('data-oc-sheet-tab') || '__all__';
+                tabs.setAttribute('data-active', key);
+                tabs.querySelectorAll('[data-oc-sheet-tab]').forEach(function (el) {
+                    const on = el.getAttribute('data-oc-sheet-tab') === key;
+                    el.classList.toggle('btn-dark', on);
+                    el.classList.toggle('btn-outline-dark', !on);
+                });
+                applyRowVisibility();
+            });
+        })();
 
         filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -4661,21 +4872,26 @@ document.addEventListener('click', function (e) {
                             flashValueColHint(data.message || 'Nije sačuvano', false);
                             return;
                         }
-                        flashValueColHint('Sačuvano', true);
-                        flashAutosave('Kolone sačuvane');
-                        // Osveži tabelu da se kolone cene odmah obeleže za upis.
-                        setTimeout(function () { window.location.reload(); }, 350);
+                        flashValueColHint(data.message || 'Sačuvano', true);
+                        flashAutosave(data.opis_rematched ? 'Uparivanje osveženo' : 'Kolone sačuvane');
+                        // Osveži tabelu (cene / novo uparivanje po opisu).
+                        setTimeout(function () { window.location.reload(); }, data.opis_rematched ? 600 : 350);
                     })
                     .catch(() => flashValueColHint('Nije sačuvano', false))
                     .finally(() => { valueColSaving = false; });
             }
             function paintPriceFormula() {
+                const opis = valueColumnsForm.querySelector('[name="formula_opis"]');
                 const jc = valueColumnsForm.querySelector('[name="formula_jedinicna"]');
                 const kol = valueColumnsForm.querySelector('[name="formula_kolicina"]');
                 const uk = valueColumnsForm.querySelector('[name="formula_ukupno"]');
+                const opisLabel = opis && opis.selectedOptions[0] ? opis.selectedOptions[0].text : '—';
                 const jcLabel = jc && jc.selectedOptions[0] ? jc.selectedOptions[0].text : '—';
                 const kolLabel = kol && kol.selectedOptions[0] ? kol.selectedOptions[0].text : 'količina';
                 const ukLabel = uk && uk.selectedOptions[0] ? uk.selectedOptions[0].text : '—';
+                valueColumnsForm.querySelectorAll('.js-oc-formula-opis').forEach((el) => {
+                    el.textContent = !opis || opis.value === '' ? '—' : opisLabel;
+                });
                 valueColumnsForm.querySelectorAll('.js-oc-formula-jc').forEach((el) => {
                     el.textContent = !jc || jc.value === '' ? '—' : jcLabel;
                 });
@@ -4688,7 +4904,7 @@ document.addEventListener('click', function (e) {
             }
             valueColumnsForm.addEventListener('change', function (e) {
                 if (!e.target) return;
-                if (e.target.name === 'formula_jedinicna' || e.target.name === 'formula_kolicina' || e.target.name === 'formula_ukupno') {
+                if (e.target.name === 'formula_opis' || e.target.name === 'formula_jedinicna' || e.target.name === 'formula_kolicina' || e.target.name === 'formula_ukupno') {
                     paintPriceFormula();
                 }
                 if (e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') return;
@@ -4845,10 +5061,77 @@ document.addEventListener('click', function (e) {
                 let text = original !== null ? original : '—';
                 if (pickedOffer && kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                     text = fmt(composed.cena);
+                } else if (pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                    text = fmt(composed.ukupno);
+                } else if (pickedOffer && kind === 'ukupno' && (composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
+                    const cenaEl = tr.querySelector('[data-oc-predmer-kind="cena"]');
+                    const kolEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+                    const cenaN = cenaEl ? Number(String(composed.cena ?? '').replace(/\s/g, '').replace(',', '.')) : NaN;
+                    let kolN = NaN;
+                    if (kolEl) {
+                        let raw = String(kolEl.textContent || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+                        if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
+                        kolN = Number(raw);
+                    }
+                    const unit = Number.isFinite(cenaN) ? cenaN : Number(String(composed.cena ?? '').replace(',', '.'));
+                    if (Number.isFinite(unit) && Number.isFinite(kolN)) {
+                        text = fmt(unit * kolN);
+                    }
                 }
                 el.textContent = text === '' || text === null ? '—' : String(text);
             });
         }
+
+        let formulaRefreshTimer = null;
+        let formulaRefreshSeq = 0;
+        function setFormulaStatus(text, busy) {
+            const el = document.getElementById('oc-formula-status');
+            if (!el) return;
+            if (!text) {
+                el.hidden = true;
+                el.textContent = '';
+                el.classList.remove('is-busy');
+                return;
+            }
+            el.hidden = false;
+            el.textContent = text;
+            el.classList.toggle('is-busy', !!busy);
+        }
+        function scheduleFormulaRefresh() {
+            const url = gridRootBoot ? gridRootBoot.getAttribute('data-formula-url') : '';
+            if (!url) return;
+            if (formulaRefreshTimer) clearTimeout(formulaRefreshTimer);
+            const seq = ++formulaRefreshSeq;
+            setFormulaStatus('Preračunavam formule (rekapitulacija)…', true);
+            formulaRefreshTimer = setTimeout(function () {
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: '{}'
+                }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+                    .then(function (result) {
+                        if (seq !== formulaRefreshSeq) return;
+                        if (result.ok && result.data && Array.isArray(result.data.formula_cells)
+                            && typeof window.ocPaintFormulaCells === 'function') {
+                            window.ocPaintFormulaCells(result.data.formula_cells);
+                        }
+                        setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
+                        if (result.ok) {
+                            setTimeout(function () { if (seq === formulaRefreshSeq) setFormulaStatus('', false); }, 1800);
+                        }
+                    })
+                    .catch(function () {
+                        if (seq !== formulaRefreshSeq) return;
+                        setFormulaStatus('Preračun formula nije uspeo', false);
+                    });
+            }, 120);
+        }
+        window.ocScheduleFormulaRefresh = scheduleFormulaRefresh;
 
         const gridRoot = gridRootBoot;
         const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
@@ -5007,9 +5290,9 @@ document.addEventListener('click', function (e) {
                 bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
             }
 
-            // Izbor ponude zahteva unetu maržu (TEP 0); deselekcija / predmer prolazi uvek.
+            // Offer pick requires FI % from TEP 0; clearing selection / predmer always allowed.
             if (bidId !== null && !marginDefined) {
-                alert('Marža nije uneta. Unesi Marža % u TEP 0 na tenderu, pa ponovo izaberi cenu.');
+                alert('FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.');
                 return;
             }
 
@@ -5051,7 +5334,13 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
-                    if (typeof window.ocPaintFormulaCells === 'function') window.ocPaintFormulaCells(data.formula_cells);
+                    if (Array.isArray(data.formula_cells) && data.formula_cells.length
+                        && typeof window.ocPaintFormulaCells === 'function') {
+                        window.ocPaintFormulaCells(data.formula_cells);
+                    }
+                    if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+                        window.ocScheduleFormulaRefresh();
+                    }
                     const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {
                         tr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
@@ -5449,6 +5738,181 @@ document.addEventListener('click', function (e) {
             e.preventDefault();
         });
     }
+
+    // Find in predmer / bid grid (Excel-like value search)
+    (function bindOcFind() {
+        const grid = document.getElementById('oc-cmp-scroll');
+        const input = document.getElementById('oc-find-input');
+        const countEl = document.getElementById('oc-find-count');
+        const prevBtn = document.getElementById('oc-find-prev');
+        const nextBtn = document.getElementById('oc-find-next');
+        if (!grid || !input) return;
+
+        let hits = [];
+        let hitIndex = -1;
+        let lastQuery = '';
+
+        function normalizeText(value) {
+            return String(value || '')
+                .replace(/\u00a0/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
+        function normalizeNumberKey(value) {
+            let raw = String(value || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+            if (!raw) return '';
+            if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
+            else if ((raw.match(/\./g) || []).length > 1) raw = raw.replace(/\./g, '');
+            const n = Number(raw);
+            if (!Number.isFinite(n)) return '';
+            return String(Math.round(n * 1000000) / 1000000);
+        }
+
+        function cellSearchText(td) {
+            const clone = td.cloneNode(true);
+            clone.querySelectorAll('.oc-cell-tools, .js-oc-cell-editor, .js-oc-insert-after, .js-oc-fali-badge, button, img, .badge, .oc-bid-info').forEach(function (el) {
+                el.remove();
+            });
+            return normalizeText(clone.textContent || '');
+        }
+
+        function clearHighlights() {
+            grid.querySelectorAll('.oc-find-hit, .oc-find-current').forEach(function (el) {
+                el.classList.remove('oc-find-hit', 'oc-find-current');
+            });
+        }
+
+        function setCount(text) {
+            if (countEl) countEl.textContent = text || '';
+        }
+
+        function revealSheetFor(td) {
+            const block = td.closest('.js-oc-sheet-block');
+            if (!block) return;
+            const key = block.getAttribute('data-oc-sheet-key') || '';
+            const tabs = document.getElementById('oc-sheet-tabs');
+            if (!tabs || !key) {
+                block.classList.remove('oc-sheet-hidden');
+                block.style.display = '';
+                return;
+            }
+            const active = tabs.getAttribute('data-active') || '__all__';
+            if (active === '__all__' || active === key) return;
+            const btn = tabs.querySelector('[data-oc-sheet-tab="' + key.replace(/"/g, '\\"') + '"]');
+            if (btn) btn.click();
+        }
+
+        function collectHits(query) {
+            const q = normalizeText(query);
+            const qNum = normalizeNumberKey(query);
+            if (!q) return [];
+            const out = [];
+            grid.querySelectorAll('td, th').forEach(function (td) {
+                if (td.closest('thead') && !td.classList.contains('oc-xl-rowhead')) {
+                    // still allow header search for labels
+                }
+                if (td.classList.contains('oc-xl-rowhead')) return;
+                const text = cellSearchText(td);
+                if (!text || text === '—') return;
+                let ok = text.indexOf(q) !== -1;
+                if (!ok && qNum !== '') {
+                    ok = normalizeNumberKey(text) === qNum;
+                }
+                if (ok) out.push(td);
+            });
+            return out;
+        }
+
+        function paintHits() {
+            clearHighlights();
+            hits.forEach(function (td) { td.classList.add('oc-find-hit'); });
+            if (hitIndex >= 0 && hits[hitIndex]) {
+                const cur = hits[hitIndex];
+                cur.classList.add('oc-find-current');
+                revealSheetFor(cur);
+                requestAnimationFrame(function () {
+                    cur.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+                });
+                setCount((hitIndex + 1) + ' / ' + hits.length);
+            } else if (lastQuery !== '') {
+                setCount(hits.length ? (hits.length + ' pogodaka') : 'Nema pogodaka');
+            } else {
+                setCount('');
+            }
+        }
+
+        function runFind(query, keepIndex) {
+            lastQuery = String(query || '');
+            hits = collectHits(lastQuery);
+            if (!hits.length) {
+                hitIndex = -1;
+                paintHits();
+                return;
+            }
+            if (!keepIndex || hitIndex < 0 || hitIndex >= hits.length) {
+                hitIndex = 0;
+            }
+            paintHits();
+        }
+
+        function step(delta) {
+            if (!lastQuery) {
+                runFind(input.value, false);
+                return;
+            }
+            if (!hits.length) {
+                runFind(lastQuery, false);
+                return;
+            }
+            hitIndex = (hitIndex + delta + hits.length) % hits.length;
+            paintHits();
+        }
+
+        let debounce = null;
+        input.addEventListener('input', function () {
+            if (debounce) clearTimeout(debounce);
+            debounce = setTimeout(function () {
+                runFind(input.value, false);
+            }, 180);
+        });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (e.shiftKey) step(-1);
+                else if (hits.length && normalizeText(input.value) === normalizeText(lastQuery)) step(1);
+                else runFind(input.value, false);
+            } else if (e.key === 'Escape') {
+                input.value = '';
+                lastQuery = '';
+                hits = [];
+                hitIndex = -1;
+                clearHighlights();
+                setCount('');
+                input.blur();
+            }
+        });
+        if (nextBtn) nextBtn.addEventListener('click', function () { step(1); });
+        if (prevBtn) prevBtn.addEventListener('click', function () { step(-1); });
+
+        document.addEventListener('keydown', function (e) {
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'f') {
+                if (typing && e.target !== input) return;
+                e.preventDefault();
+                input.focus();
+                input.select();
+                return;
+            }
+            if (e.key === 'F3') {
+                e.preventDefault();
+                if (e.shiftKey) step(-1);
+                else step(1);
+            }
+        });
+    })();
 
     // Horizontalni skrol predmera — strelice ispod sticky thead-a
     const scrollEl = document.getElementById('oc-cmp-scroll');

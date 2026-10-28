@@ -34,13 +34,13 @@ class OfferComparisonExcelWriter
 
         $title = $comparison->title ?: 'Predmer';
         $total = $composed['total'] ?? null;
-        $marginLabel = $withMargin ? ' — marža '.$margin.'%' : '';
+        $marginLabel = $withMargin ? ' — FI '.$margin.'%' : '';
         $sheet->setCellValue('A1', $title.$marginLabel.($total !== null ? ' — ukupno '.$total : ''));
         $sheet->mergeCells('A1:'.$lastCol.'1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
         $headers = $withMargin
-            ? ['R.br', 'Šifra', 'Opis', 'JM', 'Količina', 'Jedinična cena', 'Marža %', 'Cena sa maržom', 'Ukupno', 'Isporuka', 'Izvor', 'Oznaka']
+            ? ['R.br', 'Šifra', 'Opis', 'JM', 'Količina', 'Jedinična cena', 'FI %', 'Cena sa FI', 'Ukupno', 'Isporuka', 'Izvor', 'Oznaka']
             : ['R.br', 'Šifra', 'Opis', 'JM', 'Količina', 'Jedinična cena', 'Ukupno', 'Isporuka', 'Izvor', 'Oznaka'];
         foreach ($headers as $i => $header) {
             $sheet->setCellValueByColumnAndRow($i + 1, 2, $header);
