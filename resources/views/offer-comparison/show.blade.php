@@ -2433,6 +2433,9 @@
                                                         @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
                                                         @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
                                                         <span class="js-oc-cell-value" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutText }}</span>
+                                                        @if($layoutFormula !== '')
+                                                            <div class="oc-xl-formula" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutFormula }}</div>
+                                                        @endif
                                                     </td>
                                                 @endforeach
                                             </tr>
@@ -2677,6 +2680,9 @@
                                                   title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
                                         @else
                                             <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
+                                        @endif
+                                        @if($formulaText !== '')
+                                            <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
                                         @endif
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey,

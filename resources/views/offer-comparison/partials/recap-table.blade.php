@@ -252,6 +252,9 @@
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
                                           @if($isUnitPrice) data-oc-predmer-kind="cena" data-oc-original="{{ $unitOriginal }}" @endif
                                           @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>@if($offerFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $offerFiLabel }}%</span>@endif
+                                    @if($formulaCellsOnly && $hover !== '' && ($formula !== '' || preg_match('/^-?\d+(?:[.,]\d+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1))
+                                        <div class="oc-xl-formula">{{ $hover }}</div>
+                                    @endif
                                 </td>
                             @endforeach
                             @if($offerHead)

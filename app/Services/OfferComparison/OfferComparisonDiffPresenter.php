@@ -6,6 +6,7 @@ use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
+use App\Support\ExcelRecapFormulaLinker;
 use App\Support\PredmerPositionKey;
 use Illuminate\Support\Collection;
 
@@ -70,18 +71,12 @@ class OfferComparisonDiffPresenter
             return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
         });
 
-        // Ne preračunavaj PhpSpreadsheet na otvaranju — koristi keš sa poslednje
-        // promene izbora/pečata/izmene (refreshFormulas). Prvi put: prazno = Excel ćelije.
-        $formulaCache = is_array($comparison->meta['excel_formula_value_cache'] ?? null)
-            ? $comparison->meta['excel_formula_value_cache']
-            : [];
-        $linkedFormulas = is_array($formulaCache['by_match_key'] ?? null) ? $formulaCache['by_match_key'] : [];
-        $sheetFormulaValues = is_array($formulaCache['by_sheet'] ?? null) ? $formulaCache['by_sheet'] : [];
+        $formulaLinker = app(ExcelRecapFormulaLinker::class);
+        $linkedFormulas = $formulaLinker->values($comparison, $rows);
+        $formulaErrors = $formulaLinker->errors();
         foreach ($rows as $index => $row) {
             $key = (string) ($row['match_key'] ?? '');
-            $rows[$index]['grid_formula_values'] = is_array($linkedFormulas[$key] ?? null)
-                ? $linkedFormulas[$key]
-                : [];
+            $rows[$index]['grid_formula_values'] = $linkedFormulas[$key] ?? [];
         }
 
         $missingMaterijalCount = 0;
@@ -98,8 +93,8 @@ class OfferComparisonDiffPresenter
             'counts' => $counts,
             'rows' => $rows,
             'missing_materijal_count' => $missingMaterijalCount,
-            'formula_errors' => is_array($formulaCache['errors'] ?? null) ? $formulaCache['errors'] : [],
-            'formula_sheet_values' => $sheetFormulaValues,
+            'formula_errors' => $formulaErrors,
+            'formula_sheet_values' => $formulaLinker->sheetFormulaValues(),
         ];
     }
 

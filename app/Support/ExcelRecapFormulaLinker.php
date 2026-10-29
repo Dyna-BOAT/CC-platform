@@ -263,7 +263,6 @@ class ExcelRecapFormulaLinker
         }
 
         $calculated = $this->values($comparison, $rows);
-        $this->persistFormulaValueCache($comparison, $calculated);
         $limit = [];
         foreach ($sheets as $sheet) {
             $title = $this->sheetTitle((string) $sheet);
@@ -340,28 +339,6 @@ class ExcelRecapFormulaLinker
         }
 
         return $out;
-    }
-
-    /**
-     * Sačuvaj preračunate vrednosti da show ne mora ponovo PhpSpreadsheet.
-     *
-     * @param  array<string, list<mixed>>  $calculated
-     */
-    private function persistFormulaValueCache(OfferComparison $comparison, array $calculated): void
-    {
-        $fresh = $comparison->fresh();
-        if (! $fresh) {
-            return;
-        }
-        $meta = is_array($fresh->meta) ? $fresh->meta : [];
-        $meta['excel_formula_value_cache'] = [
-            'by_match_key' => $calculated,
-            'by_sheet' => $this->sheetFormulaValues,
-            'errors' => $this->errors,
-            'at' => now()->toIso8601String(),
-        ];
-        $fresh->update(['meta' => $meta]);
-        $comparison->meta = $meta;
     }
 
     /**
