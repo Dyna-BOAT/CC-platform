@@ -2111,11 +2111,11 @@
                             'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
                             'applied_fi' => $offerMargin,
-                            'cmp_kinds' => implode(' ', array_values(array_unique(array_merge(
-                                is_array($recapRow['filters'] ?? null) ? $recapRow['filters'] : [(string) ($recapRow['kind'] ?? 'ok')],
-                                ! empty($recapRow['fali_materijal']) || ! empty($recapRow['fali_izvodjenje']) ? ['fali_materijal'] : [],
+                            'cmp_kinds' => implode(' ', array_values(array_unique(array_filter(array_merge(
+                                is_array($recapRow['filters'] ?? null) ? $recapRow['filters'] : [trim((string) ($recapRow['kind'] ?? 'ok'))],
+                                (! empty($recapRow['fali_materijal']) || ! empty($recapRow['fali_izvodjenje'])) ? ['fali_materijal'] : [],
                                 ! empty($recapRow['naknadni_radovi']) ? ['naknadni'] : []
-                            ))),
+                            ))))),
                         ];
                         if ($isManualInsert) {
                             foreach ($naknadniPending as $pendingIndex => $pendingRow) {
