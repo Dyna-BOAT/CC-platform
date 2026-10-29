@@ -274,7 +274,7 @@
                                                         <tr>
                                                             <th>Sheet</th>
                                                             <th class="text-end">Izlazna (bez FI)</th>
-                                                            <th class="text-center text-muted" style="width:4rem;" title="Procenat FI — uskoro">·</th>
+                                                            <th class="text-center text-nowrap" style="min-width:5rem;">FI %</th>
                                                             <th class="text-end">Sa FI</th>
                                                         </tr>
                                                     </thead>
@@ -283,8 +283,11 @@
                                                             @php
                                                                 $posCount = count($sheetRecap['positions'] ?? []);
                                                                 $posTip = (string) ($sheetRecap['positions_tip'] ?? '');
+                                                                $marginLabel = (string) ($sheetRecap['margin_label'] ?? '—');
+                                                                $marginTip = (string) ($sheetRecap['margin_tip'] ?? '');
+                                                                $rowTip = $marginTip !== '' ? $marginTip : (($posCount > 1) ? $posTip : '');
                                                             @endphp
-                                                            <tr @if($posCount > 1 && $posTip !== '') title="{{ $posTip }}" @endif>
+                                                            <tr @if($rowTip !== '') title="{{ $rowTip }}" @endif>
                                                                 <td>
                                                                     <span class="{{ $posCount > 1 ? 'text-decoration-underline text-decoration-dotted' : '' }}">
                                                                         {{ $sheetRecap['label'] }}
@@ -294,16 +297,24 @@
                                                                     @endif
                                                                 </td>
                                                                 <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['base'] ?? 0) }}</td>
-                                                                <td class="text-center text-muted">—</td>
+                                                                <td class="text-center text-nowrap {{ $marginTip !== '' ? 'text-decoration-underline text-decoration-dotted' : '' }}">
+                                                                    {{ $marginLabel }}
+                                                                </td>
                                                                 <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['fi'] ?? 0) }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </tbody>
                                                     <tfoot>
-                                                        <tr class="fw-semibold">
+                                                        @php
+                                                            $totalMarginLabel = (string) ($fiRecap['margin_label'] ?? '—');
+                                                            $totalMarginTip = (string) ($fiRecap['margin_tip'] ?? '');
+                                                        @endphp
+                                                        <tr class="fw-semibold" @if($totalMarginTip !== '') title="{{ $totalMarginTip }}" @endif>
                                                             <td>Ukupno</td>
                                                             <td class="text-end text-nowrap">{{ $fmtMoney($fiRecap['base_total'] ?? 0) }}</td>
-                                                            <td class="text-center text-muted">—</td>
+                                                            <td class="text-center text-nowrap {{ $totalMarginTip !== '' ? 'text-decoration-underline text-decoration-dotted' : '' }}">
+                                                                {{ $totalMarginLabel }}
+                                                            </td>
                                                             <td class="text-end text-nowrap">{{ $fmtMoney($fiRecap['fi_total'] ?? 0) }}</td>
                                                         </tr>
                                                     </tfoot>

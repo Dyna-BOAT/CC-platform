@@ -4508,7 +4508,7 @@ class OfferComparisonController extends Controller
      * Uporedna rekapitulacija za listu analiza: izabrane cene bez FI i sa FI, po sheetu.
      *
      * @param  \Illuminate\Support\Collection<int, OfferComparison>  $comparisons
-     * @return array<int, array{sheets: list<array{label: string, base: float, fi: float, positions: list<string>, positions_tip: string}>, base_total: float, fi_total: float}>
+     * @return array<int, array{sheets: list<array{label: string, base: float, fi: float, margins: list<float>, margin_label: string, margin_tip: string, positions: list<string>, positions_tip: string}>, base_total: float, fi_total: float, margins: list<float>, margin_label: string, margin_tip: string}>
      */
     private function listFiRecapsForComparisons($comparisons): array
     {
@@ -4545,6 +4545,7 @@ class OfferComparisonController extends Controller
             $buckets = [];
             $baseTotal = 0.0;
             $fiTotal = 0.0;
+            $allMarginEntries = [];
             foreach ($composed['lines'] ?? [] as $composedLine) {
                 if (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
                     continue;
@@ -4594,11 +4595,21 @@ class OfferComparisonController extends Controller
                         'base' => 0.0,
                         'fi' => 0.0,
                         'positions' => [],
+                        'margin_entries' => [],
                     ];
                 }
+                $posLabel = $this->shortPositionLabel($line);
                 $buckets[$key]['base'] = round($buckets[$key]['base'] + $baseUk, 4);
                 $buckets[$key]['fi'] = round($buckets[$key]['fi'] + $fiUk, 4);
-                $buckets[$key]['positions'][] = $this->shortPositionLabel($line);
+                $buckets[$key]['positions'][] = $posLabel;
+                $buckets[$key]['margin_entries'][] = [
+                    'label' => $posLabel,
+                    'margin' => $margin,
+                ];
+                $allMarginEntries[] = [
+                    'label' => $posLabel,
+                    'margin' => $margin,
+                ];
                 $baseTotal = round($baseTotal + $baseUk, 4);
                 $fiTotal = round($fiTotal + $fiUk, 4);
             }
@@ -4614,23 +4625,96 @@ class OfferComparisonController extends Controller
                 if (count($positions) > 12) {
                     $tipParts[] = '… +'.(count($positions) - 12);
                 }
+                $marginSummary = $this->summarizeListFiMargins($bucket['margin_entries']);
                 $sheets[] = [
                     'label' => $bucket['label'],
                     'base' => (float) $bucket['base'],
                     'fi' => (float) $bucket['fi'],
+                    'margins' => $marginSummary['margins'],
+                    'margin_label' => $marginSummary['label'],
+                    'margin_tip' => $marginSummary['tip'],
                     'positions' => $positions,
                     'positions_tip' => $tipParts === [] ? '' : implode(' · ', $tipParts),
                 ];
             }
 
+            $totalMargins = $this->summarizeListFiMargins($allMarginEntries);
             $out[(int) $comparison->id] = [
                 'sheets' => $sheets,
                 'base_total' => $baseTotal,
                 'fi_total' => $fiTotal,
+                'margins' => $totalMargins['margins'],
+                'margin_label' => $totalMargins['label'],
+                'margin_tip' => $totalMargins['tip'],
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<array{label: string, margin: float|null}>  $entries
+     * @return array{margins: list<float>, label: string, tip: string}
+     */
+    private function summarizeListFiMargins(array $entries): array
+    {
+        $fmt = function (?float $margin): string {
+            if ($margin === null) {
+                return 'bez FI';
+            }
+
+            return rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',').'%';
+        };
+
+        $unique = [];
+        $tipParts = [];
+        foreach ($entries as $entry) {
+            $margin = $entry['margin'];
+            $key = $margin === null ? 'null' : (string) round((float) $margin, 4);
+            if ($margin !== null) {
+                $unique[$key] = round((float) $margin, 4);
+            } else {
+                $unique[$key] = null;
+            }
+            $tipParts[] = $entry['label'].': '.$fmt($margin === null ? null : (float) $margin);
+        }
+
+        $margins = array_values(array_filter($unique, fn ($v) => $v !== null));
+        sort($margins);
+
+        if ($unique === []) {
+            return ['margins' => [], 'label' => '—', 'tip' => ''];
+        }
+
+        $hasNone = array_key_exists('null', $unique);
+
+        if (count($unique) === 1) {
+            $only = reset($unique);
+
+            return [
+                'margins' => $only === null ? [] : [$only],
+                'label' => $fmt($only === null ? null : (float) $only),
+                'tip' => '',
+            ];
+        }
+
+        $labelParts = [];
+        foreach ($margins as $pct) {
+            $labelParts[] = $fmt((float) $pct);
+        }
+        if ($hasNone) {
+            $labelParts[] = 'bez FI';
+        }
+        $tipLimited = array_slice($tipParts, 0, 12);
+        if (count($tipParts) > 12) {
+            $tipLimited[] = '… +'.(count($tipParts) - 12);
+        }
+
+        return [
+            'margins' => $margins,
+            'label' => implode(' / ', $labelParts),
+            'tip' => implode(' · ', $tipLimited),
+        ];
     }
 
     private function shortPositionLabel(OfferComparisonLine $line): string
