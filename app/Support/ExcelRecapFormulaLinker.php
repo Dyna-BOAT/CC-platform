@@ -446,17 +446,17 @@ class ExcelRecapFormulaLinker
      */
     private function chosenPrices(OfferComparison $comparison): array
     {
-        $factor = $this->marginFactor($comparison);
-        if ($factor === null) {
-            return [];
-        }
+        $defaultFactor = $this->marginFactor($comparison);
         $comparison->loadMissing('bids');
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $izborFi = is_array($comparison->meta['izbor_fi'] ?? null) ? $comparison->meta['izbor_fi'] : [];
+        $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
         $previous = $comparison->relationLoaded('lines') ? $comparison->getRelation('lines') : null;
         // Compose over every line so rekapitulacija sees picks from sheets not in the current view.
         $comparison->setRelation('lines', $comparison->lines()->with('values')->get());
         try {
             $composedLines = app(OfferComparisonComposer::class)->compose($comparison)['lines'];
+            $linesById = $comparison->lines->keyBy(fn ($line) => (int) $line->id);
         } finally {
             if ($previous !== null) {
                 $comparison->setRelation('lines', $previous);
@@ -469,18 +469,52 @@ class ExcelRecapFormulaLinker
             if (empty($row['source_bid_id']) || ! is_numeric($row['cena'] ?? null)) {
                 continue;
             }
+            $lineId = (int) ($row['line_id'] ?? 0);
+            $line = $linesById->get($lineId);
+            $factor = $this->lineMarginFactor($line, $pecatLinije, $izborFi, $defaultFactor);
+            if ($factor === null) {
+                continue;
+            }
             $cena = OfferPriceFormat::round(((float) $row['cena']) * $factor, $format);
             if ($cena === null) {
                 continue;
             }
             $qty = is_numeric($row['kolicina'] ?? null) ? (float) $row['kolicina'] : null;
-            $out[(int) ($row['line_id'] ?? 0)] = [
+            $out[$lineId] = [
                 'cena' => $cena,
                 'ukupno' => $qty !== null ? round($qty * $cena, 4) : null,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $pecatLinije
+     * @param  array<string, mixed>  $izborFi
+     */
+    private function lineMarginFactor(?OfferComparisonLine $line, array $pecatLinije, array $izborFi, ?float $defaultFactor): ?float
+    {
+        if (! $line) {
+            return $defaultFactor;
+        }
+        $key = (string) $line->id;
+        $selected = array_filter([
+            (int) ($line->selected_bid_id ?? 0),
+            (int) ($line->selected_rad_bid_id ?? 0),
+            (int) ($line->selected_materijal_bid_id ?? 0),
+        ]);
+        $pecat = is_array($pecatLinije[$key] ?? null) ? $pecatLinije[$key] : null;
+        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
+        if ($pecatBid > 0 && in_array($pecatBid, $selected, true) && isset($pecat['margin_percent'])) {
+            return 1 + (round((float) $pecat['margin_percent'], 4) / 100);
+        }
+        $izbor = is_array($izborFi[$key] ?? null) ? $izborFi[$key] : null;
+        if ($selected !== [] && isset($izbor['margin_percent'])) {
+            return 1 + (round((float) $izbor['margin_percent'], 4) / 100);
+        }
+
+        return $defaultFactor;
     }
 
     private function marginFactor(OfferComparison $comparison): ?float

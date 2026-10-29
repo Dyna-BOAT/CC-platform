@@ -384,6 +384,19 @@
         right: 0.45rem;
     }
     .oc-scroll-btn.d-none-force { display: none !important; }
+    .oc-fi-badge {
+        display: inline-block;
+        margin-left: 0.3rem;
+        padding: 0 0.3rem;
+        border-radius: 0.25rem;
+        font-size: 0.68rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: #13243a;
+        background: #ffd400;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
     .oc-tip {
         position: relative;
     }
@@ -2038,11 +2051,21 @@
                             || (int) ($offerSelectedRad ?? 0) === $offerPecatBid
                             || (int) ($offerSelectedMat ?? 0) === $offerPecatBid
                         );
-                        $offerMargin = ($offerPecatOn && isset($offerPecat['margin_percent']))
-                            ? (float) $offerPecat['margin_percent']
-                            : (float) ($marginPercent ?? 0);
-                        $offerFactor = ($offerPecatOn || ($marginDefined ?? false)) ? (1 + ($offerMargin / 100)) : 1.0;
-                        $offerUnit = (! $offerPickedPredmer && $offerCenaRaw !== null && ($offerPecatOn || ($marginDefined ?? false)))
+                        $offerHasSelection = ! $offerPickedPredmer;
+                        $offerIzborFi = is_array($comparison->meta['izbor_fi'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['izbor_fi'][(string) $offerLineId]
+                            : null;
+                        if ($offerPecatOn && isset($offerPecat['margin_percent'])) {
+                            $offerMargin = (float) $offerPecat['margin_percent'];
+                        } elseif ($offerHasSelection && isset($offerIzborFi['margin_percent'])) {
+                            $offerMargin = (float) $offerIzborFi['margin_percent'];
+                        } elseif ($offerHasSelection && ($marginDefined ?? false)) {
+                            $offerMargin = (float) ($marginPercent ?? 0);
+                        } else {
+                            $offerMargin = null;
+                        }
+                        $offerFactor = $offerMargin !== null ? (1 + ($offerMargin / 100)) : 1.0;
+                        $offerUnit = ($offerHasSelection && $offerCenaRaw !== null && $offerMargin !== null)
                             ? \App\Support\OfferPriceFormat::round($offerCenaRaw * $offerFactor, $priceFormat)
                             : null;
                         if ($offerPecatOn && isset($offerPecat['cena']) && is_numeric($offerPecat['cena'])) {
@@ -2078,6 +2101,7 @@
                             'file' => trim((string) ($recapRow['source_file'] ?? '')),
                             'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
+                            'applied_fi' => $offerMargin,
                         ];
                         if ($isManualInsert) {
                             foreach ($naknadniPending as $pendingIndex => $pendingRow) {
@@ -2440,14 +2464,31 @@
                                 || (int) ($selectedRad ?? 0) === $pecatBidId
                                 || (int) ($selectedMat ?? 0) === $pecatBidId
                             );
-                            $lineMargin = ($pecatNaIzboru && isset($pecatLinija['margin_percent']))
-                                ? (float) $pecatLinija['margin_percent']
-                                : (float) ($marginPercent ?? 0);
-                            $marginFactor = ($pecatNaIzboru || ($marginDefined ?? false)) ? (1 + ($lineMargin / 100)) : 1.0;
+                            $izborFi = is_array($comparison->meta['izbor_fi'][(string) $lineId] ?? null)
+                                ? $comparison->meta['izbor_fi'][(string) $lineId]
+                                : null;
+                            $hasOfferSelection = ! $predmerPicked;
+                            if ($pecatNaIzboru && isset($pecatLinija['margin_percent'])) {
+                                $appliedFi = (float) $pecatLinija['margin_percent'];
+                            } elseif ($hasOfferSelection && isset($izborFi['margin_percent'])) {
+                                $appliedFi = (float) $izborFi['margin_percent'];
+                            } elseif ($hasOfferSelection && ($marginDefined ?? false)) {
+                                $appliedFi = (float) ($marginPercent ?? 0);
+                            } else {
+                                $appliedFi = null;
+                            }
+                            $lineMargin = $appliedFi ?? 0.0;
+                            $marginFactor = $appliedFi !== null ? (1 + ($lineMargin / 100)) : 1.0;
+                            $fiBadgeLabel = null;
+                            if ($appliedFi !== null) {
+                                $fiBadgeLabel = abs($appliedFi - round($appliedFi)) < 0.0001
+                                    ? (string) (int) round($appliedFi)
+                                    : rtrim(rtrim(number_format($appliedFi, 2, ',', ''), '0'), ',');
+                            }
                             $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
                                 ? (float) $composedRow['cena']
                                 : null;
-                            $writeSelectedToPredmer = ! $predmerPicked && ($pecatNaIzboru || ($marginDefined ?? false));
+                            $writeSelectedToPredmer = $hasOfferSelection && $appliedFi !== null;
                             $formulaQty = null;
                             $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
                             if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
@@ -2517,6 +2558,7 @@
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
+                            data-applied-fi="{{ $appliedFi !== null ? $appliedFi : '' }}"
                             data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
@@ -2620,7 +2662,7 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>
+                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
                                         @else
                                             <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
                                         @endif
@@ -2694,7 +2736,7 @@
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="cena"
                                       data-oc-original="{{ $origCena }}"
-                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>
+                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell, 'digitron' => true])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
@@ -2710,7 +2752,7 @@
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @endif
-                            @include('offer-comparison.partials.bid-cells')
+                            @include('offer-comparison.partials.bid-cells', ['appliedFi' => $appliedFi, 'fiBadgeLabel' => $fiBadgeLabel])
                         </tr>
                     @endforeach
                 </tbody>
@@ -5033,6 +5075,52 @@ document.addEventListener('click', function (e) {
             }
         }
 
+        function fiBadgeText(margin) {
+            if (margin === null || margin === undefined || margin === '') return '';
+            const n = Number(margin);
+            if (!Number.isFinite(n)) return '';
+            const label = Math.abs(n - Math.round(n)) < 0.0001
+                ? String(Math.round(n))
+                : String(n).replace('.', ',');
+            return 'FI ' + label + '%';
+        }
+
+        function paintFiBadges(tr, margin) {
+            const text = fiBadgeText(margin);
+            tr.setAttribute('data-applied-fi', text ? String(margin) : '');
+            tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
+            if (!text) return;
+            const hidePredmer = gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1';
+            const combined = tr.getAttribute('data-selected-bid') || '';
+            const rad = tr.getAttribute('data-selected-rad') || '';
+            const mat = tr.getAttribute('data-selected-mat') || '';
+            tr.querySelectorAll('td[data-bid-kind="cena"]').forEach(function (td) {
+                const bid = td.getAttribute('data-bid-id') || '';
+                const picked = (combined !== '' && bid === combined)
+                    || (rad !== '' && bid === rad)
+                    || (mat !== '' && bid === mat);
+                if (!picked) return;
+                const badge = document.createElement('span');
+                badge.className = 'oc-fi-badge js-oc-fi-badge';
+                badge.title = 'FI dodat pri izboru cene';
+                badge.textContent = text;
+                const after = td.querySelector('.js-oc-pick-value, .js-oc-cell-value');
+                if (after && after.nextSibling) td.insertBefore(badge, after.nextSibling);
+                else td.appendChild(badge);
+            });
+            if (!hidePredmer && (combined || rad || mat)) {
+                const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
+                if (predmerCena && predmerCena.parentElement) {
+                    const badge = document.createElement('span');
+                    badge.className = 'oc-fi-badge js-oc-fi-badge';
+                    badge.title = 'FI dodat pri izboru cene';
+                    badge.textContent = text;
+                    if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
+                    else predmerCena.parentElement.appendChild(badge);
+                }
+            }
+        }
+
         function paintRow(tr, slots) {
             const combined = slots && slots.combined ? String(slots.combined) : '';
             const rad = slots && slots.rad ? String(slots.rad) : '';
@@ -5337,6 +5425,8 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
+                    const pickedNow = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    paintFiBadges(tr, pickedNow && data.composed ? data.composed.margin_percent : null);
                     if (Array.isArray(data.formula_cells) && data.formula_cells.length
                         && typeof window.ocPaintFormulaCells === 'function') {
                         window.ocPaintFormulaCells(data.formula_cells);

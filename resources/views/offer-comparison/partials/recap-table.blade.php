@@ -226,8 +226,19 @@
                                     }
                                     $isUnitPrice = ! $formulaCellsOnly && $formula === '' && ! $isTotalColumn && $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
                                     $unitOriginal = $text;
+                                    $unitFilled = false;
                                     if ($isUnitPrice && is_array($offer) && is_string($offer['cena_fill'] ?? null) && $offer['cena_fill'] !== '') {
                                         $text = $offer['cena_fill'];
+                                        $unitFilled = true;
+                                    }
+                                    $offerFi = is_array($offer) && isset($offer['applied_fi']) && is_numeric($offer['applied_fi'])
+                                        ? (float) $offer['applied_fi']
+                                        : null;
+                                    $offerFiLabel = null;
+                                    if ($unitFilled && $offerFi !== null) {
+                                        $offerFiLabel = abs($offerFi - round($offerFi)) < 0.0001
+                                            ? (string) (int) round($offerFi)
+                                            : rtrim(rtrim(number_format($offerFi, 2, ',', ''), '0'), ',');
                                     }
                                 @endphp
                                 <td data-oc-col="g-{{ $gridIndex }}"
@@ -238,7 +249,7 @@
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
                                           @if($isUnitPrice) data-oc-predmer-kind="cena" data-oc-original="{{ $unitOriginal }}" @endif
-                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
+                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>@if($offerFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $offerFiLabel }}%</span>@endif
                                     @if($formulaCellsOnly && $hover !== '' && ($formula !== '' || preg_match('/^-?\d+(?:[.,]\d+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1))
                                         <div class="oc-xl-formula">{{ $hover }}</div>
                                     @endif
@@ -255,6 +266,8 @@
                                         'selectedMat' => $offer['selected_mat'] ?? null,
                                         'izmenaPicks' => is_array($offer['izmena'] ?? null) ? $offer['izmena'] : [],
                                         'canWriteCell' => $canWriteOffer ?? false,
+                                        'appliedFi' => $offer['applied_fi'] ?? null,
+                                        'fiBadgeLabel' => null,
                                     ])
                                 @else
                                     <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>
@@ -316,6 +329,8 @@
                                             'selectedMat' => $insertOffer['selected_mat'] ?? null,
                                             'izmenaPicks' => is_array($insertOffer['izmena'] ?? null) ? $insertOffer['izmena'] : [],
                                             'canWriteCell' => $canWriteOffer ?? false,
+                                            'appliedFi' => $insertOffer['applied_fi'] ?? null,
+                                            'fiBadgeLabel' => null,
                                         ])
                                     @else
                                         <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>

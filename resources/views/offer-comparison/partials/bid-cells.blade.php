@@ -18,6 +18,13 @@
                                         $pickTitle = $canPick
                                             ? ('Dupli klik na vrednost: '.($picked ? 'deselektuj · ' : 'izaberi · ').$bidHover)
                                             : $bidHover;
+                                        $rowAppliedFi = $appliedFi ?? null;
+                                        $rowFiLabel = $fiBadgeLabel ?? null;
+                                        if ($picked && $rowFiLabel === null && $rowAppliedFi !== null) {
+                                            $rowFiLabel = abs($rowAppliedFi - round($rowAppliedFi)) < 0.0001
+                                                ? (string) (int) round($rowAppliedFi)
+                                                : rtrim(rtrim(number_format((float) $rowAppliedFi, 2, ',', ''), '0'), ',');
+                                        }
                                         $qtyChanged = ! empty($v['qty_diff']);
                                         $qtyTip = $qtyChanged
                                             ? ('Izmenjena količina na istoj poziciji. Predmer: '.$fmt($row['predmer_kolicina'] ?? null).' · Ponuda: '.$fmt($v['kolicina'] ?? null).' · '.$pickTitle)
@@ -86,7 +93,7 @@
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-oc-tip="{{ $jcNotePrice !== null ? 'Dupli klik na izmenu bira tu jediničnu cenu i ovu ponudu. '.$pickTitle : $pickTitle }}">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" @if($canPick) title="{{ $pickTitle }}" @endif>
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
-                                                </span>
+                                                </span>@if($picked && $rowFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $rowFiLabel }}%</span>@endif
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,
                                                     'cellKey' => 'b:'.$bid->id.':jc',

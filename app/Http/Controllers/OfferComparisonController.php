@@ -1511,6 +1511,15 @@ class OfferComparisonController extends Controller
             ];
         }
         $meta['pecat_linije'] = $pecatLinije;
+        $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
+        foreach ($predmerLines as $predmerLine) {
+            $izborFi[(string) $predmerLine['line_id']] = [
+                'margin_percent' => $margin,
+                'at' => now()->toIso8601String(),
+                'source' => 'pecat',
+            ];
+        }
+        $meta['izbor_fi'] = $izborFi;
         $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
         foreach ($predmerLines as $predmerLine) {
             unset($predmerJcIzmena[(string) $predmerLine['line_id']]);
@@ -2243,11 +2252,13 @@ class OfferComparisonController extends Controller
         $sourceBidId = is_array($composedLine) && ! empty($composedLine['source_bid_id'])
             ? (int) $composedLine['source_bid_id']
             : null;
+        $lineMargin = $this->appliedMarginPercent($comparison, $line);
         $priced = $this->totalFromMarginedUnit(
             $comparison,
             $rawCena,
             $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null),
-            $sourceBidId !== null
+            $sourceBidId !== null,
+            $lineMargin
         );
         $cena = $priced['cena'];
         $ukupno = $priced['ukupno'];
@@ -2286,10 +2297,15 @@ class OfferComparisonController extends Controller
      *
      * @return array{cena: float|null, ukupno: float|null, margin_percent: float}
      */
-    private function totalFromMarginedUnit(OfferComparison $comparison, ?float $unit, ?float $qty, bool $selectedOffer): array
-    {
-        $margin = $this->marginPercent($comparison);
-        $apply = $selectedOffer && $this->marginIsDefined($comparison);
+    private function totalFromMarginedUnit(
+        OfferComparison $comparison,
+        ?float $unit,
+        ?float $qty,
+        bool $selectedOffer,
+        ?float $marginOverride = null
+    ): array {
+        $margin = $marginOverride !== null ? round($marginOverride, 4) : $this->marginPercent($comparison);
+        $apply = $selectedOffer && ($marginOverride !== null || $this->marginIsDefined($comparison));
         $cena = $unit;
         if ($apply && $unit !== null) {
             $factor = 1 + ($margin / 100);
@@ -2301,6 +2317,55 @@ class OfferComparisonController extends Controller
             'ukupno' => ($cena !== null && $qty !== null) ? round($qty * $cena, 4) : null,
             'margin_percent' => $margin,
         ];
+    }
+
+    /**
+     * FI used for this line: pečat, then FI sačuvan pri izboru, then TEP 0.
+     */
+    private function appliedMarginPercent(OfferComparison $comparison, OfferComparisonLine $line): ?float
+    {
+        $lineId = (string) $line->id;
+        $pecat = is_array($comparison->meta['pecat_linije'][$lineId] ?? null)
+            ? $comparison->meta['pecat_linije'][$lineId]
+            : null;
+        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
+        $selected = array_filter([
+            (int) ($line->selected_bid_id ?? 0),
+            (int) ($line->selected_rad_bid_id ?? 0),
+            (int) ($line->selected_materijal_bid_id ?? 0),
+        ]);
+        if ($pecatBid > 0 && in_array($pecatBid, $selected, true) && isset($pecat['margin_percent'])) {
+            return round((float) $pecat['margin_percent'], 4);
+        }
+        $izbor = is_array($comparison->meta['izbor_fi'][$lineId] ?? null)
+            ? $comparison->meta['izbor_fi'][$lineId]
+            : null;
+        if ($selected !== [] && isset($izbor['margin_percent'])) {
+            return round((float) $izbor['margin_percent'], 4);
+        }
+        if ($selected !== [] && $this->marginIsDefined($comparison)) {
+            return $this->marginPercent($comparison);
+        }
+
+        return null;
+    }
+
+    private function rememberIzborFi(OfferComparison $comparison, OfferComparisonLine $line, ?float $margin): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $map = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
+        $key = (string) $line->id;
+        if ($margin === null) {
+            unset($map[$key]);
+        } else {
+            $map[$key] = [
+                'margin_percent' => round($margin, 4),
+                'at' => now()->toIso8601String(),
+                'source' => 'izbor',
+            ];
+        }
+        $meta['izbor_fi'] = $map;
+        $comparison->update(['meta' => $meta]);
     }
 
     /**
@@ -3215,6 +3280,15 @@ class OfferComparisonController extends Controller
             $request->boolean('use_izmena'),
             ($request->boolean('use_izmena') && $bidId !== null) ? $parsedIzmena : null
         );
+        $line->refresh();
+        $stillSelected = (int) ($line->selected_bid_id ?? 0) > 0
+            || (int) ($line->selected_rad_bid_id ?? 0) > 0
+            || (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+        if (! $stillSelected) {
+            $this->rememberIzborFi($comparison, $line, null);
+        } elseif ($bidId !== null) {
+            $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison));
+        }
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
             : 'Vraćena cena predmera', [
@@ -3224,14 +3298,13 @@ class OfferComparisonController extends Controller
             'ponuda' => $bid?->displayLabel(),
             'mesto' => (string) $slot,
         ]);
-        $line->refresh();
         $workedNames = $this->markWorked($comparison, $line, $bidId);
 
         $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
-        $margin = $this->marginPercent($comparison);
-        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $this->marginIsDefined($comparison)) {
+        $margin = $this->appliedMarginPercent($comparison, $line);
+        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $margin !== null) {
             $rawUnit = ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== ''
                 ? (float) $composedLine['cena']
                 : null;
@@ -3239,11 +3312,12 @@ class OfferComparisonController extends Controller
                 $comparison,
                 $rawUnit,
                 $this->quantityForTotal($comparison, $line, $composedLine),
-                true
+                true,
+                $margin
             );
             $composedLine['cena'] = $priced['cena'];
             $composedLine['ukupno'] = $priced['ukupno'];
-            $composedLine['margin_percent'] = $margin;
+            $composedLine['margin_percent'] = $priced['margin_percent'];
         }
         $coverage = $line->priceCoverage(
             $comparison->bids,
