@@ -122,6 +122,8 @@ class OfferComparisonController extends Controller
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+        $comparisons->getCollection()->load(['lines.values']);
+        $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -135,7 +137,8 @@ class OfferComparisonController extends Controller
             'sentPonude',
             'canCopyComparison',
             'canViewLog',
-            'canDeleteVariant'
+            'canDeleteVariant',
+            'listFiRecaps'
         ));
     }
 
@@ -4499,6 +4502,150 @@ class OfferComparisonController extends Controller
         });
 
         return $rows;
+    }
+
+    /**
+     * Uporedna rekapitulacija za listu analiza: izabrane cene bez FI i sa FI, po sheetu.
+     *
+     * @param  \Illuminate\Support\Collection<int, OfferComparison>  $comparisons
+     * @return array<int, array{sheets: list<array{label: string, base: float, fi: float, positions: list<string>, positions_tip: string}>, base_total: float, fi_total: float}>
+     */
+    private function listFiRecapsForComparisons($comparisons): array
+    {
+        $composer = app(OfferComparisonComposer::class);
+        $out = [];
+        foreach ($comparisons as $comparison) {
+            if (! $comparison instanceof OfferComparison) {
+                continue;
+            }
+            $comparison->loadMissing(['lines.values', 'bids', 'tender']);
+            $selected = $comparison->lines
+                ->filter(fn ($line) => $line->in_predmer
+                    && $line->hasChosenPrice()
+                    && $comparison->lineCountsForObrada($line))
+                ->values();
+            if ($selected->isEmpty()) {
+                continue;
+            }
+
+            $hadLines = $comparison->relationLoaded('lines');
+            $savedLines = $hadLines ? $comparison->getRelation('lines') : null;
+            $comparison->setRelation('lines', $selected);
+            try {
+                $composed = $composer->compose($comparison);
+            } finally {
+                if ($hadLines) {
+                    $comparison->setRelation('lines', $savedLines);
+                } else {
+                    $comparison->unsetRelation('lines');
+                }
+            }
+
+            $linesById = $selected->keyBy(fn ($line) => (int) $line->id);
+            $buckets = [];
+            $baseTotal = 0.0;
+            $fiTotal = 0.0;
+            foreach ($composed['lines'] ?? [] as $composedLine) {
+                if (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
+                    continue;
+                }
+                $lineId = (int) ($composedLine['line_id'] ?? 0);
+                $line = $linesById->get($lineId);
+                if (! $line) {
+                    continue;
+                }
+                $qty = ($composedLine['kolicina'] ?? null);
+                $qty = ($qty === null || $qty === '') ? null : (float) $qty;
+                if ($qty === null && $line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
+                    $qty = (float) $line->predmer_kolicina;
+                }
+                if ($qty === null) {
+                    continue;
+                }
+                $unit = (float) $composedLine['cena'];
+                $baseUk = round($qty * $unit, 4);
+                $margin = $this->appliedMarginPercent($comparison, $line);
+                $priced = $this->totalFromMarginedUnit($comparison, $unit, $qty, true, $margin);
+                $pecat = is_array($comparison->meta['pecat_linije'][(string) $lineId] ?? null)
+                    ? $comparison->meta['pecat_linije'][(string) $lineId]
+                    : null;
+                $pecatBid = (int) ($pecat['bid_id'] ?? 0);
+                $selectedIds = array_filter([
+                    (int) ($line->selected_bid_id ?? 0),
+                    (int) ($line->selected_rad_bid_id ?? 0),
+                    (int) ($line->selected_materijal_bid_id ?? 0),
+                ]);
+                if ($pecatBid > 0 && in_array($pecatBid, $selectedIds, true) && isset($pecat['ukupno']) && is_numeric($pecat['ukupno'])) {
+                    $fiUk = (float) $pecat['ukupno'];
+                } elseif ($pecatBid > 0 && in_array($pecatBid, $selectedIds, true) && isset($pecat['cena']) && is_numeric($pecat['cena'])) {
+                    $fiUk = round($qty * (float) $pecat['cena'], 4);
+                } else {
+                    $fiUk = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $baseUk;
+                }
+
+                $file = trim((string) ($line->source_file ?? ''));
+                $sheet = trim((string) ($line->source_sheet ?? ''));
+                $short = preg_match('/^F\d+:\s*(.+)$/u', $sheet, $m) ? $m[1] : $sheet;
+                $label = $short !== '' ? $short : ($file !== '' ? $file : 'Bez sheeta');
+                $key = $file.'|'.$sheet;
+                if (! isset($buckets[$key])) {
+                    $buckets[$key] = [
+                        'label' => $label,
+                        'base' => 0.0,
+                        'fi' => 0.0,
+                        'positions' => [],
+                    ];
+                }
+                $buckets[$key]['base'] = round($buckets[$key]['base'] + $baseUk, 4);
+                $buckets[$key]['fi'] = round($buckets[$key]['fi'] + $fiUk, 4);
+                $buckets[$key]['positions'][] = $this->shortPositionLabel($line);
+                $baseTotal = round($baseTotal + $baseUk, 4);
+                $fiTotal = round($fiTotal + $fiUk, 4);
+            }
+
+            if ($buckets === []) {
+                continue;
+            }
+
+            $sheets = [];
+            foreach ($buckets as $bucket) {
+                $positions = array_values(array_unique(array_filter($bucket['positions'])));
+                $tipParts = array_slice($positions, 0, 12);
+                if (count($positions) > 12) {
+                    $tipParts[] = '… +'.(count($positions) - 12);
+                }
+                $sheets[] = [
+                    'label' => $bucket['label'],
+                    'base' => (float) $bucket['base'],
+                    'fi' => (float) $bucket['fi'],
+                    'positions' => $positions,
+                    'positions_tip' => $tipParts === [] ? '' : implode(' · ', $tipParts),
+                ];
+            }
+
+            $out[(int) $comparison->id] = [
+                'sheets' => $sheets,
+                'base_total' => $baseTotal,
+                'fi_total' => $fiTotal,
+            ];
+        }
+
+        return $out;
+    }
+
+    private function shortPositionLabel(OfferComparisonLine $line): string
+    {
+        $sifra = trim((string) ($line->sifra ?? ''));
+        if ($sifra !== '') {
+            return $sifra;
+        }
+        $rb = trim((string) ($line->redni_broj ?? ''));
+        if ($rb !== '') {
+            return 'rb '.$rb;
+        }
+        $opis = trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($line->opis ?? ''))) ?? '');
+
+        return $opis !== '' ? \Illuminate\Support\Str::limit($opis, 36) : ('#'.$line->id);
     }
 
     /**

@@ -133,9 +133,25 @@
                 </thead>
                 <tbody>
                     @forelse($comparisons as $c)
+                        @php
+                            $fiRecap = ($listFiRecaps ?? [])[(int) $c->id] ?? null;
+                            $fmtMoney = fn ($n) => number_format((float) $n, 2, ',', '.');
+                        @endphp
                         <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
                             <td>{{ $c->id }}</td>
-                            <td>{{ $c->title }}</td>
+                            <td>
+                                <div>{{ $c->title }}</div>
+                                @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
+                                    <button type="button"
+                                            class="btn btn-link btn-sm p-0 mt-1 oc-list-fi-toggle"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#oc-list-fi-{{ $c->id }}"
+                                            aria-expanded="false"
+                                            aria-controls="oc-list-fi-{{ $c->id }}">
+                                        <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
+                                    </button>
+                                @endif
+                            </td>
                             <td class="small">
                                 @if($c->tender) Tender: {{ $c->tender->name }}<br>@endif
                                 @if($c->project) Projekat: {{ $c->project->name }}@endif
@@ -247,6 +263,57 @@
                                 </div>
                             </td>
                         </tr>
+                        @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
+                            <tr class="oc-list-fi-row">
+                                <td colspan="9" class="p-0 border-0">
+                                    <div id="oc-list-fi-{{ $c->id }}" class="collapse">
+                                        <div class="px-3 py-2 bg-light border-bottom">
+                                            <div class="table-responsive">
+                                                <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            <th>Sheet</th>
+                                                            <th class="text-end">Izlazna (bez FI)</th>
+                                                            <th class="text-center text-muted" style="width:4rem;" title="Procenat FI — uskoro">·</th>
+                                                            <th class="text-end">Sa FI</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach($fiRecap['sheets'] as $sheetRecap)
+                                                            @php
+                                                                $posCount = count($sheetRecap['positions'] ?? []);
+                                                                $posTip = (string) ($sheetRecap['positions_tip'] ?? '');
+                                                            @endphp
+                                                            <tr @if($posCount > 1 && $posTip !== '') title="{{ $posTip }}" @endif>
+                                                                <td>
+                                                                    <span class="{{ $posCount > 1 ? 'text-decoration-underline text-decoration-dotted' : '' }}">
+                                                                        {{ $sheetRecap['label'] }}
+                                                                    </span>
+                                                                    @if($posCount > 1)
+                                                                        <span class="badge text-bg-secondary ms-1">{{ $posCount }}</span>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['base'] ?? 0) }}</td>
+                                                                <td class="text-center text-muted">—</td>
+                                                                <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['fi'] ?? 0) }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                    <tfoot>
+                                                        <tr class="fw-semibold">
+                                                            <td>Ukupno</td>
+                                                            <td class="text-end text-nowrap">{{ $fmtMoney($fiRecap['base_total'] ?? 0) }}</td>
+                                                            <td class="text-center text-muted">—</td>
+                                                            <td class="text-end text-nowrap">{{ $fmtMoney($fiRecap['fi_total'] ?? 0) }}</td>
+                                                        </tr>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endif
                     @empty
                         <tr>
                             <td colspan="9" class="text-muted">Nema poređenja. Kreiraj novo — sa ili bez tendera/projekta.</td>
@@ -265,6 +332,11 @@
     </div>
 </div>
 
+<style>
+.oc-list-fi-toggle .bi-chevron-down { transition: transform .15s ease; }
+.oc-list-fi-toggle[aria-expanded="true"] .bi-chevron-down { transform: rotate(-180deg); }
+.oc-list-fi-table td[title] { cursor: help; }
+</style>
 <script>
 (function () {
     const tender = document.getElementById('oc-hub-tender');
