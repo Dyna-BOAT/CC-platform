@@ -2446,48 +2446,92 @@ class OfferComparisonController extends Controller
             'label' => 'required|string|max:255',
             'poslovni_partner_id' => 'nullable|exists:poslovni_partners,id',
             'tip_angazovanja' => 'required|in:materijal,rad,radimaterijal',
+            'idempotency_key' => 'nullable|string|min:16|max:64',
         ]);
 
-        $maxOrder = (int) $comparison->bids()->max('sort_order');
-        $bid = OfferComparisonBid::create([
-            'offer_comparison_id' => $comparison->id,
-            'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
-            'label' => $data['label'],
-            'tip_angazovanja' => $data['tip_angazovanja'],
-            'drive_file_id' => null,
-            'file_url' => null,
-            'file_name' => null,
-            'sort_order' => $maxOrder + 1,
-            'meta' => [
-                'manual_entry' => true,
-                'rucna_kalkulacija' => true,
-            ],
-        ]);
+        $label = trim((string) $data['label']);
+        $duplicateExists = function () use ($comparison, $label): bool {
+            return $comparison->bids()
+                ->where('label', $label)
+                ->get()
+                ->contains(fn (OfferComparisonBid $bid) => $bid->isRucnaKalkulacija());
+        };
+        if ($duplicateExists()) {
+            return back()
+                ->withInput()
+                ->with('error', 'Ručna kalkulacija sa oznakom „'.$label.'” već postoji.');
+        }
 
-        $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id', 'opis', 'predmer_kolicina']);
-        foreach ($predmerLines as $line) {
-            OfferComparisonLineValue::updateOrCreate(
-                [
+        $idempotencyKey = trim((string) ($data['idempotency_key'] ?? ''));
+        if ($idempotencyKey !== '') {
+            $idempCacheKey = 'oc-manual-bid-idemp:'.$comparison->id.':'.$idempotencyKey;
+            if (! \Illuminate\Support\Facades\Cache::add($idempCacheKey, 1, now()->addMinutes(15))) {
+                return redirect()
+                    ->route('offer-comparison.show', $comparison)
+                    ->with('success', 'Ponuda za ručnu kalkulaciju je već dodata. Osveži stranicu ako je još ne vidiš.');
+            }
+        }
+
+        $lock = \Illuminate\Support\Facades\Cache::lock('oc-manual-bid-create:'.$comparison->id, 120);
+        if (! $lock->get()) {
+            return back()
+                ->withInput()
+                ->with('error', 'Dodavanje ručne kalkulacije je već u toku. Sačekaj ili osveži stranicu.');
+        }
+
+        try {
+            if ($duplicateExists()) {
+                return back()
+                    ->withInput()
+                    ->with('error', 'Ručna kalkulacija sa oznakom „'.$label.'” već postoji.');
+            }
+
+            $maxOrder = (int) $comparison->bids()->max('sort_order');
+            $bid = OfferComparisonBid::create([
+                'offer_comparison_id' => $comparison->id,
+                'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
+                'label' => $label,
+                'tip_angazovanja' => $data['tip_angazovanja'],
+                'drive_file_id' => null,
+                'file_url' => null,
+                'file_name' => null,
+                'sort_order' => $maxOrder + 1,
+                'meta' => [
+                    'manual_entry' => true,
+                    'rucna_kalkulacija' => true,
+                ],
+            ]);
+
+            $predmerLines = $comparison->lines()->where('in_predmer', true)->get(['id', 'opis', 'predmer_kolicina']);
+            $now = now();
+            $rows = [];
+            foreach ($predmerLines as $line) {
+                $rows[] = [
                     'offer_comparison_line_id' => $line->id,
                     'offer_comparison_bid_id' => $bid->id,
-                ],
-                [
                     'status' => OfferComparisonLineValue::STATUS_OK,
                     'kolicina' => $line->predmer_kolicina,
                     'cena' => null,
                     'ukupno' => null,
                     'opis' => $line->opis,
-                ]
-            );
-        }
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            foreach (array_chunk($rows, 500) as $chunk) {
+                OfferComparisonLineValue::insert($chunk);
+            }
 
-        $this->logPrep($comparison, 'rucna_ponuda', $bid->displayLabel(), [
-            'ponuda' => $bid->displayLabel(),
-        ]);
+            $this->logPrep($comparison, 'rucna_ponuda', $bid->displayLabel(), [
+                'ponuda' => $bid->displayLabel(),
+            ]);
+        } finally {
+            $lock->release();
+        }
 
         return redirect()
             ->route('offer-comparison.show', $comparison)
-            ->with('success', 'Dodata ponuda za ručnu kalkulaciju „'.$bid->displayLabel().'”. Jediničnu cenu upiši olovkom ili digitronom.');
+            ->with('success', 'Dodata ponuda za ručnu kalkulaciju „'.$label.'”. Jediničnu cenu upiši olovkom ili digitronom.');
     }
 
     public function storeManualLines(Request $request, OfferComparison $comparison, OfferComparisonBid $bid)

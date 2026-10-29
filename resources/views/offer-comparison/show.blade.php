@@ -2845,9 +2845,9 @@
         <div class="small text-muted mt-2">
             {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
-            Dupli klik na vrednost ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u istu kolonu predmera; bez unetog FI izbor nije moguć.
+            Dupli klik na jediničnu cenu ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u predmer (plavo se označi samo ta ćelija); bez unetog FI izbor nije moguć.
             Ponovni dupli klik deselektuje (vraća predmer).
-            Dupli klik na drugu ponudu za istu poziciju zamenjuje prethodni izbor.
+            Dupli klik na drugu jediničnu cenu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
             Na ponudi za ručnu kalkulaciju, digitron računa izraz na = (uključujući zagrade) i čuva celu formulu. Broj posle znaka = je jedinična cena.
@@ -2877,17 +2877,19 @@
 {{-- Modal: nova ručna ponuda --}}
 <div class="modal fade" id="ocManualBidModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-        <form method="POST" action="{{ route('offer-comparison.bids.manual', $comparison) }}" class="modal-content">
+        <form method="POST" action="{{ route('offer-comparison.bids.manual', $comparison) }}" class="modal-content" id="oc-manual-bid-form">
             @csrf
+            <input type="hidden" name="idempotency_key" id="oc-manual-bid-idemp" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
             <div class="modal-header">
                 <h5 class="modal-title">Dodaj ponudu za ručnu kalkulaciju</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
                 <p class="small text-muted">Kolone prate predmer tenderske dokumentacije. Jediničnu cenu upiši olovkom ili digitronom. Iznos posle znaka = postaje jedinična cena, a ukupno je ta cena puta količina predmera.</p>
+                <div class="alert alert-info py-2 small d-none mb-3" id="oc-manual-bid-busy">Dodajem ponudu… Ne zatvaraj ni ne šalji ponovo — zatvaranje prozora ne prekida unos.</div>
                 <div class="mb-3">
                     <label class="form-label">Oznaka / kooperant</label>
-                    <input type="text" name="label" class="form-control" required maxlength="255" placeholder="npr. Gradnja d.o.o.">
+                    <input type="text" name="label" class="form-control" required maxlength="255" placeholder="npr. Gradnja d.o.o." value="{{ old('label') }}">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Partner (opciono)</label>
@@ -2908,8 +2910,8 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="submit" class="btn btn-primary">Dodaj ponudu</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="oc-manual-bid-cancel">Otkaži</button>
+                <button type="submit" class="btn btn-primary" id="oc-manual-bid-submit">Dodaj ponudu</button>
             </div>
         </form>
     </div>
@@ -5144,9 +5146,15 @@ document.addEventListener('click', function (e) {
             tr.setAttribute('data-selected-bid', combined);
             tr.setAttribute('data-selected-rad', rad);
             tr.setAttribute('data-selected-mat', mat);
+            // Highlight only jedinična cena (offer) / predmer cena-ukupno — not whole bid block.
             tr.querySelectorAll('.js-oc-pick').forEach((td) => {
                 td.classList.remove('oc-picked', 'oc-picked-predmer', 'oc-picked-rad', 'oc-picked-mat');
                 const bid = td.getAttribute('data-bid-id') ?? '';
+                const kind = td.getAttribute('data-bid-kind') || '';
+                const isPredmerPick = td.classList.contains('oc-pick-predmer');
+                if (!isPredmerPick && kind !== 'cena') {
+                    return;
+                }
                 if (combined === '' && rad === '' && mat === '' && bid === '') {
                     td.classList.add('oc-picked-predmer');
                 } else if (combined !== '' && bid === combined) {
@@ -5353,9 +5361,12 @@ document.addEventListener('click', function (e) {
                 if (/^b:\d+:jc$/.test(cellKey)) izmenaEl = noteEl;
             }
             if (!izmenaEl && e.target.closest('.js-oc-cell-editor, .js-oc-cell-note')) return;
-            // Cela pick ćelija (ne samo span vrednosti) — lakše pogoditi dupli klik.
+            // Izbor ponude samo na jediničnoj ceni (ili izmeni JC); predmer cena/ukupno i dalje za deselekciju.
             const cell = e.target.closest('.js-oc-pick') || (izmenaEl && izmenaEl.closest('td'));
             if (!cell || !gridRoot.contains(cell)) return;
+            const cellKind = cell.getAttribute('data-bid-kind') || '';
+            const isPredmerPick = cell.classList.contains('oc-pick-predmer');
+            if (!izmenaEl && !isPredmerPick && cellKind !== 'cena') return;
             e.preventDefault();
             e.stopPropagation();
             if (!urlTpl) {
@@ -5555,6 +5566,44 @@ document.addEventListener('click', function (e) {
         });
         recountFileFill();
     }
+
+    // Dodaj ručnu kalkulaciju — jedan submit, bez duplikata
+    (function () {
+        const form = document.getElementById('oc-manual-bid-form');
+        const modal = document.getElementById('ocManualBidModal');
+        const submitBtn = document.getElementById('oc-manual-bid-submit');
+        const cancelBtn = document.getElementById('oc-manual-bid-cancel');
+        const busy = document.getElementById('oc-manual-bid-busy');
+        const idemp = document.getElementById('oc-manual-bid-idemp');
+        if (!form || !submitBtn) return;
+        let submitting = false;
+        function freshIdemp() {
+            if (!idemp || !window.crypto || !crypto.randomUUID) return;
+            idemp.value = crypto.randomUUID();
+        }
+        if (modal) {
+            modal.addEventListener('show.bs.modal', function () {
+                if (!submitting) freshIdemp();
+            });
+        }
+        form.addEventListener('submit', function (e) {
+            if (submitting) {
+                e.preventDefault();
+                return;
+            }
+            submitting = true;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Dodajem…';
+            if (cancelBtn) cancelBtn.disabled = true;
+            if (busy) busy.classList.remove('d-none');
+            form.querySelectorAll('input, select, button').forEach(function (el) {
+                if (el === submitBtn || el === cancelBtn) return;
+                if (el.type === 'hidden') return;
+                el.readOnly = el.tagName === 'INPUT';
+                if (el.tagName === 'SELECT') el.style.pointerEvents = 'none';
+            });
+        });
+    })();
 
     // Ručni unos linija
     const linesForm = document.getElementById('oc-manual-lines-form');
