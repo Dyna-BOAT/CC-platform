@@ -65,7 +65,7 @@
         @if(($recapHeading ?? 'Rekapitulacija') !== '')
             <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">{{ $recapHeading ?? 'Rekapitulacija' }}</div>
         @endif
-        <div class="border" style="overflow:auto;">
+        <div class="border">
             <table class="oc-recap oc-recap-sheet mb-0" @if($recapWidth > 0) style="width: {{ $recapWidth }}px;" @endif>
                 @if($recapCols !== [])
                     <colgroup>

@@ -4776,6 +4776,9 @@ document.addEventListener('click', function (e) {
             if (window.ocPinIdentityColumns) {
                 requestAnimationFrame(window.ocPinIdentityColumns);
             }
+            if (window.ocUpdateScrollBtns) {
+                requestAnimationFrame(window.ocUpdateScrollBtns);
+            }
         }
 
         (function bindSheetTabs() {
@@ -5922,6 +5925,15 @@ document.addEventListener('click', function (e) {
     if (scrollEl && btnLeft && btnRight) {
         const step = () => Math.max(280, Math.floor(scrollEl.clientWidth * 0.7));
 
+        function visibleScrollSheetBlock() {
+            const blocks = Array.from(document.querySelectorAll('#oc-cmp-scroll .js-oc-sheet-block'));
+            return blocks.find(function (block) {
+                if (block.classList.contains('oc-sheet-hidden')) return false;
+                if (block.style.display === 'none') return false;
+                return block.getClientRects().length > 0;
+            }) || null;
+        }
+
         function pinIdentityColumns() {
             document.querySelectorAll('.js-cmp-table').forEach(function (table) {
                 const headPins = Array.from(table.querySelectorAll('thead tr:first-child > th.oc-pin'));
@@ -5942,11 +5954,21 @@ document.addEventListener('click', function (e) {
 
         function syncTheadMetrics() {
             pinIdentityColumns();
-            const thead = document.querySelector('.js-oc-sheet-block:not([style*="display: none"]) .js-cmp-table thead')
-                || document.querySelector('.js-cmp-table thead');
+            const block = visibleScrollSheetBlock();
+            const thead = (block && (
+                    block.querySelector('.js-cmp-table thead')
+                    || block.querySelector('.oc-recap-sheet thead')
+                    || block.querySelector('table thead')
+                ))
+                || document.querySelector('#oc-cmp-scroll .js-cmp-table thead')
+                || document.querySelector('#oc-cmp-scroll .oc-recap-sheet thead');
+            const tabs = document.getElementById('oc-sheet-tabs');
+            const tabsH = tabs && tabs.getClientRects().length
+                ? Math.ceil(tabs.getBoundingClientRect().height)
+                : 0;
             const row1 = thead && thead.rows[0] ? thead.rows[0] : null;
             const h1 = row1 ? Math.ceil(row1.getBoundingClientRect().height) : 44;
-            const hAll = thead ? Math.ceil(thead.getBoundingClientRect().height) : h1 * 2;
+            const hAll = (thead ? Math.ceil(thead.getBoundingClientRect().height) : h1 * 2) + tabsH;
             scrollEl.style.setProperty('--oc-th1-h', h1 + 'px');
             if (scrollWrap) {
                 scrollWrap.style.setProperty('--oc-thead-h', hAll + 'px');
@@ -5963,6 +5985,7 @@ document.addEventListener('click', function (e) {
             btnLeft.disabled = scrollEl.scrollLeft <= 2;
             btnRight.disabled = scrollEl.scrollLeft >= max - 2;
         }
+        window.ocUpdateScrollBtns = updateScrollBtns;
 
         btnLeft.addEventListener('click', () => {
             scrollEl.scrollBy({ left: -step(), behavior: 'smooth' });
@@ -5972,8 +5995,18 @@ document.addEventListener('click', function (e) {
         });
         scrollEl.addEventListener('scroll', updateScrollBtns, { passive: true });
         window.addEventListener('resize', updateScrollBtns);
+        const sheetTabs = document.getElementById('oc-sheet-tabs');
+        if (sheetTabs) {
+            sheetTabs.addEventListener('click', function () {
+                requestAnimationFrame(function () {
+                    updateScrollBtns();
+                    setTimeout(updateScrollBtns, 50);
+                });
+            });
+        }
         updateScrollBtns();
         setTimeout(updateScrollBtns, 300);
+        setTimeout(updateScrollBtns, 1000);
     }
 })();
 </script>
