@@ -138,6 +138,8 @@
                         <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}"
                             @if($lineId > 0) data-line-id="{{ $lineId }}" @endif
                             @if(is_array($offer))
+                                data-cmp-kinds="{{ $offer['cmp_kinds'] ?? '' }}"
+                                data-in-predmer="{{ ! empty($offer['row']['in_predmer']) ? '1' : '0' }}"
                                 data-selected-bid="{{ $offer['selected_bid'] ?? '' }}"
                                 data-selected-rad="{{ $offer['selected_rad'] ?? '' }}"
                                 data-selected-mat="{{ $offer['selected_mat'] ?? '' }}"

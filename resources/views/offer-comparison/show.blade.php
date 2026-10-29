@@ -421,6 +421,13 @@
         pointer-events: none;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
     }
+    .oc-unmatched-offer {
+        cursor: not-allowed;
+    }
+    .oc-unmatched-offer .js-oc-pick-value {
+        cursor: not-allowed;
+        text-decoration: none;
+    }
 </style>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
@@ -1571,6 +1578,8 @@
                 @endforelse
             </select>
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b" title="Stavke iz ponude koje nisu uparene sa predmerom">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a" title="Stavke predmera koje nema u ponudi">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
             {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             --}}
@@ -2102,6 +2111,11 @@
                             'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
                             'applied_fi' => $offerMargin,
+                            'cmp_kinds' => implode(' ', array_values(array_unique(array_merge(
+                                is_array($recapRow['filters'] ?? null) ? $recapRow['filters'] : [(string) ($recapRow['kind'] ?? 'ok')],
+                                ! empty($recapRow['fali_materijal']) || ! empty($recapRow['fali_izvodjenje']) ? ['fali_materijal'] : [],
+                                ! empty($recapRow['naknadni_radovi']) ? ['naknadni'] : []
+                            ))),
                         ];
                         if ($isManualInsert) {
                             foreach ($naknadniPending as $pendingIndex => $pendingRow) {
@@ -2555,6 +2569,7 @@
                             data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
                             data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
                             data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
+                            data-in-predmer="{{ ! empty($row['in_predmer']) ? '1' : '0' }}"
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
@@ -3660,6 +3675,7 @@
         grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || !rowIsOnScreen(tr)) return;
+            if (tr.getAttribute('data-in-predmer') === '0') return;
             if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
             td.classList.add('oc-stamp-target');
         });
@@ -5381,6 +5397,10 @@ document.addEventListener('click', function (e) {
                 bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
             }
 
+            // Offer pick only on positions matched to predmer; clearing selection always allowed.
+            if (bidId !== null && tr.getAttribute('data-in-predmer') === '0') {
+                return;
+            }
             // Offer pick requires FI % from TEP 0; clearing selection / predmer always allowed.
             if (bidId !== null && !marginDefined) {
                 alert('FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.');

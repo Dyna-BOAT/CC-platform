@@ -1421,6 +1421,9 @@ class OfferComparisonController extends Controller
             if (! $line) {
                 continue;
             }
+            if (! $line->in_predmer) {
+                continue;
+            }
             $previous = is_array($previousPecat[(string) $line->id] ?? null) ? $previousPecat[(string) $line->id] : null;
             if (is_array($previous) && (int) ($previous['bid_id'] ?? 0) === (int) $bid->id) {
                 $alreadyStamped++;
@@ -3235,6 +3238,9 @@ class OfferComparisonController extends Controller
         $parsedIzmena = null;
 
         if ($bidId !== null) {
+            if (! $line->in_predmer) {
+                return response()->json(['message' => 'Cena se ne može dodati jer pozicija nije uparena sa predmerom.'], 422);
+            }
             if (! $this->marginIsDefined($comparison)) {
                 return response()->json(['message' => 'FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.'], 422);
             }
