@@ -1694,10 +1694,18 @@ class ProjectCommunicationController extends Controller
         });
 
         $data = $request->validate([
-            'to_recipients' => 'required|array|min:1',
+            'to_recipients' => 'nullable|array',
             'to_recipients.*' => ['integer', $activePlanRule],
             'cc_recipients' => 'nullable|array',
             'cc_recipients.*' => ['integer', $activePlanRule],
+            'manual_to_emails' => 'nullable|array',
+            'manual_to_emails.*' => 'nullable|email|max:255',
+            'manual_to_names' => 'nullable|array',
+            'manual_to_names.*' => 'nullable|string|max:255',
+            'manual_cc_emails' => 'nullable|array',
+            'manual_cc_emails.*' => 'nullable|email|max:255',
+            'manual_cc_names' => 'nullable|array',
+            'manual_cc_names.*' => 'nullable|string|max:255',
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
             'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno',
@@ -1724,8 +1732,6 @@ class ProjectCommunicationController extends Controller
                 Rule::exists('dinamika_izvodjenjas', 'id')->where(fn ($q) => $q->where('project_id', $project->id)),
             ],
         ], [
-            'to_recipients.required' => 'Izaberite bar jednog primaoca (To) iz matrice komunikacije.',
-            'to_recipients.min' => 'Izaberite bar jednog primaoca (To) iz matrice komunikacije.',
             'attachments.*.max' => 'Prilog je prevelik (maks. 20 MB po fajlu). Za veće dokumente koristite „Dodaj sa Drive” (link u poruci).',
             'attachments.*.file' => 'Jedan od priloga nije validan fajl.',
         ]);
@@ -1763,22 +1769,32 @@ class ProjectCommunicationController extends Controller
             return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
         }
 
-        $toRecipients = $this->activeCommunicationPlanOnProject($project)
-            ->whereIn('id', $data['to_recipients'])
-            ->get(['id', 'name', 'email', 'position', 'company_name', 'inactive']);
-
-        $toRecipients = $toRecipients->filter(fn ($p) => !empty($p->email));
+        $toRecipients = collect();
+        if (! empty($data['to_recipients'] ?? [])) {
+            $toRecipients = $this->activeCommunicationPlanOnProject($project)
+                ->whereIn('id', $data['to_recipients'])
+                ->get(['id', 'name', 'email', 'position', 'company_name', 'inactive'])
+                ->filter(fn ($p) => ! empty($p->email));
+        }
+        $toRecipients = $toRecipients
+            ->concat($this->manualRecipientsFromRequest($data, 'manual_to'))
+            ->unique(fn ($p) => mb_strtolower(trim((string) ($p->email ?? ''))))
+            ->values();
         if ($toRecipients->isEmpty()) {
-            return back()->with('error', 'Nema validnih email adresa za izabrane primaoce.');
+            return back()->withInput()->with('error', 'Izaberite bar jednog primaoca (To) iz matrice ili unesite ručno email.');
         }
 
         $ccRecipients = collect();
-        if (!empty($data['cc_recipients'] ?? [])) {
+        if (! empty($data['cc_recipients'] ?? [])) {
             $ccRecipients = $this->activeCommunicationPlanOnProject($project)
                 ->whereIn('id', $data['cc_recipients'])
                 ->get(['id', 'name', 'email'])
-                ->filter(fn ($p) => !empty($p->email));
+                ->filter(fn ($p) => ! empty($p->email));
         }
+        $ccRecipients = $ccRecipients
+            ->concat($this->manualRecipientsFromRequest($data, 'manual_cc'))
+            ->unique(fn ($p) => mb_strtolower(trim((string) ($p->email ?? ''))))
+            ->values();
 
         $attachments = MailService::normalizeAttachments($request->file('attachments', []));
         try {
@@ -2004,6 +2020,194 @@ class ProjectCommunicationController extends Controller
         }
         $detail = $errors !== [] ? implode(' | ', $errors) : 'Proverite primaoce, Gmail nalog i veličinu priloga (max 20 MB).';
         return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
+    }
+
+    /**
+     * Ručni unos u evidenciju (bez Gmail slanja) — jedna ili više To stavki.
+     */
+    public function storeManual(Request $request, Project $project)
+    {
+        if (! Auth::check()) {
+            abort(403, 'Niste autorizovani.');
+        }
+        if (! $this->userCanAccess($project)) {
+            abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
+        }
+
+        $data = $request->validate([
+            'manual_to_emails' => 'required|array|min:1',
+            'manual_to_emails.*' => 'required|email|max:255',
+            'manual_to_names' => 'nullable|array',
+            'manual_to_names.*' => 'nullable|string|max:255',
+            'manual_to_positions' => 'nullable|array',
+            'manual_to_positions.*' => 'nullable|string|max:255',
+            'subject' => 'required|string|max:255',
+            'body' => 'nullable|string|max:50000',
+            'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno',
+            'reminder_at' => 'nullable|date',
+            'log_rfi' => 'nullable|boolean',
+            'log_rfc' => 'nullable|boolean',
+            'log_ms' => 'nullable|boolean',
+            'log_mts' => 'nullable|boolean',
+            'log_trm' => 'nullable|boolean',
+            'log_obavestenja' => 'nullable|boolean',
+            'log_dopisi' => 'nullable|boolean',
+            'log_td' => 'nullable|boolean',
+            'log_dopunske_ponude' => 'nullable|boolean',
+            'ms_group' => 'nullable|string|in:AG,TS,EE,TT,VIK',
+        ], [
+            'manual_to_emails.required' => 'Unesite bar jedan email primaoca.',
+            'manual_to_emails.min' => 'Unesite bar jedan email primaoca.',
+        ]);
+
+        $recipients = $this->manualRecipientsFromRequest($data, 'manual_to', true);
+        if ($recipients->isEmpty()) {
+            return back()->withInput()->with('error', 'Unesite bar jedan validan email primaoca.');
+        }
+
+        $logTargets = [
+            'rfi' => (bool) ($data['log_rfi'] ?? false),
+            'rfc' => (bool) ($data['log_rfc'] ?? false),
+            'ms' => (bool) ($data['log_ms'] ?? false),
+            'mts' => (bool) ($data['log_mts'] ?? false),
+            'trm' => (bool) ($data['log_trm'] ?? false),
+            'obavestenja' => (bool) ($data['log_obavestenja'] ?? false),
+            'dopisi' => (bool) ($data['log_dopisi'] ?? false),
+            'td' => (bool) ($data['log_td'] ?? false),
+            'dopunske_ponude' => (bool) ($data['log_dopunske_ponude'] ?? false),
+        ];
+        if (! in_array(true, $logTargets, true)) {
+            $logTargets['rfi'] = true;
+        }
+        if ($logTargets['ms'] && empty($data['ms_group'])) {
+            return back()->withInput()->with('error', 'Za evidenciju u MS potrebno je izabrati grupu radova (AG/TS/EE/TT/VIK).');
+        }
+
+        $statusInput = (string) ($data['status'] ?? 'poslato');
+        $reminderAt = ! empty($data['reminder_at']) ? \Carbon\Carbon::parse($data['reminder_at'])->startOfDay() : null;
+        $sender = Auth::user();
+        $created = 0;
+
+        foreach ($recipients as $p) {
+            $meta = [
+                'manual_entry' => true,
+                'manual_source' => 'rucni_unos',
+            ];
+            if ($logTargets['ms'] && ! empty($data['ms_group'])) {
+                $meta['ms_group'] = (string) $data['ms_group'];
+            }
+            if ($reminderAt) {
+                $meta['reminder_at'] = $reminderAt->toDateString();
+            }
+
+            $payloadBase = [
+                'project_id' => $project->id,
+                'sent_by' => $sender->id,
+                'to_email' => $p->email,
+                'to_name' => $p->name,
+                'to_position' => $p->position,
+                'subject' => $data['subject'],
+                'body' => (string) ($data['body'] ?? ''),
+                'meta' => $meta,
+            ];
+
+            $mkPayloadFor = function (string $table) use ($payloadBase, $statusInput, $reminderAt) {
+                $row = $payloadBase;
+                try {
+                    if (Schema::hasColumn($table, 'status')) {
+                        $row['status'] = $statusInput;
+                    }
+                    if (Schema::hasColumn($table, 'reminder_at')) {
+                        $row['reminder_at'] = $reminderAt;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore
+                }
+
+                return $row;
+            };
+
+            $any = false;
+            if ($logTargets['rfi'] && $this->tableExists('project_comm_mail_rfi')) {
+                ProjectCommMailRfi::create($mkPayloadFor('project_comm_mail_rfi'));
+                $any = true;
+            }
+            if ($logTargets['rfc'] && $this->tableExists('project_comm_mail_rfc')) {
+                ProjectCommMailRfc::create($mkPayloadFor('project_comm_mail_rfc'));
+                $any = true;
+            }
+            if ($logTargets['ms'] && $this->tableExists('project_comm_mail_ms')) {
+                ProjectCommMailMs::create($mkPayloadFor('project_comm_mail_ms'));
+                $any = true;
+            }
+            if ($logTargets['mts'] && $this->tableExists('project_comm_mail_mts')) {
+                ProjectCommMailMts::create($mkPayloadFor('project_comm_mail_mts'));
+                $any = true;
+            }
+            if ($logTargets['trm'] && $this->tableExists('project_comm_mail_trm')) {
+                ProjectCommMailTrm::create($mkPayloadFor('project_comm_mail_trm'));
+                $any = true;
+            }
+            if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) {
+                ProjectCommMailObavestenja::create($mkPayloadFor('project_comm_mail_obavestenja'));
+                $any = true;
+            }
+            if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) {
+                ProjectCommMailDopisi::create($mkPayloadFor('project_comm_mail_dopisi'));
+                $any = true;
+            }
+            if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) {
+                ProjectCommMailTd::create($mkPayloadFor('project_comm_mail_td'));
+                $any = true;
+            }
+            if ($logTargets['dopunske_ponude'] && $this->tableExists('project_comm_mail_dopunske_ponude')) {
+                ProjectCommMailDopunskePonude::create($mkPayloadFor('project_comm_mail_dopunske_ponude'));
+                $any = true;
+            }
+            if ($any) {
+                $created++;
+            }
+        }
+
+        if ($created === 0) {
+            return back()->withInput()->with('error', 'Liste za evidenciju nisu dostupne (migracije nisu puštene).');
+        }
+
+        return back()->with('success', "Ručno sačuvano u evidenciju: {$created} stavk(e/i).");
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return \Illuminate\Support\Collection<int, object{email: string, name: ?string, position: ?string}>
+     */
+    private function manualRecipientsFromRequest(array $data, string $prefix, bool $includePositions = false): \Illuminate\Support\Collection
+    {
+        $emailsKey = $prefix.'_emails';
+        $namesKey = $prefix.'_names';
+        $positionsKey = $prefix.'_positions';
+        $emails = array_values((array) ($data[$emailsKey] ?? []));
+        $names = array_values((array) ($data[$namesKey] ?? []));
+        $positions = array_values((array) ($data[$positionsKey] ?? []));
+
+        $out = collect();
+        foreach ($emails as $i => $email) {
+            $email = mb_strtolower(trim((string) $email));
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+            $name = trim((string) ($names[$i] ?? ''));
+            $position = $includePositions ? trim((string) ($positions[$i] ?? '')) : '';
+            $out->push((object) [
+                'id' => null,
+                'email' => $email,
+                'name' => $name !== '' ? $name : null,
+                'position' => $position !== '' ? $position : 'Ručni unos',
+                'company_name' => null,
+                'inactive' => false,
+            ]);
+        }
+
+        return $out->unique(fn ($p) => $p->email)->values();
     }
 }
 

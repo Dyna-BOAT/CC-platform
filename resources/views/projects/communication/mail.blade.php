@@ -264,6 +264,63 @@
                             <div id="js-matrix-recipient-empty" class="text-muted small py-2 d-none">Nema primaoca koji odgovaraju pretrazi.</div>
                         </div>
                         <div class="small text-muted mt-1">Napomena: ako osoba nema email, neće dobiti poruku.</div>
+
+                        <div class="mt-3 border-top pt-3">
+                            <div class="fw-semibold mb-1">Ručni primaoci (van matrice)</div>
+                            <div class="small text-muted mb-2">
+                                Za svaku stavku unesite email (obavezno) i ime (opciono). Može To ili CC.
+                            </div>
+                            <div id="js-manual-recipients" class="d-flex flex-column gap-2">
+                                @php
+                                    $oldManualToEmails = old('manual_to_emails', []);
+                                    $oldManualToNames = old('manual_to_names', []);
+                                    $oldManualCcEmails = old('manual_cc_emails', []);
+                                    $oldManualCcNames = old('manual_cc_names', []);
+                                    $manualRows = [];
+                                    foreach ((array) $oldManualToEmails as $i => $em) {
+                                        if (trim((string) $em) === '') continue;
+                                        $manualRows[] = ['role' => 'to', 'email' => $em, 'name' => $oldManualToNames[$i] ?? ''];
+                                    }
+                                    foreach ((array) $oldManualCcEmails as $i => $em) {
+                                        if (trim((string) $em) === '') continue;
+                                        $manualRows[] = ['role' => 'cc', 'email' => $em, 'name' => $oldManualCcNames[$i] ?? ''];
+                                    }
+                                    if ($manualRows === []) {
+                                        $manualRows[] = ['role' => 'to', 'email' => '', 'name' => ''];
+                                    }
+                                @endphp
+                                @foreach($manualRows as $idx => $mr)
+                                    <div class="row g-2 align-items-end js-manual-recipient-row">
+                                        <div class="col-12 col-md-2">
+                                            <label class="form-label small mb-0">Uloga</label>
+                                            <select class="form-select form-select-sm js-manual-role">
+                                                <option value="to" @selected(($mr['role'] ?? 'to') === 'to')>To</option>
+                                                <option value="cc" @selected(($mr['role'] ?? '') === 'cc')>CC</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-12 col-md-4">
+                                            <label class="form-label small mb-0">Email</label>
+                                            <input type="email" class="form-control form-control-sm js-manual-email"
+                                                   value="{{ $mr['email'] ?? '' }}" placeholder="ime@firma.rs" autocomplete="off">
+                                        </div>
+                                        <div class="col-12 col-md-4">
+                                            <label class="form-label small mb-0">Ime (opciono)</label>
+                                            <input type="text" class="form-control form-control-sm js-manual-name"
+                                                   value="{{ $mr['name'] ?? '' }}" placeholder="Ime i prezime" autocomplete="off">
+                                        </div>
+                                        <div class="col-12 col-md-2">
+                                            <button type="button" class="btn btn-outline-danger btn-sm w-100 js-manual-remove" title="Ukloni">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div id="js-manual-hidden"></div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="js-manual-add">
+                                <i class="bi bi-plus-lg"></i> Dodaj primaoca
+                            </button>
+                        </div>
                         </div>
                     </div>
 
@@ -526,6 +583,95 @@
         </div>
     </div>
 
+    <div class="card mb-4 border-secondary">
+        <div class="card-header bg-light">
+            <strong>Ručni unos u evidenciju</strong>
+            <span class="text-muted small ms-1">— bez slanja emaila (npr. telefon, sastanak, spoljni mail)</span>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('projects.communication.mail.manual', $project) }}" id="comm-mail-manual-form">
+                @csrf
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold mb-1">Primaoci (stavke)</label>
+                        <div id="js-manual-log-recipients" class="d-flex flex-column gap-2">
+                            <div class="row g-2 align-items-end js-manual-log-row">
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small mb-0">Email</label>
+                                    <input type="email" name="manual_to_emails[]" class="form-control form-control-sm" required placeholder="ime@firma.rs">
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <label class="form-label small mb-0">Ime</label>
+                                    <input type="text" name="manual_to_names[]" class="form-control form-control-sm" placeholder="Ime i prezime">
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <label class="form-label small mb-0">Pozicija</label>
+                                    <input type="text" name="manual_to_positions[]" class="form-control form-control-sm" placeholder="npr. Investitor">
+                                </div>
+                                <div class="col-12 col-md-2">
+                                    <button type="button" class="btn btn-outline-danger btn-sm w-100 js-manual-log-remove" title="Ukloni">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="js-manual-log-add">
+                            <i class="bi bi-plus-lg"></i> Dodaj stavku
+                        </button>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label fw-semibold">Predmet</label>
+                        <input type="text" class="form-control" name="subject" required maxlength="255"
+                               value="{{ old('subject', 'Ručni unos — '.$project->name) }}">
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select class="form-select" name="status">
+                            <option value="poslato" selected>Poslato</option>
+                            <option value="u_toku">U toku</option>
+                            <option value="potvrdjeno">Potvrđeno</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label fw-semibold">Podsetnik</label>
+                        <input type="date" class="form-control" name="reminder_at">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Evidencija (lista)</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfi" value="1" checked><span class="form-check-label">RFI</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfc" value="1"><span class="form-check-label">RFC</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_ms" value="1" id="manual_log_ms"><span class="form-check-label">MS</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_mts" value="1"><span class="form-check-label">MTS</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_trm" value="1"><span class="form-check-label">TRM</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_obavestenja" value="1"><span class="form-check-label">Obaveštenja</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopisi" value="1"><span class="form-check-label">Dopisi</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_td" value="1"><span class="form-check-label">TD</span></label>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopunske_ponude" value="1"><span class="form-check-label">Dopunske ponude</span></label>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-6 d-none" id="manualMsGroupWrap">
+                        <label class="form-label fw-semibold">MS — grupa radova</label>
+                        <select class="form-select" name="ms_group">
+                            <option value="">Izaberi…</option>
+                            @foreach(['AG' => 'AG radovi', 'TS' => 'TS instalacije', 'EE' => 'EE instalacije', 'TT' => 'TT instalacije', 'VIK' => 'VIK instalacije'] as $k => $lbl)
+                                <option value="{{ $k }}">{{ $lbl }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Tekst / napomena</label>
+                        <textarea class="form-control" name="body" rows="4" maxlength="50000"
+                                  placeholder="Šta je dogovoreno / poslato van sistema…"></textarea>
+                    </div>
+                    <div class="col-12 text-end">
+                        <button type="submit" class="btn btn-outline-dark">Sačuvaj u evidenciju</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     @php
         $tabs = [
             ['key' => 'rfi', 'label' => 'RFI', 'rows' => $rfi ?? collect()],
@@ -627,7 +773,13 @@
                                         <tr>
                                             <td>{{ optional($row->created_at)->format('d.m.Y H:i') }}</td>
                                             <td>#{{ $row->sent_by }}</td>
-                                            <td>{{ $row->to_name ?? '' }}<div class="small text-muted">{{ $row->to_email }}</div></td>
+                                            <td>
+                                                {{ $row->to_name ?? '' }}
+                                                <div class="small text-muted">{{ $row->to_email }}</div>
+                                                @if(!empty($row->meta['manual_entry']))
+                                                    <span class="badge text-bg-secondary mt-1">Ručni unos</span>
+                                                @endif
+                                            </td>
                                             <td>{{ $row->to_position ?? '—' }}</td>
                                             <td style="min-width:140px;">
                                                 @php
@@ -2156,6 +2308,99 @@ document.addEventListener('DOMContentLoaded', function(){
     document.querySelector('[data-bs-target="#driveSaveFolderModal"]')?.addEventListener('click', function () {
         saveFolderTarget = 'form';
     });
+
+    // Ručni primaoci na formi slanja (van matrice)
+    (function () {
+        const wrap = document.getElementById('js-manual-recipients');
+        const hidden = document.getElementById('js-manual-hidden');
+        const addBtn = document.getElementById('js-manual-add');
+        const form = document.getElementById('comm-mail-form');
+        if (!wrap || !hidden || !form) return;
+
+        function syncHidden() {
+            hidden.innerHTML = '';
+            wrap.querySelectorAll('.js-manual-recipient-row').forEach(function (row) {
+                const role = (row.querySelector('.js-manual-role') || {}).value || 'to';
+                const email = ((row.querySelector('.js-manual-email') || {}).value || '').trim();
+                const name = ((row.querySelector('.js-manual-name') || {}).value || '').trim();
+                if (!email) return;
+                const prefix = role === 'cc' ? 'manual_cc' : 'manual_to';
+                const e = document.createElement('input');
+                e.type = 'hidden';
+                e.name = prefix + '_emails[]';
+                e.value = email;
+                hidden.appendChild(e);
+                const n = document.createElement('input');
+                n.type = 'hidden';
+                n.name = prefix + '_names[]';
+                n.value = name;
+                hidden.appendChild(n);
+            });
+        }
+
+        function bindRow(row) {
+            row.querySelector('.js-manual-remove')?.addEventListener('click', function () {
+                const rows = wrap.querySelectorAll('.js-manual-recipient-row');
+                if (rows.length <= 1) {
+                    row.querySelector('.js-manual-email').value = '';
+                    row.querySelector('.js-manual-name').value = '';
+                    return;
+                }
+                row.remove();
+            });
+        }
+
+        wrap.querySelectorAll('.js-manual-recipient-row').forEach(bindRow);
+
+        addBtn?.addEventListener('click', function () {
+            const first = wrap.querySelector('.js-manual-recipient-row');
+            if (!first) return;
+            const clone = first.cloneNode(true);
+            clone.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+            const role = clone.querySelector('.js-manual-role');
+            if (role) role.value = 'to';
+            wrap.appendChild(clone);
+            bindRow(clone);
+        });
+
+        form.addEventListener('submit', syncHidden);
+    })();
+
+    // Ručni unos u evidenciju — dodaj/ukloni stavke
+    (function () {
+        const wrap = document.getElementById('js-manual-log-recipients');
+        const addBtn = document.getElementById('js-manual-log-add');
+        const msCb = document.getElementById('manual_log_ms');
+        const msWrap = document.getElementById('manualMsGroupWrap');
+        if (!wrap) return;
+
+        function bindRow(row) {
+            row.querySelector('.js-manual-log-remove')?.addEventListener('click', function () {
+                const rows = wrap.querySelectorAll('.js-manual-log-row');
+                if (rows.length <= 1) {
+                    row.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+                    return;
+                }
+                row.remove();
+            });
+        }
+        wrap.querySelectorAll('.js-manual-log-row').forEach(bindRow);
+
+        addBtn?.addEventListener('click', function () {
+            const first = wrap.querySelector('.js-manual-log-row');
+            if (!first) return;
+            const clone = first.cloneNode(true);
+            clone.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+            wrap.appendChild(clone);
+            bindRow(clone);
+        });
+
+        function syncMs() {
+            if (msWrap) msWrap.classList.toggle('d-none', !(msCb && msCb.checked));
+        }
+        msCb?.addEventListener('change', syncMs);
+        syncMs();
+    })();
 
     // Status change (Poslato / U toku / Potvrdjeno)
     document.querySelectorAll('.js-comm-status').forEach(sel => {

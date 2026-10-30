@@ -83,8 +83,10 @@
                 </div>
                 <div class="card-body">
                     <p>
-                        <strong>Primaoci i CC biraju se isključivo iz matrice komunikacije za taj projekat.</strong>
-                        Nije moguće ručno uneti tuđu adresu — samo osobe iz matrice (dugme <strong>Matrica</strong> vodi na uređivanje te liste).
+                        <strong>Primaoci i CC biraju se iz matrice komunikacije</strong> za taj projekat
+                        (dugme <strong>Matrica</strong> vodi na uređivanje te liste).
+                        Pored toga možete <strong>ručno dodati</strong> To/CC email adrese van matrice
+                        (sekcija <em>Ručni primaoci</em> ispod liste matrice).
                     </p>
                     <ul class="mb-2">
                         <li>Polje <strong>Pretraga</strong> je po <strong>imenu</strong> ili <strong>ulozi na projektu</strong>
@@ -160,6 +162,19 @@
                             (ili isto ime sa razmacima).
                         </div>
                     @endif
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm border-secondary">
+                <div class="card-header bg-secondary text-white">
+                    <h4 class="mb-0">5b. Ručni unos u evidenciju (bez slanja)</h4>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">Ako je komunikacija urađena van portala (telefon, sastanak, spoljni mail), možete je <strong>ručno upisati</strong> u liste evidencije bez Gmail slanja.</p>
+                    <ul class="mb-0">
+                        <li>Za <strong>svaku stavku</strong> unesite email, opciono ime i poziciju, zatim predmet, status i listu (RFI/RFC/…).</li>
+                        <li>Dugme <strong>Sačuvaj u evidenciju</strong> kreira redove u izabranim listama; u istoriji se vode kao ručni unos.</li>
+                    </ul>
                 </div>
             </div>
 
