@@ -4,6 +4,7 @@ namespace App\Services\DirectorVoice;
 
 use App\Models\ListaPonuda;
 use App\Models\User;
+use App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda;
 use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Support\PonudaOdobravanjeAccess;
@@ -14,6 +15,7 @@ class DirectorVoicePonudaDecisionService
     public function __construct(
         private readonly PonudaObradaActivityLogger $activity,
         private readonly OdobrenaPonudaApprovalNotifier $notifier,
+        private readonly SyncPlanNabavkaFromListaPonuda $planNabavkaSync,
     ) {}
 
     /**
@@ -88,6 +90,8 @@ class DirectorVoicePonudaDecisionService
             return ['ok' => false, 'message' => 'Nemate pravo da odobrite dokumente ove ponude.'];
         }
 
+        $this->planNabavkaSync->syncFromLista($ponuda->fresh(['materijali', 'documents']));
+
         return [
             'ok' => true,
             'message' => 'Ponuda je označena kao odobrena.'
@@ -145,6 +149,8 @@ class DirectorVoicePonudaDecisionService
         $this->activity->log($ponuda, 'odbijena', $reason, $ponuda->documents->first(), [
             'izvor' => 'asistent-direktora',
         ]);
+
+        $this->planNabavkaSync->syncFromLista($ponuda->fresh(['materijali', 'documents']));
 
         return ['ok' => true, 'message' => 'Ponuda je odbijena. Razlog: '.$reason];
     }

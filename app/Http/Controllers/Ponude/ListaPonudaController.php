@@ -25,8 +25,10 @@ use App\Services\MailService;
 use App\Services\Ponude\GmailUpitReplyService;
 use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
+use App\Services\Ponude\ListaUpitStakeholderNotifier;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
 use App\Services\Ponude\UlaznePonudeListaSyncService;
+use App\Support\ListaUpitStakeholderRecipients;
 use App\Support\NotificationSubscriptions;
 use App\Support\TenderListVisibility;
 use App\Support\UpitObradaAccess;
@@ -814,15 +816,26 @@ class ListaPonudaController extends Controller
         $ponuda->investitor_odgovorio_at = now();
         $ponuda->save();
 
+        $actorId = (int) Auth::id();
+        $candidateUsers = $this->tehnickaPripremaReferenti($ponuda);
+        if ($data['odluka'] === 'saglasnost') {
+            $candidateUsers = $candidateUsers->concat(ListaUpitStakeholderRecipients::forLista($ponuda));
+        }
+
         $recipients = NotificationSubscriptions::filterUsers(
-            $this->tehnickaPripremaReferenti($ponuda)
-                ->reject(fn (User $user) => (int) $user->id === (int) Auth::id())
+            $candidateUsers
+                ->reject(fn (User $user) => $actorId > 0 && (int) $user->id === $actorId)
+                ->unique('id')
                 ->values(),
             InvestitorOdgovorioNaUpitNotification::class
         );
         $label = $data['odluka'] === 'saglasnost' ? 'Saglasnost investitora je sačuvana.' : 'Komentar investitora je sačuvan.';
         if ($recipients->isEmpty()) {
-            return back()->with('success', $label.' Na projektu nema referenta tehničke pripreme, pa obaveštenje nije poslato.');
+            $hint = $data['odluka'] === 'saglasnost'
+                ? ' Nema primaoca (TP / rukovodilac AG / koordinator / admin), pa obaveštenje nije poslato.'
+                : ' Na projektu nema referenta tehničke pripreme, pa obaveštenje nije poslato.';
+
+            return back()->with('success', $label.$hint);
         }
 
         [$partner, $projectName] = $this->upitPartnerIProjekat($ponuda);
@@ -2267,6 +2280,12 @@ class ListaPonudaController extends Controller
                 'email_sent_at' => now(),
             ]);
 
+            $listaFresh = $lista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
+            app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
+                ->markInquirySent($listaFresh);
+
+            app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, $sentCount);
+
             $msg = $isResend
                 ? "Ponovno slanje uspešno: {$sentCount} email(ova)."
                 : "Uspešno poslato {$sentCount} email(ova).";
@@ -2289,6 +2308,12 @@ class ListaPonudaController extends Controller
                 'emails_sent_count' => $sentCount,
                 'email_sent_at' => now(),
             ]);
+
+            $listaFresh = $lista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
+            app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
+                ->markInquirySent($listaFresh);
+
+            app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, $sentCount);
 
             return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(' | ', $errors));
         } else {

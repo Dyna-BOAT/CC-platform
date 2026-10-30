@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\ProjectListAccess;
 use App\Support\UpitPonudaAccess;
+use App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda;
 use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use Illuminate\Http\Request;
@@ -722,6 +723,15 @@ class AnalizaPonudaController extends Controller
                     'odobrena_lista_ponuda_id' => $listaPonudaId,
                     'status' => $isUgovoren ? $plan->status : 'u toku ugovaranja',
                 ]);
+            }
+        }
+
+        // Plan nabavke: status / partner prema vezanim materijalima upita
+        $planNabavkaSync = app(SyncPlanNabavkaFromListaPonuda::class);
+        foreach ($listaIdsInGrupa as $listaId) {
+            $lista = ListaPonuda::with(['materijali', 'documents'])->find($listaId);
+            if ($lista) {
+                $planNabavkaSync->syncFromLista($lista);
             }
         }
 

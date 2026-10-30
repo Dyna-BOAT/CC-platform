@@ -39,6 +39,8 @@ class PlanNabavka extends Model
         'naziv_materijala',
         'opis_materijala',
         'poslovni_partner_id',
+        'odobrena_lista_ponuda_id',
+        'odobrena_document_id',
         'proizvodjac',
         'poreklo',
         'poruceno',
@@ -76,6 +78,16 @@ class PlanNabavka extends Model
 
     public function partner() {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function odobrenaListaPonuda()
+    {
+        return $this->belongsTo(ListaPonuda::class, 'odobrena_lista_ponuda_id');
+    }
+
+    public function odobrenaDocument()
+    {
+        return $this->belongsTo(PonudaDokument::class, 'odobrena_document_id');
     }
 
     public function copiedFrom()
