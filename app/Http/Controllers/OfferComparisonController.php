@@ -2214,17 +2214,25 @@ class OfferComparisonController extends Controller
             ? $comparison->meta['jc_izmena_pick'][(string) $line->id]
             : [];
         $usingIzmena = (int) ($picks[$slot] ?? 0) === $bidId;
-        $amount = LocalizedNumber::parse($text);
+        $amount = ManualCalcPrice::fromText($text) ?? LocalizedNumber::parse($text);
         if (! $usingIzmena && $amount === null) {
             return [];
         }
 
         $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, $amount !== null, $amount);
+        $pecatPriced = $amount !== null
+            ? $this->refreshPecatSnapshotForLine($comparison->fresh(), $line->fresh(), $amount)
+            : null;
         try {
-            $composedLine = $this->pricedLineForPredmer($comparison, $line);
+            $composedLine = $this->pricedLineForPredmer($comparison->fresh(['tender', 'bids']), $line->fresh());
         } catch (\Throwable $e) {
             report($e);
             $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, $amount);
+        }
+        if (is_array($pecatPriced) && is_array($composedLine)) {
+            $composedLine['cena'] = $pecatPriced['cena'];
+            $composedLine['ukupno'] = $pecatPriced['ukupno'];
+            $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
         }
 
         return [
@@ -2233,6 +2241,53 @@ class OfferComparisonController extends Controller
             'izmena_puna' => $izmenaPick['puna'] ?? null,
             'izmena_rad' => $izmenaPick['rad'] ?? null,
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
+        ];
+    }
+
+    /**
+     * Posle izmene JC na pečatiranoj poziciji: osveži zamrznutu izlaznu cenu (inače UI ostane na starom pečatu).
+     *
+     * @return array{cena: float, ukupno: float|null, margin_percent: float}|null
+     */
+    private function refreshPecatSnapshotForLine(OfferComparison $comparison, OfferComparisonLine $line, float $unit): ?array
+    {
+        $lineId = (string) $line->id;
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $map = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
+        $pecat = is_array($map[$lineId] ?? null) ? $map[$lineId] : null;
+        if ($pecat === null) {
+            return null;
+        }
+        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
+        $selected = array_filter([
+            (int) ($line->selected_bid_id ?? 0),
+            (int) ($line->selected_rad_bid_id ?? 0),
+            (int) ($line->selected_materijal_bid_id ?? 0),
+        ]);
+        if ($pecatBid <= 0 || ! in_array($pecatBid, $selected, true)) {
+            return null;
+        }
+
+        $margin = isset($pecat['margin_percent'])
+            ? round((float) $pecat['margin_percent'], 4)
+            : $this->marginPercent($comparison);
+        $qty = $this->quantityForTotal($comparison, $line, null);
+        $format = OfferPriceFormat::normalize($meta['price_format'] ?? null);
+        $priced = StampPrice::apply($unit, $margin, $qty, $format);
+        $map[$lineId] = array_merge($pecat, [
+            'cena' => $priced['cena'],
+            'ukupno' => $priced['ukupno'],
+            'margin_percent' => $margin,
+            'at' => now()->toIso8601String(),
+            'source' => 'izmena_posle_pecata',
+        ]);
+        $meta['pecat_linije'] = $map;
+        $comparison->update(['meta' => $meta]);
+
+        return [
+            'cena' => $priced['cena'],
+            'ukupno' => $priced['ukupno'],
+            'margin_percent' => $margin,
         ];
     }
 
@@ -3299,9 +3354,8 @@ class OfferComparisonController extends Controller
             $value = $line->valueForBid($bidId);
             if ($request->boolean('use_izmena')) {
                 $rawIzmena = (string) $request->input('izmena_text');
-                $parsedIzmena = $bid->isRucnaKalkulacija()
-                    ? ManualCalcPrice::fromText($rawIzmena)
-                    : LocalizedNumber::parse($rawIzmena);
+                $parsedIzmena = ManualCalcPrice::fromText($rawIzmena)
+                    ?? LocalizedNumber::parse($rawIzmena);
                 if ($parsedIzmena === null) {
                     $parsedIzmena = $this->jcIzmenaAmount($comparison, $line, $bidId);
                 }
@@ -3342,6 +3396,14 @@ class OfferComparisonController extends Controller
         } elseif ($bidId !== null) {
             $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison));
         }
+        $unitForPecat = $parsedIzmena;
+        if ($unitForPecat === null && $bidId !== null && isset($value) && $value && $value->cena !== null && $value->cena !== '') {
+            $unitForPecat = (float) $value->cena;
+        }
+        $pecatPriced = null;
+        if ($stillSelected && $bidId !== null && $unitForPecat !== null) {
+            $pecatPriced = $this->refreshPecatSnapshotForLine($comparison->fresh(), $line->fresh(), $unitForPecat);
+        }
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
             : 'Vraćena cena predmera', [
@@ -3371,6 +3433,11 @@ class OfferComparisonController extends Controller
             $composedLine['cena'] = $priced['cena'];
             $composedLine['ukupno'] = $priced['ukupno'];
             $composedLine['margin_percent'] = $priced['margin_percent'];
+        }
+        if (is_array($pecatPriced) && is_array($composedLine)) {
+            $composedLine['cena'] = $pecatPriced['cena'];
+            $composedLine['ukupno'] = $pecatPriced['ukupno'];
+            $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
         }
         $coverage = $line->priceCoverage(
             $comparison->bids,
