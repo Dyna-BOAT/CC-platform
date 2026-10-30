@@ -304,13 +304,13 @@
                             );
                     @endphp
                     @if($canMarkPoruceno)
-                        <form action="{{ route('ponude.oznaci-poruceno', $ponuda) }}" method="POST" class="d-inline"
-                              onsubmit="return confirm('Označiti da je ponuda poručena i ažurirati vezane stavke plana nabavke?');">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-primary btn-sm" title="Postavlja Poruceno / Podizvodjac ugovoreno na planu nabavke">
-                                Poručeno
-                            </button>
-                        </form>
+                        <button type="button"
+                                class="btn btn-outline-primary btn-sm"
+                                data-bs-toggle="modal"
+                                data-bs-target="#porucenoModal{{ $ponuda->id }}"
+                                title="Označi poručeno + napomena na planu nabavke">
+                            Poručeno
+                        </button>
                     @endif
                     @if($canManagePonuda)
                         <form action="{{ route('ponude.delete', $ponuda) }}" method="POST" class="d-inline"
@@ -331,6 +331,51 @@
     Trenutno nema unetih ponuda.
 </div>
 @endif
+
+@foreach($ponude as $ponuda)
+    @php
+        $canManagePonudaModal = auth()->check() && $ponuda->userCanManageDocuments(auth()->user());
+        $isOdobrenaPonudaModal = in_array(strtolower(trim((string) ($ponuda->finalna ?? ''))), ['da', 'yes', '1'], true)
+            || ($ponuda->documents && $ponuda->documents->contains(fn ($d) => (bool) $d->approved));
+        $canMarkPorucenoModal = empty($ponuda->poruceno_at)
+            && $isOdobrenaPonudaModal
+            && (
+                $canManagePonudaModal
+                || (auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'nabavka']))
+            );
+    @endphp
+    @if($canMarkPorucenoModal)
+        <div class="modal fade" id="porucenoModal{{ $ponuda->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="POST" action="{{ route('ponude.oznaci-poruceno', $ponuda) }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="source" value="poruceno">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Označi kao poručeno</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-2">
+                            Partner: <strong>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->poslovni_partner_name ?? '—' }}</strong>
+                        </p>
+                        <label class="form-label" for="porucenoNapomena{{ $ponuda->id }}">Napomena (opciono)</label>
+                        <textarea name="napomena" id="porucenoNapomena{{ $ponuda->id }}" class="form-control" rows="4"
+                                  maxlength="5000"
+                                  placeholder="Npr. broj porudžbenice, rok isporuke, napomena za plan nabavke…"></textarea>
+                        <div class="form-text">Čuva se na vezanim stavkama plana nabavke i u istoriji napomena.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary btn-sm"
+                                onclick="return confirm('Označiti da je ponuda poručena i ažurirati vezane stavke plana nabavke?');">
+                            Sačuvaj i označi poručeno
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+@endforeach
 
 <!-- Modal za upload fajlova (jedan za sve redove; partner se puni iz klika na red) -->
 <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">

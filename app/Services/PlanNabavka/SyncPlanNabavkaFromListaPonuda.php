@@ -80,7 +80,7 @@ class SyncPlanNabavkaFromListaPonuda
      *
      * @return array{updated: int, status: string}
      */
-    public function markOrdered(ListaPonuda $lista): array
+    public function markOrdered(ListaPonuda $lista, ?string $napomena = null, string $source = 'poruceno'): array
     {
         $lista->loadMissing(['materijali', 'documents']);
         $planIds = $this->planIdsForLista($lista);
@@ -89,6 +89,8 @@ class SyncPlanNabavkaFromListaPonuda
         $partnerId = (int) ($lista->poslovni_partner_id ?? 0) ?: null;
         $hasListaCol = Schema::hasColumn('plan_nabavkas', 'odobrena_lista_ponuda_id');
         $hasDocCol = Schema::hasColumn('plan_nabavkas', 'odobrena_document_id');
+        $note = trim((string) $napomena);
+        $noteLogger = app(PlanNabavkaNapomenaLogger::class);
 
         $updated = 0;
         if ($planIds !== []) {
@@ -109,6 +111,20 @@ class SyncPlanNabavkaFromListaPonuda
                 if ($hasDocCol) {
                     $plan->odobrena_document_id = $approvedDoc?->id;
                 }
+
+                if ($note !== '') {
+                    $oldNote = (string) ($plan->napomena ?? '');
+                    $merged = $this->mergeNapomena($oldNote, $note);
+                    $noteLogger->logIfChanged(
+                        $plan,
+                        $oldNote,
+                        $merged,
+                        $source,
+                        (int) $lista->id
+                    );
+                    $plan->napomena = $merged;
+                }
+
                 $plan->save();
                 $updated++;
             }
@@ -120,6 +136,23 @@ class SyncPlanNabavkaFromListaPonuda
         }
 
         return ['updated' => $updated, 'status' => $targetStatus];
+    }
+
+    private function mergeNapomena(string $old, string $addition): string
+    {
+        $old = trim($old);
+        $addition = trim($addition);
+        if ($addition === '') {
+            return $old;
+        }
+        if ($old === '') {
+            return $addition;
+        }
+        if (str_contains($old, $addition)) {
+            return $old;
+        }
+
+        return rtrim($old)."\n".$addition;
     }
 
     /**

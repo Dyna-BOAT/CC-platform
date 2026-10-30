@@ -173,6 +173,27 @@
                                             @endif
                                         </div>
                                     @endif
+
+                                    @php
+                                        $isOdobrenaZaPoruceno = in_array(strtolower(trim((string) ($ponuda->finalna ?? ''))), ['da', 'yes', '1'], true)
+                                            || ($ponuda->documents && $ponuda->documents->contains(fn ($d) => (bool) $d->approved));
+                                        $canMarkPorucenoAnaliza = empty($ponuda->poruceno_at)
+                                            && $isOdobrenaZaPoruceno
+                                            && (
+                                                (auth()->user() && $ponuda->userCanManageDocuments(auth()->user()))
+                                                || (auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'nabavka']))
+                                            );
+                                    @endphp
+                                    @if(!empty($ponuda->poruceno_at))
+                                        <span class="badge bg-primary mt-2 d-inline-block" title="{{ $ponuda->poruceno_at->format('d.m.Y H:i') }}">Poručeno</span>
+                                    @elseif($canMarkPorucenoAnaliza)
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary mt-2"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#porucenoAnalizaModal{{ $ponuda->id }}">
+                                            Poručeno
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                             <td>
@@ -1720,6 +1741,50 @@ document.addEventListener('DOMContentLoaded', function() {
         overflow-wrap: anywhere;
     }
 </style>
+
+@foreach($ponude as $ponuda)
+    @php
+        $isOdobrenaZaPorucenoModal = in_array(strtolower(trim((string) ($ponuda->finalna ?? ''))), ['da', 'yes', '1'], true)
+            || ($ponuda->documents && $ponuda->documents->contains(fn ($d) => (bool) $d->approved));
+        $canMarkPorucenoModal = empty($ponuda->poruceno_at)
+            && $isOdobrenaZaPorucenoModal
+            && (
+                (auth()->user() && $ponuda->userCanManageDocuments(auth()->user()))
+                || (auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'nabavka']))
+            );
+    @endphp
+    @if($canMarkPorucenoModal)
+        <div class="modal fade" id="porucenoAnalizaModal{{ $ponuda->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="POST" action="{{ route('ponude.oznaci-poruceno', $ponuda) }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="source" value="analiza">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Označi kao poručeno</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-2">
+                            Partner: <strong>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '—' }}</strong>
+                        </p>
+                        <label class="form-label" for="porucenoAnalizaNapomena{{ $ponuda->id }}">Napomena (opciono)</label>
+                        <textarea name="napomena" id="porucenoAnalizaNapomena{{ $ponuda->id }}" class="form-control" rows="4"
+                                  maxlength="5000"
+                                  placeholder="Npr. broj porudžbenice, rok isporuke, napomena za plan nabavke…"></textarea>
+                        <div class="form-text">Čuva se na vezanim stavkama plana nabavke i u istoriji napomena.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary btn-sm"
+                                onclick="return confirm('Označiti da je ponuda poručena i ažurirati vezane stavke plana nabavke?');">
+                            Sačuvaj i označi poručeno
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+@endforeach
 
 @include('ponuda.partials.odustali-modal')
 @include('ponuda.partials.predmer-kategorije-modal')

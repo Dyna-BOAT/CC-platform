@@ -8,6 +8,7 @@ use App\Models\PlanNabavkaOtpremnica;
 use App\Models\Project;
 use App\Models\PlanNabavkaOffer;
 use App\Services\PlanNabavka\PlanNabavkaFromDinamikaPredmerGenerator;
+use App\Services\PlanNabavka\PlanNabavkaNapomenaLogger;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
@@ -199,7 +200,13 @@ class PlanNabavkaController extends Controller
 
         $query = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
-            ->with(['partner:id,naziv,pib', 'updatedBy:id,name', 'otpremnice', 'dinamikaIzvodjenja:id,sifra,label,verzija_br,opis_radova'])
+            ->with([
+                'partner:id,naziv,pib',
+                'updatedBy:id,name',
+                'otpremnice',
+                'dinamikaIzvodjenja:id,sifra,label,verzija_br,opis_radova',
+                'napomenaLogs' => fn ($q) => $q->with('user:id,name')->limit(20),
+            ])
             ->select([
                 'id',
                 'grupa_radova',
@@ -541,8 +548,17 @@ class PlanNabavkaController extends Controller
             $data['pozicija'] = (string) $data['pozicija'];
         }
 
+        $oldNapomena = (string) ($plan->napomena ?? '');
         $plan->fill($data);
         if ($plan->isDirty()) {
+            if (array_key_exists('napomena', $data)) {
+                app(PlanNabavkaNapomenaLogger::class)->logIfChanged(
+                    $plan,
+                    $oldNapomena,
+                    (string) ($data['napomena'] ?? ''),
+                    'plan_edit'
+                );
+            }
             $plan->updated_by = auth()->id();
             $plan->is_changed = true;
             $plan->save();
@@ -612,6 +628,15 @@ class PlanNabavkaController extends Controller
                 // `pozicija` je NOT NULL u bazi — ako je korisnik obrisao, popuni iz pozicija_predmera
                 if (array_key_exists('pozicija', $changed) && ($changed['pozicija'] === null || $changed['pozicija'] === '')) {
                     $changed['pozicija'] = (string) ($fields['pozicija_predmera'] ?? $plan->pozicija_predmera ?? $plan->pozicija ?? '');
+                }
+
+                if (array_key_exists('napomena', $changed)) {
+                    app(PlanNabavkaNapomenaLogger::class)->logIfChanged(
+                        $plan,
+                        (string) ($plan->napomena ?? ''),
+                        (string) ($changed['napomena'] ?? ''),
+                        'plan_edit'
+                    );
                 }
 
                 $changed['updated_by'] = auth()->id();

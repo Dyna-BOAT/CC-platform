@@ -352,6 +352,28 @@
                                                    value="{{ $plan->napomena }}"
                                                    class="form-control form-control-sm"
                                                    placeholder="Napomena…">
+                                            @if(($plan->napomenaLogs ?? collect())->count() > 0)
+                                                <details class="mt-1 small">
+                                                    <summary class="text-muted" style="cursor:pointer;">
+                                                        Istorija napomena ({{ $plan->napomenaLogs->count() }})
+                                                    </summary>
+                                                    <ul class="list-unstyled mb-0 mt-1 border rounded p-1 bg-white" style="max-height:140px;overflow:auto;">
+                                                        @foreach($plan->napomenaLogs as $log)
+                                                            <li class="mb-1 pb-1 border-bottom">
+                                                                <div class="fw-semibold">{{ $log->user?->name ?? 'Sistem' }}</div>
+                                                                <div class="text-muted" style="font-size:.7rem;">
+                                                                    {{ $log->created_at?->format('d.m.Y H:i') }} · {{ $log->sourceLabel() }}
+                                                                </div>
+                                                                @if(filled($log->napomena_new))
+                                                                    <div style="white-space:pre-wrap;">{{ \Illuminate\Support\Str::limit($log->napomena_new, 240) }}</div>
+                                                                @else
+                                                                    <div class="text-muted fst-italic">obrisano</div>
+                                                                @endif
+                                                            </li>
+                                                        @endforeach
+                                                    </ul>
+                                                </details>
+                                            @endif
                                         </td>
                                         <td>
                                             <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select">

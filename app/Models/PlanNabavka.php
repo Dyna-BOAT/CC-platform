@@ -129,4 +129,9 @@ class PlanNabavka extends Model
     {
         return $this->hasMany(PlanNabavkaOtpremnica::class, 'plan_nabavka_id')->orderByDesc('id');
     }
+
+    public function napomenaLogs()
+    {
+        return $this->hasMany(PlanNabavkaNapomenaLog::class, 'plan_nabavka_id')->orderByDesc('id');
+    }
 }

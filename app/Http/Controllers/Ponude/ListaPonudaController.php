@@ -895,7 +895,7 @@ class ListaPonudaController extends Controller
     /**
      * Ručno: odobrena ponuda je i poručena → status na planu nabavke (Poruceno / Podizvodjac ugovoreno).
      */
-    public function oznaciPoruceno(ListaPonuda $ponuda)
+    public function oznaciPoruceno(Request $request, ListaPonuda $ponuda)
     {
         $user = Auth::user();
         abort_unless($user, 403);
@@ -913,8 +913,18 @@ class ListaPonudaController extends Controller
                 .($ponuda->poruceno_at ? ' ('.$ponuda->poruceno_at->format('d.m.Y H:i').').' : '.'));
         }
 
+        $data = $request->validate([
+            'napomena' => ['nullable', 'string', 'max:5000'],
+            'source' => ['nullable', 'string', 'in:poruceno,analiza'],
+        ]);
+        $source = ($data['source'] ?? 'poruceno') === 'analiza' ? 'analiza' : 'poruceno';
+
         $result = app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
-            ->markOrdered($ponuda->fresh(['materijali', 'documents', 'poslovniPartner']));
+            ->markOrdered(
+                $ponuda->fresh(['materijali', 'documents', 'poslovniPartner']),
+                $data['napomena'] ?? null,
+                $source
+            );
 
         $status = $result['status'];
         $n = (int) $result['updated'];
@@ -922,7 +932,9 @@ class ListaPonudaController extends Controller
             return back()->with('warning', 'Ponuda je označena kao poručena, ali nema vezanih stavki plana nabavke (materijal ↔ plan). Status na listi: '.$status.'.');
         }
 
-        return back()->with('success', "Označeno kao poručeno. Ažurirano stavki plana nabavke: {$n} → {$status}.");
+        $noteHint = filled($data['napomena'] ?? null) ? ' Napomena je sačuvana na planu nabavke.' : '';
+
+        return back()->with('success', "Označeno kao poručeno. Ažurirano stavki plana nabavke: {$n} → {$status}.{$noteHint}");
     }
 
     /**
