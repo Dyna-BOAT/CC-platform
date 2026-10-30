@@ -893,6 +893,39 @@ class ListaPonudaController extends Controller
     }
 
     /**
+     * Ručno: odobrena ponuda je i poručena → status na planu nabavke (Poruceno / Podizvodjac ugovoreno).
+     */
+    public function oznaciPoruceno(ListaPonuda $ponuda)
+    {
+        $user = Auth::user();
+        abort_unless($user, 403);
+        $allowed = $ponuda->userCanManageDocuments($user)
+            || UpitObradaAccess::isAdmin($user)
+            || UpitObradaAccess::users($ponuda, 'nabavka')->contains(fn (User $u) => (int) $u->id === (int) $user->id);
+        abort_unless($allowed, 403, 'Nemate dozvolu da označite porudžbinu.');
+
+        $isApproved = in_array(strtolower(trim((string) ($ponuda->finalna ?? ''))), ['da', 'yes', '1'], true)
+            || $ponuda->documents()->where('approved', true)->exists();
+        abort_unless($isApproved, 422, 'Prvo odobrite ponudu, pa tek onda označite da je poručena.');
+
+        if (Schema::hasColumn('lista_ponudas', 'poruceno_at') && $ponuda->poruceno_at) {
+            return back()->with('info', 'Ova ponuda je već označena kao poručena'
+                .($ponuda->poruceno_at ? ' ('.$ponuda->poruceno_at->format('d.m.Y H:i').').' : '.'));
+        }
+
+        $result = app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
+            ->markOrdered($ponuda->fresh(['materijali', 'documents', 'poslovniPartner']));
+
+        $status = $result['status'];
+        $n = (int) $result['updated'];
+        if ($n === 0) {
+            return back()->with('warning', 'Ponuda je označena kao poručena, ali nema vezanih stavki plana nabavke (materijal ↔ plan). Status na listi: '.$status.'.');
+        }
+
+        return back()->with('success', "Označeno kao poručeno. Ažurirano stavki plana nabavke: {$n} → {$status}.");
+    }
+
+    /**
      * @return array{0: string, 1: ?string}
      */
     private function upitPartnerIProjekat(ListaPonuda $ponuda): array

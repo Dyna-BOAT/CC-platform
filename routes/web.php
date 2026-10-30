@@ -1017,6 +1017,9 @@ Route::post('/ponude/{ponuda}/saglasnost-investitora/odgovor', [ListaPonudaContr
 Route::post('/ponude/{ponuda}/ponuda-iz-nabavke', [ListaPonudaController::class, 'potraziPonuduIzNabavke'])
     ->name('ponude.ponuda-iz-nabavke')
     ->middleware('auth');
+Route::post('/ponude/{ponuda}/oznaci-poruceno', [ListaPonudaController::class, 'oznaciPoruceno'])
+    ->name('ponude.oznaci-poruceno')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('auth');

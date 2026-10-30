@@ -187,6 +187,9 @@
                     @else
                     <span class="badge bg-secondary">N/A</span>
                     @endif
+                    @if(!empty($ponuda->poruceno_at))
+                        <span class="badge bg-primary mt-1 d-inline-block" title="{{ $ponuda->poruceno_at->format('d.m.Y H:i') }}">Poručeno</span>
+                    @endif
                 </td>
                 <td>
                     @include('ponuda.partials.email-delivery-cell', ['ponuda' => $ponuda])
@@ -289,6 +292,25 @@
                            title="{{ $ponuda->email_error ? 'Ispravite grešku i pošaljite ponovo' : 'Pošalji email ponovo' }}">
                             Pošalji ponovo
                         </a>
+                    @endif
+                    @php
+                        $isOdobrenaPonuda = in_array(strtolower(trim((string) ($ponuda->finalna ?? ''))), ['da', 'yes', '1'], true)
+                            || ($ponuda->documents && $ponuda->documents->contains(fn ($d) => (bool) $d->approved));
+                        $canMarkPoruceno = empty($ponuda->poruceno_at)
+                            && $isOdobrenaPonuda
+                            && (
+                                $canManagePonuda
+                                || (auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'nabavka']))
+                            );
+                    @endphp
+                    @if($canMarkPoruceno)
+                        <form action="{{ route('ponude.oznaci-poruceno', $ponuda) }}" method="POST" class="d-inline"
+                              onsubmit="return confirm('Označiti da je ponuda poručena i ažurirati vezane stavke plana nabavke?');">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-primary btn-sm" title="Postavlja Poruceno / Podizvodjac ugovoreno na planu nabavke">
+                                Poručeno
+                            </button>
+                        </form>
                     @endif
                     @if($canManagePonuda)
                         <form action="{{ route('ponude.delete', $ponuda) }}" method="POST" class="d-inline"

@@ -9,17 +9,25 @@ use App\Models\PonudaDokument;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Posle odobravanja / slanja upita ažurira povezane stavke plana nabavke
- * (veza: lista_ponuda_materijali.plan_nabavka_id).
+ * Veza lista upita ↔ plan nabavke (lista_ponuda_materijali.plan_nabavka_id).
+ *
+ * - Slanje upita → status „U toku”
+ * - Odobrena ponuda → samo veza / partner (NE „Poruceno”)
+ * - Ručno „Poručeno” na listi → „Poruceno” / „Podizvodjac ugovoreno”
  */
 class SyncPlanNabavkaFromListaPonuda
 {
     public const STATUS_PLANIRANO = 'Planirano';
 
+    public const STATUS_U_TOKU = 'U toku';
+
     public const STATUS_PORUCENO = 'Poruceno';
 
     public const STATUS_PODIZVODJAC = 'Podizvodjac ugovoreno';
 
+    /**
+     * Posle odobravanja / povlačenja: zabeleži vezu i partnera, bez automatske porudžbine.
+     */
     public function syncFromLista(ListaPonuda $lista): void
     {
         if (! Schema::hasTable('lista_ponuda_materijali') || ! Schema::hasTable('plan_nabavkas')) {
@@ -27,14 +35,7 @@ class SyncPlanNabavkaFromListaPonuda
         }
 
         $lista->loadMissing(['materijali', 'documents']);
-        $planIds = $lista->materijali
-            ->pluck('plan_nabavka_id')
-            ->filter(fn ($id) => (int) $id > 0)
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
+        $planIds = $this->planIdsForLista($lista);
         if ($planIds === []) {
             return;
         }
@@ -44,14 +45,14 @@ class SyncPlanNabavkaFromListaPonuda
             || in_array(strtolower(trim((string) ($lista->finalna ?? ''))), ['da', 'yes', '1'], true);
 
         if ($isApproved) {
-            $this->applyApproved($lista, $planIds, $approvedDoc);
+            $this->applyApprovedLink($lista, $planIds, $approvedDoc);
         } else {
-            $this->clearApproval($lista, $planIds);
+            $this->clearApprovalLink($lista, $planIds);
         }
     }
 
     /**
-     * Upit je poslat — ostavi / postavi Planirano ako nije već u kasnijoj fazi.
+     * Upit je poslat — stavke idu u „U toku” ako još nisu u kasnijoj fazi.
      */
     public function markInquirySent(ListaPonuda $lista): void
     {
@@ -59,7 +60,84 @@ class SyncPlanNabavkaFromListaPonuda
             return;
         }
 
-        $planIds = ListaPonudaMaterijal::query()
+        $planIds = $this->planIdsForLista($lista);
+        if ($planIds === []) {
+            return;
+        }
+
+        $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
+        foreach ($plans as $plan) {
+            $status = trim((string) ($plan->status ?? ''));
+            if ($status === '' || $this->isPreOrderStatus($status)) {
+                $plan->status = self::STATUS_U_TOKU;
+                $plan->save();
+            }
+        }
+    }
+
+    /**
+     * Ručno: ponuda je poručena → status na planu nabavke + poruceno_at na listi.
+     *
+     * @return array{updated: int, status: string}
+     */
+    public function markOrdered(ListaPonuda $lista): array
+    {
+        $lista->loadMissing(['materijali', 'documents']);
+        $planIds = $this->planIdsForLista($lista);
+        $targetStatus = $this->statusForLista($lista);
+        $approvedDoc = $this->latestApprovedDocument($lista);
+        $partnerId = (int) ($lista->poslovni_partner_id ?? 0) ?: null;
+        $hasListaCol = Schema::hasColumn('plan_nabavkas', 'odobrena_lista_ponuda_id');
+        $hasDocCol = Schema::hasColumn('plan_nabavkas', 'odobrena_document_id');
+
+        $updated = 0;
+        if ($planIds !== []) {
+            $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
+            foreach ($plans as $plan) {
+                $status = trim((string) ($plan->status ?? ''));
+                if ($this->isTerminalStatus($status)) {
+                    // samo veza
+                } else {
+                    $plan->status = $targetStatus;
+                }
+                if ($partnerId) {
+                    $plan->poslovni_partner_id = $partnerId;
+                }
+                if ($hasListaCol) {
+                    $plan->odobrena_lista_ponuda_id = (int) $lista->id;
+                }
+                if ($hasDocCol) {
+                    $plan->odobrena_document_id = $approvedDoc?->id;
+                }
+                $plan->save();
+                $updated++;
+            }
+        }
+
+        if (Schema::hasColumn('lista_ponudas', 'poruceno_at')) {
+            $lista->poruceno_at = $lista->poruceno_at ?: now();
+            $lista->save();
+        }
+
+        return ['updated' => $updated, 'status' => $targetStatus];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function planIdsForLista(ListaPonuda $lista): array
+    {
+        if ($lista->relationLoaded('materijali')) {
+            return $lista->materijali
+                ->pluck('plan_nabavka_id')
+                ->filter(fn ($id) => (int) $id > 0)
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return ListaPonudaMaterijal::query()
             ->where('lista_ponuda_id', $lista->id)
             ->whereNotNull('plan_nabavka_id')
             ->pluck('plan_nabavka_id')
@@ -68,38 +146,23 @@ class SyncPlanNabavkaFromListaPonuda
             ->unique()
             ->values()
             ->all();
-
-        if ($planIds === []) {
-            return;
-        }
-
-        $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
-        foreach ($plans as $plan) {
-            $status = trim((string) ($plan->status ?? ''));
-            if ($status === '' || $this->isEarlyStatus($status)) {
-                $plan->status = self::STATUS_PLANIRANO;
-                $plan->save();
-            }
-        }
     }
 
     /**
      * @param  list<int>  $planIds
      */
-    private function applyApproved(ListaPonuda $lista, array $planIds, ?PonudaDokument $approvedDoc): void
+    private function applyApprovedLink(ListaPonuda $lista, array $planIds, ?PonudaDokument $approvedDoc): void
     {
         $partnerId = (int) ($lista->poslovni_partner_id ?? 0) ?: null;
-        $targetStatus = $this->statusForLista($lista);
         $hasListaCol = Schema::hasColumn('plan_nabavkas', 'odobrena_lista_ponuda_id');
         $hasDocCol = Schema::hasColumn('plan_nabavkas', 'odobrena_document_id');
 
         $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
         foreach ($plans as $plan) {
+            // Odobrenje ≠ porudžbina: status ostaje (npr. U toku), osim praznog → U toku
             $status = trim((string) ($plan->status ?? ''));
-            if ($this->isTerminalStatus($status)) {
-                // Isporuceno / Otkazano — samo zabeleži vezu, ne diraj status
-            } elseif (! $this->isLaterThanOrdered($status)) {
-                $plan->status = $targetStatus;
+            if ($status === '' || $this->isOnlyPlanned($status)) {
+                $plan->status = self::STATUS_U_TOKU;
             }
 
             if ($partnerId) {
@@ -118,43 +181,22 @@ class SyncPlanNabavkaFromListaPonuda
     /**
      * @param  list<int>  $planIds
      */
-    private function clearApproval(ListaPonuda $lista, array $planIds): void
+    private function clearApprovalLink(ListaPonuda $lista, array $planIds): void
     {
         $hasListaCol = Schema::hasColumn('plan_nabavkas', 'odobrena_lista_ponuda_id');
         $hasDocCol = Schema::hasColumn('plan_nabavkas', 'odobrena_document_id');
         if (! $hasListaCol && ! $hasDocCol) {
-            // I bez kolona: vrati Poruceno/Podizvodjac samo ako partner odgovara listi
-            $partnerId = (int) ($lista->poslovni_partner_id ?? 0);
-            $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
-            foreach ($plans as $plan) {
-                $status = trim((string) ($plan->status ?? ''));
-                if (
-                    $partnerId > 0
-                    && (int) ($plan->poslovni_partner_id ?? 0) === $partnerId
-                    && in_array($status, [self::STATUS_PORUCENO, self::STATUS_PODIZVODJAC], true)
-                ) {
-                    $plan->status = self::STATUS_PLANIRANO;
-                    $plan->save();
-                }
-            }
-
             return;
         }
 
         $listaId = (int) $lista->id;
-        $partnerId = (int) ($lista->poslovni_partner_id ?? 0);
         $plans = PlanNabavka::query()->whereIn('id', $planIds)->get();
         foreach ($plans as $plan) {
             $linkedLista = $hasListaCol ? (int) ($plan->odobrena_lista_ponuda_id ?? 0) : 0;
-            $ours = $linkedLista === $listaId
-                || ($linkedLista === 0 && $partnerId > 0 && (int) ($plan->poslovni_partner_id ?? 0) === $partnerId);
-            if (! $ours) {
+            if ($linkedLista !== $listaId && $linkedLista !== 0) {
                 continue;
             }
-            $status = trim((string) ($plan->status ?? ''));
-            if (in_array($status, [self::STATUS_PORUCENO, self::STATUS_PODIZVODJAC], true)) {
-                $plan->status = self::STATUS_PLANIRANO;
-            }
+            // Ne diraj Poruceno / Podizvodjac — to je ručna potvrda porudžbine
             if ($hasListaCol && ($linkedLista === $listaId || $linkedLista === 0)) {
                 $plan->odobrena_lista_ponuda_id = null;
             }
@@ -178,7 +220,6 @@ class SyncPlanNabavkaFromListaPonuda
 
     private function statusForLista(ListaPonuda $lista): string
     {
-        // Samo rad (bez materijala) → podizvođač; inače poručeno
         if ((bool) ($lista->rad ?? false) && ! (bool) ($lista->materijal ?? false) && ! (bool) ($lista->radimaterijal ?? false)) {
             return self::STATUS_PODIZVODJAC;
         }
@@ -186,14 +227,24 @@ class SyncPlanNabavkaFromListaPonuda
         return self::STATUS_PORUCENO;
     }
 
-    private function isEarlyStatus(string $status): bool
+    private function isPreOrderStatus(string $status): bool
     {
         $s = mb_strtolower($status);
 
         return $s === ''
             || str_contains($s, 'nije još')
             || str_contains($s, 'nije jos')
-            || $s === mb_strtolower(self::STATUS_PLANIRANO);
+            || $s === mb_strtolower(self::STATUS_PLANIRANO)
+            || $s === mb_strtolower(self::STATUS_U_TOKU);
+    }
+
+    private function isOnlyPlanned(string $status): bool
+    {
+        $s = mb_strtolower($status);
+
+        return $s === mb_strtolower(self::STATUS_PLANIRANO)
+            || str_contains($s, 'nije još')
+            || str_contains($s, 'nije jos');
     }
 
     private function isTerminalStatus(string $status): bool
@@ -203,13 +254,5 @@ class SyncPlanNabavkaFromListaPonuda
         return str_contains($s, 'isporuceno')
             || str_contains($s, 'isporučeno')
             || str_contains($s, 'otkazano');
-    }
-
-    private function isLaterThanOrdered(string $status): bool
-    {
-        $s = mb_strtolower($status);
-
-        return str_contains($s, 'isporuceno')
-            || str_contains($s, 'isporučeno');
     }
 }

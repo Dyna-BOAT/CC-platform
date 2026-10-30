@@ -58,6 +58,7 @@ class ListaPonuda extends Model
         'investitor_komentar',
         'investitor_odgovorio_at',
         'nabavka_zatrazena_at',
+        'poruceno_at',
         'email_recipients',
         'emails_sent_count',
         'email_sent_at',
@@ -77,6 +78,7 @@ class ListaPonuda extends Model
         'prosledjeno_obradi_at' => 'datetime',
         'investitor_odgovorio_at' => 'datetime',
         'nabavka_zatrazena_at' => 'datetime',
+        'poruceno_at' => 'datetime',
         'email_recipients' => 'array',
         // ostaje string u starijim redovima; cast date lomi nevalidne vrednosti
     ];

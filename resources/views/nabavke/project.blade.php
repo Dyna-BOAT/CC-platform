@@ -303,7 +303,7 @@
                                             <select name="plans[{{ $plan->id }}][status]" class="form-select form-select-sm">
                                                 <option value="">--</option>
                                                 @php
-                                                    $statusList = collect(['Planirano','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'])
+                                                    $statusList = collect(['Planirano','U toku','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'])
                                                         ->merge($statusOptions ?? [])
                                                         ->filter()
                                                         ->unique()
@@ -394,7 +394,7 @@
                                     <td>
                                         <select name="new[status]" class="form-select form-select-sm">
                                             <option value="">--</option>
-                                            @foreach(['Planirano','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'] as $status)
+                                            @foreach(['Planirano','U toku','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'] as $status)
                                                 <option value="{{ $status }}">{{ $status }}</option>
                                             @endforeach
                                         </select>
