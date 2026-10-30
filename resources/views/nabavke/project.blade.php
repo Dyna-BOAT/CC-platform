@@ -206,6 +206,29 @@
             </div>
 
             @if($plans->count() > 0)
+                @php
+                    $canSendUpitFromPlan = !empty($project->tender_id);
+                    $sendUpitFromPlanUrl = $canSendUpitFromPlan
+                        ? route('projects.sendUpitPonuda', $projectId)
+                        : null;
+                @endphp
+                <div class="d-flex flex-wrap gap-2 align-items-center mb-2 p-2 border rounded bg-light">
+                    <span class="small text-muted" id="planNabavkaSelectedCount">0 izabrano</span>
+                    @if($canSendUpitFromPlan)
+                        <button type="button" class="btn btn-sm btn-success" id="planNabavkaSendUpitBtn"
+                                data-url="{{ $sendUpitFromPlanUrl }}"
+                                title="Otvori formu upita sa izabranim stavkama (veza plan_nabavka_id)">
+                            <i class="bi bi-envelope-plus"></i> Pošalji upit za izabrane
+                        </button>
+                    @else
+                        <span class="small text-muted">Projekat nema tender — upit za ponudu nije dostupan.</span>
+                    @endif
+                    <a href="{{ route('projects.communication.mail', $projectId) }}" class="btn btn-sm btn-outline-primary"
+                       title="Mail komunikacija projekta (nije vezan za čekirane stavke plana)">
+                        <i class="bi bi-chat-dots"></i> Mail komunikacija
+                    </a>
+                </div>
+
                 <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                     @csrf
                     <input type="hidden" name="verzija" value="{{ $verzija }}">
@@ -214,6 +237,9 @@
                         <table class="table table-sm table-bordered table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
+                                    <th style="width: 36px;" class="text-center" title="Izbor za upit">
+                                        <i class="bi bi-check2-square"></i>
+                                    </th>
                                     <th style="min-width: 110px;">Br. predmera</th>
                                     <th class="col-grupa-radova">Grupa radova</th>
                                     <th style="min-width: 240px;">Pozicija / Materijal</th>
@@ -239,6 +265,12 @@
                                         $materijalOpis = $plan->opis_materijala ?? $plan->naziv_materijala;
                                     @endphp
                                     <tr id="nabavka-{{ $plan->id }}" style="scroll-margin-top: 72px;">
+                                        <td class="text-center align-middle">
+                                            <input type="checkbox"
+                                                   class="form-check-input js-plan-upit-check m-0"
+                                                   value="{{ $plan->id }}"
+                                                   title="Izaberi za upit">
+                                        </td>
                                         <td>
                                             <input type="text"
                                                    name="plans[{{ $plan->id }}][pozicija_predmera]"
@@ -347,7 +379,7 @@
                                         </td>
                                     </tr>
                                     <tr class="plan-actions-row">
-                                        <td colspan="11" class="py-1 bg-light border-bottom">
+                                        <td colspan="12" class="py-1 bg-light border-bottom">
                                             <div class="d-flex flex-wrap gap-1 justify-content-end">
                                                 <button class="btn btn-sm btn-warning btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#planOtpremnicaModal{{ $plan->id }}" title="Otpremnice za ovu stavku (Drive projekta)">
                                                     <i class="bi bi-truck"></i> Otpremnice
@@ -381,6 +413,7 @@
 
                                 {{-- Novi red (Dodaj) --}}
                                 <tr class="table-success d-none" id="newPlanRow">
+                                    <td></td>
                                     <td><input type="text" name="new[pozicija_predmera]" class="form-control form-control-sm" placeholder="Br. predmera"></td>
                                     <td class="col-grupa-radova"><input type="text" name="new[grupa_radova]" class="form-control form-control-sm" placeholder="Grupa"></td>
                                     <td>
@@ -854,6 +887,44 @@ document.addEventListener('DOMContentLoaded', function () {
             window.location.href = @json(route('plan-nabavka.project.show', $projectId)) + '?' + params.toString();
         });
     }
+
+    // Izbor stavki → Pošalji upit (predpopuna materijala sa plan_nabavka_id)
+    (function () {
+        const countEl = document.getElementById('planNabavkaSelectedCount');
+        const sendBtn = document.getElementById('planNabavkaSendUpitBtn');
+
+        function checks() {
+            return Array.from(document.querySelectorAll('.js-plan-upit-check'));
+        }
+
+        function updateCount() {
+            const n = checks().filter(c => c.checked).length;
+            if (countEl) countEl.textContent = n + ' izabrano';
+        }
+
+        document.addEventListener('change', function (e) {
+            if (e.target && e.target.classList && e.target.classList.contains('js-plan-upit-check')) {
+                updateCount();
+            }
+        });
+
+        if (sendBtn) {
+            sendBtn.addEventListener('click', function () {
+                const ids = checks().filter(c => c.checked).map(c => c.value);
+                if (!ids.length) {
+                    alert('Izaberite bar jednu stavku plana nabavke.');
+                    return;
+                }
+                const base = sendBtn.getAttribute('data-url');
+                if (!base) return;
+                const url = new URL(base, window.location.origin);
+                ids.forEach(id => url.searchParams.append('plan_nabavka_ids[]', id));
+                window.location.href = url.toString();
+            });
+        }
+
+        updateCount();
+    })();
 
     // Invoice modal
     const invoiceModalEl = document.getElementById('invoiceModal');

@@ -1288,7 +1288,13 @@ class ListaPonudaController extends Controller
 
     public function sendUpitPage(Request $request, $tenderId)
     {
-        return view('ponuda.sendUpit', $this->sendUpitViewData((int) $tenderId));
+        $data = $this->sendUpitViewData((int) $tenderId);
+        $project = $data['project'] ?? null;
+        $projectId = (int) ($project?->id ?? $request->input('project_id', 0));
+
+        return view('ponuda.sendUpit', array_merge($data, [
+            'prefillMaterijali' => $this->prefillMaterijaliFromPlan($request, $projectId),
+        ]));
     }
 
     /**
@@ -1885,6 +1891,7 @@ class ListaPonudaController extends Controller
 
         return compact(
             'tender',
+            'project',
             'poslovniPartneri',
             'existingDocs',
             'osnovne_vrste_radova',
@@ -1906,8 +1913,54 @@ class ListaPonudaController extends Controller
 
         return view('ponuda.sendUpit', array_merge(
             $this->sendUpitViewData((int) $project->tender_id, $project),
-            ['project' => $project]
+            [
+                'project' => $project,
+                'prefillMaterijali' => $this->prefillMaterijaliFromPlan($request, (int) $project->id),
+            ]
         ));
+    }
+
+    /**
+     * Stavke plana nabavke (checkbox sa plana) → predpopuna materijala na formi upita.
+     *
+     * @return list<array{naziv: string, plan_nabavka_id: int}>
+     */
+    private function prefillMaterijaliFromPlan(Request $request, int $projectId): array
+    {
+        $raw = $request->input('plan_nabavka_ids', $request->query('plan_nabavka_ids', []));
+        if (is_string($raw)) {
+            $raw = preg_split('/[,\s]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        }
+        $ids = collect((array) $raw)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($ids === [] || $projectId <= 0) {
+            return [];
+        }
+
+        $rows = PlanNabavka::query()
+            ->where('project_id', $projectId)
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get(['id', 'naziv_materijala', 'opis_materijala', 'pozicija']);
+
+        $out = [];
+        foreach ($rows as $row) {
+            $naziv = trim((string) ($row->naziv_materijala ?: $row->opis_materijala ?: $row->pozicija));
+            if ($naziv === '') {
+                $naziv = 'Stavka #'.$row->id;
+            }
+            $out[] = [
+                'naziv' => $naziv,
+                'plan_nabavka_id' => (int) $row->id,
+            ];
+        }
+
+        return $out;
     }
     public function sendUpite(Request $request, $tenderId, PartnerEmailUpitStatsService $emailUpitStats)
     {

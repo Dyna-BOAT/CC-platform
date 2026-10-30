@@ -1,6 +1,13 @@
 @php
     $projectIdForMaterijal = $project->id ?? (request('project_id') ?? request('project'));
     $resendLista = $resendLista ?? null;
+    $prefillMaterijali = $prefillMaterijali ?? [];
+    if ((! is_array($prefillMaterijali) || $prefillMaterijali === []) && $resendLista && $resendLista->materijali?->count()) {
+        $prefillMaterijali = $resendLista->materijali->map(fn ($mat) => [
+            'naziv' => (string) $mat->naziv,
+            'plan_nabavka_id' => $mat->plan_nabavka_id,
+        ])->all();
+    }
 @endphp
 
 <div id="upitRadoviBlock" class="upit-kategorije-block col-12 d-none">
@@ -74,23 +81,31 @@
         <ul id="materijalResults" class="list-group position-absolute mt-1 w-100" style="z-index: 2000; max-height: 260px; overflow-y: auto;"></ul>
         <div class="form-text">Pretraga po planu nabavke projekta i ranije unetim materijalima. Enter dodaje slobodan naziv.</div>
         <div id="selectedMaterijali" class="mt-2 d-flex flex-wrap gap-2">
-            @if($resendLista && $resendLista->materijali?->count())
-                @foreach($resendLista->materijali as $mat)
+            @foreach($prefillMaterijali as $mat)
+                @php
+                    $matNaziv = is_array($mat) ? (string) ($mat['naziv'] ?? '') : (string) ($mat->naziv ?? '');
+                    $matPlanId = is_array($mat) ? ($mat['plan_nabavka_id'] ?? '') : ($mat->plan_nabavka_id ?? '');
+                @endphp
+                @if($matNaziv !== '')
                     <span class="badge bg-info text-dark d-inline-flex align-items-center gap-1 js-resend-materijal"
-                          data-naziv="{{ $mat->naziv }}">
-                        {{ $mat->naziv }}
+                          data-naziv="{{ $matNaziv }}">
+                        {{ $matNaziv }}
                         <button type="button" class="btn-close btn-close-white btn-sm" aria-label="Ukloni"></button>
                     </span>
-                @endforeach
-            @endif
+                @endif
+            @endforeach
         </div>
         <div id="materijaliHiddenWrapper">
-            @if($resendLista && $resendLista->materijali?->count())
-                @foreach($resendLista->materijali as $mat)
-                    <input type="hidden" name="materijali_nazivi[]" value="{{ $mat->naziv }}" data-naziv="{{ $mat->naziv }}">
-                    <input type="hidden" name="materijali_plan_nabavka_id[]" value="{{ $mat->plan_nabavka_id ?? '' }}" data-naziv="{{ $mat->naziv }}">
-                @endforeach
-            @endif
+            @foreach($prefillMaterijali as $mat)
+                @php
+                    $matNaziv = is_array($mat) ? (string) ($mat['naziv'] ?? '') : (string) ($mat->naziv ?? '');
+                    $matPlanId = is_array($mat) ? ($mat['plan_nabavka_id'] ?? '') : ($mat->plan_nabavka_id ?? '');
+                @endphp
+                @if($matNaziv !== '')
+                    <input type="hidden" name="materijali_nazivi[]" value="{{ $matNaziv }}" data-naziv="{{ $matNaziv }}">
+                    <input type="hidden" name="materijali_plan_nabavka_id[]" value="{{ $matPlanId }}" data-naziv="{{ $matNaziv }}">
+                @endif
+            @endforeach
         </div>
     </div>
 </div>

@@ -28,6 +28,16 @@
         </div>
     </div>
 
+    @if(!empty($prefillMaterijali) && empty($resendLista))
+        <div class="alert alert-info">
+            <div class="fw-semibold mb-1">Upit iz plana nabavke</div>
+            <div class="small mb-0">
+                Predpopunjeno {{ count($prefillMaterijali) }} materijal(a) sa veze na stavke plana.
+                Izaberite partnere i pošaljite — status na planu će preći u <strong>U toku</strong>.
+            </div>
+        </div>
+    @endif
+
     @if(!empty($resendLista))
         <div class="alert alert-warning">
             <div class="fw-semibold mb-1">Ponovno slanje (isti upis na listi #{{ $resendLista->id }})</div>
@@ -194,6 +204,7 @@
         'tenderDocAccessRecipients' => $tenderDocAccessRecipients ?? [],
         'formId' => null,
         'resendLista' => $resendLista ?? null,
+        'prefillMaterijali' => $prefillMaterijali ?? [],
     ])
     @endif
 </div>

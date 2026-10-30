@@ -14,12 +14,16 @@
     <input type="hidden" name="lista_ponuda_id" value="{{ $resendLista->id }}">
     @endif
 
-    @include('ponuda.partials.upit-tip-checkboxes', ['resendLista' => $resendLista ?? null])
+    @include('ponuda.partials.upit-tip-checkboxes', [
+        'resendLista' => $resendLista ?? null,
+        'prefillMaterijali' => $prefillMaterijali ?? [],
+    ])
 
     <div class="row g-3">
         @include('ponuda.partials.upit-kategorije-fields', [
             'project' => $project ?? null,
             'resendLista' => $resendLista ?? null,
+            'prefillMaterijali' => $prefillMaterijali ?? [],
         ])
 
         <div class="col-md-12 position-relative">
