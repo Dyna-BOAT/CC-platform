@@ -5,6 +5,7 @@ namespace App\Services\OfferComparison;
 use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Support\OfferPriceFormat;
+use App\Support\SpreadsheetDefinedNameSanitizer;
 use App\Services\Predmer\PredmerExcelReader;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -209,6 +210,8 @@ class OfferComparisonStyledIzlaznaExporter
         if ($includeExtraPositions) {
             $this->insertExtraPositions($spreadsheet, $fileLabel, $items, $linesByKey, $priceByLine, $columnChoices, $priceFormat, $columns, $extraAfter, $gridRows);
         }
+
+        SpreadsheetDefinedNameSanitizer::stripBroken($spreadsheet);
 
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'xlsx');
         $out = sys_get_temp_dir().'/izlazna_xlsx_'.uniqid('', true).'.'.$ext;

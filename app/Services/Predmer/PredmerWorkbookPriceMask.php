@@ -3,6 +3,7 @@
 namespace App\Services\Predmer;
 
 use App\Support\PredmerHeaderColumns;
+use App\Support\SpreadsheetDefinedNameSanitizer;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -57,6 +58,7 @@ class PredmerWorkbookPriceMask
             }
         }
 
+        SpreadsheetDefinedNameSanitizer::stripBroken($spreadsheet);
         (new Xlsx($spreadsheet))->save($path);
         $spreadsheet->disconnectWorksheets();
     }
