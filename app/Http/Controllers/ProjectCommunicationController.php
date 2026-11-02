@@ -966,7 +966,6 @@ class ProjectCommunicationController extends Controller
             'preselectedDinamikaIds',
             'dinamikaVezaForMail',
             'searchSubject',
-            'searchAttachment',
             'excelUpiti'
         ));
     }
