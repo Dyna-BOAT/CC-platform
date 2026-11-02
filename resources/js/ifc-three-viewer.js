@@ -719,8 +719,9 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   try {
     loader.ifcManager.useWebWorkers(false);
   } catch (e) {}
-  // web-ifc expects a directory path; it will request web-ifc.wasm under it
-  loader.ifcManager.setWasmPath('/wasm/');
+  // web-ifc expects a directory path; it will request web-ifc.wasm under it.
+  // Versioned folder = cache-bust (stari /wasm/web-ifc.wasm često izazove LinkError).
+  loader.ifcManager.setWasmPath('/wasm/0.0.39/');
   // Silence noisy internal warnings from web-ifc triangulation/contours
   try {
     loader.ifcManager.ifcAPI.SetLogLevel(0);
