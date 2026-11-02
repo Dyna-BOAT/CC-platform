@@ -6,13 +6,20 @@
     <div class="mb-3">
             <h1 class="h4 mb-1">{{ !empty($project) && empty($ownAlbum) ? 'Album rukovodioca AG' : 'Moji albumi' }}</h1>
             @if(!empty($project) && empty($ownAlbum))
-                @if(!empty($albumOwner))
+                @if(($albumLeads ?? collect())->isNotEmpty())
+                    <p class="text-muted mb-0">
+                        Projekat {{ $project->name }}.
+                        Albumi rukovodilaca radova na gradilištu AG:
+                        {{ ($albumLeads ?? collect())->pluck('name')->filter()->implode(', ') }}.
+                        Slike ubacuje njihov nalog — ovde je pregled.
+                    </p>
+                @elseif(!empty($albumOwner))
                     <p class="text-muted mb-0">Projekat {{ $project->name }}. Album je od {{ $albumOwner->name }}, rukovodioca radova na gradilištu. Slike u album ubacuje taj nalog.</p>
                 @else
                     <p class="text-muted mb-0">Projekat {{ $project->name }}. U matrici nema rukovodioca radova na gradilištu AG, pa album nije otvoren.</p>
                 @endif
             @elseif(!empty($project))
-                <p class="text-muted mb-0">Projekat {{ $project->name }}. Svaku sliku u albumu možete dodati kao prilog nedeljnog izveštaja.</p>
+                <p class="text-muted mb-0">Projekat {{ $project->name }}. Ovo je vaš album — dodajte slike sa Google Photos, pa ih označite kao prilog nedeljnog izveštaja.</p>
             @else
                 <p class="text-muted mb-0">Albumi sa vašeg Google naloga. Otvorite ih iz projekta da sliku dodate kao prilog.</p>
             @endif
@@ -59,7 +66,13 @@
     @endif
 
     @if($albums->isEmpty())
-        <div class="alert alert-light border">{{ !empty($ownAlbum) ? 'Još nemate albume.' : 'Rukovodilac još nema albume na ovom projektu.' }}</div>
+        <div class="alert alert-light border">
+            @if(!empty($ownAlbum))
+                Još nemate albume. {{ $googleConnected ? 'Unesite naziv i otvorite Google Photos da dodate slike.' : 'Prvo povežite Google nalog.' }}
+            @else
+                Rukovodilac još nema albume. Slike može da doda samo nalog rukovodioca AG (ne ovaj pregled).
+            @endif
+        </div>
     @else
         <div class="row g-3">
             @foreach($albums as $album)
@@ -76,7 +89,12 @@
                             @endif
                             <div class="card-body p-2 pb-1">
                                 <div class="fw-semibold text-truncate">{{ $album->title }}</div>
-                                <div class="small text-muted">{{ $album->photos_count }} slika</div>
+                                <div class="small text-muted">
+                                    {{ $album->photos_count }} slika
+                                    @if(empty($ownAlbum) && !empty($album->user?->name))
+                                        · {{ $album->user->name }}
+                                    @endif
+                                </div>
                             </div>
                         </a>
                         @if(!empty($ownAlbum))

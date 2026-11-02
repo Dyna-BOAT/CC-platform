@@ -21,26 +21,45 @@ class UserPhotoAlbumController extends Controller
     {
         $user = $request->user();
         $project = $this->openedProject($request);
+        $leads = $project ? ProjectSiteAlbum::leads($project) : collect();
         $owner = ProjectSiteAlbum::owner($user, $project);
         $ownAlbum = $owner && (int) $owner->id === (int) $user->id;
         $ready = Schema::hasTable('user_photo_albums');
         $albums = collect();
-        if ($ready && $owner) {
-            $albums = UserPhotoAlbum::query()
-                ->where('user_id', $owner->id)
-                ->with('cover')
-                ->withCount('photos')
-                ->latest()
-                ->get();
+        if ($ready) {
+            if ($ownAlbum) {
+                $albums = UserPhotoAlbum::query()
+                    ->where('user_id', $user->id)
+                    ->with('cover')
+                    ->withCount('photos')
+                    ->latest()
+                    ->get();
+            } elseif ($project && $leads->isNotEmpty()) {
+                // Pregled: albumi svih rukovodilaca AG sa matrice projekta.
+                $albums = UserPhotoAlbum::query()
+                    ->whereIn('user_id', $leads->pluck('id')->all())
+                    ->with(['cover', 'user:id,name'])
+                    ->withCount('photos')
+                    ->latest()
+                    ->get();
+            } elseif ($owner) {
+                $albums = UserPhotoAlbum::query()
+                    ->where('user_id', $owner->id)
+                    ->with('cover')
+                    ->withCount('photos')
+                    ->latest()
+                    ->get();
+            }
         }
 
         return view('photos.index', [
             'albums' => $albums,
             'project' => $project,
             'albumOwner' => $owner,
+            'albumLeads' => $leads,
             'ownAlbum' => $ownAlbum,
             'tableReady' => $ready,
-            'googleConnected' => $ownAlbum && filled($owner?->google_refresh_token),
+            'googleConnected' => $ownAlbum && filled($user->google_refresh_token),
             'pickerUri' => $ownAlbum ? session('google_user_photos.uri') : null,
             'pickerPending' => $ownAlbum
                 && filled(session('google_user_photos.id'))
@@ -353,8 +372,9 @@ class UserPhotoAlbumController extends Controller
         if (! $project || ! ProjectFotodokumentacijaAccess::canReview($viewer, $project)) {
             return false;
         }
-        $owner = ProjectSiteAlbum::owner($viewer, $project);
 
-        return $owner && (int) $owner->id === (int) $album->user_id;
+        return ProjectSiteAlbum::leads($project)->contains(
+            fn ($u) => (int) $u->id === (int) $album->user_id
+        );
     }
 }

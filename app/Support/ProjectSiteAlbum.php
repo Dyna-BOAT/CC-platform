@@ -110,14 +110,27 @@ class ProjectSiteAlbum
     }
 
     /**
-     * Čiji se album prikazuje. Rukovodilac vidi svoj. Ostali, na projektu, vide rukovodioca sa matrice.
+     * Da li je korisnik rukovodilac AG na matrici ovog projekta.
+     */
+    public static function isLeadOnProject(User $viewer, Project $project): bool
+    {
+        return self::leads($project)->contains(
+            fn (User $u) => (int) $u->id === (int) $viewer->id
+        );
+    }
+
+    /**
+     * Čiji se album prikazuje.
+     * - Rukovodilac AG (Spatie ili na matrici projekta) uvek vidi/puní svoj album.
+     * - Ostali na projektu vide albume rukovodioca sa matrice.
      */
     public static function owner(User $viewer, ?Project $project): ?User
     {
-        if (self::isLead($viewer)) {
+        if (! $project) {
             return $viewer;
         }
-        if (! $project) {
+
+        if (self::isLeadOnProject($viewer, $project) || self::isLead($viewer)) {
             return $viewer;
         }
 
