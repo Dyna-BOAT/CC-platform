@@ -736,6 +736,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects', [\App\Http\Controllers\ProjectController::class, 'store'])->name('projects.store');
 
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
+    Route::get('/projects/{project}/rokovi', [\App\Http\Controllers\DirectorDeadlineController::class, 'forProject'])
+        ->name('projects.deadlines');
     Route::get('/asistent-direktora', [DirectorVoiceAssistantController::class, 'show'])->name('asistent-direktora');
     Route::post('/asistent-direktora/ask', [DirectorVoiceAssistantController::class, 'ask'])->name('asistent-direktora.ask');
     Route::post('/asistent-direktora/transcribe', [DirectorVoiceAssistantController::class, 'transcribe'])->name('asistent-direktora.transcribe');

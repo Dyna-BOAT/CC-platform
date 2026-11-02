@@ -4,15 +4,32 @@
 @section('content')
 @php
     $tone = $tone ?? '';
-    $query = array_filter(['izvor' => $source, 'ton' => $tone]);
-    $toneLink = function (string $key) use ($source, $month, $showAll, $tone) {
-        return route('director.deadlines', array_filter([
-            'izvor' => $source,
+    $scopedProject = $scopedProject ?? null;
+    $selectedProjectId = $selectedProjectId ?? null;
+    $selectedTenderId = $selectedTenderId ?? null;
+    $isProjectScope = $scopedProject !== null;
+
+    $baseRoute = $isProjectScope ? 'projects.deadlines' : 'director.deadlines';
+    $baseParams = $isProjectScope
+        ? ['project' => $scopedProject]
+        : array_filter([
+            'projekat' => $selectedProjectId ?: null,
+            'tender' => $selectedTenderId ?: null,
+        ]);
+
+    $link = function (array $extra = []) use ($baseRoute, $baseParams, $source, $tone, $month, $showAll) {
+        return route($baseRoute, array_filter(array_merge($baseParams, [
+            'izvor' => $source ?: null,
+            'ton' => $tone ?: null,
             'mesec' => $month->format('Y-m'),
             'sve' => $showAll ? 1 : null,
-            'ton' => $tone === $key ? null : $key,
-        ]));
+        ], $extra), fn ($v) => $v !== null && $v !== ''));
     };
+
+    $toneLink = function (string $key) use ($link, $tone) {
+        return $link(['ton' => $tone === $key ? null : $key]);
+    };
+
     $sources = [
         '' => 'Sve',
         'nabavka' => 'Plan nabavke',
@@ -28,16 +45,68 @@
 <div class="container-fluid py-4" style="max-width: 1180px;">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
-            <h1 class="h4 mb-1">Rokovi projekata</h1>
-            <p class="text-muted small mb-0">Plan nabavke, plan ugovaranja i rok za dostavu tendera, za sve projekte.</p>
+            <h1 class="h4 mb-1">
+                @if($isProjectScope)
+                    Kalendar rokova — {{ $scopedProject->name }}
+                @else
+                    Rokovi projekata
+                @endif
+            </h1>
+            <p class="text-muted small mb-0">
+                @if($isProjectScope)
+                    Plan nabavke, plan ugovaranja i rok tendera za ovaj projekat.
+                @else
+                    Kompletan pregled rokova — filtriraj po projektu, tenderu ili tipu plana.
+                @endif
+            </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             @foreach($sources as $key => $label)
-                <a href="{{ route('director.deadlines', array_filter(['izvor' => $key, 'mesec' => $month->format('Y-m'), 'sve' => $showAll ? 1 : null, 'ton' => $tone ?: null])) }}"
+                <a href="{{ $link(['izvor' => $key !== '' ? $key : null, 'ton' => $tone ?: null]) }}"
                    class="btn btn-sm {{ $source === $key ? 'btn-dark' : 'btn-outline-dark' }}">{{ $label }}</a>
             @endforeach
         </div>
     </div>
+
+    @unless($isProjectScope)
+        <form method="GET" action="{{ route('director.deadlines') }}" class="row g-2 align-items-end mb-3">
+            <input type="hidden" name="mesec" value="{{ $month->format('Y-m') }}">
+            @if($source !== '')
+                <input type="hidden" name="izvor" value="{{ $source }}">
+            @endif
+            @if($tone !== '')
+                <input type="hidden" name="ton" value="{{ $tone }}">
+            @endif
+            @if($showAll)
+                <input type="hidden" name="sve" value="1">
+            @endif
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1" for="filter-projekat">Projekat</label>
+                <select class="form-select form-select-sm" id="filter-projekat" name="projekat" onchange="this.form.submit()">
+                    <option value="">Svi projekti</option>
+                    @foreach(($filterProjects ?? collect()) as $p)
+                        <option value="{{ $p->id }}" @selected((int) $selectedProjectId === (int) $p->id)>{{ $p->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1" for="filter-tender">Tender</label>
+                <select class="form-select form-select-sm" id="filter-tender" name="tender" onchange="this.form.submit()" @disabled($selectedProjectId)>
+                    <option value="">Svi tenderi</option>
+                    @foreach(($filterTenders ?? collect()) as $t)
+                        <option value="{{ $t->id }}" @selected((int) $selectedTenderId === (int) $t->id)>{{ $t->name }}</option>
+                    @endforeach
+                </select>
+                @if($selectedProjectId)
+                    <div class="small text-muted mt-1">Filter tendera je isključen dok je izabran projekat.</div>
+                @endif
+            </div>
+            <div class="col-12 col-md-4">
+                <a href="{{ route('director.deadlines', array_filter(['mesec' => $month->format('Y-m'), 'izvor' => $source ?: null, 'ton' => $tone ?: null, 'sve' => $showAll ? 1 : null])) }}"
+                   class="btn btn-outline-secondary btn-sm">Poništi filter projekta/tendera</a>
+            </div>
+        </form>
+    @endunless
 
     <div class="d-flex flex-wrap gap-2 small mb-3">
         @foreach([
@@ -58,9 +127,9 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('director.deadlines', array_merge($query, ['mesec' => $prevMonth])) }}">←</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ $link(['mesec' => $prevMonth]) }}">←</a>
                         <strong>{{ $month->translatedFormat('F Y') }}</strong>
-                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('director.deadlines', array_merge($query, ['mesec' => $nextMonth])) }}">→</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ $link(['mesec' => $nextMonth]) }}">→</a>
                     </div>
                     <div class="row g-0 text-center small text-muted mb-1">
                         @foreach(['PON','UTO','SRI','ČET','PET','SUB','NED'] as $name)
@@ -88,7 +157,7 @@
                             </div>
                         </div>
                         @if(! $showAll && $total > count($list))
-                            <a href="{{ route('director.deadlines', array_merge($query, ['mesec' => $month->format('Y-m'), 'sve' => 1])) }}" class="btn btn-sm btn-outline-secondary">Pogledaj sve rokove</a>
+                            <a href="{{ $link(['sve' => 1]) }}" class="btn btn-sm btn-outline-secondary">Pogledaj sve rokove</a>
                         @endif
                     </div>
                 </div>
@@ -122,7 +191,7 @@
                 </div>
                 @if(! $showAll && $total > count($list))
                     <div class="card-footer bg-white text-center">
-                        <a href="{{ route('director.deadlines', array_merge($query, ['mesec' => $month->format('Y-m'), 'sve' => 1])) }}" class="small text-decoration-none">Pogledaj sve rokove ({{ $total }})</a>
+                        <a href="{{ $link(['sve' => 1]) }}" class="small text-decoration-none">Pogledaj sve rokove ({{ $total }})</a>
                     </div>
                 @endif
             </div>

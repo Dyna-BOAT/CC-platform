@@ -2,22 +2,43 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Project;
+use App\Models\Tender;
 use App\Services\DirectorDeadlineOverviewService;
-use App\Support\UserRoleAccess;
+use App\Support\ProjectDeadlinesAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class DirectorDeadlineController extends Controller
 {
     public function index(Request $request, DirectorDeadlineOverviewService $overview)
     {
-        $user = $request->user();
         abort_unless(
-            $user && ($user->hasAnyRole(['admin', 'superadmin']) || $user->hasAnyRole(UserRoleAccess::DIRECTOR_ROLES)),
+            ProjectDeadlinesAccess::canViewDirectorCalendar($request->user()),
             403,
             'Pregled rokova je za direktora.'
         );
 
+        return $this->renderCalendar($request, $overview, null);
+    }
+
+    public function forProject(Request $request, Project $project, DirectorDeadlineOverviewService $overview)
+    {
+        abort_unless(
+            ProjectDeadlinesAccess::canViewProjectCalendar($request->user(), $project),
+            403,
+            'Nemate pristup kalendaru rokova ovog projekta.'
+        );
+
+        return $this->renderCalendar($request, $overview, $project);
+    }
+
+    private function renderCalendar(
+        Request $request,
+        DirectorDeadlineOverviewService $overview,
+        ?Project $scopedProject,
+    ) {
         $monthRaw = (string) $request->query('mesec', now()->format('Y-m'));
         $month = now()->startOfMonth();
         try {
@@ -39,9 +60,19 @@ class DirectorDeadlineController extends Controller
             $tone = '';
         }
 
+        $projectId = $scopedProject?->id;
+        $tenderId = null;
+        if ($scopedProject === null) {
+            $projectId = (int) $request->query('projekat', 0) ?: null;
+            $tenderId = (int) $request->query('tender', 0) ?: null;
+            if ($projectId) {
+                $tenderId = null;
+            }
+        }
+
         $from = $month->copy()->startOfMonth()->min(now()->subDays(90)->startOfDay());
         $to = $month->copy()->endOfMonth()->max(now()->addDays(120)->endOfDay());
-        $data = $overview->collect($from, $to, $source);
+        $data = $overview->collect($from, $to, $source, $projectId, $tenderId);
         $showAll = $request->boolean('sve');
         $monthPrefix = $month->format('Y-m');
         $counts = ['kasni' => 0, 'istice' => 0, 'planiran' => 0];
@@ -88,6 +119,22 @@ class DirectorDeadlineController extends Controller
             $weeks[] = $week;
         }
 
+        $filterProjects = collect();
+        $filterTenders = collect();
+        if ($scopedProject === null) {
+            if (Schema::hasTable('projects')) {
+                $filterProjects = Project::query()
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'tender_id']);
+            }
+            if (Schema::hasTable('tenders')) {
+                $filterTenders = Tender::query()
+                    ->orderBy('name')
+                    ->limit(500)
+                    ->get(['id', 'name']);
+            }
+        }
+
         return view('director.deadlines', [
             'month' => $month,
             'weeks' => $weeks,
@@ -99,6 +146,11 @@ class DirectorDeadlineController extends Controller
             'tone' => $tone,
             'prevMonth' => $month->copy()->subMonth()->format('Y-m'),
             'nextMonth' => $month->copy()->addMonth()->format('Y-m'),
+            'scopedProject' => $scopedProject,
+            'selectedProjectId' => $projectId,
+            'selectedTenderId' => $tenderId,
+            'filterProjects' => $filterProjects,
+            'filterTenders' => $filterTenders,
         ]);
     }
 }

@@ -9,6 +9,7 @@ use App\Support\DirectorVoiceAssistantAccess;
 use App\Support\PaidMaterialsAccess;
 use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\ProjectAccess;
+use App\Support\ProjectDeadlinesAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UserRoleAccess;
 
@@ -53,7 +54,7 @@ class RoleAwareMenuService
             $this->link('projects', 'dashboard.project_list', 'bi-buildings', route('projects.index'), 'projects.*'),
             $this->link('tenders', 'dashboard.tender_list', 'bi-folder2-open', route('tenders.index'), 'tenders.*'),
         ];
-        if ($user->hasAnyRole(['admin', 'superadmin']) || $user->hasAnyRole(UserRoleAccess::DIRECTOR_ROLES)) {
+        if (ProjectDeadlinesAccess::canViewDirectorCalendar($user)) {
             array_unshift($items, $this->link('director_deadlines', 'Rokovi projekata', 'bi-calendar-event', route('director.deadlines'), 'director.deadlines', true));
         }
 
@@ -199,33 +200,13 @@ class RoleAwareMenuService
     private function projectItems(User $user, Project $project): array
     {
         $items = [];
-        if (\App\Support\ProjectFotodokumentacijaAccess::canView($user, $project)) {
+        if (ProjectDeadlinesAccess::canViewProjectCalendar($user, $project)) {
             $items[] = $this->link(
-                'photo_docs',
-                'Fotodokumentacija',
-                'bi-images',
-                route('projects.fotodokumentacija', $project),
-                'projects.fotodokumentacija',
-                true
-            );
-        }
-        if (\App\Support\ProjectFotodokumentacijaAccess::canAdd($user, $project)) {
-            $items[] = $this->link(
-                'my_albums_project',
-                'Album rukovodioca AG',
-                'bi-images',
-                route('user-photos.index', ['project_id' => $project->id]),
-                'user-photos.*',
-                true
-            );
-        }
-        if ($user->hasAnyRole(array_merge(['admin', 'superadmin'], \App\Support\PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES))) {
-            $items[] = $this->link(
-                'site_photos',
-                'Foto za izveštaj',
-                'bi-images',
-                route('projects.foto-izvestaj', $project),
-                'projects.foto-izvestaj',
+                'project_deadlines_calendar',
+                'Kalendar rokova',
+                'bi-calendar-event',
+                route('projects.deadlines', $project),
+                'projects.deadlines',
                 true
             );
         }

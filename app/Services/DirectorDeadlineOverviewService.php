@@ -21,21 +21,26 @@ class DirectorDeadlineOverviewService
      *     truncated: bool
      * }
      */
-    public function collect(Carbon $from, Carbon $to, string $source = ''): array
-    {
+    public function collect(
+        Carbon $from,
+        Carbon $to,
+        string $source = '',
+        ?int $projectId = null,
+        ?int $tenderId = null,
+    ): array {
         $from = $from->copy()->startOfDay();
         $to = $to->copy()->endOfDay();
         $today = Carbon::today();
         $items = [];
 
         if ($source === '' || $source === 'tender') {
-            $this->collectTenders($items, $from, $to, $today);
+            $this->collectTenders($items, $from, $to, $today, $projectId, $tenderId);
         }
         if ($source === '' || $source === 'nabavka') {
-            $this->collectNabavka($items, $from, $to, $today);
+            $this->collectNabavka($items, $from, $to, $today, $projectId, $tenderId);
         }
         if ($source === '' || $source === 'ugovaranje') {
-            $this->collectUgovaranje($items, $from, $to, $today);
+            $this->collectUgovaranje($items, $from, $to, $today, $projectId, $tenderId);
         }
 
         usort($items, function (array $a, array $b): int {
@@ -71,13 +76,19 @@ class DirectorDeadlineOverviewService
     /**
      * @param  list<array<string, mixed>>  $items
      */
-    private function collectTenders(array &$items, Carbon $from, Carbon $to, Carbon $today): void
-    {
+    private function collectTenders(
+        array &$items,
+        Carbon $from,
+        Carbon $to,
+        Carbon $today,
+        ?int $projectId = null,
+        ?int $tenderId = null,
+    ): void {
         if (! Schema::hasTable('tenders') || ! Schema::hasColumn('tenders', 'rok_za_predaju')) {
             return;
         }
 
-        $rows = Tender::query()
+        $query = Tender::query()
             ->whereNotNull('rok_za_predaju')
             ->whereBetween('rok_za_predaju', [$from, $to])
             ->where(function ($q) {
@@ -86,11 +97,15 @@ class DirectorDeadlineOverviewService
                     ->orWhere('status', '');
             })
             ->with('project:id,name,tender_id')
-            ->orderBy('rok_za_predaju')
-            ->limit(500)
-            ->get(['id', 'name', 'status', 'rok_za_predaju']);
+            ->orderBy('rok_za_predaju');
 
-        foreach ($rows as $tender) {
+        if ($tenderId) {
+            $query->where('id', $tenderId);
+        } elseif ($projectId) {
+            $query->whereHas('project', fn ($q) => $q->where('id', $projectId));
+        }
+
+        foreach ($query->limit(500)->get(['id', 'name', 'status', 'rok_za_predaju']) as $tender) {
             $date = Carbon::parse($tender->rok_za_predaju)->startOfDay();
             $project = $tender->project;
             $this->push(
@@ -105,7 +120,9 @@ class DirectorDeadlineOverviewService
                 'Dostava tenderske dokumentacije',
                 false,
                 $project ? route('projects.overview', $project) : route('tenders.index'),
-                'bi-send'
+                'bi-send',
+                $project?->id ? (int) $project->id : null,
+                (int) $tender->id
             );
         }
     }
@@ -113,8 +130,14 @@ class DirectorDeadlineOverviewService
     /**
      * @param  list<array<string, mixed>>  $items
      */
-    private function collectNabavka(array &$items, Carbon $from, Carbon $to, Carbon $today): void
-    {
+    private function collectNabavka(
+        array &$items,
+        Carbon $from,
+        Carbon $to,
+        Carbon $today,
+        ?int $projectId = null,
+        ?int $tenderId = null,
+    ): void {
         if (! Schema::hasTable('plan_nabavkas')) {
             return;
         }
@@ -135,7 +158,7 @@ class DirectorDeadlineOverviewService
         ];
 
         $query = PlanNabavka::query()->with([
-            'project:id,name',
+            'project:id,name,tender_id',
             'partner:id,naziv',
         ]);
         if (Schema::hasColumn('plan_nabavkas', 'aktuelno')) {
@@ -151,6 +174,11 @@ class DirectorDeadlineOverviewService
                 $join->on('plan_nabavkas.project_id', '=', 'pn_latest.project_id')
                     ->on('plan_nabavkas.verzija_br', '=', 'pn_latest.verzija_br');
             })->select('plan_nabavkas.*');
+        }
+        if ($projectId) {
+            $query->where('plan_nabavkas.project_id', $projectId);
+        } elseif ($tenderId) {
+            $query->whereHas('project', fn ($q) => $q->where('tender_id', $tenderId));
         }
         $query->where(function ($q) use ($columns, $from, $to) {
             foreach ($columns as $column) {
@@ -181,7 +209,9 @@ class DirectorDeadlineOverviewService
                     $what,
                     false,
                     $row->project_id ? route('plan-nabavka.project.show', $row->project_id) : route('nabavke.index'),
-                    'bi-box-seam'
+                    'bi-box-seam',
+                    $row->project_id ? (int) $row->project_id : null,
+                    $row->project?->tender_id ? (int) $row->project->tender_id : null
                 );
             }
         }
@@ -190,8 +220,14 @@ class DirectorDeadlineOverviewService
     /**
      * @param  list<array<string, mixed>>  $items
      */
-    private function collectUgovaranje(array &$items, Carbon $from, Carbon $to, Carbon $today): void
-    {
+    private function collectUgovaranje(
+        array &$items,
+        Carbon $from,
+        Carbon $to,
+        Carbon $today,
+        ?int $projectId = null,
+        ?int $tenderId = null,
+    ): void {
         if (! Schema::hasTable('plan_ugovaranjas')) {
             return;
         }
@@ -205,11 +241,16 @@ class DirectorDeadlineOverviewService
             return;
         }
 
-        $with = ['project:id,name'];
+        $with = ['project:id,name,tender_id'];
         if (Schema::hasColumn('plan_ugovaranjas', 'poslovni_partner_id')) {
             $with[] = 'poslovniPartner:id,naziv';
         }
         $query = PlanUgovaranja::query()->with($with);
+        if ($projectId) {
+            $query->where('project_id', $projectId);
+        } elseif ($tenderId) {
+            $query->whereHas('project', fn ($q) => $q->where('tender_id', $tenderId));
+        }
         $query->where(function ($q) use ($labels, $from, $to) {
             foreach (array_keys($labels) as $column) {
                 $q->orWhereBetween($column, [$from->toDateString(), $to->toDateString()]);
@@ -244,7 +285,9 @@ class DirectorDeadlineOverviewService
                     $what,
                     $column === 'pocetak_ir',
                     $row->project_id ? route('plan-ugovaranja-projekta', $row->project_id) : route('projects.index'),
-                    $column === 'pocetak_ir' ? 'bi-flag' : 'bi-file-earmark-text'
+                    $column === 'pocetak_ir' ? 'bi-flag' : 'bi-file-earmark-text',
+                    $row->project_id ? (int) $row->project_id : null,
+                    $row->project?->tender_id ? (int) $row->project->tender_id : null
                 );
             }
         }
@@ -265,7 +308,9 @@ class DirectorDeadlineOverviewService
         string $what,
         bool $milestone,
         string $url,
-        string $icon
+        string $icon,
+        ?int $projectId = null,
+        ?int $tenderId = null,
     ): void {
         $days = (int) round($today->diffInDays($date, false));
         $tone = DirectorDeadlineStatus::tone($days);
@@ -279,6 +324,8 @@ class DirectorDeadlineOverviewService
             'source_label' => $sourceLabel,
             'kind' => $kind,
             'project' => $project,
+            'project_id' => $projectId,
+            'tender_id' => $tenderId,
             'who' => $who,
             'what' => $what,
             'milestone' => $milestone,
