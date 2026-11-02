@@ -50,6 +50,15 @@ class OfferComparisonController extends Controller
 {
     public function index(Request $request)
     {
+        $requestStartedAt = hrtime(true);
+        $lastMeasuredAt = $requestStartedAt;
+        $serverTimings = [];
+        $recordServerTiming = static function (string $name) use (&$lastMeasuredAt, &$serverTimings): void {
+            $now = hrtime(true);
+            $serverTimings[$name] = ($now - $lastMeasuredAt) / 1_000_000;
+            $lastMeasuredAt = $now;
+        };
+
         $this->ensureTables();
 
         $tenderId = $request->integer('tender_id') ?: null;
@@ -93,6 +102,7 @@ class OfferComparisonController extends Controller
             ->orderBy('name')
             ->limit(300)
             ->get(['id', 'name', 'tender_id', 'zavodni_broj']);
+        $recordServerTiming('list_data');
 
         $izlaznaInProgressCount = $comparisons->getCollection()->filter(
             fn (OfferComparison $c) => $c->izlaznaInProgress()
@@ -122,10 +132,10 @@ class OfferComparisonController extends Controller
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
-        $comparisons->getCollection()->load(['lines.values']);
         $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
+        $recordServerTiming('fi_recap');
 
-        return view('offer-comparison.index', compact(
+        $html = view('offer-comparison.index', compact(
             'comparisons',
             'tender',
             'project',
@@ -139,7 +149,20 @@ class OfferComparisonController extends Controller
             'canViewLog',
             'canDeleteVariant',
             'listFiRecaps'
-        ));
+        ))->render();
+        $recordServerTiming('view');
+        $serverTimings['total'] = (hrtime(true) - $requestStartedAt) / 1_000_000;
+        $response = response($html);
+        $response->headers->set(
+            'Server-Timing',
+            implode(', ', array_map(
+                static fn (string $name, float $duration): string => $name.';dur='.number_format($duration, 1, '.', ''),
+                array_keys($serverTimings),
+                array_values($serverTimings)
+            ))
+        );
+
+        return $response;
     }
 
     public function create(Request $request)
@@ -4667,11 +4690,21 @@ class OfferComparisonController extends Controller
             if (! $comparison instanceof OfferComparison) {
                 continue;
             }
-            $comparison->loadMissing(['lines.values', 'bids', 'tender']);
-            $selected = $comparison->lines
-                ->filter(fn ($line) => $line->in_predmer
-                    && $line->hasChosenPrice()
-                    && $comparison->lineCountsForObrada($line))
+            $comparison->loadMissing(['bids', 'tender']);
+            $selected = $comparison->lines()
+                ->where('in_predmer', true)
+                ->whereNotNull('predmer_kolicina')
+                ->whereNotNull('jm')
+                ->where('jm', '<>', '')
+                ->where(function ($query) {
+                    $query->whereNotNull('selected_bid_id')
+                        ->orWhereNotNull('selected_rad_bid_id')
+                        ->orWhereNotNull('selected_materijal_bid_id');
+                })
+                ->with('values')
+                ->get()
+                ->filter(fn ($line) => $comparison->lineCountsForObrada($line)
+                    && $line->hasChosenPrice())
                 ->values();
             if ($selected->isEmpty()) {
                 continue;
