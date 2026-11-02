@@ -804,7 +804,7 @@
                                                         @foreach($upit->rows as $row)
                                                             <tr>
                                                                 @if($upit->with_status)
-                                                                    <td>{{ $row->status ?: '—' }}</td>
+                                                                    <td>{{ in_array((string) $row->status, ['A', 'B'], true) ? $row->status : '—' }}</td>
                                                                 @endif
                                                                 @foreach($headers as $hi => $h)
                                                                     <td>{{ $row->cells[$hi] ?? '' }}</td>
@@ -1269,14 +1269,31 @@
         return headRow.querySelectorAll('.excel-head').length;
     }
 
+    function mailForm() {
+        return document.getElementById('comm-mail-form');
+    }
+
+    function mailListCheckbox(name) {
+        const form = mailForm();
+        if (!form) return document.querySelector('input[name="' + name + '"]');
+        return form.querySelector('input[name="' + name + '"]');
+    }
+
     function statusValue(tr) {
         const sel = tr.querySelector('.excel-status');
-        return sel && sel.value === 'B' ? 'B' : 'A';
+        if (!sel) return 'A';
+        // Prefer explicit value; fall back to option label (guards against value=0/1 quirks).
+        let raw = String(sel.value || '').trim().toUpperCase();
+        if (raw !== 'A' && raw !== 'B') {
+            const opt = sel.options[sel.selectedIndex];
+            raw = String(opt ? (opt.textContent || opt.label || '') : '').trim().toUpperCase();
+        }
+        return raw === 'B' ? 'B' : 'A';
     }
 
     function rfcOrMsChecked() {
-        const rfc = document.querySelector('input[name="log_rfc"]');
-        const ms = document.querySelector('input[name="log_ms"]');
+        const rfc = mailListCheckbox('log_rfc');
+        const ms = mailListCheckbox('log_ms');
         return !!((rfc && rfc.checked) || (ms && ms.checked));
     }
 
@@ -1311,8 +1328,11 @@
         statusTd.className = 'excel-status-cell' + (rfcOrMsChecked() ? '' : ' d-none');
         const sel = document.createElement('select');
         sel.className = 'form-select form-select-sm excel-status';
+        sel.setAttribute('data-excel-row-status', '1');
+        // No name= — must not collide with form field name="status" (poslato/u_toku).
         ['A', 'B'].forEach(function (value) {
             const option = document.createElement('option');
+            option.setAttribute('value', value);
             option.value = value;
             option.textContent = value;
             sel.appendChild(option);
@@ -1337,7 +1357,7 @@
     for (let n = 0; n < 8; n++) addRow();
     document.getElementById('excel-status-filter').addEventListener('change', applyStatusFilter);
     ['log_rfc', 'log_ms'].forEach(function (name) {
-        const box = document.querySelector('input[name="' + name + '"]');
+        const box = mailListCheckbox(name);
         if (box) box.addEventListener('change', syncStatusMode);
     });
     syncStatusMode();
@@ -1365,10 +1385,23 @@
     saveBtn.addEventListener('click', async function () {
         const status = document.getElementById('excel-save-status');
         const headers = Array.prototype.map.call(headRow.querySelectorAll('.excel-head'), function (el) { return el.value; });
-        const rows = Array.prototype.map.call(body.rows, function (tr) {
-            return Array.prototype.map.call(tr.querySelectorAll('.excel-cell'), function (el) { return el.value; });
+        const withStatusOn = rfcOrMsChecked();
+        const packed = [];
+        const statuses = [];
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            const cells = Array.prototype.map.call(tr.querySelectorAll('.excel-cell'), function (el) {
+                return String(el.value || '');
+            });
+            if (cells.join('').trim() === '') return;
+            const st = statusValue(tr);
+            statuses.push(st);
+            packed.push(withStatusOn ? { status: st, cells: cells } : { cells: cells });
         });
-        const statuses = Array.prototype.map.call(body.rows, statusValue);
+        if (packed.length === 0) {
+            status.className = 'small mt-2 text-danger';
+            status.textContent = 'Unesite bar jedan red u tabelu.';
+            return;
+        }
         status.className = 'small mt-2 text-muted';
         status.textContent = 'Čuvam tabelu…';
         saveBtn.disabled = true;
@@ -1384,16 +1417,16 @@
                 body: JSON.stringify({
                     filename: document.getElementById('excel-filename').value,
                     headers: headers,
-                    rows: rows,
-                    statuses: rfcOrMsChecked() ? statuses : [],
-                    with_status: rfcOrMsChecked(),
+                    rows: packed,
+                    statuses: withStatusOn ? statuses : [],
+                    with_status: withStatusOn ? 1 : 0,
                     list: (function () {
                         const order = ['rfc', 'ms', 'mts', 'rfi', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
                         for (let i = 0; i < order.length; i++) {
-                            const box = document.querySelector('input[name="log_' + order[i] + '"]');
+                            const box = mailListCheckbox('log_' + order[i]);
                             if (box && box.checked) return order[i];
                         }
-                        return 'rfc';
+                        return withStatusOn ? 'rfc' : '';
                     })(),
                     attachment_drive_path: (document.getElementById('attachmentDrivePath') || {}).value || ''
                 })
@@ -1436,7 +1469,13 @@
             note.classList.remove('d-none');
             note.innerHTML = 'Prilog u poruci: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
             status.className = 'small mt-2 text-success';
-            status.innerHTML = 'Sačuvano u bazu i na Drive. Link: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
+            let statusNote = '';
+            if (withStatusOn && statuses.length) {
+                const nA = statuses.filter(function (s) { return s === 'A'; }).length;
+                const nB = statuses.filter(function (s) { return s === 'B'; }).length;
+                statusNote = ' Status: ' + nA + '×A, ' + nB + '×B.';
+            }
+            status.innerHTML = 'Sačuvano u bazu i na Drive.' + statusNote + ' Link: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
             if (data.upit) {
                 prependExcelUpit(data.upit);
             }
@@ -1467,7 +1506,8 @@
         if (!tbody) return;
         tbody.innerHTML = rows.map(function (row) {
             let html = '<tr>';
-            if (withStatus) html += '<td>' + escapeHtml(row.status || '—') + '</td>';
+            const st = String(row.status || '').toUpperCase();
+            if (withStatus) html += '<td>' + escapeHtml((st === 'A' || st === 'B') ? st : '—') + '</td>';
             headers.forEach(function (_h, i) {
                 html += '<td>' + escapeHtml((row.cells || [])[i] ?? '') + '</td>';
             });
@@ -1561,7 +1601,8 @@
         let bodyHtml = '';
         rows.forEach(function (row) {
             bodyHtml += '<tr>';
-            if (withStatus) bodyHtml += '<td>' + escapeHtml(row.status || '—') + '</td>';
+            const st0 = String(row.status || '').toUpperCase();
+            if (withStatus) bodyHtml += '<td>' + escapeHtml((st0 === 'A' || st0 === 'B') ? st0 : '—') + '</td>';
             headers.forEach(function (_h, i) {
                 bodyHtml += '<td>' + escapeHtml((row.cells || [])[i] ?? '') + '</td>';
             });

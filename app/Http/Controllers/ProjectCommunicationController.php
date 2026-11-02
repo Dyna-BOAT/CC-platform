@@ -1712,32 +1712,66 @@ class ProjectCommunicationController extends Controller
             'headers' => 'required|array|min:1|max:12',
             'headers.*' => 'nullable|string|max:80',
             'rows' => 'required|array|min:1|max:80',
-            'rows.*' => 'array|max:12',
-            'rows.*.*' => 'nullable|string|max:500',
+            'rows.*' => 'nullable',
             'statuses' => 'nullable|array|max:80',
-            'statuses.*' => 'nullable|string|in:A,B,a,b',
-            'with_status' => 'nullable|boolean',
+            'statuses.*' => 'nullable|string|max:8',
+            'with_status' => 'nullable',
             'list' => 'nullable|string|max:40',
             'attachment_drive_path' => 'nullable|string|max:500',
         ]);
 
         $headers = array_values(array_map(fn ($h) => trim((string) $h), $data['headers']));
         $width = count($headers);
-        $withStatus = (bool) ($data['with_status'] ?? false)
-            && in_array((string) ($data['list'] ?? ''), ['rfc', 'ms'], true);
+        // Trust client flag (same UI that shows A/B). Also enable if any A/B status arrived.
+        $withStatus = $request->boolean('with_status');
+        $normalizeAb = static function ($raw): string {
+            $s = strtoupper(trim((string) $raw));
+            // B, or selectedIndex of second option (0=A, 1=B) if value leaked as index.
+            if ($s === 'B' || $s === '1') {
+                return 'B';
+            }
+
+            return 'A';
+        };
+        if (! $withStatus) {
+            foreach (($data['statuses'] ?? []) as $st) {
+                $s = strtoupper(trim((string) $st));
+                if ($s === 'A' || $s === 'B') {
+                    $withStatus = true;
+                    break;
+                }
+            }
+            foreach ($data['rows'] as $row) {
+                if (is_array($row) && isset($row['status'])) {
+                    $s = strtoupper(trim((string) $row['status']));
+                    if ($s === 'A' || $s === 'B') {
+                        $withStatus = true;
+                        break;
+                    }
+                }
+            }
+        }
         if ($withStatus) {
             $headers = array_merge(['Status'], $headers);
         }
         $rows = [];
         foreach ($data['rows'] as $index => $row) {
-            $cells = array_values(array_map(fn ($c) => trim((string) $c), (array) $row));
+            $rowStatus = null;
+            // New format: {status, cells:[...]} ; old format: ["c1","c2",...]
+            if (is_array($row) && array_key_exists('cells', $row)) {
+                $rowStatus = $row['status'] ?? null;
+                $cellSrc = (array) ($row['cells'] ?? []);
+            } else {
+                $cellSrc = (array) $row;
+            }
+            $cells = array_values(array_map(fn ($c) => trim((string) $c), $cellSrc));
             $cells = array_pad(array_slice($cells, 0, $width), $width, '');
             if (implode('', $cells) === '') {
                 continue;
             }
             if ($withStatus) {
-                $status = strtoupper(trim((string) ($data['statuses'][$index] ?? 'A')));
-                $cells = array_merge([$status === 'B' ? 'B' : 'A'], $cells);
+                $rawStatus = $rowStatus ?? ($data['statuses'][$index] ?? 'A');
+                $cells = array_merge([$normalizeAb($rawStatus)], $cells);
             }
             $rows[] = $cells;
         }
@@ -1759,18 +1793,27 @@ class ProjectCommunicationController extends Controller
         $ws->setTitle('Tabela');
         foreach ($headers as $col => $header) {
             $cell = $ws->getCell([$col + 1, 1]);
-            $cell->setValue($header !== '' ? $header : 'Kolona '.($col + 1));
+            $cell->setValueExplicit(
+                $header !== '' ? $header : 'Kolona '.($col + 1),
+                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+            );
             $ws->getStyle($cell->getCoordinate())->getFont()->setBold(true);
             $ws->getColumnDimensionByColumn($col + 1)->setAutoSize(true);
         }
         foreach ($rows as $r => $cells) {
             foreach ($cells as $col => $value) {
-                $ws->setCellValue([$col + 1, $r + 2], $value);
+                $ws->setCellValueExplicit(
+                    [$col + 1, $r + 2],
+                    (string) $value,
+                    \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                );
             }
         }
         if ($withStatus) {
             $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
             $ws->setAutoFilter('A1:'.$lastCol.(count($rows) + 1));
+            // Status column: make A/B obvious (not confused with R.br numbers).
+            $ws->getStyle('A1:A'.(count($rows) + 1))->getFont()->setBold(true);
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'comm-xlsx-');
@@ -1837,8 +1880,7 @@ class ProjectCommunicationController extends Controller
                     $status = null;
                     $dbCells = $cells;
                     if ($withStatus) {
-                        $status = strtoupper((string) ($cells[0] ?? 'A'));
-                        $status = $status === 'B' ? 'B' : 'A';
+                        $status = $normalizeAb($cells[0] ?? 'A');
                         $dbCells = array_values(array_slice($cells, 1));
                     }
                     $rowModels[] = [
