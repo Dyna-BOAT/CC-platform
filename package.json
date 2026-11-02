@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "dev": "vite --host 0.0.0.0"
+    "build": "npm run copy:wasm && vite build",
+    "dev": "vite --host 0.0.0.0",
+    "copy:wasm": "mkdir -p public/wasm public/js && cp -f node_modules/web-ifc/web-ifc.wasm public/wasm/web-ifc.wasm && cp -f node_modules/web-ifc/web-ifc-mt.wasm public/wasm/web-ifc-mt.wasm && cp -f node_modules/web-ifc/web-ifc.wasm public/js/web-ifc.wasm && cp -f node_modules/web-ifc/web-ifc-mt.wasm public/js/web-ifc-mt.wasm",
+    "postinstall": "npm run copy:wasm"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.2",
