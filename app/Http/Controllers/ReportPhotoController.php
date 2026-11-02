@@ -19,7 +19,7 @@ class ReportPhotoController extends Controller
 {
     public function index(Request $request, Project $project)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizePhotos($request->user(), $project);
         $weekStart = $this->weekStart($request);
         $leads = ProjectSiteAlbum::leads($project);
         $owner = ProjectSiteAlbum::owner($request->user(), $project);
@@ -110,7 +110,7 @@ class ReportPhotoController extends Controller
             ->orderByRaw('CASE WHEN taken_at IS NULL THEN 1 ELSE 0 END')
             ->orderBy('taken_at')
             ->orderBy('id');
-        if (ProjectSiteAlbum::isLead($request->user())) {
+        if (ProjectSiteAlbum::canFillAlbum($request->user(), $project)) {
             $query->where('user_id', $request->user()->id);
         } else {
             $leadIds = ProjectSiteAlbum::leads($project)->pluck('id')->all();
@@ -149,8 +149,12 @@ class ReportPhotoController extends Controller
 
     public function start(Request $request, Project $project, GooglePhotosPicker $picker)
     {
-        $this->authorizePhotos($request->user());
-        abort_unless(ProjectSiteAlbum::isLead($request->user()), 403, 'Album puni rukovodilac radova na gradilištu.');
+        $this->authorizePhotos($request->user(), $project);
+        abort_unless(
+            ProjectSiteAlbum::canFillAlbum($request->user(), $project),
+            403,
+            'Album puni rukovodilac radova na gradilištu AG (nalog mora biti na matrici projekta ili imati tu ulogu).'
+        );
         abort_unless(Schema::hasTable('report_photo_attachments'), 503, 'Tabela za slike još nije uključena. Pokrenite migraciju.');
 
         try {
@@ -174,7 +178,7 @@ class ReportPhotoController extends Controller
 
     public function poll(Request $request, Project $project, GooglePhotosPicker $picker)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizePhotos($request->user(), $project);
         $stored = session('google_photos_picker');
         $sessionId = is_array($stored) ? (string) ($stored['id'] ?? '') : '';
         if ($sessionId === '' || (int) ($stored['project_id'] ?? 0) !== (int) $project->id) {
@@ -199,11 +203,11 @@ class ReportPhotoController extends Controller
 
     public function toggle(Request $request, Project $project, ReportPhotoAttachment $photo)
     {
-        $this->authorizePhotos($request->user());
+        $this->authorizePhotos($request->user(), $project);
         abort_unless((int) $photo->project_id === (int) $project->id, 404);
-        $owner = ProjectSiteAlbum::owner($request->user(), $project);
         $allowed = (int) $photo->user_id === (int) $request->user()->id
-            || ($owner && (int) $photo->user_id === (int) $owner->id);
+            || ProjectSiteAlbum::canFillAlbum($request->user(), $project)
+            || ProjectSiteAlbum::leads($project)->contains(fn ($u) => (int) $u->id === (int) $photo->user_id);
         abort_unless($allowed, 403);
 
         $weekStart = $this->weekStart($request);
@@ -231,14 +235,24 @@ class ReportPhotoController extends Controller
         return Storage::disk('local')->response($photo->disk_path);
     }
 
-    private function authorizePhotos(?User $user): void
+    private function authorizePhotos(?User $user, ?Project $project = null): void
     {
         abort_unless($user, 403);
+        if ($project && (
+            ProjectSiteAlbum::canFillAlbum($user, $project)
+            || ProjectFotodokumentacijaAccess::canReview($user, $project)
+        )) {
+            return;
+        }
         $roles = array_merge(
             ['admin', 'superadmin'],
             PodizvodjacKontaktDirectoryAccess::AG_SITE_LEAD_ROLES
         );
-        abort_unless($user->hasAnyRole($roles), 403, 'Pregled albuma je za rukovodioca radova na gradilištu.');
+        abort_unless(
+            $user->hasAnyRole($roles) || ($project && ProjectSiteAlbum::isLeadOnProject($user, $project)),
+            403,
+            'Pregled albuma je za rukovodioca radova na gradilištu AG.'
+        );
     }
 
     /** AI obrada i građevinska knjiga — za sada samo admin. */

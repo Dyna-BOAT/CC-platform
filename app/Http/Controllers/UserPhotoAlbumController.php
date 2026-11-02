@@ -23,7 +23,8 @@ class UserPhotoAlbumController extends Controller
         $project = $this->openedProject($request);
         $leads = $project ? ProjectSiteAlbum::leads($project) : collect();
         $owner = ProjectSiteAlbum::owner($user, $project);
-        $ownAlbum = $owner && (int) $owner->id === (int) $user->id;
+        // Sopstveni album: AG uloga ili AG na matrici projekta (oba rukovodioca smeju da pune svoj).
+        $ownAlbum = ProjectSiteAlbum::canFillAlbum($user, $project);
         $ready = Schema::hasTable('user_photo_albums');
         $albums = collect();
         if ($ready) {
@@ -230,8 +231,12 @@ class UserPhotoAlbumController extends Controller
     {
         abort_unless(Schema::hasTable('user_photo_albums'), 503, 'Albumi još nisu uključeni. Pokrenite migraciju.');
         $project = $this->openedProject($request);
-        $owner = ProjectSiteAlbum::owner($request->user(), $project);
-        abort_unless($owner && (int) $owner->id === (int) $request->user()->id, 403, 'Album puni rukovodilac radova na gradilištu.');
+        $user = $request->user();
+        abort_unless(
+            ProjectSiteAlbum::canFillAlbum($user, $project),
+            403,
+            'Album puni rukovodilac radova na gradilištu AG (nalog mora biti na matrici projekta ili imati tu ulogu). Ako vas ima više, svako puni svoj album sa svog naloga.'
+        );
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
         ]);

@@ -31,7 +31,15 @@ class PodizvodjacKontaktDirectoryAccess
 
         foreach ($user->getRoleNames() as $name) {
             $normalized = mb_strtolower(trim((string) $name));
+            $normalized = strtr($normalized, [
+                'š' => 's', 'đ' => 'dj', 'č' => 'c', 'ć' => 'c', 'ž' => 'z',
+            ]);
             if (str_contains($normalized, 'gradili') && str_contains($normalized, 'ag')) {
+                return true;
+            }
+            if (str_contains($normalized, 'rukovodilac')
+                && str_contains($normalized, 'radova')
+                && (str_contains($normalized, 'gradili') || str_contains($normalized, 'ag'))) {
                 return true;
             }
         }

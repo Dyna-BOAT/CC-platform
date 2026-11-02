@@ -7,7 +7,6 @@ use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class ProjectSiteAlbum
 {
@@ -19,28 +18,17 @@ class ProjectSiteAlbum
      */
     public static function leads(Project $project): Collection
     {
-        $rows = CommunicationPlan::query()
-            ->where('project_id', $project->id)
-            ->where(function ($q) {
-                $q->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
-            })
-            ->with(['user.roles'])
-            ->get();
-
+        $rows = self::activeMatrixRows($project);
         $userIds = [];
         $emails = [];
 
         foreach ($rows as $row) {
-            $userIsLead = $row->user && self::isLead($row->user);
-            $rowIsLead = self::rowLooksLikeAgSiteLead($row);
-            if (! $userIsLead && ! $rowIsLead) {
+            if (! self::rowIsAgLeadCandidate($row)) {
                 continue;
             }
-
             if ($row->user_id) {
                 $userIds[] = (int) $row->user_id;
             }
-
             $email = mb_strtolower(trim((string) ($row->email ?: $row->user?->email)));
             if ($email !== '') {
                 $emails[] = $email;
@@ -49,53 +37,33 @@ class ProjectSiteAlbum
 
         $userIds = array_values(array_unique(array_filter($userIds)));
         $emails = array_values(array_unique(array_filter($emails)));
-
         if ($userIds === [] && $emails === []) {
             return collect();
         }
 
-        $query = User::query()->with('roles');
-        if (Schema::hasColumn('users', 'is_active')) {
-            $query->where(function ($q) {
-                $q->where('is_active', true)->orWhereNull('is_active');
-            });
-        }
-
-        $query->where(function ($q) use ($userIds, $emails) {
-            if ($userIds !== []) {
-                $q->whereIn('id', $userIds);
-            }
-            if ($emails !== []) {
-                if ($userIds === []) {
-                    $q->whereIn(DB::raw('LOWER(email)'), $emails);
-                } else {
-                    $q->orWhereIn(DB::raw('LOWER(email)'), $emails);
+        $users = User::query()
+            ->with('roles')
+            ->where(function ($q) use ($userIds, $emails) {
+                if ($userIds !== []) {
+                    $q->whereIn('id', $userIds);
                 }
-            }
-        });
+                if ($emails !== []) {
+                    if ($userIds === []) {
+                        $q->whereIn(DB::raw('LOWER(email)'), $emails);
+                    } else {
+                        $q->orWhereIn(DB::raw('LOWER(email)'), $emails);
+                    }
+                }
+            })
+            ->get()
+            ->keyBy('id');
 
-        $users = $query->get()->keyBy('id');
         $leads = collect();
-
         foreach ($rows as $row) {
-            $userIsLead = $row->user && self::isLead($row->user);
-            $rowIsLead = self::rowLooksLikeAgSiteLead($row);
-            if (! $userIsLead && ! $rowIsLead) {
+            if (! self::rowIsAgLeadCandidate($row)) {
                 continue;
             }
-
-            $user = null;
-            if ($row->user_id && $users->has((int) $row->user_id)) {
-                $user = $users->get((int) $row->user_id);
-            } else {
-                $email = mb_strtolower(trim((string) ($row->email ?: '')));
-                if ($email !== '') {
-                    $user = $users->first(
-                        fn (User $u) => mb_strtolower(trim((string) $u->email)) === $email
-                    );
-                }
-            }
-
+            $user = self::resolveRowUser($row, $users);
             if ($user) {
                 $leads->put((int) $user->id, $user);
             }
@@ -110,31 +78,102 @@ class ProjectSiteAlbum
     }
 
     /**
+     * Da li ovaj nalog sme da puni album (svoj) za dati projekat.
+     * Bez projekta: samo AG Spatie uloga. Sa projektom: Spatie ili red na matrici.
+     */
+    public static function canFillAlbum(User $viewer, ?Project $project): bool
+    {
+        if (self::isLead($viewer)) {
+            return true;
+        }
+        if (! $project) {
+            return false;
+        }
+
+        return self::isLeadOnProject($viewer, $project);
+    }
+
+    /**
      * Da li je korisnik rukovodilac AG na matrici ovog projekta.
      */
     public static function isLeadOnProject(User $viewer, Project $project): bool
     {
-        return self::leads($project)->contains(
-            fn (User $u) => (int) $u->id === (int) $viewer->id
-        );
+        if (self::leads($project)->contains(fn (User $u) => (int) $u->id === (int) $viewer->id)) {
+            return true;
+        }
+
+        // Direktna provera matrice (i kad User nije prošao raniji filter / nije aktivan flag).
+        $email = mb_strtolower(trim((string) $viewer->email));
+        $rows = self::activeMatrixRows($project)
+            ->filter(function (CommunicationPlan $row) use ($viewer, $email) {
+                if ((int) $row->user_id === (int) $viewer->id) {
+                    return true;
+                }
+
+                return $email !== '' && mb_strtolower(trim((string) $row->email)) === $email;
+            });
+
+        foreach ($rows as $row) {
+            if (self::rowLooksLikeAgSiteLead($row) || self::isLead($viewer)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
      * Čiji se album prikazuje.
-     * - Rukovodilac AG (Spatie ili na matrici projekta) uvek vidi/puní svoj album.
-     * - Ostali na projektu vide albume rukovodioca sa matrice.
+     * - Ko sme da puni → uvek svoj album.
+     * - Ostali na projektu → prvi rukovodilac sa matrice (pregled).
      */
     public static function owner(User $viewer, ?Project $project): ?User
     {
+        if (self::canFillAlbum($viewer, $project)) {
+            return $viewer;
+        }
         if (! $project) {
             return $viewer;
         }
 
-        if (self::isLeadOnProject($viewer, $project) || self::isLead($viewer)) {
-            return $viewer;
+        return self::leads($project)->first();
+    }
+
+    /**
+     * @return Collection<int, CommunicationPlan>
+     */
+    private static function activeMatrixRows(Project $project): Collection
+    {
+        return CommunicationPlan::query()
+            ->where('project_id', $project->id)
+            ->where(function ($q) {
+                $q->whereNull('inactive')->orWhere('inactive', 0)->orWhere('inactive', false);
+            })
+            ->with(['user.roles'])
+            ->get();
+    }
+
+    private static function rowIsAgLeadCandidate(CommunicationPlan $row): bool
+    {
+        return self::rowLooksLikeAgSiteLead($row) || ($row->user && self::isLead($row->user));
+    }
+
+    /**
+     * @param  Collection<int, User>  $users
+     */
+    private static function resolveRowUser(CommunicationPlan $row, Collection $users): ?User
+    {
+        if ($row->user_id && $users->has((int) $row->user_id)) {
+            return $users->get((int) $row->user_id);
+        }
+        $email = mb_strtolower(trim((string) ($row->email ?: '')));
+        if ($email === '') {
+            return $row->user;
         }
 
-        return self::leads($project)->first();
+        return $users->first(
+            fn (User $u) => mb_strtolower(trim((string) $u->email)) === $email
+        ) ?: $row->user;
     }
 
     private static function rowLooksLikeAgSiteLead(CommunicationPlan $row): bool
@@ -158,10 +197,9 @@ class ProjectSiteAlbum
         $hasAg = preg_match('/(^|[^a-z])ag([^a-z]|$)/u', $label) === 1;
         $hasRadova = str_contains($label, 'radova') || str_contains($label, 'radove');
 
-        if ($hasRukovodilac && $hasGradiliste && ($hasAg || $hasRadova)) {
+        if ($hasRukovodilac && $hasGradiliste) {
             return true;
         }
-
         if ($hasRukovodilac && $hasAg && $hasRadova) {
             return true;
         }
