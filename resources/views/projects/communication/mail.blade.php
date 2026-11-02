@@ -28,8 +28,13 @@
 
     .js-matrix-recipient-box.is-matrix-search-ui {
         white-space: normal;
-        cursor: default;
+        cursor: pointer;
         user-select: text;
+    }
+
+    .js-matrix-recipient-box.is-matrix-search-ui.is-matrix-selected {
+        outline: 2px solid #0b5ed7;
+        outline-offset: 1px;
     }
 
     .communication-mail-page .comm-mail-section {
@@ -1756,6 +1761,13 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
+    function syncMatrixSelectedLook(wrap) {
+        const box = wrap?.querySelector('.js-matrix-recipient-box');
+        if (!box) return;
+        const selected = !!(wrap.querySelector('.js-to:checked, .js-cc:checked'));
+        box.classList.toggle('is-matrix-selected', selected);
+    }
+
     function applyMatrixRecipientFilter() {
         if (!matrixFilter) return;
         const q = (matrixFilter.value || '').trim().toLowerCase();
@@ -1800,6 +1812,7 @@ document.addEventListener('DOMContentLoaded', function(){
                     setMatrixRowToCcEnabled(wrap, false);
                 }
             }
+            syncMatrixSelectedLook(wrap);
         });
 
         if (matrixEmpty) {
@@ -1820,6 +1833,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 if (to && !(to.checked || (cc && cc.checked))) {
                     to.checked = true;
                     to.disabled = false;
+                    to.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             }
             applyMatrixRecipientFilter();
@@ -1827,7 +1841,47 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     });
 
+    // Klik na žutu karticu (pretraga matrice) = selekcija To
+    document.querySelectorAll('.js-matrix-recipient-box').forEach(function (box) {
+        box.addEventListener('click', function (e) {
+            if (!box.classList.contains('is-matrix-search-ui')) return;
+            if (e.target.closest('input, label, button, a')) return;
+
+            const wrap = box.closest('.js-matrix-recipient');
+            if (!wrap) return;
+            const includeCb = wrap.querySelector('.js-matrix-include');
+            const to = wrap.querySelector('.js-to');
+            const cc = wrap.querySelector('.js-cc');
+            if (!to) return;
+
+            if (includeCb && !includeCb.checked) {
+                includeCb.checked = true;
+            }
+            to.disabled = false;
+            if (cc) cc.disabled = false;
+
+            // Toggle: ako je već To, skini; inače stavi To (i skini CC)
+            if (to.checked) {
+                to.checked = false;
+            } else {
+                if (cc) cc.checked = false;
+                to.checked = true;
+            }
+            to.dispatchEvent(new Event('change', { bubbles: true }));
+            if (cc) cc.dispatchEvent(new Event('change', { bubbles: true }));
+            syncMatrixSelectedLook(wrap);
+        });
+    });
+
+    document.querySelectorAll('.js-to, .js-cc').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+            const wrap = this.closest('.js-matrix-recipient');
+            if (wrap) syncMatrixSelectedLook(wrap);
+        });
+    });
+
     renderSelectedTags();
+    document.querySelectorAll('.js-matrix-recipient').forEach(syncMatrixSelectedLook);
 
     const btnLoad = document.getElementById('btnDriveLoad');
     const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
@@ -2683,6 +2737,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 });
             });
 
+            let firstMatchLink = null;
             document.querySelectorAll('.comm-sent-tabs .nav-link').forEach(link => {
                 const target = (link.getAttribute('data-bs-target') || '').replace(/^#/, '');
                 const count = target ? (hitsByPane[target] || 0) : 0;
@@ -2697,10 +2752,26 @@ document.addEventListener('DOMContentLoaded', function(){
                         link.appendChild(hitBadge);
                     }
                     hitBadge.textContent = String(count);
+                    if (!firstMatchLink) firstMatchLink = link;
                 } else if (hitBadge) {
                     hitBadge.remove();
                 }
             });
+
+            // Otvori prvu listu sa pogotkom da se vide zelene kartice
+            if (firstMatchLink && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                const activeSentPane = document.querySelector('.comm-sent-panel .tab-pane.active.show');
+                const activePaneHasHit = !!(activeSentPane && activeSentPane.querySelector('.js-comm-sent-row.comm-attach-match'));
+                if (!activePaneHasHit) {
+                    bootstrap.Tab.getOrCreateInstance(firstMatchLink).show();
+                }
+            }
+
+            const firstMatchRow = document.querySelector('.comm-sent-panel .tab-pane.active.show .js-comm-sent-row.comm-attach-match')
+                || document.querySelector('.js-comm-sent-row.comm-attach-match');
+            if (firstMatchRow) {
+                firstMatchRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
 
             if (hint) {
                 if (raw === '') {
@@ -2710,8 +2781,8 @@ document.addEventListener('DOMContentLoaded', function(){
                     const matchedTabs = Object.keys(hitsByPane).length;
                     hint.classList.remove('d-none');
                     hint.textContent = hits > 0
-                        ? `Pronađeno ${hits} poruka na ${matchedTabs} list${matchedTabs === 1 ? 'i' : 'ama`} — zeleni tabovi sadrže pogodak za „${input.value.trim()}”.`
-                        : `Nema priloga koji sadrži „${input.value.trim()}”.`;
+                        ? `Pronađeno ${hits} poruka na ${matchedTabs} list${matchedTabs === 1 ? 'i' : 'ama'} — klikni zeleni tab da vidiš pogodke za "${input.value.trim()}".`
+                        : `Nema priloga koji sadrži "${input.value.trim()}".`;
                 }
             }
         }
