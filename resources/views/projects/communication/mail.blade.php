@@ -526,65 +526,79 @@
         </div>
     </div>
 
+    @php
+        $manualEntryOpen = (session('success') && str_contains((string) session('success'), 'Ručno sačuvano'))
+            || old('subject') !== null;
+    @endphp
     <div class="card mb-4 border-secondary">
-        <div class="card-header bg-light">
-            <strong>Ručni unos u evidenciju</strong>
-            <span class="text-muted small ms-1">— bez slanja emaila (npr. telefon, sastanak, spoljni mail)</span>
+        <div class="card-header bg-light d-flex align-items-center justify-content-between gap-2">
+            <button class="btn btn-link btn-sm text-decoration-none p-0 text-start text-dark flex-grow-1"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#js-manual-evidencija-collapse"
+                    aria-expanded="{{ $manualEntryOpen ? 'true' : 'false' }}"
+                    aria-controls="js-manual-evidencija-collapse">
+                <strong>Ručni unos u evidenciju</strong>
+                <span class="text-muted fw-normal small ms-1">— bez slanja emaila (npr. telefon, sastanak, spoljni mail)</span>
+                <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+            </button>
         </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('projects.communication.mail.manual', $project) }}" id="comm-mail-manual-form">
-                @csrf
-                <div class="row g-3">
-                    <div class="col-12 col-lg-6">
-                        <label class="form-label fw-semibold">Predmet</label>
-                        <input type="text" class="form-control" name="subject" required maxlength="255"
-                               value="{{ old('subject', 'Ručni unos — '.$project->name) }}">
-                    </div>
-                    <div class="col-12 col-lg-3">
-                        <label class="form-label fw-semibold">Status</label>
-                        <select class="form-select" name="status">
-                            <option value="poslato" selected>Poslato</option>
-                            <option value="u_toku">U toku</option>
-                            <option value="potvrdjeno">Potvrđeno</option>
-                        </select>
-                    </div>
-                    <div class="col-12 col-lg-3">
-                        <label class="form-label fw-semibold">Podsetnik</label>
-                        <input type="date" class="form-control" name="reminder_at">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">Evidencija (lista)</label>
-                        <div class="d-flex flex-wrap gap-3">
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfi" value="1" checked><span class="form-check-label">RFI</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfc" value="1"><span class="form-check-label">RFC</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_ms" value="1" id="manual_log_ms"><span class="form-check-label">MS</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_mts" value="1"><span class="form-check-label">MTS</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_trm" value="1"><span class="form-check-label">TRM</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_obavestenja" value="1"><span class="form-check-label">Obaveštenja</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopisi" value="1"><span class="form-check-label">Dopisi</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_td" value="1"><span class="form-check-label">TD</span></label>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopunske_ponude" value="1"><span class="form-check-label">Dopunske ponude</span></label>
+        <div id="js-manual-evidencija-collapse" class="collapse {{ $manualEntryOpen ? 'show' : '' }}">
+            <div class="card-body border-top">
+                <form method="POST" action="{{ route('projects.communication.mail.manual', $project) }}" id="comm-mail-manual-form">
+                    @csrf
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-6">
+                            <label class="form-label fw-semibold">Predmet</label>
+                            <input type="text" class="form-control" name="subject" required maxlength="255"
+                                   value="{{ old('subject', 'Ručni unos — '.$project->name) }}">
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <label class="form-label fw-semibold">Status</label>
+                            <select class="form-select" name="status">
+                                <option value="poslato" selected>Poslato</option>
+                                <option value="u_toku">U toku</option>
+                                <option value="potvrdjeno">Potvrđeno</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <label class="form-label fw-semibold">Podsetnik</label>
+                            <input type="date" class="form-control" name="reminder_at">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Evidencija (lista)</label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfi" value="1" checked><span class="form-check-label">RFI</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_rfc" value="1"><span class="form-check-label">RFC</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_ms" value="1" id="manual_log_ms"><span class="form-check-label">MS</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_mts" value="1"><span class="form-check-label">MTS</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_trm" value="1"><span class="form-check-label">TRM</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_obavestenja" value="1"><span class="form-check-label">Obaveštenja</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopisi" value="1"><span class="form-check-label">Dopisi</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_td" value="1"><span class="form-check-label">TD</span></label>
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="log_dopunske_ponude" value="1"><span class="form-check-label">Dopunske ponude</span></label>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 d-none" id="manualMsGroupWrap">
+                            <label class="form-label fw-semibold">MS — grupa radova</label>
+                            <select class="form-select" name="ms_group">
+                                <option value="">Izaberi…</option>
+                                @foreach(['AG' => 'AG radovi', 'TS' => 'TS instalacije', 'EE' => 'EE instalacije', 'TT' => 'TT instalacije', 'VIK' => 'VIK instalacije'] as $k => $lbl)
+                                    <option value="{{ $k }}">{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Tekst / napomena</label>
+                            <textarea class="form-control" name="body" rows="4" maxlength="50000"
+                                      placeholder="Šta je dogovoreno / poslato van sistema…"></textarea>
+                        </div>
+                        <div class="col-12 text-end">
+                            <button type="submit" class="btn btn-outline-dark">Sačuvaj u evidenciju</button>
                         </div>
                     </div>
-                    <div class="col-12 col-lg-6 d-none" id="manualMsGroupWrap">
-                        <label class="form-label fw-semibold">MS — grupa radova</label>
-                        <select class="form-select" name="ms_group">
-                            <option value="">Izaberi…</option>
-                            @foreach(['AG' => 'AG radovi', 'TS' => 'TS instalacije', 'EE' => 'EE instalacije', 'TT' => 'TT instalacije', 'VIK' => 'VIK instalacije'] as $k => $lbl)
-                                <option value="{{ $k }}">{{ $lbl }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">Tekst / napomena</label>
-                        <textarea class="form-control" name="body" rows="4" maxlength="50000"
-                                  placeholder="Šta je dogovoreno / poslato van sistema…"></textarea>
-                    </div>
-                    <div class="col-12 text-end">
-                        <button type="submit" class="btn btn-outline-dark">Sačuvaj u evidenciju</button>
-                    </div>
-                </div>
-            </form>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -681,6 +695,7 @@
                                         <th>Predmet</th>
                                         <th>Odgovori</th>
                                         <th>Tekst</th>
+                                        <th>Komentari</th>
                                         <th>Prilozi</th>
                                     </tr>
                                 </thead>
@@ -787,6 +802,54 @@
                                             <td style="min-width:260px; max-width:420px;">
                                                 <div class="small communication-mail-editor" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
                                             </td>
+                                            <td style="min-width:220px; max-width:320px;" class="js-comm-comments-cell"
+                                                data-list="{{ $t['key'] }}"
+                                                data-id="{{ $row->id }}">
+                                                @php
+                                                    $authUser = auth()->user();
+                                                    $canManageAnyComment = $authUser && (
+                                                        $authUser->hasAnyRole([
+                                                            'admin', 'superadmin', 'Direktor', 'direktor',
+                                                            'izvrsni direktor', 'tehnicki direktor',
+                                                            'Tehnički direktor', 'Tehnicki direktor', 'Tehnički Direktor', 'tehnicki',
+                                                        ])
+                                                    );
+                                                @endphp
+                                                <div class="js-comm-comments-list">
+                                                    @forelse(($row->comments ?? collect()) as $c)
+                                                        @php
+                                                            $canEditThis = $authUser && (
+                                                                (int) ($c->user_id ?? 0) === (int) $authUser->id
+                                                                || $canManageAnyComment
+                                                            );
+                                                        @endphp
+                                                        <div class="border rounded p-2 mb-2 small js-comm-comment"
+                                                             data-id="{{ $c->id }}">
+                                                            <div class="js-comm-comment-body" style="white-space: pre-wrap;">{{ $c->body }}</div>
+                                                            <div class="mt-1 text-muted">
+                                                                <span class="fw-semibold js-comm-comment-sig">{{ $c->displaySignature() }}</span>
+                                                                <span class="ms-1">· {{ optional($c->updated_at ?? $c->created_at)->format('d.m.Y H:i') }}</span>
+                                                            </div>
+                                                            @if($canEditThis)
+                                                                <button type="button"
+                                                                        class="btn btn-link btn-sm p-0 mt-1 js-comm-comment-edit">
+                                                                    Izmeni
+                                                                </button>
+                                                            @endif
+                                                        </div>
+                                                    @empty
+                                                        <div class="text-muted small js-comm-comments-empty">Nema komentara.</div>
+                                                    @endforelse
+                                                </div>
+                                                <button type="button"
+                                                        class="btn btn-outline-primary btn-sm mt-1 js-comm-comment-add"
+                                                        data-list="{{ $t['key'] }}"
+                                                        data-id="{{ $row->id }}"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#commCommentModal">
+                                                    Dodaj komentar
+                                                </button>
+                                            </td>
                                             <td style="min-width:180px;">
                                                 @if(($row->attachments ?? collect())->count() > 0)
                                                     <ul class="mb-0 ps-3 small">
@@ -827,7 +890,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="10" class="text-muted">Nema poruka.</td>
+                                            <td colspan="11" class="text-muted">Nema poruka.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -1182,6 +1245,38 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
                 <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSaveFolder" disabled>Koristi ovaj folder</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Komentar (matrica / direktor) -->
+<div class="modal fade" id="commCommentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="commCommentModalTitle">Dodaj komentar</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="commCommentList" value="">
+                <input type="hidden" id="commCommentMsgId" value="">
+                <input type="hidden" id="commCommentId" value="">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="commCommentBody">Komentar</label>
+                    <textarea class="form-control" id="commCommentBody" rows="4" maxlength="5000" required></textarea>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold" for="commCommentSignature">Potpis</label>
+                    <input type="text" class="form-control" id="commCommentSignature"
+                           value="{{ auth()->user()->name ?? '' }}" maxlength="255" required>
+                    <div class="small text-muted mt-1">Potpis se prikazuje uz komentar.</div>
+                </div>
+                <div class="small text-danger d-none" id="commCommentError"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-primary btn-sm" id="commCommentSaveBtn">Sačuvaj</button>
             </div>
         </div>
     </div>
@@ -2225,92 +2320,10 @@ document.addEventListener('DOMContentLoaded', function(){
         saveFolderTarget = 'form';
     });
 
-    // Ručni primaoci na formi slanja (van matrice)
+    // Ručni unos u evidenciju — MS grupa
     (function () {
-        const wrap = document.getElementById('js-manual-recipients');
-        const hidden = document.getElementById('js-manual-hidden');
-        const addBtn = document.getElementById('js-manual-add');
-        const form = document.getElementById('comm-mail-form');
-        if (!wrap || !hidden || !form) return;
-
-        function syncHidden() {
-            hidden.innerHTML = '';
-            wrap.querySelectorAll('.js-manual-recipient-row').forEach(function (row) {
-                const role = (row.querySelector('.js-manual-role') || {}).value || 'to';
-                const email = ((row.querySelector('.js-manual-email') || {}).value || '').trim();
-                const name = ((row.querySelector('.js-manual-name') || {}).value || '').trim();
-                if (!email) return;
-                const prefix = role === 'cc' ? 'manual_cc' : 'manual_to';
-                const e = document.createElement('input');
-                e.type = 'hidden';
-                e.name = prefix + '_emails[]';
-                e.value = email;
-                hidden.appendChild(e);
-                const n = document.createElement('input');
-                n.type = 'hidden';
-                n.name = prefix + '_names[]';
-                n.value = name;
-                hidden.appendChild(n);
-            });
-        }
-
-        function bindRow(row) {
-            row.querySelector('.js-manual-remove')?.addEventListener('click', function () {
-                const rows = wrap.querySelectorAll('.js-manual-recipient-row');
-                if (rows.length <= 1) {
-                    row.querySelector('.js-manual-email').value = '';
-                    row.querySelector('.js-manual-name').value = '';
-                    return;
-                }
-                row.remove();
-            });
-        }
-
-        wrap.querySelectorAll('.js-manual-recipient-row').forEach(bindRow);
-
-        addBtn?.addEventListener('click', function () {
-            const first = wrap.querySelector('.js-manual-recipient-row');
-            if (!first) return;
-            const clone = first.cloneNode(true);
-            clone.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
-            const role = clone.querySelector('.js-manual-role');
-            if (role) role.value = 'to';
-            wrap.appendChild(clone);
-            bindRow(clone);
-        });
-
-        form.addEventListener('submit', syncHidden);
-    })();
-
-    // Ručni unos u evidenciju — dodaj/ukloni stavke
-    (function () {
-        const wrap = document.getElementById('js-manual-log-recipients');
-        const addBtn = document.getElementById('js-manual-log-add');
         const msCb = document.getElementById('manual_log_ms');
         const msWrap = document.getElementById('manualMsGroupWrap');
-        if (!wrap) return;
-
-        function bindRow(row) {
-            row.querySelector('.js-manual-log-remove')?.addEventListener('click', function () {
-                const rows = wrap.querySelectorAll('.js-manual-log-row');
-                if (rows.length <= 1) {
-                    row.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
-                    return;
-                }
-                row.remove();
-            });
-        }
-        wrap.querySelectorAll('.js-manual-log-row').forEach(bindRow);
-
-        addBtn?.addEventListener('click', function () {
-            const first = wrap.querySelector('.js-manual-log-row');
-            if (!first) return;
-            const clone = first.cloneNode(true);
-            clone.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
-            wrap.appendChild(clone);
-            bindRow(clone);
-        });
-
         function syncMs() {
             if (msWrap) msWrap.classList.toggle('d-none', !(msCb && msCb.checked));
         }
@@ -2410,6 +2423,149 @@ document.addEventListener('DOMContentLoaded', function(){
             if (typedIdEl) typedIdEl.value = this.dataset.id || '';
         });
     });
+
+    // Komentari (matrica / direktor) — dodavanje i izmena sa potpisom
+    (function () {
+        const modalEl = document.getElementById('commCommentModal');
+        if (!modalEl) return;
+
+        const titleEl = document.getElementById('commCommentModalTitle');
+        const listEl = document.getElementById('commCommentList');
+        const msgIdEl = document.getElementById('commCommentMsgId');
+        const commentIdEl = document.getElementById('commCommentId');
+        const bodyEl = document.getElementById('commCommentBody');
+        const sigEl = document.getElementById('commCommentSignature');
+        const errEl = document.getElementById('commCommentError');
+        const saveBtn = document.getElementById('commCommentSaveBtn');
+        const defaultSignature = @json(auth()->user()->name ?? '');
+        const storeUrl = @json(route('projects.communication.mail.comment.store', $project));
+        const updateUrlTpl = @json(url('/projects/'.$project->id.'/komunikacija/komentar/__ID__'));
+
+        function showErr(msg) {
+            if (!errEl) return;
+            errEl.textContent = msg || '';
+            errEl.classList.toggle('d-none', !msg);
+        }
+
+        function resetForm(mode) {
+            showErr('');
+            if (titleEl) titleEl.textContent = mode === 'edit' ? 'Izmeni komentar' : 'Dodaj komentar';
+            if (bodyEl) bodyEl.value = '';
+            if (sigEl) sigEl.value = defaultSignature || '';
+            if (commentIdEl) commentIdEl.value = '';
+        }
+
+        document.querySelectorAll('.js-comm-comment-add').forEach(btn => {
+            btn.addEventListener('click', function () {
+                resetForm('add');
+                if (listEl) listEl.value = this.dataset.list || '';
+                if (msgIdEl) msgIdEl.value = this.dataset.id || '';
+            });
+        });
+
+        document.querySelectorAll('.js-comm-comments-cell').forEach(cell => {
+            cell.addEventListener('click', function (e) {
+                const editBtn = e.target.closest('.js-comm-comment-edit');
+                if (!editBtn) return;
+                const box = editBtn.closest('.js-comm-comment');
+                if (!box) return;
+                resetForm('edit');
+                if (listEl) listEl.value = cell.dataset.list || '';
+                if (msgIdEl) msgIdEl.value = cell.dataset.id || '';
+                if (commentIdEl) commentIdEl.value = box.dataset.id || '';
+                if (bodyEl) bodyEl.value = box.querySelector('.js-comm-comment-body')?.textContent || '';
+                if (sigEl) sigEl.value = box.querySelector('.js-comm-comment-sig')?.textContent || defaultSignature || '';
+                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+            });
+        });
+
+        function renderCommentHtml(comment) {
+            const canEdit = !!comment.can_edit;
+            const editBtn = canEdit
+                ? `<button type="button" class="btn btn-link btn-sm p-0 mt-1 js-comm-comment-edit">Izmeni</button>`
+                : '';
+            const when = comment.updated_at || comment.created_at || '';
+            return `
+                <div class="border rounded p-2 mb-2 small js-comm-comment" data-id="${comment.id}">
+                    <div class="js-comm-comment-body" style="white-space: pre-wrap;"></div>
+                    <div class="mt-1 text-muted">
+                        <span class="fw-semibold js-comm-comment-sig"></span>
+                        <span class="ms-1">· ${when}</span>
+                    </div>
+                    ${editBtn}
+                </div>`;
+        }
+
+        function upsertCommentInCell(list, msgId, comment) {
+            const cell = document.querySelector(`.js-comm-comments-cell[data-list="${list}"][data-id="${msgId}"]`);
+            if (!cell) return;
+            const listWrap = cell.querySelector('.js-comm-comments-list');
+            if (!listWrap) return;
+            const empty = listWrap.querySelector('.js-comm-comments-empty');
+            if (empty) empty.remove();
+
+            let box = listWrap.querySelector(`.js-comm-comment[data-id="${comment.id}"]`);
+            if (!box) {
+                listWrap.insertAdjacentHTML('beforeend', renderCommentHtml(comment));
+                box = listWrap.querySelector(`.js-comm-comment[data-id="${comment.id}"]`);
+            }
+            if (!box) return;
+            const bodyNode = box.querySelector('.js-comm-comment-body');
+            const sigNode = box.querySelector('.js-comm-comment-sig');
+            if (bodyNode) bodyNode.textContent = comment.body || '';
+            if (sigNode) sigNode.textContent = comment.signature_name || '';
+        }
+
+        saveBtn?.addEventListener('click', async function () {
+            const list = listEl?.value || '';
+            const id = msgIdEl?.value || '';
+            const commentId = commentIdEl?.value || '';
+            const body = (bodyEl?.value || '').trim();
+            const signature_name = (sigEl?.value || '').trim();
+
+            if (!body) {
+                showErr('Unesite komentar.');
+                return;
+            }
+            if (!signature_name) {
+                showErr('Unesite potpis.');
+                return;
+            }
+
+            saveBtn.disabled = true;
+            showErr('');
+            try {
+                const isEdit = !!commentId;
+                const url = isEdit
+                    ? updateUrlTpl.replace('__ID__', encodeURIComponent(commentId))
+                    : storeUrl;
+                const res = await fetch(url, {
+                    method: isEdit ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify(isEdit
+                        ? { body, signature_name }
+                        : { list, id, body, signature_name }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    showErr(data.message || 'Greška pri čuvanju komentara.');
+                    return;
+                }
+                upsertCommentInCell(list, id, data.comment);
+                bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            } catch (e) {
+                showErr('Greška pri čuvanju komentara.');
+            } finally {
+                saveBtn.disabled = false;
+            }
+        });
+    })();
 
     // Dopunska ponuda – „označi sve" za listu dinamike
     const dinAll = document.getElementById('js-dinamika-all');

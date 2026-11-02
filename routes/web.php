@@ -710,6 +710,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/komunikacija/drive-create-folder', [ProjectCommunicationController::class, 'driveCreateFolder'])->name('projects.communication.mail.drive-create-folder');
     Route::post('/projects/{project}/komunikacija/status', [ProjectCommunicationController::class, 'setStatus'])->name('projects.communication.mail.status');
     Route::post('/projects/{project}/komunikacija/reminder', [ProjectCommunicationController::class, 'setReminder'])->name('projects.communication.mail.reminder');
+    Route::post('/projects/{project}/komunikacija/komentar', [ProjectCommunicationController::class, 'storeComment'])->name('projects.communication.mail.comment.store');
+    Route::put('/projects/{project}/komunikacija/komentar/{comment}', [ProjectCommunicationController::class, 'updateComment'])->name('projects.communication.mail.comment.update');
     Route::post('/projects/{project}/komunikacija/attachment', [ProjectCommunicationController::class, 'uploadTypedAttachment'])->name('projects.communication.mail.attachment');
 
     // Store communication plan entry for a project
