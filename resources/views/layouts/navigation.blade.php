@@ -100,7 +100,6 @@
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>{{ __('nav.communication_matrix') }}</small></a>
                 <a href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato" class="btn btn-outline-primary btn-sm"><small>Komunikacija</small></a>
-                @include('projects.communication.partials.list-shortcuts', ['project' => $project, 'compact' => true])
                 @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor', 'Direktor razvoja'], \App\Support\TechnicalDirectorRoles::NAMES)))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>{{ __('nav.finances') }}</small></a>
                     @if($project->tender)
@@ -116,6 +115,9 @@
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>{{ __('ui.documents') }}</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px; margin-top:-60px;"><small>← {{ __('ui.back') }}</small></a><br />
+                @isset($project)
+                    @include('projects.communication.partials.list-shortcuts', ['project' => $project, 'compact' => true])
+                @endisset
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)

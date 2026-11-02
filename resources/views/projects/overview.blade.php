@@ -38,9 +38,7 @@
                 <div class="card-body">
                     <h5 class="card-title">💬 Komunikacija</h5>
                     <p class="card-text text-muted mb-2">Plan komunikacije, mail i imenik podizvođača</p>
-                    <div class="small text-muted mb-1">Liste (poslato):</div>
-                    @include('projects.communication.partials.list-shortcuts', ['project' => $project])
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100 mt-2">
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Vidi plan komunikacije
                     </a>
                     <a href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato" class="btn btn-outline-primary btn-sm w-100 mt-1">
@@ -51,6 +49,8 @@
                         Imenik kontakata podizvođača
                     </a>
                     @endif
+                    <div class="small text-muted mt-3 mb-1">Liste (poslato)</div>
+                    @include('projects.communication.partials.list-shortcuts', ['project' => $project])
                 </div>
             </div>
         </div>
