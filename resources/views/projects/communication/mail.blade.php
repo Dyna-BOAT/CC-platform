@@ -814,7 +814,14 @@
         ];
     @endphp
 
-    <div class="card comm-sent-panel">
+    @php
+        $activeCommList = strtolower(trim((string) request('lista', '')));
+        $allowedCommLists = ['rfi', 'rfc', 'ms', 'mts', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
+        if (! in_array($activeCommList, $allowedCommLists, true)) {
+            $activeCommList = (string) (($tabs[0]['key'] ?? 'rfi'));
+        }
+    @endphp
+    <div class="card comm-sent-panel" id="liste-poslato">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <strong>Liste (poslato)</strong>
@@ -870,10 +877,12 @@
             <ul class="nav nav-pills comm-sent-tabs mb-3 px-1" role="tablist">
                 @foreach($tabs as $t)
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link @if($loop->first) active @endif"
+                        <button class="nav-link @if($activeCommList === $t['key']) active @endif"
+                                id="comm-list-tab-{{ $t['key'] }}"
                                 data-bs-toggle="tab"
                                 data-bs-target="#tab-{{ $t['key'] }}"
-                                type="button" role="tab">
+                                type="button" role="tab"
+                                data-list-key="{{ $t['key'] }}">
                             {{ $t['label'] }}
                             <span class="badge text-bg-light text-secondary border ms-1">{{ count($t['rows']) }}</span>
                         </button>
@@ -882,7 +891,7 @@
             </ul>
             <div class="tab-content">
                 @foreach($tabs as $t)
-                    <div class="tab-pane fade @if($loop->first) show active @endif" id="tab-{{ $t['key'] }}" role="tabpanel">
+                    <div class="tab-pane fade @if($activeCommList === $t['key']) show active @endif" id="tab-{{ $t['key'] }}" role="tabpanel">
                         <div class="comm-sent-scroll">
                             <table class="table table-sm align-middle comm-sent-table">
                                 <thead>

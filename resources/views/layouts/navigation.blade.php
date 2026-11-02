@@ -99,6 +99,8 @@
                     @endif
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>{{ __('nav.communication_matrix') }}</small></a>
+                <a href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato" class="btn btn-outline-primary btn-sm"><small>Komunikacija</small></a>
+                @include('projects.communication.partials.list-shortcuts', ['project' => $project, 'compact' => true])
                 @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor', 'Direktor razvoja'], \App\Support\TechnicalDirectorRoles::NAMES)))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>{{ __('nav.finances') }}</small></a>
                     @if($project->tender)
