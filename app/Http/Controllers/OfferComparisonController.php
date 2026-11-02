@@ -723,8 +723,18 @@ class OfferComparisonController extends Controller
         OfferComparisonDiffPresenter $diffPresenter,
         OfferComparisonComposer $composer
     ) {
+        $requestStartedAt = hrtime(true);
+        $lastMeasuredAt = $requestStartedAt;
+        $serverTimings = [];
+        $recordServerTiming = static function (string $name) use (&$lastMeasuredAt, &$serverTimings): void {
+            $now = hrtime(true);
+            $serverTimings[$name] = ($now - $lastMeasuredAt) / 1_000_000;
+            $lastMeasuredAt = $now;
+        };
+
         $this->ensureTables();
         app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        $recordServerTiming('excel');
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),
@@ -773,6 +783,7 @@ class OfferComparisonController extends Controller
             'lines',
             $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
         );
+        $recordServerTiming('grid');
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
@@ -780,6 +791,7 @@ class OfferComparisonController extends Controller
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
         $composed = $composer->compose($comparison);
+        $recordServerTiming('comparison');
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
         $sheetStatusMap = [];
@@ -835,7 +847,8 @@ class OfferComparisonController extends Controller
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
 
-        return view('offer-comparison.show', compact(
+        $recordServerTiming('page_data');
+        $viewData = compact(
             'comparison',
             'diff',
             'composed',
@@ -877,7 +890,21 @@ class OfferComparisonController extends Controller
             'hidePredmerPrices',
             'formulaErrors',
             'showPositionTracking'
-        ));
+        );
+        $html = view('offer-comparison.show', $viewData)->render();
+        $recordServerTiming('view');
+        $response = response($html);
+        $serverTimings['total'] = (hrtime(true) - $requestStartedAt) / 1_000_000;
+        $response->headers->set(
+            'Server-Timing',
+            implode(', ', array_map(
+                static fn (string $name, float $duration): string => $name.';dur='.number_format($duration, 1, '.', ''),
+                array_keys($serverTimings),
+                array_values($serverTimings)
+            ))
+        );
+
+        return $response;
     }
 
     public function saveValueColumns(Request $request, OfferComparison $comparison)
