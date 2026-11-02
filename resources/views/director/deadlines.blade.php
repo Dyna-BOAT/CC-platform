@@ -30,12 +30,18 @@
         return $link(['ton' => $tone === $key ? null : $key]);
     };
 
-    $sources = [
-        '' => 'Sve',
-        'nabavka' => 'Plan nabavke',
-        'ugovaranje' => 'Plan ugovaranja',
-        'tender' => 'Rok tendera',
-    ];
+    $sources = $isProjectScope
+        ? [
+            '' => 'Sve',
+            'nabavka' => 'Plan nabavke',
+            'ugovaranje' => 'Plan ugovaranja',
+        ]
+        : [
+            '' => 'Sve',
+            'nabavka' => 'Plan nabavke',
+            'ugovaranje' => 'Plan ugovaranja',
+            'tender' => 'Rok tendera',
+        ];
     $toneIcon = [
         'kasni' => 'bi-exclamation-lg',
         'istice' => 'bi-clock',
@@ -54,7 +60,7 @@
             </h1>
             <p class="text-muted small mb-0">
                 @if($isProjectScope)
-                    Plan nabavke, plan ugovaranja i rok tendera za ovaj projekat.
+                    Plan nabavke i plan ugovaranja za ovaj projekat.
                 @else
                     Kompletan pregled rokova — filtriraj po projektu, tenderu ili tipu plana.
                 @endif

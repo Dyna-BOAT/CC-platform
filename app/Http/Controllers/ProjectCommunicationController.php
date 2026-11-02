@@ -6,6 +6,8 @@ use App\Models\CommunicationPlan;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\ProjectCommAttachment;
+use App\Models\ProjectCommExcelRow;
+use App\Models\ProjectCommExcelUpit;
 use App\Models\ProjectCommMailComment;
 use App\Models\ProjectFolder;
 use App\Models\ProjectCommMailMts;
@@ -937,6 +939,16 @@ class ProjectCommunicationController extends Controller
             }
         }
 
+        $excelUpiti = collect();
+        if (Schema::hasTable('project_comm_excel_upiti')) {
+            $excelUpiti = ProjectCommExcelUpit::query()
+                ->where('project_id', $project->id)
+                ->with(['rows', 'user:id,name'])
+                ->latest()
+                ->limit(40)
+                ->get();
+        }
+
         return view('projects.communication.mail', compact(
             'project',
             'matrixPeople',
@@ -958,7 +970,8 @@ class ProjectCommunicationController extends Controller
             'preselectedDinamikaIds',
             'dinamikaVezaForMail',
             'searchSubject',
-            'searchAttachment'
+            'searchAttachment',
+            'excelUpiti'
         ));
     }
 
@@ -1797,11 +1810,152 @@ class ProjectCommunicationController extends Controller
             return response()->json(['message' => 'Tabela je sačuvana, ali Drive nije vratio link za prilog.'], 500);
         }
 
+        $upitPayload = null;
+        if (Schema::hasTable('project_comm_excel_upiti') && Schema::hasTable('project_comm_excel_rows')) {
+            try {
+                $headerLabels = array_map(
+                    fn ($h, $i) => $h !== '' ? $h : ('Kolona '.($i + 1)),
+                    $headers,
+                    array_keys($headers)
+                );
+                // U DB čuvamo header-e bez ubačenog Status (status je posebna kolona na redu).
+                $dbHeaders = $withStatus ? array_slice($headerLabels, 1) : $headerLabels;
+
+                $upit = ProjectCommExcelUpit::create([
+                    'project_id' => $project->id,
+                    'user_id' => Auth::id(),
+                    'title' => $base,
+                    'list_key' => $listKey,
+                    'headers' => $dbHeaders,
+                    'with_status' => $withStatus,
+                    'drive_file_id' => $up['id'] ?? null,
+                    'drive_url' => $url,
+                ]);
+
+                $rowModels = [];
+                foreach ($rows as $index => $cells) {
+                    $status = null;
+                    $dbCells = $cells;
+                    if ($withStatus) {
+                        $status = strtoupper((string) ($cells[0] ?? 'A'));
+                        $status = $status === 'B' ? 'B' : 'A';
+                        $dbCells = array_values(array_slice($cells, 1));
+                    }
+                    $rowModels[] = [
+                        'upit_id' => $upit->id,
+                        'row_index' => $index,
+                        'status' => $withStatus ? $status : null,
+                        'cells' => json_encode(array_values($dbCells), JSON_UNESCAPED_UNICODE),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                }
+                if ($rowModels !== []) {
+                    ProjectCommExcelRow::query()->insert($rowModels);
+                }
+                $upit->load(['rows', 'user:id,name']);
+                $upitPayload = $this->serializeExcelUpit($upit);
+            } catch (\Throwable $e) {
+                Log::warning('Comm excel DB save failed', [
+                    'project_id' => $project->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         return response()->json([
             'id' => $up['id'] ?? null,
             'name' => $up['name'] ?? $filename,
             'url' => $url,
+            'upit' => $upitPayload,
         ]);
+    }
+
+    public function filterExcelUpit(Project $project, ProjectCommExcelUpit $upit, Request $request)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        if (! $this->userCanAccess($project)) {
+            abort(403);
+        }
+        if ((int) $upit->project_id !== (int) $project->id) {
+            abort(404);
+        }
+
+        $data = $request->validate([
+            'column' => 'nullable|integer|min:0|max:40',
+            'q' => 'nullable|string|max:200',
+            'status' => 'nullable|string|in:A,B,a,b',
+            'mode' => 'nullable|string|in:contains,equals',
+        ]);
+
+        $column = array_key_exists('column', $data) && $data['column'] !== null
+            ? (int) $data['column']
+            : null;
+        $q = trim((string) ($data['q'] ?? ''));
+        $mode = (string) ($data['mode'] ?? 'contains');
+        $statusFilter = strtoupper(trim((string) ($data['status'] ?? '')));
+        if ($statusFilter !== '' && ! in_array($statusFilter, ['A', 'B'], true)) {
+            $statusFilter = '';
+        }
+
+        $headers = array_values(array_map('strval', (array) ($upit->headers ?? [])));
+        $rows = $upit->rows()->get();
+        $filtered = $rows->filter(function (ProjectCommExcelRow $row) use ($column, $q, $mode, $statusFilter) {
+            if ($statusFilter !== '') {
+                if (strtoupper((string) ($row->status ?? '')) !== $statusFilter) {
+                    return false;
+                }
+            }
+            if ($q === '' || $column === null) {
+                return true;
+            }
+            $cells = array_values((array) ($row->cells ?? []));
+            $value = mb_strtolower(trim((string) ($cells[$column] ?? '')));
+            $needle = mb_strtolower($q);
+            if ($mode === 'equals') {
+                return $value === $needle;
+            }
+
+            return $needle === '' || str_contains($value, $needle);
+        })->values();
+
+        return response()->json([
+            'ok' => true,
+            'upit_id' => (int) $upit->id,
+            'headers' => $headers,
+            'with_status' => (bool) $upit->with_status,
+            'total' => $rows->count(),
+            'matched' => $filtered->count(),
+            'rows' => $filtered->map(fn (ProjectCommExcelRow $row) => [
+                'id' => (int) $row->id,
+                'row_index' => (int) $row->row_index,
+                'status' => $row->status,
+                'cells' => array_values((array) ($row->cells ?? [])),
+            ])->all(),
+        ]);
+    }
+
+    private function serializeExcelUpit(ProjectCommExcelUpit $upit): array
+    {
+        return [
+            'id' => (int) $upit->id,
+            'title' => (string) $upit->title,
+            'list_key' => (string) ($upit->list_key ?? ''),
+            'headers' => array_values(array_map('strval', (array) ($upit->headers ?? []))),
+            'with_status' => (bool) $upit->with_status,
+            'drive_url' => $upit->drive_url,
+            'created_at' => optional($upit->created_at)->format('d.m.Y H:i'),
+            'user_name' => (string) ($upit->user?->name ?? ''),
+            'rows_count' => $upit->relationLoaded('rows') ? $upit->rows->count() : (int) $upit->rows()->count(),
+            'rows' => ($upit->relationLoaded('rows') ? $upit->rows : collect())->map(fn (ProjectCommExcelRow $row) => [
+                'id' => (int) $row->id,
+                'row_index' => (int) $row->row_index,
+                'status' => $row->status,
+                'cells' => array_values((array) ($row->cells ?? [])),
+            ])->values()->all(),
+        ];
     }
 
     public function send(Project $project, Request $request)

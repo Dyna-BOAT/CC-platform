@@ -52,7 +52,10 @@ class DirectorDeadlineController extends Controller
         $month->locale('sr');
 
         $source = (string) $request->query('izvor', '');
-        if (! in_array($source, ['nabavka', 'ugovaranje', 'tender'], true)) {
+        $allowedSources = $scopedProject
+            ? ['nabavka', 'ugovaranje']
+            : ['nabavka', 'ugovaranje', 'tender'];
+        if (! in_array($source, $allowedSources, true)) {
             $source = '';
         }
         $tone = (string) $request->query('ton', '');
@@ -72,7 +75,13 @@ class DirectorDeadlineController extends Controller
 
         $from = $month->copy()->startOfMonth()->min(now()->subDays(90)->startOfDay());
         $to = $month->copy()->endOfMonth()->max(now()->addDays(120)->endOfDay());
-        $data = $overview->collect($from, $to, $source, $projectId, $tenderId);
+        // Po projektu: "Sve" = nabavka + ugovaranje (bez rokova tendera).
+        $data = ($scopedProject !== null && $source === '')
+            ? $this->mergeDeadlineCollections(
+                $overview->collect($from, $to, 'nabavka', $projectId, null),
+                $overview->collect($from, $to, 'ugovaranje', $projectId, null),
+            )
+            : $overview->collect($from, $to, $source, $projectId, $tenderId);
         $showAll = $request->boolean('sve');
         $monthPrefix = $month->format('Y-m');
         $counts = ['kasni' => 0, 'istice' => 0, 'planiran' => 0];
@@ -152,5 +161,44 @@ class DirectorDeadlineController extends Controller
             'filterProjects' => $filterProjects,
             'filterTenders' => $filterTenders,
         ]);
+    }
+
+    /**
+     * @param  array{items: list<array<string, mixed>>, days: array<string, string>, counts: array{kasni: int, istice: int, planiran: int}, truncated: bool}  $a
+     * @param  array{items: list<array<string, mixed>>, days: array<string, string>, counts: array{kasni: int, istice: int, planiran: int}, truncated: bool}  $b
+     * @return array{items: list<array<string, mixed>>, days: array<string, string>, counts: array{kasni: int, istice: int, planiran: int}, truncated: bool}
+     */
+    private function mergeDeadlineCollections(array $a, array $b): array
+    {
+        $items = array_merge($a['items'], $b['items']);
+        usort($items, function (array $x, array $y): int {
+            $toneOrder = ['kasni' => 0, 'istice' => 1, 'planiran' => 2];
+            $byTone = ($toneOrder[$x['tone']] ?? 9) <=> ($toneOrder[$y['tone']] ?? 9);
+            if ($byTone !== 0) {
+                return $byTone;
+            }
+
+            return strcmp((string) $x['date_key'], (string) $y['date_key']);
+        });
+
+        $days = [];
+        $counts = ['kasni' => 0, 'istice' => 0, 'planiran' => 0];
+        $rank = ['kasni' => 0, 'istice' => 1, 'planiran' => 2];
+        foreach ($items as $item) {
+            $tone = (string) $item['tone'];
+            $counts[$tone] = ($counts[$tone] ?? 0) + 1;
+            $key = (string) $item['date_key'];
+            $current = $days[$key] ?? null;
+            if ($current === null || ($rank[$tone] ?? 9) < ($rank[$current] ?? 9)) {
+                $days[$key] = $tone;
+            }
+        }
+
+        return [
+            'items' => $items,
+            'days' => $days,
+            'counts' => $counts,
+            'truncated' => (bool) (($a['truncated'] ?? false) || ($b['truncated'] ?? false)),
+        ];
     }
 }

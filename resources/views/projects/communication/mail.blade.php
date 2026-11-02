@@ -680,7 +680,8 @@
                     <div class="comm-mail-section">
                         <div class="fw-semibold mb-1">Excel tabela za prilog</div>
                         <div class="small text-muted mb-3">
-                            Popunite tabelu za RFC, MS, MTS ili drugi mail. Kad je označeno <strong>RFC</strong> ili <strong>MS</strong>, svaki red ima status <strong>A</strong> ili <strong>B</strong> i filter po tom statusu. <strong>Sačuvaj i priloži uz mail</strong> čuva .xlsx na Drive i u tekst poruke ubacuje link koji se otvara. Poruku i dalje šaljete dugmetom Pošalji na tabu Poruka.
+                            Popunite tabelu za RFC, MS, MTS ili drugi mail. Kad je označeno <strong>RFC</strong> ili <strong>MS</strong>, svaki red ima status <strong>A</strong> ili <strong>B</strong> i filter po tom statusu.
+                            <strong>Sačuvaj i priloži uz mail</strong> čuva .xlsx na Drive, upisuje podatke u bazu kao <strong>upit sa ugnježđenim redovima</strong>, i ubacuje link u tekst poruke.
                         </div>
                         <div class="row g-2 align-items-end mb-3">
                             <div class="col-12 col-md-6">
@@ -717,6 +718,114 @@
                             </table>
                         </div>
                         <div id="excel-save-status" class="small mt-2"></div>
+
+                        <hr class="my-3">
+                        <div class="fw-semibold mb-1">Sačuvani upiti (ugnježđene liste)</div>
+                        <div class="small text-muted mb-2">Svaki upit čuva zaglavlja i redove. Filter radi po izabranoj koloni i kriterijumu.</div>
+                        <div id="excel-upiti-list">
+                            @forelse(($excelUpiti ?? collect()) as $upit)
+                                @php
+                                    $headers = array_values((array) ($upit->headers ?? []));
+                                @endphp
+                                <div class="border rounded mb-2 bg-white js-excel-upit"
+                                     data-upit-id="{{ $upit->id }}"
+                                     data-headers='@json($headers)'
+                                     data-with-status="{{ $upit->with_status ? 1 : 0 }}">
+                                    <button type="button"
+                                            class="btn btn-link text-decoration-none text-start w-100 px-3 py-2 js-excel-upit-toggle"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#excel-upit-{{ $upit->id }}"
+                                            aria-expanded="false">
+                                        <div class="d-flex justify-content-between gap-2 align-items-center">
+                                            <div>
+                                                <strong>{{ $upit->title }}</strong>
+                                                <span class="small text-muted ms-1">
+                                                    {{ strtoupper((string) ($upit->list_key ?? '')) }}
+                                                    · {{ $upit->rows->count() }} redova
+                                                    · {{ optional($upit->created_at)->format('d.m.Y H:i') }}
+                                                    @if($upit->user?->name)
+                                                        · {{ $upit->user->name }}
+                                                    @endif
+                                                </span>
+                                            </div>
+                                            <i class="bi bi-chevron-down"></i>
+                                        </div>
+                                    </button>
+                                    <div class="collapse border-top" id="excel-upit-{{ $upit->id }}">
+                                        <div class="p-2">
+                                            <div class="row g-2 align-items-end mb-2">
+                                                <div class="col-12 col-md-3">
+                                                    <label class="form-label small mb-1">Kolona</label>
+                                                    <select class="form-select form-select-sm js-excel-filter-column">
+                                                        <option value="">— sve kolone —</option>
+                                                        @foreach($headers as $hi => $h)
+                                                            <option value="{{ $hi }}">{{ $h !== '' ? $h : ('Kolona '.($hi + 1)) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="col-12 col-md-2">
+                                                    <label class="form-label small mb-1">Način</label>
+                                                    <select class="form-select form-select-sm js-excel-filter-mode">
+                                                        <option value="contains">Sadrži</option>
+                                                        <option value="equals">Jednako</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-12 col-md-3">
+                                                    <label class="form-label small mb-1">Kriterijum</label>
+                                                    <input type="search" class="form-control form-control-sm js-excel-filter-q" placeholder="tekst…" maxlength="200">
+                                                </div>
+                                                @if($upit->with_status)
+                                                    <div class="col-12 col-md-2">
+                                                        <label class="form-label small mb-1">Status</label>
+                                                        <select class="form-select form-select-sm js-excel-filter-status">
+                                                            <option value="">A+B</option>
+                                                            <option value="A">A</option>
+                                                            <option value="B">B</option>
+                                                        </select>
+                                                    </div>
+                                                @endif
+                                                <div class="col-12 col-md-2 d-flex gap-1">
+                                                    <button type="button" class="btn btn-primary btn-sm flex-grow-1 js-excel-filter-apply">Filtriraj</button>
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm js-excel-filter-reset" title="Poništi">✕</button>
+                                                </div>
+                                            </div>
+                                            <div class="small text-muted mb-1 js-excel-filter-hint">Prikaz svih {{ $upit->rows->count() }} redova.</div>
+                                            <div class="table-responsive" style="max-height:280px; overflow:auto;">
+                                                <table class="table table-sm table-bordered mb-0">
+                                                    <thead class="table-light">
+                                                        <tr>
+                                                            @if($upit->with_status)<th>Status</th>@endif
+                                                            @foreach($headers as $h)
+                                                                <th>{{ $h !== '' ? $h : '—' }}</th>
+                                                            @endforeach
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="js-excel-upit-rows">
+                                                        @foreach($upit->rows as $row)
+                                                            <tr>
+                                                                @if($upit->with_status)
+                                                                    <td>{{ $row->status ?: '—' }}</td>
+                                                                @endif
+                                                                @foreach($headers as $hi => $h)
+                                                                    <td>{{ $row->cells[$hi] ?? '' }}</td>
+                                                                @endforeach
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            @if($upit->drive_url)
+                                                <div class="small mt-2">
+                                                    Drive: <a href="{{ $upit->drive_url }}" target="_blank" rel="noopener">otvori fajl</a>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="small text-muted js-excel-upiti-empty">Još nema sačuvanih upita. Sačuvaj tabelu da se pojavi ovde.</div>
+                            @endforelse
+                        </div>
                     </div>
                 </div>
                 </div>
@@ -1327,7 +1436,10 @@
             note.classList.remove('d-none');
             note.innerHTML = 'Prilog u poruci: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
             status.className = 'small mt-2 text-success';
-            status.innerHTML = 'Sačuvano. Link priloga: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
+            status.innerHTML = 'Sačuvano u bazu i na Drive. Link: <a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeName + '</a>';
+            if (data.upit) {
+                prependExcelUpit(data.upit);
+            }
             const porukaTab = document.getElementById('comm-tab-poruka');
             if (porukaTab && window.bootstrap && window.bootstrap.Tab) {
                 window.bootstrap.Tab.getOrCreateInstance(porukaTab).show();
@@ -1339,6 +1451,182 @@
             saveBtn.disabled = false;
         }
     });
+
+    const filterUrlTpl = @json(url('/projects/'.$project->id.'/komunikacija/excel-upit/__ID__/filter'));
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    function escapeHtml(s) {
+        return String(s ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function renderUpitRows(tbody, headers, withStatus, rows) {
+        if (!tbody) return;
+        tbody.innerHTML = rows.map(function (row) {
+            let html = '<tr>';
+            if (withStatus) html += '<td>' + escapeHtml(row.status || '—') + '</td>';
+            headers.forEach(function (_h, i) {
+                html += '<td>' + escapeHtml((row.cells || [])[i] ?? '') + '</td>';
+            });
+            html += '</tr>';
+            return html;
+        }).join('');
+        if (!rows.length) {
+            const cols = headers.length + (withStatus ? 1 : 0);
+            tbody.innerHTML = '<tr><td colspan="' + cols + '" class="text-muted text-center">Nema redova za kriterijum.</td></tr>';
+        }
+    }
+
+    async function applyExcelUpitFilter(box) {
+        const id = box.getAttribute('data-upit-id');
+        const headers = JSON.parse(box.getAttribute('data-headers') || '[]');
+        const withStatus = box.getAttribute('data-with-status') === '1';
+        const column = box.querySelector('.js-excel-filter-column')?.value ?? '';
+        const mode = box.querySelector('.js-excel-filter-mode')?.value || 'contains';
+        const q = box.querySelector('.js-excel-filter-q')?.value || '';
+        const status = box.querySelector('.js-excel-filter-status')?.value || '';
+        const hint = box.querySelector('.js-excel-filter-hint');
+        const tbody = box.querySelector('.js-excel-upit-rows');
+        const url = new URL(filterUrlTpl.replace('__ID__', encodeURIComponent(id)), window.location.origin);
+        if (column !== '') url.searchParams.set('column', column);
+        if (q !== '') url.searchParams.set('q', q);
+        if (mode) url.searchParams.set('mode', mode);
+        if (status) url.searchParams.set('status', status);
+        if (hint) hint.textContent = 'Filtriram…';
+        try {
+            const res = await fetch(url.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (hint) hint.textContent = data.message || 'Filter nije uspeo.';
+                return;
+            }
+            renderUpitRows(tbody, data.headers || headers, !!(data.with_status ?? withStatus), data.rows || []);
+            if (hint) {
+                hint.textContent = 'Prikaz ' + (data.matched || 0) + ' od ' + (data.total || 0) + ' redova.';
+            }
+        } catch (e) {
+            if (hint) hint.textContent = 'Filter nije uspeo.';
+        }
+    }
+
+    function bindExcelUpitBox(box) {
+        box.querySelector('.js-excel-filter-apply')?.addEventListener('click', function () {
+            applyExcelUpitFilter(box);
+        });
+        box.querySelector('.js-excel-filter-reset')?.addEventListener('click', function () {
+            const col = box.querySelector('.js-excel-filter-column');
+            const mode = box.querySelector('.js-excel-filter-mode');
+            const q = box.querySelector('.js-excel-filter-q');
+            const st = box.querySelector('.js-excel-filter-status');
+            if (col) col.value = '';
+            if (mode) mode.value = 'contains';
+            if (q) q.value = '';
+            if (st) st.value = '';
+            applyExcelUpitFilter(box);
+        });
+        box.querySelector('.js-excel-filter-q')?.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyExcelUpitFilter(box);
+            }
+        });
+    }
+
+    document.querySelectorAll('.js-excel-upit').forEach(bindExcelUpitBox);
+
+    function prependExcelUpit(upit) {
+        const list = document.getElementById('excel-upiti-list');
+        if (!list || !upit || !upit.id) return;
+        list.querySelector('.js-excel-upiti-empty')?.remove();
+        const headers = upit.headers || [];
+        const withStatus = !!upit.with_status;
+        const rows = upit.rows || [];
+        const wrap = document.createElement('div');
+        wrap.className = 'border rounded mb-2 bg-white js-excel-upit';
+        wrap.setAttribute('data-upit-id', String(upit.id));
+        wrap.setAttribute('data-headers', JSON.stringify(headers));
+        wrap.setAttribute('data-with-status', withStatus ? '1' : '0');
+        let headHtml = '';
+        if (withStatus) headHtml += '<th>Status</th>';
+        headers.forEach(function (h) { headHtml += '<th>' + escapeHtml(h || '—') + '</th>'; });
+        let colOpts = '<option value="">— sve kolone —</option>';
+        headers.forEach(function (h, i) {
+            colOpts += '<option value="' + i + '">' + escapeHtml(h || ('Kolona ' + (i + 1))) + '</option>';
+        });
+        let bodyHtml = '';
+        rows.forEach(function (row) {
+            bodyHtml += '<tr>';
+            if (withStatus) bodyHtml += '<td>' + escapeHtml(row.status || '—') + '</td>';
+            headers.forEach(function (_h, i) {
+                bodyHtml += '<td>' + escapeHtml((row.cells || [])[i] ?? '') + '</td>';
+            });
+            bodyHtml += '</tr>';
+        });
+        wrap.innerHTML = `
+            <button type="button" class="btn btn-link text-decoration-none text-start w-100 px-3 py-2 js-excel-upit-toggle"
+                    data-bs-toggle="collapse" data-bs-target="#excel-upit-${upit.id}" aria-expanded="true">
+                <div class="d-flex justify-content-between gap-2 align-items-center">
+                    <div>
+                        <strong>${escapeHtml(upit.title || 'Upit')}</strong>
+                        <span class="small text-muted ms-1">
+                            ${escapeHtml(String(upit.list_key || '').toUpperCase())}
+                            · ${rows.length} redova
+                            · ${escapeHtml(upit.created_at || '')}
+                            ${upit.user_name ? ' · ' + escapeHtml(upit.user_name) : ''}
+                        </span>
+                    </div>
+                    <i class="bi bi-chevron-down"></i>
+                </div>
+            </button>
+            <div class="collapse show border-top" id="excel-upit-${upit.id}">
+                <div class="p-2">
+                    <div class="row g-2 align-items-end mb-2">
+                        <div class="col-12 col-md-3">
+                            <label class="form-label small mb-1">Kolona</label>
+                            <select class="form-select form-select-sm js-excel-filter-column">${colOpts}</select>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <label class="form-label small mb-1">Način</label>
+                            <select class="form-select form-select-sm js-excel-filter-mode">
+                                <option value="contains">Sadrži</option>
+                                <option value="equals">Jednako</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <label class="form-label small mb-1">Kriterijum</label>
+                            <input type="search" class="form-control form-control-sm js-excel-filter-q" placeholder="tekst…" maxlength="200">
+                        </div>
+                        ${withStatus ? `<div class="col-12 col-md-2">
+                            <label class="form-label small mb-1">Status</label>
+                            <select class="form-select form-select-sm js-excel-filter-status">
+                                <option value="">A+B</option>
+                                <option value="A">A</option>
+                                <option value="B">B</option>
+                            </select>
+                        </div>` : ''}
+                        <div class="col-12 col-md-2 d-flex gap-1">
+                            <button type="button" class="btn btn-primary btn-sm flex-grow-1 js-excel-filter-apply">Filtriraj</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm js-excel-filter-reset" title="Poništi">✕</button>
+                        </div>
+                    </div>
+                    <div class="small text-muted mb-1 js-excel-filter-hint">Prikaz svih ${rows.length} redova.</div>
+                    <div class="table-responsive" style="max-height:280px; overflow:auto;">
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr>${headHtml}</tr></thead>
+                            <tbody class="js-excel-upit-rows">${bodyHtml}</tbody>
+                        </table>
+                    </div>
+                    ${upit.drive_url ? `<div class="small mt-2">Drive: <a href="${escapeHtml(upit.drive_url)}" target="_blank" rel="noopener">otvori fajl</a></div>` : ''}
+                </div>
+            </div>`;
+        list.insertBefore(wrap, list.firstChild);
+        bindExcelUpitBox(wrap);
+    }
 })();
 </script>
 @endpush
