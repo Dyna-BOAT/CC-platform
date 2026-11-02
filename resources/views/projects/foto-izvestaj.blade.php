@@ -35,10 +35,16 @@
             <p class="mb-2">
                 @if(!empty($ownAlbum))
                     U Google Photos izaberite album kome imate pristup, pa slike. Ovde ostaju samo izabrane slike.
+                @elseif(($albumLeads ?? collect())->isNotEmpty())
+                    Ovo su slike rukovodioca radova na gradilištu AG
+                    ({{ ($albumLeads ?? collect())->pluck('name')->filter()->implode(', ') }}).
+                    Album puni njihov nalog.
                 @elseif(!empty($albumOwner))
                     Ovo su slike rukovodioca radova na gradilištu ({{ $albumOwner->name }}). Album puni taj nalog.
                 @else
-                    Na projektu u matrici nema rukovodioca radova na gradilištu AG.
+                    Na projektu u matrici nema rukovodioca radova na gradilištu AG
+                    sa povezanim nalogom (user ili isti e-mail). Proverite da li je u planu komunikacije
+                    izabrana pozicija „Rukovodilac radova na gradilištu AG” i da li je osoba povezana sa portal nalogom.
                 @endif
             </p>
             @if(!empty($ownAlbum))

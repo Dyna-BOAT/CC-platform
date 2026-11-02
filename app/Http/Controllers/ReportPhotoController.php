@@ -21,11 +21,12 @@ class ReportPhotoController extends Controller
     {
         $this->authorizePhotos($request->user());
         $weekStart = $this->weekStart($request);
+        $leads = ProjectSiteAlbum::leads($project);
         $owner = ProjectSiteAlbum::owner($request->user(), $project);
         $ownAlbum = $owner && (int) $owner->id === (int) $request->user()->id;
         $leadIds = $ownAlbum
             ? [(int) $owner->id]
-            : ProjectSiteAlbum::leads($project)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            : $leads->pluck('id')->map(fn ($id) => (int) $id)->all();
         $ready = Schema::hasTable('report_photo_attachments');
         $photos = collect();
         if ($ready && $leadIds !== []) {
@@ -43,6 +44,7 @@ class ReportPhotoController extends Controller
             'weekStart' => $weekStart,
             'tableReady' => $ready,
             'albumOwner' => $owner,
+            'albumLeads' => $leads,
             'ownAlbum' => $ownAlbum,
             'googleConnected' => $ownAlbum && filled($request->user()->google_refresh_token),
             'pickerUri' => $ownAlbum ? session('google_photos_picker.uri') : null,
