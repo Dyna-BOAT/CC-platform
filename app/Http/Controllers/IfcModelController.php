@@ -79,7 +79,7 @@ class IfcModelController extends Controller
             'file' => [
                 'required',
                 'file',
-                'max:655360', // do ~640 MB (Laravel max je u kilobajtima)
+                'max:1048576', // do 1 GB (Laravel max je u kilobajtima)
                 function ($attribute, $value, $fail) {
                     $ext = strtolower((string) $value->getClientOriginalExtension());
                     if (!in_array($ext, ['ifc', 'ifczip', 'zip'], true)) {
@@ -89,7 +89,7 @@ class IfcModelController extends Controller
             ],
             'make_active' => ['nullable', 'boolean'],
         ], [
-            'file.max' => 'IFC model ne sme biti veći od 640 MB.',
+            'file.max' => 'IFC model ne sme biti veći od 1 GB.',
         ]);
 
         $file = $request->file('file');
