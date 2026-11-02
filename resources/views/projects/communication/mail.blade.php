@@ -702,8 +702,21 @@
                                 <tbody>
                                     @forelse($t['rows'] as $row)
                                         <tr>
-                                            <td>{{ optional($row->created_at)->format('d.m.Y H:i') }}</td>
-                                            <td>#{{ $row->sent_by }}</td>
+                                            <td>{{ optional($row->created_at)->format('d.m.Y') }}</td>
+                                            <td>
+                                                @php
+                                                    $senderName = trim((string) ($row->sender?->name ?? ''));
+                                                    $senderEmail = trim((string) ($row->sender?->email ?? ''));
+                                                @endphp
+                                                @if($senderName !== '' || $senderEmail !== '')
+                                                    {{ $senderName !== '' ? $senderName : '—' }}
+                                                    @if($senderEmail !== '')
+                                                        <div class="small text-muted">{{ $senderEmail }}</div>
+                                                    @endif
+                                                @else
+                                                    <span class="text-muted">—</span>
+                                                @endif
+                                            </td>
                                             <td>
                                                 {{ $row->to_name ?? '' }}
                                                 <div class="small text-muted">{{ $row->to_email }}</div>

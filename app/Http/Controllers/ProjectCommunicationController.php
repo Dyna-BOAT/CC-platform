@@ -981,7 +981,7 @@ class ProjectCommunicationController extends Controller
             return collect();
         }
 
-        $with = ['attachments'];
+        $with = ['attachments', 'sender'];
         if (Schema::hasTable('project_comm_mail_comments')) {
             $with[] = 'comments.user';
         }
