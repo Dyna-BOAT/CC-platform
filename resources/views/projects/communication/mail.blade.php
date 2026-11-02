@@ -264,63 +264,6 @@
                             <div id="js-matrix-recipient-empty" class="text-muted small py-2 d-none">Nema primaoca koji odgovaraju pretrazi.</div>
                         </div>
                         <div class="small text-muted mt-1">Napomena: ako osoba nema email, neće dobiti poruku.</div>
-
-                        <div class="mt-3 border-top pt-3">
-                            <div class="fw-semibold mb-1">Ručni primaoci (van matrice)</div>
-                            <div class="small text-muted mb-2">
-                                Za svaku stavku unesite email (obavezno) i ime (opciono). Može To ili CC.
-                            </div>
-                            <div id="js-manual-recipients" class="d-flex flex-column gap-2">
-                                @php
-                                    $oldManualToEmails = old('manual_to_emails', []);
-                                    $oldManualToNames = old('manual_to_names', []);
-                                    $oldManualCcEmails = old('manual_cc_emails', []);
-                                    $oldManualCcNames = old('manual_cc_names', []);
-                                    $manualRows = [];
-                                    foreach ((array) $oldManualToEmails as $i => $em) {
-                                        if (trim((string) $em) === '') continue;
-                                        $manualRows[] = ['role' => 'to', 'email' => $em, 'name' => $oldManualToNames[$i] ?? ''];
-                                    }
-                                    foreach ((array) $oldManualCcEmails as $i => $em) {
-                                        if (trim((string) $em) === '') continue;
-                                        $manualRows[] = ['role' => 'cc', 'email' => $em, 'name' => $oldManualCcNames[$i] ?? ''];
-                                    }
-                                    if ($manualRows === []) {
-                                        $manualRows[] = ['role' => 'to', 'email' => '', 'name' => ''];
-                                    }
-                                @endphp
-                                @foreach($manualRows as $idx => $mr)
-                                    <div class="row g-2 align-items-end js-manual-recipient-row">
-                                        <div class="col-12 col-md-2">
-                                            <label class="form-label small mb-0">Uloga</label>
-                                            <select class="form-select form-select-sm js-manual-role">
-                                                <option value="to" @selected(($mr['role'] ?? 'to') === 'to')>To</option>
-                                                <option value="cc" @selected(($mr['role'] ?? '') === 'cc')>CC</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label small mb-0">Email</label>
-                                            <input type="email" class="form-control form-control-sm js-manual-email"
-                                                   value="{{ $mr['email'] ?? '' }}" placeholder="ime@firma.rs" autocomplete="off">
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label small mb-0">Ime (opciono)</label>
-                                            <input type="text" class="form-control form-control-sm js-manual-name"
-                                                   value="{{ $mr['name'] ?? '' }}" placeholder="Ime i prezime" autocomplete="off">
-                                        </div>
-                                        <div class="col-12 col-md-2">
-                                            <button type="button" class="btn btn-outline-danger btn-sm w-100 js-manual-remove" title="Ukloni">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <div id="js-manual-hidden"></div>
-                            <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="js-manual-add">
-                                <i class="bi bi-plus-lg"></i> Dodaj primaoca
-                            </button>
-                        </div>
                         </div>
                     </div>
 
@@ -592,33 +535,6 @@
             <form method="POST" action="{{ route('projects.communication.mail.manual', $project) }}" id="comm-mail-manual-form">
                 @csrf
                 <div class="row g-3">
-                    <div class="col-12">
-                        <label class="form-label fw-semibold mb-1">Primaoci (stavke)</label>
-                        <div id="js-manual-log-recipients" class="d-flex flex-column gap-2">
-                            <div class="row g-2 align-items-end js-manual-log-row">
-                                <div class="col-12 col-md-4">
-                                    <label class="form-label small mb-0">Email</label>
-                                    <input type="email" name="manual_to_emails[]" class="form-control form-control-sm" required placeholder="ime@firma.rs">
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label small mb-0">Ime</label>
-                                    <input type="text" name="manual_to_names[]" class="form-control form-control-sm" placeholder="Ime i prezime">
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label small mb-0">Pozicija</label>
-                                    <input type="text" name="manual_to_positions[]" class="form-control form-control-sm" placeholder="npr. Investitor">
-                                </div>
-                                <div class="col-12 col-md-2">
-                                    <button type="button" class="btn btn-outline-danger btn-sm w-100 js-manual-log-remove" title="Ukloni">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="js-manual-log-add">
-                            <i class="bi bi-plus-lg"></i> Dodaj stavku
-                        </button>
-                    </div>
                     <div class="col-12 col-lg-6">
                         <label class="form-label fw-semibold">Predmet</label>
                         <input type="text" class="form-control" name="subject" required maxlength="255"
