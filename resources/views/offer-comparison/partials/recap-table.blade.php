@@ -1,7 +1,6 @@
 @php
     $recapTable = is_array($recapTable ?? null) ? $recapTable : null;
     $recapRows = is_array($recapTable['rows'] ?? null) ? $recapTable['rows'] : [];
-    $lazyRecapRows = count($recapRows) > 200;
     $recapCols = is_array($recapTable['cols'] ?? null) ? $recapTable['cols'] : [];
     $recapCalc = is_array($recapCalc ?? null) ? $recapCalc : [];
     $recapLines = is_array($recapLines ?? null) ? $recapLines : [];
@@ -135,14 +134,8 @@
                             $calculated = is_array($recapCalc[$excelRow] ?? null) ? $recapCalc[$excelRow] : [];
                             $cells = is_array($recapRow['cells'] ?? null) ? $recapRow['cells'] : [];
                             $offer = is_array($offerByExcel[$excelRow] ?? null) ? $offerByExcel[$excelRow] : null;
-                            $hasVerticalMerge = $lazyRecapRows && collect($cells)->contains(
-                                fn ($cell) => is_array($cell) && (int) ($cell['rs'] ?? 1) > 1
-                            );
                         @endphp
-                        <tr class="{{ implode(' ', array_filter([
-                                $lineId > 0 ? 'js-cmp-row' : '',
-                                $lazyRecapRows && ! $hasVerticalMerge ? 'oc-scroll-render-row' : '',
-                            ])) }}"
+                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}"
                             @if($lineId > 0) data-line-id="{{ $lineId }}" @endif
                             @if(is_array($offer))
                                 data-cmp-kinds="{{ $offer['cmp_kinds'] ?? '' }}"

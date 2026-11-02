@@ -50,15 +50,6 @@ class OfferComparisonController extends Controller
 {
     public function index(Request $request)
     {
-        $requestStartedAt = hrtime(true);
-        $lastMeasuredAt = $requestStartedAt;
-        $serverTimings = [];
-        $recordServerTiming = static function (string $name) use (&$lastMeasuredAt, &$serverTimings): void {
-            $now = hrtime(true);
-            $serverTimings[$name] = ($now - $lastMeasuredAt) / 1_000_000;
-            $lastMeasuredAt = $now;
-        };
-
         $this->ensureTables();
 
         $tenderId = $request->integer('tender_id') ?: null;
@@ -102,7 +93,6 @@ class OfferComparisonController extends Controller
             ->orderBy('name')
             ->limit(300)
             ->get(['id', 'name', 'tender_id', 'zavodni_broj']);
-        $recordServerTiming('list_data');
 
         $izlaznaInProgressCount = $comparisons->getCollection()->filter(
             fn (OfferComparison $c) => $c->izlaznaInProgress()
@@ -132,10 +122,10 @@ class OfferComparisonController extends Controller
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+        $comparisons->getCollection()->load(['lines.values']);
         $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
-        $recordServerTiming('fi_recap');
 
-        $html = view('offer-comparison.index', compact(
+        return view('offer-comparison.index', compact(
             'comparisons',
             'tender',
             'project',
@@ -149,20 +139,7 @@ class OfferComparisonController extends Controller
             'canViewLog',
             'canDeleteVariant',
             'listFiRecaps'
-        ))->render();
-        $recordServerTiming('view');
-        $serverTimings['total'] = (hrtime(true) - $requestStartedAt) / 1_000_000;
-        $response = response($html);
-        $response->headers->set(
-            'Server-Timing',
-            implode(', ', array_map(
-                static fn (string $name, float $duration): string => $name.';dur='.number_format($duration, 1, '.', ''),
-                array_keys($serverTimings),
-                array_values($serverTimings)
-            ))
-        );
-
-        return $response;
+        ));
     }
 
     public function create(Request $request)
@@ -746,18 +723,8 @@ class OfferComparisonController extends Controller
         OfferComparisonDiffPresenter $diffPresenter,
         OfferComparisonComposer $composer
     ) {
-        $requestStartedAt = hrtime(true);
-        $lastMeasuredAt = $requestStartedAt;
-        $serverTimings = [];
-        $recordServerTiming = static function (string $name) use (&$lastMeasuredAt, &$serverTimings): void {
-            $now = hrtime(true);
-            $serverTimings[$name] = ($now - $lastMeasuredAt) / 1_000_000;
-            $lastMeasuredAt = $now;
-        };
-
         $this->ensureTables();
         app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
-        $recordServerTiming('excel');
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),
@@ -806,7 +773,6 @@ class OfferComparisonController extends Controller
             'lines',
             $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
         );
-        $recordServerTiming('grid');
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
@@ -814,7 +780,6 @@ class OfferComparisonController extends Controller
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
         $composed = $composer->compose($comparison);
-        $recordServerTiming('comparison');
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
         $sheetStatusMap = [];
@@ -870,8 +835,7 @@ class OfferComparisonController extends Controller
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
 
-        $recordServerTiming('page_data');
-        $viewData = compact(
+        return view('offer-comparison.show', compact(
             'comparison',
             'diff',
             'composed',
@@ -913,21 +877,7 @@ class OfferComparisonController extends Controller
             'hidePredmerPrices',
             'formulaErrors',
             'showPositionTracking'
-        );
-        $html = view('offer-comparison.show', $viewData)->render();
-        $recordServerTiming('view');
-        $response = response($html);
-        $serverTimings['total'] = (hrtime(true) - $requestStartedAt) / 1_000_000;
-        $response->headers->set(
-            'Server-Timing',
-            implode(', ', array_map(
-                static fn (string $name, float $duration): string => $name.';dur='.number_format($duration, 1, '.', ''),
-                array_keys($serverTimings),
-                array_values($serverTimings)
-            ))
-        );
-
-        return $response;
+        ));
     }
 
     public function saveValueColumns(Request $request, OfferComparison $comparison)
@@ -4690,21 +4640,11 @@ class OfferComparisonController extends Controller
             if (! $comparison instanceof OfferComparison) {
                 continue;
             }
-            $comparison->loadMissing(['bids', 'tender']);
-            $selected = $comparison->lines()
-                ->where('in_predmer', true)
-                ->whereNotNull('predmer_kolicina')
-                ->whereNotNull('jm')
-                ->where('jm', '<>', '')
-                ->where(function ($query) {
-                    $query->whereNotNull('selected_bid_id')
-                        ->orWhereNotNull('selected_rad_bid_id')
-                        ->orWhereNotNull('selected_materijal_bid_id');
-                })
-                ->with('values')
-                ->get()
-                ->filter(fn ($line) => $comparison->lineCountsForObrada($line)
-                    && $line->hasChosenPrice())
+            $comparison->loadMissing(['lines.values', 'bids', 'tender']);
+            $selected = $comparison->lines
+                ->filter(fn ($line) => $line->in_predmer
+                    && $line->hasChosenPrice()
+                    && $comparison->lineCountsForObrada($line))
                 ->values();
             if ($selected->isEmpty()) {
                 continue;
