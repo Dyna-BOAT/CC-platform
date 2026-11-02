@@ -3,8 +3,9 @@
 
 <head>
     <meta charset="utf-8">
-    <link rel="icon" type="image/x-icon"
-        href="https://images.squarespace-cdn.com/content/v1/5d89d4eaafd4fc4e074e17c3/b73f9cda-44d1-4315-b61e-41197e6bbfc9/favicon.ico">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="any">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2">
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}?v=2">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Structura Concept</title>
 
