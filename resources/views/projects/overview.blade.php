@@ -42,33 +42,8 @@
             ));
             $showFotoCard = $canViewFotoDocs || $canAddFotoAlbum || $canFotoIzvestaj;
         @endphp
-        @if($showFotoCard)
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">Fotodokumentacija</h5>
-                    <p class="card-text text-muted mb-2">Albumi, foto za izveštaj i pregled fotodokumentacije projekta</p>
-                    @if($canViewFotoDocs)
-                        <a href="{{ route('projects.fotodokumentacija', $project) }}" class="btn btn-outline-dark btn-sm w-100">
-                            Fotodokumentacija
-                        </a>
-                    @endif
-                    @if($canAddFotoAlbum)
-                        <a href="{{ route('user-photos.index', ['project_id' => $project->id]) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
-                            Album rukovodioca AG
-                        </a>
-                    @endif
-                    @if($canFotoIzvestaj)
-                        <a href="{{ route('projects.foto-izvestaj', $project) }}" class="btn btn-outline-secondary btn-sm w-100 mt-1">
-                            Foto za izveštaj
-                        </a>
-                    @endif
-                </div>
-            </div>
-        </div>
-        @endif
 
-        <!-- Komunikacija -->
+        <!-- 1. Komunikacija -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -107,6 +82,7 @@
         @endif
         --}}
 
+        <!-- 2. Zapisnik sastanka -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-dark">
                 <div class="card-body">
@@ -131,7 +107,34 @@
             </div>
         </div>
 
-        <!-- Lična karta -->
+        <!-- 3. Fotodokumentacija -->
+        @if($showFotoCard)
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Fotodokumentacija</h5>
+                    <p class="card-text text-muted mb-2">Albumi, foto za izveštaj i pregled fotodokumentacije projekta</p>
+                    @if($canViewFotoDocs)
+                        <a href="{{ route('projects.fotodokumentacija', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                            Fotodokumentacija
+                        </a>
+                    @endif
+                    @if($canAddFotoAlbum)
+                        <a href="{{ route('user-photos.index', ['project_id' => $project->id]) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
+                            Album rukovodioca AG
+                        </a>
+                    @endif
+                    @if($canFotoIzvestaj)
+                        <a href="{{ route('projects.foto-izvestaj', $project) }}" class="btn btn-outline-secondary btn-sm w-100 mt-1">
+                            Foto za izveštaj
+                        </a>
+                    @endif
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- 4. Nedeljni izveštaj -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
