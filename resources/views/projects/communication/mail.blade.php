@@ -46,18 +46,174 @@
     .communication-mail-page .comm-mail-section .bg-light {
         background-color: #fff;
     }
+
+    .communication-mail-page.container-fluid {
+        max-width: none;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .communication-mail-page .comm-sent-panel {
+        border: 1px solid #d7e0ea;
+        border-radius: 0.65rem;
+        overflow: hidden;
+        background: #fff;
+    }
+
+    .communication-mail-page .comm-sent-panel > .card-header {
+        border-bottom: 1px solid #d7e0ea;
+        background: #f4f7fb;
+        padding: 0.7rem 0.9rem;
+    }
+
+    .communication-mail-page .comm-sent-panel > .card-body {
+        padding: 0.75rem 0.6rem 0.9rem;
+    }
+
+    .communication-mail-page .comm-sent-tabs {
+        gap: 0.35rem;
+        border-bottom: 0;
+        flex-wrap: wrap;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link {
+        border: 1px solid #d5dee8;
+        border-radius: 999px;
+        padding: 0.28rem 0.75rem;
+        color: #445366;
+        background: #fff;
+        font-size: 0.84rem;
+        line-height: 1.2;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link:hover {
+        background: #eef3f8;
+        border-color: #c5d2e0;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link.active {
+        color: #0b3a67;
+        background: #dceaf8;
+        border-color: #9fbfdd;
+        font-weight: 600;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link .badge {
+        font-weight: 600;
+        font-size: 0.72rem;
+    }
+
+    .communication-mail-page .comm-sent-table {
+        font-size: 0.84rem;
+        margin-bottom: 0;
+        border-color: #e2e8f0;
+    }
+
+    .communication-mail-page .comm-sent-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #f1f5f9;
+        border-bottom-width: 1px;
+        white-space: nowrap;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: #475569;
+        padding: 0.55rem 0.55rem;
+        vertical-align: middle;
+    }
+
+    .communication-mail-page .comm-sent-table tbody td {
+        padding: 0.55rem 0.55rem;
+        vertical-align: top;
+        border-color: #edf1f5;
+    }
+
+    .communication-mail-page .comm-sent-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-date {
+        width: 5.5rem;
+        white-space: nowrap;
+        color: #334155;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-person {
+        min-width: 9rem;
+        max-width: 12rem;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-subject {
+        min-width: 12rem;
+        max-width: 18rem;
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-body {
+        min-width: 12rem;
+        max-width: 20rem;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-body-preview {
+        color: #475569;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: normal;
+        line-height: 1.4;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-status,
+    .communication-mail-page .comm-sent-table .comm-col-reminder {
+        min-width: 7.5rem;
+        max-width: 9rem;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-actions {
+        min-width: 7rem;
+        white-space: nowrap;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-comments {
+        min-width: 11rem;
+        max-width: 15rem;
+    }
+
+    .communication-mail-page .comm-sent-table .comm-col-files {
+        min-width: 9rem;
+        max-width: 13rem;
+    }
+
+    .communication-mail-page .comm-sent-scroll {
+        max-height: min(70vh, 820px);
+        overflow: auto;
+        border: 1px solid #e5ebf2;
+        border-radius: 0.45rem;
+    }
+
+    .communication-mail-page .js-comm-comment {
+        background: #f8fafc;
+        border-color: #e2e8f0 !important;
+        padding: 0.45rem 0.55rem !important;
+        margin-bottom: 0.4rem !important;
+    }
 </style>
-<div class="container mt-4 communication-mail-page">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+<div class="container-fluid mt-3 mb-4 communication-mail-page">
+    <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
         <div>
-            <h3 class="mb-0">✉️ Komunikacija — {{ $project->name }}</h3>
+            <h3 class="mb-0">Komunikacija — {{ $project->name }}</h3>
             <div class="text-muted small">
                 Slanje e-mailova osobama iz matrice komunikacije + evidencija (RFI/RFC/MS/MTS/TRM).
             </div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('uputstvo.komunikacija-mail') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
-            <a href="{{ route('projects.communication-plan', $project) }}" class="btn btn-outline-secondary btn-sm">💬 Matrica</a>
+            <a href="{{ route('projects.communication-plan', $project) }}" class="btn btn-outline-secondary btn-sm">Matrica</a>
             <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Nazad</a>
         </div>
     </div>
@@ -616,12 +772,15 @@
         ];
     @endphp
 
-    <div class="card">
-        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <strong>Liste (poslato)</strong>
+    <div class="card comm-sent-panel">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>Liste (poslato)</strong>
+                <div class="small text-muted">Pregled evidencije po tipu komunikacije</div>
+            </div>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end mb-3">
+            <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end mb-3 px-1">
                 @foreach(request()->except(['q_predmet', 'q_prilog', 'page']) as $qk => $qv)
                     @if(is_array($qv))
                         @foreach($qv as $qi => $qvi)
@@ -631,21 +790,21 @@
                         <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
                     @endif
                 @endforeach
-                <div class="col-12 col-md-5">
+                <div class="col-12 col-lg-5">
                     <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
                     <input type="search" class="form-control form-control-sm" id="q_predmet" name="q_predmet"
                            value="{{ $searchSubject ?? '' }}"
                            placeholder="npr. RFI, obaveštenje, dinamika…"
                            maxlength="120">
                 </div>
-                <div class="col-12 col-md-5">
+                <div class="col-12 col-lg-5">
                     <label class="form-label small mb-1" for="q_prilog">Pretraga po prilozima</label>
                     <input type="search" class="form-control form-control-sm" id="q_prilog" name="q_prilog"
                            value="{{ $searchAttachment ?? '' }}"
                            placeholder="npr. naziv fajla, PDF…"
                            maxlength="120">
                 </div>
-                <div class="col-12 col-md-2 d-flex gap-1">
+                <div class="col-12 col-lg-2 d-flex gap-1">
                     <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Traži</button>
                     @if(!empty($searchSubject) || !empty($searchAttachment))
                         <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-secondary btn-sm" title="Poništi pretragu">✕</a>
@@ -653,7 +812,7 @@
                 </div>
             </form>
             @if(!empty($searchSubject) || !empty($searchAttachment))
-                <div class="small text-muted mb-2">
+                <div class="small text-muted mb-2 px-1">
                     Filter:
                     @if(!empty($searchSubject))
                         predmet „{{ $searchSubject }}”
@@ -667,49 +826,62 @@
                     — prikaz do 200 po listi.
                 </div>
             @endif
-            <ul class="nav nav-tabs" role="tablist">
+            <ul class="nav nav-pills comm-sent-tabs mb-3 px-1" role="tablist">
                 @foreach($tabs as $t)
                     <li class="nav-item" role="presentation">
                         <button class="nav-link @if($loop->first) active @endif"
                                 data-bs-toggle="tab"
                                 data-bs-target="#tab-{{ $t['key'] }}"
                                 type="button" role="tab">
-                            {{ $t['label'] }} ({{ count($t['rows']) }})
+                            {{ $t['label'] }}
+                            <span class="badge text-bg-light text-secondary border ms-1">{{ count($t['rows']) }}</span>
                         </button>
                     </li>
                 @endforeach
             </ul>
-            <div class="tab-content pt-3">
+            <div class="tab-content">
                 @foreach($tabs as $t)
                     <div class="tab-pane fade @if($loop->first) show active @endif" id="tab-{{ $t['key'] }}" role="tabpanel">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-bordered align-middle">
-                                <thead class="table-light">
+                        <div class="comm-sent-scroll">
+                            <table class="table table-sm align-middle comm-sent-table">
+                                <thead>
                                     <tr>
-                                        <th>Datum</th>
-                                        <th>Poslao</th>
-                                        <th>Kome</th>
-                                        <th>Pozicija</th>
-                                        <th>Status</th>
-                                        <th>Podsetnik</th>
-                                        <th>Predmet</th>
-                                        <th>Odgovori</th>
-                                        <th>Tekst</th>
-                                        <th>Komentari</th>
-                                        <th>Prilozi</th>
+                                        <th class="comm-col-date">Datum</th>
+                                        <th class="comm-col-subject">Predmet</th>
+                                        <th class="comm-col-person">Kome</th>
+                                        <th class="comm-col-person">Poslao</th>
+                                        <th class="comm-col-status">Status</th>
+                                        <th class="comm-col-reminder">Podsetnik</th>
+                                        <th class="comm-col-actions">Odgovori</th>
+                                        <th class="comm-col-body">Tekst</th>
+                                        <th class="comm-col-comments">Komentari</th>
+                                        <th class="comm-col-files">Prilozi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse($t['rows'] as $row)
                                         <tr>
-                                            <td>{{ optional($row->created_at)->format('d.m.Y') }}</td>
-                                            <td>
+                                            <td class="comm-col-date">{{ optional($row->created_at)->format('d.m.Y') }}</td>
+                                            <td class="comm-col-subject">
+                                                <div title="{{ $row->subject }}">{{ \Illuminate\Support\Str::limit((string) $row->subject, 90) }}</div>
+                                            </td>
+                                            <td class="comm-col-person">
+                                                <div>{{ $row->to_name ?? '—' }}</div>
+                                                @if(!empty($row->to_position))
+                                                    <div class="small text-muted">{{ $row->to_position }}</div>
+                                                @endif
+                                                <div class="small text-muted">{{ $row->to_email }}</div>
+                                                @if(!empty($row->meta['manual_entry']))
+                                                    <span class="badge text-bg-secondary mt-1">Ručni unos</span>
+                                                @endif
+                                            </td>
+                                            <td class="comm-col-person">
                                                 @php
                                                     $senderName = trim((string) ($row->sender?->name ?? ''));
                                                     $senderEmail = trim((string) ($row->sender?->email ?? ''));
                                                 @endphp
                                                 @if($senderName !== '' || $senderEmail !== '')
-                                                    {{ $senderName !== '' ? $senderName : '—' }}
+                                                    <div>{{ $senderName !== '' ? $senderName : '—' }}</div>
                                                     @if($senderEmail !== '')
                                                         <div class="small text-muted">{{ $senderEmail }}</div>
                                                     @endif
@@ -717,15 +889,7 @@
                                                     <span class="text-muted">—</span>
                                                 @endif
                                             </td>
-                                            <td>
-                                                {{ $row->to_name ?? '' }}
-                                                <div class="small text-muted">{{ $row->to_email }}</div>
-                                                @if(!empty($row->meta['manual_entry']))
-                                                    <span class="badge text-bg-secondary mt-1">Ručni unos</span>
-                                                @endif
-                                            </td>
-                                            <td>{{ $row->to_position ?? '—' }}</td>
-                                            <td style="min-width:140px;">
+                                            <td class="comm-col-status">
                                                 @php
                                                     $statusVal = $row->status ?? 'poslato';
                                                 @endphp
@@ -738,7 +902,7 @@
                                                     <option value="potvrdjeno" @selected($statusVal === 'potvrdjeno')>Potvrđeno</option>
                                                 </select>
                                             </td>
-                                            <td style="min-width:160px;">
+                                            <td class="comm-col-reminder">
                                                 @php
                                                     $reminderDate = $row->reminder_at;
                                                     if (!$reminderDate && !empty($row->meta['reminder_at'])) {
@@ -767,11 +931,10 @@
                                                 @if($reminderPending)
                                                     <div class="small text-warning mt-1">Čeka podsetnik</div>
                                                 @elseif(!empty($row->reminder_sent_at))
-                                                    <div class="small text-muted mt-1">Notif. poslata: {{ $row->reminder_sent_at->format('d.m.Y') }}</div>
+                                                    <div class="small text-muted mt-1">Notif. {{ $row->reminder_sent_at->format('d.m.Y') }}</div>
                                                 @endif
                                             </td>
-                                            <td>{{ $row->subject }}</td>
-                                            <td>
+                                            <td class="comm-col-actions">
                                                 @php
                                                     $canSeeCommReplies = auth()->check()
                                                         && filled($row->subject)
@@ -806,16 +969,19 @@
                                                             data-partner="{{ $row->to_name ?: $row->to_email }}"
                                                             data-bs-toggle="modal"
                                                             data-bs-target="#gmailRepliesModal">
-                                                        Prikaži odgovore
+                                                        Odgovori
                                                     </button>
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif
                                             </td>
-                                            <td style="min-width:260px; max-width:420px;">
-                                                <div class="small communication-mail-editor" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
+                                            <td class="comm-col-body">
+                                                <div class="small communication-mail-editor comm-body-preview"
+                                                     title="{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 400) }}">
+                                                    {{ \Illuminate\Support\Str::limit(strip_tags($row->body), 180) }}
+                                                </div>
                                             </td>
-                                            <td style="min-width:220px; max-width:320px;" class="js-comm-comments-cell"
+                                            <td class="comm-col-comments js-comm-comments-cell"
                                                 data-list="{{ $t['key'] }}"
                                                 data-id="{{ $row->id }}">
                                                 @php
@@ -836,12 +1002,12 @@
                                                                 || $canManageAnyComment
                                                             );
                                                         @endphp
-                                                        <div class="border rounded p-2 mb-2 small js-comm-comment"
+                                                        <div class="border rounded small js-comm-comment"
                                                              data-id="{{ $c->id }}">
                                                             <div class="js-comm-comment-body" style="white-space: pre-wrap;">{{ $c->body }}</div>
                                                             <div class="mt-1 text-muted">
                                                                 <span class="fw-semibold js-comm-comment-sig">{{ $c->displaySignature() }}</span>
-                                                                <span class="ms-1">· {{ optional($c->updated_at ?? $c->created_at)->format('d.m.Y H:i') }}</span>
+                                                                <span class="ms-1">· {{ optional($c->updated_at ?? $c->created_at)->format('d.m.Y') }}</span>
                                                             </div>
                                                             @if($canEditThis)
                                                                 <button type="button"
@@ -860,14 +1026,14 @@
                                                         data-id="{{ $row->id }}"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#commCommentModal">
-                                                    Dodaj komentar
+                                                    + Komentar
                                                 </button>
                                             </td>
-                                            <td style="min-width:180px;">
+                                            <td class="comm-col-files">
                                                 @if(($row->attachments ?? collect())->count() > 0)
                                                     <ul class="mb-0 ps-3 small">
                                                         @foreach($row->attachments as $a)
-                                                            <li>
+                                                            <li class="mb-1">
                                                                 @php
                                                                     $docType = $a->doc_type ?? null;
                                                                     $docBadge = match ($docType) {
@@ -878,9 +1044,9 @@
                                                                 @endphp
                                                                 <span class="badge {{ $docBadge['class'] }} me-1">{{ $docBadge['label'] }}</span>
                                                                 @if($a->url)
-                                                                    <a href="{{ $a->url }}" target="_blank">{{ $a->original_name }}</a>
+                                                                    <a href="{{ $a->url }}" target="_blank">{{ \Illuminate\Support\Str::limit($a->original_name, 28) }}</a>
                                                                 @else
-                                                                    {{ $a->original_name }}
+                                                                    {{ \Illuminate\Support\Str::limit($a->original_name, 28) }}
                                                                 @endif
                                                             </li>
                                                         @endforeach
@@ -896,14 +1062,14 @@
                                                             data-id="{{ $row->id }}"
                                                             data-bs-toggle="modal"
                                                             data-bs-target="#typedAttachModal">
-                                                        Dodaj prilog
+                                                        + Prilog
                                                     </button>
                                                 </div>
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="11" class="text-muted">Nema poruka.</td>
+                                            <td colspan="10" class="text-muted text-center py-4">Nema poruka u ovoj listi.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
