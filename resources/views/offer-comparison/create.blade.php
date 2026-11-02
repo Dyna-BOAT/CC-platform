@@ -48,6 +48,7 @@
         <input type="hidden" name="project_id" value="{{ $projectId ?? $project?->id }}">
         <input type="hidden" name="grupa_radova_id" id="oc-grupa-hidden" value="{{ old('grupa_radova_id', $grupaId) }}">
         <input type="hidden" name="continue_without_predmer" id="oc-continue-without-predmer" value="0">
+        <input type="hidden" name="predmer_file_selection" value="1">
         @if(!empty($fromProjectPredmer))
             <input type="hidden" name="predmer_projekat" value="1">
         @endif
@@ -83,13 +84,16 @@
                             @endif
                             · {{ $finalVersion['folder'] ?? '' }}
                         </p>
-                        @php $oldFinalIds = array_map('strval', (array) old('predmer_file_ids', [])); @endphp
+                        @php
+                            $oldPredmerIds = array_map('strval', (array) old('predmer_file_ids', []));
+                            $predmerSelectionSubmitted = old('predmer_file_selection') === '1';
+                        @endphp
                         <div class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
                             @foreach($tenderPredmerFiles as $doc)
                                 <div class="form-check">
                                     <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
                                            value="{{ $doc['file_id'] }}" id="final-doc-{{ $loop->index }}"
-                                           @checked($oldFinalIds === [] || in_array((string) $doc['file_id'], $oldFinalIds, true))>
+                                           @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
                                     <label class="form-check-label" for="final-doc-{{ $loop->index }}">
                                         <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
                                     </label>
@@ -103,16 +107,25 @@
                         <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
                     @endif
                     @if(($tenderPredmerFiles ?? []) !== [])
-                        <ul class="small mb-2">
+                        @php
+                            $oldPredmerIds = array_map('strval', (array) old('predmer_file_ids', []));
+                            $predmerSelectionSubmitted = old('predmer_file_selection') === '1';
+                        @endphp
+                        <div class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
                             @foreach($tenderPredmerFiles as $doc)
-                                <li>
-                                    <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
-                                </li>
+                                <div class="form-check">
+                                    <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
+                                           value="{{ $doc['file_id'] }}" id="tender-doc-{{ $loop->index }}"
+                                           @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
+                                    <label class="form-check-label" for="tender-doc-{{ $loop->index }}">
+                                        <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
+                                    </label>
+                                </div>
                             @endforeach
-                        </ul>
+                        </div>
                         <div class="small text-muted mb-2">
-                            Predmer se uzima iz tenderske dokumentacije ovog tendera
-                            ({{ count($tenderPredmerFiles) }} Excel fajl(ova), pozicije se spajaju).
+                            Izaberi Excel dokumente iz tenderske dokumentacije koji ulaze u poređenje.
+                            Pozicije iz izabranih fajlova se spajaju.
                         </div>
                     @else
                         <div class="alert alert-warning py-2 small mb-2">
@@ -455,8 +468,7 @@
             return document.querySelectorAll('.js-final-doc:checked').length > 0;
         }
         if (hasTender) {
-            // Tender docs on Drive OR local/Drive upload on this form.
-            return tenderPredmerCount > 0 || hasPredmerUploadOrLink();
+            return document.querySelectorAll('.js-final-doc:checked').length > 0 || hasPredmerUploadOrLink();
         }
         return hasPredmerUploadOrLink();
     }
@@ -502,7 +514,7 @@
                 return;
             }
             if (hasTender) {
-                alert('Dodaj Excel predmer: upload sa računara ili Drive link u polju Predmer investitora.');
+                alert('Izaberi bar jedan Excel predmer iz tenderske dokumentacije ili dodaj predmer uploadom / Drive linkom.');
                 if (predmerCard) {
                     predmerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }

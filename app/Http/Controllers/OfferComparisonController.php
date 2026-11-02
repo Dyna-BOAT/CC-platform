@@ -470,13 +470,24 @@ class OfferComparisonController extends Controller
                     .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
             } elseif ($hasTender) {
                 $tenderForPredmer = Tender::find($data['tender_id']);
-                $tenderPredmerDocs = $tenderForPredmer
+                $availableTenderPredmerDocs = $tenderForPredmer
                     ? $this->predmerFilesFromTenderDokumentacija($tenderForPredmer)
                     : [];
-                if ($tenderPredmerDocs === []) {
+                if ($availableTenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
                         'U tenderskoj dokumentaciji nema Excel predmera za ovaj tender.'
+                    );
+                }
+                $wanted = array_flip($selectedFinalIds);
+                $tenderPredmerDocs = array_values(array_filter(
+                    $availableTenderPredmerDocs,
+                    static fn (array $doc) => isset($wanted[(string) ($doc['file_id'] ?? '')])
+                ));
+                if ($tenderPredmerDocs === []) {
+                    return back()->withInput()->with(
+                        'error',
+                        'Izaberi bar jedan Excel dokument iz tenderske dokumentacije.'
                     );
                 }
                 $fromTenderDocs = true;
