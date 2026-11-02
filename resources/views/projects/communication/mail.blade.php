@@ -202,6 +202,24 @@
         padding: 0.45rem 0.55rem !important;
         margin-bottom: 0.4rem !important;
     }
+
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match {
+        background: #eaf7ee;
+    }
+
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match:hover {
+        background: #dff3e5;
+    }
+
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match .comm-col-files {
+        box-shadow: inset 3px 0 0 #86c99a;
+    }
+
+    .communication-mail-page .comm-attach-hit {
+        background: #cdeed6;
+        border-radius: 0.2rem;
+        padding: 0 0.15rem;
+    }
 </style>
 <div class="container-fluid mt-3 mb-4 communication-mail-page">
     <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
@@ -780,50 +798,49 @@
             </div>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end mb-3 px-1">
-                @foreach(request()->except(['q_predmet', 'q_prilog', 'page']) as $qk => $qv)
-                    @if(is_array($qv))
-                        @foreach($qv as $qi => $qvi)
-                            <input type="hidden" name="{{ $qk }}[{{ $qi }}]" value="{{ $qvi }}">
-                        @endforeach
-                    @else
-                        <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
-                    @endif
-                @endforeach
+            <div class="row g-2 align-items-end mb-3 px-1">
                 <div class="col-12 col-lg-5">
-                    <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
-                    <input type="search" class="form-control form-control-sm" id="q_predmet" name="q_predmet"
-                           value="{{ $searchSubject ?? '' }}"
-                           placeholder="npr. RFI, obaveštenje, dinamika…"
-                           maxlength="120">
+                    <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end" id="comm-subject-search-form">
+                        @foreach(request()->except(['q_predmet', 'q_prilog', 'page']) as $qk => $qv)
+                            @if(is_array($qv))
+                                @foreach($qv as $qi => $qvi)
+                                    <input type="hidden" name="{{ $qk }}[{{ $qi }}]" value="{{ $qvi }}">
+                                @endforeach
+                            @else
+                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                            @endif
+                        @endforeach
+                        <div class="col-12">
+                            <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
+                            <div class="input-group input-group-sm">
+                                <input type="search" class="form-control" id="q_predmet" name="q_predmet"
+                                       value="{{ $searchSubject ?? '' }}"
+                                       placeholder="npr. RFI, obaveštenje, dinamika…"
+                                       maxlength="120">
+                                <button type="submit" class="btn btn-primary">Traži</button>
+                                @if(!empty($searchSubject))
+                                    <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-secondary" title="Poništi pretragu predmeta">✕</a>
+                                @endif
+                            </div>
+                        </div>
+                    </form>
                 </div>
                 <div class="col-12 col-lg-5">
                     <label class="form-label small mb-1" for="q_prilog">Pretraga po prilozima</label>
-                    <input type="search" class="form-control form-control-sm" id="q_prilog" name="q_prilog"
-                           value="{{ $searchAttachment ?? '' }}"
-                           placeholder="npr. naziv fajla, PDF…"
-                           maxlength="120">
+                    <div class="input-group input-group-sm">
+                        <input type="search" class="form-control" id="q_prilog"
+                               value=""
+                               placeholder="npr. naziv fajla, PDF… (bez osvežavanja)"
+                               maxlength="120"
+                               autocomplete="off">
+                        <button type="button" class="btn btn-outline-secondary" id="q_prilog_clear" title="Poništi pretragu priloga">✕</button>
+                    </div>
+                    <div class="small text-muted mt-1 d-none" id="q_prilog_hint"></div>
                 </div>
-                <div class="col-12 col-lg-2 d-flex gap-1">
-                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Traži</button>
-                    @if(!empty($searchSubject) || !empty($searchAttachment))
-                        <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-secondary btn-sm" title="Poništi pretragu">✕</a>
-                    @endif
-                </div>
-            </form>
-            @if(!empty($searchSubject) || !empty($searchAttachment))
+            </div>
+            @if(!empty($searchSubject))
                 <div class="small text-muted mb-2 px-1">
-                    Filter:
-                    @if(!empty($searchSubject))
-                        predmet „{{ $searchSubject }}”
-                    @endif
-                    @if(!empty($searchSubject) && !empty($searchAttachment))
-                        ·
-                    @endif
-                    @if(!empty($searchAttachment))
-                        prilog „{{ $searchAttachment }}”
-                    @endif
-                    — prikaz do 200 po listi.
+                    Filter predmeta: „{{ $searchSubject }}” — prikaz do 200 po listi.
                 </div>
             @endif
             <ul class="nav nav-pills comm-sent-tabs mb-3 px-1" role="tablist">
@@ -860,7 +877,15 @@
                                 </thead>
                                 <tbody>
                                     @forelse($t['rows'] as $row)
-                                        <tr>
+                                        @php
+                                            $attachNames = ($row->attachments ?? collect())
+                                                ->map(fn ($a) => (string) ($a->original_name ?? ''))
+                                                ->filter()
+                                                ->values()
+                                                ->all();
+                                        @endphp
+                                        <tr class="js-comm-sent-row"
+                                            data-attach-names="{{ e(mb_strtolower(implode("\n", $attachNames))) }}">
                                             <td class="comm-col-date">{{ optional($row->created_at)->format('d.m.Y') }}</td>
                                             <td class="comm-col-subject">
                                                 <div title="{{ $row->subject }}">{{ \Illuminate\Support\Str::limit((string) $row->subject, 90) }}</div>
@@ -1033,7 +1058,8 @@
                                                 @if(($row->attachments ?? collect())->count() > 0)
                                                     <ul class="mb-0 ps-3 small">
                                                         @foreach($row->attachments as $a)
-                                                            <li class="mb-1">
+                                                            <li class="mb-1 js-comm-attach-item"
+                                                                data-attach-name="{{ e(mb_strtolower((string) ($a->original_name ?? ''))) }}">
                                                                 @php
                                                                     $docType = $a->doc_type ?? null;
                                                                     $docBadge = match ($docType) {
@@ -1043,11 +1069,13 @@
                                                                     };
                                                                 @endphp
                                                                 <span class="badge {{ $docBadge['class'] }} me-1">{{ $docBadge['label'] }}</span>
-                                                                @if($a->url)
-                                                                    <a href="{{ $a->url }}" target="_blank">{{ \Illuminate\Support\Str::limit($a->original_name, 28) }}</a>
-                                                                @else
-                                                                    {{ \Illuminate\Support\Str::limit($a->original_name, 28) }}
-                                                                @endif
+                                                                <span class="js-comm-attach-label">
+                                                                    @if($a->url)
+                                                                        <a href="{{ $a->url }}" target="_blank">{{ \Illuminate\Support\Str::limit($a->original_name, 28) }}</a>
+                                                                    @else
+                                                                        {{ \Illuminate\Support\Str::limit($a->original_name, 28) }}
+                                                                    @endif
+                                                                </span>
                                                             </li>
                                                         @endforeach
                                                     </ul>
@@ -2592,6 +2620,72 @@ document.addEventListener('DOMContentLoaded', function(){
             }
         });
     });
+
+    // Pretraga po prilozima — lokalno, bez osvežavanja; blago zelenilo pogodaka
+    (function () {
+        const input = document.getElementById('q_prilog');
+        const clearBtn = document.getElementById('q_prilog_clear');
+        const hint = document.getElementById('q_prilog_hint');
+        if (!input) return;
+
+        let timer = null;
+
+        function normalize(s) {
+            return String(s || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
+        function applyAttachSearch() {
+            const raw = normalize(input.value);
+            const rows = document.querySelectorAll('.js-comm-sent-row');
+            let hits = 0;
+
+            rows.forEach(row => {
+                const names = normalize(row.getAttribute('data-attach-names') || '');
+                const matched = raw !== '' && names.includes(raw);
+                row.classList.toggle('comm-attach-match', matched);
+                if (matched) hits += 1;
+
+                row.querySelectorAll('.js-comm-attach-item').forEach(item => {
+                    const itemName = normalize(item.getAttribute('data-attach-name') || '');
+                    const label = item.querySelector('.js-comm-attach-label');
+                    if (!label) return;
+                    label.classList.toggle('comm-attach-hit', raw !== '' && itemName.includes(raw));
+                });
+            });
+
+            if (hint) {
+                if (raw === '') {
+                    hint.classList.add('d-none');
+                    hint.textContent = '';
+                } else {
+                    hint.classList.remove('d-none');
+                    hint.textContent = hits > 0
+                        ? `Pronađeno ${hits} poruka sa prilogom koji sadrži „${input.value.trim()}”.`
+                        : `Nema priloga koji sadrži „${input.value.trim()}”.`;
+                }
+            }
+        }
+
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(applyAttachSearch, 120);
+        });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                input.value = '';
+                applyAttachSearch();
+            }
+        });
+        clearBtn?.addEventListener('click', function () {
+            input.value = '';
+            applyAttachSearch();
+            input.focus();
+        });
+    })();
 
     // Typed attachment modal values
     const typedListEl = document.getElementById('typedAttachList');

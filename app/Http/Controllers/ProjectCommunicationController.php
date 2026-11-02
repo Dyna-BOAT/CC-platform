@@ -828,17 +828,15 @@ class ProjectCommunicationController extends Controller
             '4.0 Izvodjenje',
         ];
 
-        // Lists (latest) + eager attachments + optional search (predmet / prilozi).
+        // Lists (latest) + eager attachments + optional search by subject.
+        // Attachment search is client-side highlight (no page reload / no server filter).
         // Guard for environments where migrations haven't been run yet.
         $searchSubject = trim((string) $request->query('q_predmet', ''));
-        $searchAttachment = trim((string) $request->query('q_prilog', ''));
+        $searchAttachment = '';
         if (mb_strlen($searchSubject) > 120) {
             $searchSubject = mb_substr($searchSubject, 0, 120);
         }
-        if (mb_strlen($searchAttachment) > 120) {
-            $searchAttachment = mb_substr($searchAttachment, 0, 120);
-        }
-        $listLimit = ($searchSubject !== '' || $searchAttachment !== '') ? 200 : 50;
+        $listLimit = $searchSubject !== '' ? 200 : 50;
 
         $rfi = $this->loadCommList(ProjectCommMailRfi::class, 'project_comm_mail_rfi', $project->id, $listLimit, $searchSubject, $searchAttachment);
         $rfc = $this->loadCommList(ProjectCommMailRfc::class, 'project_comm_mail_rfc', $project->id, $listLimit, $searchSubject, $searchAttachment);
