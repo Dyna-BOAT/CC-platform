@@ -107,7 +107,20 @@
             </div>
         </div>
 
-        <!-- 3. Fotodokumentacija -->
+        <!-- 3. Dokumentacija -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📁 Dokumentacija</h5>
+                    <p class="card-text text-muted">Projektna dokumentacija</p>
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Fotodokumentacija -->
         @if($showFotoCard)
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
@@ -134,7 +147,7 @@
         </div>
         @endif
 
-        <!-- 4. Nedeljni izveštaj -->
+        <!-- 5. Nedeljni izveštaj -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -463,20 +476,6 @@
             </div>
         </div>
         @endif
-        --}}
-
-        {{-- Dokumentacija — sakriveno
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">📁 Dokumentacija</h5>
-                    <p class="card-text text-muted">Projektna dokumentacija</p>
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
-                    </a>
-                </div>
-            </div>
-        </div>
         --}}
 
         <!-- Admin Options -->
