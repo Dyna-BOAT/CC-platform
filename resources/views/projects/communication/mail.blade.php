@@ -98,9 +98,28 @@
         font-weight: 600;
     }
 
+    .communication-mail-page .comm-sent-tabs .nav-link.comm-attach-tab-match {
+        color: #1b5e34;
+        background: #dff3e6;
+        border-color: #8ec99d;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link.comm-attach-tab-match.active {
+        color: #14532d;
+        background: #cdeed6;
+        border-color: #6fb887;
+        font-weight: 700;
+    }
+
     .communication-mail-page .comm-sent-tabs .nav-link .badge {
         font-weight: 600;
         font-size: 0.72rem;
+    }
+
+    .communication-mail-page .comm-sent-tabs .nav-link.comm-attach-tab-match .badge {
+        background: #b7e3c4 !important;
+        color: #14532d !important;
+        border-color: #8ec99d !important;
     }
 
     .communication-mail-page .comm-sent-table {
@@ -203,12 +222,12 @@
         margin-bottom: 0.4rem !important;
     }
 
-    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match {
-        background: #eaf7ee;
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match > td {
+        background-color: #eaf7ee !important;
     }
 
-    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match:hover {
-        background: #dff3e5;
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match:hover > td {
+        background-color: #dff3e5 !important;
     }
 
     .communication-mail-page .comm-sent-table tbody tr.comm-attach-match .comm-col-files {
@@ -216,7 +235,7 @@
     }
 
     .communication-mail-page .comm-attach-hit {
-        background: #cdeed6;
+        background: #cdeed6 !important;
         border-radius: 0.2rem;
         padding: 0 0.15rem;
     }
@@ -2642,12 +2661,19 @@ document.addEventListener('DOMContentLoaded', function(){
             const raw = normalize(input.value);
             const rows = document.querySelectorAll('.js-comm-sent-row');
             let hits = 0;
+            const hitsByPane = {};
 
             rows.forEach(row => {
                 const names = normalize(row.getAttribute('data-attach-names') || '');
                 const matched = raw !== '' && names.includes(raw);
                 row.classList.toggle('comm-attach-match', matched);
-                if (matched) hits += 1;
+                if (matched) {
+                    hits += 1;
+                    const pane = row.closest('.tab-pane');
+                    if (pane?.id) {
+                        hitsByPane[pane.id] = (hitsByPane[pane.id] || 0) + 1;
+                    }
+                }
 
                 row.querySelectorAll('.js-comm-attach-item').forEach(item => {
                     const itemName = normalize(item.getAttribute('data-attach-name') || '');
@@ -2657,14 +2683,34 @@ document.addEventListener('DOMContentLoaded', function(){
                 });
             });
 
+            document.querySelectorAll('.comm-sent-tabs .nav-link').forEach(link => {
+                const target = (link.getAttribute('data-bs-target') || '').replace(/^#/, '');
+                const count = target ? (hitsByPane[target] || 0) : 0;
+                const isMatch = raw !== '' && count > 0;
+                link.classList.toggle('comm-attach-tab-match', isMatch);
+
+                let hitBadge = link.querySelector('.js-attach-hit-badge');
+                if (isMatch) {
+                    if (!hitBadge) {
+                        hitBadge = document.createElement('span');
+                        hitBadge.className = 'badge border ms-1 js-attach-hit-badge';
+                        link.appendChild(hitBadge);
+                    }
+                    hitBadge.textContent = String(count);
+                } else if (hitBadge) {
+                    hitBadge.remove();
+                }
+            });
+
             if (hint) {
                 if (raw === '') {
                     hint.classList.add('d-none');
                     hint.textContent = '';
                 } else {
+                    const matchedTabs = Object.keys(hitsByPane).length;
                     hint.classList.remove('d-none');
                     hint.textContent = hits > 0
-                        ? `Pronađeno ${hits} poruka sa prilogom koji sadrži „${input.value.trim()}”.`
+                        ? `Pronađeno ${hits} poruka na ${matchedTabs} list${matchedTabs === 1 ? 'i' : 'ama`} — zeleni tabovi sadrže pogodak za „${input.value.trim()}”.`
                         : `Nema priloga koji sadrži „${input.value.trim()}”.`;
                 }
             }
