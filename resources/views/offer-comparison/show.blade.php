@@ -88,6 +88,12 @@
     .oc-recap.oc-recap-sheet thead th.oc-xl-rowhead { z-index: 4; }
     .oc-recap.oc-recap-sheet tr.oc-naknadni-inline > th,
     .oc-recap.oc-recap-sheet tr.oc-naknadni-inline > td { background: #d5e0ea !important; }
+    @supports (content-visibility: auto) {
+        .oc-scroll-render-row {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 3rem;
+        }
+    }
     .oc-naknadni-mark { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; color: #13243a; }
     .oc-insert-below {
         display: flex;
@@ -1968,6 +1974,7 @@
                 }
                 $onlyNaknadniRows = $showExcelCopy && ! $sheetIsRecap && $blockHasNaknadni;
                 $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
+                $lazyGridRows = count($block['rows']) > 200;
                 $placedNaknadniIds = [];
             @endphp
             @php
@@ -2388,6 +2395,9 @@
                             @php
                                 $layoutCells = is_array($row['layout_cells'] ?? null) ? $row['layout_cells'] : [];
                                 $exceptionSpan = $useExcelGrid ? count($excelHeaders) : 8;
+                                $exceptionHasVerticalMerge = $lazyGridRows && collect($layoutCells)->contains(
+                                    fn ($cell) => is_array($cell) && (int) ($cell['rs'] ?? 1) > 1
+                                );
                                 if (! empty($showPositionTracking)) {
                                     foreach ($bids as $exceptionBid) {
                                         $exceptionSpan += count($bidColumns);
@@ -2395,7 +2405,7 @@
                                 }
                             @endphp
                             @if($layoutCells !== [])
-                                <tr class="oc-xl-exception js-cmp-row"
+                                <tr class="oc-xl-exception js-cmp-row {{ $lazyGridRows && ! $exceptionHasVerticalMerge ? 'oc-scroll-render-row' : '' }}"
                                     data-line-id="{{ (int) ($row['line_id'] ?? 0) }}"
                                     data-nije-pozicija="1"
                                     data-van-obrade="1"
@@ -2554,7 +2564,7 @@
                                 $rowUkupnoMarza = (string) $marginedTotal;
                             }
                         @endphp
-                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }} {{ $lazyGridRows ? 'oc-scroll-render-row' : '' }}"
                             data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
                             data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
                             data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
