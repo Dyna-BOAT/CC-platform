@@ -1783,32 +1783,92 @@ class ProjectCommunicationController extends Controller
         }
         $filename = $base.'.xlsx';
 
+        $allowedLists = ['rfi', 'rfc', 'ms', 'mts', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
+        $listKey = in_array((string) ($data['list'] ?? ''), $allowedLists, true) ? (string) $data['list'] : 'rfc';
+        $listLabel = $this->listKeyToLabel($listKey);
+        $docTitle = $base !== 'tabela' ? mb_strtoupper($base) : mb_strtoupper($listLabel);
+        $colCount = max(1, count($headers));
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colCount);
+        $headerRow = 4;
+        $dataStartRow = 5;
+
         $sheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $ws = $sheet->getActiveSheet();
         $ws->setTitle('Tabela');
+
+        // Stilizovano zaglavlje firme (isto kao Plan ugovaranja / Lista podizvođača).
+        $ws->mergeCells('A1:A3');
+        $headerTextLastCol = $colCount >= 2 ? $lastCol : 'B';
+        if ($colCount >= 2) {
+            $ws->mergeCells('B1:'.$headerTextLastCol.'1');
+            $ws->mergeCells('B2:'.$headerTextLastCol.'2');
+            $ws->mergeCells('B3:'.$headerTextLastCol.'3');
+        }
+        $ws->setCellValueExplicit('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $ws->setCellValueExplicit('B2', $docTitle, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $ws->setCellValueExplicit(
+            'B3',
+            'PROJEKAT: '.((string) ($project->name ?? '—')),
+            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+        );
+        $ws->getStyle('B1:'.$headerTextLastCol.'3')->getFont()->setBold(true);
+        $ws->getStyle('B1:'.$headerTextLastCol.'3')->getAlignment()
+            ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+            ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+        $ws->getRowDimension(1)->setRowHeight(18);
+        $ws->getRowDimension(2)->setRowHeight(18);
+        $ws->getRowDimension(3)->setRowHeight(18);
+        $ws->getColumnDimension('A')->setWidth(18);
+
+        $logoPath = public_path('images/SC_logo_dva_reda.jpg');
+        if (is_file($logoPath)) {
+            $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+            $drawing->setName('Logo');
+            $drawing->setDescription('STRUCTURA CONCEPT');
+            $drawing->setPath($logoPath);
+            $drawing->setHeight(35);
+            $drawing->setCoordinates('A1');
+            $drawing->setOffsetX(1);
+            $drawing->setOffsetY(1);
+            $drawing->setWorksheet($ws);
+        }
+
         foreach ($headers as $col => $header) {
-            $cell = $ws->getCell([$col + 1, 1]);
+            $cell = $ws->getCell([$col + 1, $headerRow]);
             $cell->setValueExplicit(
                 $header !== '' ? $header : 'Kolona '.($col + 1),
                 \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
             );
-            $ws->getStyle($cell->getCoordinate())->getFont()->setBold(true);
             $ws->getColumnDimensionByColumn($col + 1)->setAutoSize(true);
         }
+        $headerRange = 'A'.$headerRow.':'.$lastCol.$headerRow;
+        $ws->getStyle($headerRange)->getFont()->setBold(true);
+        $ws->getStyle($headerRange)->getAlignment()
+            ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+            ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER)
+            ->setWrapText(true);
+        $ws->getStyle($headerRange)->getFill()
+            ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('9ACD32');
+
         foreach ($rows as $r => $cells) {
             foreach ($cells as $col => $value) {
                 $ws->setCellValueExplicit(
-                    [$col + 1, $r + 2],
+                    [$col + 1, $r + $dataStartRow],
                     (string) $value,
                     \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
                 );
             }
         }
+
+        $lastDataRow = $dataStartRow + max(0, count($rows) - 1);
+        $tableRange = 'A'.$headerRow.':'.$lastCol.$lastDataRow;
+        $ws->getStyle($tableRange)->getBorders()->getAllBorders()
+            ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+
         if ($withStatus) {
-            $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
-            $ws->setAutoFilter('A1:'.$lastCol.(count($rows) + 1));
-            // Status column: make A/B obvious (not confused with R.br numbers).
-            $ws->getStyle('A1:A'.(count($rows) + 1))->getFont()->setBold(true);
+            $ws->setAutoFilter('A'.$headerRow.':'.$lastCol.$lastDataRow);
+            $ws->getStyle('A'.$dataStartRow.':A'.$lastDataRow)->getFont()->setBold(true);
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'comm-xlsx-');
@@ -1825,8 +1885,6 @@ class ProjectCommunicationController extends Controller
             return response()->json(['message' => 'Tabela se ne može sačuvati.'], 500);
         }
 
-        $allowedLists = ['rfi', 'rfc', 'ms', 'mts', 'trm', 'obavestenja', 'dopisi', 'td', 'dopunske_ponude'];
-        $listKey = in_array((string) ($data['list'] ?? ''), $allowedLists, true) ? (string) $data['list'] : 'rfc';
         $customPath = $this->normalizeAttachmentDrivePath($data['attachment_drive_path'] ?? null);
         if ($customPath !== null) {
             if (! ProjectFolderAccess::canAccess(Auth::user(), $project, $customPath)) {
