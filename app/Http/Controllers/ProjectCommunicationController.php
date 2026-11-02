@@ -830,26 +830,22 @@ class ProjectCommunicationController extends Controller
             '4.0 Izvodjenje',
         ];
 
-        // Lists (latest) + eager attachments + optional search by subject.
-        // Attachment search is client-side highlight (no page reload / no server filter).
+        // Lists (latest) + eager attachments.
+        // Subject + attachment search are client-side highlight (no page reload / no server filter).
         // Guard for environments where migrations haven't been run yet.
-        $searchSubject = trim((string) $request->query('q_predmet', ''));
-        $searchAttachment = '';
-        if (mb_strlen($searchSubject) > 120) {
-            $searchSubject = mb_substr($searchSubject, 0, 120);
-        }
-        $listLimit = $searchSubject !== '' ? 200 : 50;
+        $searchSubject = '';
+        $listLimit = 50;
 
-        $rfi = $this->loadCommList(ProjectCommMailRfi::class, 'project_comm_mail_rfi', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $rfc = $this->loadCommList(ProjectCommMailRfc::class, 'project_comm_mail_rfc', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $ms = $this->loadCommList(ProjectCommMailMs::class, 'project_comm_mail_ms', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $mts = $this->loadCommList(ProjectCommMailMts::class, 'project_comm_mail_mts', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $trm = $this->loadCommList(ProjectCommMailTrm::class, 'project_comm_mail_trm', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $rfi = $this->loadCommList(ProjectCommMailRfi::class, 'project_comm_mail_rfi', $project->id, $listLimit);
+        $rfc = $this->loadCommList(ProjectCommMailRfc::class, 'project_comm_mail_rfc', $project->id, $listLimit);
+        $ms = $this->loadCommList(ProjectCommMailMs::class, 'project_comm_mail_ms', $project->id, $listLimit);
+        $mts = $this->loadCommList(ProjectCommMailMts::class, 'project_comm_mail_mts', $project->id, $listLimit);
+        $trm = $this->loadCommList(ProjectCommMailTrm::class, 'project_comm_mail_trm', $project->id, $listLimit);
 
-        $obavestenja = $this->loadCommList(ProjectCommMailObavestenja::class, 'project_comm_mail_obavestenja', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $dopisi = $this->loadCommList(ProjectCommMailDopisi::class, 'project_comm_mail_dopisi', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $td = $this->loadCommList(ProjectCommMailTd::class, 'project_comm_mail_td', $project->id, $listLimit, $searchSubject, $searchAttachment);
-        $dopunskePonude = $this->loadCommList(ProjectCommMailDopunskePonude::class, 'project_comm_mail_dopunske_ponude', $project->id, $listLimit, $searchSubject, $searchAttachment);
+        $obavestenja = $this->loadCommList(ProjectCommMailObavestenja::class, 'project_comm_mail_obavestenja', $project->id, $listLimit);
+        $dopisi = $this->loadCommList(ProjectCommMailDopisi::class, 'project_comm_mail_dopisi', $project->id, $listLimit);
+        $td = $this->loadCommList(ProjectCommMailTd::class, 'project_comm_mail_td', $project->id, $listLimit);
+        $dopunskePonude = $this->loadCommList(ProjectCommMailDopunskePonude::class, 'project_comm_mail_dopunske_ponude', $project->id, $listLimit);
 
         $mailPrefillSubject = 'Komunikacija — '.$project->name;
         $mailPrefillBody = '';

@@ -227,11 +227,13 @@
         margin-bottom: 0.4rem !important;
     }
 
-    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match > td {
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match > td,
+    .communication-mail-page .comm-sent-table tbody tr.comm-subject-match > td {
         background-color: #eaf7ee !important;
     }
 
-    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match:hover > td {
+    .communication-mail-page .comm-sent-table tbody tr.comm-attach-match:hover > td,
+    .communication-mail-page .comm-sent-table tbody tr.comm-subject-match:hover > td {
         background-color: #dff3e5 !important;
     }
 
@@ -239,7 +241,12 @@
         box-shadow: inset 3px 0 0 #86c99a;
     }
 
-    .communication-mail-page .comm-attach-hit {
+    .communication-mail-page .comm-sent-table tbody tr.comm-subject-match .comm-col-subject {
+        box-shadow: inset 3px 0 0 #86c99a;
+    }
+
+    .communication-mail-page .comm-attach-hit,
+    .communication-mail-page .comm-subject-hit {
         background: #cdeed6 !important;
         border-radius: 0.2rem;
         padding: 0 0.15rem;
@@ -940,30 +947,16 @@
         <div class="card-body">
             <div class="row g-2 align-items-end mb-3 px-1">
                 <div class="col-12 col-lg-5">
-                    <form method="GET" action="{{ route('projects.communication.mail', $project) }}" class="row g-2 align-items-end" id="comm-subject-search-form">
-                        @foreach(request()->except(['q_predmet', 'q_prilog', 'page']) as $qk => $qv)
-                            @if(is_array($qv))
-                                @foreach($qv as $qi => $qvi)
-                                    <input type="hidden" name="{{ $qk }}[{{ $qi }}]" value="{{ $qvi }}">
-                                @endforeach
-                            @else
-                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
-                            @endif
-                        @endforeach
-                        <div class="col-12">
-                            <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
-                            <div class="input-group input-group-sm">
-                                <input type="search" class="form-control" id="q_predmet" name="q_predmet"
-                                       value="{{ $searchSubject ?? '' }}"
-                                       placeholder="npr. RFI, obaveštenje, dinamika…"
-                                       maxlength="120">
-                                <button type="submit" class="btn btn-primary">Traži</button>
-                                @if(!empty($searchSubject))
-                                    <a href="{{ route('projects.communication.mail', $project) }}" class="btn btn-outline-secondary" title="Poništi pretragu predmeta">✕</a>
-                                @endif
-                            </div>
-                        </div>
-                    </form>
+                    <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
+                    <div class="input-group input-group-sm">
+                        <input type="search" class="form-control" id="q_predmet"
+                               value=""
+                               placeholder="npr. RFI, obaveštenje, dinamika… (bez osvežavanja)"
+                               maxlength="120"
+                               autocomplete="off">
+                        <button type="button" class="btn btn-outline-secondary" id="q_predmet_clear" title="Poništi pretragu predmeta">✕</button>
+                    </div>
+                    <div class="small text-muted mt-1 d-none" id="q_predmet_hint"></div>
                 </div>
                 <div class="col-12 col-lg-5">
                     <label class="form-label small mb-1" for="q_prilog">Pretraga po prilozima</label>
@@ -978,11 +971,6 @@
                     <div class="small text-muted mt-1 d-none" id="q_prilog_hint"></div>
                 </div>
             </div>
-            @if(!empty($searchSubject))
-                <div class="small text-muted mb-2 px-1">
-                    Filter predmeta: „{{ $searchSubject }}” — prikaz do 200 po listi.
-                </div>
-            @endif
             <ul class="nav nav-pills comm-sent-tabs mb-3 px-1" role="tablist">
                 @foreach($tabs as $t)
                     <li class="nav-item" role="presentation">
@@ -1027,10 +1015,11 @@
                                                 ->all();
                                         @endphp
                                         <tr class="js-comm-sent-row"
+                                            data-subject="{{ e(mb_strtolower((string) ($row->subject ?? ''))) }}"
                                             data-attach-names="{{ e(mb_strtolower(implode("\n", $attachNames))) }}">
                                             <td class="comm-col-date">{{ optional($row->created_at)->format('d.m.Y') }}</td>
                                             <td class="comm-col-subject">
-                                                <div title="{{ $row->subject }}">{{ \Illuminate\Support\Str::limit((string) $row->subject, 90) }}</div>
+                                                <div class="js-comm-subject-label" title="{{ $row->subject }}">{{ \Illuminate\Support\Str::limit((string) $row->subject, 90) }}</div>
                                             </td>
                                             <td class="comm-col-person">
                                                 <div>{{ $row->to_name ?? '—' }}</div>
@@ -3032,12 +3021,15 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     });
 
-    // Pretraga po prilozima — lokalno, bez osvežavanja; blago zelenilo pogodaka
+    // Pretraga po predmetu / prilozima — lokalno, bez osvežavanja; zeleno isticanje pogodaka
     (function () {
-        const input = document.getElementById('q_prilog');
-        const clearBtn = document.getElementById('q_prilog_clear');
-        const hint = document.getElementById('q_prilog_hint');
-        if (!input) return;
+        const subjectInput = document.getElementById('q_predmet');
+        const subjectClear = document.getElementById('q_predmet_clear');
+        const subjectHint = document.getElementById('q_predmet_hint');
+        const attachInput = document.getElementById('q_prilog');
+        const attachClear = document.getElementById('q_prilog_clear');
+        const attachHint = document.getElementById('q_prilog_hint');
+        if (!subjectInput && !attachInput) return;
 
         let timer = null;
 
@@ -3049,37 +3041,69 @@ document.addEventListener('DOMContentLoaded', function(){
                 .trim();
         }
 
-        function applyAttachSearch() {
-            const raw = normalize(input.value);
+        function setHint(el, text) {
+            if (!el) return;
+            if (!text) {
+                el.classList.add('d-none');
+                el.textContent = '';
+                return;
+            }
+            el.classList.remove('d-none');
+            el.textContent = text;
+        }
+
+        function applySentSearch() {
+            const subjectRaw = normalize(subjectInput?.value || '');
+            const attachRaw = normalize(attachInput?.value || '');
             const rows = document.querySelectorAll('.js-comm-sent-row');
-            let hits = 0;
+            let subjectHits = 0;
+            let attachHits = 0;
             const hitsByPane = {};
+            const subjectPanes = {};
+            const attachPanes = {};
 
             rows.forEach(row => {
+                const subject = normalize(row.getAttribute('data-subject') || '');
                 const names = normalize(row.getAttribute('data-attach-names') || '');
-                const matched = raw !== '' && names.includes(raw);
-                row.classList.toggle('comm-attach-match', matched);
-                if (matched) {
-                    hits += 1;
-                    const pane = row.closest('.tab-pane');
-                    if (pane?.id) {
-                        hitsByPane[pane.id] = (hitsByPane[pane.id] || 0) + 1;
-                    }
+                const subjectMatched = subjectRaw !== '' && subject.includes(subjectRaw);
+                const attachMatched = attachRaw !== '' && names.includes(attachRaw);
+
+                row.classList.toggle('comm-subject-match', subjectMatched);
+                row.classList.toggle('comm-attach-match', attachMatched);
+
+                const subjectLabel = row.querySelector('.js-comm-subject-label');
+                if (subjectLabel) {
+                    subjectLabel.classList.toggle('comm-subject-hit', subjectMatched);
                 }
 
                 row.querySelectorAll('.js-comm-attach-item').forEach(item => {
                     const itemName = normalize(item.getAttribute('data-attach-name') || '');
                     const label = item.querySelector('.js-comm-attach-label');
                     if (!label) return;
-                    label.classList.toggle('comm-attach-hit', raw !== '' && itemName.includes(raw));
+                    label.classList.toggle('comm-attach-hit', attachRaw !== '' && itemName.includes(attachRaw));
                 });
+
+                const pane = row.closest('.tab-pane');
+                const paneId = pane?.id || '';
+                if (subjectMatched) {
+                    subjectHits += 1;
+                    if (paneId) subjectPanes[paneId] = true;
+                }
+                if (attachMatched) {
+                    attachHits += 1;
+                    if (paneId) attachPanes[paneId] = true;
+                }
+                if ((subjectMatched || attachMatched) && paneId) {
+                    hitsByPane[paneId] = (hitsByPane[paneId] || 0) + 1;
+                }
             });
 
+            const anyQuery = subjectRaw !== '' || attachRaw !== '';
             let firstMatchLink = null;
             document.querySelectorAll('.comm-sent-tabs .nav-link').forEach(link => {
                 const target = (link.getAttribute('data-bs-target') || '').replace(/^#/, '');
                 const count = target ? (hitsByPane[target] || 0) : 0;
-                const isMatch = raw !== '' && count > 0;
+                const isMatch = anyQuery && count > 0;
                 link.classList.toggle('comm-attach-tab-match', isMatch);
 
                 let hitBadge = link.querySelector('.js-attach-hit-badge');
@@ -3096,50 +3120,72 @@ document.addEventListener('DOMContentLoaded', function(){
                 }
             });
 
-            // Otvori prvu listu sa pogotkom da se vide zelene kartice
             if (firstMatchLink && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
                 const activeSentPane = document.querySelector('.comm-sent-panel .tab-pane.active.show');
-                const activePaneHasHit = !!(activeSentPane && activeSentPane.querySelector('.js-comm-sent-row.comm-attach-match'));
+                const activePaneHasHit = !!(activeSentPane && activeSentPane.querySelector(
+                    '.js-comm-sent-row.comm-subject-match, .js-comm-sent-row.comm-attach-match'
+                ));
                 if (!activePaneHasHit) {
                     bootstrap.Tab.getOrCreateInstance(firstMatchLink).show();
                 }
             }
 
-            const firstMatchRow = document.querySelector('.comm-sent-panel .tab-pane.active.show .js-comm-sent-row.comm-attach-match')
-                || document.querySelector('.js-comm-sent-row.comm-attach-match');
+            const firstMatchRow = document.querySelector(
+                '.comm-sent-panel .tab-pane.active.show .js-comm-sent-row.comm-subject-match, .comm-sent-panel .tab-pane.active.show .js-comm-sent-row.comm-attach-match'
+            ) || document.querySelector('.js-comm-sent-row.comm-subject-match, .js-comm-sent-row.comm-attach-match');
             if (firstMatchRow) {
                 firstMatchRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             }
 
-            if (hint) {
-                if (raw === '') {
-                    hint.classList.add('d-none');
-                    hint.textContent = '';
-                } else {
-                    const matchedTabs = Object.keys(hitsByPane).length;
-                    hint.classList.remove('d-none');
-                    hint.textContent = hits > 0
-                        ? `Pronađeno ${hits} poruka na ${matchedTabs} list${matchedTabs === 1 ? 'i' : 'ama'} — klikni zeleni tab da vidiš pogodke za "${input.value.trim()}".`
-                        : `Nema priloga koji sadrži "${input.value.trim()}".`;
-                }
+            const subjectTabs = Object.keys(subjectPanes).length;
+            const attachTabs = Object.keys(attachPanes).length;
+
+            if (subjectRaw === '') {
+                setHint(subjectHint, '');
+            } else if (subjectHits > 0) {
+                setHint(
+                    subjectHint,
+                    `Pronađeno ${subjectHits} poruka na ${subjectTabs} list${subjectTabs === 1 ? 'i' : 'ama'} — klikni zeleni tab da vidiš pogodke za "${(subjectInput.value || '').trim()}".`
+                );
+            } else {
+                setHint(subjectHint, `Nema predmeta koji sadrži "${(subjectInput.value || '').trim()}".`);
+            }
+
+            if (attachRaw === '') {
+                setHint(attachHint, '');
+            } else if (attachHits > 0) {
+                setHint(
+                    attachHint,
+                    `Pronađeno ${attachHits} poruka na ${attachTabs} list${attachTabs === 1 ? 'i' : 'ama'} — klikni zeleni tab da vidiš pogodke za "${(attachInput.value || '').trim()}".`
+                );
+            } else {
+                setHint(attachHint, `Nema priloga koji sadrži "${(attachInput.value || '').trim()}".`);
             }
         }
 
-        input.addEventListener('input', function () {
+        function scheduleSearch() {
             clearTimeout(timer);
-            timer = setTimeout(applyAttachSearch, 120);
-        });
-        input.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
+            timer = setTimeout(applySentSearch, 120);
+        }
+
+        function bindSearchInput(input, clearBtn) {
+            if (!input) return;
+            input.addEventListener('input', scheduleSearch);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    input.value = '';
+                    applySentSearch();
+                }
+            });
+            clearBtn?.addEventListener('click', function () {
                 input.value = '';
-                applyAttachSearch();
-            }
-        });
-        clearBtn?.addEventListener('click', function () {
-            input.value = '';
-            applyAttachSearch();
-            input.focus();
-        });
+                applySentSearch();
+                input.focus();
+            });
+        }
+
+        bindSearchInput(subjectInput, subjectClear);
+        bindSearchInput(attachInput, attachClear);
     })();
 
     // Typed attachment modal values
