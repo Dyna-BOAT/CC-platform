@@ -724,7 +724,10 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
-        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        $gridFragment = $request->boolean('grid_fragment');
+        if (! $gridFragment) {
+            app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        }
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),
@@ -750,36 +753,81 @@ class OfferComparisonController extends Controller
         }
 
         $with = [
-            'user:id,name',
             'tender:id,name,tep0_marza_percent',
-            'project:id,name',
             'bids.partner:id,naziv',
             'bids.listaPonuda.poslovniPartner:id,naziv',
             'bids.listaPonuda.grupaRadova:id,sifra,naziv',
             'bids.listaPonuda.grupeRadova:id,sifra,naziv',
-            'sheetStatuses.readyByUser:id,name',
         ];
+        if (! $gridFragment) {
+            $with[] = 'user:id,name';
+            $with[] = 'project:id,name';
+            $with[] = 'sheetStatuses.readyByUser:id,name';
+        }
         if (Schema::hasColumn('offer_comparison_bids', 'worked_by')) {
             $with[] = 'bids.workedByUser:id,name';
         }
-        if (Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
+        if (! $gridFragment && Schema::hasColumn('offer_comparison_sheet_statuses', 'worked_by')) {
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        $gridAll = false;
-        $gridPreview = false;
-        $lineTotal = (int) $comparison->lines()->count();
         $comparison->setRelation(
             'lines',
             $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
         );
-        if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
-            $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
-        }
 
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
         $composed = $composer->compose($comparison);
+        $canEditObrada = $this->canEditObrada($comparison);
+        $comparison->loadMissing('tender');
+        $marginDefined = $this->marginIsDefined($comparison);
+        $marginPercent = $this->marginPercent($comparison);
+        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        if (! $gridFragment && Schema::hasTable('offer_comparison_izlazna_drafts')) {
+            $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
+        }
+        $izlaznaLocked = $comparison->izlaznaPublished();
+        $cellNotes = $this->cellNotes($comparison);
+        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
+        $hidePredmerPrices = $this->hidePredmerPrices($comparison);
+        $showPositionTracking = $canEditObrada;
+        $sheetFilterSelected = count($pick['sheets']) === 1
+            ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
+            : '';
+
+        if ($gridFragment) {
+            $html = view('offer-comparison.partials.grid-content', compact(
+                'comparison',
+                'diff',
+                'composed',
+                'canEditObrada',
+                'cellNotes',
+                'hidePredmerPrices',
+                'izlaznaLocked',
+                'marginDefined',
+                'marginPercent',
+                'priceFormat',
+                'sheetFilterOptions',
+                'sheetFilterSelected',
+                'showPositionTracking',
+                'stampedBidIds'
+            ))->render();
+
+            return response()->json([
+                'html' => $html,
+                'sheet' => $sheetFilterSelected,
+                'counts' => $diff['counts'] ?? [],
+                'missing_materijal_count' => (int) ($diff['missing_materijal_count'] ?? 0),
+                'line_count' => count($diff['rows'] ?? []),
+                'selected_count' => (int) ($composed['selected_count'] ?? 0),
+                'total' => OfferPriceFormat::format($composed['total'] ?? 0, $priceFormat),
+            ]);
+        }
+
+        $gridAll = false;
+        $gridPreview = false;
+        $lineTotal = (int) $comparison->lines()->count();
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
         $sheetStatusMap = [];
@@ -792,13 +840,7 @@ class OfferComparisonController extends Controller
             ->where('in_predmer', true)
             ->values();
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
-        $canEditObrada = $this->canEditObrada($comparison);
         $canViewLog = $this->canViewPreparationLog($comparison);
-        $comparison->loadMissing('tender');
-        $marginDefined = $this->marginIsDefined($comparison);
-        $marginPercent = $this->marginPercent($comparison);
-        $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-        $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
             ? $this->listaDocsNotYetInComparison($comparison)
@@ -815,7 +857,6 @@ class OfferComparisonController extends Controller
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
         $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
         $sheetComments = $this->sheetComments($comparison);
-        $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
         $wholeGrid = $lineTotal > 0 && $comparison->lines->count() === $lineTotal;
         $izlaznaZipReady = $wholeGrid
@@ -826,14 +867,8 @@ class OfferComparisonController extends Controller
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
         $priceColumnPicker = $this->priceColumnPicker($comparison);
-        $sheetFilterSelected = count($pick['sheets']) === 1
-            ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
-            : '';
         $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
-        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
         $pecatIstorija = $this->pecatHistoryForView($comparison);
-        $hidePredmerPrices = $this->hidePredmerPrices($comparison);
-        $showPositionTracking = $canEditObrada;
 
         return view('offer-comparison.show', compact(
             'comparison',

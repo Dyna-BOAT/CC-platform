@@ -1,0 +1,1276 @@
+@php
+    $bids = $comparison->bids;
+    $rows = $diff['rows'] ?? [];
+    $counts = $diff['counts'] ?? [];
+    $missingMaterijalCount = (int) ($diff['missing_materijal_count'] ?? ($counts['fali_materijal'] ?? 0));
+    $fmt = fn ($n) => $n === null || $n === '' ? '—' : number_format((float) $n, 2, ',', '.');
+    $priceFormat = \App\Support\OfferPriceFormat::normalize($priceFormat ?? ($comparison->meta['price_format'] ?? null));
+    $fmtPrice = fn ($n) => \App\Support\OfferPriceFormat::format($n, $priceFormat);
+    $composed = $composed ?? ['total' => 0, 'selected_count' => 0, 'line_count' => count($rows), 'included_count' => 0];
+    $selectUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/izbor');
+    $bidDiffInfo = [];
+    $bidDiffLines = [];
+    foreach ($bids as $bid) {
+        $bidDiffInfo[(int) $bid->id] = ['missing' => 0, 'added' => 0, 'opis' => 0, 'cena' => 0, 'qty' => 0];
+        $bidDiffLines[(int) $bid->id] = ['missing' => [], 'added' => [], 'opis' => [], 'cena' => [], 'qty' => []];
+    }
+    foreach ($rows as $diffRow) {
+        if (! is_array($diffRow)) {
+            continue;
+        }
+        $inPredmer = ! empty($diffRow['in_predmer']);
+        $diffLineId = (int) ($diffRow['line_id'] ?? 0);
+        $cellsByBid = is_array($diffRow['bids'] ?? null) ? $diffRow['bids'] : [];
+        foreach ($bidDiffInfo as $bidId => $_) {
+            $cell = $cellsByBid[$bidId] ?? $cellsByBid[(string) $bidId] ?? null;
+            if (! is_array($cell)) {
+                if ($inPredmer) {
+                    $bidDiffInfo[$bidId]['missing']++;
+                    if ($diffLineId > 0) {
+                        $bidDiffLines[$bidId]['missing'][] = $diffLineId;
+                    }
+                }
+                continue;
+            }
+            foreach (['missing' => 'missing', 'added' => 'added', 'opis_changed' => 'opis', 'cena_diff' => 'cena', 'qty_diff' => 'qty'] as $field => $kind) {
+                if (($kind === 'missing' && $inPredmer && ! empty($cell[$field]))
+                    || ($kind !== 'missing' && ! empty($cell[$field]))) {
+                    $bidDiffInfo[$bidId][$kind]++;
+                    if ($diffLineId > 0) {
+                        $bidDiffLines[$bidId][$kind][] = $diffLineId;
+                    }
+                }
+            }
+        }
+    }
+    $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+    $formulaJedinicna = trim((string) ($formulaJedinicna ?? ($formulaForGrid['jedinicna'] ?? '')));
+    $formulaKolicina = trim((string) ($formulaKolicina ?? ($formulaForGrid['kolicina'] ?? '')));
+    $formulaUkupno = trim((string) ($formulaUkupno ?? ($formulaForGrid['ukupno'] ?? '')));
+@endphp
+
+            @php
+                $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+                $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+                $formulaJcLabel = trim((string) ($formulaJedinicna ?? ($formulaForGrid['jedinicna'] ?? '')));
+                $formulaKolLabel = trim((string) ($formulaKolicina ?? ($formulaForGrid['kolicina'] ?? '')));
+                $formulaUkLabel = trim((string) ($formulaUkupno ?? ($formulaForGrid['ukupno'] ?? '')));
+                if ($formulaUkLabel === 'jedinicna_x_kolicina') {
+                    $formulaUkLabel = '';
+                }
+                $ocHeaderNorm = function ($label): string {
+                    if (is_array($label)) {
+                        $parts = [];
+                        array_walk_recursive($label, function ($item) use (&$parts) {
+                            if (is_string($item) || is_numeric($item)) {
+                                $text = trim((string) $item);
+                                if ($text !== '') {
+                                    $parts[] = $text;
+                                }
+                            }
+                        });
+                        $label = trim(implode(' ', $parts));
+                    }
+                    $text = is_string($label) || is_numeric($label) ? trim((string) $label) : '';
+                    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+
+                    return $text === '' ? '' : \Illuminate\Support\Str::slug(mb_strtolower($text), '_');
+                };
+                $ocIndexByLabel = function (array $headers, string $wanted) use ($ocHeaderNorm): ?int {
+                    $wantedNorm = $ocHeaderNorm($wanted);
+                    if ($wantedNorm === '') {
+                        return null;
+                    }
+                    foreach ($headers as $index => $header) {
+                        if ($ocHeaderNorm($header) === $wantedNorm) {
+                            return (int) $index;
+                        }
+                    }
+
+                    return null;
+                };
+                $sheetBlocks = [];
+                if ($excelGrids !== []) {
+                    foreach ($rows as $gridRow) {
+                        $gridKey = trim((string) ($gridRow['source_file'] ?? '')).'||'.trim((string) ($gridRow['source_sheet'] ?? ''));
+                        if (! isset($sheetBlocks[$gridKey])) {
+                            $gridMeta = $excelGrids[$gridKey] ?? null;
+                            $savedCols = is_array($comparison->meta['value_columns'][$gridKey] ?? null) ? $comparison->meta['value_columns'][$gridKey] : null;
+                            $rawHeaders = is_array($gridMeta['headers'] ?? null) ? $gridMeta['headers'] : [];
+                            $flatHeaders = [];
+                            foreach ($rawHeaders as $rawHeader) {
+                                if (is_array($rawHeader)) {
+                                    $parts = [];
+                                    array_walk_recursive($rawHeader, function ($item) use (&$parts) {
+                                        if (is_string($item) || is_numeric($item)) {
+                                            $text = trim((string) $item);
+                                            if ($text !== '') {
+                                                $parts[] = $text;
+                                            }
+                                        }
+                                    });
+                                    $flatHeaders[] = trim(implode(' ', $parts));
+                                } else {
+                                    $flatHeaders[] = is_string($rawHeader) || is_numeric($rawHeader) ? trim((string) $rawHeader) : '';
+                                }
+                            }
+                            $cenaIndex = is_array($savedCols) && array_key_exists('cena', $savedCols) ? $savedCols['cena'] : ($gridMeta['cena_index'] ?? null);
+                            $kolicinaIndex = is_array($savedCols) && array_key_exists('kolicina', $savedCols) ? $savedCols['kolicina'] : null;
+                            $ukupnoIndex = is_array($savedCols) && array_key_exists('ukupno', $savedCols) ? $savedCols['ukupno'] : ($gridMeta['ukupno_index'] ?? null);
+                            $cenaIndexes = [];
+                            if (is_array($savedCols) && isset($savedCols['cena_indexes']) && is_array($savedCols['cena_indexes'])) {
+                                $cenaIndexes = array_map('intval', $savedCols['cena_indexes']);
+                            }
+                            if ($cenaIndex !== null && $cenaIndex !== '') {
+                                $cenaIndexes[] = (int) $cenaIndex;
+                            }
+                            $cenaIndexes = array_values(array_unique($cenaIndexes));
+                            $formulaJcIndex = $ocIndexByLabel($flatHeaders, $formulaJcLabel);
+                            $formulaKolIndex = $ocIndexByLabel($flatHeaders, $formulaKolLabel);
+                            $formulaUkIndex = $ocIndexByLabel($flatHeaders, $formulaUkLabel);
+                            if ($formulaJcIndex !== null) {
+                                $cenaIndex = $formulaJcIndex;
+                            }
+                            if ($formulaKolIndex !== null) {
+                                $kolicinaIndex = $formulaKolIndex;
+                            }
+                            if ($formulaUkIndex !== null) {
+                                $ukupnoIndex = $formulaUkIndex;
+                            }
+                            $ocKindIndex = function (array $headers, string $kind): ?int {
+                                foreach ($headers as $hi => $hLabel) {
+                                    if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($hLabel)) === $kind) {
+                                        return (int) $hi;
+                                    }
+                                }
+
+                                return null;
+                            };
+                            if ($cenaIndex === null || $cenaIndex === '') {
+                                $cenaIndex = $ocKindIndex($flatHeaders, 'cena');
+                            }
+                            if ($kolicinaIndex === null || $kolicinaIndex === '') {
+                                $kolicinaIndex = $ocKindIndex($flatHeaders, 'kolicina');
+                            }
+                            if ($ukupnoIndex === null || $ukupnoIndex === '') {
+                                $ukupnoIndex = $ocKindIndex($flatHeaders, 'ukupno');
+                            }
+                            // Ako picker još nije sačuvan i meta nema cena_index — auto-detektuj
+                            // kolone cena/ukupno iz headera (isti kriterijum kao checkbox UI).
+                            if ($cenaIndexes === [] && ! is_array($savedCols)) {
+                                foreach ($flatHeaders as $hi => $hLabel) {
+                                    $hKind = \App\Support\PredmerHeaderColumns::kind((string) $hLabel);
+                                    if ($hKind === 'cena') {
+                                        $cenaIndexes[] = (int) $hi;
+                                    }
+                                    if ($hKind === 'ukupno' && ($ukupnoIndex === null || $ukupnoIndex === '')) {
+                                        $ukupnoIndex = (int) $hi;
+                                    }
+                                }
+                                $cenaIndexes = array_values(array_unique($cenaIndexes));
+                                if ($cenaIndexes !== [] && ($cenaIndex === null || $cenaIndex === '')) {
+                                    $cenaIndex = $cenaIndexes[0];
+                                }
+                            }
+                            $sheetBlocks[$gridKey] = [
+                                'file' => (string) ($gridRow['source_file'] ?? ''),
+                                'sheet' => (string) ($gridRow['source_sheet'] ?? ''),
+                                'headers' => $flatHeaders,
+                                'bid_columns' => \App\Support\PredmerHeaderColumns::fromOpis($flatHeaders),
+                                'cena_index' => $cenaIndex,
+                                'kolicina_index' => $kolicinaIndex,
+                                'ukupno_index' => $ukupnoIndex,
+                                'cena_indexes' => $cenaIndexes,
+                                'header_height_px' => $gridMeta['header_height_px'] ?? null,
+                                'rows' => [],
+                            ];
+                        }
+                        $sheetBlocks[$gridKey]['rows'][] = $gridRow;
+                    }
+                }
+                if ($sheetBlocks === []) {
+                    $sheetBlocks['__legacy__'] = [
+                        'file' => '',
+                        'sheet' => '',
+                        'headers' => [],
+                        'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                        'cena_index' => null,
+                        'ukupno_index' => null,
+                        'cena_indexes' => [],
+                        'rows' => $rows,
+                    ];
+                }
+                // Keep marked rekapitulacija sheets in the page so price picks can paint their formulas live.
+                foreach (\App\Support\ExcelSheetCopy::listedSheets($comparison) as $extraRecap) {
+                    $extraFile = (string) ($extraRecap['file'] ?? '');
+                    $extraSheet = (string) ($extraRecap['sheet'] ?? '');
+                    if ($extraFile === '' && $extraSheet === '') {
+                        continue;
+                    }
+                    $already = false;
+                    foreach ($sheetBlocks as $existingBlock) {
+                        if (\App\Support\ExcelSheetCopy::sameSheet(
+                            (string) ($existingBlock['file'] ?? ''),
+                            (string) ($existingBlock['sheet'] ?? ''),
+                            $extraFile,
+                            $extraSheet
+                        )) {
+                            $already = true;
+                            break;
+                        }
+                    }
+                    if ($already) {
+                        continue;
+                    }
+                    $sheetBlocks[$extraFile.'||'.$extraSheet] = [
+                        'file' => $extraFile,
+                        'sheet' => $extraSheet,
+                        'headers' => [],
+                        'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                        'cena_index' => null,
+                        'kolicina_index' => null,
+                        'ukupno_index' => null,
+                        'cena_indexes' => [],
+                        'header_height_px' => null,
+                        'rows' => [],
+                    ];
+                }
+                $selectedSheetOpt = null;
+                foreach (($sheetFilterOptions ?? []) as $sheetOpt) {
+                    if (($sheetOpt['key'] ?? '') !== '' && ($sheetOpt['key'] ?? '') === ($sheetFilterSelected ?? '')) {
+                        $selectedSheetOpt = $sheetOpt;
+                        break;
+                    }
+                }
+                if (is_array($selectedSheetOpt)) {
+                    $selectedFile = trim((string) ($selectedSheetOpt['file'] ?? ''));
+                    $selectedSheetName = trim((string) ($selectedSheetOpt['sheet'] ?? ''));
+                    $selectedBlockExists = false;
+                    foreach ($sheetBlocks as $existingBlock) {
+                        if (\App\Support\ExcelSheetCopy::sameSheet(
+                            (string) ($existingBlock['file'] ?? ''),
+                            (string) ($existingBlock['sheet'] ?? ''),
+                            $selectedFile,
+                            $selectedSheetName
+                        )) {
+                            $selectedBlockExists = true;
+                            break;
+                        }
+                    }
+                    if (! $selectedBlockExists && ($selectedFile !== '' || $selectedSheetName !== '')) {
+                        unset($sheetBlocks['__legacy__']);
+                        $sheetBlocks[$selectedFile.'||'.$selectedSheetName] = [
+                            'file' => $selectedFile,
+                            'sheet' => $selectedSheetName,
+                            'headers' => [],
+                            'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                            'cena_index' => null,
+                            'kolicina_index' => null,
+                            'ukupno_index' => null,
+                            'cena_indexes' => [],
+                            'header_height_px' => null,
+                            'rows' => [],
+                        ];
+                    }
+                }
+                $composedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+                $ocSheetTabItems = [];
+                $ocDefaultSheetTab = '__all__';
+                foreach ($sheetBlocks as $tabKey => $tabBlock) {
+                    $tabSheet = (string) ($tabBlock['sheet'] ?? '');
+                    $tabFile = (string) ($tabBlock['file'] ?? '');
+                    $tabIsRecap = \App\Support\ExcelSheetCopy::isRecapSheet($comparison, $tabFile, $tabSheet);
+                    $ocSheetTabItems[] = [
+                        'key' => (string) $tabKey,
+                        'label' => $tabSheet !== '' ? $tabSheet : 'Sheet',
+                        'file' => $tabFile,
+                        'recap' => $tabIsRecap,
+                        'rows' => count($tabBlock['rows'] ?? []),
+                    ];
+                    if ($ocDefaultSheetTab === '__all__' && ! $tabIsRecap) {
+                        $ocDefaultSheetTab = (string) $tabKey;
+                    }
+                }
+                if ($ocDefaultSheetTab === '__all__' && $ocSheetTabItems !== []) {
+                    $ocDefaultSheetTab = (string) $ocSheetTabItems[0]['key'];
+                }
+            @endphp
+            @if(count($ocSheetTabItems) > 1)
+                <div id="oc-sheet-tabs" data-active="{{ $ocDefaultSheetTab }}" role="tablist" aria-label="Sheetovi predmera">
+                    <button type="button" class="btn btn-sm btn-outline-dark" data-oc-sheet-tab="__all__">Svi</button>
+                    @foreach($ocSheetTabItems as $tabItem)
+                        <button type="button"
+                                class="btn btn-sm {{ $tabItem['key'] === $ocDefaultSheetTab ? 'btn-dark' : 'btn-outline-dark' }}"
+                                data-oc-sheet-tab="{{ $tabItem['key'] }}"
+                                data-oc-sheet-recap="{{ $tabItem['recap'] ? '1' : '0' }}"
+                                title="{{ $tabItem['file'] !== '' ? $tabItem['file'].' · ' : '' }}{{ $tabItem['label'] }}">
+                            {{ \Illuminate\Support\Str::limit($tabItem['label'], 28) }}
+                            @if($tabItem['recap'])
+                                <span class="badge text-bg-secondary">Rekap</span>
+                            @endif
+                        </button>
+                    @endforeach
+                    <span class="oc-tab-hint">Jedan sheet + rekapitulacija — brži prikaz</span>
+                </div>
+            @endif
+            <div id="oc-formula-status" class="px-2 py-1 border-bottom bg-white small" hidden></div>
+            @foreach($sheetBlocks as $blockKey => $block)
+            @php
+                $excelHeaders = $block['headers'];
+                $useExcelGrid = $excelHeaders !== [];
+                $pinIndexes = [];
+                if ($useExcelGrid) {
+                    $opisPinned = false;
+                    foreach ($excelHeaders as $pinHeaderIndex => $pinHeaderLabel) {
+                        $pinField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($pinHeaderLabel));
+                        if ($pinField === 'sifra' || $pinField === 'redni_broj') {
+                            $pinIndexes[(int) $pinHeaderIndex] = $pinField === 'sifra' ? 'sifra' : 'redni';
+                        } elseif ($pinField === 'opis' && ! $opisPinned) {
+                            $pinIndexes[(int) $pinHeaderIndex] = 'opis';
+                            $opisPinned = true;
+                        }
+                    }
+                    if (! $opisPinned) {
+                        $opisAt = \App\Support\PredmerHeaderColumns::opisIndex($excelHeaders);
+                        $pinIndexes[(int) ($opisAt ?? 0)] = 'opis';
+                    }
+                }
+                $bidColumns = $block['bid_columns'] ?? \App\Support\PredmerHeaderColumns::legacyBidColumns();
+                $bidColCount = max(1, count($bidColumns));
+                $blockCenaIndexes = array_map('intval', $block['cena_indexes'] ?? []);
+                $blockFormulaCena = ($block['cena_index'] ?? null) !== null && ($block['cena_index'] ?? '') !== '' ? (int) $block['cena_index'] : null;
+                $blockFormulaKol = ($block['kolicina_index'] ?? null) !== null && ($block['kolicina_index'] ?? '') !== '' ? (int) $block['kolicina_index'] : null;
+                $blockFormulaUk = ($block['ukupno_index'] ?? null) !== null && ($block['ukupno_index'] ?? '') !== '' ? (int) $block['ukupno_index'] : null;
+                if ($blockFormulaCena === null) {
+                    foreach ($blockCenaIndexes as $fallbackCena) {
+                        if ($fallbackCena === $blockFormulaKol || $fallbackCena === $blockFormulaUk) {
+                            continue;
+                        }
+                        $blockFormulaCena = $fallbackCena;
+                        break;
+                    }
+                }
+                $ocGridNumber = function ($raw) {
+                    if (is_array($raw)) {
+                        $parts = [];
+                        array_walk_recursive($raw, function ($item) use (&$parts) {
+                            if (is_string($item) || is_numeric($item)) {
+                                $text = trim((string) $item);
+                                if ($text !== '') {
+                                    $parts[] = $text;
+                                }
+                            }
+                        });
+                        $raw = trim(implode(' ', $parts));
+                    }
+
+                    return \App\Support\LocalizedNumber::parse(is_scalar($raw) ? $raw : null);
+                };
+            @endphp
+            @php
+                $sheetIsRecap = \App\Support\ExcelSheetCopy::isRecapSheet($comparison, (string) ($block['file'] ?? ''), (string) ($block['sheet'] ?? ''));
+                $excelCopy = $sheetIsRecap
+                    ? \App\Support\ExcelSheetCopy::resolve(
+                        $comparison,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($block['rows'] ?? null) ? $block['rows'] : []
+                    )
+                    : \App\Support\ExcelSheetCopy::find(
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? '')
+                    );
+                if ($sheetIsRecap && is_array($excelCopy)) {
+                    $excelCopy = \App\Support\ExcelSheetCopy::fillDisplayedCrossSheets(
+                        $excelCopy,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
+                    );
+                }
+                $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
+                $blockHasNaknadni = false;
+                foreach ($block['rows'] as $naknadniProbe) {
+                    if (! empty($naknadniProbe['naknadni_radovi'])) {
+                        $blockHasNaknadni = true;
+                        break;
+                    }
+                }
+                $onlyNaknadniRows = $showExcelCopy && ! $sheetIsRecap && $blockHasNaknadni;
+                $showTrackingTable = (! $showExcelCopy && ! $sheetIsRecap) || $onlyNaknadniRows;
+                $placedNaknadniIds = [];
+            @endphp
+            @php
+                $ocBlockKey = (string) $blockKey;
+                $ocBlockHidden = count($ocSheetTabItems) > 1
+                    && $ocDefaultSheetTab !== '__all__'
+                    && $ocBlockKey !== $ocDefaultSheetTab
+                    && ! $sheetIsRecap;
+            @endphp
+            <div class="js-oc-sheet-block mb-3{{ $ocBlockHidden ? ' oc-sheet-hidden' : '' }}"
+                 data-oc-sheet-key="{{ $ocBlockKey }}"
+                 data-sheet="{{ $block['sheet'] }}"
+                 data-file="{{ $block['file'] !== '' ? $block['file'] : '__other__' }}"
+                 @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
+            @php
+                $manualHeaderJson = [];
+                foreach ($excelHeaders as $manualHeaderIndex => $manualHeaderLabel) {
+                    $manualHeaderText = \App\Support\PredmerHeaderColumns::scalarLabel($manualHeaderLabel);
+                    $manualHeaderJson[] = [
+                        'index' => (int) $manualHeaderIndex,
+                        'label' => $manualHeaderText !== '' ? $manualHeaderText : ('Kolona '.((int) $manualHeaderIndex + 1)),
+                        'field' => \App\Support\PredmerHeaderColumns::field($manualHeaderText),
+                    ];
+                }
+            @endphp
+            <script type="application/json" class="js-oc-predmer-headers">@json($manualHeaderJson)</script>
+            @if($useExcelGrid || $sheetIsRecap)
+                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0">
+                    {{ $block['file'] }}{{ ($block['file'] ?? '') !== '' && ($block['sheet'] ?? '') !== '' ? ' · ' : '' }}{{ $block['sheet'] }}
+                    @if($sheetIsRecap)
+                        <span class="badge text-bg-secondary ms-1">Rekapitulacija</span>
+                    @endif
+                </div>
+            @endif
+            @if($showExcelCopy)
+                @php
+                    $recapCalc = [];
+                    $recapLines = [];
+                    $offerByExcel = [];
+                    $canWriteOffer = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
+                    $naknadniPending = [];
+                    foreach ($block['rows'] as $recapRow) {
+                        $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
+                        if ($recapExcelRow < 1) {
+                            continue;
+                        }
+                        $isManualInsert = ! empty($recapRow['naknadni_radovi']);
+                        if ($isManualInsert) {
+                            $naknadniPending[] = [
+                                'excel_row' => $recapExcelRow,
+                                'sort' => (int) ($recapRow['sort_order'] ?? 0),
+                                'line_id' => (int) ($recapRow['line_id'] ?? 0),
+                                'values' => is_array($recapRow['grid_cells'] ?? null) ? array_values($recapRow['grid_cells']) : [],
+                                'offer' => null,
+                            ];
+                        } else {
+                            $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
+                            $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                        }
+                        if ($sheetIsRecap || empty($showPositionTracking)) {
+                            continue;
+                        }
+                        if (($recapRow['grid_section'] ?? '') === 'recap' || ($recapRow['grid_layout'] ?? '') === 'exception') {
+                            continue;
+                        }
+                        if (! empty($recapRow['nije_pozicija']) || ! empty($recapRow['van_obrade'])) {
+                            continue;
+                        }
+                        $offerLineId = (int) ($recapRow['line_id'] ?? 0);
+                        if ($offerLineId < 1) {
+                            continue;
+                        }
+                        $offerSelectedBid = $recapRow['selected_bid_id'] ?? null;
+                        $offerSelectedRad = $recapRow['selected_rad_bid_id'] ?? null;
+                        $offerSelectedMat = $recapRow['selected_materijal_bid_id'] ?? null;
+                        $offerPickedPredmer = $offerSelectedBid === null && $offerSelectedRad === null && $offerSelectedMat === null;
+                        $offerMatch = (string) ($recapRow['match_key'] ?? '');
+                        $offerIzmena = is_array($comparison->meta['jc_izmena_pick'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['jc_izmena_pick'][(string) $offerLineId]
+                            : [];
+                        $offerComposed = $composedByLine->get($offerLineId);
+                        $offerCenaRaw = is_array($offerComposed) && ($offerComposed['cena'] ?? null) !== null && ($offerComposed['cena'] ?? '') !== ''
+                            ? (float) $offerComposed['cena']
+                            : null;
+                        $offerPecatMap = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+                        $offerPecat = is_array($offerPecatMap[(string) $offerLineId] ?? null) ? $offerPecatMap[(string) $offerLineId] : null;
+                        $offerPecatBid = (int) ($offerPecat['bid_id'] ?? 0);
+                        $offerPecatOn = $offerPecatBid > 0 && (
+                            (int) ($offerSelectedBid ?? 0) === $offerPecatBid
+                            || (int) ($offerSelectedRad ?? 0) === $offerPecatBid
+                            || (int) ($offerSelectedMat ?? 0) === $offerPecatBid
+                        );
+                        $offerHasSelection = ! $offerPickedPredmer;
+                        $offerIzborFi = is_array($comparison->meta['izbor_fi'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['izbor_fi'][(string) $offerLineId]
+                            : null;
+                        if ($offerPecatOn && isset($offerPecat['margin_percent'])) {
+                            $offerMargin = (float) $offerPecat['margin_percent'];
+                        } elseif ($offerHasSelection && isset($offerIzborFi['margin_percent'])) {
+                            $offerMargin = (float) $offerIzborFi['margin_percent'];
+                        } elseif ($offerHasSelection && ($marginDefined ?? false)) {
+                            $offerMargin = (float) ($marginPercent ?? 0);
+                        } else {
+                            $offerMargin = null;
+                        }
+                        $offerFactor = $offerMargin !== null ? (1 + ($offerMargin / 100)) : 1.0;
+                        $offerUnit = ($offerHasSelection && $offerCenaRaw !== null && $offerMargin !== null)
+                            ? \App\Support\OfferPriceFormat::round($offerCenaRaw * $offerFactor, $priceFormat)
+                            : null;
+                        if ($offerPecatOn && isset($offerPecat['cena']) && is_numeric($offerPecat['cena'])) {
+                            $offerUnit = (float) $offerPecat['cena'];
+                        }
+                        $offerPencil = is_array($comparison->meta['predmer_jc_izmena'][(string) $offerLineId] ?? null)
+                            ? $comparison->meta['predmer_jc_izmena'][(string) $offerLineId]
+                            : null;
+                        if (is_array($offerPencil) && isset($offerPencil['cena']) && is_numeric($offerPencil['cena'])) {
+                            $offerUnit = (float) $offerPencil['cena'];
+                        }
+                        $offerQty = null;
+                        $offerQtyCells = is_array($recapRow['grid_cells'] ?? null) ? $recapRow['grid_cells'] : [];
+                        if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
+                            $offerQty = $ocGridNumber($offerQtyCells[$blockFormulaKol] ?? $offerQtyCells[(string) $blockFormulaKol] ?? null);
+                        }
+                        if ($offerQty === null && $recapRow['predmer_kolicina'] !== null && $recapRow['predmer_kolicina'] !== '') {
+                            $offerQty = (float) $recapRow['predmer_kolicina'];
+                        }
+                        $offerRowView = $recapRow;
+                        if ($offerQty !== null) {
+                            $offerRowView['formula_kolicina'] = $offerQty;
+                        }
+                        $builtOffer = [
+                            'row' => $offerRowView,
+                            'line_id' => $offerLineId,
+                            'match_key' => $offerMatch,
+                            'selected_bid' => $offerSelectedBid ?? '',
+                            'selected_rad' => $offerSelectedRad ?? '',
+                            'selected_mat' => $offerSelectedMat ?? '',
+                            'notes' => is_array(($cellNotes ?? [])[$offerMatch] ?? null) ? $cellNotes[$offerMatch] : [],
+                            'izmena' => $offerIzmena,
+                            'file' => trim((string) ($recapRow['source_file'] ?? '')),
+                            'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
+                            'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
+                            'applied_fi' => $offerMargin,
+                            'cmp_kinds' => implode(' ', array_values(array_unique(array_filter(array_merge(
+                                is_array($recapRow['filters'] ?? null) ? $recapRow['filters'] : [trim((string) ($recapRow['kind'] ?? 'ok'))],
+                                (! empty($recapRow['fali_materijal']) || ! empty($recapRow['fali_izvodjenje'])) ? ['fali_materijal'] : [],
+                                ! empty($recapRow['naknadni_radovi']) ? ['naknadni'] : []
+                            ))))),
+                        ];
+                        if ($isManualInsert) {
+                            foreach ($naknadniPending as $pendingIndex => $pendingRow) {
+                                if ((int) $pendingRow['line_id'] === $offerLineId && (int) $pendingRow['excel_row'] === $recapExcelRow) {
+                                    $naknadniPending[$pendingIndex]['offer'] = $builtOffer;
+                                    break;
+                                }
+                            }
+                        } else {
+                            $offerByExcel[$recapExcelRow] = $builtOffer;
+                        }
+                    }
+                    $sheetFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
+                    foreach ($sheetFormulaValues as $formulaSheetTitle => $formulaSheetRows) {
+                        $formulaSheetMatches = \App\Support\ExcelSheetCopy::sameFormulaSheet((string) ($block['sheet'] ?? ''), (string) $formulaSheetTitle);
+                        if (! $formulaSheetMatches || ! is_array($formulaSheetRows)) {
+                            continue;
+                        }
+                        foreach ($formulaSheetRows as $formulaExcelRow => $formulaCols) {
+                            if (! is_array($formulaCols)) {
+                                continue;
+                            }
+                            $formulaRowNo = (int) $formulaExcelRow;
+                            $existingFormula = is_array($recapCalc[$formulaRowNo] ?? null) ? $recapCalc[$formulaRowNo] : [];
+                            foreach ($formulaCols as $formulaIndex => $formulaRaw) {
+                                $existingRaw = $existingFormula[$formulaIndex] ?? null;
+                                $existingBlank = $existingRaw === null || $existingRaw === '' || (is_numeric($existingRaw) && abs((float) $existingRaw) < 0.0000001);
+                                $incomingNumber = is_numeric($formulaRaw) && abs((float) $formulaRaw) >= 0.0000001;
+                                if ($existingBlank && ($incomingNumber || $existingRaw === null || $existingRaw === '')) {
+                                    $existingFormula[$formulaIndex] = $formulaRaw;
+                                }
+                            }
+                            $recapCalc[$formulaRowNo] = $existingFormula;
+                        }
+                    }
+                    $insertTemplates = [];
+                    foreach (is_array($excelCopy['rows'] ?? null) ? $excelCopy['rows'] : [] as $copyRow) {
+                        $insertTemplates[(int) ($copyRow['excel_row'] ?? 0)] = is_array($copyRow['cells'] ?? null) ? $copyRow['cells'] : [];
+                    }
+                    usort($naknadniPending, function (array $a, array $b): int {
+                        $sort = $a['sort'] <=> $b['sort'];
+
+                        return $sort !== 0 ? $sort : ($a['line_id'] <=> $b['line_id']);
+                    });
+                    $insertsByRow = [];
+                    foreach ($naknadniPending as $pendingRow) {
+                        $pendingExcelRow = (int) $pendingRow['excel_row'];
+                        $templateCells = $insertTemplates[$pendingExcelRow] ?? null;
+                        if (! is_array($templateCells)) {
+                            continue;
+                        }
+                        $pendingValues = is_array($pendingRow['values']) ? $pendingRow['values'] : [];
+                        $builtCells = [];
+                        $hasText = false;
+                        foreach ($templateCells as $templateCell) {
+                            if (! is_array($templateCell)) {
+                                continue;
+                            }
+                            if (! empty($templateCell['skip'])) {
+                                $builtCells[] = ['skip' => 1];
+                                continue;
+                            }
+                            $cellIndex = (int) ($templateCell['i'] ?? count($builtCells));
+                            $rawValue = $pendingValues[$cellIndex] ?? $pendingValues[(string) $cellIndex] ?? '';
+                            $cellText = is_scalar($rawValue) ? trim((string) $rawValue) : '';
+                            if ($cellText !== '') {
+                                $hasText = true;
+                            }
+                            $builtCell = [
+                                'i' => $cellIndex,
+                                't' => $cellText,
+                                'formula' => '',
+                                'style' => [],
+                            ];
+                            if ((int) ($templateCell['cs'] ?? 1) > 1) {
+                                $builtCell['cs'] = (int) $templateCell['cs'];
+                            }
+                            $builtCells[] = $builtCell;
+                        }
+                        if (! $hasText && $pendingValues !== []) {
+                            $cursor = 0;
+                            foreach ($builtCells as $builtIndex => $builtCell) {
+                                if (! empty($builtCell['skip'])) {
+                                    continue;
+                                }
+                                $rawValue = $pendingValues[$cursor] ?? '';
+                                $builtCells[$builtIndex]['t'] = is_scalar($rawValue) ? trim((string) $rawValue) : '';
+                                $cursor++;
+                            }
+                        }
+                        $insertsByRow[$pendingExcelRow][] = [
+                            'line_id' => (int) $pendingRow['line_id'],
+                            'cells' => $builtCells,
+                            'offer' => is_array($pendingRow['offer'] ?? null) ? $pendingRow['offer'] : null,
+                        ];
+                        $placedNaknadniIds[(int) $pendingRow['line_id']] = true;
+                    }
+                    if (is_array($excelCopy['rows'] ?? null)) {
+                        foreach ($excelCopy['rows'] as $copyIndex => $copyRow) {
+                            $copyExcelRow = (int) ($copyRow['excel_row'] ?? 0);
+                            $excelCopy['rows'][$copyIndex]['inserts'] = $insertsByRow[$copyExcelRow] ?? [];
+                        }
+                    }
+                    $unplacedNaknadni = false;
+                    foreach ($block['rows'] as $naknadniProbe) {
+                        if (empty($naknadniProbe['naknadni_radovi'])) {
+                            continue;
+                        }
+                        if (! isset($placedNaknadniIds[(int) ($naknadniProbe['line_id'] ?? 0)])) {
+                            $unplacedNaknadni = true;
+                            break;
+                        }
+                    }
+                    $onlyNaknadniRows = $unplacedNaknadni;
+                    $showTrackingTable = $unplacedNaknadni;
+                @endphp
+                @if(! $sheetIsRecap && $canWriteOffer)
+                    <div class="small px-2 py-1 border border-bottom-0" style="background:#fff6d8;">
+                        Žuti plus ubacuje naknadnu poziciju odmah ispod tog reda. Sačuvan red je sivo-plav, na tom mestu.
+                    </div>
+                @endif
+                @include('offer-comparison.partials.recap-table', [
+                    'recapTable' => $excelCopy,
+                    'recapCalc' => $recapCalc,
+                    'recapLines' => $recapLines,
+                    'recapHeading' => '',
+                    'offerCols' => ! empty($showPositionTracking) && ! $sheetIsRecap,
+                    'offerByExcel' => $offerByExcel,
+                    'offerCenaIndex' => $sheetIsRecap ? null : $blockFormulaCena,
+                    'offerUkupnoIndex' => $sheetIsRecap ? null : $blockFormulaUk,
+                    'formulaCellsOnly' => $sheetIsRecap,
+                    'canWriteOffer' => $canWriteOffer,
+                    'allowInsert' => ! $sheetIsRecap && $canWriteOffer,
+                    'crossSheetLookup' => [
+                        'file' => (string) ($block['file'] ?? ''),
+                        'sheets' => is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        'formulas' => is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        'calculated' => is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [],
+                    ],
+                ])
+            @endif
+            @if($sheetIsRecap && ! $showExcelCopy)
+                <div class="alert alert-light border m-2 mb-0">
+                    Sheet <strong>{{ $block['sheet'] }}</strong> je označen kao rekapitulacija. Kopija iz Excela nije sačuvana u ovom poređenju, zato se tabela ovde ne vidi. Primeni sheetove da se učita kakav jeste. Izbor cena se tada resetuje.
+                </div>
+            @endif
+            @if($showTrackingTable)
+            @if(! empty($onlyNaknadniRows))
+                <div class="small fw-semibold px-2 py-1 bg-light border border-bottom-0 mt-3">Naknadne pozicije</div>
+            @endif
+            <table class="table table-bordered table-sm oc-table mb-0 js-cmp-table @if($loop->first && empty($onlyNaknadniRows)) @endif"
+                   @if($loop->first && empty($onlyNaknadniRows)) id="cmp-table" @endif
+                   data-select-url="{{ $selectUrlTpl }}">
+                <thead class="table-light">
+                    <tr>
+                        @if($useExcelGrid)
+                            @foreach($excelHeaders as $headerIndex => $headerLabel)
+                                @php
+                                    $headerKindForRole = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
+                                    $headerRole = null;
+                                    if ($headerKindForRole === 'ukupno' || ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk)) {
+                                        $headerRole = 'Cena ukupno';
+                                    } elseif ($blockFormulaCena !== null && (int) $headerIndex === $blockFormulaCena) {
+                                        $headerRole = 'Jedinična cena';
+                                    } elseif ($headerKindForRole === 'kolicina' || ($blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol)) {
+                                        $headerRole = 'Količina';
+                                    }
+                                @endphp
+                                @php
+                                    $headerText = \App\Support\PredmerHeaderColumns::scalarLabel($headerLabel);
+                                    $headerField = \App\Support\PredmerHeaderColumns::field($headerText);
+                                    if ($blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) {
+                                        $headerField = 'kolicina';
+                                    } elseif ($blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) {
+                                        $headerField = 'cena';
+                                    } elseif ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) {
+                                        $headerField = 'ukupno';
+                                    }
+                                @endphp
+                                <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
+                                    <span class="d-inline-flex align-items-start gap-1">
+                                        <span>
+                                            {{ is_scalar($headerLabel) ? $headerLabel : '' }}
+                                            @if($headerRole)
+                                                <span class="badge text-bg-light border fw-normal d-block mt-1">{{ $headerRole }}</span>
+                                            @endif
+                                        </span>
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="g-{{ $headerIndex }}" title="Kopiraj celu kolonu za Excel">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </span>
+                                </th>
+                            @endforeach
+                        @else
+                        @foreach(['Oznaka', 'Šifra / rb', 'Opis predmer', 'JM', 'Predmer kol.', 'Predmer jc', 'Predmer uk.', 'Isporuka predmer'] as $legacyIndex => $legacyLabel)
+                        <th @if($legacyIndex === 1) class="oc-pin oc-pin-sifra" data-oc-pin="p-1" @elseif($legacyIndex === 2) class="oc-pin oc-pin-opis" data-oc-pin="p-2" @endif>
+                            <span class="d-inline-flex align-items-start gap-1">
+                                <span>{{ $legacyLabel }}</span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu za Excel">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </span>
+                        </th>
+                        @endforeach
+                        @endif
+                        @if(! empty($showPositionTracking))
+                        @foreach($bids as $bid)
+                            <th colspan="{{ $bidColCount }}" class="text-center" data-bid-col="{{ $bid->id }}">
+                                <span class="d-inline-flex align-items-center justify-content-center gap-1">
+                                    <span>{{ $bid->displayLabel() }}</span>
+                                    @include('offer-comparison.partials.bid-diff-icons', ['bid' => $bid])
+                                    @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                        <button type="button"
+                                                class="btn btn-link btn-sm p-0 text-dark js-oc-stamp"
+                                                data-bid-id="{{ $bid->id }}"
+                                                data-bid-rucna="{{ $bid->isRucnaKalkulacija() ? '1' : '0' }}"
+                                                data-bid-label="{{ $bid->displayLabel() }}"
+                                                title="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečatirano — pregled izbora i procenat izlazne jedinične' : 'Pečat — pregled izbora i procenat izlazne jedinične' }}"
+                                                aria-label="{{ ! empty($stampedBidIds[(int) $bid->id]) ? 'Pečat postoji' : 'Pečat, pregled izbora' }}">
+                                            <svg class="oc-stamp-svg {{ ! empty($stampedBidIds[(int) $bid->id]) ? 'is-solid' : '' }}" viewBox="0 0 512 512" aria-hidden="true">
+                                                <path d="M312 201.8c0-17.4 9.2-33.2 19.9-47C344.5 138.5 352 118.1 352 96c0-53-43-96-96-96s-96 43-96 96c0 22.1 7.5 42.5 20.1 58.8c10.7 13.8 19.9 29.6 19.9 47c0 29.9-24.3 54.2-54.2 54.2H112C50.1 256 0 306.1 0 368c0 20.9 13.4 38.7 32 45.3V464c0 26.5 21.5 48 48 48H432c26.5 0 48-21.5 48-48V413.3c18.6-6.6 32-24.4 32-45.3c0-61.9-50.1-112-112-112H366.2c-29.9 0-54.2-24.3-54.2-54.2zM416 416v32H96V416H416z"/>
+                                            </svg>
+                                        </button>
+                                    @endif
+                                </span>
+                                <div class="fw-normal text-muted js-oc-bid-worker" data-bid-id="{{ $bid->id }}" style="font-size:0.75rem;">
+                                    Obrađuje: {{ $bid->workedByUser?->name ?: '—' }}
+                                </div>
+                                @if($bid->tipAngazovanjaLabel())
+                                    <div><span class="badge {{ $bid->tipBadgeClass() }}">{{ $bid->tipAngazovanjaLabel() }}</span></div>
+                                @endif
+                                @if($bid->isRucnaKalkulacija())
+                                    <div><span class="badge text-bg-dark">Ručna kalkulacija</span></div>
+                                @elseif($bid->isManualEntry())
+                                    <div><span class="badge text-bg-secondary">Ručni unos</span></div>
+                                @endif
+                            </th>
+                        @endforeach
+                        @endif
+                    </tr>
+                    <tr>
+                        @unless($useExcelGrid)
+                        <th></th>
+                        <th class="oc-pin oc-pin-sifra" data-oc-pin="p-1"></th>
+                        <th class="oc-pin oc-pin-opis" data-oc-pin="p-2"></th>
+                        <th></th>
+                        <th></th>
+                        <th></th>
+                        <th></th>
+                        <th></th>
+                        @endunless
+                        @if(! empty($showPositionTracking))
+                        @foreach($bids as $bid)
+                            @foreach($bidColumns as $bidCol)
+                                <th data-bid-col="{{ $bid->id }}">{{ $bidCol['label'] }}</th>
+                            @endforeach
+                        @endforeach
+                        @endif
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($block['rows'] as $row)
+                        @if(! empty($onlyNaknadniRows) && (empty($row['naknadni_radovi']) || isset($placedNaknadniIds[(int) ($row['line_id'] ?? 0)])))
+                            @continue
+                        @endif
+                        @if(($row['grid_section'] ?? '') === 'recap')
+                            @continue
+                        @endif
+                        @if(($row['grid_layout'] ?? '') === 'exception')
+                            @php
+                                $layoutCells = is_array($row['layout_cells'] ?? null) ? $row['layout_cells'] : [];
+                                $exceptionSpan = $useExcelGrid ? count($excelHeaders) : 8;
+                                if (! empty($showPositionTracking)) {
+                                    foreach ($bids as $exceptionBid) {
+                                        $exceptionSpan += count($bidColumns);
+                                    }
+                                }
+                            @endphp
+                            @if($layoutCells !== [])
+                                <tr class="oc-xl-exception js-cmp-row"
+                                    data-line-id="{{ (int) ($row['line_id'] ?? 0) }}"
+                                    data-nije-pozicija="1"
+                                    data-van-obrade="1"
+                                    data-source-sheet="{{ trim((string) ($row['source_sheet'] ?? '')) }}"
+                                    data-predmer-file="{{ trim((string) ($row['source_file'] ?? '')) !== '' ? trim((string) ($row['source_file'] ?? '')) : '__other__' }}">
+                                    <td colspan="{{ max(1, $exceptionSpan) }}">
+                                        <table class="oc-recap mb-0">
+                                            <tr @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif>
+                                                @foreach($layoutCells as $layoutCell)
+                                                    @if(! empty($layoutCell['skip']))
+                                                        @continue
+                                                    @endif
+                                                    @php
+                                                        $layoutText = trim((string) ($layoutCell['t'] ?? ''));
+                                                        $layoutFormula = trim((string) ($layoutCell['formula'] ?? ''));
+                                                        $layoutIndex = (int) ($layoutCell['i'] ?? 0);
+                                                        $layoutCalc = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$layoutIndex] ?? '') : '';
+                                                        $layoutIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $layoutFormula) === 1;
+                                                        $layoutCalculates = $layoutIsSum || preg_match('/[+\-*\/]/', $layoutFormula) === 1;
+                                                        if ($layoutFormula !== '' && is_numeric($layoutCalc) && ! \App\Support\PredmerSifra::isSpacedCode($layoutText) && ($layoutCalculates || ! \App\Support\PredmerSifra::isCellCode($layoutText))) {
+                                                            $layoutText = $fmtPrice((float) $layoutCalc);
+                                                        }
+                                                        $layoutAddr = '';
+                                                        $layoutRowNo = (int) ($row['excel_row'] ?? 0);
+                                                        if ($layoutRowNo > 0) {
+                                                            try {
+                                                                $layoutAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($layoutIndex + 1).$layoutRowNo;
+                                                            } catch (\Throwable) {
+                                                                $layoutAddr = '';
+                                                            }
+                                                        }
+                                                    @endphp
+                                                    <td data-oc-col="g-{{ $layoutIndex }}"
+                                                        @if($layoutAddr !== '') title="{{ $layoutAddr }}" data-oc-addr="{{ $layoutAddr }}" @endif
+                                                        @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
+                                                        @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
+                                                        <span class="js-oc-cell-value" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutText }}</span>
+                                                        @if($layoutFormula !== '')
+                                                            <div class="oc-xl-formula" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutFormula }}</div>
+                                                        @endif
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                @if(empty($showPositionTracking))
+                                    @continue
+                                @endif
+                            @endif
+                        @endif
+                        @php
+                            $kind = $row['kind'] ?? 'ok';
+                            $lineId = (int) ($row['line_id'] ?? 0);
+                            $selectedBid = $row['selected_bid_id'] ?? null;
+                            $selectedRad = $row['selected_rad_bid_id'] ?? null;
+                            $selectedMat = $row['selected_materijal_bid_id'] ?? null;
+                            $predmerPicked = $selectedBid === null && $selectedRad === null && $selectedMat === null;
+                            $faliMaterijal = ! empty($row['fali_materijal']);
+                            $faliIzvodjenje = ! empty($row['fali_izvodjenje']);
+                            $faliPokrice = $faliMaterijal || $faliIzvodjenje;
+                            $naknadniRadovi = ! empty($row['naknadni_radovi']);
+                            $sourceFile = trim((string) ($row['source_file'] ?? ''));
+                            $sourceSheet = trim((string) ($row['source_sheet'] ?? ''));
+                            $opisFileTip = $sourceFile !== ''
+                                ? ('Fajl: '.$sourceFile.($sourceSheet !== '' ? ' · Sheet: '.$sourceSheet : ''))
+                                : ($sourceSheet !== '' ? 'Sheet: '.$sourceSheet : '');
+                            $matchKey = (string) ($row['match_key'] ?? '');
+                            $izmenaPicks = is_array($comparison->meta['jc_izmena_pick'][(string) $lineId] ?? null)
+                                ? $comparison->meta['jc_izmena_pick'][(string) $lineId]
+                                : [];
+                            $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
+                            $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
+                            $composedRow = $composedByLine->get($lineId);
+                            $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+                            $pecatLinija = is_array($pecatLinije[(string) $lineId] ?? null) ? $pecatLinije[(string) $lineId] : null;
+                            $pecatBidId = (int) ($pecatLinija['bid_id'] ?? 0);
+                            $pecatNaIzboru = $pecatBidId > 0 && (
+                                (int) ($selectedBid ?? 0) === $pecatBidId
+                                || (int) ($selectedRad ?? 0) === $pecatBidId
+                                || (int) ($selectedMat ?? 0) === $pecatBidId
+                            );
+                            $izborFi = is_array($comparison->meta['izbor_fi'][(string) $lineId] ?? null)
+                                ? $comparison->meta['izbor_fi'][(string) $lineId]
+                                : null;
+                            $hasOfferSelection = ! $predmerPicked;
+                            if ($pecatNaIzboru && isset($pecatLinija['margin_percent'])) {
+                                $appliedFi = (float) $pecatLinija['margin_percent'];
+                            } elseif ($hasOfferSelection && isset($izborFi['margin_percent'])) {
+                                $appliedFi = (float) $izborFi['margin_percent'];
+                            } elseif ($hasOfferSelection && ($marginDefined ?? false)) {
+                                $appliedFi = (float) ($marginPercent ?? 0);
+                            } else {
+                                $appliedFi = null;
+                            }
+                            $lineMargin = $appliedFi ?? 0.0;
+                            $marginFactor = $appliedFi !== null ? (1 + ($lineMargin / 100)) : 1.0;
+                            $fiBadgeLabel = null;
+                            if ($appliedFi !== null) {
+                                $fiBadgeLabel = abs($appliedFi - round($appliedFi)) < 0.0001
+                                    ? (string) (int) round($appliedFi)
+                                    : rtrim(rtrim(number_format($appliedFi, 2, ',', ''), '0'), ',');
+                            }
+                            $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
+                                ? (float) $composedRow['cena']
+                                : null;
+                            $writeSelectedToPredmer = $hasOfferSelection && $appliedFi !== null;
+                            $formulaQty = null;
+                            $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
+                            if ($blockFormulaKol !== null && $blockFormulaKol !== '') {
+                                $formulaQty = $ocGridNumber($formulaQtyCells[$blockFormulaKol] ?? $formulaQtyCells[(string) $blockFormulaKol] ?? null);
+                            }
+                            if ($formulaQty === null) {
+                                foreach ($excelHeaders as $qtyHeaderIndex => $qtyHeaderLabel) {
+                                    if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($qtyHeaderLabel)) !== 'kolicina') {
+                                        continue;
+                                    }
+                                    $parsedQty = $ocGridNumber($formulaQtyCells[$qtyHeaderIndex] ?? $formulaQtyCells[(string) $qtyHeaderIndex] ?? null);
+                                    if ($parsedQty !== null) {
+                                        $formulaQty = $parsedQty;
+                                        break;
+                                    }
+                                }
+                            }
+                            if ($formulaQty === null && is_array($composedRow) && ($composedRow['kolicina'] ?? null) !== null && $composedRow['kolicina'] !== '') {
+                                $formulaQty = (float) $composedRow['kolicina'];
+                            }
+                            if ($formulaQty === null && $row['predmer_kolicina'] !== null && $row['predmer_kolicina'] !== '') {
+                                $formulaQty = (float) $row['predmer_kolicina'];
+                            }
+                            $marginedUnit = ($writeSelectedToPredmer && $composedCenaRaw !== null)
+                                ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
+                                : null;
+                            $marginedTotal = ($marginedUnit !== null && $formulaQty !== null)
+                                ? round($formulaQty * $marginedUnit, 4)
+                                : null;
+                            if ($pecatNaIzboru && isset($pecatLinija['cena']) && is_numeric($pecatLinija['cena'])) {
+                                $marginedUnit = (float) $pecatLinija['cena'];
+                                $marginedTotal = isset($pecatLinija['ukupno']) && is_numeric($pecatLinija['ukupno'])
+                                    ? (float) $pecatLinija['ukupno']
+                                    : $marginedTotal;
+                            }
+                            $predmerJcIzmena = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
+                                ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
+                                : null;
+                            if (is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                $marginedUnit = (float) $predmerJcIzmena['cena'];
+                                $marginedTotal = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
+                                    ? (float) $predmerJcIzmena['ukupno']
+                                    : (($formulaQty !== null) ? round($formulaQty * $marginedUnit, 4) : null);
+                            }
+                            $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
+                            $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
+                            $rowUkupnoMarza = '';
+                            if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && $marginedTotal !== null) {
+                                $rowUkupnoMarza = (string) $marginedTotal;
+                            }
+                        @endphp
+                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                            data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
+                            data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
+                            data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
+                            @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
+                            data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
+                            data-line-id="{{ $lineId }}"
+                            data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"
+                            data-source-sheet="{{ $sourceSheet }}"
+                            data-selected-bid="{{ $selectedBid ?? '' }}"
+                            data-selected-rad="{{ $selectedRad ?? '' }}"
+                            data-selected-mat="{{ $selectedMat ?? '' }}"
+                            data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
+                            data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
+                            data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
+                            data-in-predmer="{{ ! empty($row['in_predmer']) ? '1' : '0' }}"
+                            data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
+                            data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
+                            data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
+                            data-applied-fi="{{ $appliedFi !== null ? $appliedFi : '' }}"
+                            data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
+                            @if($useExcelGrid)
+                                @foreach($excelHeaders as $cellIndex => $headerLabel)
+                                    @php
+                                        $gridCellRaw = $row['grid_cells'][$cellIndex] ?? '';
+                                        if (is_array($gridCellRaw)) {
+                                            $parts = [];
+                                            array_walk_recursive($gridCellRaw, function ($item) use (&$parts) {
+                                                if (is_string($item) || is_numeric($item)) {
+                                                    $text = trim((string) $item);
+                                                    if ($text !== '') {
+                                                        $parts[] = $text;
+                                                    }
+                                                }
+                                            });
+                                            $gridCell = trim(implode(' ', $parts));
+                                        } elseif (is_string($gridCellRaw) || is_numeric($gridCellRaw)) {
+                                            $gridCell = trim((string) $gridCellRaw);
+                                        } else {
+                                            $gridCell = '';
+                                        }
+                                        $formulaRaw = is_array($row['grid_formulas'] ?? null) ? ($row['grid_formulas'][$cellIndex] ?? '') : '';
+                                        $formulaText = is_string($formulaRaw) && str_starts_with(ltrim($formulaRaw), '=') ? ltrim($formulaRaw) : '';
+                                        $headerKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
+                                        $isUkupnoCell = $headerKind === 'ukupno'
+                                            || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk && ! in_array($headerKind, ['kolicina', 'cena', 'opis', 'jm'], true));
+                                        $isKolicinaCell = $headerKind === 'kolicina'
+                                            || ($blockFormulaKol !== null && (int) $cellIndex === (int) $blockFormulaKol);
+                                        $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && (
+                                            $headerKind === 'cena'
+                                            || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena)
+                                        );
+                                        $isPriceCell = $isCenaCell || $isUkupnoCell;
+                                        $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : null);
+                                        $originalPrice = $gridCell !== '' ? $gridCell : '—';
+                                        $displayPrice = $originalPrice;
+                                        if (! empty($hidePredmerPrices) && $isPriceCell) {
+                                            $originalPrice = '—';
+                                            $displayPrice = '—';
+                                        } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
+                                            $displayPrice = $composedCena;
+                                        }
+                                        if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                            if ($predmerKind === 'cena') {
+                                                $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                            }
+                                        }
+                                        $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
+                                        $recapFormulaNumber = is_numeric($recapFormulaRaw) ? (float) $recapFormulaRaw : null;
+                                        $headerField = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
+                                        $formulaCalculates = $formulaText !== '' && (
+                                            preg_match('/\bSUM(?:IF)?\s*\(/i', $formulaText) === 1
+                                            || preg_match('/[+\-*\/]/', $formulaText) === 1
+                                        );
+                                        $keepImportedFormat = ! $formulaCalculates && (
+                                            in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
+                                            || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
+                                        );
+                                        $keepSelectedPrice = $isCenaCell && $composedCena !== null && ! empty($writeSelectedToPredmer);
+                                        $excelAddr = '';
+                                        $excelRowNo = (int) ($row['excel_row'] ?? 0);
+                                        if ($useExcelGrid && $excelRowNo > 0) {
+                                            try {
+                                                $excelAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(((int) $cellIndex) + 1).$excelRowNo;
+                                            } catch (\Throwable) {
+                                                $excelAddr = '';
+                                            }
+                                        }
+                                        if (! \App\Support\PredmerSifra::isSpacedCode($gridCell) && ! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
+                                            $linkedPrice = $fmtPrice($recapFormulaNumber);
+                                            $displayPrice = $linkedPrice;
+                                            $gridCell = $linkedPrice;
+                                        }
+                                    @endphp
+                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }}"
+                                        data-oc-col="g-{{ $cellIndex }}"
+                                        @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
+                                        @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
+                                        @if($isPriceCell) data-bid-id="" @endif>
+                                        @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
+                                            <div>
+                                                <img src="{{ route('offer-comparison.grid-image', [$comparison, $gridImage['file']]) }}"
+                                                     alt=""
+                                                     class="js-oc-grid-image"
+                                                     title="Klikni za uvećanje"
+                                                     style="max-width:100%;height:auto;max-height:{{ max(24, (int) ($gridImage['height'] ?? 24)) }}px;">
+                                            </div>
+                                        @endforeach
+                                        @if((int) $cellIndex === 0)
+                                            <div class="js-oc-fali-badge {{ $faliPokrice ? 'mb-1' : 'd-none' }}">
+                                                <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                            </div>
+                                            @if($naknadniRadovi)
+                                                <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
+                                            @endif
+                                            @if($canWriteCell)
+                                                <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
+                                            @endif
+                                        @endif
+                                        @if($isPriceCell)
+                                            <span class="js-oc-cell-value js-oc-pick-value"
+                                                  data-oc-predmer-kind="{{ $predmerKind }}"
+                                                  data-oc-original="{{ $originalPrice }}"
+                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
+                                        @else
+                                            <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
+                                        @endif
+                                        @if($formulaText !== '')
+                                            <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
+                                        @endif
+                                        @include('offer-comparison.partials.cell-note', [
+                                            'matchKey' => $matchKey,
+                                            'cellKey' => 'g:'.$cellIndex,
+                                            'note' => $rowNotes['g:'.$cellIndex] ?? null,
+                                            'canWrite' => $canWriteCell,
+                                            'digitron' => $isCenaCell,
+                                        ])
+                                    </td>
+                                @endforeach
+                            @else
+                            <td data-oc-col="p-0">
+                                <span class="js-oc-cell-value d-none"></span>
+                                <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
+                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                </div>
+                                @if($naknadniRadovi)
+                                    <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
+                                @endif
+                                @if($canWriteCell)
+                                    <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
+                                @endif
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td class="oc-pin oc-pin-sifra" data-oc-col="p-1" data-oc-pin="p-1">
+                                <span class="js-oc-cell-value d-none">{{ trim(($row['sifra'] ?: '').((! empty($row['redni_broj'])) ? ' '.$row['redni_broj'] : '')) }}</span>
+                                <div class="fw-semibold">{{ $row['sifra'] ?: '—' }}</div>
+                                @if(! empty($row['redni_broj']))
+                                    <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
+                                @endif
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td class="oc-pin oc-pin-opis" style="min-width:180px;max-width:320px;" data-oc-col="p-2" data-oc-pin="p-2"
+                                @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif><span class="js-oc-cell-value">{!! $row['opis_html'] !!}</span>
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td data-oc-col="p-3"><span class="js-oc-cell-value">{{ $row['jm'] ?: '' }}</span>{{ ($row['jm'] ?? '') !== '' && $row['jm'] !== null ? '' : '—' }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:jm', 'note' => $rowNotes['p:jm'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td data-oc-col="p-4"><span class="js-oc-cell-value">{{ $row['predmer_kolicina'] === null || $row['predmer_kolicina'] === '' ? '' : $fmt($row['predmer_kolicina']) }}</span>{{ $row['predmer_kolicina'] === null || $row['predmer_kolicina'] === '' ? '—' : '' }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            @php
+                                $origCena = $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '—' : $fmtPrice($row['predmer_cena']);
+                                $calcPredmerUkupno = ($row['predmer_kolicina'] !== null && $row['predmer_kolicina'] !== '' && $row['predmer_cena'] !== null && $row['predmer_cena'] !== '')
+                                    ? round((float) $row['predmer_kolicina'] * (float) $row['predmer_cena'], 4)
+                                    : null;
+                                $origUkupno = $calcPredmerUkupno !== null
+                                    ? $fmtPrice($calcPredmerUkupno)
+                                    : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
+                                $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
+                                $dispUkupno = $origUkupno;
+                                if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                                    $dispCena = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                }
+                                if (! empty($hidePredmerPrices)) {
+                                    $origCena = '—';
+                                    $origUkupno = '—';
+                                    $dispCena = '—';
+                                    $dispUkupno = '—';
+                                }
+                            @endphp
+                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-oc-col="p-5"
+                                data-bid-id="">
+                                <span class="js-oc-cell-value js-oc-pick-value"
+                                      data-oc-predmer-kind="cena"
+                                      data-oc-original="{{ $origCena }}"
+                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell, 'digitron' => true])
+                            </td>
+                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
+                                data-oc-col="p-6"
+                                data-bid-id="">
+                                <span class="js-oc-cell-value js-oc-pick-value"
+                                      data-oc-predmer-kind="ukupno"
+                                      data-oc-original="{{ $origUkupno }}"
+                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispUkupno }}</span>
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            <td data-oc-col="p-7"><span class="js-oc-cell-value">{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '' }}</span>{{ ($row['predmer_isporuka'] ?? '') !== '' ? '' : '—' }}
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell])
+                            </td>
+                            @endif
+                            @include('offer-comparison.partials.bid-cells', ['appliedFi' => $appliedFi, 'fiBadgeLabel' => $fiBadgeLabel])
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @php
+                $recapKey = ($block['file'] ?? '').'||'.($block['sheet'] ?? '');
+                $recapTables = is_array($comparison->meta['excel_recap_tables'] ?? null) ? $comparison->meta['excel_recap_tables'] : [];
+                $recapTable = is_array($recapTables[$recapKey] ?? null) ? $recapTables[$recapKey] : null;
+                if (is_array($recapTable)) {
+                    $recapTable = \App\Support\ExcelSheetCopy::fillDisplayedCrossSheets(
+                        $recapTable,
+                        (string) ($block['file'] ?? ''),
+                        (string) ($block['sheet'] ?? ''),
+                        is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                        is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                        is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
+                    );
+                }
+                $recapCalc = [];
+                $recapLines = [];
+                foreach ($block['rows'] as $recapRow) {
+                    if (($recapRow['grid_section'] ?? '') !== 'recap') {
+                        continue;
+                    }
+                    $recapExcelRow = (int) ($recapRow['excel_row'] ?? 0);
+                    if ($recapExcelRow < 1) {
+                        continue;
+                    }
+                    $recapLines[$recapExcelRow] = (int) ($recapRow['line_id'] ?? 0);
+                    $recapCalc[$recapExcelRow] = is_array($recapRow['grid_formula_values'] ?? null) ? $recapRow['grid_formula_values'] : [];
+                }
+                $fallbackFormulaValues = is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [];
+                foreach ($fallbackFormulaValues as $fallbackFormulaSheet => $fallbackFormulaRows) {
+                    $fallbackMatches = \App\Support\ExcelSheetCopy::sameFormulaSheet((string) ($block['sheet'] ?? ''), (string) $fallbackFormulaSheet);
+                    if (! $fallbackMatches || ! is_array($fallbackFormulaRows)) {
+                        continue;
+                    }
+                    foreach ($fallbackFormulaRows as $fallbackExcelRow => $fallbackCols) {
+                        if (! is_array($fallbackCols)) {
+                            continue;
+                        }
+                        $fallbackRowNo = (int) $fallbackExcelRow;
+                        $fallbackExisting = is_array($recapCalc[$fallbackRowNo] ?? null) ? $recapCalc[$fallbackRowNo] : [];
+                        foreach ($fallbackCols as $fallbackIndex => $fallbackRaw) {
+                            $fallbackCurrent = $fallbackExisting[$fallbackIndex] ?? null;
+                            $fallbackBlank = $fallbackCurrent === null || $fallbackCurrent === '' || (is_numeric($fallbackCurrent) && abs((float) $fallbackCurrent) < 0.0000001);
+                            $fallbackIncoming = is_numeric($fallbackRaw) && abs((float) $fallbackRaw) >= 0.0000001;
+                            if ($fallbackBlank && ($fallbackIncoming || $fallbackCurrent === null || $fallbackCurrent === '')) {
+                                $fallbackExisting[$fallbackIndex] = $fallbackRaw;
+                            }
+                        }
+                        $recapCalc[$fallbackRowNo] = $fallbackExisting;
+                    }
+                }
+            @endphp
+            @if(empty($showExcelCopy))
+            @include('offer-comparison.partials.recap-table', [
+                'recapTable' => $recapTable,
+                'recapCalc' => $recapCalc,
+                'recapLines' => $recapLines,
+                'formulaCellsOnly' => true,
+                'crossSheetLookup' => [
+                    'file' => (string) ($block['file'] ?? ''),
+                    'sheets' => is_array($comparison->meta['excel_sheet_grids'] ?? null) ? $comparison->meta['excel_sheet_grids'] : [],
+                    'formulas' => is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
+                    'calculated' => is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : [],
+                ],
+            ])
+            @endif
+            @endif
+            </div>
+            @endforeach
+<script type="application/json" class="oc-bid-diff-lines-fragment">@json($bidDiffLines)</script>
