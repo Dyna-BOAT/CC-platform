@@ -896,10 +896,22 @@
         </div>
 
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-            <div class="mb-3">
+            <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                     Dodaj ponudu za ručnu kalkulaciju
                 </button>
+                <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-primary"
+                            title="Obračunava rekapitulaciju iz sačuvanih izabranih cena i čuva je za prikaz na listi.">
+                        <i class="bi bi-calculator"></i> Obračunaj rekapitulaciju
+                    </button>
+                </form>
+                @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
+                    <span class="small text-muted">
+                        Poslednji obračun: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
+                    </span>
+                @endif
             </div>
             <div class="card mb-3">
                 <div class="card-header py-2 small fw-semibold">

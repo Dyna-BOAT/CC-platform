@@ -122,8 +122,6 @@ class OfferComparisonController extends Controller
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
-        $comparisons->getCollection()->load(['lines.values']);
-        $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -137,8 +135,7 @@ class OfferComparisonController extends Controller
             'sentPonude',
             'canCopyComparison',
             'canViewLog',
-            'canDeleteVariant',
-            'listFiRecaps'
+            'canDeleteVariant'
         ));
     }
 
@@ -3548,6 +3545,25 @@ class OfferComparisonController extends Controller
             'success' => true,
             'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison),
         ]);
+    }
+
+    public function calculateListFiRecap(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless(! $comparison->izlaznaPublished(), 403);
+
+        $recap = $this->listFiRecapsForComparisons(collect([$comparison]))[(int) $comparison->id]
+            ?? ['sheets' => []];
+        $meta = $comparison->meta ?? [];
+        $meta['list_fi_recap'] = $recap;
+        $meta['list_fi_recap_calculated_at'] = now()->toIso8601String();
+        $comparison->meta = $meta;
+        $comparison->save();
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'Rekapitulacija je obračunata i sačuvana.');
     }
 
     private function comparisonHasFormulaGrids(OfferComparison $comparison): bool

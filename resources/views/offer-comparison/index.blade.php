@@ -134,7 +134,7 @@
                 <tbody>
                     @forelse($comparisons as $c)
                         @php
-                            $fiRecap = ($listFiRecaps ?? [])[(int) $c->id] ?? null;
+                            $fiRecap = is_array($c->meta['list_fi_recap'] ?? null) ? $c->meta['list_fi_recap'] : null;
                             $fmtMoney = fn ($n) => number_format((float) $n, 2, ',', '.');
                         @endphp
                         <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
@@ -149,6 +149,11 @@
                                             aria-expanded="false"
                                             aria-controls="oc-list-fi-{{ $c->id }}">
                                         <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
+                                        @if($c->meta['list_fi_recap_calculated_at'] ?? false)
+                                            <span class="text-muted">
+                                                (obračun {{ \Illuminate\Support\Carbon::parse($c->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }})
+                                            </span>
+                                        @endif
                                     </button>
                                 @endif
                             </td>
