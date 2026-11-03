@@ -35,8 +35,8 @@
                                     <ol class="mb-0">
                                         <li>Na projektu otvorite <strong>Analiza ponuda</strong>.</li>
                                         <li>Gore desno kliknite <code>Poređenje Excel</code>.</li>
-                                        <li>Unesite naslov. Predmer se uzima iz tenderske dokumentacije tog tendera.</li>
-                                        <li>Izaberite pristigle Excel ponude i pokrenite poređenje.</li>
+                                        <li>Unesite naslov. Označite Excel dokumente iz tenderske dokumentacije koje želite u poređenje (ne morate sve).</li>
+                                        <li>Izaberite pristigle Excel ponude i pokrenite poređenje. Veliki grid se otvara po sheetu — manje fajlova = brže.</li>
                                     </ol>
                                 </div>
                             </div>

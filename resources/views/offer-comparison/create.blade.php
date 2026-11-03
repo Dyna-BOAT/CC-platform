@@ -111,7 +111,16 @@
                             $oldPredmerIds = array_map('strval', (array) old('predmer_file_ids', []));
                             $predmerSelectionSubmitted = old('predmer_file_selection') === '1';
                         @endphp
-                        <div class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
+                        <p class="small text-muted mb-2">
+                            Dokumenti iz tenderske dokumentacije
+                            ({{ count($tenderPredmerFiles) }} Excel). Označi samo one koje želiš u poređenje —
+                            manje fajlova = brže učitavanje pri velikom broju pozicija.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="oc-predmer-select-all">Izaberi sve</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="oc-predmer-select-none">Poništi izbor</button>
+                        </div>
+                        <div id="oc-tender-predmer-list" class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
                             @foreach($tenderPredmerFiles as $doc)
                                 <div class="form-check">
                                     <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
@@ -119,13 +128,12 @@
                                            @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
                                     <label class="form-check-label" for="tender-doc-{{ $loop->index }}">
                                         <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
+                                        @if(!empty($doc['path']))
+                                            <span class="text-muted small">· {{ $doc['path'] }}</span>
+                                        @endif
                                     </label>
                                 </div>
                             @endforeach
-                        </div>
-                        <div class="small text-muted mb-2">
-                            Izaberi Excel dokumente iz tenderske dokumentacije koji ulaze u poređenje.
-                            Pozicije iz izabranih fajlova se spajaju.
                         </div>
                     @else
                         <div class="alert alert-warning py-2 small mb-2">
@@ -148,7 +156,7 @@
                         </div>
                     </div>
                     <div class="small text-muted">
-                        Za demo bez Drive-a: dovoljan je Excel upload. Više fajlova — pozicije se spajaju.
+                        Upload / Drive link zamenjuje izbor iz dokumentacije. Više fajlova — pozicije se spajaju.
                     </div>
                 @else
                 <div class="row g-2 mb-2">
@@ -473,6 +481,19 @@
         return hasPredmerUploadOrLink();
     }
 
+    const btnPredmerAll = document.getElementById('oc-predmer-select-all');
+    const btnPredmerNone = document.getElementById('oc-predmer-select-none');
+    if (btnPredmerAll) {
+        btnPredmerAll.addEventListener('click', function () {
+            document.querySelectorAll('#oc-tender-predmer-list .js-final-doc').forEach(function (el) { el.checked = true; });
+        });
+    }
+    if (btnPredmerNone) {
+        btnPredmerNone.addEventListener('click', function () {
+            document.querySelectorAll('#oc-tender-predmer-list .js-final-doc').forEach(function (el) { el.checked = false; });
+        });
+    }
+
     function hasAnyOffers() {
         if (hasContext && $ponude.length && $ponude.is('select')) {
             const selected = ($ponude.val() || []);
@@ -514,7 +535,11 @@
                 return;
             }
             if (hasTender) {
-                alert('Izaberi bar jedan Excel predmer iz tenderske dokumentacije ili dodaj predmer uploadom / Drive linkom.');
+                if (tenderPredmerCount > 0) {
+                    alert('Izaberi bar jedan dokument iz tenderske dokumentacije, ili uploaduj / nalepi Drive link.');
+                } else {
+                    alert('Dodaj Excel predmer: upload sa računara ili Drive link u polju Predmer investitora.');
+                }
                 if (predmerCard) {
                     predmerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }

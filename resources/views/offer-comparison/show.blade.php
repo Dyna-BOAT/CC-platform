@@ -406,6 +406,12 @@
         overflow: auto;
         scroll-behavior: smooth;
     }
+    /* Skip layout/paint for off-screen rows when a sheet has 200+ positions. */
+    #oc-cmp-scroll tr.js-cmp-row,
+    #oc-cmp-scroll tr.js-oc-grid-row {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 2.75rem;
+    }
     .oc-scroll-btn {
         position: absolute;
         top: calc(var(--oc-thead-h, 5.25rem) + 0.4rem);

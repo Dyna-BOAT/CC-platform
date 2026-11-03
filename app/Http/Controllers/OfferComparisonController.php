@@ -484,7 +484,7 @@ class OfferComparisonController extends Controller
                 if ($tenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
-                        'Izaberi bar jedan Excel dokument iz tenderske dokumentacije.'
+                        'Izaberi bar jedan Excel dokument iz tenderske dokumentacije (ili uploaduj predmer).'
                     );
                 }
                 $fromTenderDocs = true;
@@ -829,12 +829,15 @@ class OfferComparisonController extends Controller
             $sheetStatusMap[OfferComparisonSheetStatus::lookupKey($st->source_key, $st->sheet_name)] = $st;
         }
 
-        $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv']);
         $predmerLines = $comparison->lines
             ->where('in_predmer', true)
             ->values();
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canViewLog = $this->canViewPreparationLog($comparison);
+        // Avoid loading 500 partners on every reopen of a large grid when the UI cannot edit.
+        $partners = ($canEditObrada && ! $izlaznaLocked)
+            ? PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv'])
+            : collect();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
             ? $this->listaDocsNotYetInComparison($comparison)
