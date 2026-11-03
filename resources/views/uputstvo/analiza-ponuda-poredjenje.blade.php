@@ -230,7 +230,9 @@
                                     <ul class="mb-0">
                                         <li>Blok <strong>Tenderska dokumentacija</strong> pokazuje fajlove predmera, popunjenost (izabrano / ukupno) i zbir sa FI.</li>
                                         <li>Oko pored fajla ili ponude sakriva tu kolonu u tabeli. Izbor se pamti za vas.</li>
-                                        <li><strong>Rekapitulacija spremnih sheetova</strong> lista svaki predmer sheet označen kao spreman, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
+                                        <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
+                                        <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
+                                        <li>Dugme <strong>Obračunaj rekapitulacije</strong>, pored dugmeta za ručnu kalkulaciju, obračunava rekapitulaciju spremnih sheetova i zbir za listu poređenja na osnovu sačuvanih izbora cena. Ne pokreće ponovno poređenje niti obradu Excel fajlova. Posle promene izabranih cena ili spremnosti sheetova, kliknite dugme ponovo da osvežite sačuvane iznose; vreme poslednjeg obračuna je prikazano uz rekapitulaciju.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>
