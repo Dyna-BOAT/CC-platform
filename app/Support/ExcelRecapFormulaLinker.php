@@ -42,6 +42,10 @@ class ExcelRecapFormulaLinker
     private string $writingSheet = '';
 
     private bool $gridMode = false;
+
+    /** @var array<int, array{cena: float, ukupno: float|null}>|null */
+    private ?array $chosenPriceCache = null;
+
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, list<string>>
@@ -53,6 +57,7 @@ class ExcelRecapFormulaLinker
         $this->cachedFormulaNumbers = [];
         $this->visibleCellNumbers = [];
         $this->calcSheets = [];
+        $this->chosenPriceCache = null;
         $this->gridMode = $this->hasFormulaGrid($comparison);
         // Price picks live on predmer lines; a recap-only view still needs those overlays
         // so SUM formulas on rekapitulacija see the selected unit prices.
@@ -339,6 +344,51 @@ class ExcelRecapFormulaLinker
             }
         }
 
+        // Selected unit prices are overlays (not formula results). Include them so the
+        // grid writes jedinična after pick, not only ukupno from SUM/product formulas.
+        $chosen = $this->chosenPrices($comparison);
+        if ($chosen !== []) {
+            $pecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+            $izmena = is_array($comparison->meta['predmer_jc_izmena'] ?? null) ? $comparison->meta['predmer_jc_izmena'] : [];
+            $linesById = $comparison->lines->keyBy(fn ($line) => (int) $line->id);
+            foreach ($rows as $row) {
+                $lineId = (int) ($row['line_id'] ?? 0);
+                if ($lineId < 1) {
+                    continue;
+                }
+                $sheet = $this->sheetTitle((string) ($row['source_sheet'] ?? ''));
+                $isRecap = $this->sheetIsRecap($comparison, $sheet);
+                if ($limit !== [] && ! $isRecap && ! isset($limit[$sheet])) {
+                    continue;
+                }
+                $overlay = $this->priceOverlay(
+                    $linesById->get($lineId),
+                    is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null,
+                    is_array($izmena[(string) $lineId] ?? null) ? $izmena[(string) $lineId] : null,
+                    $chosen[$lineId] ?? null
+                );
+                if (! is_array($overlay) || ! isset($overlay['cena']) || ! is_numeric($overlay['cena'])) {
+                    continue;
+                }
+                $priceColumns = $this->priceColumns(
+                    $comparison,
+                    (string) ($row['source_file'] ?? ''),
+                    (string) ($row['source_sheet'] ?? '')
+                );
+                if ($priceColumns['cena'] === null) {
+                    continue;
+                }
+                $out[] = [
+                    'line_id' => $lineId,
+                    'index' => (int) $priceColumns['cena'],
+                    'formatted' => OfferPriceFormat::format((float) $overlay['cena'], $format),
+                    'addr' => $this->columnAddress((int) $priceColumns['cena'], (int) ($row['excel_row'] ?? 0)),
+                    'sheet' => $sheet,
+                    'selected_unit' => true,
+                ];
+            }
+        }
+
         return $out;
     }
 
@@ -469,6 +519,10 @@ class ExcelRecapFormulaLinker
      */
     private function chosenPrices(OfferComparison $comparison): array
     {
+        if ($this->chosenPriceCache !== null) {
+            return $this->chosenPriceCache;
+        }
+
         $defaultFactor = $this->marginFactor($comparison);
         $comparison->loadMissing('bids');
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
@@ -509,7 +563,7 @@ class ExcelRecapFormulaLinker
             ];
         }
 
-        return $out;
+        return $this->chosenPriceCache = $out;
     }
 
     /**

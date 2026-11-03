@@ -2837,7 +2837,9 @@ window.ocPaintFormulaCells = function (list) {
         const paint = function (td) {
             if (!td) return;
             const value = td.querySelector('.js-oc-cell-value');
-            if (!value || value.getAttribute('data-oc-predmer-kind') === 'cena') return;
+            if (!value) return;
+            // Unit price: only paint when linker sends selected_unit (FI-margined pick).
+            if (value.getAttribute('data-oc-predmer-kind') === 'cena' && !cell.selected_unit) return;
             const current = (value.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
             const parts = current.split(' ');
             const spacedCode = parts.length > 1 && parts.every(function (part) { return /^\d{1,4}$/.test(part); })
@@ -4175,7 +4177,17 @@ document.addEventListener('click', function (e) {
         function syncPredmerFromComposed(tr, composed) {
             if (gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1') return;
             const pickedOffer = !!(composed && composed.source_bid_id);
-            tr.querySelectorAll('.js-oc-pick-value[data-oc-predmer-kind]').forEach((el) => {
+            if (pickedOffer && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                tr.setAttribute('data-composed-cena', String(composed.cena));
+            } else {
+                tr.setAttribute('data-composed-cena', '');
+            }
+            if (pickedOffer && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                tr.setAttribute('data-composed-ukupno', String(composed.ukupno));
+            } else {
+                tr.setAttribute('data-composed-ukupno', '');
+            }
+            tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach((el) => {
                 const kind = el.getAttribute('data-oc-predmer-kind');
                 const original = el.getAttribute('data-oc-original');
                 let text = original !== null ? original : '—';
@@ -4184,21 +4196,39 @@ document.addEventListener('click', function (e) {
                 } else if (pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                     text = fmt(composed.ukupno);
                 } else if (pickedOffer && kind === 'ukupno' && (composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
-                    const cenaEl = tr.querySelector('[data-oc-predmer-kind="cena"]');
                     const kolEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
-                    const cenaN = cenaEl ? Number(String(composed.cena ?? '').replace(/\s/g, '').replace(',', '.')) : NaN;
                     let kolN = NaN;
                     if (kolEl) {
                         let raw = String(kolEl.textContent || '').replace(/\u00a0/g, '').replace(/\s/g, '');
                         if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
                         kolN = Number(raw);
                     }
-                    const unit = Number.isFinite(cenaN) ? cenaN : Number(String(composed.cena ?? '').replace(',', '.'));
+                    const unit = Number(String(composed.cena ?? '').replace(/\s/g, '').replace(',', '.'));
                     if (Number.isFinite(unit) && Number.isFinite(kolN)) {
                         text = fmt(unit * kolN);
                     }
                 }
                 el.textContent = text === '' || text === null ? '—' : String(text);
+            });
+        }
+
+        function restoreSelectedUnitPrices() {
+            if (gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1') return;
+            document.querySelectorAll('#oc-cmp-scroll tr.js-cmp-row').forEach(function (tr) {
+                const picked = tr.getAttribute('data-selected-bid')
+                    || tr.getAttribute('data-selected-rad')
+                    || tr.getAttribute('data-selected-mat');
+                if (!picked) return;
+                const cena = tr.getAttribute('data-composed-cena') || '';
+                const ukupno = tr.getAttribute('data-composed-ukupno') || '';
+                if (cena === '' && ukupno === '') return;
+                syncPredmerFromComposed(tr, {
+                    source_bid_id: picked,
+                    cena: cena === '' ? null : Number(cena),
+                    ukupno: ukupno === '' ? null : Number(ukupno)
+                });
+                const fi = tr.getAttribute('data-applied-fi');
+                if (fi !== null && fi !== '') paintFiBadges(tr, Number(fi));
             });
         }
 
@@ -4239,6 +4269,9 @@ document.addEventListener('click', function (e) {
                         if (result.ok && result.data && Array.isArray(result.data.formula_cells)
                             && typeof window.ocPaintFormulaCells === 'function') {
                             window.ocPaintFormulaCells(result.data.formula_cells);
+                        }
+                        if (result.ok) {
+                            restoreSelectedUnitPrices();
                         }
                         setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
                         if (result.ok) {

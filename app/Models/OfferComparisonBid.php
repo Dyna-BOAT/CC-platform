@@ -71,11 +71,16 @@ class OfferComparisonBid extends Model
     public function tipAngazovanja(): ?string
     {
         $tip = $this->tip_angazovanja;
-        if (! is_string($tip) || $tip === '') {
-            return null;
+        if (is_string($tip) && $tip !== '') {
+            return $tip;
         }
 
-        return $tip;
+        $lista = $this->relationLoaded('listaPonuda') ? $this->listaPonuda : null;
+        if ($lista) {
+            return $lista->tipAngazovanja();
+        }
+
+        return null;
     }
 
     public function tipAngazovanjaLabel(): string

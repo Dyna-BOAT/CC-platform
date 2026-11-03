@@ -756,9 +756,25 @@
                         @endif
                         @if(! empty($showPositionTracking))
                         @foreach($bids as $bid)
+                            @php
+                                $bidTipLabel = $bid->tipAngazovanjaLabel();
+                                $bidTipClass = $bid->tipBadgeClass();
+                                if ($bidTipLabel === '' && ($bid->isRucnaKalkulacija() || $bid->isManualEntry())) {
+                                    $bidTipLabel = 'Rad i materijal';
+                                    $bidTipClass = 'text-bg-success';
+                                }
+                            @endphp
                             <th colspan="{{ $bidColCount }}" class="text-center" data-bid-col="{{ $bid->id }}">
-                                <span class="d-inline-flex align-items-center justify-content-center gap-1">
+                                <span class="d-inline-flex align-items-center justify-content-center gap-1 flex-wrap">
                                     <span>{{ $bid->displayLabel() }}</span>
+                                    @if($bidTipLabel !== '')
+                                        <span class="badge {{ $bidTipClass }}" title="Tip angažovanja">{{ $bidTipLabel }}</span>
+                                    @endif
+                                    @if($bid->isRucnaKalkulacija())
+                                        <span class="badge text-bg-dark">Ručna kalkulacija</span>
+                                    @elseif($bid->isManualEntry())
+                                        <span class="badge text-bg-secondary">Ručni unos</span>
+                                    @endif
                                     @include('offer-comparison.partials.bid-diff-icons', ['bid' => $bid])
                                     @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                         <button type="button"
@@ -777,14 +793,6 @@
                                 <div class="fw-normal text-muted js-oc-bid-worker" data-bid-id="{{ $bid->id }}" style="font-size:0.75rem;">
                                     Obrađuje: {{ $bid->workedByUser?->name ?: '—' }}
                                 </div>
-                                @if($bid->tipAngazovanjaLabel())
-                                    <div><span class="badge {{ $bid->tipBadgeClass() }}">{{ $bid->tipAngazovanjaLabel() }}</span></div>
-                                @endif
-                                @if($bid->isRucnaKalkulacija())
-                                    <div><span class="badge text-bg-dark">Ručna kalkulacija</span></div>
-                                @elseif($bid->isManualEntry())
-                                    <div><span class="badge text-bg-secondary">Ručni unos</span></div>
-                                @endif
                             </th>
                         @endforeach
                         @endif
@@ -1007,6 +1015,8 @@
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
                             data-applied-fi="{{ $appliedFi !== null ? $appliedFi : '' }}"
+                            data-composed-cena="{{ ($writeSelectedToPredmer && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
+                            data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
                             data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
                             @if($useExcelGrid)
                                 @foreach($excelHeaders as $cellIndex => $headerLabel)
@@ -1048,10 +1058,14 @@
                                             $displayPrice = '—';
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
                                             $displayPrice = $composedCena;
+                                        } elseif ($writeSelectedToPredmer && $predmerKind === 'ukupno' && $composedUkupno !== null) {
+                                            $displayPrice = $composedUkupno;
                                         }
                                         if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                             if ($predmerKind === 'cena') {
                                                 $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                            } elseif ($predmerKind === 'ukupno' && isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
+                                                $displayPrice = $fmtPrice((float) $predmerJcIzmena['ukupno']);
                                             }
                                         }
                                         $recapFormulaRaw = is_array($row['grid_formula_values'] ?? null) ? ($row['grid_formula_values'][$cellIndex] ?? '') : '';
@@ -1065,7 +1079,10 @@
                                             in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
                                             || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
                                         );
-                                        $keepSelectedPrice = $isCenaCell && $composedCena !== null && ! empty($writeSelectedToPredmer);
+                                        $keepSelectedPrice = $writeSelectedToPredmer && (
+                                            ($isCenaCell && $composedCena !== null)
+                                            || ($isUkupnoCell && $composedUkupno !== null)
+                                        );
                                         $excelAddr = '';
                                         $excelRowNo = (int) ($row['excel_row'] ?? 0);
                                         if ($useExcelGrid && $excelRowNo > 0) {
@@ -1167,9 +1184,12 @@
                                     ? $fmtPrice($calcPredmerUkupno)
                                     : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
-                                $dispUkupno = $origUkupno;
+                                $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
                                 if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                     $dispCena = $fmtPrice((float) $predmerJcIzmena['cena']);
+                                    if (isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
+                                        $dispUkupno = $fmtPrice((float) $predmerJcIzmena['ukupno']);
+                                    }
                                 }
                                 if (! empty($hidePredmerPrices)) {
                                     $origCena = '—';
