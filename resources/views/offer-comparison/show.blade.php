@@ -903,8 +903,8 @@
                 <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-primary"
-                            title="Obračunava rekapitulaciju iz sačuvanih izabranih cena i čuva je za prikaz na listi.">
-                        <i class="bi bi-calculator"></i> Obračunaj rekapitulaciju
+                            title="Obračunava rekapitulacije iz sačuvanih cena i čuva ih za prikaz na listi i u analizi.">
+                        <i class="bi bi-calculator"></i> Obračunaj rekapitulacije
                     </button>
                 </form>
                 @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
@@ -1587,8 +1587,21 @@
             </div>
                         <div class="mt-3" id="oc-sheet-recap">
                             <div class="fw-semibold mb-1">Rekapitulacija spremnih sheetova</div>
+                            @if($readySheetRecapCalculatedAt)
+                                <div class="small text-muted mb-1">
+                                    Sačuvan obračun: {{ \Illuminate\Support\Carbon::parse($readySheetRecapCalculatedAt)->format('d.m.Y H:i') }}
+                                </div>
+                            @endif
                             @if(($readySheetRecap ?? []) === [])
-                                <div class="text-muted">Nema sheetova označenih kao spremni.</div>
+                                <div class="text-muted">
+                                    @if($hasReadySheets && ! $hasSavedReadySheetRecap)
+                                        Rekapitulacija još nije obračunata. Koristi dugme „Obračunaj rekapitulacije“.
+                                    @elseif($hasSavedReadySheetRecap && $hasReadySheets)
+                                        Nema obračunatih iznosa za spremne sheetove.
+                                    @else
+                                        Nema sheetova označenih kao spremni.
+                                    @endif
+                                </div>
                             @else
                                 <div class="table-responsive">
                                     <table class="table table-sm table-bordered mb-0 bg-white">

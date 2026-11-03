@@ -864,7 +864,15 @@ class OfferComparisonController extends Controller
         $gridPreviewCount = $comparison->lines->count();
         $valueColumnSheets = $this->valueColumnSheets($comparison);
         $priceColumnPicker = $this->priceColumnPicker($comparison);
-        $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
+        $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
+        $readySheetRecap = $hasSavedReadySheetRecap
+            ? $comparison->meta['ready_sheet_recap']
+            : [];
+        $readySheetRecapCalculatedAt = $comparison->meta['list_fi_recap_calculated_at'] ?? null;
+        $hasReadySheets = $comparison->sheetStatuses->contains(
+            fn ($status) => (string) $status->source_key === OfferComparisonSheetStatus::predmerKey()
+                && $status->is_ready
+        );
         $pecatIstorija = $this->pecatHistoryForView($comparison);
 
         return view('offer-comparison.show', compact(
@@ -904,6 +912,9 @@ class OfferComparisonController extends Controller
             'sheetFilterOptions',
             'sheetFilterSelected',
             'readySheetRecap',
+            'hasSavedReadySheetRecap',
+            'readySheetRecapCalculatedAt',
+            'hasReadySheets',
             'stampedBidIds',
             'pecatIstorija',
             'hidePredmerPrices',
@@ -3555,9 +3566,16 @@ class OfferComparisonController extends Controller
 
         $recap = $this->listFiRecapsForComparisons(collect([$comparison]))[(int) $comparison->id]
             ?? ['sheets' => []];
+        $comparison->load('sheetStatuses');
+        $readySheetRecap = $this->confirmedSheetsRecap(
+            $comparison,
+            app(OfferComparisonComposer::class)
+        );
+        $calculatedAt = now()->toIso8601String();
         $meta = $comparison->meta ?? [];
         $meta['list_fi_recap'] = $recap;
-        $meta['list_fi_recap_calculated_at'] = now()->toIso8601String();
+        $meta['ready_sheet_recap'] = $readySheetRecap;
+        $meta['list_fi_recap_calculated_at'] = $calculatedAt;
         $comparison->meta = $meta;
         $comparison->save();
 
