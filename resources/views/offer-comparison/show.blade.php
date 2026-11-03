@@ -344,6 +344,63 @@
     .oc-table-scroll-wrap {
         position: relative;
     }
+    .oc-loading-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: rgba(15, 23, 42, 0.42);
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.15s ease, visibility 0.15s ease;
+    }
+    .oc-loading-overlay.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .oc-loading-card {
+        min-width: 15rem;
+        max-width: 90vw;
+        padding: 1.25rem 1.5rem;
+        border-radius: 0.75rem;
+        background: #fff;
+        color: #13243a;
+        text-align: center;
+        box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.2);
+    }
+    .oc-loading-spinner {
+        width: 2rem;
+        height: 2rem;
+        margin: 0 auto 0.75rem;
+        border: 0.22rem solid #dce3eb;
+        border-top-color: #13243a;
+        border-radius: 50%;
+        animation: oc-loading-spin 0.7s linear infinite;
+    }
+    .oc-grid-loading {
+        position: absolute;
+        inset: 0;
+        z-index: 7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.78);
+    }
+    .oc-grid-loading[hidden] {
+        display: none;
+    }
+    .oc-grid-loading .oc-loading-card {
+        min-width: 13rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid #dee2e6;
+    }
+    @keyframes oc-loading-spin {
+        to { transform: rotate(360deg); }
+    }
     .oc-table-scroll-wrap .table-responsive {
         max-height: min(70vh, calc(100vh - 12rem));
         overflow: auto;
@@ -429,6 +486,13 @@
         text-decoration: none;
     }
 </style>
+<div id="oc-page-loading" class="oc-loading-overlay" role="status" aria-live="polite">
+    <div class="oc-loading-card">
+        <div class="oc-loading-spinner" aria-hidden="true"></div>
+        <div class="fw-semibold" data-oc-loading-message>Učitavanje stranice…</div>
+        <div class="small text-muted mt-1">Molimo sačekajte.</div>
+    </div>
+</div>
 
 <div class="container-fluid px-3" style="max-width: 1600px;">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -1600,6 +1664,13 @@
             <button type="button" class="btn btn-sm btn-light" id="oc-stamp-review">Potvrdi pečat</button>
         </div>
         <div class="oc-table-scroll-wrap">
+            <div id="oc-grid-loading" class="oc-grid-loading" role="status" aria-live="polite" hidden>
+                <div class="oc-loading-card">
+                    <div class="oc-loading-spinner" aria-hidden="true"></div>
+                    <div class="fw-semibold">Učitavanje sheeta…</div>
+                    <div class="small text-muted mt-1">Molimo sačekajte.</div>
+                </div>
+            </div>
             <button type="button" class="oc-scroll-btn oc-scroll-left" id="oc-scroll-left" aria-label="Skrol predmera levo" title="Levo">
                 <i class="bi bi-chevron-left"></i>
             </button>
@@ -1956,6 +2027,54 @@
 @endsection
 
 @push('scripts')
+<script>
+(function () {
+    const overlay = document.getElementById('oc-page-loading');
+    if (!overlay) return;
+
+    function hidePageLoading() {
+        overlay.classList.add('is-hidden');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+
+    function showPageLoading(message) {
+        const label = overlay.querySelector('[data-oc-loading-message]');
+        if (label && message) label.textContent = message;
+        overlay.classList.remove('is-hidden');
+        overlay.removeAttribute('aria-hidden');
+    }
+
+    window.ocShowPageLoading = showPageLoading;
+    window.ocHidePageLoading = hidePageLoading;
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hidePageLoading, { once: true });
+    } else {
+        hidePageLoading();
+    }
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) hidePageLoading();
+    });
+
+    document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin !== window.location.origin) return;
+        if (destination.pathname === window.location.pathname
+            && destination.search === window.location.search
+            && destination.hash !== '') return;
+        showPageLoading('Učitavanje stranice…');
+    });
+
+    const recalculateForm = document.getElementById('oc-sheet-filter-form');
+    if (recalculateForm) {
+        recalculateForm.addEventListener('submit', function () {
+            showPageLoading('Ponovno obračunavanje poređenja…');
+        });
+    }
+})();
+</script>
 <script>
 (function () {
     const grid = document.getElementById('oc-cmp-scroll');
@@ -2725,6 +2844,7 @@ document.addEventListener('click', function (e) {
 (function () {
     const sheetView = document.getElementById('oc-sheet-view');
     const grid = document.getElementById('oc-cmp-scroll');
+    const loading = document.getElementById('oc-grid-loading');
     if (!sheetView || !grid) return;
     const initialSheet = sheetView.value || '';
     let currentSheet = initialSheet;
@@ -2738,6 +2858,8 @@ document.addEventListener('click', function (e) {
 
         sheetView.disabled = true;
         sheetView.setAttribute('aria-busy', 'true');
+        grid.setAttribute('aria-busy', 'true');
+        if (loading) loading.hidden = false;
         try {
             const response = await fetch(url.toString(), {
                 headers: {
@@ -2794,6 +2916,8 @@ document.addEventListener('click', function (e) {
         } finally {
             sheetView.disabled = false;
             sheetView.removeAttribute('aria-busy');
+            grid.removeAttribute('aria-busy');
+            if (loading) loading.hidden = true;
         }
     }
 
