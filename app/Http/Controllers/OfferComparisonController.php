@@ -722,9 +722,6 @@ class OfferComparisonController extends Controller
     ) {
         $this->ensureTables();
         $gridFragment = $request->boolean('grid_fragment');
-        if (! $gridFragment) {
-            app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
-        }
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),
