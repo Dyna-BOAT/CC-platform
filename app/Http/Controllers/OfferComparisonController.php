@@ -779,6 +779,8 @@ class OfferComparisonController extends Controller
             'lines',
             $pick['sheets'] === [] ? collect() : $this->linesForPick($comparison, $pick)
         );
+        // Drop other files' Excel blobs from in-memory meta before Diff/Blade work.
+        $this->slimMetaForSheetPick($comparison, $pick);
 
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
@@ -851,18 +853,17 @@ class OfferComparisonController extends Controller
         // Partners are only needed in the manual-bid modal — load empty here; JS fills on open.
         $partners = collect();
         $fillStats = $this->fillStats($comparison);
-        $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
-            ? $this->listaDocsNotYetInComparison($comparison)
-            : collect();
-        $predmerFileNames = collect($diff['rows'] ?? [])
-            ->pluck('source_file')
-            ->map(fn ($name) => trim((string) $name))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-        $aiDocComments = $this->aiDocumentationComments($comparison, $predmerFileNames);
-        $bidTeamComments = $this->bidTeamComments($comparison);
+        // Sidebar extras are not needed to paint the grid — skip on open.
+        $availableListaDocs = collect();
+        $aiDocComments = [
+            'analiza_id' => null,
+            'status' => 'missing',
+            'project' => [],
+            'by_bid' => [],
+            'by_file' => [],
+            'analyzed_files' => [],
+        ];
+        $bidTeamComments = [];
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
         $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
         $sheetComments = $this->sheetComments($comparison);
@@ -886,7 +887,8 @@ class OfferComparisonController extends Controller
             fn ($status) => (string) $status->source_key === OfferComparisonSheetStatus::predmerKey()
                 && $status->is_ready
         );
-        $pecatIstorija = $this->pecatHistoryForView($comparison);
+        // Meta pecat history only — skip activity table on open.
+        $pecatIstorija = $this->pecatHistoryForView($comparison, metaOnly: true);
 
         return view('offer-comparison.show', compact(
             'comparison',
@@ -1811,7 +1813,7 @@ class OfferComparisonController extends Controller
      *
      * @return list<array{bid_id: int, at: string, user: string, margin_percent: mixed, stavke: list<string>}>
      */
-    private function pecatHistoryForView(OfferComparison $comparison): array
+    private function pecatHistoryForView(OfferComparison $comparison, bool $metaOnly = false): array
     {
         $comparison->loadMissing('bids');
         $byLabel = [];
@@ -1829,6 +1831,12 @@ class OfferComparisonController extends Controller
             $row = $this->pecatHistoryRow($event, $byLabel);
             $events[] = ['sort' => $this->pecatHistorySort($row['at']), 'row' => $row];
             $seen[$this->pecatHistoryKey($row)] = true;
+        }
+
+        if ($metaOnly) {
+            usort($events, fn ($a, $b) => $b['sort'] <=> $a['sort']);
+
+            return array_values(array_map(fn ($e) => $e['row'], array_slice($events, 0, 30)));
         }
 
         if (Schema::hasTable('offer_comparison_activities')) {
@@ -5162,6 +5170,99 @@ class OfferComparisonController extends Controller
         });
 
         return $query->get();
+    }
+
+    /**
+     * Keep only Excel blobs for files in the current sheet pick (request memory only).
+     *
+     * @param  array{sheets: list<array{file: string, sheet: string}>, bid_ids?: list<int>}  $pick
+     */
+    private function slimMetaForSheetPick(OfferComparison $comparison, array $pick): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        if ($meta === [] || ($pick['sheets'] ?? []) === []) {
+            return;
+        }
+
+        $files = [];
+        $sheets = [];
+        foreach ($pick['sheets'] as $row) {
+            $file = trim((string) ($row['file'] ?? ''));
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            if ($file !== '') {
+                $files[$file] = true;
+            }
+            if ($sheet !== '') {
+                $sheets[$sheet] = true;
+                $short = ExcelSheetCopy::shortSheet($sheet);
+                if ($short !== '') {
+                    $sheets[$short] = true;
+                }
+            }
+        }
+        if ($files === [] && $sheets === []) {
+            return;
+        }
+
+        $lineKeys = [];
+        foreach ($comparison->lines as $line) {
+            $lineKeys[(string) $line->match_key] = true;
+        }
+        if (isset($meta['excel_grid_rows']) && is_array($meta['excel_grid_rows'])) {
+            $keptRows = [];
+            foreach ($meta['excel_grid_rows'] as $key => $row) {
+                if (isset($lineKeys[(string) $key])) {
+                    $keptRows[$key] = $row;
+                }
+            }
+            $meta['excel_grid_rows'] = $keptRows;
+        }
+
+        $keepGridKey = function (string $key) use ($files, $sheets): bool {
+            $parts = explode('||', $key, 2);
+            $file = trim((string) ($parts[0] ?? ''));
+            $sheet = trim((string) ($parts[1] ?? ''));
+            if ($files !== [] && $file !== '' && ! isset($files[$file])) {
+                return false;
+            }
+            // Same file: keep all sheets (cross-sheet recap formulas).
+            if ($files !== [] && $file !== '' && isset($files[$file])) {
+                return true;
+            }
+            if ($sheets === []) {
+                return true;
+            }
+            $short = ExcelSheetCopy::shortSheet($sheet);
+
+            return isset($sheets[$sheet]) || ($short !== '' && isset($sheets[$short]));
+        };
+
+        foreach (['excel_grids', 'excel_sheet_grids', 'excel_formula_grids', 'excel_recap_tables'] as $bucket) {
+            if (! isset($meta[$bucket]) || ! is_array($meta[$bucket])) {
+                continue;
+            }
+            $kept = [];
+            foreach ($meta[$bucket] as $key => $value) {
+                if ($keepGridKey((string) $key)) {
+                    $kept[$key] = $value;
+                }
+            }
+            $meta[$bucket] = $kept;
+        }
+
+        if (isset($meta['sheet_roles']) && is_array($meta['sheet_roles'])) {
+            $roles = [];
+            foreach ($meta['sheet_roles'] as $key => $role) {
+                if ($keepGridKey((string) $key)) {
+                    $roles[$key] = $role;
+                }
+            }
+            $meta['sheet_roles'] = $roles;
+        }
+
+        $comparison->meta = $meta;
+        // In-memory only — do not persist a slimmed meta blob.
+        $comparison->syncOriginalAttribute('meta');
     }
 
     private function packSheet(string $file, string $sheet): string

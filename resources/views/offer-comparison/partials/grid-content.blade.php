@@ -200,11 +200,30 @@
                         'rows' => $rows,
                     ];
                 }
-                // Keep marked rekapitulacija sheets in the page so price picks can paint their formulas live.
+                // Recap sheets for the active file only (not every file in the comparison).
+                $activeFiles = [];
+                foreach ($sheetBlocks as $existingBlock) {
+                    $blockFile = trim((string) ($existingBlock['file'] ?? ''));
+                    if ($blockFile !== '') {
+                        $activeFiles[$blockFile] = true;
+                    }
+                }
+                if (is_string($sheetFilterSelected ?? null) && $sheetFilterSelected !== '') {
+                    $parts = explode("\t", $sheetFilterSelected, 2);
+                    if (count($parts) === 2) {
+                        $selectedFile = trim(rawurldecode($parts[0]));
+                        if ($selectedFile !== '') {
+                            $activeFiles = [$selectedFile => true];
+                        }
+                    }
+                }
                 foreach (\App\Support\ExcelSheetCopy::listedSheets($comparison) as $extraRecap) {
                     $extraFile = (string) ($extraRecap['file'] ?? '');
                     $extraSheet = (string) ($extraRecap['sheet'] ?? '');
                     if ($extraFile === '' && $extraSheet === '') {
+                        continue;
+                    }
+                    if ($activeFiles !== [] && $extraFile !== '' && ! isset($activeFiles[$extraFile])) {
                         continue;
                     }
                     $already = false;
