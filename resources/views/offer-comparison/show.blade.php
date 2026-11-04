@@ -938,6 +938,7 @@
                 @endif
             @endif
         </div>
+        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
             <div class="card mb-3">
                 <div class="card-header py-2 small fw-semibold">
                     <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-add-bid-toggle" data-bs-toggle="collapse" data-bs-target="#oc-add-bid-panel" aria-expanded="false" aria-controls="oc-add-bid-panel">
