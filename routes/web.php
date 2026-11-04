@@ -1130,6 +1130,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.store');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
         ->name('offer-comparison.show');
+    Route::get('/poredjenje-ponuda/{comparison}/partneri', [\App\Http\Controllers\OfferComparisonController::class, 'partnersJson'])
+        ->name('offer-comparison.partners');
     Route::get('/poredjenje-ponuda/{comparison}/log', [\App\Http\Controllers\OfferComparisonController::class, 'activities'])
         ->name('offer-comparison.log');
     Route::get('/poredjenje-ponuda/{comparison}/slika/{file}', [\App\Http\Controllers\OfferComparisonController::class, 'gridImage'])

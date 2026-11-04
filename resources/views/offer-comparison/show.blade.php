@@ -1772,7 +1772,8 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Partner (opciono)</label>
-                    <select name="poslovni_partner_id" class="form-select">
+                    <select name="poslovni_partner_id" class="form-select" id="oc-manual-bid-partner"
+                        data-partners-url="{{ route('offer-comparison.partners', $comparison) }}">
                         <option value="">—</option>
                         @foreach($partners as $p)
                             <option value="{{ $p->id }}">{{ $p->naziv }}</option>
@@ -4619,9 +4620,38 @@ document.addEventListener('click', function (e) {
             if (!idemp || !window.crypto || !crypto.randomUUID) return;
             idemp.value = crypto.randomUUID();
         }
+        const partnerSelect = document.getElementById('oc-manual-bid-partner');
+        let partnersLoaded = !!(partnerSelect && partnerSelect.options.length > 1);
+        async function loadPartnersOnce() {
+            if (partnersLoaded || !partnerSelect) return;
+            const url = partnerSelect.getAttribute('data-partners-url');
+            if (!url) return;
+            partnersLoaded = true;
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) throw new Error('partners');
+                const data = await response.json();
+                const list = Array.isArray(data.partners) ? data.partners : [];
+                const current = partnerSelect.value;
+                partnerSelect.innerHTML = '<option value="">—</option>';
+                list.forEach(function (p) {
+                    const opt = document.createElement('option');
+                    opt.value = String(p.id);
+                    opt.textContent = p.naziv || ('#' + p.id);
+                    partnerSelect.appendChild(opt);
+                });
+                if (current) partnerSelect.value = current;
+            } catch (e) {
+                partnersLoaded = false;
+            }
+        }
         if (modal) {
             modal.addEventListener('show.bs.modal', function () {
                 if (!submitting) freshIdemp();
+                loadPartnersOnce();
             });
         }
         form.addEventListener('submit', function (e) {

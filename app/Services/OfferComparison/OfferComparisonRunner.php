@@ -600,10 +600,11 @@ class OfferComparisonRunner
             $comparison->update([
                 'status' => 'ready',
                 'error_message' => null,
-                'meta' => array_merge($comparison->meta ?? [], [
+                'meta' => array_merge($comparison->fresh()->meta ?? [], [
                     'predmer_rows' => count($predmerItems),
                     'bid_rows' => collect($bidItems)->map(fn ($rows) => count($rows))->all(),
                     'match_mode' => 'opis_sifra_rb',
+                    'line_total' => (int) $comparison->lines()->count(),
                     'finished_at' => now()->toIso8601String(),
                 ]),
             ]);
@@ -1349,6 +1350,11 @@ class OfferComparisonRunner
     private function downloadOfferFile(?Project $project, string $fileId): array
     {
         $fileId = trim($fileId);
+        $cached = $this->readDriveFileCache($fileId);
+        if ($cached !== null) {
+            return $cached;
+        }
+
         $errors = [];
 
         if ($project) {
@@ -1371,6 +1377,67 @@ class OfferComparisonRunner
         $msg = $last?->getMessage() ?: 'nepoznata greška';
 
         throw new \RuntimeException('Preuzimanje sa Drive nije uspelo: '.$msg, 0, $last);
+    }
+
+    /**
+     * @return array{path: string, name: string}|null
+     */
+    private function readDriveFileCache(string $fileId): ?array
+    {
+        if ($fileId === '' || ! preg_match('/^[a-zA-Z0-9_-]{10,}$/', $fileId)) {
+            return null;
+        }
+        $dir = storage_path('app/offer-comparison-drive-cache');
+        $metaPath = $dir.'/'.$fileId.'.json';
+        if (! is_file($metaPath)) {
+            return null;
+        }
+        $meta = json_decode((string) file_get_contents($metaPath), true);
+        if (! is_array($meta)) {
+            return null;
+        }
+        $cachedPath = (string) ($meta['path'] ?? '');
+        $name = (string) ($meta['name'] ?? 'dokument.xlsx');
+        $mtime = (int) ($meta['mtime'] ?? 0);
+        // Reuse recent downloads when re-filtering sheets (avoid Drive round-trip).
+        if ($cachedPath === '' || ! is_file($cachedPath) || $mtime < time() - 6 * 3600) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($cachedPath, PATHINFO_EXTENSION) ?: 'xlsx');
+        $temp = sys_get_temp_dir().'/offer_cmp_'.uniqid('', true).'.'.$ext;
+        if (! @copy($cachedPath, $temp)) {
+            return null;
+        }
+
+        return ['path' => $temp, 'name' => $name !== '' ? $name : 'dokument.'.$ext];
+    }
+
+    /**
+     * @param  array{path: string, name: string}  $downloaded
+     */
+    private function writeDriveFileCache(string $fileId, array $downloaded): void
+    {
+        if ($fileId === '' || ! preg_match('/^[a-zA-Z0-9_-]{10,}$/', $fileId)) {
+            return;
+        }
+        $src = (string) ($downloaded['path'] ?? '');
+        if ($src === '' || ! is_file($src)) {
+            return;
+        }
+        $dir = storage_path('app/offer-comparison-drive-cache');
+        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            return;
+        }
+        $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION) ?: 'xlsx');
+        $dest = $dir.'/'.$fileId.'.'.$ext;
+        if (! @copy($src, $dest)) {
+            return;
+        }
+        @file_put_contents($dir.'/'.$fileId.'.json', json_encode([
+            'path' => $dest,
+            'name' => (string) ($downloaded['name'] ?? ('dokument.'.$ext)),
+            'mtime' => time(),
+        ]));
     }
 
     /**
@@ -1424,7 +1491,10 @@ class OfferComparisonRunner
         $path = sys_get_temp_dir().'/offer_cmp_'.uniqid('', true).'.'.$ext;
         file_put_contents($path, $body);
 
-        return ['path' => $path, 'name' => $name];
+        $downloaded = ['path' => $path, 'name' => $name];
+        $this->writeDriveFileCache($fileId, $downloaded);
+
+        return $downloaded;
     }
 
     /**

@@ -723,37 +723,47 @@ class OfferComparisonController extends Controller
         $this->ensureTables();
         $gridFragment = $request->boolean('grid_fragment');
 
-        $sheetFilterOptions = array_values(array_filter(
-            $this->sheetCatalog($comparison),
-            fn (array $row) => ($row['sheet'] ?? '') !== '' || ($row['file'] ?? '') !== ''
-        ));
-        $firstSheet = $sheetFilterOptions[0] ?? null;
-        if ($request->input('prikaz') === 'sve' && $firstSheet) {
-            return redirect()->route('offer-comparison.show', [
-                'comparison' => $comparison,
-                'prikaz' => '1',
-                'sheets' => [$firstSheet['key']],
-            ]);
-        }
-        $pick = $request->input('prikaz') === '1'
-            ? $this->gridPick($request, $comparison)
-            : ['sheets' => [], 'bid_ids' => []];
-        if ($pick['sheets'] === [] && $firstSheet) {
-            $pick['sheets'] = [[
-                'file' => $firstSheet['file'],
-                'sheet' => $firstSheet['sheet'],
-                'rows' => $firstSheet['rows'],
-            ]];
+        // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
+        if ($gridFragment && $request->input('prikaz') === '1') {
+            $pick = $this->gridPickFromRequestKeys($request, $comparison);
+            $sheetFilterOptions = $pick['sheets'];
+            $firstSheet = $sheetFilterOptions[0] ?? null;
+        } else {
+            // One catalog per request — gridPick used to rebuild the same GROUP BY.
+            $sheetCatalog = $this->sheetCatalog($comparison);
+            $sheetFilterOptions = array_values(array_filter(
+                $sheetCatalog,
+                fn (array $row) => ($row['sheet'] ?? '') !== '' || ($row['file'] ?? '') !== ''
+            ));
+            $firstSheet = $sheetFilterOptions[0] ?? null;
+            if ($request->input('prikaz') === 'sve' && $firstSheet) {
+                return redirect()->route('offer-comparison.show', [
+                    'comparison' => $comparison,
+                    'prikaz' => '1',
+                    'sheets' => [$firstSheet['key']],
+                ]);
+            }
+            $pick = $request->input('prikaz') === '1'
+                ? $this->gridPick($request, $comparison, $sheetCatalog)
+                : ['sheets' => [], 'bid_ids' => []];
+            if ($pick['sheets'] === [] && $firstSheet) {
+                $pick['sheets'] = [[
+                    'file' => $firstSheet['file'],
+                    'sheet' => $firstSheet['sheet'],
+                    'rows' => $firstSheet['rows'],
+                ]];
+            }
         }
 
         $with = [
             'tender:id,name,tep0_marza_percent',
             'bids.partner:id,naziv',
             'bids.listaPonuda.poslovniPartner:id,naziv',
-            'bids.listaPonuda.grupaRadova:id,sifra,naziv',
-            'bids.listaPonuda.grupeRadova:id,sifra,naziv',
         ];
+        // Sheet switch (AJAX) only needs bids for the grid — skip sidebar relations.
         if (! $gridFragment) {
+            $with[] = 'bids.listaPonuda.grupaRadova:id,sifra,naziv';
+            $with[] = 'bids.listaPonuda.grupeRadova:id,sifra,naziv';
             $with[] = 'user:id,name';
             $with[] = 'project:id,name';
             $with[] = 'sheetStatuses.readyByUser:id,name';
@@ -783,7 +793,8 @@ class OfferComparisonController extends Controller
         }
         $izlaznaLocked = $comparison->izlaznaPublished();
         $cellNotes = $this->cellNotes($comparison);
-        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
+        // Fragment: meta only (no activity table scan on every sheet change).
+        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison, metaOnly: $gridFragment), true);
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
         $sheetFilterSelected = count($pick['sheets']) === 1
@@ -821,7 +832,10 @@ class OfferComparisonController extends Controller
 
         $gridAll = false;
         $gridPreview = false;
-        $lineTotal = (int) $comparison->lines()->count();
+        $lineTotal = (int) ($comparison->meta['line_total'] ?? 0);
+        if ($lineTotal <= 0) {
+            $lineTotal = (int) $comparison->lines()->count();
+        }
         $izlaznaDrafts = $comparison->izlaznaDrafts;
         $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
         $sheetStatusMap = [];
@@ -834,10 +848,8 @@ class OfferComparisonController extends Controller
             ->values();
         $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canViewLog = $this->canViewPreparationLog($comparison);
-        // Avoid loading 500 partners on every reopen of a large grid when the UI cannot edit.
-        $partners = ($canEditObrada && ! $izlaznaLocked)
-            ? PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv'])
-            : collect();
+        // Partners are only needed in the manual-bid modal — load empty here; JS fills on open.
+        $partners = collect();
         $fillStats = $this->fillStats($comparison);
         $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
             ? $this->listaDocsNotYetInComparison($comparison)
@@ -856,6 +868,7 @@ class OfferComparisonController extends Controller
         $sheetComments = $this->sheetComments($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
         $wholeGrid = $lineTotal > 0 && $comparison->lines->count() === $lineTotal;
+        // When viewing one sheet, wholeGrid is false — skip per-line coverage walk.
         $izlaznaZipReady = $wholeGrid
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $comparison->lineIsFullyCovered($line));
@@ -1745,11 +1758,24 @@ class OfferComparisonController extends Controller
     /**
      * @return list<int>
      */
-    private function stampedBidIds(OfferComparison $comparison): array
+    private function stampedBidIds(OfferComparison $comparison, bool $metaOnly = false): array
     {
         $ids = [];
-        if (! Schema::hasTable('offer_comparison_activities')) {
-            return [];
+
+        $metaEvents = is_array($comparison->meta['pecat_istorija'] ?? null) ? $comparison->meta['pecat_istorija'] : [];
+        foreach ($metaEvents as $event) {
+            if (! is_array($event)) {
+                continue;
+            }
+            $bidId = (int) ($event['bid_id'] ?? 0);
+            if ($bidId > 0) {
+                $ids[$bidId] = $bidId;
+            }
+        }
+
+        // Sheet switches only need meta; full page still merges recent activity rows.
+        if ($metaOnly || ! Schema::hasTable('offer_comparison_activities')) {
+            return array_values($ids);
         }
 
         $byLabel = [];
@@ -1760,6 +1786,8 @@ class OfferComparisonController extends Controller
         $rows = OfferComparisonActivity::query()
             ->where('offer_comparison_id', $comparison->id)
             ->where('action', 'pecat_cena')
+            ->orderByDesc('id')
+            ->limit(80)
             ->get(['meta']);
 
         foreach ($rows as $row) {
@@ -1772,17 +1800,6 @@ class OfferComparisonController extends Controller
             $label = trim((string) ($meta['ponuda'] ?? ''));
             if ($label !== '' && isset($byLabel[$label])) {
                 $ids[$byLabel[$label]] = $byLabel[$label];
-            }
-        }
-
-        $metaEvents = is_array($comparison->meta['pecat_istorija'] ?? null) ? $comparison->meta['pecat_istorija'] : [];
-        foreach ($metaEvents as $event) {
-            if (! is_array($event)) {
-                continue;
-            }
-            $bidId = (int) ($event['bid_id'] ?? 0);
-            if ($bidId > 0) {
-                $ids[$bidId] = $bidId;
             }
         }
 
@@ -3175,12 +3192,32 @@ class OfferComparisonController extends Controller
         $this->logPrep($comparison, 'sheetovi', $sheetNames !== [] ? implode(', ', $sheetNames) : 'Svi sheetovi predmera');
 
         try {
-            $runner->run($comparison->fresh(['bids']));
+            // Keep chosen prices across sheet re-filter; Drive downloads use disk cache.
+            $runner->run($comparison->fresh(['bids']), [], true);
 
-            return back()->with('success', 'Sheetovi ponuda su filtrirani i upareni. Poređenje je ponovo izračunato. Izbor cena je resetovan.');
+            return back()->with('success', 'Sheetovi ponuda su filtrirani i upareni. Poređenje je ponovo izračunato.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Greška: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Lightweight partner list for the manual-bid modal (not on every grid open).
+     */
+    public function partnersJson(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless($this->canEditObrada($comparison) && ! $comparison->izlaznaPublished(), 403);
+
+        $partners = PoslovniPartner::query()
+            ->visibleInLists()
+            ->orderBy('naziv')
+            ->limit(500)
+            ->get(['id', 'naziv'])
+            ->map(fn ($p) => ['id' => (int) $p->id, 'naziv' => (string) $p->naziv])
+            ->values();
+
+        return response()->json(['partners' => $partners]);
     }
 
     public function saveIzlaznaDraft(
@@ -4586,10 +4623,13 @@ class OfferComparisonController extends Controller
     /**
      * @return array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}
      */
-    private function gridPick(Request $request, OfferComparison $comparison): array
+    /**
+     * @param  list<array{file: string, sheet: string, rows: int, key: string}>|null  $catalog
+     */
+    private function gridPick(Request $request, OfferComparison $comparison, ?array $catalog = null): array
     {
         $allowed = [];
-        foreach ($this->sheetCatalog($comparison) as $row) {
+        foreach ($catalog ?? $this->sheetCatalog($comparison) as $row) {
             $allowed[$row['key']] = $row;
         }
         $sheets = [];
@@ -4606,6 +4646,54 @@ class OfferComparisonController extends Controller
         ));
 
         return ['sheets' => $sheets, 'bid_ids' => $bidIds];
+    }
+
+    /**
+     * Fast path for grid_fragment: decode sheets[] without scanning all lines.
+     *
+     * @return array{sheets: list<array{file: string, sheet: string, rows: int, key: string}>, bid_ids: list<int>}
+     */
+    private function gridPickFromRequestKeys(Request $request, OfferComparison $comparison): array
+    {
+        $sheets = [];
+        foreach ((array) $request->input('sheets', []) as $key) {
+            $key = (string) $key;
+            $unpacked = $this->unpackSheet($key);
+            if ($unpacked === null) {
+                continue;
+            }
+            $sheets[] = [
+                'file' => $unpacked['file'],
+                'sheet' => $unpacked['sheet'],
+                'rows' => 0,
+                'key' => $key,
+            ];
+        }
+        $validBids = $comparison->relationLoaded('bids')
+            ? $comparison->bids->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : $comparison->bids()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $bidIds = array_values(array_intersect(
+            array_map('intval', (array) $request->input('bid_ids', [])),
+            $validBids
+        ));
+
+        return ['sheets' => $sheets, 'bid_ids' => $bidIds];
+    }
+
+    /**
+     * @return array{file: string, sheet: string}|null
+     */
+    private function unpackSheet(string $key): ?array
+    {
+        $parts = explode("\t", $key, 2);
+        if (count($parts) !== 2) {
+            return null;
+        }
+
+        return [
+            'file' => rawurldecode($parts[0]),
+            'sheet' => rawurldecode($parts[1]),
+        ];
     }
 
     /**
