@@ -55,6 +55,7 @@ class OfferComparisonStyledIzlaznaExporter
 
         try {
             $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
+            app(OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
             $columnChoices = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
             $tenderMargin = $comparison->tender?->tep0_marza_percent;
             $margin = $tenderMargin !== null && $tenderMargin !== ''

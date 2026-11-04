@@ -49,7 +49,12 @@ use Illuminate\Support\Facades\Schema;
 
 class OfferComparisonController extends Controller
 {
-    private const GRID_PAGE_SIZE = 50;
+    /** Load the whole sheet unless it exceeds this many rows. */
+    private const GRID_FULL_LOAD_MAX = 1000;
+
+    /** Chunk size only when the sheet is larger than GRID_FULL_LOAD_MAX. */
+    private const GRID_PAGE_SIZE = 200;
+
     public function index(Request $request)
     {
         $this->ensureTables();
@@ -780,27 +785,29 @@ class OfferComparisonController extends Controller
         // Recap Excel blocks are heavy — only when asked or when the active pick is a recap sheet.
         $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
         $includeRecapSheets = $request->boolean('include_recap') || $pickIsRecap;
+        // Load Excel snapshots only for the active sheet(s), not the whole tender.
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)
+            ->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
         $rowsAppend = $request->boolean('rows_append');
         $gridRowsOffset = max(0, (int) $request->input('rows_offset', 0));
-        $gridRowsLimit = (int) $request->input('rows_limit', self::GRID_PAGE_SIZE);
-        if ($gridRowsLimit < 1) {
-            $gridRowsLimit = self::GRID_PAGE_SIZE;
-        }
-        $gridRowsLimit = min(200, $gridRowsLimit);
-        // Full sheet only when explicitly requested (rare); default is paged.
         $gridRowsAll = $request->boolean('rows_all');
-        if ($gridRowsAll) {
-            $gridRowsOffset = 0;
-            $gridRowsLimit = 0;
-        }
 
         $linesTotal = $pick['sheets'] === [] ? 0 : $this->countLinesForPick($comparison, $pick);
         $excelRowsTotal = $this->excelCopyRowCountForPick($comparison, $pick);
         $gridRowsTotal = max($linesTotal, $excelRowsTotal);
-        if ($gridRowsLimit > 0) {
-            $gridHasMore = ($gridRowsOffset + $gridRowsLimit) < $gridRowsTotal;
-        } else {
+
+        // Whole sheet by default. Infinite scroll only for huge sheets (1000+ rows).
+        if ($gridRowsAll || ($gridRowsTotal <= self::GRID_FULL_LOAD_MAX && ! $rowsAppend)) {
+            $gridRowsOffset = 0;
+            $gridRowsLimit = 0;
             $gridHasMore = false;
+        } else {
+            $gridRowsLimit = (int) $request->input('rows_limit', self::GRID_PAGE_SIZE);
+            if ($gridRowsLimit < 1) {
+                $gridRowsLimit = self::GRID_PAGE_SIZE;
+            }
+            $gridRowsLimit = min(500, $gridRowsLimit);
+            $gridHasMore = ($gridRowsOffset + $gridRowsLimit) < $gridRowsTotal;
         }
 
         // Fill stats over the whole pick (no bid values) — page lines load separately.
@@ -852,6 +859,8 @@ class OfferComparisonController extends Controller
         // Drop other files' Excel blobs from in-memory meta before Diff/Blade work.
         // Sibling sheets of the same file stay only when recap / cross-sheet paint is needed.
         $this->slimMetaForSheetPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
+        // Cell history stays in DB; grid only needs current text + has_history flag.
+        $this->stripCellNoteHistoriesInMeta($comparison);
 
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
@@ -1053,6 +1062,7 @@ class OfferComparisonController extends Controller
         ]);
         $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
         $selectedNorms = [];
         foreach ($data['price_headers'] ?? [] as $label) {
@@ -2434,6 +2444,8 @@ class OfferComparisonController extends Controller
     private function writePredmerGridPrice(OfferComparison $comparison, OfferComparisonLine $line, ?float $cena, ?float $ukupno): void
     {
         $comparison->refresh();
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateAll($comparison);
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
         $row = $grids[(string) $line->match_key] ?? null;
@@ -2450,7 +2462,7 @@ class OfferComparisonController extends Controller
         $row['cells'] = $cells;
         $grids[(string) $line->match_key] = $row;
         $meta['excel_grid_rows'] = $grids;
-        $comparison->update(['meta' => $meta]);
+        $blobStore->writeMeta($comparison, $meta);
     }
 
     /**
@@ -3158,6 +3170,8 @@ class OfferComparisonController extends Controller
      */
     private function rememberManualInsert(OfferComparison $comparison, OfferComparisonLine $line, ?OfferComparisonLine $after, array $fields, ?array $cells = null): void
     {
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateAll($comparison);
         $meta = $comparison->meta ?? [];
         $places = is_array($meta['manual_insert_after'] ?? null) ? $meta['manual_insert_after'] : [];
         $places[(string) $line->match_key] = $after ? (string) $after->match_key : null;
@@ -3187,7 +3201,7 @@ class OfferComparisonController extends Controller
             'height_px' => null,
         ];
         $meta['excel_grid_rows'] = $grids;
-        $comparison->update(['meta' => $meta]);
+        $blobStore->writeMeta($comparison, $meta);
     }
 
     /**
@@ -5557,6 +5571,21 @@ class OfferComparisonController extends Controller
             $meta['sheet_roles'] = $roles;
         }
 
+        // Formula cache: keep only rows on the visible page (full refresh still in DB).
+        if (isset($meta['excel_formula_value_cache']) && is_array($meta['excel_formula_value_cache'])) {
+            $cache = $meta['excel_formula_value_cache'];
+            if (isset($cache['by_match_key']) && is_array($cache['by_match_key']) && $lineKeys !== []) {
+                $keptCache = [];
+                foreach ($cache['by_match_key'] as $key => $value) {
+                    if (isset($lineKeys[(string) $key])) {
+                        $keptCache[$key] = $value;
+                    }
+                }
+                $cache['by_match_key'] = $keptCache;
+            }
+            $meta['excel_formula_value_cache'] = $cache;
+        }
+
         $comparison->meta = $meta;
         // In-memory only — do not persist a slimmed meta blob.
         $comparison->syncOriginalAttribute('meta');
@@ -5880,7 +5909,7 @@ class OfferComparisonController extends Controller
      */
     private function valueColumnSheets(OfferComparison $comparison): array
     {
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $sheets = [];
         foreach ($grids as $key => $grid) {
@@ -5915,7 +5944,7 @@ class OfferComparisonController extends Controller
      */
     private function priceColumnPicker(OfferComparison $comparison): array
     {
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $savedHeaders = is_array($comparison->meta['price_column_headers'] ?? null)
             ? $comparison->meta['price_column_headers']
@@ -6190,13 +6219,70 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @return array<string, array<string, array{user_id?: int, name?: string, text?: string, at?: string}>>
+     * Notes for the grid: current text only. Full history is loaded on eye-icon click.
+     *
+     * @return array<string, array<string, array{user_id?: int, name?: string, text?: string, at?: string, has_history?: bool}>>
      */
     private function cellNotes(OfferComparison $comparison): array
     {
         $raw = $comparison->meta['cell_notes'] ?? [];
+        if (! is_array($raw)) {
+            return [];
+        }
 
-        return is_array($raw) ? $raw : [];
+        $out = [];
+        foreach ($raw as $matchKey => $cells) {
+            if (! is_array($cells)) {
+                continue;
+            }
+            foreach ($cells as $cellKey => $note) {
+                if (! is_array($note)) {
+                    continue;
+                }
+                $text = trim((string) ($note['text'] ?? ''));
+                $hasHistory = array_key_exists('has_history', $note)
+                    ? (bool) $note['has_history']
+                    : (CellNoteHistory::hasStoredHistory($note) || $text !== '');
+                unset($note['history']);
+                $note['has_history'] = $hasHistory;
+                if ($text === '' && ! $hasHistory) {
+                    continue;
+                }
+                $out[(string) $matchKey][(string) $cellKey] = $note;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * In-memory only (syncOriginal). Keeps cell text; drops history arrays from the request payload.
+     */
+    private function stripCellNoteHistoriesInMeta(OfferComparison $comparison): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        if ($notes === []) {
+            return;
+        }
+        foreach ($notes as $matchKey => $cells) {
+            if (! is_array($cells)) {
+                continue;
+            }
+            foreach ($cells as $cellKey => $note) {
+                if (! is_array($note)) {
+                    continue;
+                }
+                $text = trim((string) ($note['text'] ?? ''));
+                $hasHistory = CellNoteHistory::hasStoredHistory($note) || $text !== '';
+                unset($note['history']);
+                $note['has_history'] = $hasHistory;
+                $notes[$matchKey][$cellKey] = $note;
+            }
+        }
+        $meta['cell_notes'] = $notes;
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
     }
 
     private function sheetComments(OfferComparison $comparison): array

@@ -1738,9 +1738,10 @@
                  data-can-adjust-fi="{{ !empty($canAdjustSelectedFi) ? '1' : '0' }}"
                  data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
                  data-rows-offset="{{ (int) ($gridRowsOffset ?? 0) }}"
-                 data-rows-limit="{{ (int) (($gridRowsLimit ?? 50) ?: 50) }}"
+                 data-rows-limit="{{ (int) (($gridRowsLimit ?? 0) ?: (($gridRowsTotal ?? 0) ?: 200)) }}"
                  data-rows-total="{{ (int) ($gridRowsTotal ?? 0) }}"
                  data-has-more="{{ !empty($gridHasMore) ? '1' : '0' }}"
+                 data-full-load-max="1000"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
                  data-price-format="{{ $priceFormat }}"
@@ -1753,7 +1754,7 @@
         </div>
         <div class="small text-muted mt-2">
             {{ (int) ($gridRowsTotal ?? count($rows)) }} stavki
-            @if(!empty($gridHasMore)) (prikazano prvih {{ (int) (($gridRowsLimit ?? 50) ?: 50) }}, ostalo na skrol)@endif
+            @if(!empty($gridHasMore)) (prikazano prvih {{ (int) (($gridRowsLimit ?? 200) ?: 200) }} — sheet je veliki, ostatak na skrol)@endif
             · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
             Dupli klik na jediničnu cenu ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u predmer (plavo se označi samo ta ćelija); bez unetog FI izbor nije moguć.
@@ -2959,7 +2960,8 @@ document.addEventListener('click', function (e) {
     let includeRecap = (grid.getAttribute('data-include-recap') === '1')
         || (new URL(window.location.href).searchParams.get('include_recap') === '1');
     let rowsOffset = Number(grid.getAttribute('data-rows-offset') || 0) || 0;
-    let rowsLimit = Number(grid.getAttribute('data-rows-limit') || 50) || 50;
+    const fullLoadMax = Number(grid.getAttribute('data-full-load-max') || 1000) || 1000;
+    let rowsLimit = Number(grid.getAttribute('data-rows-limit') || 200) || 200;
     let rowsTotal = Number(grid.getAttribute('data-rows-total') || 0) || 0;
     let hasMore = grid.getAttribute('data-has-more') === '1';
     let loadingMore = false;
@@ -2985,7 +2987,7 @@ document.addEventListener('click', function (e) {
         if (sentinel) {
             sentinel.classList.toggle('d-none', !hasMore);
             sentinel.textContent = hasMore
-                ? ('Skroluj za još redova… (' + Math.min(rowsOffset + rowsLimit, rowsTotal) + '/' + rowsTotal + ')')
+                ? ('Veliki sheet — skroluj za još redova… (' + Math.min(rowsOffset + rowsLimit, rowsTotal) + '/' + rowsTotal + ')')
                 : '';
         }
     }
@@ -3100,9 +3102,11 @@ document.addEventListener('click', function (e) {
         url.searchParams.delete('sheets[]');
         url.searchParams.append('sheets[]', value);
         url.searchParams.set('grid_fragment', '1');
-        url.searchParams.set('rows_offset', '0');
-        url.searchParams.set('rows_limit', String(rowsLimit || 50));
+        // Let the server load the whole sheet under ~1000 rows (no forced paging).
+        url.searchParams.delete('rows_offset');
+        url.searchParams.delete('rows_limit');
         url.searchParams.delete('rows_append');
+        url.searchParams.delete('rows_all');
         const wantRecap = forceIncludeRecap === true ? true : (forceIncludeRecap === false ? false : includeRecap);
         if (wantRecap) url.searchParams.set('include_recap', '1');
         else url.searchParams.delete('include_recap');
@@ -3143,7 +3147,7 @@ document.addEventListener('click', function (e) {
         url.searchParams.set('grid_fragment', '1');
         url.searchParams.set('rows_append', '1');
         url.searchParams.set('rows_offset', String(rowsOffset));
-        url.searchParams.set('rows_limit', String(rowsLimit || 50));
+        url.searchParams.set('rows_limit', String(rowsLimit || 200));
         if (includeRecap) url.searchParams.set('include_recap', '1');
         else url.searchParams.delete('include_recap');
         try {
@@ -3240,15 +3244,15 @@ document.addEventListener('click', function (e) {
         if (grid.scrollTop + grid.clientHeight < grid.scrollHeight - 240) return;
         loadMoreRows();
     });
-    // Initial paging label after first paint.
+    // Initial paging label after first paint (only when sheet is huge).
     setPagingUi({
-        rows_offset: hasMore ? (Number(grid.getAttribute('data-rows-limit') || 50) || 50) : rowsTotal,
+        rows_offset: hasMore ? (Number(grid.getAttribute('data-rows-limit') || 200) || 200) : rowsTotal,
         rows_limit: rowsLimit,
         rows_total: rowsTotal,
         has_more: hasMore
     });
     if (hasMore) {
-        rowsOffset = Number(grid.getAttribute('data-rows-limit') || 50) || 50;
+        rowsOffset = Number(grid.getAttribute('data-rows-limit') || 200) || 200;
         grid.setAttribute('data-rows-offset', String(rowsOffset));
     }
 })();

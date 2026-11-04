@@ -1,0 +1,489 @@
+<?php
+
+namespace App\Services\OfferComparison;
+
+use App\Models\OfferComparison;
+use App\Models\OfferComparisonSheetBlob;
+use App\Support\ExcelSheetCopy;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Heavy Excel snapshots live per sheet so open/show only loads the active sheet(s).
+ * Light keys (cell_notes, FI, value_columns, …) stay on offer_comparisons.meta.
+ */
+class OfferComparisonSheetBlobStore
+{
+    public const HEAVY_KEYS = [
+        'excel_grids',
+        'excel_grid_rows',
+        'excel_sheet_grids',
+        'excel_formula_grids',
+        'excel_recap_tables',
+    ];
+
+    public function tableReady(): bool
+    {
+        return Schema::hasTable('offer_comparison_sheet_blobs');
+    }
+
+    /**
+     * Replace all sheet blobs from in-memory heavy meta arrays, then strip them from $meta.
+     *
+     * @param  array<string, mixed>  $meta
+     * @param  array<string, array{file?: string, sheet?: string}>  $matchSheetMap  match_key => [file, sheet]
+     * @return array<string, mixed>
+     */
+    public function replaceAllAndStripMeta(OfferComparison $comparison, array $meta, array $matchSheetMap = []): array
+    {
+        if (! $this->tableReady()) {
+            return $meta;
+        }
+
+        $this->replaceAll(
+            $comparison,
+            is_array($meta['excel_grids'] ?? null) ? $meta['excel_grids'] : [],
+            is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [],
+            is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [],
+            is_array($meta['excel_recap_tables'] ?? null) ? $meta['excel_recap_tables'] : [],
+            is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [],
+            $matchSheetMap,
+            is_array($meta['excel_formula_value_cache'] ?? null) ? $meta['excel_formula_value_cache'] : null
+        );
+
+        return $this->stripHeavy($meta);
+    }
+
+    /**
+     * @param  array<string, mixed>  $excelGrids
+     * @param  array<string, mixed>  $sheetGrids
+     * @param  array<string, mixed>  $formulaGrids
+     * @param  array<string, mixed>  $recapTables
+     * @param  array<string, mixed>  $gridRows
+     * @param  array<string, array{file?: string, sheet?: string}>  $matchSheetMap
+     * @param  array<string, mixed>|null  $formulaCache
+     */
+    public function replaceAll(
+        OfferComparison $comparison,
+        array $excelGrids,
+        array $sheetGrids,
+        array $formulaGrids,
+        array $recapTables,
+        array $gridRows,
+        array $matchSheetMap = [],
+        ?array $formulaCache = null
+    ): void {
+        if (! $this->tableReady()) {
+            return;
+        }
+
+        $byKey = [];
+        foreach ($excelGrids as $key => $grid) {
+            $byKey[(string) $key]['excel_grid'] = $grid;
+        }
+        foreach ($sheetGrids as $key => $grid) {
+            $byKey[(string) $key]['sheet_grid'] = $grid;
+        }
+        foreach ($formulaGrids as $key => $grid) {
+            $byKey[(string) $key]['formula_grid'] = $grid;
+        }
+        foreach ($recapTables as $key => $table) {
+            $byKey[(string) $key]['recap_table'] = $table;
+        }
+
+        if ($matchSheetMap === []) {
+            $matchSheetMap = $this->matchSheetMapFromLines($comparison);
+        }
+        foreach ($gridRows as $matchKey => $row) {
+            $map = $matchSheetMap[(string) $matchKey] ?? null;
+            if (! is_array($map)) {
+                continue;
+            }
+            $key = OfferComparisonSheetBlob::packKey(
+                (string) ($map['file'] ?? ''),
+                (string) ($map['sheet'] ?? '')
+            );
+            if ($key === '||') {
+                continue;
+            }
+            $byKey[$key]['grid_rows'][(string) $matchKey] = $row;
+        }
+
+        if (is_array($formulaCache) && is_array($formulaCache['by_match_key'] ?? null)) {
+            foreach ($formulaCache['by_match_key'] as $matchKey => $values) {
+                $map = $matchSheetMap[(string) $matchKey] ?? null;
+                if (! is_array($map)) {
+                    continue;
+                }
+                $key = OfferComparisonSheetBlob::packKey(
+                    (string) ($map['file'] ?? ''),
+                    (string) ($map['sheet'] ?? '')
+                );
+                if ($key === '||') {
+                    continue;
+                }
+                $byKey[$key]['formula_cache_rows'][(string) $matchKey] = $values;
+            }
+        }
+
+        OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->delete();
+
+        $now = now();
+        $rows = [];
+        foreach ($byKey as $key => $payload) {
+            [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
+            $rows[] = [
+                'offer_comparison_id' => $comparison->id,
+                'source_file' => mb_substr($file, 0, 191),
+                'source_sheet' => mb_substr($sheet, 0, 191),
+                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        foreach (array_chunk($rows, 50) as $chunk) {
+            OfferComparisonSheetBlob::query()->insert($chunk);
+        }
+    }
+
+    /**
+     * Persist heavy keys currently on meta into blobs, then save light meta.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function writeMeta(OfferComparison $comparison, array $meta): void
+    {
+        if (! $this->tableReady()) {
+            $comparison->update(['meta' => $meta]);
+
+            return;
+        }
+
+        $hasHeavy = false;
+        foreach (self::HEAVY_KEYS as $key) {
+            if (! empty($meta[$key]) && is_array($meta[$key])) {
+                $hasHeavy = true;
+                break;
+            }
+        }
+        if (! $hasHeavy && ! empty($meta['excel_formula_value_cache']['by_match_key']) && is_array($meta['excel_formula_value_cache']['by_match_key'])) {
+            $hasHeavy = true;
+        }
+        if ($hasHeavy) {
+            $meta = $this->mergeHydratedThenReplace($comparison, $meta);
+        }
+
+        $light = $this->stripHeavy($meta);
+        $light['sheet_blobs'] = 1;
+        $comparison->update(['meta' => $light]);
+        // Keep hydrated heavy data in memory for the rest of the request.
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    /**
+     * When meta only has a subset of sheets hydrated, merge with existing blobs before replace.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function mergeHydratedThenReplace(OfferComparison $comparison, array $meta): array
+    {
+        $existing = $this->loadPayloads($comparison->id);
+        $grids = is_array($meta['excel_grids'] ?? null) ? $meta['excel_grids'] : [];
+        $sheetGrids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
+        $formulaGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
+        $recap = is_array($meta['excel_recap_tables'] ?? null) ? $meta['excel_recap_tables'] : [];
+        $gridRows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
+        $cache = is_array($meta['excel_formula_value_cache'] ?? null) ? $meta['excel_formula_value_cache'] : null;
+
+        foreach ($existing as $key => $payload) {
+            if (! isset($grids[$key]) && isset($payload['excel_grid'])) {
+                $grids[$key] = $payload['excel_grid'];
+            }
+            if (! isset($sheetGrids[$key]) && isset($payload['sheet_grid'])) {
+                $sheetGrids[$key] = $payload['sheet_grid'];
+            }
+            if (! isset($formulaGrids[$key]) && isset($payload['formula_grid'])) {
+                $formulaGrids[$key] = $payload['formula_grid'];
+            }
+            if (! isset($recap[$key]) && isset($payload['recap_table'])) {
+                $recap[$key] = $payload['recap_table'];
+            }
+            foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $mk => $row) {
+                if (! array_key_exists($mk, $gridRows)) {
+                    $gridRows[$mk] = $row;
+                }
+            }
+        }
+
+        $this->replaceAll(
+            $comparison,
+            $grids,
+            $sheetGrids,
+            $formulaGrids,
+            $recap,
+            $gridRows,
+            $this->matchSheetMapFromLines($comparison),
+            $cache
+        );
+
+        $meta['excel_grids'] = $grids;
+        $meta['excel_sheet_grids'] = $sheetGrids;
+        $meta['excel_formula_grids'] = $formulaGrids;
+        $meta['excel_recap_tables'] = $recap;
+        $meta['excel_grid_rows'] = $gridRows;
+
+        return $meta;
+    }
+
+    /**
+     * @param  array{sheets: list<array{file?: string, sheet?: string}>, bid_ids?: list<int>}  $pick
+     */
+    public function hydrateForPick(OfferComparison $comparison, array $pick, bool $keepSiblingSheets = false): void
+    {
+        if (! $this->tableReady()) {
+            return;
+        }
+        $this->migrateLegacyIfNeeded($comparison);
+
+        $files = [];
+        $sheets = [];
+        foreach ($pick['sheets'] ?? [] as $row) {
+            $file = trim((string) ($row['file'] ?? ''));
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            if ($file !== '') {
+                $files[$file] = true;
+            }
+            if ($sheet !== '') {
+                $sheets[$sheet] = true;
+                $short = ExcelSheetCopy::shortSheet($sheet);
+                if ($short !== '') {
+                    $sheets[$short] = true;
+                }
+            }
+        }
+
+        $query = OfferComparisonSheetBlob::query()->where('offer_comparison_id', $comparison->id);
+        if ($files !== []) {
+            $query->whereIn('source_file', array_keys($files));
+        }
+        $blobs = $query->get();
+        if (! $keepSiblingSheets && $sheets !== []) {
+            $blobs = $blobs->filter(function (OfferComparisonSheetBlob $blob) use ($sheets) {
+                $name = trim((string) $blob->source_sheet);
+                $short = ExcelSheetCopy::shortSheet($name);
+
+                return isset($sheets[$name]) || ($short !== '' && isset($sheets[$short]));
+            })->values();
+        }
+
+        $this->applyBlobsToMeta($comparison, $blobs);
+    }
+
+    public function hydrateAll(OfferComparison $comparison): void
+    {
+        if (! $this->tableReady()) {
+            return;
+        }
+        $this->migrateLegacyIfNeeded($comparison);
+        $blobs = OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->get();
+        $this->applyBlobsToMeta($comparison, $blobs);
+    }
+
+    /**
+     * Lightweight: excel_grid headers for every sheet (no grid_rows). For column pickers.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function excelGridsOnly(OfferComparison $comparison): array
+    {
+        if (! $this->tableReady()) {
+            return is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        }
+        $this->migrateLegacyIfNeeded($comparison);
+        $out = [];
+        $blobs = OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->get(['source_file', 'source_sheet', 'payload']);
+        foreach ($blobs as $blob) {
+            $payload = is_array($blob->payload) ? $blob->payload : [];
+            if (! isset($payload['excel_grid']) || ! is_array($payload['excel_grid'])) {
+                continue;
+            }
+            $key = OfferComparisonSheetBlob::packKey(
+                (string) $blob->source_file,
+                (string) $blob->source_sheet
+            );
+            $out[$key] = $payload['excel_grid'];
+        }
+        if ($out !== []) {
+            return $out;
+        }
+
+        return is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, OfferComparisonSheetBlob>  $blobs
+     */
+    private function applyBlobsToMeta(OfferComparison $comparison, $blobs): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $meta['excel_grids'] = [];
+        $meta['excel_sheet_grids'] = [];
+        $meta['excel_formula_grids'] = [];
+        $meta['excel_recap_tables'] = [];
+        $meta['excel_grid_rows'] = [];
+        $cacheByKey = [];
+        $cacheBySheet = is_array($meta['excel_formula_value_cache']['by_sheet'] ?? null)
+            ? $meta['excel_formula_value_cache']['by_sheet']
+            : [];
+
+        foreach ($blobs as $blob) {
+            $key = OfferComparisonSheetBlob::packKey(
+                (string) $blob->source_file,
+                (string) $blob->source_sheet
+            );
+            $payload = is_array($blob->payload) ? $blob->payload : [];
+            if (isset($payload['excel_grid'])) {
+                $meta['excel_grids'][$key] = $payload['excel_grid'];
+            }
+            if (isset($payload['sheet_grid'])) {
+                $meta['excel_sheet_grids'][$key] = $payload['sheet_grid'];
+            }
+            if (isset($payload['formula_grid'])) {
+                $meta['excel_formula_grids'][$key] = $payload['formula_grid'];
+            }
+            if (isset($payload['recap_table'])) {
+                $meta['excel_recap_tables'][$key] = $payload['recap_table'];
+            }
+            foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $mk => $row) {
+                $meta['excel_grid_rows'][(string) $mk] = $row;
+            }
+            foreach (is_array($payload['formula_cache_rows'] ?? null) ? $payload['formula_cache_rows'] : [] as $mk => $values) {
+                $cacheByKey[(string) $mk] = $values;
+            }
+        }
+
+        if ($cacheByKey !== [] || $cacheBySheet !== []) {
+            $meta['excel_formula_value_cache'] = [
+                'by_match_key' => $cacheByKey,
+                'by_sheet' => $cacheBySheet,
+                'errors' => is_array($meta['excel_formula_value_cache']['errors'] ?? null)
+                    ? $meta['excel_formula_value_cache']['errors']
+                    : [],
+                'at' => $meta['excel_formula_value_cache']['at'] ?? null,
+            ];
+        } else {
+            unset($meta['excel_formula_value_cache']);
+        }
+
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    public function migrateLegacyIfNeeded(OfferComparison $comparison): void
+    {
+        if (! $this->tableReady()) {
+            return;
+        }
+        if ((int) ($comparison->meta['sheet_blobs'] ?? 0) === 1) {
+            return;
+        }
+        $hasBlob = OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->exists();
+        if ($hasBlob) {
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+            $meta['sheet_blobs'] = 1;
+            foreach (self::HEAVY_KEYS as $key) {
+                unset($meta[$key]);
+            }
+            $comparison->update(['meta' => $meta]);
+            $comparison->meta = $meta;
+            $comparison->syncOriginalAttribute('meta');
+
+            return;
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $hasLegacy = false;
+        foreach (['excel_grids', 'excel_grid_rows', 'excel_formula_grids', 'excel_sheet_grids'] as $key) {
+            if (! empty($meta[$key]) && is_array($meta[$key])) {
+                $hasLegacy = true;
+                break;
+            }
+        }
+        if (! $hasLegacy) {
+            return;
+        }
+
+        $meta = $this->replaceAllAndStripMeta($comparison, $meta);
+        $meta['sheet_blobs'] = 1;
+        $comparison->update(['meta' => $meta]);
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    /**
+     * @return array<string, array{file: string, sheet: string}>
+     */
+    public function matchSheetMapFromLines(OfferComparison $comparison): array
+    {
+        $map = [];
+        $lines = $comparison->relationLoaded('lines')
+            ? $comparison->lines
+            : $comparison->lines()->get(['match_key', 'source_file', 'source_sheet']);
+        foreach ($lines as $line) {
+            $map[(string) $line->match_key] = [
+                'file' => trim((string) ($line->source_file ?? '')),
+                'sheet' => trim((string) ($line->source_sheet ?? '')),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    public function stripHeavy(array $meta): array
+    {
+        foreach (self::HEAVY_KEYS as $key) {
+            unset($meta[$key]);
+        }
+        // Keep thin formula cache (by_sheet / errors); row values live in sheet blobs.
+        if (isset($meta['excel_formula_value_cache']) && is_array($meta['excel_formula_value_cache'])) {
+            $cache = $meta['excel_formula_value_cache'];
+            unset($cache['by_match_key']);
+            $meta['excel_formula_value_cache'] = $cache;
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function loadPayloads(int $comparisonId): array
+    {
+        $out = [];
+        $blobs = OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparisonId)
+            ->get();
+        foreach ($blobs as $blob) {
+            $key = OfferComparisonSheetBlob::packKey(
+                (string) $blob->source_file,
+                (string) $blob->source_sheet
+            );
+            $out[$key] = is_array($blob->payload) ? $blob->payload : [];
+        }
+
+        return $out;
+    }
+}

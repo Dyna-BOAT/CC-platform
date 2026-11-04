@@ -61,6 +61,11 @@ class OfferComparison extends Model
         return $this->hasMany(OfferComparisonSheetStatus::class);
     }
 
+    public function sheetBlobs(): HasMany
+    {
+        return $this->hasMany(OfferComparisonSheetBlob::class);
+    }
+
     public function isReady(): bool
     {
         return $this->status === 'ready';

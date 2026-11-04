@@ -49,6 +49,20 @@ class CellNoteHistory
     }
 
     /**
+     * True when the stored note has a history array (past edits), ignoring display flags.
+     *
+     * @param  array<string, mixed>|null  $note
+     */
+    public static function hasStoredHistory(?array $note): bool
+    {
+        if (! is_array($note)) {
+            return false;
+        }
+
+        return self::normalize($note['history'] ?? null) !== [];
+    }
+
+    /**
      * Najnovija izmena je prva.
      *
      * @param  array<string, mixed>|null  $note

@@ -2,7 +2,11 @@
     $noteText = is_array($note ?? null) ? trim((string) ($note['text'] ?? '')) : '';
     $noteBy = is_array($note ?? null) ? trim((string) ($note['name'] ?? '')) : '';
     $noteAt = is_array($note ?? null) ? trim((string) ($note['at'] ?? '')) : '';
-    $hasHistory = $noteText !== '' || (is_array($note ?? null) && is_array($note['history'] ?? null) && $note['history'] !== []);
+    $hasHistory = is_array($note ?? null) && (
+        ! empty($note['has_history'])
+        || $noteText !== ''
+        || (is_array($note['history'] ?? null) && $note['history'] !== [])
+    );
     $noteTitle = trim($noteBy.($noteAt !== '' ? ' · '.$noteAt : ''));
     $izmenaCena = null;
     if (($pickBidId ?? null) && $noteText !== '') {
