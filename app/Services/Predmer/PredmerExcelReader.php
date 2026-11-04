@@ -55,7 +55,13 @@ class PredmerExcelReader
             }
             $formulaByCell = $formulaMaps[trim($title)] ?? [];
             $cachedByCell = $cachedMaps[trim($title)] ?? [];
-            $rows = $sheet->toArray(null, true, true, false);
+            // Never evaluate formulas on import — only Excel cached <v> values.
+            // Live recalc runs later on unit-price pick / stamp / predmer JC edit.
+            $rows = $this->hydrateRowsWithCachedValues(
+                $sheet->toArray(null, false, true, false),
+                $formulaByCell,
+                $cachedByCell
+            );
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
                 $width = max(
@@ -198,8 +204,16 @@ class PredmerExcelReader
 
         $ss = IOFactory::load($path);
         $out = [];
+        $formulaPack = ExcelSheetFormulaMap::read($path);
+        $formulaMaps = $formulaPack['formulas'];
+        $cachedMaps = $formulaPack['cached'];
         foreach ($ss->getAllSheets() as $sheet) {
-            $rows = $sheet->toArray(null, true, true, false);
+            $title = trim((string) $sheet->getTitle());
+            $rows = $this->hydrateRowsWithCachedValues(
+                $sheet->toArray(null, false, true, false),
+                $formulaMaps[$title] ?? [],
+                $cachedMaps[$title] ?? []
+            );
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
                 continue;
@@ -225,6 +239,11 @@ class PredmerExcelReader
             return ['CSV'];
         }
 
+        $fromZip = $this->listSheetNamesFromZip($path);
+        if ($fromZip !== []) {
+            return $fromZip;
+        }
+
         try {
             $ss = IOFactory::load($path);
 
@@ -232,6 +251,76 @@ class PredmerExcelReader
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * Fast sheet titles from xlsx without PhpSpreadsheet load.
+     *
+     * @return list<string>
+     */
+    private function listSheetNamesFromZip(string $path): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
+        if (! in_array($ext, ['xlsx', 'xlsm'], true) || ! is_file($path)) {
+            return [];
+        }
+        $zip = new \ZipArchive;
+        if ($zip->open($path) !== true) {
+            return [];
+        }
+        $workbook = $zip->getFromName('xl/workbook.xml');
+        $zip->close();
+        if (! is_string($workbook) || $workbook === '') {
+            return [];
+        }
+        $xml = @simplexml_load_string($workbook);
+        if ($xml === false) {
+            return [];
+        }
+        $xml->registerXPathNamespace('m', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+        $nodes = $xml->xpath('//m:sheets/m:sheet') ?: [];
+        $names = [];
+        foreach ($nodes as $node) {
+            $name = trim((string) ($node['name'] ?? ''));
+            if ($name !== '') {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Replace formula cells with Excel's cached numeric result so import stays
+     * numeric without PhpSpreadsheet calculation.
+     *
+     * @param  list<list<mixed>>  $rows
+     * @param  array<string, string>  $formulaByCell
+     * @param  array<string, float|int>  $cachedByCell
+     * @return list<list<mixed>>
+     */
+    private function hydrateRowsWithCachedValues(array $rows, array $formulaByCell, array $cachedByCell): array
+    {
+        foreach ($rows as $r => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            foreach ($row as $c => $val) {
+                $coord = Coordinate::stringFromColumnIndex(((int) $c) + 1).(((int) $r) + 1);
+                $mapped = $formulaByCell[$coord] ?? '';
+                $isFormula = (is_string($mapped) && str_starts_with($mapped, '='))
+                    || (is_string($val) && str_starts_with(ltrim($val), '='));
+                if (! $isFormula) {
+                    continue;
+                }
+                $cached = $cachedByCell[$coord] ?? null;
+                if (is_int($cached) || is_float($cached)) {
+                    $rows[$r][$c] = $cached;
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -1104,11 +1193,12 @@ class PredmerExcelReader
         if (! is_int($cached) && ! is_float($cached)) {
             return $text;
         }
-        if (abs((float) $cached) < 0.0000001 || ! $this->displayIsZero($text)) {
-            return $text;
+        // Prefer Excel cached value when import skipped formula evaluation.
+        if ($text === '' || str_starts_with(ltrim($text), '=') || $this->displayIsZero($text)) {
+            return number_format((float) $cached, 2, ',', '.');
         }
 
-        return number_format((float) $cached, 2, ',', '.');
+        return $text;
     }
 
     private function displayIsZero(string $text): bool
