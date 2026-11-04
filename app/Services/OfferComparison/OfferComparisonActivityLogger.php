@@ -16,6 +16,7 @@ class OfferComparisonActivityLogger
         'celija_izmena' => 'Izmena na ćeliji',
         'celija_obrisana' => 'Obrisana izmena na ćeliji',
         'pecat_cena' => 'Pečat selektovanih cena',
+        'predmer_fi' => 'Izmena FI / JC na predmeru',
         'sheet_komentar' => 'Komentar sheeta',
         'izbor_cene' => 'Izbor cene',
         'ponuda_dodata' => 'Dodata ponuda',

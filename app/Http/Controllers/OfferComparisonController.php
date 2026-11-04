@@ -40,6 +40,7 @@ use App\Support\PonudaOdobravanjeAccess;
 use App\Support\PredmerCommercialAccess;
 use App\Support\StampPrice;
 use App\Support\TenderTeamAccess;
+use App\Support\TenderTep0Access;
 use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -794,6 +795,7 @@ class OfferComparisonController extends Controller
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
         $izlaznaLocked = $comparison->izlaznaPublished();
+        $canAdjustSelectedFi = $canEditObrada && ! $izlaznaLocked && $this->canAdjustSelectedPredmerFi();
         $cellNotes = $this->cellNotes($comparison);
         // Fragment: meta only (no activity table scan on every sheet change).
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison, metaOnly: $gridFragment), true);
@@ -809,6 +811,7 @@ class OfferComparisonController extends Controller
                 'diff',
                 'composed',
                 'canEditObrada',
+                'canAdjustSelectedFi',
                 'cellNotes',
                 'hidePredmerPrices',
                 'izlaznaLocked',
@@ -901,6 +904,7 @@ class OfferComparisonController extends Controller
             'predmerLines',
             'tipOptions',
             'canEditObrada',
+            'canAdjustSelectedFi',
             'canViewLog',
             'marginDefined',
             'marginPercent',
@@ -1656,6 +1660,134 @@ class OfferComparisonController extends Controller
             'formula_cells' => [],
             'formula_pending' => $this->comparisonHasFormulaGrids($comparison),
         ]);
+    }
+
+    /**
+     * Rukovodilac TP: change FI % and/or base unit on an already selected predmer line.
+     */
+    public function updateSelectedPredmerFi(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        OfferComparisonComposer $composer
+    ) {
+        $this->ensureTables();
+        $this->assertLineBelongs($comparison, $line);
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless($this->canAdjustSelectedPredmerFi(), 403, 'FI i iznos na izabranoj JC može da menja Rukovodilac službe tehničke pripreme.');
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'margin_percent' => 'required|numeric|min:-100|max:1000',
+            'unit_amount' => 'required|numeric|min:0',
+        ]);
+
+        $bidId = (int) ($line->selected_bid_id ?: $line->selected_rad_bid_id ?: $line->selected_materijal_bid_id);
+        if ($bidId <= 0 || ! $line->in_predmer) {
+            return response()->json(['message' => 'Prvo izaberi jediničnu cenu ponude za ovu poziciju.'], 422);
+        }
+        if ((int) ($line->selected_rad_bid_id ?? 0) > 0
+            && (int) ($line->selected_materijal_bid_id ?? 0) > 0
+            && (int) ($line->selected_bid_id ?? 0) <= 0) {
+            return response()->json([
+                'message' => 'Pozicija ima rad i materijal. Za FI/iznos koristi pečat po ponudi, ili spoji u jednu cenu.',
+            ], 422);
+        }
+
+        $bid = $comparison->bids()->whereKey($bidId)->first();
+        abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+
+        $slot = $this->selectedSlotForBid($line, $bidId);
+        if ($slot === null) {
+            return response()->json(['message' => 'Ponuda nije izabrana za ovu poziciju.'], 422);
+        }
+
+        $margin = round((float) $data['margin_percent'], 4);
+        $unit = round((float) $data['unit_amount'], 6);
+        $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $qty = $this->quantityForTotal($comparison, $line, null);
+        $priced = StampPrice::apply($unit, $margin, $qty, $format);
+
+        $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $unit);
+        $comparison->refresh();
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $pecatLinije = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
+        $pecatLinije[(string) $line->id] = [
+            'bid_id' => $bidId,
+            'margin_percent' => $margin,
+            'cena' => $priced['cena'],
+            'ukupno' => $priced['ukupno'],
+            'at' => now()->toIso8601String(),
+            'source' => 'predmer_fi',
+            'unit' => $unit,
+        ];
+        $meta['pecat_linije'] = $pecatLinije;
+
+        $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
+        $izborFi[(string) $line->id] = [
+            'margin_percent' => $margin,
+            'at' => now()->toIso8601String(),
+            'source' => 'predmer_fi',
+        ];
+        $meta['izbor_fi'] = $izborFi;
+
+        $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
+        unset($predmerJcIzmena[(string) $line->id]);
+        $meta['predmer_jc_izmena'] = $predmerJcIzmena;
+
+        $sifra = trim((string) ($line->sifra ?: ($line->redni_broj ? 'rb '.$line->redni_broj : 'pozicija')));
+        $lineText = $sifra.': '.OfferPriceFormat::format($unit, $format)
+            .' → '.OfferPriceFormat::format($priced['cena'], $format)
+            .' (FI '.$margin.'%)';
+        $stampEvent = [
+            'at' => now()->format('d.m.Y H:i'),
+            'user' => (string) (Auth::user()?->name ?: 'Korisnik'),
+            'bid_id' => $bidId,
+            'margin_percent' => $margin,
+            'stavke' => [$lineText],
+        ];
+        $pecatIstorija = is_array($meta['pecat_istorija'] ?? null) ? array_values($meta['pecat_istorija']) : [];
+        $pecatIstorija[] = $stampEvent;
+        $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
+        $comparison->update(['meta' => $meta]);
+
+        $this->logPrep($comparison, 'predmer_fi', $lineText, [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'ponuda' => $bid->displayLabel(),
+            'marza' => (string) $margin,
+            'iznos' => (string) $unit,
+            'cena' => (string) $priced['cena'],
+        ]);
+
+        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
+        $composed = $composer->compose($comparison);
+        $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+        if (is_array($composedLine)) {
+            $composedLine['cena'] = $priced['cena'];
+            $composedLine['ukupno'] = $priced['ukupno'];
+            $composedLine['margin_percent'] = $margin;
+            $composedLine['source_bid_id'] = $bidId;
+        }
+
+        return response()->json([
+            'ok' => true,
+            'line_id' => (int) $line->id,
+            'bid_id' => $bidId,
+            'unit_amount' => $unit,
+            'margin_percent' => $margin,
+            'composed' => $composedLine,
+            'istorija' => $stampEvent,
+            'formula_cells' => [],
+            'formula_pending' => $this->comparisonHasFormulaGrids($comparison),
+        ]);
+    }
+
+    private function canAdjustSelectedPredmerFi(): bool
+    {
+        return TenderTep0Access::canEdit(Auth::user());
     }
 
     private function stampRenamedPhrase(int $count): string

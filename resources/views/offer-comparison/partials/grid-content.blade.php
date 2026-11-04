@@ -1034,6 +1034,7 @@
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
                             data-applied-fi="{{ $appliedFi !== null ? $appliedFi : '' }}"
+                            data-offer-unit="{{ ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) ? $composedCenaRaw : '' }}"
                             data-composed-cena="{{ ($writeSelectedToPredmer && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
                             data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
                             data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
@@ -1146,7 +1147,7 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
+                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                                         @else
                                             <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
                                         @endif
@@ -1223,7 +1224,7 @@
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="cena"
                                       data-oc-original="{{ $origCena }}"
-                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $fiBadgeLabel }}%</span>@endif
+                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell, 'digitron' => true])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
