@@ -200,59 +200,61 @@
                         'rows' => $rows,
                     ];
                 }
-                // Recap sheets for the active file only (not every file in the comparison).
-                $activeFiles = [];
-                foreach ($sheetBlocks as $existingBlock) {
-                    $blockFile = trim((string) ($existingBlock['file'] ?? ''));
-                    if ($blockFile !== '') {
-                        $activeFiles[$blockFile] = true;
-                    }
-                }
-                if (is_string($sheetFilterSelected ?? null) && $sheetFilterSelected !== '') {
-                    $parts = explode("\t", $sheetFilterSelected, 2);
-                    if (count($parts) === 2) {
-                        $selectedFile = trim(rawurldecode($parts[0]));
-                        if ($selectedFile !== '') {
-                            $activeFiles = [$selectedFile => true];
-                        }
-                    }
-                }
-                foreach (\App\Support\ExcelSheetCopy::listedSheets($comparison) as $extraRecap) {
-                    $extraFile = (string) ($extraRecap['file'] ?? '');
-                    $extraSheet = (string) ($extraRecap['sheet'] ?? '');
-                    if ($extraFile === '' && $extraSheet === '') {
-                        continue;
-                    }
-                    if ($activeFiles !== [] && $extraFile !== '' && ! isset($activeFiles[$extraFile])) {
-                        continue;
-                    }
-                    $already = false;
+                // Recap sheets only on demand (include_recap) — skipped on first paint for speed.
+                if (! empty($includeRecapSheets)) {
+                    $activeFiles = [];
                     foreach ($sheetBlocks as $existingBlock) {
-                        if (\App\Support\ExcelSheetCopy::sameSheet(
-                            (string) ($existingBlock['file'] ?? ''),
-                            (string) ($existingBlock['sheet'] ?? ''),
-                            $extraFile,
-                            $extraSheet
-                        )) {
-                            $already = true;
-                            break;
+                        $blockFile = trim((string) ($existingBlock['file'] ?? ''));
+                        if ($blockFile !== '') {
+                            $activeFiles[$blockFile] = true;
                         }
                     }
-                    if ($already) {
-                        continue;
+                    if (is_string($sheetFilterSelected ?? null) && $sheetFilterSelected !== '') {
+                        $parts = explode("\t", $sheetFilterSelected, 2);
+                        if (count($parts) === 2) {
+                            $selectedFile = trim(rawurldecode($parts[0]));
+                            if ($selectedFile !== '') {
+                                $activeFiles = [$selectedFile => true];
+                            }
+                        }
                     }
-                    $sheetBlocks[$extraFile.'||'.$extraSheet] = [
-                        'file' => $extraFile,
-                        'sheet' => $extraSheet,
-                        'headers' => [],
-                        'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
-                        'cena_index' => null,
-                        'kolicina_index' => null,
-                        'ukupno_index' => null,
-                        'cena_indexes' => [],
-                        'header_height_px' => null,
-                        'rows' => [],
-                    ];
+                    foreach (\App\Support\ExcelSheetCopy::listedSheets($comparison) as $extraRecap) {
+                        $extraFile = (string) ($extraRecap['file'] ?? '');
+                        $extraSheet = (string) ($extraRecap['sheet'] ?? '');
+                        if ($extraFile === '' && $extraSheet === '') {
+                            continue;
+                        }
+                        if ($activeFiles !== [] && $extraFile !== '' && ! isset($activeFiles[$extraFile])) {
+                            continue;
+                        }
+                        $already = false;
+                        foreach ($sheetBlocks as $existingBlock) {
+                            if (\App\Support\ExcelSheetCopy::sameSheet(
+                                (string) ($existingBlock['file'] ?? ''),
+                                (string) ($existingBlock['sheet'] ?? ''),
+                                $extraFile,
+                                $extraSheet
+                            )) {
+                                $already = true;
+                                break;
+                            }
+                        }
+                        if ($already) {
+                            continue;
+                        }
+                        $sheetBlocks[$extraFile.'||'.$extraSheet] = [
+                            'file' => $extraFile,
+                            'sheet' => $extraSheet,
+                            'headers' => [],
+                            'bid_columns' => \App\Support\PredmerHeaderColumns::legacyBidColumns(),
+                            'cena_index' => null,
+                            'kolicina_index' => null,
+                            'ukupno_index' => null,
+                            'cena_indexes' => [],
+                            'header_height_px' => null,
+                            'rows' => [],
+                        ];
+                    }
                 }
                 $selectedSheetOpt = null;
                 foreach (($sheetFilterOptions ?? []) as $sheetOpt) {
@@ -329,7 +331,11 @@
                             @endif
                         </button>
                     @endforeach
-                    <span class="oc-tab-hint">Jedan sheet + rekapitulacija — brži prikaz</span>
+                    <span class="oc-tab-hint">{{ !empty($includeRecapSheets) ? 'Rekapitulacija učitana' : 'Samo aktivni sheet — rekap na dugme' }}</span>
+                </div>
+            @elseif(empty($includeRecapSheets))
+                <div id="oc-sheet-tabs" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-active="__all__">
+                    <span class="oc-tab-hint mb-0">Rekapitulacija se ne učitava na open — koristi dugme ispod.</span>
                 </div>
             @endif
             <div id="oc-formula-status" class="px-2 py-1 border-bottom bg-white small" hidden></div>
@@ -409,6 +415,12 @@
                         is_array($comparison->meta['excel_formula_grids'] ?? null) ? $comparison->meta['excel_formula_grids'] : [],
                         is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
                     );
+                }
+                // Page Excel-copy rows the same way as comparison lines (first N, then scroll).
+                $pageLimit = (int) ($gridRowsLimit ?? 0);
+                $pageOffset = max(0, (int) ($gridRowsOffset ?? 0));
+                if ($pageLimit > 0 && is_array($excelCopy) && is_array($excelCopy['rows'] ?? null)) {
+                    $excelCopy['rows'] = array_slice(array_values($excelCopy['rows']), $pageOffset, $pageLimit);
                 }
                 $showExcelCopy = \App\Support\ExcelSheetCopy::hasContent(is_array($excelCopy) ? $excelCopy : []);
                 $blockHasNaknadni = false;

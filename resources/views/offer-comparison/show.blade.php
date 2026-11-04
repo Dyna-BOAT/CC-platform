@@ -909,24 +909,35 @@
             </div>
         </div>
 
-        @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-            <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+        <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                 <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
                     Dodaj ponudu za ručnu kalkulaciju
                 </button>
+            @endif
+            <button type="button"
+                    class="btn btn-sm btn-outline-dark"
+                    id="oc-load-recap"
+                    data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
+                    title="Učitava Excel rekapitulaciju za aktivni fajl (nije deo prvog open-a).">
+                <i class="bi bi-table"></i>
+                <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju' }}</span>
+            </button>
+            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                 <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-primary"
-                            title="Obračunava rekapitulacije iz sačuvanih cena i čuva ih za prikaz na listi i u analizi.">
-                        <i class="bi bi-calculator"></i> Obračunaj rekapitulacije
+                            title="Obračunava uporedne rekapitulacije (lista + spremni sheetovi) i čuva ih.">
+                        <i class="bi bi-calculator"></i> Obračunaj rekapitulacije (lista)
                     </button>
                 </form>
                 @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
                     <span class="small text-muted">
-                        Poslednji obračun: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
+                        Poslednji obračun liste: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
                     </span>
                 @endif
-            </div>
+            @endif
+        </div>
             <div class="card mb-3">
                 <div class="card-header py-2 small fw-semibold">
                     <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-add-bid-toggle" data-bs-toggle="collapse" data-bs-target="#oc-add-bid-panel" aria-expanded="false" aria-controls="oc-add-bid-panel">
@@ -1680,7 +1691,7 @@
                     <option value="">Nema sheetova</option>
                 @endforelse
             </select>
-            <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all" data-cmp-label="Sve">Sve ({{ (int) ($counts['total'] ?? count($rows)) }})</button>
+            <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all" data-cmp-label="Sve">Sve ({{ (int) ($gridRowsTotal ?? $counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b" data-cmp-label="Nove" title="Stavke iz ponude koje nisu uparene sa predmerom">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a" data-cmp-label="Samo u predmeru" title="Stavke predmera koje nema u ponudi">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
             {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
@@ -1724,15 +1735,25 @@
                  data-stamp-url="{{ route('offer-comparison.stamp', $comparison) }}"
                  data-predmer-fi-url="{{ route('offer-comparison.predmer-fi', [$comparison, 'LINE_ID']) }}"
                  data-can-adjust-fi="{{ !empty($canAdjustSelectedFi) ? '1' : '0' }}"
+                 data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
+                 data-rows-offset="{{ (int) ($gridRowsOffset ?? 0) }}"
+                 data-rows-limit="{{ (int) (($gridRowsLimit ?? 50) ?: 50) }}"
+                 data-rows-total="{{ (int) ($gridRowsTotal ?? 0) }}"
+                 data-has-more="{{ !empty($gridHasMore) ? '1' : '0' }}"
                  data-margin-defined="{{ ($marginDefined ?? false) ? '1' : '0' }}"
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
                  data-price-format="{{ $priceFormat }}"
                  data-hide-predmer-prices="{{ !empty($hidePredmerPrices) ? '1' : '0' }}">
                 @include('offer-comparison.partials.grid-content')
             </div>
+            <div id="oc-rows-sentinel" class="small text-muted text-center py-2 {{ empty($gridHasMore) ? 'd-none' : '' }}" aria-live="polite">
+                Skroluj za još redova…
+            </div>
         </div>
         <div class="small text-muted mt-2">
-            {{ count($rows) }} stavki · {{ $bids->count() }} ponuda.
+            {{ (int) ($gridRowsTotal ?? count($rows)) }} stavki
+            @if(!empty($gridHasMore)) (prikazano prvih {{ (int) (($gridRowsLimit ?? 50) ?: 50) }}, ostalo na skrol)@endif
+            · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
             Dupli klik na jediničnu cenu ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u predmer (plavo se označi samo ta ćelija); bez unetog FI izbor nije moguć.
             Ponovni dupli klik deselektuje (vraća predmer).
@@ -2929,70 +2950,172 @@ document.addEventListener('click', function (e) {
     const sheetView = document.getElementById('oc-sheet-view');
     const grid = document.getElementById('oc-cmp-scroll');
     const loading = document.getElementById('oc-grid-loading');
+    const loadRecapBtn = document.getElementById('oc-load-recap');
+    const sentinel = document.getElementById('oc-rows-sentinel');
     if (!sheetView || !grid) return;
     const initialSheet = sheetView.value || '';
     let currentSheet = initialSheet;
+    let includeRecap = (grid.getAttribute('data-include-recap') === '1')
+        || (new URL(window.location.href).searchParams.get('include_recap') === '1');
+    let rowsOffset = Number(grid.getAttribute('data-rows-offset') || 0) || 0;
+    let rowsLimit = Number(grid.getAttribute('data-rows-limit') || 50) || 50;
+    let rowsTotal = Number(grid.getAttribute('data-rows-total') || 0) || 0;
+    let hasMore = grid.getAttribute('data-has-more') === '1';
+    let loadingMore = false;
 
-    async function loadSheet(value, updateHistory) {
+    function setRecapUi(on) {
+        includeRecap = !!on;
+        grid.setAttribute('data-include-recap', includeRecap ? '1' : '0');
+        if (!loadRecapBtn) return;
+        loadRecapBtn.setAttribute('data-include-recap', includeRecap ? '1' : '0');
+        const label = loadRecapBtn.querySelector('[data-oc-recap-label]');
+        if (label) label.textContent = includeRecap ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju';
+    }
+
+    function setPagingUi(data) {
+        rowsOffset = Number(data.rows_offset || 0) || 0;
+        rowsLimit = Number(data.rows_limit || rowsLimit) || rowsLimit;
+        rowsTotal = Number(data.rows_total || 0) || 0;
+        hasMore = !!data.has_more;
+        grid.setAttribute('data-rows-offset', String(rowsOffset));
+        grid.setAttribute('data-rows-limit', String(rowsLimit));
+        grid.setAttribute('data-rows-total', String(rowsTotal));
+        grid.setAttribute('data-has-more', hasMore ? '1' : '0');
+        if (sentinel) {
+            sentinel.classList.toggle('d-none', !hasMore);
+            sentinel.textContent = hasMore
+                ? ('Skroluj za još redova… (' + Math.min(rowsOffset + rowsLimit, rowsTotal) + '/' + rowsTotal + ')')
+                : '';
+        }
+    }
+
+    function applyFragmentMeta(data) {
+        sheetView.value = data.sheet || sheetView.value;
+        currentSheet = sheetView.value;
+        setRecapUi(!!data.include_recap || includeRecap);
+        setPagingUi(data);
+        const filterCounts = {
+            all: data.line_count !== undefined ? data.line_count : (data.counts && data.counts.total),
+            unique_b: data.counts && data.counts.unique_b !== undefined ? data.counts.unique_b : 0,
+            unique_a: data.counts && data.counts.unique_a !== undefined ? data.counts.unique_a : 0,
+            fali_materijal: data.missing_materijal_count || 0
+        };
+        document.querySelectorAll('#cmp-filters [data-cmp-filter]').forEach(function (button) {
+            const kind = button.getAttribute('data-cmp-filter');
+            const label = button.getAttribute('data-cmp-label');
+            if (label && Object.prototype.hasOwnProperty.call(filterCounts, kind) && filterCounts[kind] !== undefined) {
+                button.textContent = label + ' (' + filterCounts[kind] + ')';
+            }
+        });
+        const diffLinesFragment = grid.querySelector('.oc-bid-diff-lines-fragment');
+        const diffLines = document.getElementById('oc-bid-diff-lines');
+        if (diffLinesFragment && diffLines) {
+            diffLines.textContent = diffLinesFragment.textContent || '{}';
+        }
+        if (window.ocRecountFileFill) window.ocRecountFileFill();
+        const activeFilter = document.querySelector('#cmp-filters [data-cmp-filter].btn-dark');
+        if (activeFilter) activeFilter.click();
+        const findCount = document.getElementById('oc-find-count');
+        if (findCount) findCount.textContent = '';
+        if (window.ocPinIdentityColumns) requestAnimationFrame(window.ocPinIdentityColumns);
+        if (window.ocUpdateScrollBtns) requestAnimationFrame(window.ocUpdateScrollBtns);
+    }
+
+    function appendRowsFromHtml(html) {
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const liveTables = grid.querySelectorAll('.js-cmp-table tbody');
+        const fragTables = parsed.querySelectorAll('.js-cmp-table tbody');
+        fragTables.forEach(function (srcBody, index) {
+            const dest = liveTables[index];
+            if (!dest) return;
+            Array.from(srcBody.querySelectorAll('tr')).forEach(function (tr) {
+                dest.appendChild(document.importNode(tr, true));
+            });
+        });
+        const liveRecap = grid.querySelectorAll('.oc-recap tbody');
+        const fragRecap = parsed.querySelectorAll('.oc-recap tbody');
+        fragRecap.forEach(function (srcBody, index) {
+            const dest = liveRecap[index];
+            if (!dest) return;
+            Array.from(srcBody.querySelectorAll('tr')).forEach(function (tr) {
+                dest.appendChild(document.importNode(tr, true));
+            });
+        });
+    }
+
+    async function fetchGrid(url, opts) {
+        opts = opts || {};
+        const response = await fetch(url.toString(), {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'same-origin'
+        });
+        if (!response.ok) {
+            throw new Error('Server je vratio status ' + response.status + '.');
+        }
+        const data = await response.json();
+        if (!data || typeof data.html !== 'string') {
+            throw new Error('Odgovor servera nije ispravan.');
+        }
+        if (opts.append) {
+            appendRowsFromHtml(data.html);
+            setPagingUi({
+                rows_offset: data.next_offset != null ? data.next_offset : (rowsOffset + rowsLimit),
+                rows_limit: data.rows_limit || rowsLimit,
+                rows_total: data.rows_total || rowsTotal,
+                has_more: !!data.has_more
+            });
+            // Keep data-rows-offset as "already loaded count" for next page start.
+            rowsOffset = Number(data.next_offset != null ? data.next_offset : (rowsOffset + rowsLimit));
+            grid.setAttribute('data-rows-offset', String(rowsOffset));
+            if (window.ocRecountFileFill) window.ocRecountFileFill();
+            const activeFilter = document.querySelector('#cmp-filters [data-cmp-filter].btn-dark');
+            if (activeFilter) activeFilter.click();
+            if (window.ocPinIdentityColumns) requestAnimationFrame(window.ocPinIdentityColumns);
+        } else {
+            grid.innerHTML = data.html;
+            applyFragmentMeta(data);
+            rowsOffset = Number(data.rows_limit || rowsLimit) || rowsLimit;
+            // After a fresh page (offset 0), next fetch starts at loaded count.
+            if (!data.rows_append) {
+                rowsOffset = Number(data.rows_limit || rowsLimit) || rowsLimit;
+                grid.setAttribute('data-rows-offset', String(data.has_more ? rowsOffset : Number(data.rows_total || rowsOffset)));
+                setPagingUi({
+                    rows_offset: data.has_more ? rowsOffset : Number(data.rows_total || 0),
+                    rows_limit: data.rows_limit || rowsLimit,
+                    rows_total: data.rows_total || 0,
+                    has_more: !!data.has_more
+                });
+            }
+        }
+        return data;
+    }
+
+    async function loadSheet(value, updateHistory, forceIncludeRecap) {
         const url = new URL(window.location.href);
         url.searchParams.set('prikaz', '1');
         url.searchParams.delete('sheets[]');
         url.searchParams.append('sheets[]', value);
         url.searchParams.set('grid_fragment', '1');
+        url.searchParams.set('rows_offset', '0');
+        url.searchParams.set('rows_limit', String(rowsLimit || 50));
+        url.searchParams.delete('rows_append');
+        const wantRecap = forceIncludeRecap === true ? true : (forceIncludeRecap === false ? false : includeRecap);
+        if (wantRecap) url.searchParams.set('include_recap', '1');
+        else url.searchParams.delete('include_recap');
 
         sheetView.disabled = true;
         sheetView.setAttribute('aria-busy', 'true');
         grid.setAttribute('aria-busy', 'true');
+        if (loadRecapBtn) loadRecapBtn.disabled = true;
         if (loading) loading.hidden = false;
         try {
-            const response = await fetch(url.toString(), {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                credentials: 'same-origin'
-            });
-            if (!response.ok) {
-                throw new Error('Server je vratio status ' + response.status + '.');
-            }
-            const data = await response.json();
-            if (!data || typeof data.html !== 'string') {
-                throw new Error('Odgovor servera nije ispravan.');
-            }
-
-            grid.innerHTML = data.html;
-            sheetView.value = data.sheet || value;
-            currentSheet = sheetView.value;
-            const filterCounts = {
-                all: data.counts && data.counts.total !== undefined ? data.counts.total : data.line_count,
-                unique_b: data.counts && data.counts.unique_b !== undefined ? data.counts.unique_b : 0,
-                unique_a: data.counts && data.counts.unique_a !== undefined ? data.counts.unique_a : 0,
-                fali_materijal: data.missing_materijal_count || 0
-            };
-            document.querySelectorAll('#cmp-filters [data-cmp-filter]').forEach(function (button) {
-                const kind = button.getAttribute('data-cmp-filter');
-                const label = button.getAttribute('data-cmp-label');
-                if (label && Object.prototype.hasOwnProperty.call(filterCounts, kind)) {
-                    button.textContent = label + ' (' + filterCounts[kind] + ')';
-                }
-            });
-
-            const diffLinesFragment = grid.querySelector('.oc-bid-diff-lines-fragment');
-            const diffLines = document.getElementById('oc-bid-diff-lines');
-            if (diffLinesFragment && diffLines) {
-                diffLines.textContent = diffLinesFragment.textContent || '{}';
-            }
-            if (window.ocRecountFileFill) window.ocRecountFileFill();
-            const activeFilter = document.querySelector('#cmp-filters [data-cmp-filter].btn-dark');
-            if (activeFilter) activeFilter.click();
-            const findCount = document.getElementById('oc-find-count');
-            if (findCount) findCount.textContent = '';
-            if (window.ocPinIdentityColumns) requestAnimationFrame(window.ocPinIdentityColumns);
-            if (window.ocUpdateScrollBtns) requestAnimationFrame(window.ocUpdateScrollBtns);
-
+            await fetchGrid(url, { append: false });
             if (updateHistory) {
                 url.searchParams.delete('grid_fragment');
-                window.history.pushState({ gridSheet: value }, '', url.toString());
+                window.history.pushState({ gridSheet: value, includeRecap: wantRecap }, '', url.toString());
             }
         } catch (error) {
             sheetView.value = currentSheet;
@@ -3001,9 +3124,94 @@ document.addEventListener('click', function (e) {
             sheetView.disabled = false;
             sheetView.removeAttribute('aria-busy');
             grid.removeAttribute('aria-busy');
+            if (loadRecapBtn) loadRecapBtn.disabled = false;
             if (loading) loading.hidden = true;
         }
     }
+
+    async function loadMoreRows() {
+        if (!hasMore || loadingMore) return;
+        const value = sheetView.value || currentSheet || initialSheet;
+        if (!value) return;
+        loadingMore = true;
+        if (sentinel) sentinel.textContent = 'Učitavam još redova…';
+        const url = new URL(window.location.href);
+        url.searchParams.set('prikaz', '1');
+        url.searchParams.delete('sheets[]');
+        url.searchParams.append('sheets[]', value);
+        url.searchParams.set('grid_fragment', '1');
+        url.searchParams.set('rows_append', '1');
+        url.searchParams.set('rows_offset', String(rowsOffset));
+        url.searchParams.set('rows_limit', String(rowsLimit || 50));
+        if (includeRecap) url.searchParams.set('include_recap', '1');
+        else url.searchParams.delete('include_recap');
+        try {
+            await fetchGrid(url, { append: true });
+        } catch (error) {
+            if (sentinel) sentinel.textContent = 'Neuspelo učitavanje. Skroluj ponovo.';
+            window.alert('Sledeći redovi nisu učitani. ' + (error && error.message ? error.message : ''));
+        } finally {
+            loadingMore = false;
+        }
+    }
+
+    /**
+     * Filters only see loaded DOM rows. Before a non-"all" filter, pull the rest once.
+     * @returns {Promise<boolean>} true if a full reload ran
+     */
+    async function ensureAllGridRows(reason) {
+        if (!hasMore || loadingMore) return false;
+        const value = sheetView.value || currentSheet || initialSheet;
+        if (!value) return false;
+        loadingMore = true;
+        sheetView.disabled = true;
+        grid.setAttribute('aria-busy', 'true');
+        if (loading) {
+            const label = loading.querySelector('.fw-semibold');
+            if (label) label.textContent = reason || 'Učitavam sve redove…';
+            loading.hidden = false;
+        }
+        if (sentinel) sentinel.textContent = reason || 'Učitavam sve redove za filter…';
+        const url = new URL(window.location.href);
+        url.searchParams.set('prikaz', '1');
+        url.searchParams.delete('sheets[]');
+        url.searchParams.append('sheets[]', value);
+        url.searchParams.set('grid_fragment', '1');
+        url.searchParams.set('rows_all', '1');
+        url.searchParams.delete('rows_append');
+        url.searchParams.delete('rows_offset');
+        url.searchParams.delete('rows_limit');
+        if (includeRecap) url.searchParams.set('include_recap', '1');
+        else url.searchParams.delete('include_recap');
+        try {
+            await fetchGrid(url, { append: false });
+            hasMore = false;
+            rowsOffset = rowsTotal;
+            grid.setAttribute('data-has-more', '0');
+            grid.setAttribute('data-rows-offset', String(rowsTotal));
+            if (sentinel) {
+                sentinel.classList.add('d-none');
+                sentinel.textContent = '';
+            }
+            return true;
+        } catch (error) {
+            window.alert('Nije moguće učitati sve redove za filter. ' + (error && error.message ? error.message : ''));
+            return false;
+        } finally {
+            loadingMore = false;
+            sheetView.disabled = false;
+            grid.removeAttribute('aria-busy');
+            if (loading) {
+                const label = loading.querySelector('.fw-semibold');
+                if (label) label.textContent = 'Učitavanje sheeta…';
+                loading.hidden = true;
+            }
+        }
+    }
+
+    window.ocLoadSheetGrid = loadSheet;
+    window.ocEnsureAllGridRows = ensureAllGridRows;
+    window.ocGridHasMoreRows = function () { return !!hasMore; };
 
     sheetView.addEventListener('change', function () {
         const value = sheetView.value || '';
@@ -3012,8 +3220,36 @@ document.addEventListener('click', function (e) {
     window.addEventListener('popstate', function () {
         const url = new URL(window.location.href);
         const value = url.searchParams.get('sheets[]') || initialSheet;
-        if (value && value !== currentSheet) loadSheet(value, false);
+        includeRecap = url.searchParams.get('include_recap') === '1';
+        if (value) loadSheet(value, false);
     });
+    if (loadRecapBtn) {
+        loadRecapBtn.addEventListener('click', function () {
+            const value = sheetView.value || currentSheet || initialSheet;
+            if (!value) {
+                window.alert('Izaberi sheet predmera, pa učitaj rekapitulaciju.');
+                return;
+            }
+            loadSheet(value, true, true);
+        });
+    }
+
+    grid.addEventListener('scroll', function () {
+        if (!hasMore || loadingMore) return;
+        if (grid.scrollTop + grid.clientHeight < grid.scrollHeight - 240) return;
+        loadMoreRows();
+    });
+    // Initial paging label after first paint.
+    setPagingUi({
+        rows_offset: hasMore ? (Number(grid.getAttribute('data-rows-limit') || 50) || 50) : rowsTotal,
+        rows_limit: rowsLimit,
+        rows_total: rowsTotal,
+        has_more: hasMore
+    });
+    if (hasMore) {
+        rowsOffset = Number(grid.getAttribute('data-rows-limit') || 50) || 50;
+        grid.setAttribute('data-rows-offset', String(rowsOffset));
+    }
 })();
 (function () {
     const grid = document.getElementById('oc-cmp-scroll');
@@ -3917,9 +4153,15 @@ document.addEventListener('click', function (e) {
         })();
 
         filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const f = btn.getAttribute('data-cmp-filter');
-                activeKindFilter = f || 'all';
+            btn.addEventListener('click', async () => {
+                const f = btn.getAttribute('data-cmp-filter') || 'all';
+                // Filter hides DOM rows only — load remaining segments first if needed.
+                if (f !== 'all' && typeof window.ocEnsureAllGridRows === 'function' && window.ocGridHasMoreRows && window.ocGridHasMoreRows()) {
+                    btn.disabled = true;
+                    await window.ocEnsureAllGridRows('Učitavam sve redove za filter…');
+                    btn.disabled = false;
+                }
+                activeKindFilter = f;
                 filters.querySelectorAll('button').forEach((b) => {
                     b.classList.remove('btn-dark');
                     if (!b.classList.contains('btn-outline-success')
