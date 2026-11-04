@@ -1758,6 +1758,7 @@
             · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
             Dupli klik na jediničnu cenu ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u predmer (plavo se označi samo ta ćelija); bez unetog FI izbor nije moguć.
+            FI % se ne prikazuje na kolonama ponude / ručne kalkulacije — menja se pečatom (i badge-om na jediničnoj predmera).
             Ponovni dupli klik deselektuje (vraća predmer).
             Dupli klik na drugu jediničnu cenu za istu poziciju zamenjuje prethodni izbor.
             Dupli klik na vrednost predmera vraća cenu investitora.
@@ -2647,9 +2648,36 @@
         stampBarLabel.textContent = 'Pečat za ' + (stampLabel || 'ponudu') + ' · ' + n + ' ' + stampCountWord(n);
     }
 
+    let stampAnchor = null;
+
     function clearStampMarks() {
         grid.querySelectorAll('.oc-stamp-target, .oc-stamp-sel').forEach(function (td) {
             td.classList.remove('oc-stamp-target', 'oc-stamp-sel');
+        });
+        stampAnchor = null;
+    }
+
+    function clearStampSelection() {
+        grid.querySelectorAll('td.oc-stamp-sel').forEach(function (td) {
+            td.classList.remove('oc-stamp-sel');
+        });
+        stampAnchor = null;
+    }
+
+    function stampTargetsOnScreen() {
+        return Array.from(grid.querySelectorAll('td.oc-stamp-target')).filter(function (td) {
+            return rowIsOnScreen(td.closest('tr.js-cmp-row'));
+        });
+    }
+
+    function markStampTargets() {
+        if (!stampBidId) return;
+        grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
+            const tr = td.closest('tr.js-cmp-row');
+            if (!tr || !rowIsOnScreen(tr)) return;
+            if (tr.getAttribute('data-in-predmer') === '0') return;
+            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
+            td.classList.add('oc-stamp-target');
         });
     }
 
@@ -2663,7 +2691,31 @@
         }
     }
 
-    function startStampMode(btn) {
+    function applyStampClick(td, e) {
+        const targets = stampTargetsOnScreen();
+        const index = targets.indexOf(td);
+        if (index < 0) return;
+        if (e.shiftKey && stampAnchor && targets.indexOf(stampAnchor) >= 0) {
+            const a = targets.indexOf(stampAnchor);
+            const from = Math.min(a, index);
+            const to = Math.max(a, index);
+            clearStampSelection();
+            for (let i = from; i <= to; i++) {
+                targets[i].classList.add('oc-stamp-sel');
+            }
+            stampAnchor = td;
+        } else if (e.ctrlKey || e.metaKey) {
+            td.classList.toggle('oc-stamp-sel');
+            stampAnchor = td;
+        } else {
+            // Same as earlier copy-style pick: plain click keeps multi-toggle for pečat.
+            td.classList.toggle('oc-stamp-sel');
+            stampAnchor = td;
+        }
+        paintStampBar();
+    }
+
+    async function startStampMode(btn) {
         if (grid.classList.contains('oc-copy-mode')) return;
         const nextId = btn.getAttribute('data-bid-id') || '';
         if (nextId === '') return;
@@ -2672,13 +2724,12 @@
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
         grid.classList.add('oc-stamp-mode');
-        grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
-            const tr = td.closest('tr.js-cmp-row');
-            if (!tr || !rowIsOnScreen(tr)) return;
-            if (tr.getAttribute('data-in-predmer') === '0') return;
-            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
-            td.classList.add('oc-stamp-target');
-        });
+        if (typeof window.ocEnsureAllGridRows === 'function') {
+            try {
+                await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
+            } catch (err) { /* keep going with what is loaded */ }
+        }
+        markStampTargets();
         if (stampBar) stampBar.classList.remove('d-none');
         if (copyBtn) {
             copyBtn.disabled = true;
@@ -2687,6 +2738,12 @@
         paintStampBar();
         if (stampBar) stampBar.scrollIntoView({ block: 'nearest' });
     }
+
+    window.ocRefreshStampTargets = function () {
+        if (!grid.classList.contains('oc-stamp-mode') || !stampBidId) return;
+        markStampTargets();
+        paintStampBar();
+    };
 
     function lastMarginForBid(bidId) {
         const hit = pecatHistory.find(function (event) {
@@ -2748,8 +2805,14 @@
         if (emptyEl) emptyEl.classList.toggle('d-none', pricedCount > 0);
     }
 
-    function openStampReview(useAll) {
+    async function openStampReview(useAll) {
         if (titleEl) titleEl.textContent = stampLabel || 'ponuda';
+        if (typeof window.ocEnsureAllGridRows === 'function') {
+            try {
+                await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
+                markStampTargets();
+            } catch (err) { /* ignore */ }
+        }
         const pickedRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
         const skippedStamped = pickedRows.filter(function (row) { return lineStampedForBid(row.lineId, stampBidId); }).length;
         stampRows = pickedRows.filter(function (row) { return !lineStampedForBid(row.lineId, stampBidId); });
@@ -2782,16 +2845,20 @@
         startStampMode(btn);
     });
 
-    grid.addEventListener('click', function (e) {
-        if (!grid.classList.contains('oc-stamp-mode')) return;
-        if (e.target.closest('.js-oc-stamp')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const td = e.target.closest('td.oc-stamp-target');
-        if (!td || !rowIsOnScreen(td.closest('tr.js-cmp-row'))) return;
-        td.classList.toggle('oc-stamp-sel');
-        paintStampBar();
-    }, true);
+    // Capture like "Selektuj ćelije": block grid pick/dblclick while marking units for pečat.
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
+        grid.addEventListener(type, function (e) {
+            if (!grid.classList.contains('oc-stamp-mode')) return;
+            if (e.target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (type !== 'mousedown') return;
+            const td = e.target.closest('td.oc-stamp-target');
+            if (!td || !rowIsOnScreen(td.closest('tr.js-cmp-row'))) return;
+            applyStampClick(td, e);
+        }, true);
+    });
 
     if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
     if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { openStampReview(false); });
@@ -3077,6 +3144,7 @@ document.addEventListener('click', function (e) {
             const activeFilter = document.querySelector('#cmp-filters [data-cmp-filter].btn-dark');
             if (activeFilter) activeFilter.click();
             if (window.ocPinIdentityColumns) requestAnimationFrame(window.ocPinIdentityColumns);
+            if (window.ocRefreshStampTargets) window.ocRefreshStampTargets();
         } else {
             grid.innerHTML = data.html;
             applyFragmentMeta(data);
@@ -3092,6 +3160,7 @@ document.addEventListener('click', function (e) {
                     has_more: !!data.has_more
                 });
             }
+            if (window.ocRefreshStampTargets) window.ocRefreshStampTargets();
         }
         return data;
     }
@@ -4411,6 +4480,8 @@ document.addEventListener('click', function (e) {
         function paintFiBadges(tr, margin) {
             const text = fiBadgeText(margin);
             tr.setAttribute('data-applied-fi', text ? String(margin) : '');
+            // FI badge only on predmer unit price — never on offer / manual-calc columns.
+            // Offer FI % is changed with pečat, not by double-click on the bid cell.
             tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
             if (!text) return;
             const hidePredmer = gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1';
@@ -4418,20 +4489,6 @@ document.addEventListener('click', function (e) {
             const combined = tr.getAttribute('data-selected-bid') || '';
             const rad = tr.getAttribute('data-selected-rad') || '';
             const mat = tr.getAttribute('data-selected-mat') || '';
-            tr.querySelectorAll('td[data-bid-kind="cena"]').forEach(function (td) {
-                const bid = td.getAttribute('data-bid-id') || '';
-                const picked = (combined !== '' && bid === combined)
-                    || (rad !== '' && bid === rad)
-                    || (mat !== '' && bid === mat);
-                if (!picked) return;
-                const badge = document.createElement('span');
-                badge.className = 'oc-fi-badge js-oc-fi-badge';
-                badge.title = 'FI dodat pri izboru cene';
-                badge.textContent = text;
-                const after = td.querySelector('.js-oc-pick-value, .js-oc-cell-value');
-                if (after && after.nextSibling) td.insertBefore(badge, after.nextSibling);
-                else td.appendChild(badge);
-            });
             if (!hidePredmer && (combined || rad || mat)) {
                 const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
                 if (predmerCena && predmerCena.parentElement) {
@@ -4439,7 +4496,7 @@ document.addEventListener('click', function (e) {
                     badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjustFi ? ' js-oc-fi-edit' : '');
                     badge.title = canAdjustFi
                         ? 'Izmena FI % i iznosa (Rukovodilac TP)'
-                        : 'FI dodat pri izboru cene';
+                        : 'FI dodat pri izboru cene (izmena FI % pečatom)';
                     if (canAdjustFi) {
                         badge.setAttribute('role', 'button');
                         badge.tabIndex = 0;

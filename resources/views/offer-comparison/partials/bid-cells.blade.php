@@ -22,13 +22,6 @@
                                                 ? ('Dupli klik na jediničnu cenu: '.($picked ? 'deselektuj · ' : 'izaberi · ').$bidHover)
                                                 : $bidHover);
                                         $unmatchedClass = ! $inPredmer ? 'oc-unmatched-offer' : '';
-                                        $rowAppliedFi = $appliedFi ?? null;
-                                        $rowFiLabel = $fiBadgeLabel ?? null;
-                                        if ($picked && $rowFiLabel === null && $rowAppliedFi !== null) {
-                                            $rowFiLabel = abs($rowAppliedFi - round($rowAppliedFi)) < 0.0001
-                                                ? (string) (int) round($rowAppliedFi)
-                                                : rtrim(rtrim(number_format((float) $rowAppliedFi, 2, ',', ''), '0'), ',');
-                                        }
                                         $qtyChanged = ! empty($v['qty_diff']);
                                         $qtyTip = ! $inPredmer
                                             ? $unmatchedWarn
@@ -102,7 +95,7 @@
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-oc-tip="{{ $cenaTip }}">
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" title="{{ $cenaTip }}">
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
-                                                </span>@if($picked && $rowFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $rowFiLabel }}%</span>@endif
+                                                </span>
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,
                                                     'cellKey' => 'b:'.$bid->id.':jc',
