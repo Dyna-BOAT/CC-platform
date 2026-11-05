@@ -1561,8 +1561,10 @@
 
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
+            {{-- Inline onchange: works even if bottom scripts fail to load (timeout / partial HTML). --}}
             <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:280px;"
-                    data-base-url="{{ route('offer-comparison.show', $comparison) }}">
+                    data-base-url="{{ route('offer-comparison.show', $comparison) }}"
+                    onchange="(function(el){var v=el.value||'';if(!v)return;var u=new URL(el.getAttribute('data-base-url')||location.pathname,location.origin);u.searchParams.set('prikaz','1');u.searchParams.delete('sheets[]');u.searchParams.append('sheets[]',v);location.assign(u.toString());})(this)">
                 @forelse(($sheetFilterOptions ?? []) as $sheetOpt)
                     @php
                         $sheetOptName = ($sheetOpt['sheet'] ?? '') !== '' ? (string) $sheetOpt['sheet'] : 'Bez sheeta';
