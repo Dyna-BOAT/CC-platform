@@ -44,7 +44,9 @@ use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class OfferComparisonController extends Controller
 {
@@ -3257,6 +3259,99 @@ class OfferComparisonController extends Controller
             return back()->with('success', 'Varijanta v'.$version.' je obrisana.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Varijanta nije obrisana: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Admin-only: wipe the whole analysis (rows + sheet blobs + local draft/grid files).
+     * Does not delete published TenderPonuda records that were created from this analysis.
+     */
+    public function destroy(OfferComparison $comparison, OfferComparisonIzlaznaDraftService $drafts)
+    {
+        $this->ensureTables();
+        $user = Auth::user();
+        abort_unless(
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']),
+            403
+        );
+
+        $id = (int) $comparison->id;
+        $title = (string) ($comparison->title ?: ('#'.$id));
+
+        try {
+            DB::transaction(function () use ($comparison, $drafts, $id) {
+                if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+                    $draftRows = OfferComparisonIzlaznaDraft::query()
+                        ->where('offer_comparison_id', $id)
+                        ->get();
+                    foreach ($draftRows as $draft) {
+                        $drafts->deleteDraft($comparison, $draft);
+                    }
+                }
+
+                // Clear bid FKs on lines before cascade (safer across MySQL FK order).
+                if (Schema::hasTable('offer_comparison_lines')) {
+                    $nulls = [];
+                    foreach (['selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id'] as $col) {
+                        if (Schema::hasColumn('offer_comparison_lines', $col)) {
+                            $nulls[$col] = null;
+                        }
+                    }
+                    if ($nulls !== []) {
+                        OfferComparisonLine::query()
+                            ->where('offer_comparison_id', $id)
+                            ->update($nulls);
+                    }
+                }
+
+                if (Schema::hasTable('offer_comparison_sheet_statuses')) {
+                    OfferComparisonSheetStatus::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+                    \App\Models\OfferComparisonSheetBlob::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_activities')) {
+                    OfferComparisonActivity::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_view_prefs')) {
+                    OfferComparisonViewPref::query()->where('offer_comparison_id', $id)->delete();
+                }
+
+                if (Schema::hasTable('offer_comparison_line_values') && Schema::hasTable('offer_comparison_lines')) {
+                    $lineIds = OfferComparisonLine::query()
+                        ->where('offer_comparison_id', $id)
+                        ->pluck('id');
+                    if ($lineIds->isNotEmpty()) {
+                        OfferComparisonLineValue::query()
+                            ->whereIn('offer_comparison_line_id', $lineIds)
+                            ->delete();
+                    }
+                }
+                if (Schema::hasTable('offer_comparison_lines')) {
+                    OfferComparisonLine::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_bids')) {
+                    OfferComparisonBid::query()->where('offer_comparison_id', $id)->delete();
+                }
+
+                $comparison->delete();
+            });
+
+            $storageRoot = 'offer-comparisons/'.$id;
+            if (Storage::disk('local')->exists($storageRoot)) {
+                Storage::disk('local')->deleteDirectory($storageRoot);
+            }
+
+            return redirect()
+                ->route('offer-comparison.index', array_filter([
+                    'tender_id' => request()->integer('tender_id') ?: null,
+                    'project_id' => request()->integer('project_id') ?: null,
+                ]))
+                ->with('success', 'Analiza „'.$title.'“ (#'.$id.') je potpuno obrisana iz baze.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'Analiza nije obrisana: '.$e->getMessage());
         }
     }
 
