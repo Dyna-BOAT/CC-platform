@@ -25,9 +25,11 @@ use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
+use App\Services\OfferComparison\OfferComparisonShowPresenter;
 use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use Inertia\Inertia;
 use App\Services\Predmer\PredmerWorkbookPriceMask;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
@@ -723,7 +725,8 @@ class OfferComparisonController extends Controller
         Request $request,
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,
-        OfferComparisonComposer $composer
+        OfferComparisonComposer $composer,
+        OfferComparisonShowPresenter $showPresenter
     ) {
         $this->ensureTables();
 
@@ -779,8 +782,6 @@ class OfferComparisonController extends Controller
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        $gridAll = false;
-        $gridPreview = false;
         $lineTotal = (int) $comparison->lines()->count();
         $comparison->setRelation(
             'lines',
@@ -790,24 +791,12 @@ class OfferComparisonController extends Controller
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
 
-        // Drop other sheets' Excel blobs from request memory before Diff/Blade.
+        // Drop other sheets' Excel blobs from request memory before Diff/Inertia.
         $this->slimMetaForSheetPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
 
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
         $composed = $composer->compose($comparison);
-        $izlaznaDrafts = $comparison->izlaznaDrafts;
-        $availableSheets = $comparison->meta['available_sheets'] ?? ['predmer' => [], 'bids' => []];
-        $sheetStatusMap = [];
-        foreach ($comparison->sheetStatuses as $st) {
-            $sheetStatusMap[OfferComparisonSheetStatus::lookupKey($st->source_key, $st->sheet_name)] = $st;
-        }
-
-        $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv']);
-        $predmerLines = $comparison->lines
-            ->where('in_predmer', true)
-            ->values();
-        $tipOptions = ListaPonuda::tipAngazovanjaOptions();
         $canEditObrada = $this->canEditObrada($comparison);
         $canViewLog = $this->canViewPreparationLog($comparison);
         $comparison->loadMissing('tender');
@@ -816,21 +805,7 @@ class OfferComparisonController extends Controller
         $priceFormat = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $izlaznaLocked = $comparison->izlaznaPublished();
         $fillStats = $this->fillStats($comparison);
-        $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
-            ? $this->listaDocsNotYetInComparison($comparison)
-            : collect();
-        $predmerFileNames = collect($diff['rows'] ?? [])
-            ->pluck('source_file')
-            ->map(fn ($name) => trim((string) $name))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
-        $aiDocComments = $this->aiDocumentationComments($comparison, $predmerFileNames);
-        $bidTeamComments = $this->bidTeamComments($comparison);
         $selectedValue = $this->selectedValueBreakdown($composed, $comparison);
-        $sheetWorkerLabels = $this->sheetWorkerLabels($comparison);
-        $sheetComments = $this->sheetComments($comparison);
         $cellNotes = $this->cellNotes($comparison);
         $viewPrefs = $this->viewPrefsForCurrentUser($comparison);
         $wholeGrid = $lineTotal > 0 && $comparison->lines->count() === $lineTotal;
@@ -838,62 +813,48 @@ class OfferComparisonController extends Controller
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $comparison->lineIsFullyCovered($line));
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
-        $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
+        $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        $valueColumnSheets = $this->valueColumnSheets($comparison);
-        $priceColumnPicker = $this->priceColumnPicker($comparison);
         $sheetFilterSelected = count($pick['sheets']) === 1
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
-        $readySheetRecap = $this->confirmedSheetsRecap($comparison, $composer);
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
         $pecatIstorija = $this->pecatHistoryForView($comparison);
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
 
-        return view('offer-comparison.show', compact(
-            'comparison',
-            'diff',
-            'composed',
-            'izlaznaDrafts',
-            'availableSheets',
-            'sheetStatusMap',
-            'partners',
-            'predmerLines',
-            'tipOptions',
-            'canEditObrada',
-            'canViewLog',
-            'marginDefined',
-            'marginPercent',
-            'priceFormat',
-            'izlaznaLocked',
-            'fillStats',
-            'availableListaDocs',
-            'aiDocComments',
-            'bidTeamComments',
-            'selectedValue',
-            'sheetWorkerLabels',
-            'sheetComments',
-            'cellNotes',
-            'viewPrefs',
-            'izlaznaZipReady',
-            'canDownloadIzlaznaAnytime',
-            'gridPickLabel',
-            'gridPreview',
-            'gridAll',
-            'gridPreviewCount',
-            'lineTotal',
-            'valueColumnSheets',
-            'priceColumnPicker',
-            'sheetFilterOptions',
-            'sheetFilterSelected',
-            'readySheetRecap',
-            'stampedBidIds',
-            'pecatIstorija',
-            'hidePredmerPrices',
-            'formulaErrors',
-            'showPositionTracking'
-        ));
+        $props = $showPresenter->present(
+            $comparison,
+            $diff,
+            $composed,
+            $sheetFilterOptions,
+            $sheetFilterSelected,
+            $fillStats,
+            $cellNotes,
+            $stampedBidIds,
+            $pecatIstorija,
+            $viewPrefs,
+            $selectedValue,
+            $canEditObrada,
+            $canViewLog,
+            $marginDefined,
+            (float) $marginPercent,
+            $priceFormat,
+            $izlaznaLocked,
+            $hidePredmerPrices,
+            $showPositionTracking,
+            $izlaznaZipReady,
+            $canDownloadIzlaznaAnytime,
+            $lineTotal,
+            $gridPreviewCount,
+            $gridPickLabel,
+            $formulaErrors,
+            $comparison->izlaznaDrafts ?? collect(),
+            $this->priceColumnPicker($comparison),
+        );
+
+        return Inertia::render('OfferComparison/Show', $props)
+            ->rootView('app');
     }
 
     public function saveValueColumns(Request $request, OfferComparison $comparison)
@@ -1576,6 +1537,32 @@ class OfferComparisonController extends Controller
             $margin
         );
         $comparison->update(['meta' => $meta]);
+
+        // Paint predmer with summed JC when both rad and materijal are selected.
+        $freshComparison = $comparison->fresh(['tender', 'bids']);
+        foreach ($predmerLines as $i => $predmerLine) {
+            $freshLine = $lines->get((int) $predmerLine['line_id'])?->fresh();
+            if (! $freshLine) {
+                continue;
+            }
+            $splitBoth = (int) ($freshLine->selected_rad_bid_id ?? 0) > 0
+                && (int) ($freshLine->selected_materijal_bid_id ?? 0) > 0;
+            if (! $splitBoth) {
+                continue;
+            }
+            try {
+                $composed = $this->pricedLineForPredmer($freshComparison, $freshLine);
+            } catch (\Throwable $e) {
+                report($e);
+                continue;
+            }
+            if (($composed['cena'] ?? null) === null) {
+                continue;
+            }
+            $predmerLines[$i]['cena'] = $composed['cena'];
+            $predmerLines[$i]['ukupno'] = $composed['ukupno'];
+            $predmerLines[$i]['combined'] = true;
+        }
 
         $full = $summary."\n".implode("\n", $linesText);
         $savedOnPonuda = false;
@@ -2261,7 +2248,10 @@ class OfferComparisonController extends Controller
             report($e);
             $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, $amount);
         }
-        if (is_array($pecatPriced) && is_array($composedLine)) {
+        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
+        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
+            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
             $composedLine['cena'] = $pecatPriced['cena'];
             $composedLine['ukupno'] = $pecatPriced['ukupno'];
             $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
@@ -3561,7 +3551,10 @@ class OfferComparisonController extends Controller
             $composedLine['ukupno'] = $priced['ukupno'];
             $composedLine['margin_percent'] = $priced['margin_percent'];
         }
-        if (is_array($pecatPriced) && is_array($composedLine)) {
+        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
+        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
+            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
             $composedLine['cena'] = $pecatPriced['cena'];
             $composedLine['ukupno'] = $pecatPriced['ukupno'];
             $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
