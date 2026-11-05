@@ -308,10 +308,11 @@
         opacity: 0.35;
     }
     #oc-cmp-scroll.oc-stamp-mode .oc-stamp-target {
-        cursor: pointer;
+        cursor: cell;
+        box-shadow: inset 0 0 0 1px rgba(33, 37, 41, 0.35);
     }
     td.oc-stamp-sel {
-        box-shadow: inset 0 0 0 2px #212529;
+        box-shadow: inset 0 0 0 2px #212529 !important;
         background: #eceff1 !important;
     }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
@@ -482,7 +483,7 @@
                     @endforeach
                 </div>
             @endif
-            <p class="small mt-1 mb-0">Cena se dodaje jedna po jedna, ili se označi više jediničnih cena te ponude i potvrdi pečatom.</p>
+            <p class="small mt-1 mb-0">Pečat: klik / Ctrl+klik / Shift+klik na jedinične te ponude (kao u Excelu), pa potvrdi — FI % ide u obračun izlazne jedinične.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
@@ -2986,7 +2987,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Pregled jediničnih cena za pečat. Procenat obračunava izlaznu jediničnu: jedinična ponude puta (1 + procenat / 100).</p>
+                <p class="small text-muted mb-2">Pregled označenih jediničnih (klik / Ctrl / Shift). FI % obračunava izlaznu jediničnu: JC ponude × (1 + FI / 100), pa ukupno × količina.</p>
                 <div id="oc-stamp-all" class="border rounded p-2 mb-2 d-none">
                     <p class="small mb-2">Nijedna jedinična nije označena.</p>
                     <button type="button" class="btn btn-sm btn-outline-dark" id="oc-stamp-all-btn">Sve jedinične ove ponude</button>
@@ -3651,10 +3652,74 @@
         stampBarLabel.textContent = 'Pečat za ' + (stampLabel || 'ponudu') + ' · ' + n + ' ' + stampCountWord(n);
     }
 
+    let stampAnchor = null;
+
     function clearStampMarks() {
         grid.querySelectorAll('.oc-stamp-target, .oc-stamp-sel').forEach(function (td) {
             td.classList.remove('oc-stamp-target', 'oc-stamp-sel');
         });
+        stampAnchor = null;
+    }
+
+    function clearStampSelectionOnly() {
+        grid.querySelectorAll('td.oc-stamp-sel').forEach(function (td) {
+            td.classList.remove('oc-stamp-sel');
+        });
+    }
+
+    function stampTargetsOnScreen() {
+        return Array.from(grid.querySelectorAll('td.oc-stamp-target')).filter(function (td) {
+            return rowIsOnScreen(td.closest('tr.js-cmp-row'));
+        });
+    }
+
+    function markStampTargets() {
+        if (!stampBidId) return;
+        grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
+            const tr = td.closest('tr.js-cmp-row');
+            if (!tr || !rowIsOnScreen(tr)) return;
+            if (tr.getAttribute('data-in-predmer') === '0') return;
+            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
+            td.classList.add('oc-stamp-target');
+        });
+    }
+
+    function resolveStampUnitTd(fromEl) {
+        if (!stampBidId || !fromEl || !fromEl.closest) return null;
+        const td = fromEl.closest('td[data-bid-kind="cena"]');
+        if (!td || !grid.contains(td)) return null;
+        if (String(td.getAttribute('data-bid-col') || '') !== String(stampBidId)) return null;
+        const tr = td.closest('tr.js-cmp-row');
+        if (!tr || !rowIsOnScreen(tr)) return null;
+        if (tr.getAttribute('data-in-predmer') === '0') return null;
+        if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return null;
+        td.classList.add('oc-stamp-target');
+        return td;
+    }
+
+    /** Excel-like: click = one cell; Ctrl/Cmd = toggle; Shift = range from anchor. */
+    function applyStampClick(td, e) {
+        const targets = stampTargetsOnScreen();
+        const index = targets.indexOf(td);
+        if (index < 0) return;
+        if (e.shiftKey && stampAnchor && targets.indexOf(stampAnchor) >= 0) {
+            const a = targets.indexOf(stampAnchor);
+            const from = Math.min(a, index);
+            const to = Math.max(a, index);
+            clearStampSelectionOnly();
+            for (let i = from; i <= to; i++) {
+                targets[i].classList.add('oc-stamp-sel');
+            }
+            stampAnchor = td;
+        } else if (e.ctrlKey || e.metaKey) {
+            td.classList.toggle('oc-stamp-sel');
+            stampAnchor = td;
+        } else {
+            clearStampSelectionOnly();
+            td.classList.add('oc-stamp-sel');
+            stampAnchor = td;
+        }
+        paintStampBar();
     }
 
     function endStampMode() {
@@ -3676,13 +3741,7 @@
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
         grid.classList.add('oc-stamp-mode');
-        grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
-            const tr = td.closest('tr.js-cmp-row');
-            if (!tr || !rowIsOnScreen(tr)) return;
-            if (tr.getAttribute('data-in-predmer') === '0') return;
-            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
-            td.classList.add('oc-stamp-target');
-        });
+        markStampTargets();
         if (stampBar) stampBar.classList.remove('d-none');
         if (copyBtn) {
             copyBtn.disabled = true;
@@ -3786,16 +3845,20 @@
         startStampMode(btn);
     });
 
-    grid.addEventListener('click', function (e) {
-        if (!grid.classList.contains('oc-stamp-mode')) return;
-        if (e.target.closest('.js-oc-stamp')) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const td = e.target.closest('td.oc-stamp-target');
-        if (!td || !rowIsOnScreen(td.closest('tr.js-cmp-row'))) return;
-        td.classList.toggle('oc-stamp-sel');
-        paintStampBar();
-    }, true);
+    // Capture like Excel / "Selektuj ćelije": block pick/dblclick while marking units.
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
+        grid.addEventListener(type, function (e) {
+            if (!grid.classList.contains('oc-stamp-mode')) return;
+            if (e.target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (type !== 'mousedown') return;
+            const td = resolveStampUnitTd(e.target);
+            if (!td) return;
+            applyStampClick(td, e);
+        }, true);
+    });
 
     if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
     if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { openStampReview(false); });
