@@ -3262,7 +3262,9 @@
         return Array.from(table.querySelectorAll('tbody tr.js-cmp-row')).filter(function (tr) {
             if (tr.style.display === 'none') return false;
             const block = tr.closest('.js-oc-sheet-block');
-            return !block || block.style.display !== 'none';
+            if (!block) return true;
+            if (block.classList.contains('oc-sheet-hidden')) return false;
+            return block.style.display !== 'none';
         });
     }
 
@@ -3532,7 +3534,9 @@
     function rowIsOnScreen(tr) {
         if (!tr || tr.style.display === 'none') return false;
         const block = tr.closest('.js-oc-sheet-block');
-        return !block || block.style.display !== 'none';
+        if (!block) return true;
+        if (block.classList.contains('oc-sheet-hidden')) return false;
+        return block.style.display !== 'none';
     }
 
     function fmtMoney(n) {
@@ -3675,15 +3679,16 @@
 
     function markStampTargets() {
         if (!stampBidId) return;
+        // Every on-screen unit cell of this bid is a target. Unmatched / already-stamped
+        // rows are filtered later in the review modal (same as pre-Excel pečat).
         grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || !rowIsOnScreen(tr)) return;
-            if (tr.getAttribute('data-in-predmer') === '0') return;
-            if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return;
             td.classList.add('oc-stamp-target');
         });
     }
 
+    /** Resolve unit-price td even if markStampTargets has not painted the class yet. */
     function resolveStampUnitTd(fromEl) {
         if (!stampBidId || !fromEl || !fromEl.closest) return null;
         const td = fromEl.closest('td[data-bid-kind="cena"]');
@@ -3691,17 +3696,23 @@
         if (String(td.getAttribute('data-bid-col') || '') !== String(stampBidId)) return null;
         const tr = td.closest('tr.js-cmp-row');
         if (!tr || !rowIsOnScreen(tr)) return null;
-        if (tr.getAttribute('data-in-predmer') === '0') return null;
-        if (lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId)) return null;
         td.classList.add('oc-stamp-target');
         return td;
     }
 
     /** Excel-like: click = one cell; Ctrl/Cmd = toggle; Shift = range from anchor. */
     function applyStampClick(td, e) {
+        td.classList.add('oc-stamp-target');
         const targets = stampTargetsOnScreen();
-        const index = targets.indexOf(td);
-        if (index < 0) return;
+        let index = targets.indexOf(td);
+        if (index < 0) {
+            // Fallback: still allow single-cell select if filter list is stale.
+            clearStampSelectionOnly();
+            td.classList.add('oc-stamp-sel');
+            stampAnchor = td;
+            paintStampBar();
+            return;
+        }
         if (e.shiftKey && stampAnchor && targets.indexOf(stampAnchor) >= 0) {
             const a = targets.indexOf(stampAnchor);
             const from = Math.min(a, index);
@@ -3740,8 +3751,9 @@
         stampBidId = nextId;
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
-        grid.classList.add('oc-stamp-mode');
+        // Mark targets before mode class so the first click has something to hit.
         markStampTargets();
+        grid.classList.add('oc-stamp-mode');
         if (stampBar) stampBar.classList.remove('d-none');
         if (copyBtn) {
             copyBtn.disabled = true;
