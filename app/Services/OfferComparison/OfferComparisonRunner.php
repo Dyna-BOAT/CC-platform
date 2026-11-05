@@ -225,6 +225,7 @@ class OfferComparisonRunner
 
             // Ručno dodate predmer pozicije (match_key = manual:…) — sačuvaj pre brisanja
             $comparison->loadMissing(['lines.values']);
+            app(OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
             $manualPlaces = is_array(($comparison->meta ?? [])['manual_insert_after'] ?? null)
                 ? $comparison->meta['manual_insert_after']
                 : [];
@@ -414,6 +415,35 @@ class OfferComparisonRunner
                 'predmer' => $predmerByFile,
                 'bids' => $bidSheetsByFile,
             ];
+            $matchSheetMap = [];
+            foreach ($predmerItems as $item) {
+                $mk = (string) ($item['match_key'] ?? '');
+                if ($mk === '') {
+                    continue;
+                }
+                $matchSheetMap[$mk] = [
+                    'file' => trim((string) ($item['source_file'] ?? '')),
+                    'sheet' => trim((string) ($item['source_sheet'] ?? '')),
+                ];
+            }
+            foreach ($manualLineSnapshots as $snap) {
+                $mk = (string) ($snap['match_key'] ?? '');
+                $afterKey = (string) ($snap['after_match_key'] ?? '');
+                if ($mk === '') {
+                    continue;
+                }
+                if ($afterKey !== '' && isset($matchSheetMap[$afterKey])) {
+                    $matchSheetMap[$mk] = $matchSheetMap[$afterKey];
+                } else {
+                    $matchSheetMap[$mk] = [
+                        'file' => trim((string) ($snap['source_file'] ?? '')),
+                        'sheet' => trim((string) ($snap['source_sheet'] ?? '')),
+                    ];
+                }
+            }
+            $blobStore = app(OfferComparisonSheetBlobStore::class);
+            $meta = $blobStore->replaceAllAndStripMeta($comparison, $meta, $matchSheetMap);
+            $meta['sheet_blobs'] = 1;
             $comparison->update(['meta' => $meta]);
 
             $predmerSheetTargets = [];
@@ -1510,6 +1540,9 @@ class OfferComparisonRunner
                     }
                 }
             }
+            $blobStore = app(OfferComparisonSheetBlobStore::class);
+            $blobStore->hydrateAll($comparison);
+            $meta = is_array($comparison->meta) ? $comparison->meta : $meta;
             if ($formulaGrids !== []) {
                 $existingGrids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
                 $meta['excel_formula_grids'] = array_replace($existingGrids, $formulaGrids);
@@ -1533,7 +1566,7 @@ class OfferComparisonRunner
             $meta['shared_formulas_expanded'] = 1;
             $meta['recap_source_reread'] = 1;
             $meta['recap_full_reread'] = 1;
-            $comparison->update(['meta' => $meta]);
+            $blobStore->writeMeta($comparison, $meta);
         } catch (\Throwable $e) {
             Log::warning('Deljene formule nisu osvežene: '.$e->getMessage());
         } finally {

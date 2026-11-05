@@ -119,6 +119,10 @@ class ExcelRecapFormulaLinker
      */
     public function storeCellValue(OfferComparison $comparison, string $matchKey, int $columnIndex, string $text): bool
     {
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (empty($comparison->meta['excel_formula_grids']) && empty($comparison->meta['excel_grid_rows'])) {
+            $blobStore->hydrateAll($comparison);
+        }
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $lines = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
@@ -216,7 +220,7 @@ class ExcelRecapFormulaLinker
             $lines[$matchKey] = $lineGrid;
             $meta['excel_grid_rows'] = $lines;
         }
-        $comparison->update(['meta' => $meta]);
+        $blobStore->writeMeta($comparison, $meta);
 
         return true;
     }
@@ -244,6 +248,7 @@ class ExcelRecapFormulaLinker
     public function responseCells(OfferComparison $comparison, array $sheets = []): array
     {
         $comparison->loadMissing('lines');
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
         $gridRows = is_array($comparison->meta['excel_grid_rows'] ?? null) ? $comparison->meta['excel_grid_rows'] : [];
         $rows = [];
         foreach ($comparison->lines as $line) {
@@ -353,6 +358,8 @@ class ExcelRecapFormulaLinker
         if (! $fresh) {
             return;
         }
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateAll($fresh);
         $meta = is_array($fresh->meta) ? $fresh->meta : [];
         $meta['excel_formula_value_cache'] = [
             'by_match_key' => $calculated,
@@ -360,8 +367,8 @@ class ExcelRecapFormulaLinker
             'errors' => $this->errors,
             'at' => now()->toIso8601String(),
         ];
-        $fresh->update(['meta' => $meta]);
-        $comparison->meta = $meta;
+        $blobStore->writeMeta($fresh, $meta);
+        $comparison->meta = $fresh->meta;
     }
 
     /**

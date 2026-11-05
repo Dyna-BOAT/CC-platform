@@ -724,7 +724,6 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
-        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
 
         $sheetFilterOptions = array_values(array_filter(
             $this->sheetCatalog($comparison),
@@ -747,6 +746,18 @@ class OfferComparisonController extends Controller
                 'sheet' => $firstSheet['sheet'],
                 'rows' => $firstSheet['rows'],
             ]];
+        }
+
+        // Active sheet Excel snapshot (+ sibling sheets when recap formulas need them).
+        $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
+        $keepSiblingSheets = $pickIsRecap || $request->boolean('include_recap');
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
+
+        // Expand shared formulas once (no-op when already flagged); keeps ExcelRecapFormulaLinker input fresh.
+        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        if ($pick['sheets'] !== []) {
+            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
         }
 
         $with = [
@@ -776,6 +787,9 @@ class OfferComparisonController extends Controller
         if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
             $comparison->load(['izlaznaDrafts' => fn ($q) => $q->forList()]);
         }
+
+        // Drop other sheets' Excel blobs from request memory before Diff/Blade.
+        $this->slimMetaForSheetPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
 
         $diff = $diffPresenter->present($comparison);
         $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
@@ -899,7 +913,7 @@ class OfferComparisonController extends Controller
         ]);
         $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $selectedNorms = [];
         foreach ($data['price_headers'] ?? [] as $label) {
             $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
@@ -2120,6 +2134,9 @@ class OfferComparisonController extends Controller
     private function excelGridForLine(OfferComparison $comparison, OfferComparisonLine $line): ?array
     {
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        if ($grids === []) {
+            $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
+        }
         $file = trim((string) ($line->source_file ?? ''));
         $sheet = trim((string) ($line->source_sheet ?? ''));
         foreach ($grids as $grid) {
@@ -2142,6 +2159,8 @@ class OfferComparisonController extends Controller
     private function writePredmerGridPrice(OfferComparison $comparison, OfferComparisonLine $line, ?float $cena, ?float $ukupno): void
     {
         $comparison->refresh();
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateAll($comparison);
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
         $row = $grids[(string) $line->match_key] ?? null;
@@ -2158,7 +2177,7 @@ class OfferComparisonController extends Controller
         $row['cells'] = $cells;
         $grids[(string) $line->match_key] = $row;
         $meta['excel_grid_rows'] = $grids;
-        $comparison->update(['meta' => $meta]);
+        $blobStore->writeMeta($comparison, $meta);
     }
 
     /**
@@ -2718,7 +2737,7 @@ class OfferComparisonController extends Controller
         if ($sourceFile === '__other__') {
             $sourceFile = '';
         }
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         if (! $after && ! isset($grids[$sourceFile.'||'.$sourceSheet])) {
             $sourceFile = '';
             $sourceSheet = '';
@@ -2866,6 +2885,8 @@ class OfferComparisonController extends Controller
      */
     private function rememberManualInsert(OfferComparison $comparison, OfferComparisonLine $line, ?OfferComparisonLine $after, array $fields, ?array $cells = null): void
     {
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateAll($comparison);
         $meta = $comparison->meta ?? [];
         $places = is_array($meta['manual_insert_after'] ?? null) ? $meta['manual_insert_after'] : [];
         $places[(string) $line->match_key] = $after ? (string) $after->match_key : null;
@@ -2895,7 +2916,7 @@ class OfferComparisonController extends Controller
             'height_px' => null,
         ];
         $meta['excel_grid_rows'] = $grids;
-        $comparison->update(['meta' => $meta]);
+        $blobStore->writeMeta($comparison, $meta);
     }
 
     /**
@@ -3518,8 +3539,21 @@ class OfferComparisonController extends Controller
     private function comparisonHasFormulaGrids(OfferComparison $comparison): bool
     {
         $grids = $comparison->meta['excel_formula_grids'] ?? null;
+        if (is_array($grids) && $grids !== []) {
+            return true;
+        }
+        // Phase 1: formula grids live in sheet blobs when meta is light.
+        if ((int) ($comparison->meta['sheet_blobs'] ?? 0) !== 1) {
+            return false;
+        }
+        $store = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (! $store->tableReady()) {
+            return false;
+        }
 
-        return is_array($grids) && $grids !== [];
+        return \App\Models\OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->exists();
     }
 
     /**
@@ -5013,6 +5047,127 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * @param  array{sheets: list<array{file?: string, sheet?: string}>, bid_ids?: list<int>}  $pick
+     */
+    private function pickIncludesRecapSheet(OfferComparison $comparison, array $pick): bool
+    {
+        foreach ($pick['sheets'] ?? [] as $row) {
+            $file = trim((string) ($row['file'] ?? ''));
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            if ($sheet !== '' && ExcelSheetCopy::isRecapSheet($comparison, $file, $sheet)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Keep only Excel blobs for files/sheets in the current pick (request memory only).
+     *
+     * @param  array{sheets: list<array{file: string, sheet: string}>, bid_ids?: list<int>}  $pick
+     */
+    private function slimMetaForSheetPick(OfferComparison $comparison, array $pick, bool $keepSiblingSheets = false): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        if ($meta === [] || ($pick['sheets'] ?? []) === []) {
+            return;
+        }
+
+        $files = [];
+        $sheets = [];
+        foreach ($pick['sheets'] as $row) {
+            $file = trim((string) ($row['file'] ?? ''));
+            $sheet = trim((string) ($row['sheet'] ?? ''));
+            if ($file !== '') {
+                $files[$file] = true;
+            }
+            if ($sheet !== '') {
+                $sheets[$sheet] = true;
+                $short = ExcelSheetCopy::shortSheet($sheet);
+                if ($short !== '') {
+                    $sheets[$short] = true;
+                }
+            }
+        }
+        if ($files === [] && $sheets === []) {
+            return;
+        }
+
+        $lineKeys = [];
+        foreach ($comparison->lines as $line) {
+            $lineKeys[(string) $line->match_key] = true;
+        }
+        if (isset($meta['excel_grid_rows']) && is_array($meta['excel_grid_rows'])) {
+            $keptRows = [];
+            foreach ($meta['excel_grid_rows'] as $key => $row) {
+                if (isset($lineKeys[(string) $key])) {
+                    $keptRows[$key] = $row;
+                }
+            }
+            $meta['excel_grid_rows'] = $keptRows;
+        }
+
+        $keepGridKey = function (string $key) use ($files, $sheets, $keepSiblingSheets): bool {
+            $parts = explode('||', $key, 2);
+            $file = trim((string) ($parts[0] ?? ''));
+            $sheet = trim((string) ($parts[1] ?? ''));
+            if ($files !== [] && $file !== '' && ! isset($files[$file])) {
+                return false;
+            }
+            if ($keepSiblingSheets && $files !== [] && $file !== '' && isset($files[$file])) {
+                return true;
+            }
+            if ($sheets === []) {
+                return $files === [] || ($file !== '' && isset($files[$file]));
+            }
+            $short = ExcelSheetCopy::shortSheet($sheet);
+
+            return isset($sheets[$sheet]) || ($short !== '' && isset($sheets[$short]));
+        };
+
+        foreach (['excel_grids', 'excel_sheet_grids', 'excel_formula_grids', 'excel_recap_tables'] as $bucket) {
+            if (! isset($meta[$bucket]) || ! is_array($meta[$bucket])) {
+                continue;
+            }
+            $kept = [];
+            foreach ($meta[$bucket] as $key => $value) {
+                if ($keepGridKey((string) $key)) {
+                    $kept[$key] = $value;
+                }
+            }
+            $meta[$bucket] = $kept;
+        }
+
+        if (isset($meta['sheet_roles']) && is_array($meta['sheet_roles'])) {
+            $roles = [];
+            foreach ($meta['sheet_roles'] as $key => $role) {
+                if ($keepGridKey((string) $key)) {
+                    $roles[$key] = $role;
+                }
+            }
+            $meta['sheet_roles'] = $roles;
+        }
+
+        if (isset($meta['excel_formula_value_cache']) && is_array($meta['excel_formula_value_cache'])) {
+            $cache = $meta['excel_formula_value_cache'];
+            if (isset($cache['by_match_key']) && is_array($cache['by_match_key']) && $lineKeys !== []) {
+                $keptCache = [];
+                foreach ($cache['by_match_key'] as $key => $value) {
+                    if (isset($lineKeys[(string) $key])) {
+                        $keptCache[$key] = $value;
+                    }
+                }
+                $cache['by_match_key'] = $keptCache;
+            }
+            $meta['excel_formula_value_cache'] = $cache;
+        }
+
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    /**
      * @param  array{sheets: list<array{file: string, sheet: string, rows: int}>, bid_ids: list<int>}  $pick
      */
     private function gridPickLabel(array $pick, OfferComparison $comparison): string
@@ -5325,7 +5480,7 @@ class OfferComparisonController extends Controller
      */
     private function valueColumnSheets(OfferComparison $comparison): array
     {
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $sheets = [];
         foreach ($grids as $key => $grid) {
@@ -5360,7 +5515,7 @@ class OfferComparisonController extends Controller
      */
     private function priceColumnPicker(OfferComparison $comparison): array
     {
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $savedHeaders = is_array($comparison->meta['price_column_headers'] ?? null)
             ? $comparison->meta['price_column_headers']
