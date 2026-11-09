@@ -664,6 +664,13 @@ class ExcelRecapFormulaLinker
                 } catch (\Throwable) {
                 }
             }
+            if ($row['ukupno'] !== null && $row['ukupno_index'] !== null) {
+                try {
+                    $coord = Coordinate::stringFromColumnIndex(((int) $row['ukupno_index']) + 1).$excelRow;
+                    $overrides[$sheet][$coord] = (float) $row['ukupno'];
+                } catch (\Throwable) {
+                }
+            }
             if ($row['cena'] !== null) {
                 foreach ($this->productPriceCells($formulaIndex, $sheet, $excelRow, $row['cena_index'], $row['kolicina_index'] ?? null) as $coord) {
                     $overrides[$sheet][$coord] = (float) $row['cena'];

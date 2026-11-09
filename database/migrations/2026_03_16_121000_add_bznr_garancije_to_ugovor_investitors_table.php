@@ -8,47 +8,51 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('ugovor_investitors', function (Blueprint $table) {
-            if (!Schema::hasColumn('ugovor_investitors', 'bznr')) {
-                $table->boolean('bznr')->default(false)->after('ugovor_dokument_google_file_id');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'otpad')) {
-                $table->boolean('otpad')->default(false)->after('bznr');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'bankarska_garancija')) {
-                $table->boolean('bankarska_garancija')->default(false)->after('otpad');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'menica')) {
-                $table->boolean('menica')->default(false)->after('bankarska_garancija');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'garancija_avans')) {
-                $table->boolean('garancija_avans')->default(false)->after('menica');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'garancija_dobro_izvrsenje_posla')) {
-                $table->boolean('garancija_dobro_izvrsenje_posla')->default(false)->after('garancija_avans');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'garancija_garantni_rok')) {
-                $table->boolean('garancija_garantni_rok')->default(false)->after('garancija_dobro_izvrsenje_posla');
-            }
-            if (!Schema::hasColumn('ugovor_investitors', 'garancija_depozit')) {
-                $table->boolean('garancija_depozit')->default(false)->after('garancija_garantni_rok');
+            $columns = [
+                'bznr' => 'ugovor_dokument_google_file_id',
+                'otpad' => 'bznr',
+                'bankarska_garancija' => 'otpad',
+                'menica' => 'bankarska_garancija',
+                'garancija_avans' => 'menica',
+                'garancija_dobro_izvrsenje_posla' => 'garancija_avans',
+                'garancija_garantni_rok' => 'garancija_dobro_izvrsenje_posla',
+                'garancija_depozit' => 'garancija_garantni_rok',
+            ];
+
+            foreach ($columns as $columnName => $after) {
+                if (Schema::hasColumn('ugovor_investitors', $columnName)) {
+                    continue;
+                }
+
+                $column = $table->boolean($columnName)->default(false);
+                if (Schema::hasColumn('ugovor_investitors', $after)) {
+                    $column->after($after);
+                }
             }
         });
     }
 
     public function down(): void
     {
-        Schema::table('ugovor_investitors', function (Blueprint $table) {
-            $table->dropColumn([
-                'bznr',
-                'otpad',
-                'bankarska_garancija',
-                'menica',
-                'garancija_avans',
-                'garancija_dobro_izvrsenje_posla',
-                'garancija_garantni_rok',
-                'garancija_depozit',
-            ]);
-        });
+        $columns = [
+            'bznr',
+            'otpad',
+            'bankarska_garancija',
+            'menica',
+            'garancija_avans',
+            'garancija_dobro_izvrsenje_posla',
+            'garancija_garantni_rok',
+            'garancija_depozit',
+        ];
+        $columns = array_values(array_filter(
+            $columns,
+            static fn (string $column): bool => Schema::hasColumn('ugovor_investitors', $column)
+        ));
+
+        if ($columns !== []) {
+            Schema::table('ugovor_investitors', function (Blueprint $table) use ($columns) {
+                $table->dropColumn($columns);
+            });
+        }
     }
 };
-

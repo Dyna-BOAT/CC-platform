@@ -14,10 +14,16 @@ return new class extends Migration
         if (Schema::hasTable('plan_ugovaranjas')) {
             Schema::table('plan_ugovaranjas', function (Blueprint $table) {
                 if (!Schema::hasColumn('plan_ugovaranjas', 'sporazum_bznr_present')) {
-                    $table->boolean('sporazum_bznr_present')->default(false)->after('odobreni_kooperanti');
+                    $column = $table->boolean('sporazum_bznr_present')->default(false);
+                    if (Schema::hasColumn('plan_ugovaranjas', 'odobreni_kooperanti')) {
+                        $column->after('odobreni_kooperanti');
+                    }
                 }
                 if (!Schema::hasColumn('plan_ugovaranjas', 'uputstvo_upravljanje_otpadom_present')) {
-                    $table->boolean('uputstvo_upravljanje_otpadom_present')->default(false)->after('sporazum_bznr_present');
+                    $column = $table->boolean('uputstvo_upravljanje_otpadom_present')->default(false);
+                    if (Schema::hasColumn('plan_ugovaranjas', 'sporazum_bznr_present')) {
+                        $column->after('sporazum_bznr_present');
+                    }
                 }
             });
         }

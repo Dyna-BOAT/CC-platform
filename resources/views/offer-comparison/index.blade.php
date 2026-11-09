@@ -101,9 +101,23 @@
                 Postojeća poređenja
             @endif
         </h5>
-        @if($tenderId || $projectId)
-            <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-secondary btn-sm">Prikaži sva</a>
-        @endif
+        <div class="d-flex flex-wrap gap-2">
+            @if($tenderId || $projectId)
+                <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-secondary btn-sm">Prikaži sva</a>
+            @endif
+            @if($canDeleteTenderComparisons ?? false)
+                <form method="POST"
+                      action="{{ route('offer-comparison.tender.destroy', $tender) }}"
+                      class="mb-0"
+                      onsubmit="return confirm('Trajno obrisati sva poređenja za tender #{{ $tender->id }}? Biće obrisani podaci poređenja, lokalni fajlovi i izlazna dokumenta napravljena iz tih poređenja. Izvorni tender dokumenti i ponude ostaju sačuvani.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash"></i> Obriši sva poređenja i sačuvana dokumenta
+                    </button>
+                </form>
+            @endif
+        </div>
     </div>
 
     @if(($izlaznaInProgressCount ?? 0) > 0)

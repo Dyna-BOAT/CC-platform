@@ -135,7 +135,7 @@
                             $cells = is_array($recapRow['cells'] ?? null) ? $recapRow['cells'] : [];
                             $offer = is_array($offerByExcel[$excelRow] ?? null) ? $offerByExcel[$excelRow] : null;
                         @endphp
-                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}"
+                        <tr class="{{ $lineId > 0 ? 'js-cmp-row' : '' }}{{ is_array($offer) && (! empty($offer['selected_bid']) || ! empty($offer['selected_rad']) || ! empty($offer['selected_mat'])) ? ' oc-row-selected-price' : '' }}"
                             @if($lineId > 0) data-line-id="{{ $lineId }}" @endif
                             @if(is_array($offer))
                                 data-cmp-kinds="{{ $offer['cmp_kinds'] ?? '' }}"
@@ -282,7 +282,7 @@
                                 $insertCells = is_array($insert['cells'] ?? null) ? $insert['cells'] : [];
                                 $insertOffer = is_array($insert['offer'] ?? null) ? $insert['offer'] : null;
                             @endphp
-                            <tr class="js-cmp-row oc-naknadni-inline"
+                            <tr class="js-cmp-row oc-naknadni-inline{{ is_array($insertOffer) && (! empty($insertOffer['selected_bid']) || ! empty($insertOffer['selected_rad']) || ! empty($insertOffer['selected_mat'])) ? ' oc-row-selected-price' : '' }}"
                                 @if($insertLineId > 0) data-line-id="{{ $insertLineId }}" @endif
                                 data-cmp-kinds="naknadni"
                                 @if(is_array($insertOffer))

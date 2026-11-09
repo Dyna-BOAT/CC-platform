@@ -32,14 +32,23 @@ class OfferComparisonDiffPresenter
     {
         $bids = $comparison->bids;
         $gridRows = is_array($comparison->meta['excel_grid_rows'] ?? null) ? $comparison->meta['excel_grid_rows'] : [];
+        $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
         $rows = [];
         foreach ($comparison->lines as $line) {
+            $gridKey = \App\Models\OfferComparisonSheetBlob::packKey(
+                (string) ($line->source_file ?? ''),
+                (string) ($line->source_sheet ?? '')
+            );
+            $gridHeaders = is_array($excelGrids[$gridKey]['headers'] ?? null)
+                ? array_values($excelGrids[$gridKey]['headers'])
+                : [];
             $rows[] = $this->presentLine(
                 $line,
                 $bids,
                 $gridRows[(string) $line->match_key] ?? null,
                 $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
-                $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)
+                $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet),
+                $gridHeaders
             );
         }
 
@@ -107,7 +116,14 @@ class OfferComparisonDiffPresenter
      * @param  Collection<int, \App\Models\OfferComparisonBid>  $bids
      * @return array<string, mixed>
      */
-    public function presentLine(OfferComparisonLine $line, Collection $bids, ?array $gridRow = null, bool $materialOnlySheet = false, bool $excludedFromObrada = false): array
+    public function presentLine(
+        OfferComparisonLine $line,
+        Collection $bids,
+        ?array $gridRow = null,
+        bool $materialOnlySheet = false,
+        bool $excludedFromObrada = false,
+        array $gridHeaders = [],
+    ): array
     {
         $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
         $bidCells = [];
@@ -217,6 +233,7 @@ class OfferComparisonDiffPresenter
             'layout_cells' => is_array($gridRow) && is_array($gridRow['layout_cells'] ?? null) ? array_values($gridRow['layout_cells']) : [],
             'row_height_px' => is_array($gridRow) && isset($gridRow['height_px']) ? (int) $gridRow['height_px'] : null,
             'grid_cells' => is_array($gridRow) && is_array($gridRow['cells'] ?? null) ? array_values($gridRow['cells']) : null,
+            'grid_headers' => array_values($gridHeaders),
             'grid_formulas' => is_array($gridRow) && is_array($gridRow['formulas'] ?? null) ? array_values($gridRow['formulas']) : [],
             'grid_images' => is_array($gridRow) && is_array($gridRow['images'] ?? null) ? $gridRow['images'] : [],
             'bids' => $bidCells,
@@ -359,6 +376,8 @@ class OfferComparisonDiffPresenter
             'isporuka_diff' => $flags['isporuka_diff'],
             'missing' => $flags['missing'],
             'added' => $flags['added'],
+            'excel_headers' => $v?->excel_headers ?? [],
+            'excel_cells' => $v?->excel_cells ?? [],
         ];
     }
 

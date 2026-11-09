@@ -333,10 +333,6 @@
                     @endforeach
                     <span class="oc-tab-hint">{{ !empty($includeRecapSheets) ? 'Rekapitulacija učitana' : 'Samo aktivni sheet — rekap na dugme' }}</span>
                 </div>
-            @elseif(empty($includeRecapSheets))
-                <div id="oc-sheet-tabs" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-active="__all__">
-                    <span class="oc-tab-hint mb-0">Rekapitulacija se ne učitava na open — koristi dugme ispod.</span>
-                </div>
             @endif
             <div id="oc-formula-status" class="px-2 py-1 border-bottom bg-white small" hidden></div>
             @foreach($sheetBlocks as $blockKey => $block)
@@ -1026,7 +1022,7 @@
                                 $rowUkupnoMarza = (string) $marginedTotal;
                             }
                         @endphp
-                        <tr class="js-cmp-row {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                        <tr class="js-cmp-row {{ ($selectedBid || $selectedRad || $selectedMat) ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
                             data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
                             data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
                             data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
@@ -1159,7 +1155,7 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  title="{{ ($excelAddr !== '' ? $excelAddr.' — ' : '').'Dupli klik: zadrži cenu iz predmera investitora' }}">{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
+                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $displayPrice }}</span>@if($predmerKind === 'cena' && $fiBadgeLabel !== null && $writeSelectedToPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                                         @else
                                             <span class="js-oc-cell-value" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif @if($isKolicinaCell) data-oc-predmer-kind="kolicina" @endif>{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
                                         @endif
@@ -1235,8 +1231,7 @@
                                 data-bid-id="">
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="cena"
-                                      data-oc-original="{{ $origCena }}"
-                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
+                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>@if($fiBadgeLabel !== null && $writeSelectedToPredmer && empty($hidePredmerPrices))<span class="oc-fi-badge js-oc-fi-badge {{ !empty($canAdjustSelectedFi) ? 'js-oc-fi-edit' : '' }}" @if(!empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Izmena FI % i iznosa (Rukovodilac TP)" @else title="FI dodat pri izboru cene" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:cena', 'note' => $rowNotes['p:cena'] ?? null, 'canWrite' => $canWriteCell, 'digitron' => true])
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
@@ -1244,8 +1239,7 @@
                                 data-bid-id="">
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="ukupno"
-                                      data-oc-original="{{ $origUkupno }}"
-                                      title="Dupli klik: zadrži cenu iz predmera investitora">{{ $dispUkupno }}</span>
+                                      data-oc-original="{{ $origUkupno }}">{{ $dispUkupno }}</span>
                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             <td data-oc-col="p-7"><span class="js-oc-cell-value">{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '' }}</span>{{ ($row['predmer_isporuka'] ?? '') !== '' ? '' : '—' }}

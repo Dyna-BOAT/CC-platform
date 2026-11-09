@@ -84,6 +84,8 @@
     .oc-recap.oc-recap-sheet td, .oc-recap.oc-recap-sheet th { border: 1px solid #d4d4d4; padding: 1px 4px; font-size: 11pt; line-height: 1.2; font-family: Calibri, "Segoe UI", Arial, sans-serif; white-space: nowrap; vertical-align: bottom; }
     .oc-recap.oc-recap-sheet td.oc-tip, .oc-recap.oc-recap-sheet td.oc-offer-cell { white-space: normal; vertical-align: top; background: #fff; }
     .oc-recap.oc-recap-sheet thead th { background: #f3f3f3; color: #666; font-size: 10px; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
+    .oc-recap.oc-recap-sheet thead tr:first-child > th { top: 0; }
+    .oc-recap.oc-recap-sheet thead tr:nth-child(2) > th { top: var(--oc-th1-h, 2.75rem); }
     .oc-recap.oc-recap-sheet .oc-xl-rowhead { position: sticky; left: 0; z-index: 3; background: #f3f3f3; color: #666; text-align: center; font-size: 10px; min-width: 44px; width: 44px; }
     .oc-recap.oc-recap-sheet thead th.oc-xl-rowhead { z-index: 4; }
     .oc-recap.oc-recap-sheet tr.oc-naknadni-inline > th,
@@ -161,6 +163,7 @@
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
     .oc-cell-opis { background: #ffebee; }
+    .oc-excel-cell-diff { outline: 2px solid #8e44ad; outline-offset: -2px; }
     .oc-table th, .oc-table td { font-size: 0.82rem; vertical-align: top; }
     .oc-sticky { position: sticky; left: 0; background: #f8f9fa; z-index: 2; }
     .js-cmp-table {
@@ -193,6 +196,9 @@
     .js-cmp-table tbody td.oc-pin {
         z-index: 3;
         background-color: #fff;
+    }
+    #oc-cmp-scroll tr.js-cmp-row.oc-row-selected-price > td {
+        background-color: #e8f6ee;
     }
     .js-cmp-table .oc-pin-opis {
         min-width: 14rem;
@@ -282,18 +288,12 @@
         content-visibility: hidden;
     }
     .js-oc-pick { cursor: pointer; }
-    .js-oc-pick:hover { filter: brightness(0.98); }
     .js-oc-pick-value {
         cursor: pointer;
         display: inline-block;
         max-width: 100%;
         user-select: none;
         -webkit-user-select: none;
-    }
-    .js-oc-pick-value:hover {
-        text-decoration: underline;
-        text-underline-offset: 0.15em;
-        filter: brightness(0.92);
     }
     #oc-cmp-scroll.oc-copy-mode td { cursor: cell; }
     #oc-cmp-scroll.oc-copy-mode .oc-cell-tools,
@@ -309,10 +309,8 @@
     }
     #oc-cmp-scroll.oc-stamp-mode .oc-stamp-target {
         cursor: pointer;
-    }
-    td.oc-stamp-sel {
-        box-shadow: inset 0 0 0 2px #212529;
-        background: #eceff1 !important;
+        user-select: none;
+        -webkit-user-select: none;
     }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
     .oc-picked {
@@ -334,6 +332,15 @@
         outline: 2px solid #0dcaf0;
         outline-offset: -2px;
         background: #e7f8fb !important;
+    }
+    td.oc-stamp-sel {
+        outline: none !important;
+        box-shadow: inset 0 0 0 3px #198754 !important;
+        background: #e8f6ee !important;
+    }
+    td.oc-stamp-applied {
+        outline: none !important;
+        box-shadow: inset 0 0 0 3px #212529 !important;
     }
     tr.js-cmp-row.oc-fali-materijal {
         box-shadow: inset 3px 0 0 #fd7e14;
@@ -1056,12 +1063,41 @@
                                     $isReady = (bool) ($st?->is_ready);
                                     $sheetOn = ! $bidSheetsChosen || in_array((string) $sheet, array_map('strval', $savedBidSheets), true);
                                     $pairedPredmer = (string) ($savedSheetPairs[$sheet] ?? '');
+                                    $pairedPredmerFile = '';
+                                    $pairedPredmerSheet = '';
+                                    if ($pairedPredmer !== '') {
+                                        if (preg_match('/^F(\d+):\s*(.+)$/u', $pairedPredmer, $pairedMatch)) {
+                                            foreach ($predmerByFile as $predmerFile) {
+                                                if ((int) ($predmerFile['index'] ?? 0) === (int) $pairedMatch[1]) {
+                                                    $pairedPredmerFile = (string) ($predmerFile['file_name'] ?? '');
+                                                    $pairedPredmerSheet = trim($pairedMatch[2]);
+                                                    break;
+                                                }
+                                            }
+                                        } else {
+                                            $pairedPredmerSheet = $pairedPredmer;
+                                            $pairedPredmerFile = (string) ($predmerByFile[0]['file_name'] ?? '');
+                                        }
+                                    }
                                 @endphp
-                                <div class="d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
+                                <div class="js-oc-bid-sheet-row d-flex flex-wrap align-items-center gap-2 border rounded px-2 py-1 {{ $isReady ? 'border-success bg-success-subtle' : '' }}">
                                     <label class="form-check mb-0">
                                         <input form="oc-sheet-filter-form" class="form-check-input" type="checkbox" name="bid_sheets[{{ $bid->id }}][]" value="{{ $sheet }}" @checked($sheetOn)>
                                         <span class="form-check-label">{{ $sheet }}</span>
                                     </label>
+                                    @if(count($sheets) > 1)
+                                        <button type="button"
+                                                class="btn btn-sm btn-link p-0 js-oc-bid-sheet-eye {{ $sheetOn ? 'text-success' : 'text-dark d-none' }}"
+                                                data-view-key="{{ base64_encode((string) $bid->id.'|'.(string) $sheet) }}"
+                                                data-predmer-file="{{ $pairedPredmerFile }}"
+                                                data-predmer-sheet="{{ $pairedPredmerSheet }}"
+                                                data-hidden="0"
+                                                @disabled(! $sheetOn)
+                                                title="Sakrij pozicije ovog sheeta"
+                                                aria-label="Sakrij pozicije ovog sheeta">
+                                            <i class="bi bi-eye" aria-hidden="true"></i>
+                                        </button>
+                                    @endif
                                     <input form="oc-sheet-filter-form" type="hidden" name="bid_sheet_pair[{{ $bid->id }}][{{ $sheetIndex }}][sheet]" value="{{ $sheet }}">
                                     <label class="d-flex align-items-center gap-1 mb-0 text-muted">
                                         <span>Upari sa</span>
@@ -1701,6 +1737,7 @@
             <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal" data-cmp-label="Fali rad ili materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
             <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
+            <span class="small text-muted align-self-center"><span class="d-inline-block border border-2 rounded me-1" style="width:0.9rem;border-color:#8e44ad!important;"></span>Ljubičasti okvir: vrednost Excel ćelije se razlikuje</span>
             <div class="input-group input-group-sm" id="oc-find-bar" title="Ctrl+F / Cmd+F">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input type="search" id="oc-find-input" class="form-control" placeholder="Pronađi vrednost…" autocomplete="off">
@@ -1732,6 +1769,7 @@
                  data-select-url="{{ $selectUrlTpl }}"
                  data-formula-url="{{ route('offer-comparison.formulas.refresh', $comparison) }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
+                 data-cell-type-url="{{ route('offer-comparison.cell-type', $comparison) }}"
                  data-cell-history-url="{{ route('offer-comparison.cell-history', $comparison) }}"
                  data-stamp-url="{{ route('offer-comparison.stamp', $comparison) }}"
                  data-predmer-fi-url="{{ route('offer-comparison.predmer-fi', [$comparison, 'LINE_ID']) }}"
@@ -1757,11 +1795,9 @@
             @if(!empty($gridHasMore)) (prikazano prvih {{ (int) (($gridRowsLimit ?? 200) ?: 200) }} — sheet je veliki, ostatak na skrol)@endif
             · {{ $bids->count() }} ponuda.
             Header ponude prati kolone predmera od opisa pozicije.
-            Dupli klik na jediničnu cenu ponude bira tu cenu, dodaje FI iz TEP 0 i upisuje je u predmer (plavo se označi samo ta ćelija); bez unetog FI izbor nije moguć.
+            Cena se bira pečatom: klikom označi jediničnu cenu, Shift+klikom opseg, Ctrl+klikom pojedinačne pozicije; označeno je zeleno, a već pečatirano crnim okvirom.
+            Pečat obračunava FI i upisuje cenu u predmer nakon potvrde.
             FI % se ne prikazuje na kolonama ponude / ručne kalkulacije — menja se pečatom (i badge-om na jediničnoj predmera).
-            Ponovni dupli klik deselektuje (vraća predmer).
-            Dupli klik na drugu jediničnu cenu za istu poziciju zamenjuje prethodni izbor.
-            Dupli klik na vrednost predmera vraća cenu investitora.
             @if(!empty($canAdjustSelectedFi))
                 Klik na žuti badge FI na jediničnoj predmera otvara izmenu FI % i iznosa (sa istorijom).
             @endif
@@ -2545,21 +2581,28 @@
         if (predmerPricesHidden()) return;
         const rows = (data && data.predmer) || [];
         const bidId = String((data && data.bid_id) || stampBidId || '');
-        const slot = (data && data.slot) || 'puna';
         rows.forEach(function (row) {
+            const slot = row.slot || (data && data.slot) || 'puna';
             grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + row.line_id + '"]').forEach(function (tr) {
                 tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
                     el.textContent = fmtMoney(row.cena);
                 });
+                if (row.ukupno !== null && row.ukupno !== undefined) {
+                    tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                        el.textContent = fmtMoney(row.ukupno);
+                    });
+                }
                 if (row.ukupno !== null && row.ukupno !== undefined) {
                     tr.setAttribute('data-ukupno-marza', String(row.ukupno));
                 }
                 if (slot === 'rad') {
                     tr.setAttribute('data-selected-rad', bidId);
                     tr.setAttribute('data-selected-bid', '');
+                    if (tr.getAttribute('data-selected-mat') === bidId) tr.setAttribute('data-selected-mat', '');
                 } else if (slot === 'materijal') {
                     tr.setAttribute('data-selected-mat', bidId);
                     tr.setAttribute('data-selected-bid', '');
+                    if (tr.getAttribute('data-selected-rad') === bidId) tr.setAttribute('data-selected-rad', '');
                 } else {
                     tr.setAttribute('data-selected-bid', bidId);
                     tr.setAttribute('data-selected-rad', '');
@@ -2601,6 +2644,16 @@
     function lineStampedForBid(lineId, bidId) {
         const saved = pecatLinije[String(lineId)];
         return !!(saved && String(saved.bid_id) === String(bidId));
+    }
+
+    function paintStampedOfferCells() {
+        grid.querySelectorAll('tr.js-cmp-row').forEach(function (tr) {
+            const saved = pecatLinije[String(tr.getAttribute('data-line-id') || '')];
+            const stampedBidId = saved ? String(saved.bid_id) : '';
+            tr.querySelectorAll('td[data-bid-kind="cena"][data-bid-col]').forEach(function (td) {
+                td.classList.toggle('oc-stamp-applied', stampedBidId !== '' && td.getAttribute('data-bid-col') === stampedBidId);
+            });
+        });
     }
 
     function unitCells(bidId, onlyMarked, onlyPriced) {
@@ -2665,13 +2718,22 @@
     }
 
     function stampTargetsOnScreen() {
-        return Array.from(grid.querySelectorAll('td.oc-stamp-target')).filter(function (td) {
-            return rowIsOnScreen(td.closest('tr.js-cmp-row'));
+        return Array.from(grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col]')).filter(function (td) {
+            return isStampTarget(td);
         });
+    }
+
+    function isStampTarget(td) {
+        if (!td || td.getAttribute('data-bid-col') !== stampBidId) return false;
+        const tr = td.closest('tr.js-cmp-row');
+        return rowIsOnScreen(tr)
+            && tr.getAttribute('data-in-predmer') !== '0'
+            && !lineStampedForBid(tr.getAttribute('data-line-id') || '', stampBidId);
     }
 
     function markStampTargets() {
         if (!stampBidId) return;
+        paintStampedOfferCells();
         grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
             const tr = td.closest('tr.js-cmp-row');
             if (!tr || !rowIsOnScreen(tr)) return;
@@ -2680,6 +2742,8 @@
             td.classList.add('oc-stamp-target');
         });
     }
+
+    paintStampedOfferCells();
 
     function endStampMode() {
         clearStampMarks();
@@ -2708,8 +2772,8 @@
             td.classList.toggle('oc-stamp-sel');
             stampAnchor = td;
         } else {
-            // Same as earlier copy-style pick: plain click keeps multi-toggle for pečat.
-            td.classList.toggle('oc-stamp-sel');
+            clearStampSelection();
+            td.classList.add('oc-stamp-sel');
             stampAnchor = td;
         }
         paintStampBar();
@@ -2724,6 +2788,7 @@
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
         grid.classList.add('oc-stamp-mode');
+        markStampTargets();
         if (typeof window.ocEnsureAllGridRows === 'function') {
             try {
                 await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
@@ -2741,6 +2806,7 @@
 
     window.ocRefreshStampTargets = function () {
         if (!grid.classList.contains('oc-stamp-mode') || !stampBidId) return;
+        paintStampedOfferCells();
         markStampTargets();
         paintStampBar();
     };
@@ -2845,18 +2911,30 @@
         startStampMode(btn);
     });
 
-    // Capture like "Selektuj ćelije": block grid pick/dblclick while marking units for pečat.
+    // Capture grid events so clicks select stamp targets instead of triggering other grid actions.
+    document.addEventListener('pointerdown', function (e) {
+        if (!grid.classList.contains('oc-stamp-mode')) return;
+        const target = e.target instanceof Element ? e.target : null;
+        if (!target || !grid.contains(target) || target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
+        if (e.button === 0) {
+            const td = target.closest('td[data-bid-kind="cena"][data-bid-col]');
+            if (isStampTarget(td)) {
+                e.preventDefault();
+                applyStampClick(td, e);
+            }
+        }
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+    }, true);
+
     ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
-        grid.addEventListener(type, function (e) {
+        document.addEventListener(type, function (e) {
             if (!grid.classList.contains('oc-stamp-mode')) return;
-            if (e.target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
-            e.preventDefault();
+            const target = e.target instanceof Element ? e.target : null;
+            if (!target || !grid.contains(target)) return;
+            if (target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
             e.stopPropagation();
             e.stopImmediatePropagation();
-            if (type !== 'mousedown') return;
-            const td = e.target.closest('td.oc-stamp-target');
-            if (!td || !rowIsOnScreen(td.closest('tr.js-cmp-row'))) return;
-            applyStampClick(td, e);
         }, true);
     });
 
@@ -2889,6 +2967,7 @@
             return;
         }
         saveBtn.disabled = true;
+        let stampSaved = false;
         const csrf = document.querySelector('meta[name="csrf-token"]');
         fetch(url, {
             method: 'POST',
@@ -2906,7 +2985,7 @@
             })
         }).then(function (res) {
             return res.json().then(function (data) { return { ok: res.ok, data: data }; });
-        }).then(function (out) {
+        }).then(async function (out) {
             if (!out.ok) {
                 const msg = (out.data && (out.data.message || (out.data.errors && Object.values(out.data.errors)[0] && Object.values(out.data.errors)[0][0]))) || 'Pečat nije sačuvan.';
                 showNote(errorEl, msg);
@@ -2914,14 +2993,18 @@
                 return;
             }
             const saved = out.data || {};
+            stampSaved = true;
             showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
             paintStampedPredmer(saved);
             if (Array.isArray(saved.formula_cells) && saved.formula_cells.length
                 && typeof window.ocPaintFormulaCells === 'function') {
                 window.ocPaintFormulaCells(saved.formula_cells);
             }
-            if (saved.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                window.ocScheduleFormulaRefresh();
+            let formulasRefreshed = true;
+            if (saved.formula_pending) {
+                formulasRefreshed = typeof window.ocScheduleFormulaRefresh === 'function'
+                    ? await window.ocScheduleFormulaRefresh()
+                    : false;
             }
             if (saved.istorija) {
                 pecatHistory.unshift(saved.istorija);
@@ -2935,6 +3018,7 @@
                     ukupno: row.ukupno
                 };
             });
+            paintStampedOfferCells();
             paintHistory(stampBidId);
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"] .oc-stamp-svg').forEach(function (icon) {
                 icon.classList.add('is-solid');
@@ -2944,8 +3028,17 @@
             });
             endStampMode();
             saveBtn.disabled = true;
+            if (!formulasRefreshed) {
+                showNote(errorEl, 'Pečat je sačuvan, ali preračun formula nije uspeo.');
+                return;
+            }
+            if (window.bootstrap) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
         }).catch(function () {
-            showNote(errorEl, 'Pečat nije sačuvan.');
+            showNote(errorEl, stampSaved
+                ? 'Pečat je sačuvan, ali završetak obrade nije uspeo.'
+                : 'Pečat nije sačuvan.');
             paintRows();
         });
     });
@@ -3329,6 +3422,8 @@ document.addEventListener('click', function (e) {
     const grid = document.getElementById('oc-cmp-scroll');
     if (!grid) return;
     const cellNoteUrl = grid.getAttribute('data-cell-note-url') || '';
+    const cellTypeUrl = grid.getAttribute('data-cell-type-url') || '';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     function fmtPrice(n) {
         const x = Number(n);
@@ -3343,6 +3438,10 @@ document.addEventListener('click', function (e) {
         if (!note) return;
         const saved = String((data && data.text) || '').trim();
         note.textContent = saved;
+        const gridValue = host.querySelector('.js-oc-bid-grid-value');
+        if (gridValue) {
+            gridValue.textContent = saved !== '' ? saved : (gridValue.getAttribute('data-oc-original') || '');
+        }
         const who = [data && data.name, data && data.at].filter(Boolean).join(' · ');
         if (who) note.setAttribute('title', who);
         else note.removeAttribute('title');
@@ -3356,7 +3455,7 @@ document.addEventListener('click', function (e) {
         note.classList.toggle('js-oc-izmena-pick', priceLike);
         if (priceLike) {
             note.setAttribute('data-bid-id', jcBid[1]);
-            note.setAttribute('title', 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu');
+            note.removeAttribute('title');
             note.classList.remove('d-none');
             host.classList.add('js-oc-pick');
             if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
@@ -3364,6 +3463,7 @@ document.addEventListener('click', function (e) {
             note.removeAttribute('data-bid-id');
             note.classList.remove('oc-izmena-picked');
         }
+        if (gridValue && !jcBid) note.classList.add('d-none');
         if (eyeBtn) {
             const hasHistory = saved !== '' || !!(data && data.has_history);
             eyeBtn.classList.toggle('d-none', !hasHistory);
@@ -3433,6 +3533,12 @@ document.addEventListener('click', function (e) {
                     ownCena.textContent = jcText;
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
+                const ownUkupno = tr.querySelector('[data-oc-predmer-kind="ukupno"]');
+                if (ownUkupno) {
+                    const ukText = (uk === null || uk === undefined || uk === '') ? '—' : fmtPrice(uk);
+                    ownUkupno.textContent = ukText;
+                    ownUkupno.setAttribute('data-oc-original', ukText);
+                }
                 tr.setAttribute('data-ukupno-marza', (uk === null || uk === undefined || uk === '') ? '' : String(uk));
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
@@ -3475,7 +3581,7 @@ document.addEventListener('click', function (e) {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrf,
+                'X-CSRF-TOKEN': csrfToken,
                 'X-Requested-With': 'XMLHttpRequest'
             },
             body: JSON.stringify({
@@ -3827,6 +3933,58 @@ document.addEventListener('click', function (e) {
     }, true);
 
     grid.addEventListener('click', function (e) {
+        const typeButton = e.target.closest('.js-oc-cell-type');
+        if (typeButton && grid.contains(typeButton)) {
+            e.preventDefault();
+            e.stopPropagation();
+            const host = typeButton.closest('td');
+            const tools = host ? host.querySelector('.js-oc-cell-tools') : null;
+            const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
+            const matchKey = tools ? (tools.getAttribute('data-match-key') || '') : '';
+            const bidMatch = cellKey.match(/^b:(\d+):jc$/);
+            const line = host ? host.closest('.js-cmp-row') : null;
+            const lineId = line ? line.getAttribute('data-line-id') : '';
+            if (!cellTypeUrl || !bidMatch || !matchKey || !lineId) {
+                window.alert('Oznaka ćelije ne može da se sačuva. Osveži stranicu.');
+                return;
+            }
+            const buttons = host.querySelectorAll('.js-oc-cell-type');
+            buttons.forEach((button) => { button.disabled = true; });
+            fetch(cellTypeUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    match_key: matchKey,
+                    bid_id: parseInt(bidMatch[1], 10),
+                    type: typeButton.getAttribute('data-type')
+                })
+            }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok) {
+                        window.alert(data.message || 'Oznaka nije sačuvana.');
+                        return;
+                    }
+                    host.setAttribute('data-bid-type', data.type);
+                    buttons.forEach((button) => {
+                        const active = button.getAttribute('data-type') === data.type;
+                        const isDefault = button.getAttribute('data-type') === data.default_type;
+                        button.classList.toggle('btn-secondary', active);
+                        button.classList.toggle('btn-outline-secondary', !active);
+                        button.classList.toggle('fw-bold', isDefault);
+                        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    });
+                }).catch(() => {
+                    window.alert('Oznaka nije sačuvana zbog greške u vezi.');
+                }).finally(() => {
+                    buttons.forEach((button) => { button.disabled = false; });
+                });
+            return;
+        }
         const digitronBtn = e.target.closest('.js-oc-digitron');
         if (digitronBtn && grid.contains(digitronBtn)) {
             e.preventDefault();
@@ -3850,7 +4008,10 @@ document.addEventListener('click', function (e) {
             editor.classList.remove('d-none');
             const input = editor.querySelector('.js-oc-cell-input');
             if (input) {
-                input.value = note ? note.textContent : '';
+                const gridValue = host.querySelector('.js-oc-bid-grid-value');
+                input.value = note && note.textContent.trim() !== ''
+                    ? note.textContent
+                    : (gridValue ? (gridValue.getAttribute('data-oc-original') || gridValue.textContent) : '');
                 input.setAttribute('data-oc-original', input.value);
                 input.focus();
             }
@@ -3906,6 +4067,12 @@ document.addEventListener('click', function (e) {
             input.blur();
         }
     }, true);
+    grid.querySelectorAll('td[data-oc-bid-grid-cell="1"]').forEach(function (host) {
+        const note = host.querySelector('.js-oc-cell-note');
+        const value = host.querySelector('.js-oc-bid-grid-value');
+        const saved = note ? note.textContent.trim() : '';
+        if (value && saved !== '') value.textContent = saved;
+    });
 })();
 </script>
 <script>
@@ -4054,6 +4221,29 @@ document.addEventListener('click', function (e) {
             return !hiddenBidIds().has(String(id));
         }
 
+        function normalizedSheetName(sheet) {
+            return String(sheet || '').replace(/^F\d+:\s*/i, '').trim().toLocaleLowerCase();
+        }
+
+        function bidSheetVisibilityAllows(tr) {
+            const sheetEyes = document.querySelectorAll('.js-oc-bid-sheet-eye');
+            if (!sheetEyes.length) return true;
+            const rowFile = String(tr.getAttribute('data-predmer-file') || '');
+            const rowSheet = normalizedSheetName(tr.getAttribute('data-source-sheet'));
+            const applicable = [];
+            sheetEyes.forEach((eye) => {
+                const row = eye.closest('.js-oc-bid-sheet-row');
+                const checkbox = row ? row.querySelector('input[type="checkbox"][name^="bid_sheets["]') : null;
+                if (!checkbox || !checkbox.checked) return;
+                const targetFile = String(eye.getAttribute('data-predmer-file') || '');
+                const targetSheet = normalizedSheetName(eye.getAttribute('data-predmer-sheet'));
+                if (targetFile && targetFile !== rowFile) return;
+                if (targetSheet && targetSheet !== rowSheet) return;
+                applicable.push(eye);
+            });
+            return applicable.length === 0 || applicable.some((eye) => eye.getAttribute('data-hidden') !== '1');
+        }
+
         function applyBidColumns() {
             let visible = 0;
             document.querySelectorAll('#oc-cmp-scroll [data-bid-col]').forEach((el) => {
@@ -4090,9 +4280,13 @@ document.addEventListener('click', function (e) {
             document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
                 if (!box.checked) hiddenFiles.push(box.value);
             });
+            const hiddenBidSheets = Array.from(document.querySelectorAll('.js-oc-bid-sheet-eye[data-hidden="1"]'))
+                .map((btn) => btn.getAttribute('data-view-key') || '')
+                .filter(Boolean);
             return {
                 hidden_bid_ids: hiddenBids,
                 hidden_files: hiddenFiles,
+                hidden_bid_sheets: hiddenBidSheets,
                 kind: activeKindFilter || 'all',
             };
         }
@@ -4128,6 +4322,10 @@ document.addEventListener('click', function (e) {
             document.querySelectorAll('.js-oc-bid-eye').forEach((btn) => {
                 setBidEye(btn, hidden.has(String(btn.getAttribute('data-bid-id'))));
             });
+            const hiddenBidSheets = new Set((viewPrefs.hidden_bid_sheets || []).map(String));
+            document.querySelectorAll('.js-oc-bid-sheet-eye').forEach((btn) => {
+                setBidSheetEye(btn, hiddenBidSheets.has(String(btn.getAttribute('data-view-key') || '')));
+            });
             const hiddenFiles = new Set(viewPrefs.hidden_files || []);
             document.querySelectorAll('.js-oc-file-filter').forEach((box) => {
                 if (hiddenFiles.has(box.value)) box.checked = false;
@@ -4148,6 +4346,46 @@ document.addEventListener('click', function (e) {
                 setBidEye(btn, btn.getAttribute('data-hidden') !== '1');
                 applyBidColumns();
                 scheduleSaveViewPrefs();
+            });
+        });
+
+        function setBidSheetEye(btn, hidden) {
+            const icon = btn.querySelector('i');
+            btn.setAttribute('data-hidden', hidden ? '1' : '0');
+            btn.title = hidden ? 'Prikaži pozicije ovog sheeta' : 'Sakrij pozicije ovog sheeta';
+            btn.setAttribute('aria-label', btn.title);
+            btn.classList.toggle('text-success', !hidden);
+            btn.classList.toggle('text-dark', hidden);
+            if (icon) {
+                icon.classList.toggle('bi-eye', !hidden);
+                icon.classList.toggle('bi-eye-slash', hidden);
+            }
+        }
+
+        function syncBidSheetEyeAvailability(row) {
+            const checkbox = row.querySelector('input[type="checkbox"][name^="bid_sheets["]');
+            const eye = row.querySelector('.js-oc-bid-sheet-eye');
+            if (!checkbox || !eye) return;
+            const available = checkbox.checked;
+            eye.disabled = !available;
+            eye.classList.toggle('d-none', !available);
+        }
+
+        document.querySelectorAll('.js-oc-bid-sheet-eye').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                setBidSheetEye(btn, btn.getAttribute('data-hidden') !== '1');
+                applyRowVisibility();
+                scheduleSaveViewPrefs();
+            });
+        });
+        document.querySelectorAll('.js-oc-bid-sheet-row').forEach((row) => {
+            const checkbox = row.querySelector('input[type="checkbox"][name^="bid_sheets["]');
+            if (!checkbox) return;
+            syncBidSheetEyeAvailability(row);
+            checkbox.addEventListener('change', () => {
+                syncBidSheetEyeAvailability(row);
+                applyRowVisibility();
             });
         });
 
@@ -4186,7 +4424,7 @@ document.addEventListener('click', function (e) {
                 const kindOk = activeKindFilter === 'all' || kinds.includes(activeKindFilter);
                 const fileKey = tr.getAttribute('data-predmer-file') || '__other__';
                 const fileOk = !files || files.has(fileKey);
-                tr.style.display = (kindOk && fileOk) ? '' : 'none';
+                tr.style.display = (kindOk && fileOk && bidSheetVisibilityAllows(tr)) ? '' : 'none';
             });
             document.querySelectorAll('.js-oc-sheet-block').forEach((block) => {
                 if (block.querySelector('.oc-recap-sheet') || block.getAttribute('data-oc-keep-sheet') === '1') {
@@ -4515,6 +4753,7 @@ document.addEventListener('click', function (e) {
             tr.setAttribute('data-selected-bid', combined);
             tr.setAttribute('data-selected-rad', rad);
             tr.setAttribute('data-selected-mat', mat);
+            tr.classList.toggle('oc-row-selected-price', !!(combined || rad || mat));
             // Highlight only jedinična cena (offer) / predmer cena-ukupno — not whole bid block.
             tr.querySelectorAll('.js-oc-pick').forEach((td) => {
                 td.classList.remove('oc-picked', 'oc-picked-predmer', 'oc-picked-rad', 'oc-picked-mat');
@@ -4596,6 +4835,7 @@ document.addEventListener('click', function (e) {
 
         let formulaRefreshTimer = null;
         let formulaRefreshSeq = 0;
+        let formulaRefreshWaiters = [];
         function setFormulaStatus(text, busy) {
             const el = document.getElementById('oc-formula-status');
             if (!el) return;
@@ -4611,40 +4851,50 @@ document.addEventListener('click', function (e) {
         }
         function scheduleFormulaRefresh() {
             const url = gridRootBoot ? gridRootBoot.getAttribute('data-formula-url') : '';
-            if (!url) return;
+            if (!url) return Promise.resolve(false);
             if (formulaRefreshTimer) clearTimeout(formulaRefreshTimer);
+            formulaRefreshTimer = null;
             const seq = ++formulaRefreshSeq;
             setFormulaStatus('Preračunavam formule (rekapitulacija)…', true);
-            formulaRefreshTimer = setTimeout(function () {
-                fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: '{}'
-                }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
-                    .then(function (result) {
-                        if (seq !== formulaRefreshSeq) return;
-                        if (result.ok && result.data && Array.isArray(result.data.formula_cells)
-                            && typeof window.ocPaintFormulaCells === 'function') {
-                            window.ocPaintFormulaCells(result.data.formula_cells);
-                        }
-                        if (result.ok) {
-                            restoreSelectedUnitPrices();
-                        }
-                        setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
-                        if (result.ok) {
-                            setTimeout(function () { if (seq === formulaRefreshSeq) setFormulaStatus('', false); }, 1800);
-                        }
-                    })
-                    .catch(function () {
-                        if (seq !== formulaRefreshSeq) return;
-                        setFormulaStatus('Preračun formula nije uspeo', false);
-                    });
-            }, 120);
+            return new Promise(function (resolve) {
+                formulaRefreshWaiters.push(resolve);
+                formulaRefreshTimer = setTimeout(function () {
+                    formulaRefreshTimer = null;
+                    fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: '{}'
+                    }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+                        .then(function (result) {
+                            if (seq !== formulaRefreshSeq) {
+                                return;
+                            }
+                            if (result.ok && result.data && Array.isArray(result.data.formula_cells)
+                                && typeof window.ocPaintFormulaCells === 'function') {
+                                window.ocPaintFormulaCells(result.data.formula_cells);
+                            }
+                            if (result.ok) {
+                                restoreSelectedUnitPrices();
+                            }
+                            setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
+                            if (result.ok) {
+                                setTimeout(function () { if (seq === formulaRefreshSeq) setFormulaStatus('', false); }, 1800);
+                            }
+                            formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(result.ok); });
+                        })
+                        .catch(function () {
+                            if (seq === formulaRefreshSeq) {
+                                setFormulaStatus('Preračun formula nije uspeo', false);
+                                formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(false); });
+                            }
+                        });
+                }, 120);
+            });
         }
         window.ocScheduleFormulaRefresh = scheduleFormulaRefresh;
 
@@ -4942,6 +5192,7 @@ document.addEventListener('click', function (e) {
                 });
                 return;
             }
+            return;
             let izmenaEl = e.target.closest('.js-oc-izmena-pick');
             const noteEl = e.target.closest('.js-oc-cell-note');
             if (!izmenaEl && noteEl && /[0-9]/.test(noteEl.textContent || '')) {
@@ -4972,7 +5223,9 @@ document.addEventListener('click', function (e) {
             const currentCombined = tr.getAttribute('data-selected-bid') || '';
             const currentRad = tr.getAttribute('data-selected-rad') || '';
             const currentMat = tr.getAttribute('data-selected-mat') || '';
-            const tip = clickedBid !== '' ? (bidTipMap[clickedBid] || 'radimaterijal') : '';
+            const tip = clickedBid !== ''
+                ? (cell.getAttribute('data-bid-type') || bidTipMap[clickedBid] || 'radimaterijal')
+                : '';
             const useIzmena = !!izmenaEl;
 
             let bidId = null;

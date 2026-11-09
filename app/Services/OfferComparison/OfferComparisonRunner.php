@@ -246,6 +246,8 @@ class OfferComparisonRunner
                         'ukupno' => $ev->ukupno,
                         'opis' => $ev->opis,
                         'isporuka' => $ev->isporuka ?? null,
+                        'excel_headers' => $ev->excel_headers,
+                        'excel_cells' => $ev->excel_cells,
                     ];
                 }
                 $manualKey = (string) $existingLine->match_key;
@@ -1250,6 +1252,12 @@ class OfferComparisonRunner
         ];
         if (Schema::hasColumn('offer_comparison_line_values', 'isporuka')) {
             $payload['isporuka'] = $this->clipText(isset($item['isporuka']) ? (string) $item['isporuka'] : null, 255);
+        }
+        if (Schema::hasColumn('offer_comparison_line_values', 'excel_headers')) {
+            $payload['excel_headers'] = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : null;
+        }
+        if (Schema::hasColumn('offer_comparison_line_values', 'excel_cells')) {
+            $payload['excel_cells'] = is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : null;
         }
 
         return $payload;

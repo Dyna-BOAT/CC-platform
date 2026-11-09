@@ -12,7 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Za MySQL, moramo koristiti raw SQL za modifikaciju ENUM kolone
+        if (! Schema::hasColumn('poslovni_partners', 'tip')) {
+            return;
+        }
+
         DB::statement("ALTER TABLE poslovni_partners MODIFY COLUMN tip ENUM('investitor', 'podizvodjac', 'dobavljac', 'projektant') NULL");
     }
 
@@ -21,7 +24,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Vraćamo na prethodne opcije
+        if (! Schema::hasColumn('poslovni_partners', 'tip')) {
+            return;
+        }
+
         DB::statement("ALTER TABLE poslovni_partners MODIFY COLUMN tip ENUM('investitor', 'podizvodjac', 'dobavljac') NULL");
     }
 };

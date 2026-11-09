@@ -1128,6 +1128,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.lista-documents');
     Route::post('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'store'])
         ->name('offer-comparison.store');
+    Route::delete('/poredjenje-ponuda/tender/{tender}/obrisi', [\App\Http\Controllers\OfferComparisonController::class, 'destroyTenderComparisons'])
+        ->name('offer-comparison.tender.destroy');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
         ->name('offer-comparison.show');
     Route::get('/poredjenje-ponuda/{comparison}/partneri', [\App\Http\Controllers\OfferComparisonController::class, 'partnersJson'])
@@ -1149,6 +1151,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.sheet-material-only');
     Route::post('/poredjenje-ponuda/{comparison}/celija-izmena', [\App\Http\Controllers\OfferComparisonController::class, 'storeCellNote'])
         ->name('offer-comparison.cell-note');
+    Route::post('/poredjenje-ponuda/{comparison}/celija-vrsta-cene', [\App\Http\Controllers\OfferComparisonController::class, 'storeBidCellType'])
+        ->name('offer-comparison.cell-type');
     Route::get('/poredjenje-ponuda/{comparison}/celija-istorija', [\App\Http\Controllers\OfferComparisonController::class, 'cellNoteHistory'])
         ->name('offer-comparison.cell-history');
     Route::post('/poredjenje-ponuda/{comparison}/pecat', [\App\Http\Controllers\OfferComparisonController::class, 'stampSelectedPrices'])

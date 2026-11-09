@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -13,6 +14,19 @@ return new class extends Migration
         }
 
         if (!Schema::hasColumn('situacija_ulazna', 'ugovor_podizvodjac_id')) {
+            return;
+        }
+
+        $foreignKeyExists = DB::selectOne(
+            'SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = ?
+               AND COLUMN_NAME = ?
+               AND REFERENCED_TABLE_NAME = ?
+             LIMIT 1',
+            ['situacija_ulazna', 'ugovor_podizvodjac_id', 'ugovor_podizvodjacs']
+        );
+        if ($foreignKeyExists) {
             return;
         }
 

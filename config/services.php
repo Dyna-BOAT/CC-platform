@@ -44,4 +44,8 @@ return [
         'email' => env('NABAVKE_EMAIL', 'nabavke@structuraconcept.com'),
     ],
 
+    'offer_comparison' => [
+        'local_only' => env('OFFER_COMPARISON_LOCAL_ONLY', false),
+    ],
+
 ];

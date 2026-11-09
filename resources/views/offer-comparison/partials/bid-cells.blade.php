@@ -16,11 +16,14 @@
                                         $picked = $pickedCombined || $pickedRad || $pickedMat;
                                         $pickedClass = $pickedCombined ? 'oc-picked' : ($pickedRad ? 'oc-picked-rad' : ($pickedMat ? 'oc-picked-mat' : ''));
                                         $bidHover = $bid->hoverTitle();
-                                        $pickTitle = ! $inPredmer
-                                            ? $unmatchedWarn
-                                            : ($canPick
-                                                ? ('Dupli klik na jediničnu cenu: '.($picked ? 'deselektuj · ' : 'izaberi · ').$bidHover)
-                                                : $bidHover);
+                                        $bidDefaultType = $bid->tipAngazovanja() ?: 'radimaterijal';
+                                        $rowBidTypes = is_array(($comparison->meta['bid_cell_types'] ?? [])[$matchKey] ?? null)
+                                            ? $comparison->meta['bid_cell_types'][$matchKey]
+                                            : [];
+                                        $bidCellType = in_array($rowBidTypes[(string) $bid->id] ?? null, ['rad', 'materijal', 'radimaterijal'], true)
+                                            ? $rowBidTypes[(string) $bid->id]
+                                            : $bidDefaultType;
+                                        $pickTitle = ! $inPredmer ? $unmatchedWarn : $bidHover;
                                         $unmatchedClass = ! $inPredmer ? 'oc-unmatched-offer' : '';
                                         $qtyChanged = ! empty($v['qty_diff']);
                                         $qtyTip = ! $inPredmer
@@ -44,13 +47,56 @@
                                             : null;
                                     @endphp
                                     @foreach($bidColumns as $bidCol)
-                                        @php $kind = $bidCol['kind'] ?? 'other'; @endphp
+                                        @php
+                                            $kind = $bidCol['kind'] ?? 'other';
+                                            $offerGridHeaders = is_array($v['excel_headers'] ?? null) ? $v['excel_headers'] : [];
+                                            $offerGridCells = is_array($v['excel_cells'] ?? null) ? $v['excel_cells'] : [];
+                                            $predmerGridHeaders = is_array($row['grid_headers'] ?? null) ? $row['grid_headers'] : [];
+                                            $predmerGridCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
+                                            $predmerGridIndex = (int) ($bidCol['index'] ?? 0);
+                                            $cellHeader = $predmerGridHeaders[$predmerGridIndex] ?? ($bidCol['label'] ?? '');
+                                            $offerGridIndex = \App\Support\PredmerHeaderColumns::matchingHeaderIndex($offerGridHeaders, $cellHeader);
+                                            $hasOfferGridCell = $offerGridIndex !== null
+                                                && array_key_exists($offerGridIndex, $offerGridCells);
+                                            $hasComparableGridCell = $hasOfferGridCell
+                                                && array_key_exists($predmerGridIndex, $predmerGridCells);
+                                            $offerGridValue = $offerGridIndex !== null ? ($offerGridCells[$offerGridIndex] ?? null) : null;
+                                            $offerGridText = \App\Support\PredmerHeaderColumns::scalarLabel($offerGridValue);
+                                            $gridCellDiff = $hasComparableGridCell
+                                                && \App\Support\PredmerHeaderColumns::cellValuesDiffer(
+                                                    $predmerGridCells[$predmerGridIndex],
+                                                    $offerGridValue
+                                                );
+                                            $gridCellSuffix = match ($kind) {
+                                                'opis' => 'opis',
+                                                'kolicina' => 'kol',
+                                                'cena' => 'jc',
+                                                'ukupno' => 'uk',
+                                                'isporuka' => 'isp',
+                                                'jm' => 'jm',
+                                                default => 'c'.($offerGridIndex ?? ($bidCol['index'] ?? 0)),
+                                            };
+                                            $gridCellNote = $gridCellSuffix !== null
+                                                ? ($rowNotes['b:'.$bid->id.':'.$gridCellSuffix] ?? null)
+                                                : null;
+                                            $gridCellOverride = is_array($gridCellNote) ? trim((string) ($gridCellNote['text'] ?? '')) : '';
+                                            $gridCellClass = $gridCellDiff ? 'oc-excel-cell-diff' : '';
+                                            $gridCellTitle = $gridCellDiff
+                                                ? 'Razlikuje se od predmera: '.\App\Support\PredmerHeaderColumns::scalarLabel($cellHeader)
+                                                : '';
+                                        @endphp
                                         @if($kind === 'opis')
-                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} oc-tip"
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }}"
+                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
+                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif
                                                 style="min-width:160px;max-width:280px;">
-                                                <span title="{{ $bidHover }}">
-                                                    @if($bid->isRucnaKalkulacija())
+                                                <span class="{{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $bidHover }}">
+                                                    @if($gridCellOverride !== '')
+                                                        {{ $gridCellOverride }}
+                                                    @elseif($bid->isRucnaKalkulacija())
                                                         {!! $row['opis_html'] ?? '—' !!}
                                                     @elseif($v['missing'])
                                                         <span class="small">nema</span>
@@ -65,8 +111,10 @@
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':opis', 'note' => $rowNotes['b:'.$bid->id.':opis'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'kolicina')
-                                            <td class="{{ $v['css'] }} {{ $qtyChanged ? 'fw-semibold' : '' }} {{ $unmatchedClass }} oc-tip"
+                                            <td class="{{ $v['css'] }} {{ $qtyChanged ? 'fw-semibold' : '' }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="kolicina" data-oc-tip="{{ $qtyTip }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif
                                                 @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
                                                 @php
                                                     $kolShow = $v['kolicina'] ?? null;
@@ -74,7 +122,9 @@
                                                         $kolShow = $row['formula_kolicina'] ?? $row['predmer_kolicina'] ?? null;
                                                     }
                                                 @endphp
-                                                <span title="{{ $qtyTip }}">{{ $fmt($kolShow) }}</span>
+                                                <span class="{{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $qtyTip }}">{{ $gridCellOverride !== '' ? $gridCellOverride : ($hasOfferGridCell ? ($offerGridText !== '' ? $offerGridText : '—') : $fmt($kolShow)) }}</span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'cena')
@@ -84,16 +134,12 @@
                                                     ? \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null)
                                                     : \App\Support\LocalizedNumber::parse($jcNoteRaw);
                                                 $jcPickable = $inPredmer && ($canPick || $jcNotePrice !== null);
-                                                $cenaTip = ! $inPredmer
-                                                    ? $unmatchedWarn
-                                                    : ($jcNotePrice !== null
-                                                        ? 'Dupli klik na izmenu bira tu jediničnu cenu i ovu ponudu. '.$pickTitle
-                                                        : $pickTitle);
                                             @endphp
-                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} {{ $unmatchedClass }} oc-tip"
+                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
                                                 @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-oc-tip="{{ $cenaTip }}">
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" title="{{ $cenaTip }}">
+                                                data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $bidCellType }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif>
+                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', [
@@ -102,6 +148,9 @@
                                                     'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null,
                                                     'canWrite' => $canWriteCell,
                                                     'pickBidId' => $inPredmer ? $bid->id : null,
+                                                    'editBidType' => $inPredmer,
+                                                    'bidType' => $bidCellType,
+                                                    'defaultBidType' => $bidDefaultType,
                                                     'rucna' => $bid->isRucnaKalkulacija(),
                                                     'digitron' => $bid->isRucnaKalkulacija(),
                                                     'izmenaActive' => $inPredmer && (
@@ -112,19 +161,29 @@
                                                 ])
                                             </td>
                                         @elseif($kind === 'ukupno')
-                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} oc-tip"
+                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="ukupno" data-oc-tip="{{ $bidHover }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif
                                                 @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
-                                                <span class="js-oc-bid-ukupno {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}" title="{{ $bidHover }}">
-                                                    {{ $fmtPrice($bid->isRucnaKalkulacija() && $bidUkupnoCalc !== null ? $bidUkupnoCalc : ($v['ukupno'] ?? null)) }}
+                                                <span class="js-oc-bid-ukupno {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }} {{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $bidHover }}">
+                                                    {{ $gridCellOverride !== '' ? $gridCellOverride : ($hasOfferGridCell ? ($offerGridText !== '' ? $offerGridText : '—') : $fmtPrice($bid->isRucnaKalkulacija() && $bidUkupnoCalc !== null ? $bidUkupnoCalc : ($v['ukupno'] ?? null))) }}
                                                 </span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'isporuka')
-                                            <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $unmatchedClass }} oc-tip"
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }}">
-                                                <span title="{{ $bidHover }}">
-                                                    @if($v['missing'])
+                                            <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
+                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif>
+                                                <span class="{{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $bidHover }}">
+                                                    @if($gridCellOverride !== '')
+                                                        {{ $gridCellOverride }}
+                                                    @elseif($v['missing'])
                                                         —
                                                     @elseif(! empty($v['isporuka_diff']))
                                                         <div class="small"><del>{{ ($row['predmer_isporuka'] ?? '') !== '' ? $row['predmer_isporuka'] : '—' }}</del></div>
@@ -142,14 +201,18 @@
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':isp', 'note' => $rowNotes['b:'.$bid->id.':isp'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'jm')
-                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} oc-tip"
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }}">
-                                                <span title="{{ $bidHover }}">{{ ($row['jm'] ?? '') !== '' && ($row['jm'] ?? null) !== null ? $row['jm'] : '—' }}</span>
+                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
+                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif>
+                                                <span class="{{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $bidHover }}">{{ $gridCellOverride !== '' ? $gridCellOverride : ($hasOfferGridCell ? ($offerGridText !== '' ? $offerGridText : '—') : (($row['jm'] ?? '') !== '' && ($row['jm'] ?? null) !== null ? $row['jm'] : '—')) }}</span>
                                                 @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jm', 'note' => $rowNotes['b:'.$bid->id.':jm'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @else
                                             @php
-                                                $otherText = '—';
+                                                $otherText = $offerGridIndex !== null ? ($offerGridText !== '' ? $offerGridText : '—') : '—';
                                                 if ($bid->isRucnaKalkulacija()) {
                                                     $gridCells = $row['grid_cells'] ?? null;
                                                     $gridIndex = $bidCol['index'] ?? null;
@@ -162,10 +225,14 @@
                                                     }
                                                 }
                                             @endphp
-                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} oc-tip {{ $otherText === '—' ? 'text-muted' : '' }}"
-                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }}">
-                                                <span title="{{ $bidHover }}">{{ $otherText }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':c'.$bidCol['index'], 'note' => $rowNotes['b:'.$bid->id.':c'.$bidCol['index']] ?? null, 'canWrite' => $canWriteCell])
+                                            <td class="{{ $v['css'] }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip {{ $otherText === '—' ? 'text-muted' : '' }}"
+                                                data-bid-col="{{ $bid->id }}" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"
+                                                @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
+                                                @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif>
+                                                <span class="{{ $hasOfferGridCell ? 'js-oc-bid-grid-value' : '' }}"
+                                                      @if($hasOfferGridCell) data-oc-original="{{ $offerGridText }}" @endif
+                                                      title="{{ $bidHover }}">{{ $gridCellOverride !== '' ? $gridCellOverride : $otherText }}</span>
+                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':'.($gridCellSuffix ?? 'c'.$bidCol['index']), 'note' => $gridCellNote, 'canWrite' => $canWriteCell])
                                             </td>
                                         @endif
                                     @endforeach

@@ -42,10 +42,13 @@ use App\Support\StampPrice;
 use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
 use App\Support\UserRoleAccess;
+use Google\Service\Exception as GoogleServiceException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class OfferComparisonController extends Controller
 {
@@ -129,6 +132,7 @@ class OfferComparisonController extends Controller
         }
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+        $canDeleteTenderComparisons = $canDeleteVariant && $tender !== null;
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -142,8 +146,109 @@ class OfferComparisonController extends Controller
             'sentPonude',
             'canCopyComparison',
             'canViewLog',
-            'canDeleteVariant'
+            'canDeleteVariant',
+            'canDeleteTenderComparisons'
         ));
+    }
+
+    public function destroyTenderComparisons(Tender $tender)
+    {
+        $this->ensureTables();
+
+        $user = Auth::user();
+        abort_unless(
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']),
+            403
+        );
+
+        $comparisons = OfferComparison::query()->where('tender_id', $tender->id)->get();
+        if ($comparisons->isEmpty()) {
+            return redirect()
+                ->route('offer-comparison.index', ['tender_id' => $tender->id])
+                ->with('success', 'Za ovaj tender nema poređenja za brisanje.');
+        }
+
+        $comparisonIds = $comparisons->modelKeys();
+        $drafts = Schema::hasTable('offer_comparison_izlazna_drafts')
+            ? OfferComparisonIzlaznaDraft::query()->whereIn('offer_comparison_id', $comparisonIds)->get()
+            : collect();
+        $ponudaIds = $drafts->pluck('tender_ponuda_id')
+            ->merge($comparisons->map(fn (OfferComparison $comparison) => $comparison->meta['izlazna_ponuda_id'] ?? null))
+            ->filter(fn ($id) => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        $ponude = $ponudaIds->isEmpty()
+            ? collect()
+            : TenderPonuda::query()
+                ->where('tender_id', $tender->id)
+                ->whereIn('id', $ponudaIds)
+                ->get(['id']);
+        $ownedPonudaIds = $ponude->modelKeys();
+
+        $documents = collect();
+        if (
+            $ownedPonudaIds !== []
+            && Schema::hasTable('tender_documents')
+            && Schema::hasColumn('tender_documents', 'tender_ponuda_id')
+        ) {
+            $documents = TenderDocument::query()
+                ->where('tender_id', $tender->id)
+                ->whereIn('tender_ponuda_id', $ownedPonudaIds)
+                ->get();
+        }
+
+        try {
+            foreach ($comparisonIds as $comparisonId) {
+                $directory = 'offer-comparisons/'.$comparisonId;
+                if (Storage::disk('local')->directoryExists($directory)
+                    && ! Storage::disk('local')->deleteDirectory($directory)) {
+                    throw new \RuntimeException('Nije moguće obrisati lokalne fajlove poređenja #'.$comparisonId.'.');
+                }
+            }
+
+            $driveFileIds = Schema::hasTable('tender_documents')
+                && Schema::hasColumn('tender_documents', 'file_id')
+                ? $documents->pluck('file_id')->filter()->map(fn ($id) => trim((string) $id))
+                : collect();
+            foreach ($comparisons as $comparison) {
+                $metaPonudaId = (int) ($comparison->meta['izlazna_ponuda_id'] ?? 0);
+                $metaFileId = trim((string) ($comparison->meta['izlazna_ponuda_file_id'] ?? ''));
+                if ($metaPonudaId > 0 && in_array($metaPonudaId, $ownedPonudaIds, true) && $metaFileId !== '') {
+                    $driveFileIds->push($metaFileId);
+                }
+            }
+            $driveStorage = new TenderStorage;
+            foreach ($driveFileIds->unique()->values() as $fileId) {
+                try {
+                    $driveStorage->deleteFileById($fileId);
+                } catch (GoogleServiceException $e) {
+                    if ((int) $e->getCode() !== 404) {
+                        throw $e;
+                    }
+                }
+            }
+
+            DB::transaction(function () use ($comparisons, $documents, $ownedPonudaIds): void {
+                if ($documents->isNotEmpty()) {
+                    TenderDocument::query()->whereIn('id', $documents->modelKeys())->delete();
+                }
+                if ($ownedPonudaIds !== []) {
+                    TenderPonuda::query()->whereIn('id', $ownedPonudaIds)->delete();
+                }
+                $comparisons->each->delete();
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->route('offer-comparison.index', ['tender_id' => $tender->id])
+                ->with('error', 'Brisanje nije završeno: '.$e->getMessage());
+        }
+
+        return redirect()
+            ->route('offer-comparison.index', ['tender_id' => $tender->id])
+            ->with('success', 'Obrisano je '.$comparisons->count().' poređenja i njihovi sačuvani izlazni dokumenti.');
     }
 
     public function create(Request $request)
@@ -164,9 +269,10 @@ class OfferComparisonController extends Controller
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
         $hasContext = (bool) ($tenderId || $projectId);
+        $localOnly = (bool) config('services.offer_comparison.local_only');
 
         // Okačeni dokumenti sa liste upita — samo ako postoji tender/projekat
-        $listaDocs = $hasContext
+        $listaDocs = $hasContext && ! $localOnly
             ? $this->collectListaDocuments($tenderId, $projectId, null, false)
             : collect();
 
@@ -181,11 +287,13 @@ class OfferComparisonController extends Controller
             ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
             ->values();
 
-        $fromProjectPredmer = $request->boolean('predmer_projekat') && (bool) $tender;
+        $fromProjectPredmer = $request->boolean('predmer_projekat') && (bool) $tender && ! $localOnly;
         $finalVersion = null;
         $dobijenNotice = null;
         $tenderPredmerFiles = [];
-        $tenderPredmerError = null;
+        $tenderPredmerError = $localOnly
+            ? 'Lokalni test režim je uključen. Otpremite dokumente sa računara.'
+            : null;
         if ($tender && $fromProjectPredmer) {
             try {
                 $finalVersion = $this->finalVersionDocuments($tender);
@@ -216,7 +324,7 @@ class OfferComparisonController extends Controller
             $grupeZaFilter = $grupeRadova
                 ->filter(fn ($g) => $kategorijeSaDokumentima->contains((int) $g->id))
                 ->values();
-        } elseif ($tender) {
+        } elseif ($tender && ! $localOnly) {
             try {
                 $tenderPredmerFiles = $this->predmerFilesFromTenderDokumentacija($tender);
             } catch (\Throwable $e) {
@@ -332,9 +440,34 @@ class OfferComparisonController extends Controller
             'predmer_file_ids.*' => 'string|max:128',
         ]);
 
+        $localOnly = (bool) config('services.offer_comparison.local_only');
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
         $predmerUploads = $this->collectPredmerUploads($request);
         $hasPredmerUpload = $predmerUploads !== [];
+        $hasDriveBidReference = collect($data['bids'] ?? [])->contains(
+            static fn ($bid): bool => is_array($bid)
+                && (
+                    filled($bid['drive_url'] ?? null)
+                    || filled($bid['drive_file_id'] ?? null)
+                )
+        );
+        if ($localOnly && (
+            $predmerFileId
+            || ! empty($data['selected_dokument_ids'])
+            || ! empty($data['predmer_file_ids'])
+            || $hasDriveBidReference
+        )) {
+            return back()->withInput()->with(
+                'error',
+                'Lokalni test režim prihvata samo fajlove otpremljene sa računara, bez Drive dokumenata.'
+            );
+        }
+        if ($localOnly && ! empty($data['tender_id']) && ! $hasPredmerUpload) {
+            return back()->withInput()->with(
+                'error',
+                'U lokalnom test režimu otpremite predmer sa računara.'
+            );
+        }
         $continueWithoutPredmer = $request->boolean('continue_without_predmer');
         $hasTender = ! empty($data['tender_id']);
         $baselineFromOffer = false;
@@ -555,7 +688,7 @@ class OfferComparisonController extends Controller
         }
 
         // Sa tenderom: upload predmera na Drive (Analiza ponuda / Predmer investitora) radi rerun-a
-        if ($hasPredmerUpload && $tenderId) {
+        if ($hasPredmerUpload && $tenderId && ! $localOnly) {
             $tender = Tender::find($tenderId);
             if ($tender) {
                 $folderPath = 'Tenderi/'.$tender->name.'/Analiza ponuda/Predmer investitora';
@@ -1206,6 +1339,8 @@ class OfferComparisonController extends Controller
             'hidden_bid_ids.*' => 'integer',
             'hidden_files' => 'nullable|array|max:50',
             'hidden_files.*' => 'string|max:500',
+            'hidden_bid_sheets' => 'nullable|array|max:500',
+            'hidden_bid_sheets.*' => 'string|max:500',
             'sheet' => 'nullable|string|max:500',
             'bid' => 'nullable|string|max:32',
             'kind' => 'nullable|string|max:32',
@@ -1232,6 +1367,7 @@ class OfferComparisonController extends Controller
                 'prefs' => [
                     'hidden_bid_ids' => $hiddenBids,
                     'hidden_files' => array_values($data['hidden_files'] ?? []),
+                    'hidden_bid_sheets' => array_values(array_unique($data['hidden_bid_sheets'] ?? [])),
                     'sheet' => (string) ($data['sheet'] ?? ''),
                     'bid' => $bid,
                     'kind' => $kind,
@@ -1531,6 +1667,60 @@ class OfferComparisonController extends Controller
         ], $recalc, $rucna, $predmer));
     }
 
+    public function storeBidCellType(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'match_key' => 'required|string|max:191',
+            'bid_id' => 'required|integer|min:1',
+            'type' => 'required|in:rad,materijal,radimaterijal',
+        ]);
+        $matchKey = trim($data['match_key']);
+        $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
+        abort_unless($line->in_predmer, 422, 'Oznaka se može menjati samo za poziciju iz predmera.');
+        $bid = $comparison->bids()->whereKey((int) $data['bid_id'])->first();
+        abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+
+        $defaultType = $bid->tipAngazovanja() ?: 'radimaterijal';
+        $type = (string) $data['type'];
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $cellTypes = is_array($meta['bid_cell_types'] ?? null) ? $meta['bid_cell_types'] : [];
+        $rowTypes = is_array($cellTypes[$matchKey] ?? null) ? $cellTypes[$matchKey] : [];
+        if ($type === $defaultType) {
+            unset($rowTypes[(string) $bid->id]);
+        } else {
+            $rowTypes[(string) $bid->id] = $type;
+        }
+        if ($rowTypes === []) {
+            unset($cellTypes[$matchKey]);
+        } else {
+            $cellTypes[$matchKey] = $rowTypes;
+        }
+        if ($cellTypes === []) {
+            unset($meta['bid_cell_types']);
+        } else {
+            $meta['bid_cell_types'] = $cellTypes;
+        }
+        $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, 'vrsta_cene_izmena', strtoupper(match ($type) {
+            'rad' => 'R',
+            'materijal' => 'M',
+            default => 'RM',
+        }), [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'ponuda' => $bid->displayLabel(),
+            'mesto' => 'celija_cena',
+        ]);
+
+        return response()->json(['type' => $type, 'default_type' => $defaultType]);
+    }
+
     public function cellNoteHistory(Request $request, OfferComparison $comparison)
     {
         $this->ensureTables();
@@ -1574,6 +1764,7 @@ class OfferComparisonController extends Controller
 
         $bid = $comparison->bids()->whereKey((int) $data['bid_id'])->first();
         abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
 
         $lineIds = array_values(array_unique(array_map('intval', $data['line_ids'])));
         $lines = $comparison->lines()->whereIn('id', $lineIds)->with('values')->get()->keyBy('id');
@@ -1582,13 +1773,10 @@ class OfferComparisonController extends Controller
         $stavke = [];
         $linesText = [];
 
-        $slot = match ($bid->tipAngazovanja()) {
-            ListaPonuda::TIP_RAD => 'rad',
-            ListaPonuda::TIP_MATERIJAL => 'materijal',
-            default => 'puna',
-        };
+        $slot = $this->slotForBidCellType($bid->tipAngazovanja());
         $comparison->loadMissing('bids');
         $predmerLines = [];
+        $predmerGridPrices = [];
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
         $cellHistory = [];
         $withoutUnit = 0;
@@ -1612,20 +1800,26 @@ class OfferComparisonController extends Controller
                 $withoutUnit++;
                 continue;
             }
-            $qty = $line->predmer_kolicina !== null && $line->predmer_kolicina !== ''
-                ? (float) $line->predmer_kolicina
-                : null;
+            $qty = $this->predmerQuantity($comparison, $line);
             $priced = StampPrice::apply($unit, $margin, $qty, $format);
             $previousPriced = null;
             if (is_array($previous) && isset($previous['margin_percent'])) {
                 $previousPriced = StampPrice::apply($unit, (float) $previous['margin_percent'], $qty, $format);
             }
-            $this->applyPriceSlot($comparison, $line, (int) $bid->id, $slot);
+            $cellType = $comparison->meta['bid_cell_types'][(string) $line->match_key][(string) $bid->id]
+                ?? $bid->tipAngazovanja();
+            $lineSlot = $this->slotForBidCellType(is_string($cellType) ? $cellType : null);
+            $this->applyPriceSlot($comparison, $line, (int) $bid->id, $lineSlot);
             $predmerLines[] = [
                 'line_id' => (int) $line->id,
                 'cena' => $priced['cena'],
                 'ukupno' => $priced['ukupno'],
-                'slot' => $slot,
+                'slot' => $lineSlot,
+            ];
+            $predmerGridPrices[] = [
+                'line' => $line,
+                'cena' => $priced['cena'],
+                'ukupno' => $priced['ukupno'],
             ];
             $cellHistory[] = [
                 'line' => $line,
@@ -1724,6 +1918,13 @@ class OfferComparisonController extends Controller
             $margin
         );
         $comparison->update(['meta' => $meta]);
+        foreach ($predmerGridPrices as $price) {
+            $price['line']->update([
+                'predmer_cena' => $price['cena'],
+                'predmer_ukupno' => $price['ukupno'],
+            ]);
+        }
+        $this->writePredmerGridPrices($comparison, $predmerGridPrices);
 
         $full = $summary."\n".implode("\n", $linesText);
         $savedOnPonuda = false;
@@ -2443,26 +2644,54 @@ class OfferComparisonController extends Controller
 
     private function writePredmerGridPrice(OfferComparison $comparison, OfferComparisonLine $line, ?float $cena, ?float $ukupno): void
     {
+        $this->writePredmerGridPrices($comparison, [[
+            'line' => $line,
+            'cena' => $cena,
+            'ukupno' => $ukupno,
+        ]]);
+    }
+
+    /**
+     * @param  list<array{line: OfferComparisonLine, cena: ?float, ukupno: ?float}>  $prices
+     */
+    private function writePredmerGridPrices(OfferComparison $comparison, array $prices): void
+    {
+        if ($prices === []) {
+            return;
+        }
+
         $comparison->refresh();
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         $blobStore->hydrateAll($comparison);
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
-        $row = $grids[(string) $line->match_key] ?? null;
-        if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
-            return;
+        $format = OfferPriceFormat::normalize($meta['price_format'] ?? null);
+        $changed = false;
+        foreach ($prices as $price) {
+            $line = $price['line'];
+            $row = $grids[(string) $line->match_key] ?? null;
+            if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
+                continue;
+            }
+
+            $cells = array_values($row['cells']);
+            $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
+            if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
+                $cells[$cenaIndex] = $price['cena'] === null ? '' : OfferPriceFormat::format($price['cena'], $format);
+            }
+            $ukupnoIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
+            if ($ukupnoIndex !== null && array_key_exists($ukupnoIndex, $cells)) {
+                $cells[$ukupnoIndex] = $price['ukupno'] === null ? '' : OfferPriceFormat::format($price['ukupno'], $format);
+            }
+            $row['cells'] = $cells;
+            $grids[(string) $line->match_key] = $row;
+            $changed = true;
         }
 
-        $format = OfferPriceFormat::normalize($meta['price_format'] ?? null);
-        $cells = array_values($row['cells']);
-        $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
-        if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
-            $cells[$cenaIndex] = $cena === null ? '' : OfferPriceFormat::format($cena, $format);
+        if ($changed) {
+            $meta['excel_grid_rows'] = $grids;
+            $blobStore->writeMeta($comparison, $meta);
         }
-        $row['cells'] = $cells;
-        $grids[(string) $line->match_key] = $row;
-        $meta['excel_grid_rows'] = $grids;
-        $blobStore->writeMeta($comparison, $meta);
     }
 
     /**
@@ -2505,6 +2734,15 @@ class OfferComparisonController extends Controller
             (int) $line->selected_rad_bid_id === $bidId => 'rad',
             (int) $line->selected_materijal_bid_id === $bidId => 'materijal',
             default => null,
+        };
+    }
+
+    private function slotForBidCellType(?string $type): string
+    {
+        return match ($type) {
+            ListaPonuda::TIP_RAD => 'rad',
+            ListaPonuda::TIP_MATERIJAL => 'materijal',
+            default => 'puna',
         };
     }
 
@@ -3707,11 +3945,9 @@ class OfferComparisonController extends Controller
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
             if ($slot === 'all' || $slot === null) {
-                $slot = match ($bid->tipAngazovanja()) {
-                    ListaPonuda::TIP_RAD => 'rad',
-                    ListaPonuda::TIP_MATERIJAL => 'materijal',
-                    default => 'puna',
-                };
+                $cellType = $comparison->meta['bid_cell_types'][(string) $line->match_key][(string) $bid->id]
+                    ?? $bid->tipAngazovanja();
+                $slot = $this->slotForBidCellType(is_string($cellType) ? $cellType : null);
             }
         }
 
@@ -4718,9 +4954,15 @@ class OfferComparisonController extends Controller
         } elseif ($slot === 'rad') {
             $combined = null;
             $rad = $bidId;
+            if ($mat === $bidId) {
+                $mat = null;
+            }
         } elseif ($slot === 'materijal') {
             $combined = null;
             $mat = $bidId;
+            if ($rad === $bidId) {
+                $rad = null;
+            }
         }
 
         $line->update([
@@ -4840,13 +5082,14 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @return array{hidden_bid_ids: list<int>, hidden_files: list<string>, sheet: string, bid: string, kind: string}
+     * @return array{hidden_bid_ids: list<int>, hidden_files: list<string>, hidden_bid_sheets: list<string>, sheet: string, bid: string, kind: string}
      */
     private function viewPrefsForCurrentUser(OfferComparison $comparison): array
     {
         $empty = [
             'hidden_bid_ids' => [],
             'hidden_files' => [],
+            'hidden_bid_sheets' => [],
             'sheet' => '',
             'bid' => '',
             'kind' => 'all',

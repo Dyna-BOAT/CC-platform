@@ -8,6 +8,7 @@ use App\Services\OfferComparison\OfferPdfItemsParser;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
 use App\Services\Tender\TenderDokumentacijaPositionComparer;
+use App\Support\PredmerHeaderColumns;
 use PHPUnit\Framework\TestCase;
 
 class OfferComparisonDiffPresenterTest extends TestCase
@@ -110,5 +111,19 @@ class OfferComparisonDiffPresenterTest extends TestCase
         $this->assertTrue($flags['missing']);
         $this->assertFalse($flags['opis_changed']);
         $this->assertFalse($flags['cena_diff']);
+    }
+
+    public function test_excel_cells_match_by_header_name_and_compare_normalized_values(): void
+    {
+        $headers = ['Opis radova', 'Jedinica mere', 'Količina'];
+
+        $this->assertSame(1, PredmerHeaderColumns::matchingHeaderIndex(
+            ['opis radova', 'Količina', 'Jedinica mere'],
+            $headers[2]
+        ));
+        $this->assertFalse(PredmerHeaderColumns::cellValuesDiffer('10,00', 10));
+        $this->assertTrue(PredmerHeaderColumns::cellValuesDiffer('10,00', 11));
+        $this->assertTrue(PredmerHeaderColumns::cellValuesDiffer('m2', 'm3'));
+        $this->assertNull(PredmerHeaderColumns::matchingHeaderIndex(['Količina'], 'Jedinica mere'));
     }
 }

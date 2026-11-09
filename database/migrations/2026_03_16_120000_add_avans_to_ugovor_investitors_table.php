@@ -9,18 +9,20 @@ return new class extends Migration {
     {
         if (!Schema::hasColumn('ugovor_investitors', 'avans')) {
             Schema::table('ugovor_investitors', function (Blueprint $table) {
-                $table->unsignedInteger('avans')
-                    ->nullable()
-                    ->after('valuta_placanja');
+                $column = $table->unsignedInteger('avans')->nullable();
+                if (Schema::hasColumn('ugovor_investitors', 'valuta_placanja')) {
+                    $column->after('valuta_placanja');
+                }
             });
         }
     }
 
     public function down(): void
     {
-        Schema::table('ugovor_investitors', function (Blueprint $table) {
-            $table->dropColumn('avans');
-        });
+        if (Schema::hasColumn('ugovor_investitors', 'avans')) {
+            Schema::table('ugovor_investitors', function (Blueprint $table) {
+                $table->dropColumn('avans');
+            });
+        }
     }
 };
-

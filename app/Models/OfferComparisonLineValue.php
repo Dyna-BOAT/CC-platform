@@ -21,12 +21,16 @@ class OfferComparisonLineValue extends Model
         'ukupno',
         'opis',
         'isporuka',
+        'excel_headers',
+        'excel_cells',
     ];
 
     protected $casts = [
         'kolicina' => 'float',
         'cena' => 'float',
         'ukupno' => 'float',
+        'excel_headers' => 'array',
+        'excel_cells' => 'array',
     ];
 
     public function line(): BelongsTo

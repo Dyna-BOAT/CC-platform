@@ -10,7 +10,10 @@ return new class extends Migration
     {
         Schema::table('dinamika_izvodjenjas', function (Blueprint $table) {
             if (! Schema::hasColumn('dinamika_izvodjenjas', 'msp_id')) {
-                $table->unsignedInteger('msp_id')->nullable()->after('sifra');
+                $column = $table->unsignedInteger('msp_id')->nullable();
+                if (Schema::hasColumn('dinamika_izvodjenjas', 'sifra')) {
+                    $column->after('sifra');
+                }
             }
         });
 

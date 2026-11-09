@@ -16,7 +16,7 @@
     }
     $isJcPick = $izmenaCena !== null;
     if ($isJcPick) {
-        $noteTitle = 'Dupli klik: izaberi ovu izmenu kao jediničnu cenu i ponudu';
+        $noteTitle = '';
     }
 @endphp
 @if(($matchKey ?? '') !== '' && ($cellKey ?? '') !== '')
@@ -45,6 +45,21 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 js-oc-cell-cancel">Otkaži</button>
                 <span class="small text-muted">Čuva se automatski</span>
             </div>
+            @if(($editBidType ?? false) && isset($pickBidId))
+                <div class="d-flex gap-1 mt-2 align-items-center js-oc-cell-type-picker" aria-label="Vrsta cene za ovu ćeliju">
+                    @foreach(['rad' => 'R', 'materijal' => 'M', 'radimaterijal' => 'RM'] as $type => $label)
+                        @php
+                            $isTypeActive = ($bidType ?? 'radimaterijal') === $type;
+                            $isTypeDefault = ($defaultBidType ?? 'radimaterijal') === $type;
+                        @endphp
+                        <button type="button"
+                                class="btn btn-sm py-0 {{ $isTypeActive ? 'btn-secondary' : 'btn-outline-secondary' }} {{ $isTypeDefault ? 'fw-bold' : '' }} js-oc-cell-type"
+                                data-type="{{ $type }}"
+                                aria-pressed="{{ $isTypeActive ? 'true' : 'false' }}"
+                                title="{{ $isTypeDefault ? 'Podrazumevana oznaka ponude' : 'Postavi oznaku za ovu ćeliju' }}">{{ $label }}</button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     @endif
 @endif

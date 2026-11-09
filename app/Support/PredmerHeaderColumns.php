@@ -75,6 +75,68 @@ class PredmerHeaderColumns
         return '';
     }
 
+    public static function headerKey(mixed $value): string
+    {
+        $label = self::scalarLabel($value);
+        if ($label === '') {
+            return '';
+        }
+
+        return \Illuminate\Support\Str::slug(mb_strtolower($label), '_');
+    }
+
+    /**
+     * @param  list<mixed>  $headers
+     */
+    public static function matchingHeaderIndex(array $headers, mixed $label): ?int
+    {
+        $key = self::headerKey($label);
+        if ($key === '') {
+            return null;
+        }
+
+        foreach (array_values($headers) as $index => $header) {
+            if (self::headerKey($header) === $key) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    public static function cellValuesDiffer(mixed $left, mixed $right): bool
+    {
+        $leftText = self::normalizeCellText($left);
+        $rightText = self::normalizeCellText($right);
+        if ($leftText === $rightText) {
+            return false;
+        }
+        if ($leftText === '' || $rightText === '') {
+            return true;
+        }
+
+        if (preg_match('/^[+-]?[\d\s.,]+$/u', $leftText) && preg_match('/^[+-]?[\d\s.,]+$/u', $rightText)) {
+            $leftNumber = \App\Support\LocalizedNumber::parse($leftText);
+            $rightNumber = \App\Support\LocalizedNumber::parse($rightText);
+            if ($leftNumber !== null && $rightNumber !== null) {
+                return abs($leftNumber - $rightNumber) > 0.0000001;
+            }
+        }
+
+        return true;
+    }
+
+    private static function normalizeCellText(mixed $value): string
+    {
+        if (! is_string($value) && ! is_numeric($value)) {
+            return '';
+        }
+
+        $text = str_replace(["\u{00A0}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}"], ' ', (string) $value);
+
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+    }
+
     /**
      * @return list<array{index: int, label: string, kind: string}>
      */

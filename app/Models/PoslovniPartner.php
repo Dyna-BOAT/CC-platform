@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\PoslovniPartnerTaxonomy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 class PoslovniPartner extends Model
 {
@@ -200,7 +201,15 @@ class PoslovniPartner extends Model
             });
 
             $q->orWhere(function ($hidden) use ($term, $pibTerm) {
-                $hidden->where('tip', self::TIP_OSTALO)
+                $hidden->where(function ($type) {
+                    if (Schema::hasColumn('poslovni_partners', 'tip')) {
+                        $type->where('tip', self::TIP_OSTALO);
+                    } elseif (Schema::hasColumn('poslovni_partners', 'tip_partnera')) {
+                        $type->whereJsonContains('tip_partnera', self::TIP_OSTALO);
+                    } else {
+                        $type->whereRaw('1 = 0');
+                    }
+                })
                     ->where(function ($pibQ) use ($term, $pibTerm) {
                         $pibQ->where('pib', 'like', '%'.$term.'%');
                         if ($pibTerm !== $term) {
@@ -293,6 +302,17 @@ class PoslovniPartner extends Model
      */
     public function scopeVisibleInLists($query)
     {
+        if (! Schema::hasColumn('poslovni_partners', 'tip')) {
+            if (! Schema::hasColumn('poslovni_partners', 'tip_partnera')) {
+                return $query;
+            }
+
+            return $query->where(function ($q) {
+                $q->whereNull('tip_partnera')
+                    ->orWhereJsonDoesntContain('tip_partnera', self::TIP_OSTALO);
+            });
+        }
+
         return $query->where(function ($q) {
             $q->whereNull('tip')
                 ->orWhere('tip', '!=', self::TIP_OSTALO);
