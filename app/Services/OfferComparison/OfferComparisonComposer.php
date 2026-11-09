@@ -216,11 +216,21 @@ class OfferComparisonComposer
         }
         $cells = $this->gridRows[(string) $line->match_key]['cells'] ?? null;
         $cells = is_array($cells) ? array_values($cells) : null;
-        $qty = $this->cellAmount($cells, $choice['kolicina'] ?? null);
-        $sheetCena = $this->cellAmount($cells, $choice['cena'] ?? null);
-        if ($qty !== null) {
-            $composed['kolicina'] = $qty;
+        $qtyIndex = $choice['kolicina'] ?? null;
+        $qtyNote = '';
+        if ($qtyIndex !== null && $qtyIndex !== '' && $this->comparison !== null) {
+            $qtyNote = trim((string) ($this->comparison->meta['cell_notes'][(string) $line->match_key]['g:'.(int) $qtyIndex]['text'] ?? ''));
         }
+        // Izmena količine / predmer_kolicina imaju prednost; grid zadržava original.
+        if ($qtyNote === '') {
+            $qty = $this->cellAmount($cells, $qtyIndex);
+            if ($qty !== null && ($line->predmer_kolicina === null || $line->predmer_kolicina === '')) {
+                $composed['kolicina'] = $qty;
+            }
+        } elseif (($parsedNote = LocalizedNumber::parse($qtyNote)) !== null) {
+            $composed['kolicina'] = $parsedNote;
+        }
+        $sheetCena = $this->cellAmount($cells, $choice['cena'] ?? null);
         if (empty($composed['source_bid_id']) && $sheetCena !== null) {
             $composed['cena'] = $sheetCena;
         }

@@ -13,7 +13,15 @@
     $offerBids = ($offerCols && isset($bids)) ? $bids : collect();
     $offerBidColumns = ($offerCols && isset($bidColumns) && is_array($bidColumns)) ? $bidColumns : [];
     $offerHead = $offerCols && $offerBids->isNotEmpty() && $offerBidColumns !== [];
-    $offerColCount = $offerHead ? ($offerBids->count() * count($offerBidColumns)) : 0;
+    $offerColCount = 0;
+    if ($offerHead) {
+        foreach ($offerBids as $__offerBidForCount) {
+            $offerColCount += count(\App\Support\PredmerHeaderColumns::forBidDisplay(
+                $offerBidColumns,
+                $__offerBidForCount->isRucnaKalkulacija()
+            ));
+        }
+    }
     $ocRecapCss = function (array $style): string {
         $css = [];
         if (! empty($style['b'])) {
@@ -76,7 +84,7 @@
                         @endforeach
                         @if($offerHead)
                             @foreach($offerBids as $offerBid)
-                                @foreach($offerBidColumns as $offerBidCol)
+                                @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($offerBidColumns, $offerBid->isRucnaKalkulacija()) as $offerBidCol)
                                     <col style="width: 120px">
                                 @endforeach
                             @endforeach
@@ -90,7 +98,10 @@
                             @endforeach
                             @if($offerHead)
                                 @foreach($offerBids as $offerBid)
-                                    <th colspan="{{ count($offerBidColumns) }}" class="text-center" data-bid-col="{{ $offerBid->id }}">
+                                    @php
+                                        $offerBidColumnsForBid = \App\Support\PredmerHeaderColumns::forBidDisplay($offerBidColumns, $offerBid->isRucnaKalkulacija());
+                                    @endphp
+                                    <th colspan="{{ max(1, count($offerBidColumnsForBid)) }}" class="text-center" data-bid-col="{{ $offerBid->id }}">
                                         <span class="d-inline-flex align-items-center justify-content-center gap-1">
                                             <span>{{ $offerBid->displayLabel() }}</span>
                                             @include('offer-comparison.partials.bid-diff-icons', ['bid' => $offerBid])
@@ -118,7 +129,7 @@
                         @if($offerHead)
                             <tr>
                                 @foreach($offerBids as $offerBid)
-                                    @foreach($offerBidColumns as $offerBidCol)
+                                    @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($offerBidColumns, $offerBid->isRucnaKalkulacija()) as $offerBidCol)
                                         <th data-bid-col="{{ $offerBid->id }}">{{ $offerBidCol['label'] }}</th>
                                     @endforeach
                                 @endforeach

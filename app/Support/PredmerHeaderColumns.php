@@ -151,6 +151,24 @@ class PredmerHeaderColumns
         ];
     }
 
+    /**
+     * Ručna kalkulacija nema kolonu opisa radova u gridu ponude.
+     *
+     * @param  list<array{index: int, label: string, kind: string}>  $bidColumns
+     * @return list<array{index: int, label: string, kind: string}>
+     */
+    public static function forBidDisplay(array $bidColumns, bool $isRucnaKalkulacija): array
+    {
+        if (! $isRucnaKalkulacija) {
+            return array_values($bidColumns);
+        }
+
+        return array_values(array_filter(
+            $bidColumns,
+            static fn ($col) => ($col['kind'] ?? '') !== 'opis'
+        ));
+    }
+
     public static function kind(string $label): string
     {
         $name = mb_strtolower(trim($label));
@@ -194,13 +212,25 @@ class PredmerHeaderColumns
             return 'ukupno';
         }
 
-        if (
-            str_contains($slug, 'cena')
+        $looksLikePrice = str_contains($slug, 'cena')
             || str_contains($slug, 'price')
             || str_contains($slug, 'jc')
             || str_contains($name, 'jedinič')
-            || str_contains($name, 'jedinic')
-        ) {
+            || str_contains($name, 'jedinic');
+        if ($looksLikePrice) {
+            $isRad = str_contains($slug, 'rad')
+                || str_contains($name, 'izvođen')
+                || str_contains($name, 'izvodjen')
+                || str_contains($name, 'rada');
+            $isMat = str_contains($slug, 'materij')
+                || str_contains($name, 'materij');
+            if ($isRad && ! $isMat) {
+                return 'cena_rad';
+            }
+            if ($isMat && ! $isRad) {
+                return 'cena_materijal';
+            }
+
             return 'cena';
         }
 
@@ -224,10 +254,18 @@ class PredmerHeaderColumns
         return 'other';
     }
 
+    public static function isUnitPriceKind(string $kind): bool
+    {
+        return in_array($kind, ['cena', 'cena_rad', 'cena_materijal'], true);
+    }
+
     /** Polje ručne pozicije: vrsta kolone, pa šifra i redni broj. */
     public static function field(string $label): string
     {
         $kind = self::kind($label);
+        if (self::isUnitPriceKind($kind)) {
+            return 'cena';
+        }
         if ($kind !== 'other') {
             return $kind;
         }

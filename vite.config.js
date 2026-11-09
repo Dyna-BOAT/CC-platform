@@ -17,6 +17,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
+                'resources/css/offer-comparison.css',
                 'resources/js/app.js',
                 'resources/js/ifc-three-viewer.js',
                 'resources/js/inertia.js',

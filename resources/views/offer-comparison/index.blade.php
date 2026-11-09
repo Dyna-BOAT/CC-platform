@@ -280,8 +280,15 @@
                                         </a>
                                     @endif
                                     @if($canDeleteVariant ?? false)
+                                        @php
+                                            $deleteConfirm = 'Obrisati analizu #'.$c->id.' „'.$c->title.'“?'
+                                                ."\n\n"
+                                                .'Briše se SVE iz baze za ovu analizu (linije, ponude, pečat, sheet blobovi, draftovi, log). Objavljene tender ponude ostaju.'
+                                                ."\n\n"
+                                                .'Ovo se ne može vratiti.';
+                                        @endphp
                                         <form method="POST" action="{{ route('offer-comparison.destroy', $c) }}" class="mb-0"
-                                              onsubmit="return confirm(@json('Obrisati analizu #'.$c->id.' „'.$c->title.'“?'."\n\n".'Briše se SVE iz baze za ovu analizu (linije, ponude, pečat, sheet blobovi, draftovi, log). Objavljene tender ponude ostaju.'."\n\n".'Ovo se ne može vratiti.'));">
+                                              onsubmit="return confirm(@json($deleteConfirm));">
                                             @csrf
                                             @if(request('tender_id'))
                                                 <input type="hidden" name="tender_id" value="{{ request('tender_id') }}">

@@ -113,11 +113,17 @@ class OfferComparisonShowPresenter
         foreach ($headers as $index => $label) {
             $text = PredmerHeaderColumns::scalarLabel($label);
             $kind = PredmerHeaderColumns::kind($text);
-            if ($kind === 'cena') {
+            if (PredmerHeaderColumns::isUnitPriceKind($kind)) {
                 $unitPriceIndexes[] = (int) $index;
             }
             if ($formulaJcLabel !== '' && $text === $formulaJcLabel) {
                 $unitPriceIndexes[] = (int) $index;
+            }
+            foreach (['jedinicna_rad', 'jedinicna_materijal'] as $formulaDualKey) {
+                $dualLabel = trim((string) ($priceFormula[$formulaDualKey] ?? ''));
+                if ($dualLabel !== '' && $text === $dualLabel) {
+                    $unitPriceIndexes[] = (int) $index;
+                }
             }
         }
         $unitPriceIndexes = array_values(array_unique($unitPriceIndexes));

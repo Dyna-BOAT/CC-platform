@@ -38,7 +38,7 @@ class PredmerWorkbookPriceMask
                 for ($col = 1; $col <= $highestColumn; $col++) {
                     $label = trim((string) $sheet->getCell([$col, $row])->getValue());
                     $kind = PredmerHeaderColumns::kind($label);
-                    if ($kind === 'cena' || $kind === 'ukupno') {
+                    if (PredmerHeaderColumns::isUnitPriceKind($kind) || $kind === 'ukupno') {
                         $found[] = $col;
                     }
                 }

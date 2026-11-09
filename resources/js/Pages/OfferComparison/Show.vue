@@ -1207,7 +1207,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 <template>
   <Head :title="comparison.title || 'Analiza ponuda'" />
 
-  <div class="container-fluid py-3" style="max-width: 1600px;">
+  <div class="container-fluid ui-level2-list-page py-3">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
       <div>
         <h2 class="h4 mb-1">{{ comparison.title }}</h2>
@@ -1607,11 +1607,12 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
     </div>
 
     <div
+      id="oc-cmp-scroll"
       class="table-responsive border rounded"
       :class="{ 'oc-copy-mode': copyMode, 'oc-stamp-mode': stampMode }"
       @mousedown.capture="onGridMouseDown"
     >
-      <table class="table table-sm table-bordered mb-0 align-middle oc-vue-grid">
+      <table class="table table-sm table-bordered mb-0 align-middle oc-table js-cmp-table oc-vue-grid">
         <thead class="table-light">
           <tr>
             <th

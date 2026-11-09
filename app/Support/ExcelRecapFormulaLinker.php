@@ -122,8 +122,13 @@ class ExcelRecapFormulaLinker
     /**
      * Izmena ćelije postaje vrednost te Excel adrese. Formula u toj ćeliji se sklanja.
      */
-    public function storeCellValue(OfferComparison $comparison, string $matchKey, int $columnIndex, string $text): bool
-    {
+    public function storeCellValue(
+        OfferComparison $comparison,
+        string $matchKey,
+        int $columnIndex,
+        string $text,
+        bool $keepOriginalDisplay = false
+    ): bool {
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         if (empty($comparison->meta['excel_formula_grids']) && empty($comparison->meta['excel_grid_rows'])) {
             $blobStore->hydrateAll($comparison);
@@ -132,7 +137,8 @@ class ExcelRecapFormulaLinker
         $grids = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $lines = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
         $lineGrid = is_array($lines[$matchKey] ?? null) ? $lines[$matchKey] : null;
-        $line = $comparison->lines->firstWhere('match_key', $matchKey);
+        $line = $comparison->lines->firstWhere('match_key', $matchKey)
+            ?? $comparison->lines()->where('match_key', $matchKey)->first();
         if (! $line instanceof OfferComparisonLine || $grids === []) {
             return false;
         }
@@ -200,7 +206,8 @@ class ExcelRecapFormulaLinker
         $grid['cells'] = $cells;
         $grids[$key] = $grid;
         $meta['excel_formula_grids'] = $grids;
-        if (is_array($lineGrid)) {
+        // JM/količina izmena: formula grid za obračun/štampu, original ostaje u excel_grid_rows (prikaz).
+        if (! $keepOriginalDisplay && is_array($lineGrid)) {
             $rowCells = is_array($lineGrid['cells'] ?? null) ? array_values($lineGrid['cells']) : [];
             $rowRaw = is_array($lineGrid['raw'] ?? null) ? array_values($lineGrid['raw']) : [];
             $rowFormulas = is_array($lineGrid['formulas'] ?? null) ? array_values($lineGrid['formulas']) : [];
@@ -1667,7 +1674,9 @@ class ExcelRecapFormulaLinker
             $kind = PredmerHeaderColumns::kind($label);
             if ($field === 'sifra') {
                 $roles[(int) $index] = 'sifra';
-            } elseif (in_array($field, ['kolicina', 'cena', 'ukupno', 'redni_broj'], true) || in_array($kind, ['kolicina', 'cena', 'ukupno', 'redni_broj'], true)) {
+            } elseif (in_array($field, ['kolicina', 'cena', 'ukupno', 'redni_broj'], true)
+                || in_array($kind, ['kolicina', 'cena', 'cena_rad', 'cena_materijal', 'ukupno', 'redni_broj'], true)
+                || PredmerHeaderColumns::isUnitPriceKind($kind)) {
                 $roles[(int) $index] = 'number';
             } elseif (in_array($field, ['opis', 'jm', 'isporuka'], true) || in_array($kind, ['opis', 'jm', 'isporuka'], true)) {
                 $roles[(int) $index] = 'label';
@@ -1676,7 +1685,9 @@ class ExcelRecapFormulaLinker
         if ($headers !== [] && ! isset($roles[0])) {
             $firstKind = PredmerHeaderColumns::kind(PredmerHeaderColumns::scalarLabel($headers[0]));
             $firstField = PredmerHeaderColumns::field(PredmerHeaderColumns::scalarLabel($headers[0]));
-            if ($firstField !== 'redni_broj' && ! in_array($firstKind, ['kolicina', 'cena', 'ukupno'], true)) {
+            if ($firstField !== 'redni_broj'
+                && ! in_array($firstKind, ['kolicina', 'cena', 'cena_rad', 'cena_materijal', 'ukupno'], true)
+                && ! PredmerHeaderColumns::isUnitPriceKind($firstKind)) {
                 $roles[0] = 'sifra';
             }
         }

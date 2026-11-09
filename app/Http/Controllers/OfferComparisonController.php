@@ -25,11 +25,9 @@ use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
-use App\Services\OfferComparison\OfferComparisonShowPresenter;
 use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
-use Inertia\Inertia;
 use App\Services\Predmer\PredmerWorkbookPriceMask;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
@@ -860,8 +858,7 @@ class OfferComparisonController extends Controller
         Request $request,
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,
-        OfferComparisonComposer $composer,
-        OfferComparisonShowPresenter $showPresenter
+        OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
         $gridFragment = $request->boolean('grid_fragment');
@@ -898,17 +895,14 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // Active sheet Excel snapshot (+ sibling sheets when recap formulas need them).
+        // One Excel snapshot load for the active sheet(s). Same DB blobs for Blade + Inertia.
         $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
-        $keepSiblingSheets = $pickIsRecap || $request->boolean('include_recap');
+        $includeRecapSheets = $pickIsRecap || $request->boolean('include_recap');
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
-        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
+        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
 
-        // Expand shared formulas once (no-op when already flagged); keeps ExcelRecapFormulaLinker input fresh.
+        // Expand shared formulas once (no-op when already flagged).
         app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
-        if ($pick['sheets'] !== []) {
-            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
-        }
 
         $with = [
             'tender:id,name,tep0_marza_percent',
@@ -930,12 +924,6 @@ class OfferComparisonController extends Controller
             $with[] = 'sheetStatuses.workedByUser:id,name';
         }
         $comparison->load($with);
-        // Recap Excel blocks are heavy — only when asked or when the active pick is a recap sheet.
-        $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
-        $includeRecapSheets = $request->boolean('include_recap') || $pickIsRecap;
-        // Load Excel snapshots only for the active sheet(s), not the whole tender.
-        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)
-            ->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
         $rowsAppend = $request->boolean('rows_append');
         $gridRowsOffset = max(0, (int) $request->input('rows_offset', 0));
         $gridRowsAll = $request->boolean('rows_all');
@@ -1123,46 +1111,71 @@ class OfferComparisonController extends Controller
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
         $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        $sheetFilterSelected = count($pick['sheets']) === 1
-            ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
-            : '';
-        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
-        $pecatIstorija = $this->pecatHistoryForView($comparison);
-        $hidePredmerPrices = $this->hidePredmerPrices($comparison);
-        $showPositionTracking = $canEditObrada;
-
-        $props = $showPresenter->present(
-            $comparison,
-            $diff,
-            $composed,
-            $sheetFilterOptions,
-            $sheetFilterSelected,
-            $fillStats,
-            $cellNotes,
-            $stampedBidIds,
-            $pecatIstorija,
-            $viewPrefs,
-            $selectedValue,
-            $canEditObrada,
-            $canViewLog,
-            $marginDefined,
-            (float) $marginPercent,
-            $priceFormat,
-            $izlaznaLocked,
-            $hidePredmerPrices,
-            $showPositionTracking,
-            $izlaznaZipReady,
-            $canDownloadIzlaznaAnytime,
-            $lineTotal,
-            $gridPreviewCount,
-            $gridPickLabel,
-            $formulaErrors,
-            $comparison->izlaznaDrafts ?? collect(),
-            $this->priceColumnPicker($comparison),
+        $valueColumnSheets = $this->valueColumnSheets($comparison);
+        $priceColumnPicker = $this->priceColumnPicker($comparison);
+        $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
+        $readySheetRecap = $hasSavedReadySheetRecap
+            ? $comparison->meta['ready_sheet_recap']
+            : [];
+        $readySheetRecapCalculatedAt = $comparison->meta['list_fi_recap_calculated_at'] ?? null;
+        $hasReadySheets = $comparison->sheetStatuses->contains(
+            fn ($status) => (string) $status->source_key === OfferComparisonSheetStatus::predmerKey()
+                && $status->is_ready
         );
+        $pecatIstorija = $this->pecatHistoryForView($comparison, metaOnly: true);
 
-        return Inertia::render('OfferComparison/Show', $props)
-            ->rootView('app');
+        return view('offer-comparison.show-legacy', compact(
+            'comparison',
+            'diff',
+            'composed',
+            'izlaznaDrafts',
+            'availableSheets',
+            'sheetStatusMap',
+            'partners',
+            'predmerLines',
+            'tipOptions',
+            'canEditObrada',
+            'canAdjustSelectedFi',
+            'canViewLog',
+            'includeRecapSheets',
+            'gridRowsOffset',
+            'gridRowsLimit',
+            'gridRowsTotal',
+            'gridHasMore',
+            'marginDefined',
+            'marginPercent',
+            'priceFormat',
+            'izlaznaLocked',
+            'fillStats',
+            'availableListaDocs',
+            'aiDocComments',
+            'bidTeamComments',
+            'selectedValue',
+            'sheetWorkerLabels',
+            'sheetComments',
+            'cellNotes',
+            'viewPrefs',
+            'izlaznaZipReady',
+            'canDownloadIzlaznaAnytime',
+            'gridPickLabel',
+            'gridPreview',
+            'gridAll',
+            'gridPreviewCount',
+            'lineTotal',
+            'valueColumnSheets',
+            'priceColumnPicker',
+            'sheetFilterOptions',
+            'sheetFilterSelected',
+            'readySheetRecap',
+            'hasSavedReadySheetRecap',
+            'readySheetRecapCalculatedAt',
+            'hasReadySheets',
+            'stampedBidIds',
+            'pecatIstorija',
+            'hidePredmerPrices',
+            'formulaErrors',
+            'showPositionTracking'
+        ));
     }
 
     public function saveValueColumns(Request $request, OfferComparison $comparison)
@@ -1179,6 +1192,9 @@ class OfferComparisonController extends Controller
             'recap.*.indexes.*' => 'integer|min:0|max:80',
             'formula_opis' => 'nullable|string|max:200',
             'formula_jedinicna' => 'nullable|string|max:200',
+            'formula_jedinicna_rad' => 'nullable|string|max:200',
+            'formula_jedinicna_materijal' => 'nullable|string|max:200',
+            'dual_jc_mode' => 'nullable|string|in:split,merge',
             'formula_kolicina' => 'nullable|string|max:200',
             'formula_ukupno' => 'nullable|string|max:200',
         ]);
@@ -1236,12 +1252,17 @@ class OfferComparisonController extends Controller
             $cenaIndexes = array_values(array_unique($cenaIndexes));
             $formulaOpis = $this->headerIndexByLabel($headers, (string) ($data['formula_opis'] ?? ''));
             $formulaJc = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna'] ?? ''));
+            $formulaJcRad = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna_rad'] ?? ''));
+            $formulaJcMat = $this->headerIndexByLabel($headers, (string) ($data['formula_jedinicna_materijal'] ?? ''));
             $formulaKol = $this->headerIndexByLabel($headers, (string) ($data['formula_kolicina'] ?? ''));
             $formulaUk = $this->headerIndexByLabel($headers, (string) ($data['formula_ukupno'] ?? ''));
+            $dualModeForSheet = trim((string) ($data['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
             $stored[(string) $key] = [
                 'opis' => $formulaOpis ?? $this->guessHeaderIndex($headers, 'opis'),
                 'kolicina' => $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
                 'cena' => $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
+                'cena_rad' => $dualModeForSheet === 'split' ? $formulaJcRad : null,
+                'cena_materijal' => $dualModeForSheet === 'split' ? $formulaJcMat : null,
                 'cena_indexes' => $cenaIndexes,
                 'ukupno' => $formulaUk ?? $this->guessHeaderIndex($headers, 'ukupno'),
             ];
@@ -1255,9 +1276,18 @@ class OfferComparisonController extends Controller
             fn ($label) => $this->scalarHeaderLabel($label),
             $data['price_headers'] ?? []
         ), static fn ($label) => $label !== '')));
+        // Standard: jedna JC kolona (merge). Split samo kad korisnik eksplicitno izabere.
+        $dualMode = trim((string) ($data['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
         $meta['price_formula'] = [
             'opis' => $this->scalarHeaderLabel((string) ($data['formula_opis'] ?? '')),
             'jedinicna' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna'] ?? '')),
+            'jedinicna_rad' => $dualMode === 'split'
+                ? $this->scalarHeaderLabel((string) ($data['formula_jedinicna_rad'] ?? ''))
+                : '',
+            'jedinicna_materijal' => $dualMode === 'split'
+                ? $this->scalarHeaderLabel((string) ($data['formula_jedinicna_materijal'] ?? ''))
+                : '',
+            'dual_jc_mode' => $dualMode,
             'kolicina' => $this->scalarHeaderLabel((string) ($data['formula_kolicina'] ?? '')),
             'ukupno' => $this->scalarHeaderLabel((string) ($data['formula_ukupno'] ?? '')),
         ];
@@ -1609,6 +1639,30 @@ class OfferComparisonController extends Controller
             'mesto' => $this->cellPlaceLabel($cellKey),
         ]);
 
+        $jmKolRole = $this->jmOrQtyCellRole($comparison, $line, $cellKey);
+        $mirroredNotes = [];
+        if ($jmKolRole !== null) {
+            try {
+                $mirroredNotes = $this->mirrorJmOrQtyNotes(
+                    $comparison,
+                    $line,
+                    $matchKey,
+                    $cellKey,
+                    $jmKolRole,
+                    $text,
+                    (int) Auth::id(),
+                    (string) (Auth::user()?->name ?: 'Korisnik'),
+                    now()->format('d.m.Y H:i')
+                );
+                $this->applyJmOrQtyLineFields($comparison, $line, $jmKolRole, $text);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+            $comparison->refresh();
+            $notes = is_array($comparison->meta['cell_notes'] ?? null) ? $comparison->meta['cell_notes'] : [];
+            $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        }
+
         $saved = $rowNotes[$cellKey] ?? null;
         try {
             $rucna = $this->syncRucnaKalkulacijaPrice($comparison, $line, $cellKey, $text);
@@ -1629,29 +1683,55 @@ class OfferComparisonController extends Controller
             $recalc = [];
         }
 
+        $keepOriginal = $jmKolRole !== null
+            || $this->cellNoteKeepsOriginalDisplay($comparison, $line, $cellKey);
+
         $editedGrid = false;
-        if (preg_match('/^g:(\d+)$/', $cellKey, $gridMatch)) {
+        $predmerGridIndex = null;
+        if ($jmKolRole !== null) {
+            $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, $jmKolRole);
+        } elseif (preg_match('/^g:(\d+)$/', $cellKey, $gridMatch)) {
+            $predmerGridIndex = (int) $gridMatch[1];
+        }
+        if ($predmerGridIndex !== null) {
             try {
                 $editedGrid = app(\App\Support\ExcelRecapFormulaLinker::class)->storeCellValue(
                     $comparison->fresh(),
                     $matchKey,
-                    (int) $gridMatch[1],
-                    $text
+                    (int) $predmerGridIndex,
+                    $text,
+                    $keepOriginal
                 );
             } catch (\Throwable $e) {
                 report($e);
             }
         }
 
-        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid;
+        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null;
+        $formulaCells = [];
+        if ($needsFormula && $this->comparisonHasFormulaGrids($comparison)) {
+            try {
+                $formulaCells = $this->formulaCellsAfterPriceChoice($comparison->fresh(['lines', 'bids']), $line);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        // JC / cena izmene zamenjuju prikaz; ostale ćelije: original + izmena.
+        if ($predmer !== [] || $rucna !== [] || preg_match('/^b:\d+:jc$/', $cellKey) || $cellKey === 'p:cena') {
+            $keepOriginal = false;
+        }
 
         return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
-            'formula_cells' => [],
-            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
+            'formula_cells' => $formulaCells,
+            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [],
+            'jm_qty_role' => $jmKolRole,
+            'mirrored_notes' => $mirroredNotes,
+            'keep_original' => $keepOriginal,
         ], $recalc, $rucna, $predmer));
     }
 
@@ -1694,11 +1774,51 @@ class OfferComparisonController extends Controller
             $meta['bid_cell_types'] = $cellTypes;
         }
         $comparison->update(['meta' => $meta]);
-        $this->logPrep($comparison, 'vrsta_cene_izmena', strtoupper(match ($type) {
+
+        // If this bid is already picked on the line, move it to the matching R/M/RM slot
+        // and immediately reprice predmer columns for the UI.
+        $bidId = (int) $bid->id;
+        $oldSlot = $this->selectedSlotForBid($line, $bidId);
+        $isPicked = $oldSlot !== null;
+        $newSlot = $this->slotForBidCellType($type);
+        $composedLine = null;
+        $izmenaPick = [];
+        $coverage = null;
+        if ($isPicked) {
+            $comparison->loadMissing('bids');
+            $this->applyPriceSlot($comparison, $line->fresh(), $bidId, $newSlot);
+            $line->refresh();
+            if ($oldSlot !== null && $oldSlot !== $newSlot) {
+                $izmenaPick = $this->migrateJcIzmenaPickSlot($comparison, $line, $bidId, $oldSlot, $newSlot);
+            } else {
+                $picks = is_array($comparison->meta['jc_izmena_pick'][(string) $line->id] ?? null)
+                    ? $comparison->meta['jc_izmena_pick'][(string) $line->id]
+                    : [];
+                $izmenaPick = $picks;
+            }
+            try {
+                $composedLine = $this->pricedLineForPredmer($comparison->fresh(['tender', 'bids']), $line->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+                $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, null);
+            }
+            $coverage = $line->priceCoverage(
+                $comparison->bids,
+                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+            );
+        }
+
+        $label = match ($type) {
             'rad' => 'R',
             'materijal' => 'M',
             default => 'RM',
-        }), [
+        };
+        $title = match ($type) {
+            'rad' => 'Rad',
+            'materijal' => 'Materijal',
+            default => 'Rad i materijal',
+        };
+        $this->logPrep($comparison, 'vrsta_cene_izmena', $label, [
             'file' => $line->source_file,
             'sheet' => $line->source_sheet,
             'sifra' => $line->sifra,
@@ -1706,7 +1826,82 @@ class OfferComparisonController extends Controller
             'mesto' => 'celija_cena',
         ]);
 
-        return response()->json(['type' => $type, 'default_type' => $defaultType]);
+        return response()->json([
+            'type' => $type,
+            'default_type' => $defaultType,
+            'label' => $label,
+            'title' => $title,
+            'slot_updated' => $isPicked,
+            'selected_bid_id' => $isPicked ? ($coverage['combined'] ?? null) : null,
+            'selected_rad_bid_id' => $isPicked ? ($coverage['rad'] ?? null) : null,
+            'selected_materijal_bid_id' => $isPicked ? ($coverage['materijal'] ?? null) : null,
+            'izmena_puna' => $izmenaPick['puna'] ?? null,
+            'izmena_rad' => $izmenaPick['rad'] ?? null,
+            'izmena_materijal' => $izmenaPick['materijal'] ?? null,
+            'fali_materijal' => $coverage['fali_materijal'] ?? false,
+            'fali_izvodjenje' => $coverage['fali_izvodjenje'] ?? false,
+            'composed' => $composedLine,
+            'formula_pending' => $isPicked && $this->comparisonHasFormulaGrids($comparison),
+        ]);
+    }
+
+    /**
+     * Keep izmena selection/amount when R/M/RM moves a picked bid between slots.
+     *
+     * @return array<string, int>
+     */
+    private function migrateJcIzmenaPickSlot(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        int $bidId,
+        string $oldSlot,
+        string $newSlot
+    ): array {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $picks = is_array($meta['jc_izmena_pick'] ?? null) ? $meta['jc_izmena_pick'] : [];
+        $amounts = is_array($meta['jc_izmena_amount'] ?? null) ? $meta['jc_izmena_amount'] : [];
+        $key = (string) $line->id;
+        $row = is_array($picks[$key] ?? null) ? $picks[$key] : [];
+        $amountRow = is_array($amounts[$key] ?? null) ? $amounts[$key] : [];
+        $hadIzmena = (int) ($row[$oldSlot] ?? 0) === $bidId;
+        $oldAmount = $amountRow[$oldSlot] ?? null;
+        unset($row[$oldSlot], $amountRow[$oldSlot]);
+        if ($hadIzmena) {
+            $row[$newSlot] = $bidId;
+            if ($oldAmount !== null && is_numeric($oldAmount)) {
+                $amountRow[$newSlot] = (float) $oldAmount;
+            }
+        }
+        if ($newSlot === 'puna') {
+            unset($row['rad'], $row['materijal'], $amountRow['rad'], $amountRow['materijal']);
+        } else {
+            unset($row['puna'], $amountRow['puna']);
+        }
+        $clean = [];
+        $cleanAmounts = [];
+        foreach (['puna', 'rad', 'materijal'] as $name) {
+            if (isset($row[$name]) && (int) $row[$name] > 0) {
+                $clean[$name] = (int) $row[$name];
+            }
+            if (isset($amountRow[$name]) && is_numeric($amountRow[$name])) {
+                $cleanAmounts[$name] = (float) $amountRow[$name];
+            }
+        }
+        if ($clean === []) {
+            unset($picks[$key]);
+        } else {
+            $picks[$key] = $clean;
+        }
+        if ($cleanAmounts === []) {
+            unset($amounts[$key]);
+        } else {
+            $amounts[$key] = $cleanAmounts;
+        }
+        $meta['jc_izmena_pick'] = $picks;
+        $meta['jc_izmena_amount'] = $amounts;
+        $comparison->update(['meta' => $meta]);
+
+        return $clean;
     }
 
     public function cellNoteHistory(Request $request, OfferComparison $comparison)
@@ -1768,7 +1963,7 @@ class OfferComparisonController extends Controller
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
         $cellHistory = [];
         $withoutUnit = 0;
-        $alreadyStamped = 0;
+        $restamped = 0;
 
         foreach ($lineIds as $lineId) {
             $line = $lines->get($lineId);
@@ -1780,8 +1975,7 @@ class OfferComparisonController extends Controller
             }
             $previous = is_array($previousPecat[(string) $line->id] ?? null) ? $previousPecat[(string) $line->id] : null;
             if (is_array($previous) && (int) ($previous['bid_id'] ?? 0) === (int) $bid->id) {
-                $alreadyStamped++;
-                continue;
+                $restamped++;
             }
             $unit = $this->stampUnitPrice($comparison, $line, $bid);
             if ($unit === null) {
@@ -1849,16 +2043,14 @@ class OfferComparisonController extends Controller
         if ($withoutUnit > 0) {
             $summary .= ' Bez jedinične cene: '.$withoutUnit.'.';
         }
-        if ($alreadyStamped > 0) {
-            $summary .= ' Već pečatirane, bez izmene: '.$alreadyStamped.'.';
+        if ($restamped > 0) {
+            $summary .= ' Ponovo pečatirano sa novim FI: '.$restamped.'.';
         }
 
         if ($stavke === []) {
             return response()->json([
                 'ok' => false,
-                'message' => $alreadyStamped > 0
-                    ? 'Ove pozicije su već pečatirane. FI na njima ostaje.'
-                    : 'Selektovani redovi nemaju jediničnu cenu.',
+                'message' => 'Selektovani redovi nemaju jediničnu cenu.',
             ], 422);
         }
 
@@ -1916,6 +2108,7 @@ class OfferComparisonController extends Controller
 
         // Paint predmer with summed JC when both rad and materijal are selected.
         $freshComparison = $comparison->fresh(['tender', 'bids']);
+        $splitRewrite = [];
         foreach ($predmerLines as $i => $predmerLine) {
             $freshLine = $lines->get((int) $predmerLine['line_id'])?->fresh();
             if (! $freshLine) {
@@ -1935,9 +2128,24 @@ class OfferComparisonController extends Controller
             if (($composed['cena'] ?? null) === null) {
                 continue;
             }
+            $parts = $this->dualJcPartsForLine($freshComparison, $freshLine, $composed['cena']);
             $predmerLines[$i]['cena'] = $composed['cena'];
             $predmerLines[$i]['ukupno'] = $composed['ukupno'];
             $predmerLines[$i]['combined'] = true;
+            $freshLine->update([
+                'predmer_cena' => $composed['cena'],
+                'predmer_ukupno' => $composed['ukupno'],
+            ]);
+            $splitRewrite[] = [
+                'line' => $freshLine,
+                'cena' => $composed['cena'],
+                'ukupno' => $composed['ukupno'],
+                'cena_rad' => $parts['cena_rad'],
+                'cena_materijal' => $parts['cena_materijal'],
+            ];
+        }
+        if ($splitRewrite !== []) {
+            $this->writePredmerGridPrices($freshComparison, $splitRewrite);
         }
 
         $full = $summary."\n".implode("\n", $linesText);
@@ -2508,12 +2716,23 @@ class OfferComparisonController extends Controller
 
     private function predmerQuantity(OfferComparison $comparison, OfferComparisonLine $line): ?float
     {
-        $fromGrid = $this->gridNumberAt($comparison, $line, $this->predmerColumnIndex($comparison, $line, 'kolicina'));
-        if ($fromGrid !== null) {
-            return $fromGrid;
+        // Izmena količine (cell_notes) ima prednost nad originalom u gridu.
+        $qtyIndex = $this->predmerColumnIndex($comparison, $line, 'kolicina');
+        if ($qtyIndex !== null) {
+            $noteText = trim((string) ($comparison->meta['cell_notes'][(string) $line->match_key]['g:'.$qtyIndex]['text'] ?? ''));
+            if ($noteText !== '') {
+                $fromNote = LocalizedNumber::parse($noteText) ?? ManualCalcPrice::fromText($noteText);
+                if ($fromNote !== null) {
+                    return $fromNote;
+                }
+            }
         }
         if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
             return (float) $line->predmer_kolicina;
+        }
+        $fromGrid = $this->gridNumberAt($comparison, $line, $qtyIndex);
+        if ($fromGrid !== null) {
+            return $fromGrid;
         }
 
         return null;
@@ -2527,9 +2746,12 @@ class OfferComparisonController extends Controller
         $formulaKey = match ($role) {
             'kolicina' => 'kolicina',
             'ukupno' => 'ukupno',
+            'cena_rad' => 'jedinicna_rad',
+            'cena_materijal' => 'jedinicna_materijal',
+            'jm' => null,
             default => 'jedinicna',
         };
-        $formulaLabel = trim((string) ($formula[$formulaKey] ?? ''));
+        $formulaLabel = $formulaKey === null ? '' : trim((string) ($formula[$formulaKey] ?? ''));
         if ($formulaLabel !== '' && $formulaLabel !== 'jedinicna_x_kolicina') {
             $wanted = $this->headerSlug($formulaLabel);
             foreach ($headers as $index => $header) {
@@ -2540,7 +2762,12 @@ class OfferComparisonController extends Controller
         }
 
         $choice = $this->valueColumnChoice($comparison, $line);
-        $choiceKey = $role === 'cena' ? 'cena' : $role;
+        $choiceKey = match ($role) {
+            'cena' => 'cena',
+            'cena_rad' => 'cena_rad',
+            'cena_materijal' => 'cena_materijal',
+            default => $role,
+        };
         if (is_array($choice) && isset($choice[$choiceKey]) && $choice[$choiceKey] !== '' && $choice[$choiceKey] !== null) {
             return (int) $choice[$choiceKey];
         }
@@ -2551,7 +2778,12 @@ class OfferComparisonController extends Controller
             return (int) $grid['ukupno_index'];
         }
 
-        $kind = $role === 'cena' ? 'cena' : $role;
+        $kind = match ($role) {
+            'cena' => 'cena',
+            'cena_rad' => 'cena_rad',
+            'cena_materijal' => 'cena_materijal',
+            default => $role,
+        };
         foreach ($headers as $index => $header) {
             if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($header)) === $kind) {
                 return (int) $index;
@@ -2559,6 +2791,59 @@ class OfferComparisonController extends Controller
         }
 
         return null;
+    }
+
+    private function dualJcMode(OfferComparison $comparison): string
+    {
+        $formula = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+
+        // Standard je jedna JC kolona; split samo eksplicitno.
+        return trim((string) ($formula['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
+    }
+
+    /**
+     * Jedinične cene rada/materijala (sa FI) za upis u predmer kolone.
+     *
+     * @return array{cena_rad: ?float, cena_materijal: ?float, combined: ?float}
+     */
+    private function dualJcPartsForLine(OfferComparison $comparison, OfferComparisonLine $line, ?float $combinedFallback = null): array
+    {
+        $comparison->loadMissing('bids');
+        $margin = $this->appliedMarginPercent($comparison, $line);
+        $cenaRad = $this->marginedSlotUnit($comparison, $line, (int) ($line->selected_rad_bid_id ?? 0), $margin);
+        $cenaMat = $this->marginedSlotUnit($comparison, $line, (int) ($line->selected_materijal_bid_id ?? 0), $margin);
+        $combined = null;
+        if ($cenaRad !== null || $cenaMat !== null) {
+            $combined = (float) ($cenaRad ?? 0) + (float) ($cenaMat ?? 0);
+        } elseif ($combinedFallback !== null) {
+            $combined = $combinedFallback;
+        }
+
+        return [
+            'cena_rad' => $cenaRad,
+            'cena_materijal' => $cenaMat,
+            'combined' => $combined,
+        ];
+    }
+
+    private function marginedSlotUnit(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, ?float $margin): ?float
+    {
+        if ($bidId <= 0) {
+            return null;
+        }
+        $bid = $comparison->bids->firstWhere('id', $bidId);
+        if (! $bid instanceof OfferComparisonBid) {
+            return null;
+        }
+        $unit = $this->jcIzmenaAmount($comparison, $line, $bidId);
+        if ($unit === null) {
+            $unit = $this->stampUnitPrice($comparison, $line, $bid);
+        }
+        if ($unit === null) {
+            return null;
+        }
+
+        return $this->totalFromMarginedUnit($comparison, $unit, null, true, $margin)['cena'];
     }
 
     private function gridNumberAt(OfferComparison $comparison, OfferComparisonLine $line, ?int $index): ?float
@@ -2603,8 +2888,10 @@ class OfferComparisonController extends Controller
         }
 
         $index = (int) $match[1];
-        if ($this->predmerColumnIndex($comparison, $line, 'cena') === $index) {
-            return true;
+        foreach (['cena', 'cena_rad', 'cena_materijal'] as $role) {
+            if ($this->predmerColumnIndex($comparison, $line, $role) === $index) {
+                return true;
+            }
         }
 
         $choice = $this->valueColumnChoice($comparison, $line);
@@ -2617,7 +2904,9 @@ class OfferComparisonController extends Controller
         $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
         $label = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
 
-        return $label !== '' && \App\Support\PredmerHeaderColumns::kind($label) === 'cena';
+        return $label !== '' && \App\Support\PredmerHeaderColumns::isUnitPriceKind(
+            \App\Support\PredmerHeaderColumns::kind($label)
+        );
     }
 
     /**
@@ -2669,7 +2958,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @param  list<array{line: OfferComparisonLine, cena: ?float, ukupno: ?float}>  $prices
+     * @param  list<array{line: OfferComparisonLine, cena: ?float, ukupno: ?float, cena_rad?: ?float, cena_materijal?: ?float}>  $prices
      */
     private function writePredmerGridPrices(OfferComparison $comparison, array $prices): void
     {
@@ -2683,6 +2972,7 @@ class OfferComparisonController extends Controller
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $grids = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
         $format = OfferPriceFormat::normalize($meta['price_format'] ?? null);
+        $dualMode = $this->dualJcMode($comparison);
         $changed = false;
         foreach ($prices as $price) {
             $line = $price['line'];
@@ -2692,10 +2982,65 @@ class OfferComparisonController extends Controller
             }
 
             $cells = array_values($row['cells']);
-            $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
-            if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
-                $cells[$cenaIndex] = $price['cena'] === null ? '' : OfferPriceFormat::format($price['cena'], $format);
+            $parts = null;
+            $hasSplitSlot = (int) ($line->selected_rad_bid_id ?? 0) > 0
+                || (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+            if ($hasSplitSlot || array_key_exists('cena_rad', $price) || array_key_exists('cena_materijal', $price)) {
+                $parts = [
+                    'cena_rad' => array_key_exists('cena_rad', $price) ? $price['cena_rad'] : null,
+                    'cena_materijal' => array_key_exists('cena_materijal', $price) ? $price['cena_materijal'] : null,
+                    'combined' => $price['cena'] ?? null,
+                ];
+                if (! array_key_exists('cena_rad', $price) || ! array_key_exists('cena_materijal', $price)) {
+                    $resolved = $this->dualJcPartsForLine($comparison, $line, $price['cena'] ?? null);
+                    if (! array_key_exists('cena_rad', $price)) {
+                        $parts['cena_rad'] = $resolved['cena_rad'];
+                    }
+                    if (! array_key_exists('cena_materijal', $price)) {
+                        $parts['cena_materijal'] = $resolved['cena_materijal'];
+                    }
+                    if (($parts['combined'] ?? null) === null) {
+                        $parts['combined'] = $resolved['combined'];
+                    }
+                }
             }
+
+            $radIndex = $this->predmerColumnIndex($comparison, $line, 'cena_rad');
+            $matIndex = $this->predmerColumnIndex($comparison, $line, 'cena_materijal');
+            $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
+            $writeCombined = $parts['combined'] ?? ($price['cena'] ?? null);
+            $canSplitWrite = $dualMode === 'split'
+                && $parts !== null
+                && ($radIndex !== null || $matIndex !== null);
+
+            if ($canSplitWrite) {
+                if ($radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
+                    $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
+                }
+                if ($matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
+                    $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
+                }
+                // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir.
+                if ($cenaIndex !== null
+                    && array_key_exists($cenaIndex, $cells)
+                    && $cenaIndex !== $radIndex
+                    && $cenaIndex !== $matIndex
+                    && $writeCombined !== null) {
+                    $cells[$cenaIndex] = OfferPriceFormat::format((float) $writeCombined, $format);
+                }
+            } else {
+                // Merge ili nema podeljenih kolona: rad+materijal idu u jednu JC.
+                if ($cenaIndex !== null && array_key_exists($cenaIndex, $cells)) {
+                    if ($writeCombined !== null) {
+                        $cells[$cenaIndex] = OfferPriceFormat::format((float) $writeCombined, $format);
+                    } elseif (array_key_exists('cena', $price)) {
+                        $cells[$cenaIndex] = $price['cena'] === null
+                            ? ''
+                            : OfferPriceFormat::format($price['cena'], $format);
+                    }
+                }
+            }
+
             $ukupnoIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
             if ($ukupnoIndex !== null && array_key_exists($ukupnoIndex, $cells)) {
                 $cells[$ukupnoIndex] = $price['ukupno'] === null ? '' : OfferPriceFormat::format($price['ukupno'], $format);
@@ -3007,35 +3352,13 @@ class OfferComparisonController extends Controller
      */
     private function quantityForTotal(OfferComparison $comparison, OfferComparisonLine $line, ?array $composedLine): ?float
     {
+        // Izmena količine / predmer_kolicina imaju prednost (grid zadržava original).
+        $fromPredmer = $this->predmerQuantity($comparison, $line);
+        if ($fromPredmer !== null) {
+            return $fromPredmer;
+        }
         if (is_array($composedLine) && ($composedLine['kolicina'] ?? null) !== null && $composedLine['kolicina'] !== '') {
             return (float) $composedLine['kolicina'];
-        }
-        $key = trim((string) ($line->source_file ?? '')).'||'.trim((string) ($line->source_sheet ?? ''));
-        $choice = $comparison->meta['value_columns'][$key] ?? null;
-        $index = is_array($choice) ? ($choice['kolicina'] ?? null) : null;
-        $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
-        if (is_array($cells) && $index !== null && $index !== '') {
-            $cells = array_values($cells);
-            $raw = $cells[(int) $index] ?? null;
-            if (is_array($raw)) {
-                $parts = [];
-                array_walk_recursive($raw, function ($item) use (&$parts) {
-                    if (is_string($item) || is_numeric($item)) {
-                        $text = trim((string) $item);
-                        if ($text !== '') {
-                            $parts[] = $text;
-                        }
-                    }
-                });
-                $raw = trim(implode(' ', $parts));
-            }
-            $parsed = LocalizedNumber::parse(is_scalar($raw) ? $raw : null);
-            if ($parsed !== null) {
-                return $parsed;
-            }
-        }
-        if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
-            return (float) $line->predmer_kolicina;
         }
 
         return null;
@@ -6006,12 +6329,167 @@ class OfferComparisonController extends Controller
                 'jc' => 'jc ponude',
                 'uk' => 'ukupno ponude',
                 'isp' => 'isporuka ponude',
+                'jm' => 'jm ponude',
                 'nema' => 'ponuda nema stavku',
                 default => $match[1],
             };
         }
 
         return $cellKey;
+    }
+
+    /**
+     * Da li izmena ćelije zadržava original u prikazu (dual original + izmena).
+     */
+    private function cellNoteKeepsOriginalDisplay(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $cellKey
+    ): bool {
+        if (preg_match('/^b:\d+:jc$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno'], true)) {
+            return false;
+        }
+        if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            $index = (int) $match[1];
+            if ($this->predmerColumnIndex($comparison, $line, 'cena') === $index
+                || $this->predmerColumnIndex($comparison, $line, 'ukupno') === $index) {
+                return false;
+            }
+            $grid = $this->excelGridForLine($comparison, $line);
+            $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+            $kind = \App\Support\PredmerHeaderColumns::kind(
+                \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '')
+            );
+            if (\App\Support\PredmerHeaderColumns::isUnitPriceKind($kind) || $kind === 'ukupno') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return 'kolicina'|'jm'|null
+     */
+    private function jmOrQtyCellRole(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey): ?string
+    {
+        if (preg_match('/^b:\d+:(kol|jm)$/', $cellKey, $match)) {
+            return $match[1] === 'kol' ? 'kolicina' : 'jm';
+        }
+        if (preg_match('/^p:(kolicina|kol|jm)$/', $cellKey, $match)) {
+            return $match[1] === 'kol' ? 'kolicina' : $match[1];
+        }
+        if (! preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            return null;
+        }
+        $index = (int) $match[1];
+        if ($this->predmerColumnIndex($comparison, $line, 'kolicina') === $index) {
+            return 'kolicina';
+        }
+        if ($this->predmerColumnIndex($comparison, $line, 'jm') === $index) {
+            return 'jm';
+        }
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $label = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
+        $kind = \App\Support\PredmerHeaderColumns::kind($label);
+
+        return in_array($kind, ['kolicina', 'jm'], true) ? $kind : null;
+    }
+
+    /**
+     * Uzajamno upiši JM/količinu izmenu na predmer i sve ponude u istom redu.
+     *
+     * @return list<array{cell_key: string, text: string, name: string, at: string, has_history: bool}>
+     */
+    private function mirrorJmOrQtyNotes(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $matchKey,
+        string $sourceCellKey,
+        string $role,
+        string $text,
+        int $userId,
+        string $name,
+        string $at
+    ): array {
+        $comparison->loadMissing('bids');
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $targets = [];
+
+        $predmerIndex = $this->predmerColumnIndex($comparison, $line, $role);
+        if ($predmerIndex !== null) {
+            $targets[] = 'g:'.$predmerIndex;
+        }
+        $targets[] = 'p:'.$role;
+        $bidSuffix = $role === 'kolicina' ? 'kol' : 'jm';
+        foreach ($comparison->bids as $bid) {
+            $targets[] = 'b:'.(int) $bid->id.':'.$bidSuffix;
+        }
+
+        $mirrored = [];
+        foreach (array_values(array_unique($targets)) as $targetKey) {
+            if ($targetKey === $sourceCellKey) {
+                continue;
+            }
+            $existing = is_array($rowNotes[$targetKey] ?? null) ? $rowNotes[$targetKey] : null;
+            $saved = CellNoteHistory::apply($existing, $text, $userId, $name, $at);
+            if ($saved === null) {
+                unset($rowNotes[$targetKey]);
+                $mirrored[] = [
+                    'cell_key' => $targetKey,
+                    'text' => '',
+                    'name' => '',
+                    'at' => '',
+                    'has_history' => CellNoteHistory::entries($existing) !== [],
+                ];
+            } else {
+                $rowNotes[$targetKey] = $saved;
+                $mirrored[] = [
+                    'cell_key' => $targetKey,
+                    'text' => (string) ($saved['text'] ?? ''),
+                    'name' => (string) ($saved['name'] ?? ''),
+                    'at' => (string) ($saved['at'] ?? ''),
+                    'has_history' => CellNoteHistory::entries($saved) !== [],
+                ];
+            }
+        }
+
+        if ($rowNotes === []) {
+            unset($notes[$matchKey]);
+        } else {
+            $notes[$matchKey] = $rowNotes;
+        }
+        $meta['cell_notes'] = $notes;
+        $comparison->update(['meta' => $meta]);
+
+        return $mirrored;
+    }
+
+    private function applyJmOrQtyLineFields(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $role,
+        string $text
+    ): void {
+        if ($role === 'kolicina') {
+            $qty = $text === '' ? null : LocalizedNumber::parse($text);
+            if ($text !== '' && $qty === null) {
+                $qty = ManualCalcPrice::fromText($text);
+            }
+            $line->update(['predmer_kolicina' => $qty]);
+            OfferComparisonLineValue::query()
+                ->where('offer_comparison_line_id', $line->id)
+                ->update(['kolicina' => $qty]);
+
+            return;
+        }
+
+        if ($role === 'jm') {
+            $line->update(['jm' => $text === '' ? null : mb_substr($text, 0, 64)]);
+        }
     }
 
     /**
@@ -6529,10 +7007,13 @@ class OfferComparisonController extends Controller
         foreach ($headers as $index => $label) {
             $name = mb_strtolower(trim((string) $label));
             $slug = \Illuminate\Support\Str::slug($name, '_');
+            $headerKind = \App\Support\PredmerHeaderColumns::kind($this->scalarHeaderLabel($label));
             $match = match ($kind) {
-                'opis' => \App\Support\PredmerHeaderColumns::kind($this->scalarHeaderLabel($label)) === 'opis',
+                'opis' => $headerKind === 'opis',
                 'kolicina' => str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($name, 'količ'),
-                'cena' => str_contains($slug, 'cena') || str_contains($slug, 'jc'),
+                'cena' => $headerKind === 'cena',
+                'cena_rad' => $headerKind === 'cena_rad',
+                'cena_materijal' => $headerKind === 'cena_materijal',
                 'ukupno' => str_contains($name, 'ukupno') || in_array($slug, ['vrednost', 'iznos'], true),
                 default => false,
             };
