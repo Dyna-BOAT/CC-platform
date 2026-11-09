@@ -503,19 +503,37 @@ class ExcelRecapFormulaLinker
         if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
             return $izmena;
         }
+        $radId = $line instanceof OfferComparisonLine ? (int) ($line->selected_rad_bid_id ?? 0) : 0;
+        $matId = $line instanceof OfferComparisonLine ? (int) ($line->selected_materijal_bid_id ?? 0) : 0;
+        // Rad + materijal: jedinična je zbir obe ponude (composer/chosen), ne samo pečat jedne.
+        $splitBoth = $radId > 0 && $matId > 0;
         $pecatBid = (int) ($pecat['bid_id'] ?? 0);
         $selected = $line instanceof OfferComparisonLine
             ? array_filter([
                 (int) ($line->selected_bid_id ?? 0),
-                (int) ($line->selected_rad_bid_id ?? 0),
-                (int) ($line->selected_materijal_bid_id ?? 0),
+                $radId,
+                $matId,
             ])
             : [];
-        if (is_array($pecat) && isset($pecat['cena']) && is_numeric($pecat['cena']) && $pecatBid > 0 && in_array($pecatBid, $selected, true)) {
+        if (! $splitBoth
+            && is_array($pecat)
+            && isset($pecat['cena'])
+            && is_numeric($pecat['cena'])
+            && $pecatBid > 0
+            && in_array($pecatBid, $selected, true)
+        ) {
             return $pecat;
         }
         if (is_array($chosen) && isset($chosen['cena']) && is_numeric($chosen['cena'])) {
             return $chosen;
+        }
+        if (is_array($pecat)
+            && isset($pecat['cena'])
+            && is_numeric($pecat['cena'])
+            && $pecatBid > 0
+            && in_array($pecatBid, $selected, true)
+        ) {
+            return $pecat;
         }
 
         return null;

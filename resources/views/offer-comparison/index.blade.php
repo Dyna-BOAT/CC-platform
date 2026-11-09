@@ -279,6 +279,21 @@
                                             <i class="bi bi-box-arrow-up-right"></i> Otvori
                                         </a>
                                     @endif
+                                    @if($canDeleteVariant ?? false)
+                                        <form method="POST" action="{{ route('offer-comparison.destroy', $c) }}" class="mb-0"
+                                              onsubmit="return confirm(@json('Obrisati analizu #'.$c->id.' „'.$c->title.'“?'."\n\n".'Briše se SVE iz baze za ovu analizu (linije, ponude, pečat, sheet blobovi, draftovi, log). Objavljene tender ponude ostaju.'."\n\n".'Ovo se ne može vratiti.'));">
+                                            @csrf
+                                            @if(request('tender_id'))
+                                                <input type="hidden" name="tender_id" value="{{ request('tender_id') }}">
+                                            @endif
+                                            @if(request('project_id'))
+                                                <input type="hidden" name="project_id" value="{{ request('project_id') }}">
+                                            @endif
+                                            <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap" title="Admin: obriši celu analizu">
+                                                <i class="bi bi-trash"></i> Obriši
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

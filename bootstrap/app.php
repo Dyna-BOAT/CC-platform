@@ -38,6 +38,7 @@ return $app
         ]);
 
         $middleware->web(append: [
+            \App\Http\Middleware\HandleInertiaRequests::class,
             \App\Http\Middleware\SetPlatformLocale::class,
             \App\Http\Middleware\ShareUiMenuContext::class,
             \App\Http\Middleware\EnsureUserIsActive::class,

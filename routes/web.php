@@ -1206,6 +1206,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.izlazna-draft.download');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-draft/{draft}/objavi', [\App\Http\Controllers\OfferComparisonController::class, 'publishIzlaznaDraft'])
         ->name('offer-comparison.izlazna-draft.publish');
+    Route::post('/poredjenje-ponuda/{comparison}/obrisi', [\App\Http\Controllers\OfferComparisonController::class, 'destroy'])
+        ->name('offer-comparison.destroy');
 });
 
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])

@@ -25,9 +25,11 @@ use App\Services\OfferComparison\OfferComparisonActivityLogger;
 use App\Services\OfferComparison\OfferComparisonComposer;
 use App\Services\OfferComparison\OfferComparisonDiffPresenter;
 use App\Services\OfferComparison\OfferComparisonExcelWriter;
+use App\Services\OfferComparison\OfferComparisonShowPresenter;
 use App\Services\OfferComparison\OfferComparisonStyledIzlaznaExporter;
 use App\Services\OfferComparison\OfferComparisonIzlaznaDraftService;
 use App\Services\OfferComparison\OfferComparisonRunner;
+use Inertia\Inertia;
 use App\Services\Predmer\PredmerWorkbookPriceMask;
 use App\Services\Ponude\PonudaObradaActivityLogger;
 use App\Services\Tender\TenderWorkGroupMapper;
@@ -858,7 +860,8 @@ class OfferComparisonController extends Controller
         Request $request,
         OfferComparison $comparison,
         OfferComparisonDiffPresenter $diffPresenter,
-        OfferComparisonComposer $composer
+        OfferComparisonComposer $composer,
+        OfferComparisonShowPresenter $showPresenter
     ) {
         $this->ensureTables();
         $gridFragment = $request->boolean('grid_fragment');
@@ -893,6 +896,18 @@ class OfferComparisonController extends Controller
                     'rows' => $firstSheet['rows'],
                 ]];
             }
+        }
+
+        // Active sheet Excel snapshot (+ sibling sheets when recap formulas need them).
+        $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
+        $keepSiblingSheets = $pickIsRecap || $request->boolean('include_recap');
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
+
+        // Expand shared formulas once (no-op when already flagged); keeps ExcelRecapFormulaLinker input fresh.
+        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        if ($pick['sheets'] !== []) {
+            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $keepSiblingSheets);
         }
 
         $with = [
@@ -1106,74 +1121,48 @@ class OfferComparisonController extends Controller
             && $comparison->lines->isNotEmpty()
             && $comparison->lines->every(fn ($line) => $comparison->lineIsFullyCovered($line));
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
-        $gridPickLabel = $gridPreview ? null : $this->gridPickLabel($pick, $comparison);
+        $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        $valueColumnSheets = $this->valueColumnSheets($comparison);
-        $priceColumnPicker = $this->priceColumnPicker($comparison);
-        $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
-        $readySheetRecap = $hasSavedReadySheetRecap
-            ? $comparison->meta['ready_sheet_recap']
-            : [];
-        $readySheetRecapCalculatedAt = $comparison->meta['list_fi_recap_calculated_at'] ?? null;
-        $hasReadySheets = $comparison->sheetStatuses->contains(
-            fn ($status) => (string) $status->source_key === OfferComparisonSheetStatus::predmerKey()
-                && $status->is_ready
-        );
-        // Meta pecat history only — skip activity table on open.
-        $pecatIstorija = $this->pecatHistoryForView($comparison, metaOnly: true);
+        $sheetFilterSelected = count($pick['sheets']) === 1
+            ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
+            : '';
+        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison), true);
+        $pecatIstorija = $this->pecatHistoryForView($comparison);
+        $hidePredmerPrices = $this->hidePredmerPrices($comparison);
+        $showPositionTracking = $canEditObrada;
 
-        return view('offer-comparison.show', compact(
-            'comparison',
-            'diff',
-            'composed',
-            'izlaznaDrafts',
-            'availableSheets',
-            'sheetStatusMap',
-            'partners',
-            'predmerLines',
-            'tipOptions',
-            'canEditObrada',
-            'canAdjustSelectedFi',
-            'canViewLog',
-            'includeRecapSheets',
-            'gridRowsOffset',
-            'gridRowsLimit',
-            'gridRowsTotal',
-            'gridHasMore',
-            'marginDefined',
-            'marginPercent',
-            'priceFormat',
-            'izlaznaLocked',
-            'fillStats',
-            'availableListaDocs',
-            'aiDocComments',
-            'bidTeamComments',
-            'selectedValue',
-            'sheetWorkerLabels',
-            'sheetComments',
-            'cellNotes',
-            'viewPrefs',
-            'izlaznaZipReady',
-            'canDownloadIzlaznaAnytime',
-            'gridPickLabel',
-            'gridPreview',
-            'gridAll',
-            'gridPreviewCount',
-            'lineTotal',
-            'valueColumnSheets',
-            'priceColumnPicker',
-            'sheetFilterOptions',
-            'sheetFilterSelected',
-            'readySheetRecap',
-            'hasSavedReadySheetRecap',
-            'readySheetRecapCalculatedAt',
-            'hasReadySheets',
-            'stampedBidIds',
-            'pecatIstorija',
-            'hidePredmerPrices',
-            'formulaErrors',
-            'showPositionTracking'
-        ));
+        $props = $showPresenter->present(
+            $comparison,
+            $diff,
+            $composed,
+            $sheetFilterOptions,
+            $sheetFilterSelected,
+            $fillStats,
+            $cellNotes,
+            $stampedBidIds,
+            $pecatIstorija,
+            $viewPrefs,
+            $selectedValue,
+            $canEditObrada,
+            $canViewLog,
+            $marginDefined,
+            (float) $marginPercent,
+            $priceFormat,
+            $izlaznaLocked,
+            $hidePredmerPrices,
+            $showPositionTracking,
+            $izlaznaZipReady,
+            $canDownloadIzlaznaAnytime,
+            $lineTotal,
+            $gridPreviewCount,
+            $gridPickLabel,
+            $formulaErrors,
+            $comparison->izlaznaDrafts ?? collect(),
+            $this->priceColumnPicker($comparison),
+        );
+
+        return Inertia::render('OfferComparison/Show', $props)
+            ->rootView('app');
     }
 
     public function saveValueColumns(Request $request, OfferComparison $comparison)
@@ -1195,8 +1184,7 @@ class OfferComparisonController extends Controller
         ]);
         $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
-        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         $selectedNorms = [];
         foreach ($data['price_headers'] ?? [] as $label) {
             $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
@@ -1926,6 +1914,32 @@ class OfferComparisonController extends Controller
         }
         $this->writePredmerGridPrices($comparison, $predmerGridPrices);
 
+        // Paint predmer with summed JC when both rad and materijal are selected.
+        $freshComparison = $comparison->fresh(['tender', 'bids']);
+        foreach ($predmerLines as $i => $predmerLine) {
+            $freshLine = $lines->get((int) $predmerLine['line_id'])?->fresh();
+            if (! $freshLine) {
+                continue;
+            }
+            $splitBoth = (int) ($freshLine->selected_rad_bid_id ?? 0) > 0
+                && (int) ($freshLine->selected_materijal_bid_id ?? 0) > 0;
+            if (! $splitBoth) {
+                continue;
+            }
+            try {
+                $composed = $this->pricedLineForPredmer($freshComparison, $freshLine);
+            } catch (\Throwable $e) {
+                report($e);
+                continue;
+            }
+            if (($composed['cena'] ?? null) === null) {
+                continue;
+            }
+            $predmerLines[$i]['cena'] = $composed['cena'];
+            $predmerLines[$i]['ukupno'] = $composed['ukupno'];
+            $predmerLines[$i]['combined'] = true;
+        }
+
         $full = $summary."\n".implode("\n", $linesText);
         $savedOnPonuda = false;
         if ($bid->lista_ponuda_id) {
@@ -2623,6 +2637,9 @@ class OfferComparisonController extends Controller
     private function excelGridForLine(OfferComparison $comparison, OfferComparisonLine $line): ?array
     {
         $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        if ($grids === []) {
+            $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
+        }
         $file = trim((string) ($line->source_file ?? ''));
         $sheet = trim((string) ($line->source_sheet ?? ''));
         foreach ($grids as $grid) {
@@ -2782,7 +2799,10 @@ class OfferComparisonController extends Controller
             report($e);
             $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, $amount);
         }
-        if (is_array($pecatPriced) && is_array($composedLine)) {
+        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
+        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
+            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
             $composedLine['cena'] = $pecatPriced['cena'];
             $composedLine['ukupno'] = $pecatPriced['ukupno'];
             $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
@@ -3260,7 +3280,7 @@ class OfferComparisonController extends Controller
         if ($sourceFile === '__other__') {
             $sourceFile = '';
         }
-        $grids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
         if (! $after && ! isset($grids[$sourceFile.'||'.$sourceSheet])) {
             $sourceFile = '';
             $sourceSheet = '';
@@ -3803,6 +3823,99 @@ class OfferComparisonController extends Controller
         }
     }
 
+    /**
+     * Admin-only: wipe the whole analysis (rows + sheet blobs + local draft/grid files).
+     * Does not delete published TenderPonuda records that were created from this analysis.
+     */
+    public function destroy(OfferComparison $comparison, OfferComparisonIzlaznaDraftService $drafts)
+    {
+        $this->ensureTables();
+        $user = Auth::user();
+        abort_unless(
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']),
+            403
+        );
+
+        $id = (int) $comparison->id;
+        $title = (string) ($comparison->title ?: ('#'.$id));
+
+        try {
+            DB::transaction(function () use ($comparison, $drafts, $id) {
+                if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+                    $draftRows = OfferComparisonIzlaznaDraft::query()
+                        ->where('offer_comparison_id', $id)
+                        ->get();
+                    foreach ($draftRows as $draft) {
+                        $drafts->deleteDraft($comparison, $draft);
+                    }
+                }
+
+                // Clear bid FKs on lines before cascade (safer across MySQL FK order).
+                if (Schema::hasTable('offer_comparison_lines')) {
+                    $nulls = [];
+                    foreach (['selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id'] as $col) {
+                        if (Schema::hasColumn('offer_comparison_lines', $col)) {
+                            $nulls[$col] = null;
+                        }
+                    }
+                    if ($nulls !== []) {
+                        OfferComparisonLine::query()
+                            ->where('offer_comparison_id', $id)
+                            ->update($nulls);
+                    }
+                }
+
+                if (Schema::hasTable('offer_comparison_sheet_statuses')) {
+                    OfferComparisonSheetStatus::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+                    \App\Models\OfferComparisonSheetBlob::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_activities')) {
+                    OfferComparisonActivity::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_view_prefs')) {
+                    OfferComparisonViewPref::query()->where('offer_comparison_id', $id)->delete();
+                }
+
+                if (Schema::hasTable('offer_comparison_line_values') && Schema::hasTable('offer_comparison_lines')) {
+                    $lineIds = OfferComparisonLine::query()
+                        ->where('offer_comparison_id', $id)
+                        ->pluck('id');
+                    if ($lineIds->isNotEmpty()) {
+                        OfferComparisonLineValue::query()
+                            ->whereIn('offer_comparison_line_id', $lineIds)
+                            ->delete();
+                    }
+                }
+                if (Schema::hasTable('offer_comparison_lines')) {
+                    OfferComparisonLine::query()->where('offer_comparison_id', $id)->delete();
+                }
+                if (Schema::hasTable('offer_comparison_bids')) {
+                    OfferComparisonBid::query()->where('offer_comparison_id', $id)->delete();
+                }
+
+                $comparison->delete();
+            });
+
+            $storageRoot = 'offer-comparisons/'.$id;
+            if (Storage::disk('local')->exists($storageRoot)) {
+                Storage::disk('local')->deleteDirectory($storageRoot);
+            }
+
+            return redirect()
+                ->route('offer-comparison.index', array_filter([
+                    'tender_id' => request()->integer('tender_id') ?: null,
+                    'project_id' => request()->integer('project_id') ?: null,
+                ]))
+                ->with('success', 'Analiza „'.$title.'“ (#'.$id.') je potpuno obrisana iz baze.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'Analiza nije obrisana: '.$e->getMessage());
+        }
+    }
+
     public function downloadIzlaznaDraft(
         OfferComparison $comparison,
         OfferComparisonIzlaznaDraft $draft,
@@ -4007,7 +4120,10 @@ class OfferComparisonController extends Controller
             $composedLine['ukupno'] = $priced['ukupno'];
             $composedLine['margin_percent'] = $priced['margin_percent'];
         }
-        if (is_array($pecatPriced) && is_array($composedLine)) {
+        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
+        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
+            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
+        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
             $composedLine['cena'] = $pecatPriced['cena'];
             $composedLine['ukupno'] = $pecatPriced['ukupno'];
             $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
@@ -4106,8 +4222,21 @@ class OfferComparisonController extends Controller
     private function comparisonHasFormulaGrids(OfferComparison $comparison): bool
     {
         $grids = $comparison->meta['excel_formula_grids'] ?? null;
+        if (is_array($grids) && $grids !== []) {
+            return true;
+        }
+        // Phase 1: formula grids live in sheet blobs when meta is light.
+        if ((int) ($comparison->meta['sheet_blobs'] ?? 0) !== 1) {
+            return false;
+        }
+        $store = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (! $store->tableReady()) {
+            return false;
+        }
 
-        return is_array($grids) && $grids !== [];
+        return \App\Models\OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->exists();
     }
 
     /**

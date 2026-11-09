@@ -308,9 +308,14 @@
         opacity: 0.35;
     }
     #oc-cmp-scroll.oc-stamp-mode .oc-stamp-target {
-        cursor: pointer;
+        cursor: cell;
         user-select: none;
         -webkit-user-select: none;
+        box-shadow: inset 0 0 0 1px rgba(33, 37, 41, 0.35);
+    }
+    td.oc-stamp-sel {
+        box-shadow: inset 0 0 0 2px #212529 !important;
+        background: #eceff1 !important;
     }
     tr.js-cmp-row.is-picking { opacity: 0.65; pointer-events: none; }
     .oc-picked {
@@ -567,7 +572,7 @@
                     @endforeach
                 </div>
             @endif
-            <p class="small mt-1 mb-0">Cena se dodaje jedna po jedna, ili se označi više jediničnih cena te ponude i potvrdi pečatom.</p>
+            <p class="small mt-1 mb-0">Pečat: klik / Ctrl+klik / Shift+klik na jedinične te ponude (kao u Excelu), pa potvrdi — FI % ide u obračun izlazne jedinične.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('offer-comparison.index', array_filter(['tender_id' => $comparison->tender_id, 'project_id' => $comparison->project_id])) }}"
@@ -1712,8 +1717,10 @@
 
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
+            {{-- Inline onchange: works even if bottom scripts fail to load (timeout / partial HTML). --}}
             <select id="oc-sheet-view" class="form-select form-select-sm" style="max-width:280px;"
-                    data-base-url="{{ route('offer-comparison.show', $comparison) }}">
+                    data-base-url="{{ route('offer-comparison.show', $comparison) }}"
+                    onchange="(function(el){var v=el.value||'';if(!v)return;var u=new URL(el.getAttribute('data-base-url')||location.pathname,location.origin);u.searchParams.set('prikaz','1');u.searchParams.delete('sheets[]');u.searchParams.append('sheets[]',v);location.assign(u.toString());})(this)">
                 @forelse(($sheetFilterOptions ?? []) as $sheetOpt)
                     @php
                         $sheetOptName = ($sheetOpt['sheet'] ?? '') !== '' ? (string) $sheetOpt['sheet'] : 'Bez sheeta';
@@ -1969,7 +1976,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Pregled jediničnih cena za pečat. Procenat obračunava izlaznu jediničnu: jedinična ponude puta (1 + procenat / 100).</p>
+                <p class="small text-muted mb-2">Pregled označenih jediničnih (klik / Ctrl / Shift). FI % obračunava izlaznu jediničnu: JC ponude × (1 + FI / 100), pa ukupno × količina.</p>
                 <div id="oc-stamp-all" class="border rounded p-2 mb-2 d-none">
                     <p class="small mb-2">Nijedna jedinična nije označena.</p>
                     <button type="button" class="btn btn-sm btn-outline-dark" id="oc-stamp-all-btn">Sve jedinične ove ponude</button>
@@ -2292,7 +2299,9 @@
         return Array.from(table.querySelectorAll('tbody tr.js-cmp-row')).filter(function (tr) {
             if (tr.style.display === 'none') return false;
             const block = tr.closest('.js-oc-sheet-block');
-            return !block || block.style.display !== 'none';
+            if (!block) return true;
+            if (block.classList.contains('oc-sheet-hidden')) return false;
+            return block.style.display !== 'none';
         });
     }
 
@@ -2564,7 +2573,9 @@
     function rowIsOnScreen(tr) {
         if (!tr || tr.style.display === 'none') return false;
         const block = tr.closest('.js-oc-sheet-block');
-        return !block || block.style.display !== 'none';
+        if (!block) return true;
+        if (block.classList.contains('oc-sheet-hidden')) return false;
+        return block.style.display !== 'none';
     }
 
     function fmtMoney(n) {
@@ -2710,11 +2721,28 @@
         stampAnchor = null;
     }
 
-    function clearStampSelection() {
+    function clearStampSelectionOnly() {
         grid.querySelectorAll('td.oc-stamp-sel').forEach(function (td) {
             td.classList.remove('oc-stamp-sel');
         });
+    }
+
+    function clearStampSelection() {
+        clearStampSelectionOnly();
         stampAnchor = null;
+    }
+
+    /** Resolve unit-price td even if markStampTargets has not painted the class yet. */
+    function resolveStampUnitTd(fromEl) {
+        if (!stampBidId || !fromEl || !fromEl.closest) return null;
+        const td = fromEl.closest('td[data-bid-kind="cena"]');
+        if (!td || !grid.contains(td)) return null;
+        if (String(td.getAttribute('data-bid-col') || '') !== String(stampBidId)) return null;
+        const tr = td.closest('tr.js-cmp-row');
+        if (!tr || !rowIsOnScreen(tr)) return null;
+        if (!isStampTarget(td)) return null;
+        td.classList.add('oc-stamp-target');
+        return td;
     }
 
     function stampTargetsOnScreen() {
@@ -2755,15 +2783,23 @@
         }
     }
 
+    /** Excel-like: click = one cell; Ctrl/Cmd = toggle; Shift = range from anchor. */
     function applyStampClick(td, e) {
+        td.classList.add('oc-stamp-target');
         const targets = stampTargetsOnScreen();
-        const index = targets.indexOf(td);
-        if (index < 0) return;
+        let index = targets.indexOf(td);
+        if (index < 0) {
+            clearStampSelectionOnly();
+            td.classList.add('oc-stamp-sel');
+            stampAnchor = td;
+            paintStampBar();
+            return;
+        }
         if (e.shiftKey && stampAnchor && targets.indexOf(stampAnchor) >= 0) {
             const a = targets.indexOf(stampAnchor);
             const from = Math.min(a, index);
             const to = Math.max(a, index);
-            clearStampSelection();
+            clearStampSelectionOnly();
             for (let i = from; i <= to; i++) {
                 targets[i].classList.add('oc-stamp-sel');
             }
@@ -2772,7 +2808,7 @@
             td.classList.toggle('oc-stamp-sel');
             stampAnchor = td;
         } else {
-            clearStampSelection();
+            clearStampSelectionOnly();
             td.classList.add('oc-stamp-sel');
             stampAnchor = td;
         }
@@ -2787,6 +2823,8 @@
         stampBidId = nextId;
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
         stampLabel = btn.getAttribute('data-bid-label') || 'ponuda';
+        // Mark targets before mode class so the first click has something to hit.
+        markStampTargets();
         grid.classList.add('oc-stamp-mode');
         markStampTargets();
         if (typeof window.ocEnsureAllGridRows === 'function') {
@@ -2911,21 +2949,20 @@
         startStampMode(btn);
     });
 
-    // Capture grid events so clicks select stamp targets instead of triggering other grid actions.
-    document.addEventListener('pointerdown', function (e) {
-        if (!grid.classList.contains('oc-stamp-mode')) return;
-        const target = e.target instanceof Element ? e.target : null;
-        if (!target || !grid.contains(target) || target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
-        if (e.button === 0) {
-            const td = target.closest('td[data-bid-kind="cena"][data-bid-col]');
-            if (isStampTarget(td)) {
-                e.preventDefault();
-                applyStampClick(td, e);
-            }
-        }
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-    }, true);
+    // Capture like Excel / "Selektuj ćelije": block pick/dblclick while marking units.
+    ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
+        grid.addEventListener(type, function (e) {
+            if (!grid.classList.contains('oc-stamp-mode')) return;
+            if (e.target.closest('.js-oc-stamp, #oc-stamp-bar, #oc-stamp-cancel, #oc-stamp-review')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (type !== 'mousedown') return;
+            const td = resolveStampUnitTd(e.target);
+            if (!td) return;
+            applyStampClick(td, e);
+        }, true);
+    });
 
     ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(function (type) {
         document.addEventListener(type, function (e) {
