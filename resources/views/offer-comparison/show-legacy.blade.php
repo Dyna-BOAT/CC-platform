@@ -221,49 +221,65 @@
     .js-cmp-table thead th.oc-sticky { z-index: 5; }
     .js-cmp-table tbody td.oc-sticky { z-index: 2; background-clip: padding-box; }
     .oc-table del { text-decoration: line-through; }
-    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.35rem; line-height: 1; position: relative; z-index: 3; }
-    .oc-cell-tools .btn { line-height: 1; position: relative; z-index: 4; }
+    .oc-cell-tools { display: flex; justify-content: flex-end; gap: 0.25rem; line-height: 1; position: relative; z-index: 3; }
+    .oc-cell-tools .btn { line-height: 1; position: relative; z-index: 4; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; text-decoration: none !important; }
     td .js-oc-cell-pencil,
     td .js-oc-digitron,
-    td .js-oc-cell-fi-edit { opacity: 0.85; }
+    td .js-oc-cell-fi-edit,
+    td .js-oc-cell-eye { opacity: 0.75; color: #6c757d; }
     td:hover .js-oc-cell-pencil,
     td:hover .js-oc-digitron,
     td:hover .js-oc-cell-fi-edit,
+    td:hover .js-oc-cell-eye,
     td:focus-within .js-oc-cell-pencil,
     td:focus-within .js-oc-digitron,
-    td:focus-within .js-oc-cell-fi-edit { opacity: 1; }
-    /* Predmer / količina / JM: olovčica (+ satić) uvek vidljiva gore u ćeliji. */
+    td:focus-within .js-oc-cell-fi-edit,
+    td:focus-within .js-oc-cell-eye { opacity: 1; color: #212529; }
+    /* Iste ikonice bez okvira, gornji desni ugao ćelije. */
+    #oc-cmp-scroll td:has(> .oc-cell-tools),
+    .oc-recap td:has(> .oc-cell-tools),
+    .js-cmp-table td:has(> .oc-cell-tools) {
+        position: relative;
+        overflow: visible;
+        padding-top: 1.1rem;
+    }
+    .oc-cell-tools.oc-predmer-tools,
     .oc-predmer-tools {
         display: flex !important;
         justify-content: flex-end;
         align-items: center;
-        gap: 0.25rem;
-        min-height: 1.35rem;
-        margin: 0 0 0.25rem;
-        position: relative;
+        gap: 0.2rem;
+        position: absolute;
+        top: 0.15rem;
+        right: 0.2rem;
         z-index: 8;
+        margin: 0;
+        min-height: 0;
         visibility: visible !important;
         pointer-events: auto !important;
     }
     .oc-predmer-tools .js-oc-cell-pencil,
-    .oc-predmer-tools .js-oc-cell-eye {
-        opacity: 1 !important;
-        color: #111 !important;
-        font-size: 1rem;
+    .oc-predmer-tools .js-oc-cell-eye,
+    .oc-predmer-tools .js-oc-digitron,
+    .oc-predmer-tools .js-oc-cell-fi-edit {
+        opacity: 0.75 !important;
+        color: #6c757d !important;
+        font-size: 0.85rem;
         line-height: 1;
-        padding: 0.15rem 0.3rem !important;
-        border: 1px solid #adb5bd;
-        border-radius: 0.25rem;
-        background: #fff !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0;
+        background: transparent !important;
+        box-shadow: none !important;
         text-decoration: none !important;
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
     }
     .oc-predmer-tools .js-oc-cell-pencil:hover,
-    .oc-predmer-tools .js-oc-cell-eye:hover {
-        background: #e9ecef !important;
-    }
-    #oc-cmp-scroll td:has(> .oc-predmer-tools) {
-        overflow: visible;
+    .oc-predmer-tools .js-oc-cell-eye:hover,
+    .oc-predmer-tools .js-oc-digitron:hover,
+    .oc-predmer-tools .js-oc-cell-fi-edit:hover {
+        opacity: 1 !important;
+        color: #212529 !important;
+        background: transparent !important;
     }
     .oc-bid-type-badge {
         display: inline-block;
