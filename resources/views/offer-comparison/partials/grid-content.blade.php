@@ -706,8 +706,10 @@
                     'offerByExcel' => $offerByExcel,
                     'offerCenaIndex' => $sheetIsRecap ? null : $blockFormulaCena,
                     'offerUkupnoIndex' => $sheetIsRecap ? null : $blockFormulaUk,
+                    'offerKolIndex' => $sheetIsRecap ? null : $blockFormulaKol,
                     'formulaCellsOnly' => $sheetIsRecap,
                     'canWriteOffer' => $canWriteOffer,
+                    'canAdjustSelectedFi' => $canAdjustSelectedFi ?? false,
                     'allowInsert' => ! $sheetIsRecap && $canWriteOffer,
                     'crossSheetLookup' => [
                         'file' => (string) ($block['file'] ?? ''),
@@ -926,7 +928,15 @@
                             $predmerPicked = $selectedBid === null && $selectedRad === null && $selectedMat === null;
                             $faliMaterijal = ! empty($row['fali_materijal']);
                             $faliIzvodjenje = ! empty($row['fali_izvodjenje']);
-                            $faliPokrice = $faliMaterijal || $faliIzvodjenje;
+                            $faliKolicina = ! empty($row['fali_kolicina']);
+                            $faliPokrice = $faliMaterijal || $faliIzvodjenje || $faliKolicina;
+                            $faliBadgeText = match (true) {
+                                $faliKolicina && $faliIzvodjenje => 'Samo materijal — fali izvođenje + količina',
+                                $faliKolicina && $faliMaterijal => 'Samo rad — fali materijal + količina',
+                                $faliKolicina => 'Količina ponude ne pokriva predmer',
+                                $faliIzvodjenje => 'Samo materijal — fali izvođenje',
+                                default => 'Samo rad — fali materijal',
+                            };
                             $naknadniRadovi = ! empty($row['naknadni_radovi']);
                             $sourceFile = trim((string) ($row['source_file'] ?? ''));
                             $sourceSheet = trim((string) ($row['source_sheet'] ?? ''));
@@ -1145,6 +1155,15 @@
                                         @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
                                         @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
                                         @if($isPriceCell) data-bid-id="" @endif>
+                                        @include('offer-comparison.partials.cell-note', [
+                                            'matchKey' => $matchKey !== '' ? $matchKey : ('line:'.$lineId),
+                                            'cellKey' => 'g:'.$cellIndex,
+                                            'note' => $rowNotes['g:'.$cellIndex] ?? null,
+                                            'canWrite' => $canWriteCell,
+                                            'fiEdit' => $isCenaCell && $canOpenFiForm,
+                                            'showOriginalAndIzmena' => ($isKolicinaCell || $isJmCell || (! $isPriceCell)),
+                                            'forceSingleLine' => ($isKolicinaCell || $isJmCell),
+                                        ])
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
                                             <div>
                                                 <img src="{{ route('offer-comparison.grid-image', [$comparison, $gridImage['file']]) }}"
@@ -1156,7 +1175,7 @@
                                         @endforeach
                                         @if((int) $cellIndex === 0)
                                             <div class="js-oc-fali-badge {{ $faliPokrice ? 'mb-1' : 'd-none' }}">
-                                                <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                                <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliBadgeText }}</span>
                                             </div>
                                             @if($naknadniRadovi)
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
@@ -1180,14 +1199,6 @@
                                         @if($formulaText !== '')
                                             <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
                                         @endif
-                                        @include('offer-comparison.partials.cell-note', [
-                                            'matchKey' => $matchKey,
-                                            'cellKey' => 'g:'.$cellIndex,
-                                            'note' => $rowNotes['g:'.$cellIndex] ?? null,
-                                            'canWrite' => $canWriteCell,
-                                            'fiEdit' => $isCenaCell && $canOpenFiForm,
-                                            'showOriginalAndIzmena' => ($isKolicinaCell || $isJmCell || (! $isPriceCell)),
-                                        ])
                                     </td>
                                 @endforeach
                             @else
@@ -1204,10 +1215,12 @@
                                 $pKolNote = is_array($rowNotes['p:kol'] ?? null) ? trim((string) ($rowNotes['p:kol']['text'] ?? '')) : '';
                                 $pIspNote = is_array($rowNotes['p:isporuka'] ?? null) ? trim((string) ($rowNotes['p:isporuka']['text'] ?? '')) : '';
                             @endphp
+                            @php $pMatch = $matchKey !== '' ? $matchKey : ('line:'.$lineId); @endphp
                             <td data-oc-col="p-0">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="js-oc-cell-value d-none" data-oc-original=""></span>
                                 <div class="js-oc-fali-badge {{ $faliPokrice ? '' : 'd-none' }}">
-                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliIzvodjenje ? 'Samo materijal — fali izvođenje' : 'Samo rad — fali materijal' }}</span>
+                                    <span class="badge text-bg-warning js-oc-fali-badge-text">{{ $faliBadgeText }}</span>
                                 </div>
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
@@ -1215,31 +1228,30 @@
                                 @if($canWriteCell)
                                     <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                 @endif
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:status', 'note' => $rowNotes['p:status'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             <td class="oc-pin oc-pin-sifra {{ $pSifraNote !== '' ? 'oc-cell-has-izmena' : '' }}" data-oc-col="p-1" data-oc-pin="p-1">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value fw-semibold" data-oc-original="{{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}">{{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}</span>
                                 @if(! empty($row['redni_broj']))
                                     <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
                                 @endif
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             <td class="oc-pin oc-pin-opis {{ $pOpisNote !== '' ? 'oc-cell-has-izmena' : '' }}" style="min-width:180px;max-width:320px;" data-oc-col="p-2" data-oc-pin="p-2"
                                 @if($opisFileTip !== '') title="{{ $opisFileTip }}" @endif>
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value" data-oc-original="{{ $pOpisOrig }}">{!! $row['opis_html'] !!}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:opis', 'note' => $rowNotes['p:opis'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             <td class="{{ $pJmNote !== '' ? 'oc-cell-has-izmena' : '' }}" data-oc-col="p-3">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:jm', 'note' => $rowNotes['p:jm'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value" data-oc-original="{{ $pJmOrig !== '' ? $pJmOrig : '—' }}">{{ $pJmOrig !== '' ? $pJmOrig : '—' }}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:jm', 'note' => $rowNotes['p:jm'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             <td class="{{ $pKolNote !== '' ? 'oc-cell-has-izmena' : '' }}" data-oc-col="p-4">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value" data-oc-original="{{ $pKolOrig !== '' ? $pKolOrig : '—' }}">{{ $pKolOrig !== '' ? $pKolOrig : '—' }}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:kol', 'note' => $rowNotes['p:kol'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             @php
                                 $origCena = $row['predmer_cena'] === null || $row['predmer_cena'] === '' ? '—' : $fmtPrice($row['predmer_cena']);
@@ -1267,32 +1279,32 @@
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-5"
                                 data-bid-id="">
-                                <span class="js-oc-cell-value js-oc-pick-value"
-                                      data-oc-predmer-kind="cena"
-                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>@if($showFiOnPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiForm ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiForm) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru / pečatu" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                                 @include('offer-comparison.partials.cell-note', [
-                                    'matchKey' => $matchKey,
+                                    'matchKey' => $pMatch,
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
                                     'canWrite' => $canWriteCell,
                                     'fiEdit' => $canOpenFiForm,
                                 ])
+                                <span class="js-oc-cell-value js-oc-pick-value"
+                                      data-oc-predmer-kind="cena"
+                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>@if($showFiOnPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiForm ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiForm) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru / pečatu" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"
                                 data-bid-id="">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="ukupno"
                                       data-oc-original="{{ $origUkupno }}">{{ $dispUkupno }}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                             </td>
                             @php
                                 $pIspOrig = trim((string) ($row['predmer_isporuka'] ?? ''));
                             @endphp
                             <td class="{{ $pIspNote !== '' ? 'oc-cell-has-izmena' : '' }}" data-oc-col="p-7">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value" data-oc-original="{{ $pIspOrig !== '' ? $pIspOrig : '—' }}">{{ $pIspOrig !== '' ? $pIspOrig : '—' }}</span>
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'p:isporuka', 'note' => $rowNotes['p:isporuka'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                             </td>
                             @endif
                             @include('offer-comparison.partials.bid-cells', ['appliedFi' => $appliedFi, 'fiBadgeLabel' => $fiBadgeLabel])

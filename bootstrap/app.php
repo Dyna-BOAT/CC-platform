@@ -37,12 +37,17 @@ return $app
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
         ]);
 
-        $middleware->web(append: [
-            \App\Http\Middleware\HandleInertiaRequests::class,
+        // Inertia middleware only when package is installed (avoids 500 if composer install
+        // has not yet run on the server after adding inertiajs/inertia-laravel).
+        $webAppend = [
             \App\Http\Middleware\SetPlatformLocale::class,
             \App\Http\Middleware\ShareUiMenuContext::class,
             \App\Http\Middleware\EnsureUserIsActive::class,
-        ]);
+        ];
+        if (class_exists(\Inertia\Middleware::class)) {
+            array_unshift($webAppend, \App\Http\Middleware\HandleInertiaRequests::class);
+        }
+        $middleware->web(append: $webAppend);
 
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

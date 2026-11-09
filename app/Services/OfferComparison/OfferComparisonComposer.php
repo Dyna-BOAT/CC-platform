@@ -6,6 +6,7 @@ use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Support\LocalizedNumber;
+use App\Support\OfferBidQuantity;
 use Illuminate\Support\Collection;
 
 /**
@@ -70,17 +71,20 @@ class OfferComparisonComposer
      */
     public function composeLine(OfferComparisonLine $line, Collection $bids): array
     {
-        $coverage = $line->priceCoverage($bids);
+        $coverage = $line->priceCoverage($bids, false, $this->comparison);
         $selectedBidId = $coverage['combined'];
         $source = 'Predmer investitora';
         $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
-        $kolicina = $line->in_predmer && $line->predmer_kolicina !== null
+        $predmerQty = $line->in_predmer && $line->predmer_kolicina !== null
             ? (float) $line->predmer_kolicina
             : null;
+        $kolicina = $predmerQty;
         $ukupno = $line->predmer_ukupno !== null ? (float) $line->predmer_ukupno : null;
         $isporuka = $this->trimOrNull($line->predmer_isporuka ?? null);
         $opis = $line->opis;
         $jm = $line->jm;
+        $qtyCovered = 0.0;
+        $offerQtyParts = [];
 
         if ($selectedBidId) {
             $v = $line->valueForBid($selectedBidId);
@@ -89,8 +93,9 @@ class OfferComparisonComposer
                 $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
                 $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
                 $cena = $izmena ?? ($v->cena !== null ? (float) $v->cena : null);
+                $offerQty = $this->pricingQty($line, (int) $selectedBidId, $predmerQty, $v);
                 if (! $line->in_predmer) {
-                    $kolicina = $v->kolicina !== null ? (float) $v->kolicina : $kolicina;
+                    $kolicina = $offerQty ?? $kolicina;
                     if (filled($v->opis)) {
                         $opis = $v->opis;
                     }
@@ -100,17 +105,26 @@ class OfferComparisonComposer
                     $isporuka = $bidIsporuka;
                 }
                 $ukupno = $this->multiplyOrFallback(
-                    $kolicina,
+                    $offerQty,
                     $cena,
                     $izmena !== null ? null : ($v->ukupno !== null ? (float) $v->ukupno : null)
                 );
+                if ($offerQty !== null) {
+                    $qtyCovered = $offerQty;
+                    $offerQtyParts['puna'] = $offerQty;
+                }
             } else {
                 $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
                 if ($izmena !== null) {
                     $bid = $bids->firstWhere('id', $selectedBidId);
                     $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
                     $cena = $izmena;
-                    $ukupno = $this->multiplyOrFallback($kolicina, $cena, null);
+                    $offerQty = $this->pricingQty($line, (int) $selectedBidId, $predmerQty, null);
+                    $ukupno = $this->multiplyOrFallback($offerQty, $cena, null);
+                    if ($offerQty !== null) {
+                        $qtyCovered = $offerQty;
+                        $offerQtyParts['puna'] = $offerQty;
+                    }
                 } else {
                     $selectedBidId = null;
                     $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
@@ -118,8 +132,9 @@ class OfferComparisonComposer
             }
         } elseif ($coverage['rad'] || $coverage['materijal']) {
             $parts = [];
-            $cena = 0.0;
+            $ukupnoSum = 0.0;
             $hasCena = false;
+            $unitSum = 0.0;
             foreach (['rad' => 'Izvođenje', 'materijal' => 'Materijal'] as $slot => $label) {
                 $slotId = $coverage[$slot];
                 if (! $slotId) {
@@ -130,8 +145,15 @@ class OfferComparisonComposer
                 if ($izmena === null && (! $v || $this->isMissing($v) || $v->cena === null)) {
                     continue;
                 }
+                $unit = $izmena ?? (float) $v->cena;
+                $slotQty = $this->pricingQty($line, (int) $slotId, $predmerQty, $v);
                 $hasCena = true;
-                $cena += $izmena ?? (float) $v->cena;
+                $unitSum += $unit;
+                if ($slotQty !== null) {
+                    $ukupnoSum += $unit * $slotQty;
+                    $offerQtyParts[$slot] = $slotQty;
+                    $qtyCovered = max($qtyCovered, $slotQty);
+                }
                 $bid = $bids->firstWhere('id', $slotId);
                 $parts[] = $label.': '.($bid ? $bid->displayLabel() : ('Ponuda #'.$slotId));
                 $bidIsporuka = $v ? $this->trimOrNull($v->isporuka ?? null) : null;
@@ -141,7 +163,13 @@ class OfferComparisonComposer
             }
             if ($hasCena) {
                 $source = implode(' + ', $parts);
-                $ukupno = $this->multiplyOrFallback($kolicina, $cena, null);
+                if ($predmerQty !== null && abs($predmerQty) > 1e-12 && $ukupnoSum > 0) {
+                    $cena = round($ukupnoSum / $predmerQty, 6);
+                    $ukupno = round($ukupnoSum, 4);
+                } else {
+                    $cena = $unitSum;
+                    $ukupno = $this->multiplyOrFallback($predmerQty, $cena, $ukupnoSum > 0 ? round($ukupnoSum, 4) : null);
+                }
                 $selectedBidId = $coverage['rad'] ?: $coverage['materijal'];
             } else {
                 $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
@@ -170,6 +198,9 @@ class OfferComparisonComposer
             'included' => $included,
             'naknadni_radovi' => $naknadni,
             'oznaka' => $naknadni ? 'Naknadna pozicija' : '',
+            'qty_covered' => $qtyCovered > 0 ? $qtyCovered : null,
+            'offer_qty_parts' => $offerQtyParts,
+            'fali_kolicina' => ! empty($coverage['fali_kolicina']),
         ];
     }
 
@@ -193,6 +224,28 @@ class OfferComparisonComposer
         $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
 
         return LocalizedNumber::parse($note);
+    }
+
+    /**
+     * Količina za obračun JC×kol: izmena/ponuda (kad ima comparison), inače predmer ili vrednost iz bida.
+     */
+    private function pricingQty(
+        OfferComparisonLine $line,
+        int $bidId,
+        ?float $predmerQty,
+        ?OfferComparisonLineValue $value
+    ): ?float {
+        if ($this->comparison !== null) {
+            return OfferBidQuantity::forPricing($this->comparison, $line, $bidId, $predmerQty);
+        }
+        if ($line->in_predmer) {
+            return $predmerQty;
+        }
+        if ($value && $value->kolicina !== null && $value->kolicina !== '') {
+            return (float) $value->kolicina;
+        }
+
+        return $predmerQty;
     }
 
     private function bindValueColumns(OfferComparison $comparison): void

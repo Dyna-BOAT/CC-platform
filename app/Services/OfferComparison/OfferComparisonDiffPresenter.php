@@ -48,7 +48,8 @@ class OfferComparisonDiffPresenter
                 $gridRows[(string) $line->match_key] ?? null,
                 $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
                 $comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet),
-                $gridHeaders
+                $gridHeaders,
+                $comparison
             );
         }
 
@@ -95,7 +96,7 @@ class OfferComparisonDiffPresenter
 
         $missingMaterijalCount = 0;
         foreach ($rows as $row) {
-            if (! empty($row['fali_materijal']) || ! empty($row['fali_izvodjenje'])) {
+            if (! empty($row['fali_materijal']) || ! empty($row['fali_izvodjenje']) || ! empty($row['fali_kolicina'])) {
                 $missingMaterijalCount++;
             }
         }
@@ -123,6 +124,7 @@ class OfferComparisonDiffPresenter
         bool $materialOnlySheet = false,
         bool $excludedFromObrada = false,
         array $gridHeaders = [],
+        ?OfferComparison $comparison = null,
     ): array
     {
         $predmerIsporuka = $this->resolveIsporuka($line->predmer_isporuka ?? null, $line->opis);
@@ -173,12 +175,13 @@ class OfferComparisonDiffPresenter
             ? '<span class="text-success fw-semibold">'.e((string) ($line->opis ?: '—')).'</span>'
             : e((string) ($line->opis ?: '—'));
 
-        $coverage = $line->priceCoverage($bids, $materialOnlySheet);
+        $coverage = $line->priceCoverage($bids, $materialOnlySheet, $comparison);
         $selectedBidId = $coverage['combined'];
         $vanBroja = $excludedFromObrada || ! $line->isObradaPosition();
         $faliMaterijal = $vanBroja ? false : $coverage['fali_materijal'];
         $faliIzvodjenje = $vanBroja ? false : $coverage['fali_izvodjenje'];
-        if ($faliMaterijal || $faliIzvodjenje) {
+        $faliKolicina = $vanBroja ? false : ! empty($coverage['fali_kolicina']);
+        if ($faliMaterijal || $faliIzvodjenje || $faliKolicina) {
             $filters[] = 'fali_materijal';
         }
 
@@ -213,6 +216,7 @@ class OfferComparisonDiffPresenter
             'selected_materijal_bid_id' => $coverage['materijal'],
             'fali_materijal' => $faliMaterijal,
             'fali_izvodjenje' => $faliIzvodjenje,
+            'fali_kolicina' => $faliKolicina,
             'van_obrade' => $excludedFromObrada,
             'nije_pozicija' => ! $line->isObradaPosition(),
             'naknadni_radovi' => $naknadniRadovi,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OfferBidQuantity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,11 +71,12 @@ class OfferComparisonLine extends Model
 
     /**
      * Pokriće cene: puna ponuda (rad i materijal) ili posebno izvođenje i materijal.
+     * Količina: izabrane ponude (sa izmenama) moraju pokriti predmer količinu.
      *
      * @param  Collection<int, OfferComparisonBid>  $bids
-     * @return array{combined: ?int, rad: ?int, materijal: ?int, fali_materijal: bool, fali_izvodjenje: bool}
+     * @return array{combined: ?int, rad: ?int, materijal: ?int, fali_materijal: bool, fali_izvodjenje: bool, fali_kolicina: bool}
      */
-    public function priceCoverage(Collection $bids, bool $materialOnlySheet = false): array
+    public function priceCoverage(Collection $bids, bool $materialOnlySheet = false, ?OfferComparison $comparison = null): array
     {
         $combined = $this->selected_bid_id ? (int) $this->selected_bid_id : null;
         $rad = $this->selected_rad_bid_id ? (int) $this->selected_rad_bid_id : null;
@@ -94,6 +96,20 @@ class OfferComparisonLine extends Model
         $hasQty = $this->predmer_kolicina !== null;
         $faliMaterijal = $hasQty && $combined === null && $rad !== null && $mat === null;
         $faliIzvodjenje = ! $materialOnlySheet && $hasQty && $combined === null && $mat !== null && $rad === null;
+        $faliKolicina = false;
+        if ($comparison && $hasQty) {
+            $predmerQty = (float) $this->predmer_kolicina;
+            $slotIds = $combined
+                ? [$combined]
+                : array_values(array_filter([$rad, $mat]));
+            foreach ($slotIds as $slotId) {
+                $offerQty = OfferBidQuantity::effective($comparison, $this, (int) $slotId);
+                if (! OfferBidQuantity::coversPredmer($offerQty, $predmerQty)) {
+                    $faliKolicina = true;
+                    break;
+                }
+            }
+        }
 
         return [
             'combined' => $combined,
@@ -101,18 +117,22 @@ class OfferComparisonLine extends Model
             'materijal' => $mat,
             'fali_materijal' => $faliMaterijal,
             'fali_izvodjenje' => $faliIzvodjenje,
+            'fali_kolicina' => $faliKolicina,
         ];
     }
 
     /**
      * Pozicija je popunjena kada je izabrana ponuda za rad i za materijal,
-     * ili jedna ponuda koja pokriva rad i materijal.
+     * ili jedna ponuda koja pokriva rad i materijal, i količine pokrivaju predmer.
      *
      * @param  Collection<int, OfferComparisonBid>  $bids
      */
-    public function isFullyCovered(Collection $bids, bool $materialOnlySheet = false): bool
+    public function isFullyCovered(Collection $bids, bool $materialOnlySheet = false, ?OfferComparison $comparison = null): bool
     {
-        $coverage = $this->priceCoverage($bids, $materialOnlySheet);
+        $coverage = $this->priceCoverage($bids, $materialOnlySheet, $comparison);
+        if (! empty($coverage['fali_kolicina'])) {
+            return false;
+        }
         if ($materialOnlySheet) {
             return $coverage['combined'] !== null || $coverage['materijal'] !== null;
         }

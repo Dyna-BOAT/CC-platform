@@ -176,7 +176,11 @@ class OfferComparison extends Model
         }
         $bids = $this->relationLoaded('bids') ? $this->bids : $this->bids()->get();
 
-        return $line->isFullyCovered($bids, $this->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
+        return $line->isFullyCovered(
+            $bids,
+            $this->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+            $this
+        );
     }
 
     public function sheetRole(?string $file, ?string $sheet): ?string

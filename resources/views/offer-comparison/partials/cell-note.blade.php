@@ -23,6 +23,9 @@
         && ! empty($digitron);
     // JC/cena: note je sama cena (pick). Ostale ćelije: original + izmena.
     $isJmQtyNote = (bool) preg_match('/^(g:\d+|p:(kolicina|jm|opis|sifra|isporuka|kol|status)|b:\d+:(kol|jm|opis|isp|uk|c\d+))$/', $cellKeyStr);
+    // JM / količina: jedan red + Enter čuva. Opis i ostalo ostaju textarea.
+    $isSingleLineEdit = ! empty($forceSingleLine)
+        || (bool) preg_match('/^(p:(kolicina|kol|jm)|b:\d+:(kol|jm))$/', $cellKeyStr);
     $showDualValues = (! $isJcPick && ! $isPriceNote && ($isJmQtyNote || $noteText !== ''))
         || ! empty($showOriginalAndIzmena);
     $showNoteText = $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
@@ -35,20 +38,22 @@
         $activeBidType = 'radimaterijal';
     }
 @endphp
-@if(($matchKey ?? '') !== '' && ($cellKey ?? '') !== '')
+@if(($cellKey ?? '') !== '')
     @php
+        $toolsMatchKey = trim((string) ($matchKey ?? ''));
         $isPredmerCellTools = (bool) preg_match('/^(g:\d+|p:[a-z]+)$/', (string) ($cellKey ?? ''));
         $predmerJcFiPopup = $isPredmerCellTools && ! empty($fiEdit);
+        $toolsAlwaysVisible = $isPredmerCellTools || $isSingleLineEdit || ! empty($showOriginalAndIzmena);
     @endphp
-    <div class="oc-cell-tools js-oc-cell-tools {{ $isPredmerCellTools ? 'oc-predmer-tools' : '' }}"
-         data-match-key="{{ $matchKey }}"
+    <div class="oc-cell-tools js-oc-cell-tools {{ $toolsAlwaysVisible ? 'oc-predmer-tools' : '' }}"
+         data-match-key="{{ $toolsMatchKey }}"
          data-cell-key="{{ $cellKey }}"
          @if($predmerJcFiPopup) data-oc-fi-popup="1" @endif>
         @if($canWrite ?? false)
             <button type="button"
-                    class="btn btn-link btn-sm p-0 {{ $isPredmerCellTools ? 'text-dark' : 'text-secondary' }} js-oc-cell-pencil {{ $predmerJcFiPopup ? 'js-oc-predmer-jc-edit' : '' }}"
+                    class="btn btn-link btn-sm p-0 {{ $toolsAlwaysVisible ? 'text-dark' : 'text-secondary' }} js-oc-cell-pencil {{ $predmerJcFiPopup ? 'js-oc-predmer-jc-edit' : '' }}"
                     title="{{ $predmerJcFiPopup ? 'Izmena JC ili FI % (popup)' : 'Izmena ćelije' }}">
-                <i class="bi bi-pencil"></i>
+                <i class="bi bi-pencil" aria-hidden="true"></i>
             </button>
             {{-- Na predmeru: olovčica (+ satić). Na JC predmera olovčica otvara FI/JC popup. Digitron/% samo na ponudama. --}}
             @if(! $isPredmerCellTools && ($digitron ?? false))
@@ -98,10 +103,19 @@
          @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span></div>
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
-            <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — čuva se odmah">{{ $noteText }}</textarea>
+            @if($isSingleLineEdit)
+                <input type="text"
+                       class="form-control form-control-sm js-oc-cell-input"
+                       maxlength="2000"
+                       value="{{ $noteText }}"
+                       placeholder="Izmena — Enter čuva"
+                       autocomplete="off">
+            @else
+                <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — čuva se odmah">{{ $noteText }}</textarea>
+            @endif
             <div class="d-flex gap-1 mt-1 align-items-center">
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 js-oc-cell-cancel">Otkaži</button>
-                <span class="small text-muted">Čuva se automatski</span>
+                <span class="small text-muted">{{ $isSingleLineEdit ? 'Enter = sačuvaj' : 'Čuva se automatski' }}</span>
             </div>
         </div>
     @endif

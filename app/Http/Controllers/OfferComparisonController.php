@@ -1602,7 +1602,15 @@ class OfferComparisonController extends Controller
         $matchKey = trim($data['match_key']);
         $cellKey = $data['cell_key'];
         $text = trim((string) ($data['text'] ?? ''));
-        $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        $line = null;
+        if (preg_match('/^line:(\d+)$/', $matchKey, $lineKeyMatch)) {
+            $line = $comparison->lines()->whereKey((int) $lineKeyMatch[1])->first();
+            if ($line) {
+                $matchKey = (string) $line->match_key;
+            }
+        } else {
+            $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        }
         abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
         if (preg_match('/^b:(\d+):/', $cellKey, $bidMatch)) {
             abort_unless($comparison->bids()->whereKey((int) $bidMatch[1])->exists(), 422, 'Ponuda nije deo ovog poređenja.');
@@ -1641,20 +1649,10 @@ class OfferComparisonController extends Controller
 
         $jmKolRole = $this->jmOrQtyCellRole($comparison, $line, $cellKey);
         $mirroredNotes = [];
+        // Bez uzajamnog kopiranja: izmena količine/JM važi samo za tu ćeliju (ponuda ili predmer).
         if ($jmKolRole !== null) {
             try {
-                $mirroredNotes = $this->mirrorJmOrQtyNotes(
-                    $comparison,
-                    $line,
-                    $matchKey,
-                    $cellKey,
-                    $jmKolRole,
-                    $text,
-                    (int) Auth::id(),
-                    (string) (Auth::user()?->name ?: 'Korisnik'),
-                    now()->format('d.m.Y H:i')
-                );
-                $this->applyJmOrQtyLineFields($comparison, $line, $jmKolRole, $text);
+                $this->applyJmOrQtyLineFields($comparison, $line, $jmKolRole, $text, $cellKey);
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -1707,7 +1705,34 @@ class OfferComparisonController extends Controller
             }
         }
 
-        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null;
+        $qtyRecalc = [];
+        if ($jmKolRole === 'kolicina' && $line->hasChosenPrice()) {
+            try {
+                $freshComparison = $comparison->fresh(['tender', 'bids']);
+                $freshLine = $line->fresh(['values']);
+                $composedLine = $this->pricedLineForPredmer($freshComparison, $freshLine);
+                $coverage = $freshLine->priceCoverage(
+                    $freshComparison->bids,
+                    $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
+                    $freshComparison
+                );
+                $freshComparison->loadMissing('lines');
+                $gaps = $this->priceGapRows($freshComparison);
+                $qtyRecalc = [
+                    'recalculated' => true,
+                    'composed' => $composedLine,
+                    'fali_materijal' => $coverage['fali_materijal'],
+                    'fali_izvodjenje' => $coverage['fali_izvodjenje'],
+                    'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
+                    'gaps' => $gaps,
+                    'missing_materijal_count' => count($gaps),
+                ];
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null || $qtyRecalc !== [];
         $formulaCells = [];
         if ($needsFormula && $this->comparisonHasFormulaGrids($comparison)) {
             try {
@@ -1732,7 +1757,7 @@ class OfferComparisonController extends Controller
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,
-        ], $recalc, $rucna, $predmer));
+        ], $recalc, $rucna, $predmer, $qtyRecalc));
     }
 
     public function storeBidCellType(Request $request, OfferComparison $comparison)
@@ -1804,7 +1829,8 @@ class OfferComparisonController extends Controller
             }
             $coverage = $line->priceCoverage(
                 $comparison->bids,
-                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+                $comparison
             );
         }
 
@@ -1840,6 +1866,7 @@ class OfferComparisonController extends Controller
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
             'fali_materijal' => $coverage['fali_materijal'] ?? false,
             'fali_izvodjenje' => $coverage['fali_izvodjenje'] ?? false,
+            'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
             'composed' => $composedLine,
             'formula_pending' => $isPicked && $this->comparisonHasFormulaGrids($comparison),
         ]);
@@ -3352,16 +3379,25 @@ class OfferComparisonController extends Controller
      */
     private function quantityForTotal(OfferComparison $comparison, OfferComparisonLine $line, ?array $composedLine): ?float
     {
-        // Izmena količine / predmer_kolicina imaju prednost (grid zadržava original).
-        $fromPredmer = $this->predmerQuantity($comparison, $line);
-        if ($fromPredmer !== null) {
-            return $fromPredmer;
-        }
-        if (is_array($composedLine) && ($composedLine['kolicina'] ?? null) !== null && $composedLine['kolicina'] !== '') {
-            return (float) $composedLine['kolicina'];
+        // R+M: JC je ponderisan na predmer količinu → ukupno = JC × predmer.
+        if (is_array($composedLine)) {
+            $parts = is_array($composedLine['offer_qty_parts'] ?? null) ? $composedLine['offer_qty_parts'] : [];
+            if (isset($parts['rad']) || isset($parts['materijal'])) {
+                $fromPredmer = $this->predmerQuantity($comparison, $line);
+                if ($fromPredmer !== null) {
+                    return $fromPredmer;
+                }
+            }
+            // RM / jedna ponuda: obračun na količini iz ponude (ili izmeni).
+            if (($composedLine['qty_covered'] ?? null) !== null && $composedLine['qty_covered'] !== '') {
+                return (float) $composedLine['qty_covered'];
+            }
+            if (($composedLine['kolicina'] ?? null) !== null && $composedLine['kolicina'] !== '') {
+                return (float) $composedLine['kolicina'];
+            }
         }
 
-        return null;
+        return $this->predmerQuantity($comparison, $line);
     }
 
     public function updateDraftComment(
@@ -4453,7 +4489,8 @@ class OfferComparisonController extends Controller
         }
         $coverage = $line->priceCoverage(
             $comparison->bids,
-            $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet)
+            $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+            $comparison
         );
         $gaps = $this->priceGapRows($comparison);
         $missingMaterijalCount = count($gaps);
@@ -4473,6 +4510,7 @@ class OfferComparisonController extends Controller
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
             'fali_materijal' => $coverage['fali_materijal'],
             'fali_izvodjenje' => $coverage['fali_izvodjenje'],
+            'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
             'gaps' => $gaps,
             'worked_by_name' => $workerName,
             'worked_names' => $workedNames,
@@ -5511,8 +5549,12 @@ class OfferComparisonController extends Controller
             if (! $comparison->lineCountsForObrada($line)) {
                 continue;
             }
-            $coverage = $line->priceCoverage($bids, $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet));
-            if (! $coverage['fali_materijal'] && ! $coverage['fali_izvodjenje']) {
+            $coverage = $line->priceCoverage(
+                $bids,
+                $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+                $comparison
+            );
+            if (! $coverage['fali_materijal'] && ! $coverage['fali_izvodjenje'] && empty($coverage['fali_kolicina'])) {
                 continue;
             }
             $label = trim((string) ($line->sifra ?: ''));
@@ -5522,11 +5564,18 @@ class OfferComparisonController extends Controller
             if ($label === '') {
                 $label = 'pozicija #'.$line->id;
             }
+            $reason = match (true) {
+                ! empty($coverage['fali_kolicina']) && ($coverage['fali_materijal'] || $coverage['fali_izvodjenje'])
+                    => ($coverage['fali_materijal'] ? 'fali materijal' : 'fali izvođenje').' + fali količina',
+                ! empty($coverage['fali_kolicina']) => 'fali količina',
+                $coverage['fali_materijal'] => 'fali materijal',
+                default => 'fali izvođenje',
+            };
             $out[] = [
                 'file' => trim((string) ($line->source_file ?: 'Bez fajla')),
                 'sheet' => trim((string) ($line->source_sheet ?: '')),
                 'label' => $label,
-                'reason' => $coverage['fali_materijal'] ? 'fali materijal' : 'fali izvođenje',
+                'reason' => $reason,
             ];
         }
 
@@ -6398,96 +6447,39 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * Uzajamno upiši JM/količinu izmenu na predmer i sve ponude u istom redu.
-     *
-     * @return list<array{cell_key: string, text: string, name: string, at: string, has_history: bool}>
+     * Ažuriraj samo ciljanu ćeliju: ponuda → line_value te ponude; predmer → predmer polje.
+     * Bez uzajamnog kopiranja na ostale kolone/ponude.
      */
-    private function mirrorJmOrQtyNotes(
-        OfferComparison $comparison,
-        OfferComparisonLine $line,
-        string $matchKey,
-        string $sourceCellKey,
-        string $role,
-        string $text,
-        int $userId,
-        string $name,
-        string $at
-    ): array {
-        $comparison->loadMissing('bids');
-        $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
-        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
-        $targets = [];
-
-        $predmerIndex = $this->predmerColumnIndex($comparison, $line, $role);
-        if ($predmerIndex !== null) {
-            $targets[] = 'g:'.$predmerIndex;
-        }
-        $targets[] = 'p:'.$role;
-        $bidSuffix = $role === 'kolicina' ? 'kol' : 'jm';
-        foreach ($comparison->bids as $bid) {
-            $targets[] = 'b:'.(int) $bid->id.':'.$bidSuffix;
-        }
-
-        $mirrored = [];
-        foreach (array_values(array_unique($targets)) as $targetKey) {
-            if ($targetKey === $sourceCellKey) {
-                continue;
-            }
-            $existing = is_array($rowNotes[$targetKey] ?? null) ? $rowNotes[$targetKey] : null;
-            $saved = CellNoteHistory::apply($existing, $text, $userId, $name, $at);
-            if ($saved === null) {
-                unset($rowNotes[$targetKey]);
-                $mirrored[] = [
-                    'cell_key' => $targetKey,
-                    'text' => '',
-                    'name' => '',
-                    'at' => '',
-                    'has_history' => CellNoteHistory::entries($existing) !== [],
-                ];
-            } else {
-                $rowNotes[$targetKey] = $saved;
-                $mirrored[] = [
-                    'cell_key' => $targetKey,
-                    'text' => (string) ($saved['text'] ?? ''),
-                    'name' => (string) ($saved['name'] ?? ''),
-                    'at' => (string) ($saved['at'] ?? ''),
-                    'has_history' => CellNoteHistory::entries($saved) !== [],
-                ];
-            }
-        }
-
-        if ($rowNotes === []) {
-            unset($notes[$matchKey]);
-        } else {
-            $notes[$matchKey] = $rowNotes;
-        }
-        $meta['cell_notes'] = $notes;
-        $comparison->update(['meta' => $meta]);
-
-        return $mirrored;
-    }
-
     private function applyJmOrQtyLineFields(
         OfferComparison $comparison,
         OfferComparisonLine $line,
         string $role,
-        string $text
+        string $text,
+        string $cellKey = ''
     ): void {
         if ($role === 'kolicina') {
             $qty = $text === '' ? null : LocalizedNumber::parse($text);
             if ($text !== '' && $qty === null) {
                 $qty = ManualCalcPrice::fromText($text);
             }
+            if (preg_match('/^b:(\d+):kol$/', $cellKey, $bidMatch)) {
+                OfferComparisonLineValue::query()
+                    ->where('offer_comparison_line_id', $line->id)
+                    ->where('offer_comparison_bid_id', (int) $bidMatch[1])
+                    ->update(['kolicina' => $qty]);
+
+                return;
+            }
+            // Predmer količina (p:kol / g:N) — ne dira količine ponuda.
             $line->update(['predmer_kolicina' => $qty]);
-            OfferComparisonLineValue::query()
-                ->where('offer_comparison_line_id', $line->id)
-                ->update(['kolicina' => $qty]);
 
             return;
         }
 
         if ($role === 'jm') {
+            if (preg_match('/^b:\d+:jm$/', $cellKey)) {
+                return;
+            }
             $line->update(['jm' => $text === '' ? null : mb_substr($text, 0, 64)]);
         }
     }

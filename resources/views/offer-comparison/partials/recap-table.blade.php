@@ -8,8 +8,11 @@
     $offerByExcel = is_array($offerByExcel ?? null) ? $offerByExcel : [];
     $offerCenaIndex = isset($offerCenaIndex) && $offerCenaIndex !== '' && $offerCenaIndex !== null ? (int) $offerCenaIndex : null;
     $offerUkupnoIndex = isset($offerUkupnoIndex) && $offerUkupnoIndex !== '' && $offerUkupnoIndex !== null ? (int) $offerUkupnoIndex : null;
+    $offerKolIndex = isset($offerKolIndex) && $offerKolIndex !== '' && $offerKolIndex !== null ? (int) $offerKolIndex : null;
     $formulaCellsOnly = ! empty($formulaCellsOnly);
     $allowInsert = ! empty($allowInsert);
+    $canWriteOffer = ! empty($canWriteOffer);
+    $canAdjustSelectedFi = ! empty($canAdjustSelectedFi);
     $offerBids = ($offerCols && isset($bids)) ? $bids : collect();
     $offerBidColumns = ($offerCols && isset($bidColumns) && is_array($bidColumns)) ? $bidColumns : [];
     $offerHead = $offerCols && $offerBids->isNotEmpty() && $offerBidColumns !== [];
@@ -238,7 +241,9 @@
                                         $hover = trim($address.' — '.$formula);
                                     }
                                     $isUnitPrice = ! $formulaCellsOnly && $formula === '' && ! $isTotalColumn && $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
+                                    $isKolCell = ! $formulaCellsOnly && $offerKolIndex !== null && $gridIndex === $offerKolIndex;
                                     $unitOriginal = $text;
+                                    $cellOriginal = $text;
                                     $unitFilled = false;
                                     if ($isUnitPrice && is_array($offer) && is_string($offer['cena_fill'] ?? null) && $offer['cena_fill'] !== '') {
                                         $text = $offer['cena_fill'];
@@ -253,16 +258,47 @@
                                             ? (string) (int) round($offerFi)
                                             : rtrim(rtrim(number_format($offerFi, 2, ',', ''), '0'), ',');
                                     }
+                                    $canEditPredmerCell = $canWriteOffer && ! $formulaCellsOnly && $lineId > 0 && is_array($offer);
+                                    $predmerMatchKey = is_array($offer) ? trim((string) ($offer['match_key'] ?? '')) : '';
+                                    if ($predmerMatchKey === '' && $lineId > 0) {
+                                        $predmerMatchKey = 'line:'.$lineId;
+                                    }
+                                    $predmerNotes = is_array($offer['notes'] ?? null) ? $offer['notes'] : [];
+                                    $predmerCellKey = 'g:'.$gridIndex;
+                                    $predmerNote = $predmerNotes[$predmerCellKey] ?? null;
+                                    $predmerNoteText = is_array($predmerNote) ? trim((string) ($predmerNote['text'] ?? '')) : '';
+                                    $predmerHasIzmena = $predmerNoteText !== '';
+                                    $predmerKind = $isUnitPrice ? 'cena' : ($isTotalColumn ? 'ukupno' : ($isKolCell ? 'kolicina' : null));
+                                    $canOpenFiOnCell = $isUnitPrice && $canAdjustSelectedFi && is_array($offer) && (
+                                        ! empty($offer['selected_bid']) || ! empty($offer['selected_rad']) || ! empty($offer['selected_mat'])
+                                    );
                                 @endphp
-                                <td data-oc-col="g-{{ $gridIndex }}"
+                                <td class="{{ $predmerHasIzmena && ! $isUnitPrice && ! $isTotalColumn ? 'oc-cell-has-izmena' : '' }} {{ $isUnitPrice ? 'js-oc-pick oc-pick-predmer' : '' }}"
+                                    data-oc-col="g-{{ $gridIndex }}"
                                     @if($hover !== '') title="{{ $hover }}" @endif
                                     @if($address !== '') data-oc-addr="{{ $address }}" @endif
                                     @if((int) ($cell['rs'] ?? 1) > 1 && empty($recapRow['inserts'])) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
-                                    @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif>
+                                    @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif
+                                    @if($isUnitPrice) data-bid-id="" @endif>
+                                    @if($canEditPredmerCell)
+                                        @include('offer-comparison.partials.cell-note', [
+                                            'matchKey' => $predmerMatchKey,
+                                            'cellKey' => $predmerCellKey,
+                                            'note' => $predmerNote,
+                                            'canWrite' => true,
+                                            'fiEdit' => $canOpenFiOnCell,
+                                            'showOriginalAndIzmena' => (! $isUnitPrice && ! $isTotalColumn),
+                                            'forceSingleLine' => $isKolCell,
+                                        ])
+                                    @endif
+                                    @if($predmerHasIzmena && ! $isUnitPrice && ! $isTotalColumn)
+                                        <span class="oc-cell-original-label">Original</span>
+                                    @endif
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
-                                          @if($isUnitPrice) data-oc-predmer-kind="cena" data-oc-original="{{ $unitOriginal }}" @endif
-                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>@if($offerFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge" title="FI dodat pri izboru cene">FI {{ $offerFiLabel }}%</span>@endif
+                                          data-oc-original="{{ $isUnitPrice ? $unitOriginal : $cellOriginal }}"
+                                          @if($predmerKind) data-oc-predmer-kind="{{ $predmerKind }}" @endif
+                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>@if($offerFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiOnCell ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiOnCell) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru cene" @endif>FI {{ $offerFiLabel }}%</span>@endif
                                     @if($formulaCellsOnly && $hover !== '' && ($formula !== '' || preg_match('/^-?\d+(?:[.,]\d+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1))
                                         <div class="oc-xl-formula">{{ $hover }}</div>
                                     @endif
@@ -319,16 +355,49 @@
                                     @endif
                                     @php
                                         $insertIndex = (int) ($insertCell['i'] ?? 0);
-                                        $insertText = is_scalar($insertCell['t'] ?? null) ? (string) $insertCell['t'] : '';
+                                        $insertOriginal = is_scalar($insertCell['t'] ?? null) ? (string) $insertCell['t'] : '';
+                                        $insertText = $insertOriginal;
                                         $insertIsUnit = ! $formulaCellsOnly && $offerCenaIndex !== null && $insertIndex === $offerCenaIndex;
+                                        $insertIsKol = ! $formulaCellsOnly && $offerKolIndex !== null && $insertIndex === $offerKolIndex;
+                                        $insertIsTotal = ! $formulaCellsOnly && $offerUkupnoIndex !== null && $insertIndex === $offerUkupnoIndex;
                                         if ($insertIsUnit && is_array($insertOffer) && is_string($insertOffer['cena_fill'] ?? null) && $insertOffer['cena_fill'] !== '') {
                                             $insertText = $insertOffer['cena_fill'];
                                         }
+                                        $insertCanEdit = $canWriteOffer && ! $formulaCellsOnly && $insertLineId > 0 && is_array($insertOffer);
+                                        $insertMatchKey = is_array($insertOffer) ? trim((string) ($insertOffer['match_key'] ?? '')) : '';
+                                        if ($insertMatchKey === '' && $insertLineId > 0) {
+                                            $insertMatchKey = 'line:'.$insertLineId;
+                                        }
+                                        $insertNotes = is_array($insertOffer['notes'] ?? null) ? $insertOffer['notes'] : [];
+                                        $insertCellKey = 'g:'.$insertIndex;
+                                        $insertNote = $insertNotes[$insertCellKey] ?? null;
+                                        $insertNoteText = is_array($insertNote) ? trim((string) ($insertNote['text'] ?? '')) : '';
+                                        $insertHasIzmena = $insertNoteText !== '';
+                                        $insertKind = $insertIsUnit ? 'cena' : ($insertIsTotal ? 'ukupno' : ($insertIsKol ? 'kolicina' : null));
+                                        $insertFiEdit = $insertIsUnit && $canAdjustSelectedFi && is_array($insertOffer) && (
+                                            ! empty($insertOffer['selected_bid']) || ! empty($insertOffer['selected_rad']) || ! empty($insertOffer['selected_mat'])
+                                        );
                                     @endphp
-                                    <td data-oc-col="g-{{ $insertIndex }}"
+                                    <td class="{{ $insertHasIzmena && ! $insertIsUnit && ! $insertIsTotal ? 'oc-cell-has-izmena' : '' }}"
+                                        data-oc-col="g-{{ $insertIndex }}"
                                         @if((int) ($insertCell['cs'] ?? 1) > 1) colspan="{{ (int) $insertCell['cs'] }}" @endif>
+                                        @if($insertCanEdit)
+                                            @include('offer-comparison.partials.cell-note', [
+                                                'matchKey' => $insertMatchKey,
+                                                'cellKey' => $insertCellKey,
+                                                'note' => $insertNote,
+                                                'canWrite' => true,
+                                                'fiEdit' => $insertFiEdit,
+                                                'showOriginalAndIzmena' => (! $insertIsUnit && ! $insertIsTotal),
+                                                'forceSingleLine' => $insertIsKol,
+                                            ])
+                                        @endif
+                                        @if($insertHasIzmena && ! $insertIsUnit && ! $insertIsTotal)
+                                            <span class="oc-cell-original-label">Original</span>
+                                        @endif
                                         <span class="js-oc-cell-value {{ $insertIsUnit ? 'js-oc-pick-value' : '' }}"
-                                              @if($insertIsUnit) data-oc-predmer-kind="cena" data-oc-original="{{ is_scalar($insertCell['t'] ?? null) ? $insertCell['t'] : '' }}" @endif>{{ $insertText }}</span>
+                                              data-oc-original="{{ $insertOriginal }}"
+                                              @if($insertKind) data-oc-predmer-kind="{{ $insertKind }}" @endif>{{ $insertText }}</span>
                                     </td>
                                 @endforeach
                                 @if($offerHead)

@@ -232,16 +232,38 @@
     td:focus-within .js-oc-cell-pencil,
     td:focus-within .js-oc-digitron,
     td:focus-within .js-oc-cell-fi-edit { opacity: 1; }
-    /* Predmer kolone: samo olovčica (+ satić), uvek jasno vidljiva gore desno. */
+    /* Predmer / količina / JM: olovčica (+ satić) uvek vidljiva gore u ćeliji. */
     .oc-predmer-tools {
-        min-height: 1.1rem;
-        margin-bottom: 0.15rem;
+        display: flex !important;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 0.25rem;
+        min-height: 1.35rem;
+        margin: 0 0 0.25rem;
+        position: relative;
+        z-index: 8;
+        visibility: visible !important;
+        pointer-events: auto !important;
     }
     .oc-predmer-tools .js-oc-cell-pencil,
     .oc-predmer-tools .js-oc-cell-eye {
         opacity: 1 !important;
-        color: #212529 !important;
-        font-size: 0.95rem;
+        color: #111 !important;
+        font-size: 1rem;
+        line-height: 1;
+        padding: 0.15rem 0.3rem !important;
+        border: 1px solid #adb5bd;
+        border-radius: 0.25rem;
+        background: #fff !important;
+        text-decoration: none !important;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+    }
+    .oc-predmer-tools .js-oc-cell-pencil:hover,
+    .oc-predmer-tools .js-oc-cell-eye:hover {
+        background: #e9ecef !important;
+    }
+    #oc-cmp-scroll td:has(> .oc-predmer-tools) {
+        overflow: visible;
     }
     .oc-bid-type-badge {
         display: inline-block;
@@ -517,7 +539,8 @@
     #oc-cmp-scroll tr.js-cmp-row,
     #oc-cmp-scroll tr.js-oc-grid-row {
         content-visibility: auto;
-        contain-intrinsic-size: auto 2.75rem;
+        /* Više prostora zbog olovčice + original/izmena u ćeliji. */
+        contain-intrinsic-size: auto 3.75rem;
     }
     .oc-scroll-btn {
         position: absolute;
@@ -1421,16 +1444,16 @@
         @endif
 
         @php
-            $gapRows = collect($rows)->filter(fn ($r) => ! empty($r['fali_materijal']) || ! empty($r['fali_izvodjenje']));
+            $gapRows = collect($rows)->filter(fn ($r) => ! empty($r['fali_materijal']) || ! empty($r['fali_izvodjenje']) || ! empty($r['fali_kolicina']));
             $gapsByFile = $gapRows->groupBy(fn ($r) => trim((string) ($r['source_file'] ?? '')) !== '' ? $r['source_file'] : 'Bez fajla');
         @endphp
         <div id="oc-fali-materijal-summary"
              class="alert alert-warning py-2 mb-3 {{ $missingMaterijalCount > 0 ? '' : 'd-none' }}">
             <div>
                 <i class="bi bi-exclamation-triangle"></i>
-                Izabrana je cena <strong>samo rad</strong> ili <strong>samo materijal</strong> na
+                Nepotpuno pokriće (rad/materijal ili količina) na
                 <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
-                pozicija. Narandžasto je dok se ne izabere i druga strana, ili ponuda koja ima i rad i materijal.
+                pozicija. Narandžasto je dok se ne izabere i druga strana, ponuda RM, ili dovoljna količina.
             </div>
             <ul class="mb-0 mt-2 small" id="oc-fali-materijal-files">
                 @foreach($gapsByFile as $fileName => $fileRows)
@@ -1442,7 +1465,13 @@
                                 if (! empty($gr['redni_broj'])) {
                                     $gapLabel = $gapLabel !== '' ? $gapLabel.' / rb '.$gr['redni_broj'] : 'rb '.$gr['redni_broj'];
                                 }
-                                $gapReason = ! empty($gr['fali_materijal']) ? 'fali materijal' : 'fali izvođenje';
+                                $gapReason = match (true) {
+                                    ! empty($gr['fali_kolicina']) && ! empty($gr['fali_materijal']) => 'fali materijal + količina',
+                                    ! empty($gr['fali_kolicina']) && ! empty($gr['fali_izvodjenje']) => 'fali izvođenje + količina',
+                                    ! empty($gr['fali_kolicina']) => 'fali količina',
+                                    ! empty($gr['fali_materijal']) => 'fali materijal',
+                                    default => 'fali izvođenje',
+                                };
                                 $gapSheet = trim((string) ($gr['source_sheet'] ?? ''));
                             @endphp
                             <span class="badge text-bg-warning ms-1">{{ $gapLabel !== '' ? $gapLabel : 'pozicija' }}{{ $gapSheet !== '' ? ' · '.$gapSheet : '' }} · {{ $gapReason }}</span>
@@ -1901,7 +1930,7 @@
             {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             --}}
-            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal" data-cmp-label="Fali rad ili materijal">Fali rad ili materijal ({{ $missingMaterijalCount }})</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal" data-cmp-label="Fali rad, materijal ili količina">Fali rad, materijal ili količina ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
             <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
             <span class="small text-muted align-self-center"><span class="d-inline-block border border-2 rounded me-1" style="width:0.9rem;border-color:#8e44ad!important;"></span>Ljubičasti okvir: vrednost Excel ćelije se razlikuje</span>
@@ -3737,6 +3766,20 @@ document.addEventListener('click', function (e) {
                 const ukupno = composed.ukupno;
                 tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
                 }
+                if (typeof window.ocSetFaliMaterijal === 'function'
+                    && ('fali_materijal' in data || 'fali_izvodjenje' in data || 'fali_kolicina' in data)) {
+                    const reason = typeof window.ocFaliReasonFromData === 'function'
+                        ? window.ocFaliReasonFromData(data)
+                        : (data.fali_kolicina ? 'kolicina' : (data.fali_izvodjenje ? 'izvodjenje' : 'materijal'));
+                    window.ocSetFaliMaterijal(
+                        tr,
+                        !!(data.fali_materijal || data.fali_izvodjenje || data.fali_kolicina),
+                        reason
+                    );
+                }
+                if (Array.isArray(data.gaps) && typeof window.ocRenderGapList === 'function') {
+                    window.ocRenderGapList(data.gaps);
+                }
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
@@ -4274,10 +4317,13 @@ document.addEventListener('click', function (e) {
                             line.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
                         }
                         if (typeof window.ocSetFaliMaterijal === 'function') {
+                            const reason = typeof window.ocFaliReasonFromData === 'function'
+                                ? window.ocFaliReasonFromData(data)
+                                : (data.fali_kolicina ? 'kolicina' : (data.fali_izvodjenje ? 'izvodjenje' : 'materijal'));
                             window.ocSetFaliMaterijal(
                                 line,
-                                !!(data.fali_materijal || data.fali_izvodjenje),
-                                data.fali_izvodjenje ? 'izvodjenje' : 'materijal'
+                                !!(data.fali_materijal || data.fali_izvodjenje || data.fali_kolicina),
+                                reason
                             );
                         }
                         if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
@@ -4382,6 +4428,7 @@ document.addEventListener('click', function (e) {
         if (!input || !grid.contains(input)) return;
         if (e.key === 'Escape') {
             e.preventDefault();
+            e.stopPropagation();
             const host = input.closest('td');
             const editor = input.closest('.js-oc-cell-editor');
             const note = host ? host.querySelector('.js-oc-cell-note') : null;
@@ -4393,7 +4440,13 @@ document.addEventListener('click', function (e) {
         }
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            input.blur();
+            e.stopPropagation();
+            const host = input.closest('td');
+            if (!host) return;
+            // Direktno čuvanje (ne oslanjati se samo na blur/focusout).
+            saveCellNote(host, { close: true }).then(function () {
+                if (document.activeElement === input) input.blur();
+            });
         }
     }, true);
     // Bid grid ćelije (osim JM/količine): ako postoji izmena, prikaži je umesto originala.
@@ -5025,10 +5078,29 @@ document.addEventListener('click', function (e) {
             tr.setAttribute('data-cmp-kinds', kinds.join(' '));
             if (badge) badge.classList.toggle('d-none', !on);
             if (text) {
-                text.textContent = reason === 'izvodjenje'
-                    ? 'Samo materijal — fali izvođenje'
-                    : 'Samo rad — fali materijal';
+                if (reason === 'kolicina') {
+                    text.textContent = 'Količina ponude ne pokriva predmer';
+                } else if (reason === 'izvodjenje+kolicina') {
+                    text.textContent = 'Samo materijal — fali izvođenje + količina';
+                } else if (reason === 'materijal+kolicina') {
+                    text.textContent = 'Samo rad — fali materijal + količina';
+                } else if (reason === 'izvodjenje') {
+                    text.textContent = 'Samo materijal — fali izvođenje';
+                } else {
+                    text.textContent = 'Samo rad — fali materijal';
+                }
             }
+        }
+
+        function faliReasonFromData(data) {
+            const kol = !!data.fali_kolicina;
+            const izv = !!data.fali_izvodjenje;
+            const mat = !!data.fali_materijal;
+            if (kol && izv) return 'izvodjenje+kolicina';
+            if (kol && mat) return 'materijal+kolicina';
+            if (kol) return 'kolicina';
+            if (izv) return 'izvodjenje';
+            return 'materijal';
         }
 
         function renderGapList(gaps) {
@@ -5067,7 +5139,7 @@ document.addEventListener('click', function (e) {
             if (faliSummary) faliSummary.classList.toggle('d-none', n === 0);
             const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
             if (filterBtn) {
-                filterBtn.textContent = 'Fali rad ili materijal (' + n + ')';
+                filterBtn.textContent = 'Fali rad, materijal ili količina (' + n + ')';
             }
         }
 
@@ -5365,6 +5437,8 @@ document.addEventListener('click', function (e) {
         window.ocRecountFileFill = recountFileFill;
         window.ocPaintFiBadges = paintFiBadges;
         window.ocSetFaliMaterijal = setFaliMaterijal;
+        window.ocFaliReasonFromData = faliReasonFromData;
+        window.ocRenderGapList = renderGapList;
         window.ocFlashAutosave = flashAutosave;
 
         (function bindPredmerFiEdit() {
@@ -5742,8 +5816,8 @@ document.addEventListener('click', function (e) {
                     }
                     flashAutosave('Izbor sačuvan');
                     recountFileFill();
-                    const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje;
-                    setFaliMaterijal(tr, gapOn, data.fali_izvodjenje ? 'izvodjenje' : 'materijal');
+                    const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje || !!data.fali_kolicina;
+                    setFaliMaterijal(tr, gapOn, faliReasonFromData(data));
                     if (Array.isArray(data.gaps)) {
                         renderGapList(data.gaps);
                     }
@@ -5824,7 +5898,7 @@ document.addEventListener('click', function (e) {
                         if (faliSummary) faliSummary.classList.toggle('d-none', !data.totals.missing_materijal_count);
                         const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
                         if (filterBtn) {
-                            filterBtn.textContent = 'Fali rad ili materijal (' + data.totals.missing_materijal_count + ')';
+                            filterBtn.textContent = 'Fali rad, materijal ili količina (' + data.totals.missing_materijal_count + ')';
                         }
                     } else {
                         recountFali();

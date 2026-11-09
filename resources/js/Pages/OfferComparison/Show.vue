@@ -158,7 +158,7 @@ const openDraft = computed(() => props.postavka?.open_draft || null);
 
 const visibleBids = computed(() => props.bids.filter((b) => !hiddenBidIds.value.has(String(b.id))));
 function rowHasCoverageGap(row) {
-    return !!(row?.fali_materijal || row?.fali_izvodjenje || (row?.filters || []).includes('fali_materijal'));
+    return !!(row?.fali_materijal || row?.fali_izvodjenje || row?.fali_kolicina || (row?.filters || []).includes('fali_materijal'));
 }
 
 const visibleRows = computed(() => {
@@ -528,6 +528,7 @@ async function pickPrice(row, bid) {
             syncRowCoverage(row.line_id, {
                 fali_materijal: !!data.fali_materijal,
                 fali_izvodjenje: !!data.fali_izvodjenje,
+                fali_kolicina: !!data.fali_kolicina,
             });
         }
         const picked = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
@@ -892,6 +893,7 @@ function syncRowCoverage(lineId, serverFlags = null) {
     if (serverFlags) {
         next.fali_materijal = !!serverFlags.fali_materijal;
         next.fali_izvodjenje = !!serverFlags.fali_izvodjenje;
+        next.fali_kolicina = !!serverFlags.fali_kolicina;
     } else {
         let combined = next.selected_bid_id ? Number(next.selected_bid_id) : null;
         let rad = next.selected_rad_bid_id ? Number(next.selected_rad_bid_id) : null;
@@ -912,7 +914,7 @@ function syncRowCoverage(lineId, serverFlags = null) {
         next.fali_izvodjenje = !vanBroja && hasQty && combined === null && mat !== null && rad === null;
     }
     const filters = [...(next.filters || [])].filter((f) => f !== 'fali_materijal');
-    if (next.fali_materijal || next.fali_izvodjenje) filters.push('fali_materijal');
+    if (next.fali_materijal || next.fali_izvodjenje || next.fali_kolicina) filters.push('fali_materijal');
     next.filters = filters;
     rows.value.splice(idx, 1, next);
 }
@@ -1664,7 +1666,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
             :key="row.line_id"
             :data-row-index="rowIndex"
             :class="{
-              'table-warning': row.fali_materijal || row.fali_izvodjenje,
+              'table-warning': row.fali_materijal || row.fali_izvodjenje || row.fali_kolicina,
               'oc-naknadni': row.naknadni_radovi,
             }"
           >

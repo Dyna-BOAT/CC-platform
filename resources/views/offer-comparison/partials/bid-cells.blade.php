@@ -131,11 +131,11 @@
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
                                                 @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif
                                                 @if($bidQtyForTotal !== null && $bidQtyForTotal !== '') data-oc-qty="{{ (float) $bidQtyForTotal }}" @endif>
+                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey !== '' ? $matchKey : ('line:'.(int) ($lineId ?? $row['line_id'] ?? 0)), 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                                 <span class="oc-cell-original-label">Original</span>
                                                 <span class="js-oc-bid-grid-value"
                                                       data-oc-original="{{ $kolOriginal }}"
                                                       title="{{ $qtyTip }}">{{ $kolOriginal }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':kol', 'note' => $rowNotes['b:'.$bid->id.':kol'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @elseif($kind === 'cena')
                                             @php
@@ -221,11 +221,11 @@
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="jm" data-oc-tip="{{ $bidHover }} {{ $gridCellTitle }}"
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif
                                                 @if($hasOfferGridCell) data-oc-bid-grid-cell="1" @endif>
+                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey !== '' ? $matchKey : ('line:'.(int) ($lineId ?? $row['line_id'] ?? 0)), 'cellKey' => 'b:'.$bid->id.':jm', 'note' => $rowNotes['b:'.$bid->id.':jm'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
                                                 <span class="oc-cell-original-label">Original</span>
                                                 <span class="js-oc-bid-grid-value"
                                                       data-oc-original="{{ $jmOriginal }}"
                                                       title="{{ $bidHover }}">{{ $jmOriginal }}</span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':jm', 'note' => $rowNotes['b:'.$bid->id.':jm'] ?? null, 'canWrite' => $canWriteCell])
                                             </td>
                                         @else
                                             @php
