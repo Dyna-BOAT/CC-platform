@@ -17,6 +17,7 @@ use App\Support\PredmerSifra;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -128,6 +129,18 @@ class OfferComparisonRunner
                 'sheets' => $firstFileSheets,
             ]];
 
+            $bids = $comparison->bids()->orderBy('sort_order')->orderBy('id')->get();
+            $excelBidCount = $bids->filter(static fn ($b) => ! $b->isManualEntry())->count();
+            $progressTotal = 1 + count($predmerExtraPaths) + $excelBidCount;
+            $progressDone = 0;
+            $this->reportProgress($comparison, [
+                'done' => 0,
+                'total' => $progressTotal,
+                'phase' => 'predmer',
+                'current' => $file1Label,
+                'message' => 'Čitam predmer: '.$file1Label,
+            ]);
+
             $originalGridSheets = $this->recapMarkedSheetTitles($comparison);
             if (is_array($predmerSheets)) {
                 foreach ($originalGridSheets as $recapSheetTitle) {
@@ -137,6 +150,14 @@ class OfferComparisonRunner
                 }
             }
             $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets);
+            $progressDone = 1;
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $progressTotal,
+                'phase' => 'predmer',
+                'current' => $file1Label,
+                'message' => 'Obrađen predmer: '.$file1Label,
+            ]);
             $seenKeys = [];
             foreach ($predmerItems as $item) {
                 $seenKeys[$item['match_key']] = true;
@@ -150,6 +171,13 @@ class OfferComparisonRunner
                     ?? ($extraDownloadedNames[$ei] ?? null)
                     ?? ('Fajl '.$fileIndex)
                 );
+                $this->reportProgress($comparison, [
+                    'done' => $progressDone,
+                    'total' => $progressTotal,
+                    'phase' => 'predmer',
+                    'current' => $extraFileLabel,
+                    'message' => 'Čitam predmer: '.$extraFileLabel,
+                ]);
                 $labeledSheets = [];
                 foreach ($extraSheets as $sheet) {
                     $label = 'F'.$fileIndex.': '.$sheet;
@@ -172,12 +200,18 @@ class OfferComparisonRunner
                     $seenKeys[$key] = true;
                     $predmerItems[] = $item;
                 }
+                $progressDone++;
+                $this->reportProgress($comparison, [
+                    'done' => $progressDone,
+                    'total' => $progressTotal,
+                    'phase' => 'predmer',
+                    'current' => $extraFileLabel,
+                    'message' => 'Obrađen predmer: '.$extraFileLabel,
+                ]);
             }
             if ($predmerItems === []) {
                 throw new \RuntimeException('Predmer nema prepoznatih stavki (proveri Excel/PDF: poz/šifra, opis, količina…).');
             }
-
-            $bids = $comparison->bids()->orderBy('sort_order')->orderBy('id')->get();
 
             $bidItems = [];
             $bidAvailableSheets = [];
@@ -276,10 +310,19 @@ class OfferComparisonRunner
                     continue;
                 }
 
+                $bidLabel = $bid->displayLabel();
+                $this->reportProgress($comparison, [
+                    'done' => $progressDone,
+                    'total' => $progressTotal,
+                    'phase' => 'ponuda',
+                    'current' => $bidLabel,
+                    'message' => 'Čitam ponudu: '.$bidLabel,
+                ]);
+
                 $path = $localPaths['bid_'.$bid->id] ?? null;
                 if (! $path) {
                     if (! $bid->drive_file_id) {
-                        throw new \RuntimeException('Ponuda „'.$bid->displayLabel().'” nema Drive fajl / upload.');
+                        throw new \RuntimeException('Ponuda „'.$bidLabel.'” nema Drive fajl / upload.');
                     }
                     $dl = $this->downloadOfferFile($project, $bid->drive_file_id);
                     $path = $dl['path'];
@@ -295,7 +338,6 @@ class OfferComparisonRunner
                     if ($isPdfFile) {
                         $bidItems[$bid->id] = [];
                         $bidAvailableSheets[(string) $bid->id] = [];
-                        continue;
                     } else {
                         $rawBidSheets = $bid->selected_sheets;
                         $bidSheets = is_array($rawBidSheets)
@@ -311,12 +353,28 @@ class OfferComparisonRunner
                     }
                 } catch (\Throwable $e) {
                     throw new \RuntimeException(
-                        'Ponuda „'.$bid->displayLabel().'”: '.$e->getMessage(),
+                        'Ponuda „'.$bidLabel.'”: '.$e->getMessage(),
                         0,
                         $e
                     );
                 }
+                $progressDone++;
+                $this->reportProgress($comparison, [
+                    'done' => $progressDone,
+                    'total' => $progressTotal,
+                    'phase' => 'ponuda',
+                    'current' => $bidLabel,
+                    'message' => 'Obrađena ponuda: '.$bidLabel,
+                ]);
             }
+
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => max($progressTotal, $progressDone),
+                'phase' => 'upparivanje',
+                'current' => null,
+                'message' => 'Uparivanje pozicija i upis u bazu…',
+            ]);
 
             $excelGrids = [];
             $excelGridRows = [];
@@ -640,6 +698,14 @@ class OfferComparisonRunner
                     'finished_at' => now()->toIso8601String(),
                 ]),
             ]);
+            $this->reportProgress($comparison, [
+                'done' => $progressTotal,
+                'total' => $progressTotal,
+                'phase' => 'gotovo',
+                'current' => null,
+                'message' => 'Obrada završena',
+            ]);
+            $this->clearProgress($comparison);
         } catch (\Throwable $e) {
             Log::error('Offer comparison failed', [
                 'comparison_id' => $comparison->id,
@@ -648,6 +714,13 @@ class OfferComparisonRunner
             $comparison->update([
                 'status' => 'failed',
                 'error_message' => Str::limit($e->getMessage(), 1000),
+            ]);
+            $this->reportProgress($comparison, [
+                'done' => 0,
+                'total' => 0,
+                'phase' => 'failed',
+                'current' => null,
+                'message' => Str::limit($e->getMessage(), 200),
             ]);
             throw $e;
         } finally {
@@ -1900,6 +1973,58 @@ class OfferComparisonRunner
         }
 
         return $path;
+    }
+
+    /**
+     * Live napredak za UI poll (fajlovi obrađeni / ukupno).
+     *
+     * @param  array{done?: int, total?: int, phase?: string, current?: ?string, message?: string}  $progress
+     */
+    public function reportProgress(OfferComparison $comparison, array $progress): void
+    {
+        $done = max(0, (int) ($progress['done'] ?? 0));
+        $total = max(0, (int) ($progress['total'] ?? 0));
+        $payload = [
+            'done' => $done,
+            'total' => $total,
+            'percent' => $total > 0 ? (int) min(100, round(($done / $total) * 100)) : 0,
+            'phase' => (string) ($progress['phase'] ?? ''),
+            'current' => $progress['current'] ?? null,
+            'message' => (string) ($progress['message'] ?? ''),
+            'at' => now()->toIso8601String(),
+        ];
+        Cache::put($this->progressCacheKey((int) $comparison->id), $payload, now()->addHours(2));
+    }
+
+    public function clearProgress(OfferComparison $comparison): void
+    {
+        Cache::forget($this->progressCacheKey((int) $comparison->id));
+    }
+
+    /**
+     * @return array{done: int, total: int, percent: int, phase: string, current: ?string, message: string, at?: string}|null
+     */
+    public static function readProgress(int $comparisonId): ?array
+    {
+        $raw = Cache::get('offer_comparison_progress_'.$comparisonId);
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        return [
+            'done' => (int) ($raw['done'] ?? 0),
+            'total' => (int) ($raw['total'] ?? 0),
+            'percent' => (int) ($raw['percent'] ?? 0),
+            'phase' => (string) ($raw['phase'] ?? ''),
+            'current' => isset($raw['current']) ? (string) $raw['current'] : null,
+            'message' => (string) ($raw['message'] ?? ''),
+            'at' => isset($raw['at']) ? (string) $raw['at'] : null,
+        ];
+    }
+
+    private function progressCacheKey(int $comparisonId): string
+    {
+        return 'offer_comparison_progress_'.$comparisonId;
     }
 
     private function loadOpisColumnChoice(OfferComparison $comparison): void

@@ -2048,9 +2048,22 @@
             </div>
         @endif
     @elseif($comparison->status === 'processing')
-        <div class="alert alert-warning" id="oc-processing-banner" data-oc-poll="1">
+        <div class="alert alert-warning" id="oc-processing-banner"
+             data-oc-poll="1"
+             data-oc-status-url="{{ route('offer-comparison.status', $comparison) }}">
             <div class="fw-semibold mb-1">Obrada u toku</div>
-            <p class="mb-2 small">Predmer se obrađuje u pozadini (posle odgovora servera, da portal ne prekine zbog timeout-a). Stranica se sama osvežava.</p>
+            <p class="mb-2 small">Predmer / ponude se obrađuju u pozadini. Napredak po fajlovima se ažurira uživo — cela strana se osvežava tek kad završi.</p>
+            <div class="mb-2">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span id="oc-processing-files">Fajlovi: —</span>
+                    <span id="oc-processing-pct">0%</span>
+                </div>
+                <div class="progress" style="height: 8px;">
+                    <div id="oc-processing-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
+                         role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="small text-muted mt-1" id="oc-processing-msg">Pokretanje…</div>
+            </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span class="small text-muted" id="oc-processing-tick">Čekam…</span>
                 <form method="POST" action="{{ route('offer-comparison.retry', $comparison) }}" class="d-inline"
@@ -2066,17 +2079,72 @@
             const banner = document.getElementById('oc-processing-banner');
             if (!banner || banner.getAttribute('data-oc-poll') !== '1') return;
             const tick = document.getElementById('oc-processing-tick');
-            let n = 0;
+            const filesEl = document.getElementById('oc-processing-files');
+            const pctEl = document.getElementById('oc-processing-pct');
+            const barEl = document.getElementById('oc-processing-bar');
+            const msgEl = document.getElementById('oc-processing-msg');
+            const statusUrl = banner.getAttribute('data-oc-status-url') || '';
             const started = Date.now();
-            setInterval(function () {
-                n += 1;
-                if (tick) {
-                    const sec = Math.floor((Date.now() - started) / 1000);
-                    tick.textContent = 'U toku… ' + sec + 's (provera #' + n + ')';
+            let checks = 0;
+            let busy = false;
+
+            function setTick(extra) {
+                if (!tick) return;
+                const sec = Math.floor((Date.now() - started) / 1000);
+                tick.textContent = 'Vreme… ' + sec + 's' + (extra ? (' · ' + extra) : '');
+            }
+
+            function paintProgress(p) {
+                if (!p) return;
+                const done = Number(p.done || 0);
+                const total = Number(p.total || 0);
+                const pct = Number(p.percent || 0);
+                if (filesEl) {
+                    filesEl.textContent = total > 0
+                        ? ('Fajlovi: ' + done + ' / ' + total + (p.current ? (' · ' + p.current) : ''))
+                        : ('Fajlovi: ' + (p.current || '—'));
                 }
-            }, 1000);
-            // Auto-reload dok status ne postane ready/failed.
-            setTimeout(function () { window.location.reload(); }, 12000);
+                if (pctEl) pctEl.textContent = pct + '%';
+                if (barEl) {
+                    barEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+                    barEl.setAttribute('aria-valuenow', String(pct));
+                }
+                if (msgEl) msgEl.textContent = p.message || 'Obrada u toku…';
+            }
+
+            function poll() {
+                setTick(checks ? ('provera #' + checks) : '');
+                if (!statusUrl || busy) return;
+                busy = true;
+                fetch(statusUrl, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                }).then(function (res) {
+                    return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+                }).then(function (out) {
+                    checks += 1;
+                    if (!out.ok || !out.data) {
+                        setTick('provera nije uspela');
+                        return;
+                    }
+                    if (out.data.progress) paintProgress(out.data.progress);
+                    if (out.data.ready || out.data.failed || (out.data.status && out.data.status !== 'processing')) {
+                        setTick('gotovo — učitavam…');
+                        window.location.reload();
+                        return;
+                    }
+                    setTick('#' + checks);
+                }).catch(function () {
+                    setTick('mreža — ponavljam');
+                }).finally(function () {
+                    busy = false;
+                });
+            }
+
+            setInterval(setTick, 1000);
+            // Češći poll zbog napretka po fajlu; reload samo kad status nije processing.
+            setInterval(poll, 3000);
+            setTimeout(poll, 800);
         })();
         </script>
     @elseif($comparison->status === 'failed')

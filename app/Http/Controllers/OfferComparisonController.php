@@ -830,6 +830,41 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Lagani status za poll dok je obrada u toku (bez reload cele strane).
+     */
+    public function statusJson(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless(auth()->check(), 403);
+
+        $progress = \App\Services\OfferComparison\OfferComparisonRunner::readProgress((int) $comparison->id);
+        if ($progress === null && $comparison->status === 'processing') {
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+            $names = is_array($meta['predmer_file_names'] ?? null) ? $meta['predmer_file_names'] : [];
+            $docs = is_array($meta['predmer_drive_docs'] ?? null) ? $meta['predmer_drive_docs'] : [];
+            $guessTotal = max(count($names), count($docs), 1) + (int) $comparison->bids()->count();
+            $progress = [
+                'done' => 0,
+                'total' => $guessTotal,
+                'percent' => 0,
+                'phase' => 'queued',
+                'current' => null,
+                'message' => 'Čeka se početak obrade…',
+            ];
+        }
+
+        return response()->json([
+            'id' => (int) $comparison->id,
+            'status' => (string) $comparison->status,
+            'error_message' => $comparison->error_message,
+            'ready' => $comparison->status === 'ready',
+            'failed' => $comparison->status === 'failed',
+            'processing' => $comparison->status === 'processing',
+            'progress' => $progress,
+        ]);
+    }
+
+    /**
      * Ponovo pokreni zaglavljenu / failed analizu (npr. posle 504).
      */
     public function retryProcessing(OfferComparison $comparison)
