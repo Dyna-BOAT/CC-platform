@@ -93,6 +93,7 @@ class ProjectCommunicationController extends Controller
     {
         $s = Str::of((string) $status)->lower()->trim()->toString();
         return match ($s) {
+            'draft', 'nacrt', 'cekaj_odobrenje', 'čekaj_odobrenje' => 'draft',
             'poslato' => 'poslato',
             'u_toku', 'u toku', 'utoku' => 'u_toku',
             'potvrdjeno', 'potvrđeno', 'potvrdjeno ' => 'potvrdjeno',
@@ -141,6 +142,194 @@ class ProjectCommunicationController extends Controller
             'dopunske_ponude' => 'project_comm_mail_dopunske_ponude',
             default => null,
         };
+    }
+
+    /**
+     * Upis poruke u označene liste evidencije (RFI/RFC/…).
+     *
+     * @param  array<string, bool>  $logTargets
+     * @param  list<string>  $ccEmails
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $extraMeta
+     * @return list<\Illuminate\Database\Eloquent\Model>
+     */
+    private function persistCommMailLists(
+        Project $project,
+        User $sender,
+        object $recipient,
+        string $subject,
+        string $body,
+        array $logTargets,
+        string $statusInput,
+        $reminderAt,
+        array $ccEmails = [],
+        array $data = [],
+        array $extraMeta = [],
+    ): array {
+        $meta = array_merge([
+            'communication_plan_id' => $recipient->id ?? null,
+            'company_name' => $recipient->company_name ?? null,
+            'inactive' => (bool) ($recipient->inactive ?? false),
+            'cc' => $ccEmails,
+        ], $extraMeta);
+
+        if ((bool) ($data['dopunska_ponuda'] ?? false)) {
+            $meta['dopunska_ponuda'] = true;
+        }
+        $dinIds = collect($data['dinamika_ids'] ?? [])
+            ->map(fn ($v) => (int) $v)
+            ->filter(fn ($v) => $v > 0)
+            ->unique()
+            ->values()
+            ->all();
+        if ($dinIds !== []) {
+            $meta['dinamika_ids'] = $dinIds;
+        }
+        if (($logTargets['ms'] ?? false) && ! empty($data['ms_group'])) {
+            $meta['ms_group'] = (string) $data['ms_group'];
+        }
+        if ($reminderAt) {
+            $meta['reminder_at'] = $reminderAt->toDateString();
+        }
+
+        $payloadBase = [
+            'project_id' => $project->id,
+            'sent_by' => $sender->id,
+            'to_email' => $recipient->email,
+            'to_name' => $recipient->name,
+            'to_position' => $recipient->position,
+            'subject' => $subject,
+            'body' => $body,
+            'meta' => $meta,
+        ];
+
+        $mkPayloadFor = function (string $table) use ($payloadBase, $statusInput, $reminderAt) {
+            $row = $payloadBase;
+            try {
+                if (Schema::hasColumn($table, 'status')) {
+                    $row['status'] = $statusInput;
+                }
+                if (Schema::hasColumn($table, 'reminder_at')) {
+                    $row['reminder_at'] = $reminderAt;
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
+
+            return $row;
+        };
+
+        $createdMsgs = [];
+        if (($logTargets['rfi'] ?? false) && $this->tableExists('project_comm_mail_rfi')) {
+            $createdMsgs[] = ProjectCommMailRfi::create($mkPayloadFor('project_comm_mail_rfi'));
+        }
+        if (($logTargets['rfc'] ?? false) && $this->tableExists('project_comm_mail_rfc')) {
+            $createdMsgs[] = ProjectCommMailRfc::create($mkPayloadFor('project_comm_mail_rfc'));
+        }
+        if (($logTargets['ms'] ?? false) && $this->tableExists('project_comm_mail_ms')) {
+            $createdMsgs[] = ProjectCommMailMs::create($mkPayloadFor('project_comm_mail_ms'));
+        }
+        if (($logTargets['mts'] ?? false) && $this->tableExists('project_comm_mail_mts')) {
+            $createdMsgs[] = ProjectCommMailMts::create($mkPayloadFor('project_comm_mail_mts'));
+        }
+        if (($logTargets['trm'] ?? false) && $this->tableExists('project_comm_mail_trm')) {
+            $createdMsgs[] = ProjectCommMailTrm::create($mkPayloadFor('project_comm_mail_trm'));
+        }
+        if (($logTargets['obavestenja'] ?? false) && $this->tableExists('project_comm_mail_obavestenja')) {
+            $createdMsgs[] = ProjectCommMailObavestenja::create($mkPayloadFor('project_comm_mail_obavestenja'));
+        }
+        if (($logTargets['dopisi'] ?? false) && $this->tableExists('project_comm_mail_dopisi')) {
+            $createdMsgs[] = ProjectCommMailDopisi::create($mkPayloadFor('project_comm_mail_dopisi'));
+        }
+        if (($logTargets['td'] ?? false) && $this->tableExists('project_comm_mail_td')) {
+            $createdMsgs[] = ProjectCommMailTd::create($mkPayloadFor('project_comm_mail_td'));
+        }
+        if (($logTargets['dopunske_ponude'] ?? false) && $this->tableExists('project_comm_mail_dopunske_ponude')) {
+            $createdMsgs[] = ProjectCommMailDopunskePonude::create($mkPayloadFor('project_comm_mail_dopunske_ponude'));
+        }
+
+        if ($createdMsgs === []) {
+            throw new \RuntimeException('Liste za evidenciju nisu dostupne (migracije nisu puštene).');
+        }
+
+        return $createdMsgs;
+    }
+
+    /**
+     * Odobri draft i pošalji Gmail (iz liste evidencije).
+     */
+    public function approveAndSend(Project $project, string $list, int $mail)
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+        if (! $this->userCanAccess($project)) {
+            abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
+        }
+
+        $row = $this->commMailForReplies($project, $list, $mail);
+        $status = $this->normalizeStatus((string) ($row->status ?? ''));
+        if ($status !== 'draft') {
+            return back()->with('error', 'Ova poruka nije draft (već je poslata ili nije na čekanju odobrenja).');
+        }
+
+        $sender = Auth::user();
+        if (empty($sender->google_refresh_token)) {
+            return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
+        }
+
+        $toEmail = trim((string) ($row->to_email ?? ''));
+        if ($toEmail === '' || ! filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            return back()->with('error', 'Draft nema validnu email adresu primaoca.');
+        }
+
+        $meta = is_array($row->meta) ? $row->meta : [];
+        $cc = [];
+        foreach ((array) ($meta['cc'] ?? []) as $email) {
+            $email = trim((string) $email);
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && $email !== $toEmail) {
+                $cc[] = $email;
+            }
+        }
+        $cc = array_values(array_unique($cc));
+
+        $attachments = [];
+        if (method_exists($row, 'attachments')) {
+            $row->loadMissing('attachments');
+            foreach ($row->attachments as $att) {
+                $path = (string) ($att->path ?? '');
+                if ($path !== '' && is_file($path)) {
+                    $attachments[] = [
+                        'path' => $path,
+                        'name' => (string) ($att->original_name ?? basename($path)),
+                        'mime' => null,
+                    ];
+                }
+            }
+        }
+
+        try {
+            (new MailService())->sendUpit(
+                $sender,
+                $toEmail,
+                (string) $row->subject,
+                (string) ($row->body ?? ''),
+                $attachments,
+                $cc,
+                true
+            );
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Slanje nije uspelo: '.MailService::friendlySendError($e));
+        }
+
+        $meta['await_approval'] = false;
+        $meta['approved_at'] = now()->toIso8601String();
+        $meta['approved_by'] = (int) $sender->id;
+        $row->status = 'poslato';
+        $row->meta = $meta;
+        $row->save();
+
+        return back()->with('success', 'Draft je odobren i email je poslat na '.$toEmail.'.');
     }
 
     public function setStatus(Project $project, Request $request)
@@ -2079,7 +2268,8 @@ class ProjectCommunicationController extends Controller
             'cc_recipients.*' => ['integer', $activePlanRule],
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
-            'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno',
+            'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno,draft',
+            'await_approval' => 'nullable|boolean',
             'reminder_at' => 'nullable|date',
             'drive_doc_ids' => 'nullable|array',
             'drive_doc_ids.*' => 'string|max:128',
@@ -2137,8 +2327,9 @@ class ProjectCommunicationController extends Controller
                 ->with('error', 'Za evidenciju u MS potrebno je izabrati grupu radova (AG/TS/EE/TT/VIK).');
         }
 
+        $awaitApproval = (bool) ($data['await_approval'] ?? false);
         $sender = Auth::user();
-        if (empty($sender->google_refresh_token)) {
+        if (! $awaitApproval && empty($sender->google_refresh_token)) {
             return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
         }
 
@@ -2207,10 +2398,6 @@ class ProjectCommunicationController extends Controller
             }
         }
 
-        $mailService = new MailService();
-        $sent = 0;
-        $errors = [];
-
         $ccEmailsAll = $ccRecipients->pluck('email')->filter()->unique()->values()->all();
 
         // Picked drive docs (from 4.0 Izvođenje): store as links + append to body
@@ -2256,6 +2443,78 @@ class ProjectCommunicationController extends Controller
             }
         }
 
+        // Draft: upis u označene liste bez Gmail slanja (čekaj odobrenje).
+        if ($awaitApproval) {
+            $draftCount = 0;
+            $draftErrors = [];
+            $reminderAt = ! empty($data['reminder_at']) ? \Carbon\Carbon::parse($data['reminder_at'])->startOfDay() : null;
+            $draftGroup = (string) Str::uuid();
+
+            foreach ($toRecipients as $p) {
+                try {
+                    $ccForThisTo = array_values(array_filter($ccEmailsAll, fn ($e) => $e !== $p->email));
+                    $createdMsgs = $this->persistCommMailLists(
+                        $project,
+                        $sender,
+                        $p,
+                        (string) $data['subject'],
+                        $bodyFinal,
+                        $logTargets,
+                        'draft',
+                        $reminderAt,
+                        $ccForThisTo,
+                        $data,
+                        [
+                            'await_approval' => true,
+                            'draft_group' => $draftGroup,
+                        ]
+                    );
+                    if (! empty($pickedDriveLinks) && $this->tableExists('project_comm_attachments')) {
+                        foreach ($createdMsgs as $msg) {
+                            $type = $msg->getTable();
+                            foreach ($pickedDriveLinks as $l) {
+                                $row = [
+                                    'message_table' => $type,
+                                    'message_id' => $msg->id,
+                                    'original_name' => $l['name'] ?? 'Drive dokument',
+                                    'path' => '',
+                                    'url' => $l['url'] ?? null,
+                                ];
+                                if ($this->cols('project_comm_attachments', ['source'])) {
+                                    $row['source'] = 'drive_pick';
+                                }
+                                if ($this->cols('project_comm_attachments', ['drive_file_id'])) {
+                                    $row['drive_file_id'] = $l['id'] ?? null;
+                                }
+                                ProjectCommAttachment::create($row);
+                            }
+                        }
+                    }
+                    if (! empty($driveUploadedAttachments)) {
+                        $this->persistCommAttachmentRows($createdMsgs, $driveUploadedAttachments);
+                    }
+                    $draftCount++;
+                } catch (\Throwable $e) {
+                    $draftErrors[] = ($p->email ?: 'primaoc').': '.$e->getMessage();
+                }
+            }
+
+            $this->cleanupMailAttachmentSnapshots($attachmentSnapshots);
+
+            if ($draftCount > 0 && $draftErrors === []) {
+                return back()->with('success', "Sačuvano kao draft (čeka odobrenje): {$draftCount} primaoc(a). Poruka je u označenoj listi — pošalji posle odobrenja.");
+            }
+            if ($draftCount > 0) {
+                return back()->with('warning', "Sačuvano {$draftCount} draft(ova). Greške: ".implode(' | ', $draftErrors));
+            }
+
+            return back()->withInput()->with('error', 'Draft nije sačuvan. '.($draftErrors !== [] ? implode(' | ', $draftErrors) : ''));
+        }
+
+        $mailService = new MailService();
+        $sent = 0;
+        $errors = [];
+
         foreach ($toRecipients as $p) {
             try {
                 // 1: Send email (1 per recipient)
@@ -2267,69 +2526,18 @@ class ProjectCommunicationController extends Controller
                 $statusInput = $this->normalizeStatus((string) ($data['status'] ?? 'poslato'));
                 $reminderAt = !empty($data['reminder_at']) ? \Carbon\Carbon::parse($data['reminder_at'])->startOfDay() : null;
 
-                $meta = [
-                    'communication_plan_id' => $p->id,
-                    'company_name' => $p->company_name,
-                    'inactive' => (bool) $p->inactive,
-                    'cc' => $ccForThisTo,
-                ];
-
-                if ((bool) ($data['dopunska_ponuda'] ?? false)) {
-                    $meta['dopunska_ponuda'] = true;
-                }
-                $dinIds = collect($data['dinamika_ids'] ?? [])
-                    ->map(fn ($v) => (int) $v)
-                    ->filter(fn ($v) => $v > 0)
-                    ->unique()
-                    ->values()
-                    ->all();
-                if (!empty($dinIds)) {
-                    $meta['dinamika_ids'] = $dinIds;
-                }
-                if ($logTargets['ms'] && !empty($data['ms_group'])) {
-                    $meta['ms_group'] = (string) $data['ms_group'];
-                }
-                if ($reminderAt) {
-                    $meta['reminder_at'] = $reminderAt->toDateString();
-                }
-
-                $payloadBase = [
-                    'project_id' => $project->id,
-                    'sent_by' => $sender->id,
-                    'to_email' => $p->email,
-                    'to_name' => $p->name,
-                    'to_position' => $p->position,
-                    'subject' => $data['subject'],
-                    'body' => $bodyFinal,
-                    'meta' => $meta,
-                ];
-
-                $createdMsgs = [];
-
-                $mkPayloadFor = function (string $table) use ($payloadBase, $statusInput, $reminderAt) {
-                    $p = $payloadBase;
-                    try {
-                        if (Schema::hasColumn($table, 'status')) $p['status'] = $statusInput;
-                        if (Schema::hasColumn($table, 'reminder_at')) $p['reminder_at'] = $reminderAt;
-                    } catch (\Throwable $e) {
-                        // ignore
-                    }
-                    return $p;
-                };
-
-                if ($logTargets['rfi'] && $this->tableExists('project_comm_mail_rfi')) $createdMsgs[] = ProjectCommMailRfi::create($mkPayloadFor('project_comm_mail_rfi'));
-                if ($logTargets['rfc'] && $this->tableExists('project_comm_mail_rfc')) $createdMsgs[] = ProjectCommMailRfc::create($mkPayloadFor('project_comm_mail_rfc'));
-                if ($logTargets['ms'] && $this->tableExists('project_comm_mail_ms')) $createdMsgs[] = ProjectCommMailMs::create($mkPayloadFor('project_comm_mail_ms'));
-                if ($logTargets['mts'] && $this->tableExists('project_comm_mail_mts')) $createdMsgs[] = ProjectCommMailMts::create($mkPayloadFor('project_comm_mail_mts'));
-                if ($logTargets['trm'] && $this->tableExists('project_comm_mail_trm')) $createdMsgs[] = ProjectCommMailTrm::create($mkPayloadFor('project_comm_mail_trm'));
-                if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) $createdMsgs[] = ProjectCommMailObavestenja::create($mkPayloadFor('project_comm_mail_obavestenja'));
-                if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) $createdMsgs[] = ProjectCommMailDopisi::create($mkPayloadFor('project_comm_mail_dopisi'));
-                if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) $createdMsgs[] = ProjectCommMailTd::create($mkPayloadFor('project_comm_mail_td'));
-                if ($logTargets['dopunske_ponude'] && $this->tableExists('project_comm_mail_dopunske_ponude')) $createdMsgs[] = ProjectCommMailDopunskePonude::create($mkPayloadFor('project_comm_mail_dopunske_ponude'));
-
-                if (empty($createdMsgs)) {
-                    throw new \RuntimeException('Liste za evidenciju nisu dostupne (migracije nisu puštene).');
-                }
+                $createdMsgs = $this->persistCommMailLists(
+                    $project,
+                    $sender,
+                    $p,
+                    (string) $data['subject'],
+                    $bodyFinal,
+                    $logTargets,
+                    $statusInput,
+                    $reminderAt,
+                    $ccForThisTo,
+                    $data
+                );
 
                 // 3a) Save picked drive docs as attachment-links in DB
                 if (!empty($pickedDriveLinks) && $this->tableExists('project_comm_attachments')) {

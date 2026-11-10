@@ -44,12 +44,48 @@
     }
 
     .communication-mail-page .comm-mail-section:not(.card) {
-        padding: 1rem 1.1rem;
+        padding: 0;
     }
 
     .communication-mail-page .comm-mail-section .border.rounded,
     .communication-mail-page .comm-mail-section .bg-light {
         background-color: #fff;
+    }
+
+    .communication-mail-page .comm-section-toggle {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border: 0;
+        background: transparent;
+        padding: 0.75rem 1.1rem;
+        text-align: left;
+        font-weight: 600;
+        color: #1f2d3d;
+    }
+
+    .communication-mail-page .comm-section-toggle:hover {
+        background: rgba(255, 255, 255, 0.35);
+    }
+
+    .communication-mail-page .comm-section-toggle .comm-section-chevron {
+        transition: transform 0.15s ease;
+        color: #6c7a89;
+        flex: 0 0 auto;
+    }
+
+    .communication-mail-page .comm-section-toggle[aria-expanded="false"] .comm-section-chevron {
+        transform: rotate(-90deg);
+    }
+
+    .communication-mail-page .comm-section-body {
+        padding: 0 1.1rem 1rem;
+    }
+
+    .communication-mail-page .comm-section-body.collapse:not(.show) {
+        display: none;
     }
 
     .communication-mail-page.container-fluid {
@@ -71,7 +107,7 @@
         padding: 0.7rem 0.9rem;
     }
 
-    .communication-mail-page .comm-sent-panel > .card-body {
+    .communication-mail-page .comm-sent-panel .card-body {
         padding: 0.75rem 0.6rem 0.9rem;
     }
 
@@ -294,12 +330,35 @@
     @endif
 
     <div class="card mb-4">
-        <div class="card-header bg-light">
-            <strong>Nova poruka</strong>
+        <div class="card-header bg-light d-flex align-items-center justify-content-between gap-2">
+            <button class="btn btn-link btn-sm text-decoration-none p-0 text-start text-dark flex-grow-1 fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#js-nova-poruka-collapse"
+                    aria-expanded="true"
+                    aria-controls="js-nova-poruka-collapse">
+                Nova poruka
+                <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+            </button>
         </div>
-        <div class="card-body">
+        <div class="collapse show" id="js-nova-poruka-collapse">
+        <div class="card-body border-top">
             <form method="POST" action="{{ route('projects.communication.mail.send', $project) }}" enctype="multipart/form-data" id="comm-mail-form">
                 @csrf
+
+                <div class="alert alert-light border mb-3 py-2">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="await_approval" value="1"
+                               id="js-await-approval" @checked(old('await_approval'))>
+                        <label class="form-check-label fw-semibold" for="js-await-approval">
+                            Čekaj odobrenje pre slanja
+                        </label>
+                    </div>
+                    <div class="small text-muted mt-1 mb-0">
+                        Ako je čekirano, poruka se upisuje u označenu listu kao <strong>draft</strong> (bez Gmail slanja).
+                        Posle odobrenja šalje se dugmetom „Odobri i pošalji” u listi ispod.
+                    </div>
+                </div>
 
                 <ul class="nav nav-tabs mb-3" role="tablist">
                     <li class="nav-item" role="presentation">
@@ -396,7 +455,12 @@
                 <div class="row g-3">
                     <div class="col-12">
                         <div class="comm-mail-section">
-                        <label class="form-label fw-semibold">Primaoci (iz matrice komunikacije)</label>
+                        <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
+                                data-bs-target="#comm-sec-primaoci" aria-expanded="true" aria-controls="comm-sec-primaoci">
+                            <span>Primaoci (iz matrice komunikacije)</span>
+                            <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse show comm-section-body" id="comm-sec-primaoci">
                         <div class="small text-muted mb-2">Označite <strong>To</strong> pored osobe u matrici — žuti tagovi iznad moraju imati bar jednog primaoca pod „To” (ne samo CC).</div>
                         <div class="mb-2">
                             <label class="form-label small text-muted mb-1" for="js-matrix-recipient-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
@@ -470,10 +534,17 @@
                         </div>
                         <div class="small text-muted mt-1">Napomena: ako osoba nema email, neće dobiti poruku.</div>
                         </div>
+                        </div>
                     </div>
 
                     <div class="col-12">
                         <div class="comm-mail-section">
+                        <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
+                                data-bs-target="#comm-sec-predmet" aria-expanded="true" aria-controls="comm-sec-predmet">
+                            <span>Predmet, evidencija i status</span>
+                            <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse show comm-section-body" id="comm-sec-predmet">
                         <div class="row g-3">
                     <div class="col-12 col-lg-6">
                         <label class="form-label fw-semibold">Predmet</label>
@@ -536,11 +607,13 @@
 
                     <div class="col-12 col-lg-3">
                         <label class="form-label fw-semibold">Status</label>
-                        <select class="form-select" name="status">
+                        <select class="form-select" name="status" id="js-comm-mail-status">
                             <option value="poslato" @selected(old('status', 'poslato') === 'poslato')>Poslato</option>
                             <option value="u_toku" @selected(old('status') === 'u_toku')>U toku</option>
                             <option value="potvrdjeno" @selected(old('status') === 'potvrdjeno')>Potvrđeno</option>
+                            <option value="draft" @selected(old('status') === 'draft')>Draft (čeka odobrenje)</option>
                         </select>
+                        <div class="small text-muted mt-1">Uz „Čekaj odobrenje” status se automatski postavlja na draft.</div>
                     </div>
 
                     <div class="col-12 col-lg-3">
@@ -552,21 +625,33 @@
                     </div>
                         </div>
                         </div>
+                        </div>
                     </div>
 
                     <div class="col-12">
                         <div class="comm-mail-section">
-                        <label class="form-label fw-semibold">Tekst poruke</label>
+                        <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
+                                data-bs-target="#comm-sec-tekst" aria-expanded="true" aria-controls="comm-sec-tekst">
+                            <span>Tekst poruke</span>
+                            <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse show comm-section-body" id="comm-sec-tekst">
                         <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6">{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                         <div class="form-text text-muted">
                             Formatiranje teksta (podebljano, liste, linkovi) — isti editor kao pri slanju upita za ponudu.
                         </div>
                         </div>
+                        </div>
                     </div>
 
                     <div class="col-12">
                         <div class="comm-mail-section">
-                        <label class="form-label fw-semibold">Prilozi</label>
+                        <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
+                                data-bs-target="#comm-sec-prilozi" aria-expanded="true" aria-controls="comm-sec-prilozi">
+                            <span>Prilozi</span>
+                            <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse show comm-section-body" id="comm-sec-prilozi">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <button type="button" class="btn btn-outline-primary btn-sm" id="btnOpenDrivePick" data-bs-toggle="modal" data-bs-target="#drivePickModal">
                                 Dodaj sa Drive
@@ -594,6 +679,7 @@
                                 Maks <strong>20 MB</strong> po fajlu (ukupno do 20 MB). Lokalni prilozi se arhiviraju na Drive u folder koji izaberete.
                                 Ako ne izaberete folder, koristi se struktura komunikacije po listi evidencije.
                             </div>
+                        </div>
                         </div>
                         </div>
                     </div>
@@ -685,7 +771,12 @@
 
                 <div class="tab-pane fade" id="commPaneExcel" role="tabpanel">
                     <div class="comm-mail-section">
-                        <div class="fw-semibold mb-1">Excel tabela za prilog</div>
+                        <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
+                                data-bs-target="#comm-sec-excel" aria-expanded="true" aria-controls="comm-sec-excel">
+                            <span>Excel tabela za prilog</span>
+                            <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="collapse show comm-section-body" id="comm-sec-excel">
                         <div class="small text-muted mb-3">
                             Popunite tabelu za RFC, MS, MTS ili drugi mail. Kad je označeno <strong>RFC</strong> ili <strong>MS</strong>, svaki red ima status <strong>A</strong> ili <strong>B</strong> i filter po tom statusu.
                             <strong>Sačuvaj i priloži uz mail</strong> čuva .xlsx na Drive, upisuje podatke u bazu kao <strong>upit sa ugnježđenim redovima</strong>, i ubacuje link u tekst poruke.
@@ -833,10 +924,12 @@
                                 <div class="small text-muted js-excel-upiti-empty">Još nema sačuvanih upita. Sačuvaj tabelu da se pojavi ovde.</div>
                             @endforelse
                         </div>
+                        </div>
                     </div>
                 </div>
                 </div>
             </form>
+        </div>
         </div>
     </div>
 
@@ -873,6 +966,7 @@
                                 <option value="poslato" selected>Poslato</option>
                                 <option value="u_toku">U toku</option>
                                 <option value="potvrdjeno">Potvrđeno</option>
+                                <option value="draft">Draft (čeka odobrenje)</option>
                             </select>
                         </div>
                         <div class="col-12 col-lg-3">
@@ -939,12 +1033,19 @@
     @endphp
     <div class="card comm-sent-panel" id="liste-poslato">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
+            <button class="btn btn-link btn-sm text-decoration-none p-0 text-start text-dark flex-grow-1"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#js-liste-poslato-collapse"
+                    aria-expanded="true"
+                    aria-controls="js-liste-poslato-collapse">
                 <strong>Liste (poslato)</strong>
-                <div class="small text-muted">Pregled evidencije po tipu komunikacije</div>
-            </div>
+                <span class="text-muted fw-normal small ms-1">— pregled evidencije po tipu komunikacije</span>
+                <i class="bi bi-chevron-down ms-1 small text-muted"></i>
+            </button>
         </div>
-        <div class="card-body">
+        <div class="collapse show" id="js-liste-poslato-collapse">
+        <div class="card-body border-top">
             <div class="row g-2 align-items-end mb-3 px-1">
                 <div class="col-12 col-lg-5">
                     <label class="form-label small mb-1" for="q_predmet">Pretraga po predmetu</label>
@@ -1048,15 +1149,27 @@
                                             <td class="comm-col-status">
                                                 @php
                                                     $statusVal = $row->status ?? 'poslato';
+                                                    $isDraftRow = $statusVal === 'draft' || ! empty($row->meta['await_approval']);
                                                 @endphp
                                                 <select class="form-select form-select-sm js-comm-status"
                                                         data-list="{{ $t['key'] }}"
                                                         data-id="{{ $row->id }}"
                                                         data-prev="{{ $statusVal }}">
+                                                    <option value="draft" @selected($statusVal === 'draft')>Draft</option>
                                                     <option value="poslato" @selected($statusVal === 'poslato')>Poslato</option>
                                                     <option value="u_toku" @selected($statusVal === 'u_toku')>U toku</option>
                                                     <option value="potvrdjeno" @selected($statusVal === 'potvrdjeno')>Potvrđeno</option>
                                                 </select>
+                                                @if($isDraftRow)
+                                                    <form method="POST"
+                                                          action="{{ route('projects.communication.mail.approve', ['project' => $project, 'list' => $t['key'], 'mail' => $row->id]) }}"
+                                                          class="mt-1 mb-0"
+                                                          onsubmit="return confirm('Odobriti draft i poslati email na {{ e($row->to_email) }}?');">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-success btn-sm w-100">Odobri i pošalji</button>
+                                                    </form>
+                                                    <div class="small text-warning mt-1">Čeka odobrenje</div>
+                                                @endif
                                             </td>
                                             <td class="comm-col-reminder">
                                                 @php
@@ -1237,6 +1350,7 @@
                     </div>
                 @endforeach
             </div>
+        </div>
         </div>
     </div>
 </div>
@@ -3367,6 +3481,24 @@ document.addEventListener('DOMContentLoaded', function(){
         });
         dinVezaRows.forEach(cb => cb.addEventListener('change', refreshVezaAll));
         refreshVezaAll();
+    }
+
+    const awaitApproval = document.getElementById('js-await-approval');
+    const sendBtn = document.getElementById('js-comm-mail-send');
+    const statusSel = document.getElementById('js-comm-mail-status');
+    function syncAwaitApprovalUi() {
+        if (!awaitApproval || !sendBtn) return;
+        const on = !!awaitApproval.checked;
+        sendBtn.textContent = on ? 'Sačuvaj draft (čeka odobrenje)' : 'Pošalji';
+        sendBtn.classList.toggle('btn-warning', on);
+        sendBtn.classList.toggle('btn-primary', !on);
+        if (statusSel && on) {
+            statusSel.value = 'draft';
+        }
+    }
+    if (awaitApproval) {
+        awaitApproval.addEventListener('change', syncAwaitApprovalUi);
+        syncAwaitApprovalUi();
     }
 });
 </script>

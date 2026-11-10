@@ -703,6 +703,10 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('mail')
         ->name('projects.communication.mail.gmail-reply-attachments.import');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
+    Route::post('/projects/{project}/komunikacija/{list}/{mail}/odobri-posalji', [ProjectCommunicationController::class, 'approveAndSend'])
+        ->where('list', 'rfi|rfc|ms|mts|trm|obavestenja|dopisi|td|dopunske_ponude')
+        ->whereNumber('mail')
+        ->name('projects.communication.mail.approve');
     Route::post('/projects/{project}/komunikacija/rucni-unos', [ProjectCommunicationController::class, 'storeManual'])
         ->name('projects.communication.mail.manual');
     Route::post('/projects/{project}/komunikacija/excel-tabela', [ProjectCommunicationController::class, 'buildExcelTable'])->name('projects.communication.mail.excel');
