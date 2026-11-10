@@ -1706,11 +1706,28 @@ class OfferComparisonController extends Controller
         }
 
         $qtyRecalc = [];
-        if ($jmKolRole === 'kolicina' && $line->hasChosenPrice()) {
+        if ($jmKolRole === 'kolicina' && ! preg_match('/^b:\d+:kol$/', $cellKey)) {
+            // Predmer količina: uvek preračunaj JC/ukupno (sa FI ako je izabrana ponuda) + formule.
             try {
                 $freshComparison = $comparison->fresh(['tender', 'bids']);
                 $freshLine = $line->fresh(['values']);
-                $composedLine = $this->pricedLineForPredmer($freshComparison, $freshLine);
+                $effectiveQty = $this->predmerQuantity($freshComparison, $freshLine);
+                if ($freshLine->hasChosenPrice()) {
+                    $composedLine = $this->pricedLineForPredmer($freshComparison, $freshLine);
+                } else {
+                    $unit = $freshLine->predmer_cena !== null && $freshLine->predmer_cena !== ''
+                        ? (float) $freshLine->predmer_cena
+                        : null;
+                    $composedLine = [
+                        'source_bid_id' => null,
+                        'cena' => $unit,
+                        'ukupno' => ($unit !== null && $effectiveQty !== null)
+                            ? round($unit * $effectiveQty, 4)
+                            : ($freshLine->predmer_ukupno !== null ? (float) $freshLine->predmer_ukupno : null),
+                        'margin_percent' => null,
+                        'kolicina' => $effectiveQty,
+                    ];
+                }
                 $coverage = $freshLine->priceCoverage(
                     $freshComparison->bids,
                     $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
@@ -1720,6 +1737,8 @@ class OfferComparisonController extends Controller
                 $gaps = $this->priceGapRows($freshComparison);
                 $qtyRecalc = [
                     'recalculated' => true,
+                    'predmer_qty_updated' => true,
+                    'predmer_kolicina' => $effectiveQty,
                     'composed' => $composedLine,
                     'fali_materijal' => $coverage['fali_materijal'],
                     'fali_izvodjenje' => $coverage['fali_izvodjenje'],
@@ -1753,7 +1772,10 @@ class OfferComparisonController extends Controller
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
             'formula_cells' => $formulaCells,
-            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [],
+            // Za izmenu količine predmera uvek zatraži pun preračun formula (ukupno / rekap),
+            // čak i kad su neke ćelije već vraćene u odgovoru.
+            'formula_pending' => ($needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [])
+                || ($qtyRecalc !== [] && $this->comparisonHasFormulaGrids($comparison)),
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,
@@ -6554,7 +6576,14 @@ class OfferComparisonController extends Controller
                 return;
             }
             // Predmer količina (p:kol / g:N) — ne dira količine ponuda.
-            $line->update(['predmer_kolicina' => $qty]);
+            $cena = $line->predmer_cena !== null && $line->predmer_cena !== ''
+                ? (float) $line->predmer_cena
+                : null;
+            $ukupno = ($qty !== null && $cena !== null) ? round($qty * $cena, 4) : null;
+            $line->update([
+                'predmer_kolicina' => $qty,
+                'predmer_ukupno' => $ukupno,
+            ]);
 
             return;
         }

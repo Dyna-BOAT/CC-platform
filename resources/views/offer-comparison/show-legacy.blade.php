@@ -3755,10 +3755,23 @@ document.addEventListener('click', function (e) {
             if (icon) icon.className = 'bi bi-stopwatch';
             eyeBtn.title = 'Istorija izmena';
         }
-        if (data && data.recalculated) {
+        if (data && (data.recalculated || data.predmer_qty_updated)) {
             const tr = host.closest('tr');
             const composed = data.composed || {};
             if (tr) {
+                // Efektivna količina predmera (izmena) — formule i ukupno je čitaju odavde.
+                if (data.predmer_qty_updated || data.jm_qty_role === 'kolicina') {
+                    const qtyVal = (data.predmer_kolicina !== null && data.predmer_kolicina !== undefined && data.predmer_kolicina !== '')
+                        ? data.predmer_kolicina
+                        : (saved !== '' ? Number(String(saved).replace(/\u00a0/g, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.')) : '');
+                    if (qtyVal !== '' && qtyVal !== null && !Number.isNaN(Number(qtyVal))) {
+                        tr.setAttribute('data-oc-kolicina', String(qtyVal));
+                    } else if (saved === '') {
+                        const origQty = host.querySelector('[data-oc-predmer-kind="kolicina"], .js-oc-cell-value[data-oc-original], .js-oc-bid-grid-value');
+                        const fromOrig = origQty ? (origQty.getAttribute('data-oc-original') || '') : '';
+                        tr.setAttribute('data-oc-kolicina', fromOrig !== '' ? String(Number(String(fromOrig).replace(/\s/g, '').replace(',', '.')) || fromOrig) : '');
+                    }
+                }
                 if (typeof window.ocPaintIzmena === 'function') {
                     window.ocPaintIzmena(tr, {
                         puna: data.izmena_puna,
@@ -3767,20 +3780,41 @@ document.addEventListener('click', function (e) {
                     });
                 }
                 if (!predmerPricesHidden()) {
-                if (typeof window.ocSyncPredmer === 'function') {
-                    window.ocSyncPredmer(tr, composed);
-                } else {
-                    tr.querySelectorAll('.js-oc-pick-value[data-oc-predmer-kind]').forEach(function (el) {
-                        const kind = el.getAttribute('data-oc-predmer-kind');
-                        if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
-                            el.textContent = fmtPrice(composed.cena);
-                        } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
-                            el.textContent = fmtPrice(composed.ukupno);
-                        }
-                    });
-                }
-                const ukupno = composed.ukupno;
-                tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
+                    const hasOffer = !!(composed.source_bid_id
+                        || tr.getAttribute('data-selected-bid')
+                        || tr.getAttribute('data-selected-rad')
+                        || tr.getAttribute('data-selected-mat')
+                        || tr.getAttribute('data-selected-bids')
+                        || tr.getAttribute('data-selected-rads')
+                        || tr.getAttribute('data-selected-mats'));
+                    if (hasOffer && typeof window.ocSyncPredmer === 'function') {
+                        window.ocSyncPredmer(tr, Object.assign({}, composed, {
+                            source_bid_id: composed.source_bid_id
+                                || tr.getAttribute('data-selected-bid')
+                                || tr.getAttribute('data-selected-rad')
+                                || tr.getAttribute('data-selected-mat')
+                                || 1
+                        }));
+                    } else {
+                        // Bez izabrane ponude: preračunaj predmer ukupno = JC × nova kol.
+                        tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                            const kind = el.getAttribute('data-oc-predmer-kind');
+                            if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                                // Investitorska JC ostaje; ne diraj osim ako server pošalje.
+                            } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                                el.textContent = fmtPrice(composed.ukupno);
+                                el.setAttribute('data-oc-original', fmtPrice(composed.ukupno));
+                            }
+                        });
+                    }
+                    const ukupno = composed.ukupno;
+                    tr.setAttribute('data-ukupno-marza', (ukupno !== null && ukupno !== undefined && ukupno !== '') ? String(ukupno) : '');
+                    if (composed.cena !== null && composed.cena !== undefined && composed.cena !== '' && hasOffer) {
+                        tr.setAttribute('data-composed-cena', String(composed.cena));
+                    }
+                    if (ukupno !== null && ukupno !== undefined && ukupno !== '') {
+                        tr.setAttribute('data-composed-ukupno', String(ukupno));
+                    }
                 }
                 if (typeof window.ocSetFaliMaterijal === 'function'
                     && ('fali_materijal' in data || 'fali_izvodjenje' in data || 'fali_kolicina' in data)) {
@@ -3844,7 +3878,9 @@ document.addEventListener('click', function (e) {
             && typeof window.ocPaintFormulaCells === 'function') {
             window.ocPaintFormulaCells(data.formula_cells);
         }
-        if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+        // Posle izmene količine predmera uvek preračunaj vezane formule (ukupno / rekap).
+        if (data && (data.formula_pending || data.predmer_qty_updated || data.jm_qty_role === 'kolicina')
+            && typeof window.ocScheduleFormulaRefresh === 'function') {
             window.ocScheduleFormulaRefresh();
         }
     }
