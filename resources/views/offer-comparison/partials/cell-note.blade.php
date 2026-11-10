@@ -23,9 +23,13 @@
         && ! empty($digitron);
     // JC/cena: note je sama cena (pick). Ostale ćelije: original + izmena.
     $isJmQtyNote = (bool) preg_match('/^(g:\d+|p:(kolicina|jm|opis|sifra|isporuka|kol|status)|b:\d+:(kol|jm|opis|isp|uk|c\d+))$/', $cellKeyStr);
-    // JM / količina: jedan red + Enter čuva. Opis i ostalo ostaju textarea.
-    $isSingleLineEdit = ! empty($forceSingleLine)
-        || (bool) preg_match('/^(p:(kolicina|kol|jm)|b:\d+:(kol|jm))$/', $cellKeyStr);
+    // Jedan red + Enter čuva (osim opisa — Shift+Enter za novi red).
+    $isOpisEdit = (bool) preg_match('/^(p:opis|b:\d+:opis)$/', $cellKeyStr)
+        || (! empty($forceMultiline));
+    $isSingleLineEdit = ! $isOpisEdit && (
+        ! empty($forceSingleLine)
+        || (bool) preg_match('/^(g:\d+|p:[a-z]+|b:\d+:(kol|jm|jc|uk|isp|c\d+))$/', $cellKeyStr)
+    );
     $showDualValues = (! $isJcPick && ! $isPriceNote && ($isJmQtyNote || $noteText !== ''))
         || ! empty($showOriginalAndIzmena);
     $showNoteText = $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
@@ -108,14 +112,15 @@
                        class="form-control form-control-sm js-oc-cell-input"
                        maxlength="2000"
                        value="{{ $noteText }}"
-                       placeholder="Izmena — Enter čuva"
+                       placeholder="Izmena — Enter potvrđuje"
                        autocomplete="off">
             @else
-                <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — čuva se odmah">{{ $noteText }}</textarea>
+                <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — Enter potvrđuje, Shift+Enter novi red">{{ $noteText }}</textarea>
             @endif
-            <div class="d-flex gap-1 mt-1 align-items-center">
+            <div class="d-flex gap-1 mt-1 align-items-center flex-wrap">
+                <button type="button" class="btn btn-sm btn-dark py-0 js-oc-cell-save">Sačuvaj</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 js-oc-cell-cancel">Otkaži</button>
-                <span class="small text-muted">{{ $isSingleLineEdit ? 'Enter = sačuvaj' : 'Čuva se automatski' }}</span>
+                <span class="small text-muted">Enter = sačuvaj</span>
             </div>
         </div>
     @endif
