@@ -2237,6 +2237,7 @@ class OfferComparisonController extends Controller
             'predmer' => $predmerLines,
             'slot' => $slot,
             'bid_id' => (int) $bid->id,
+            'margin_percent' => $margin,
             'istorija' => $stampEvent,
             'formula_cells' => [],
             'formula_pending' => $this->comparisonHasFormulaGrids($comparison),

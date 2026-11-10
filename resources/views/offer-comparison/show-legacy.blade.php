@@ -2812,14 +2812,28 @@
             grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + row.line_id + '"]').forEach(function (tr) {
                 tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
                     el.textContent = fmtMoney(row.cena);
+                    if (row.cena !== null && row.cena !== undefined && row.cena !== '') {
+                        el.setAttribute('data-oc-original', fmtMoney(row.cena));
+                    }
                 });
                 if (row.ukupno !== null && row.ukupno !== undefined) {
                     tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                         el.textContent = fmtMoney(row.ukupno);
+                        el.setAttribute('data-oc-original', fmtMoney(row.ukupno));
                     });
-                }
-                if (row.ukupno !== null && row.ukupno !== undefined) {
                     tr.setAttribute('data-ukupno-marza', String(row.ukupno));
+                    tr.setAttribute('data-composed-ukupno', String(row.ukupno));
+                }
+                if (row.cena !== null && row.cena !== undefined && row.cena !== '') {
+                    tr.setAttribute('data-composed-cena', String(row.cena));
+                    const m = Number(data && data.margin_percent != null ? data.margin_percent : '');
+                    if (Number.isFinite(m)) {
+                        const unit = Number(row.cena) / (1 + (m / 100));
+                        if (Number.isFinite(unit) && unit > 0) {
+                            tr.setAttribute('data-offer-unit', String(Math.round(unit * 1e6) / 1e6));
+                        }
+                        tr.setAttribute('data-applied-fi', String(m));
+                    }
                 }
                 if (slot === 'rad') {
                     tr.setAttribute('data-selected-rad', bidId);
@@ -2994,6 +3008,38 @@
             copyBtn.disabled = false;
             copyBtn.removeAttribute('title');
         }
+    }
+
+    function captureStampView() {
+        const first = (stampRows && stampRows[0]) || null;
+        return {
+            lineId: first ? String(first.lineId || '') : '',
+            gridScrollTop: grid.scrollTop || 0,
+            gridScrollLeft: grid.scrollLeft || 0,
+            winScrollX: window.scrollX || window.pageXOffset || 0,
+            winScrollY: window.scrollY || window.pageYOffset || 0
+        };
+    }
+
+    function restoreStampView(pos) {
+        if (!pos) return;
+        const apply = function () {
+            window.scrollTo(pos.winScrollX, pos.winScrollY);
+            grid.scrollTop = pos.gridScrollTop;
+            grid.scrollLeft = pos.gridScrollLeft;
+            if (!pos.lineId) return;
+            const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + String(pos.lineId).replace(/"/g, '') + '"]');
+            if (!tr) return;
+            tr.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+            tr.classList.add('table-warning');
+            setTimeout(function () { tr.classList.remove('table-warning'); }, 1800);
+        };
+        // Posle zatvaranja modala / paint formula — sačekaj layout.
+        requestAnimationFrame(function () {
+            requestAnimationFrame(apply);
+            setTimeout(apply, 80);
+            setTimeout(apply, 250);
+        });
     }
 
     /** Excel-like: click = one cell; Ctrl/Cmd = toggle; Shift = range from anchor. */
@@ -3203,6 +3249,8 @@
         }
         saveBtn.disabled = true;
         let stampSaved = false;
+        const viewPos = captureStampView();
+        const stampedLineIds = stampRows.map(function (row) { return String(row.lineId); });
         const csrf = document.querySelector('meta[name="csrf-token"]');
         fetch(url, {
             method: 'POST',
@@ -3236,11 +3284,12 @@
                 && typeof window.ocPaintFormulaCells === 'function') {
                 window.ocPaintFormulaCells(saved.formula_cells);
             }
-            // Sačekaj Excel formule, pa zatvori modal + traku iznad grida.
+            // Soft: ne rewrite-uj celu tabelu (deluje kao reload) — samo Excel paint.
             let formulasRefreshed = true;
             if (saved.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
                 try {
                     formulasRefreshed = await window.ocScheduleFormulaRefresh({
+                        soft: true,
                         label: 'Excel: formule i rekapitulacija…'
                     });
                 } catch (err) {
@@ -3268,11 +3317,19 @@
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"]').forEach(function (btn) {
                 btn.title = 'Pečatirano — pregled izbora i procenat izlazne jedinične';
             });
+            // Vrati pečatirane JC samo na tim redovima (ne ceo grid).
+            if (typeof window.ocRestoreSelectedUnitPrices === 'function') {
+                stampedLineIds.forEach(function (id) {
+                    const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + String(id).replace(/"/g, '') + '"]');
+                    if (tr) window.ocRestoreSelectedUnitPrices(tr);
+                });
+            }
             endStampMode();
             if (window.bootstrap) {
                 window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
             }
             saveBtn.disabled = false;
+            restoreStampView(viewPos);
             if (!formulasRefreshed && typeof window.ocFlashAutosave === 'function') {
                 window.ocFlashAutosave('Pečat sačuvan — Excel formule nisu uspele');
             } else if (typeof window.ocFlashAutosave === 'function') {
@@ -3288,6 +3345,7 @@
                 if (window.bootstrap) {
                     window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
                 }
+                restoreStampView(viewPos);
             }
             saveBtn.disabled = false;
         });
