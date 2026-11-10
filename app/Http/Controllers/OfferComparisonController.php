@@ -1761,9 +1761,15 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // JC / cena izmene zamenjuju prikaz; ostale ćelije: original + izmena.
-        if ($predmer !== [] || $rucna !== [] || preg_match('/^b:\d+:jc$/', $cellKey) || $cellKey === 'p:cena') {
+        // JC ponude / digitron: izmena zamenjuje prikaz.
+        // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
+        $isPredmerCenaNote = $cellKey === 'p:cena'
+            || ($predmerGridIndex !== null && $this->predmerColumnIndex($comparison, $line, 'cena') === (int) $predmerGridIndex);
+        if (($predmer !== [] && ! $isPredmerCenaNote) || $rucna !== [] || preg_match('/^b:\d+:jc$/', $cellKey)) {
             $keepOriginal = false;
+        }
+        if ($isPredmerCenaNote) {
+            $keepOriginal = true;
         }
 
         return response()->json(array_merge([

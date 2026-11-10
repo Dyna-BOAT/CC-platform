@@ -5405,12 +5405,15 @@ document.addEventListener('click', function (e) {
             tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach((el) => {
                 const kind = el.getAttribute('data-oc-predmer-kind');
                 const original = el.getAttribute('data-oc-original');
+                const td = el.closest('td');
+                // Ako ćelija ima izmenu (original + izmena), ne zamenjuj original izabranom cenom.
+                const hasIzmena = !!(td && td.classList.contains('oc-cell-has-izmena'));
                 let text = original !== null ? original : '—';
-                if (pickedOffer && kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                if (!hasIzmena && pickedOffer && kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                     text = fmt(composed.cena);
-                } else if (pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                     text = fmt(composed.ukupno);
-                } else if (pickedOffer && kind === 'ukupno' && (composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
+                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && (composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
                     const kolEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
                     let kolN = NaN;
                     if (kolEl) {
@@ -5422,6 +5425,8 @@ document.addEventListener('click', function (e) {
                     if (Number.isFinite(unit) && Number.isFinite(kolN)) {
                         text = fmt(unit * kolN);
                     }
+                } else if (hasIzmena && original !== null && original !== '') {
+                    text = original;
                 }
                 el.textContent = text === '' || text === null ? '—' : String(text);
             });
