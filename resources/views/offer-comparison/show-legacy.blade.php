@@ -4710,8 +4710,16 @@ document.addEventListener('click', function (e) {
         const host = (pencil || eye).closest('td');
         if (!host) return;
         // JC predmera: olovčica otvara popup FI % / jedinična (uzajamno).
-        if (pencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
-            || (host.querySelector('.js-oc-cell-tools') || {}).getAttribute?.('data-oc-fi-popup') === '1')) {
+        // Količina/JM nikad — samo inline editor (Enter/blur čuva, bez potvrde).
+        const toolsForPencil = host.querySelector('.js-oc-cell-tools');
+        const pencilCellKey = toolsForPencil ? (toolsForPencil.getAttribute('data-cell-key') || '') : '';
+        const qtyJmKind = host.querySelector('[data-oc-predmer-kind="kolicina"], [data-oc-predmer-kind="jm"]');
+        const isQtyJmPencil = /^(p:(kol|kolicina|jm)|b:\d+:(kol|jm))$/.test(pencilCellKey)
+            || !!(qtyJmKind && qtyJmKind.closest('td') === host)
+            || host.getAttribute('data-bid-kind') === 'kolicina'
+            || host.getAttribute('data-bid-kind') === 'jm';
+        if (pencil && !isQtyJmPencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
+            || (toolsForPencil && toolsForPencil.getAttribute('data-oc-fi-popup') === '1'))) {
             const tr = host.closest('tr.js-cmp-row');
             if (tr && typeof window.ocOpenPredmerFi === 'function') {
                 window.ocOpenPredmerFi(tr);

@@ -46,7 +46,9 @@
     @php
         $toolsMatchKey = trim((string) ($matchKey ?? ''));
         $isPredmerCellTools = (bool) preg_match('/^(g:\d+|p:[a-z]+)$/', (string) ($cellKey ?? ''));
-        $predmerJcFiPopup = $isPredmerCellTools && ! empty($fiEdit);
+        // Količina/JM (p:/b:): nikad FI/JC popup. Za g:N fiEdit ostaje samo na JC.
+        $isQtyOrJmCell = (bool) preg_match('/^(p:(kolicina|jm|kol)|b:\d+:(kol|jm))$/', $cellKeyStr);
+        $predmerJcFiPopup = $isPredmerCellTools && ! empty($fiEdit) && ! $isQtyOrJmCell;
         $toolsAlwaysVisible = $isPredmerCellTools || $isSingleLineEdit || ! empty($showOriginalAndIzmena);
     @endphp
     <div class="oc-cell-tools js-oc-cell-tools {{ $toolsAlwaysVisible ? 'oc-predmer-tools' : '' }}"

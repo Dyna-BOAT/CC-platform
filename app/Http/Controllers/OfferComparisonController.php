@@ -2027,6 +2027,23 @@ class OfferComparisonController extends Controller
         // Keep this response fast: paint the edited row from composed/qty below,
         // then let the client refresh workbook formulas (sheet + rekap) in background.
         $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null || $qtyRecalc !== [];
+        $hasFormulaGrids = $needsFormula && $this->comparisonHasFormulaGrids($comparison);
+
+        // Količina: odmah preračunaj zavisne Excel ćelije u istom odgovoru (bez popup / drugog klika).
+        $formulaCells = [];
+        $formulaPending = $hasFormulaGrids;
+        if ($jmKolRole === 'kolicina' && $hasFormulaGrids) {
+            try {
+                $formulaCells = $this->formulaCellsAfterPriceChoice(
+                    $comparison->fresh(['lines', 'bids']),
+                    $line->fresh()
+                );
+                $formulaPending = $formulaCells === [];
+            } catch (\Throwable $e) {
+                report($e);
+                $formulaPending = true;
+            }
+        }
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
         // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
@@ -2044,13 +2061,13 @@ class OfferComparisonController extends Controller
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
-            'formula_cells' => [],
-            // Predmer/količina ovde; Excel formule = poseban moment (formula_pending → /formule).
+            'formula_cells' => $formulaCells,
+            // Predmer/količina ovde; Excel formule = u odgovoru (količina) ili formula_pending → /formule.
             'calc_phases' => [
                 'predmer' => $needsFormula || $qtyRecalc !== [] || $predmer !== [] || $recalc !== [],
-                'excel_formulas' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
+                'excel_formulas' => $hasFormulaGrids,
             ],
-            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
+            'formula_pending' => $formulaPending,
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,
