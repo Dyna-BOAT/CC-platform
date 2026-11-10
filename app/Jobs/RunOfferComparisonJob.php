@@ -32,6 +32,8 @@ class RunOfferComparisonJob
 
         @ignore_user_abort(true);
         @set_time_limit(0);
+        // Multi-Excel predmeri + PhpSpreadsheet lako pređu podrazumevani 1GB.
+        @ini_set('memory_limit', '3072M');
 
         $comparison = OfferComparison::query()->find($this->comparisonId);
         if (! $comparison) {

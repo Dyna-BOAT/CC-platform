@@ -20,6 +20,11 @@ class OfferComparisonRunCommand extends Command
 
     public function handle(OfferComparisonRunner $runner): int
     {
+        // Veliki multi-Excel predmeri lako pređu 1GB u PhpSpreadsheet.
+        @ini_set('memory_limit', '3072M');
+        @ini_set('max_execution_time', '0');
+        @set_time_limit(0);
+
         $id = (int) $this->argument('comparison');
         $comparison = OfferComparison::query()->find($id);
         if (! $comparison) {
@@ -28,7 +33,7 @@ class OfferComparisonRunCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('Start obrade #'.$id.' (status='.$comparison->status.')');
+        $this->info('Start obrade #'.$id.' (status='.$comparison->status.', memory_limit='.ini_get('memory_limit').')');
         $runner->reportProgress($comparison, [
             'done' => 0,
             'total' => max(1, count((array) ($comparison->meta['predmer_file_names'] ?? [])), count((array) ($comparison->meta['predmer_drive_docs'] ?? []))),

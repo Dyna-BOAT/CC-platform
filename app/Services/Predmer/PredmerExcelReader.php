@@ -32,7 +32,13 @@ class PredmerExcelReader
         $formulaPack = ExcelSheetFormulaMap::read($path);
         $formulaMaps = $formulaPack['formulas'];
         $cachedMaps = $formulaPack['cached'];
-        $ss = IOFactory::load($path);
+        $reader = IOFactory::createReaderForFile($path);
+        if (method_exists($reader, 'setReadEmptyCells')) {
+            $reader->setReadEmptyCells(false);
+        }
+        $ss = $reader->load($path);
+        unset($reader);
+        try {
         $definedNames = $this->definedNames($path, $ss);
         $definedNamesAttached = false;
         $orphanGrids = [];
@@ -185,6 +191,13 @@ class PredmerExcelReader
         }
         if ($out !== [] && $orphanGrids !== []) {
             $out[0]['extra_formula_grids'] = $orphanGrids;
+        }
+        } finally {
+            $ss->disconnectWorksheets();
+            unset($ss, $formulaPack, $formulaMaps, $cachedMaps, $inCellImages, $orphanGrids);
+            if (function_exists('gc_collect_cycles')) {
+                gc_collect_cycles();
+            }
         }
 
         return $out;

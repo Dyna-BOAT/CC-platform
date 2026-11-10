@@ -149,7 +149,13 @@ class OfferComparisonRunner
                     }
                 }
             }
+            // Teški sheet/formula gridovi se odmah skidaju sa stavki da se ne gomilaju
+            // dok PhpSpreadsheet učitava sledeći Excel.
+            $excelSheetGrids = [];
+            $excelFormulaGrids = [];
+            $excelDefinedNames = [];
             $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets);
+            $this->absorbHeavySheetPayloads($predmerItems, $excelSheetGrids, $excelFormulaGrids, $excelDefinedNames);
             $progressDone = 1;
             $this->reportProgress($comparison, [
                 'done' => $progressDone,
@@ -192,13 +198,19 @@ class OfferComparisonRunner
                     'sheets' => $labeledSheets,
                 ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
-                foreach ($this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets) as $item) {
+                $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets);
+                $this->absorbHeavySheetPayloads($extraItems, $excelSheetGrids, $excelFormulaGrids, $excelDefinedNames);
+                foreach ($extraItems as $item) {
                     $key = $item['match_key'];
                     if (isset($seenKeys[$key])) {
                         continue;
                     }
                     $seenKeys[$key] = true;
                     $predmerItems[] = $item;
+                }
+                unset($extraItems);
+                if (function_exists('gc_collect_cycles')) {
+                    gc_collect_cycles();
                 }
                 $progressDone++;
                 $this->reportProgress($comparison, [
@@ -349,7 +361,21 @@ class OfferComparisonRunner
                             'file_name' => (string) ($bid->file_name ?: ('Ponuda #'.$bid->id)),
                             'sheets' => $sheetsForBid,
                         ];
-                        $bidItems[$bid->id] = $this->parseOfferItems($path, $bidSheets);
+                        $parsedBid = $this->parseOfferItems($path, $bidSheets);
+                        // Ponude ne upisuju sheet_grid u meta — odmah baci teške payload-e.
+                        foreach ($parsedBid as $bi => $_) {
+                            unset(
+                                $parsedBid[$bi]['sheet_grid'],
+                                $parsedBid[$bi]['formula_grid'],
+                                $parsedBid[$bi]['extra_formula_grids'],
+                                $parsedBid[$bi]['defined_names'],
+                            );
+                        }
+                        $bidItems[$bid->id] = $parsedBid;
+                        unset($parsedBid);
+                        if (function_exists('gc_collect_cycles')) {
+                            gc_collect_cycles();
+                        }
                     }
                 } catch (\Throwable $e) {
                     throw new \RuntimeException(
@@ -379,9 +405,7 @@ class OfferComparisonRunner
             $excelGrids = [];
             $excelGridRows = [];
             $excelRecapTables = [];
-            $excelSheetGrids = [];
-            $excelFormulaGrids = [];
-            $excelDefinedNames = [];
+            // $excelSheetGrids / $excelFormulaGrids / $excelDefinedNames već napunjeni po fajlu.
             $this->clearGridImages($comparison);
             foreach ($predmerItems as $item) {
                 $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
@@ -1973,6 +1997,63 @@ class OfferComparisonRunner
         }
 
         return $path;
+    }
+
+    /**
+     * Skini sheet/formula gridove sa stavki odmah posle parsiranja fajla —
+     * inače N Excela drži N×pune sheet kopije u $predmerItems dok traje load.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, mixed>  $excelSheetGrids
+     * @param  array<string, mixed>  $excelFormulaGrids
+     * @param  array<string, mixed>  $excelDefinedNames
+     */
+    private function absorbHeavySheetPayloads(
+        array &$items,
+        array &$excelSheetGrids,
+        array &$excelFormulaGrids,
+        array &$excelDefinedNames,
+    ): void {
+        foreach ($items as $i => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
+            if ($gridKey !== '||') {
+                if (is_array($item['sheet_grid'] ?? null) && ! isset($excelSheetGrids[$gridKey])) {
+                    $excelSheetGrids[$gridKey] = $item['sheet_grid'];
+                }
+                if (is_array($item['formula_grid'] ?? null) && ! isset($excelFormulaGrids[$gridKey])) {
+                    $excelFormulaGrids[$gridKey] = $item['formula_grid'];
+                }
+                if (is_array($item['extra_formula_grids'] ?? null)) {
+                    foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
+                        if (! is_array($extraGrid)) {
+                            continue;
+                        }
+                        $extraKey = (string) ($item['source_file'] ?? '').'||'.(string) $extraSheet;
+                        if (! isset($excelFormulaGrids[$extraKey])) {
+                            $excelFormulaGrids[$extraKey] = $extraGrid;
+                        }
+                    }
+                }
+            }
+            if (is_array($item['defined_names'] ?? null)) {
+                $fileKey = (string) ($item['source_file'] ?? '');
+                if ($fileKey !== '' && ! isset($excelDefinedNames[$fileKey])) {
+                    $excelDefinedNames[$fileKey] = $item['defined_names'];
+                }
+            }
+            unset(
+                $items[$i]['sheet_grid'],
+                $items[$i]['formula_grid'],
+                $items[$i]['extra_formula_grids'],
+                $items[$i]['defined_names'],
+            );
+        }
+        if (function_exists('gc_collect_cycles')) {
+            gc_collect_cycles();
+        }
     }
 
     /**
