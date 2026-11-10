@@ -112,16 +112,11 @@
                        class="form-control form-control-sm js-oc-cell-input"
                        maxlength="2000"
                        value="{{ $noteText }}"
-                       placeholder="Izmena — Enter potvrđuje"
+                       placeholder="Enter = sačuvaj · Esc = otkaži"
                        autocomplete="off">
             @else
-                <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Izmena — Enter potvrđuje, Shift+Enter novi red">{{ $noteText }}</textarea>
+                <textarea class="form-control form-control-sm js-oc-cell-input" rows="2" maxlength="2000" placeholder="Enter = sačuvaj · Shift+Enter novi red · Esc = otkaži">{{ $noteText }}</textarea>
             @endif
-            <div class="d-flex gap-1 mt-1 align-items-center flex-wrap">
-                <button type="button" class="btn btn-sm btn-dark py-0 js-oc-cell-save">Sačuvaj</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary py-0 js-oc-cell-cancel">Otkaži</button>
-                <span class="small text-muted">Enter = sačuvaj</span>
-            </div>
         </div>
     @endif
 @endif

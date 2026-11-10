@@ -2239,45 +2239,61 @@ class OfferComparisonController extends Controller
             'unit_amount' => 'required|numeric|min:0',
         ]);
 
-        $bidId = (int) ($line->selected_bid_id ?: $line->selected_rad_bid_id ?: $line->selected_materijal_bid_id);
-        if ($bidId <= 0 || ! $line->in_predmer) {
+        if (! $line->in_predmer) {
             return response()->json(['message' => 'Prvo izaberi jediničnu cenu ponude za ovu poziciju.'], 422);
         }
-        if ((int) ($line->selected_rad_bid_id ?? 0) > 0
-            && (int) ($line->selected_materijal_bid_id ?? 0) > 0
-            && (int) ($line->selected_bid_id ?? 0) <= 0) {
-            return response()->json([
-                'message' => 'Pozicija ima rad i materijal. Za FI/iznos koristi pečat po ponudi, ili spoji u jednu cenu.',
-            ], 422);
+
+        $comparison->loadMissing('bids');
+        $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        $selectedIds = \App\Support\OfferPriceSlots::allBidIds($slots);
+        if ($selectedIds === []) {
+            return response()->json(['message' => 'Prvo izaberi jediničnu cenu ponude za ovu poziciju.'], 422);
         }
 
-        $bid = $comparison->bids()->whereKey($bidId)->first();
-        abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+        // Više ponuda (R+M ili multi u istoj ulozi): objedinjena JC/FI na liniji, ne na jednom bidu.
+        $isLineOverride = count($selectedIds) > 1
+            || ($slots[\App\Support\OfferPriceSlots::SLOT_PUNA] === []
+                && $slots[\App\Support\OfferPriceSlots::SLOT_RAD] !== []
+                && $slots[\App\Support\OfferPriceSlots::SLOT_MATERIJAL] !== []);
 
-        $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
-        if ($slot === null) {
-            return response()->json(['message' => 'Ponuda nije izabrana za ovu poziciju.'], 422);
+        $bidId = (int) ($slots[\App\Support\OfferPriceSlots::SLOT_PUNA][0]
+            ?? $slots[\App\Support\OfferPriceSlots::SLOT_RAD][0]
+            ?? $slots[\App\Support\OfferPriceSlots::SLOT_MATERIJAL][0]
+            ?? 0);
+        $bid = $bidId > 0 ? $comparison->bids->firstWhere('id', $bidId) : null;
+        if (! $isLineOverride) {
+            abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+            $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
+            if ($slot === null) {
+                return response()->json(['message' => 'Ponuda nije izabrana za ovu poziciju.'], 422);
+            }
+        } else {
+            $slot = null;
         }
 
+        // FI po defaultu je TEP 0; ovde stiže iz forme (UI puni TEP 0 ako nema sačuvanog).
         $margin = round((float) $data['margin_percent'], 4);
         $unit = round((float) $data['unit_amount'], 6);
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $qty = $this->quantityForTotal($comparison, $line, null);
         $priced = StampPrice::apply($unit, $margin, $qty, $format);
 
-        $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $unit);
-        $comparison->refresh();
+        if (! $isLineOverride && $slot !== null) {
+            $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $unit);
+            $comparison->refresh();
+        }
 
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $pecatLinije = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
         $pecatLinije[(string) $line->id] = [
-            'bid_id' => $bidId,
+            'bid_id' => $isLineOverride ? 0 : $bidId,
             'margin_percent' => $margin,
             'cena' => $priced['cena'],
             'ukupno' => $priced['ukupno'],
             'at' => now()->toIso8601String(),
-            'source' => 'predmer_fi',
+            'source' => $isLineOverride ? 'predmer_fi_objedinjeno' : 'predmer_fi',
             'unit' => $unit,
+            'objedinjeno' => $isLineOverride,
         ];
         $meta['pecat_linije'] = $pecatLinije;
 
@@ -2285,22 +2301,34 @@ class OfferComparisonController extends Controller
         $izborFi[(string) $line->id] = [
             'margin_percent' => $margin,
             'at' => now()->toIso8601String(),
-            'source' => 'predmer_fi',
+            'source' => $isLineOverride ? 'predmer_fi_objedinjeno' : 'predmer_fi',
         ];
         $meta['izbor_fi'] = $izborFi;
 
         $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
-        unset($predmerJcIzmena[(string) $line->id]);
+        if ($isLineOverride) {
+            // Objedinjena izlazna JC na predmeru (R+M / multi) — ne dira pojedinačne ponude.
+            $predmerJcIzmena[(string) $line->id] = [
+                'cena' => $priced['cena'],
+                'ukupno' => $priced['ukupno'],
+                'unit' => $unit,
+                'margin_percent' => $margin,
+                'source' => 'objedinjeno',
+            ];
+        } else {
+            unset($predmerJcIzmena[(string) $line->id]);
+        }
         $meta['predmer_jc_izmena'] = $predmerJcIzmena;
 
         $sifra = trim((string) ($line->sifra ?: ($line->redni_broj ? 'rb '.$line->redni_broj : 'pozicija')));
         $lineText = $sifra.': '.OfferPriceFormat::format($unit, $format)
             .' → '.OfferPriceFormat::format($priced['cena'], $format)
-            .' (FI '.$margin.'%)';
+            .' (FI '.$margin.'%)'
+            .($isLineOverride ? ' · objedinjeno' : '');
         $stampEvent = [
             'at' => now()->format('d.m.Y H:i'),
             'user' => (string) (Auth::user()?->name ?: 'Korisnik'),
-            'bid_id' => $bidId,
+            'bid_id' => $isLineOverride ? 0 : $bidId,
             'margin_percent' => $margin,
             'stavke' => [$lineText],
         ];
@@ -2313,7 +2341,9 @@ class OfferComparisonController extends Controller
             'file' => $line->source_file,
             'sheet' => $line->source_sheet,
             'sifra' => $line->sifra,
-            'ponuda' => $bid->displayLabel(),
+            'ponuda' => $isLineOverride
+                ? 'Objedinjeno ('.implode('+', array_map('strval', $selectedIds)).')'
+                : (string) ($bid?->displayLabel() ?? ''),
             'marza' => (string) $margin,
             'iznos' => (string) $unit,
             'cena' => (string) $priced['cena'],
@@ -2326,13 +2356,14 @@ class OfferComparisonController extends Controller
             $composedLine['cena'] = $priced['cena'];
             $composedLine['ukupno'] = $priced['ukupno'];
             $composedLine['margin_percent'] = $margin;
-            $composedLine['source_bid_id'] = $bidId;
+            $composedLine['source_bid_id'] = $bidId > 0 ? $bidId : ($composedLine['source_bid_id'] ?? null);
         }
 
         return response()->json([
             'ok' => true,
             'line_id' => (int) $line->id,
-            'bid_id' => $bidId,
+            'bid_id' => $isLineOverride ? null : $bidId,
+            'objedinjeno' => $isLineOverride,
             'unit_amount' => $unit,
             'margin_percent' => $margin,
             'composed' => $composedLine,
@@ -2345,6 +2376,38 @@ class OfferComparisonController extends Controller
     private function canAdjustSelectedPredmerFi(): bool
     {
         return TenderTep0Access::canEdit(Auth::user());
+    }
+
+    /**
+     * Skini objedinjenu FI/JC izmenu sa linije (R+M / multi) posle novog izbora cene.
+     */
+    private function clearObjedinjenaPredmerFi(OfferComparison $comparison, OfferComparisonLine $line): void
+    {
+        $comparison->refresh();
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $key = (string) $line->id;
+        $changed = false;
+
+        $predmerJc = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
+        if (is_array($predmerJc[$key] ?? null) && (($predmerJc[$key]['source'] ?? '') === 'objedinjeno')) {
+            unset($predmerJc[$key]);
+            $meta['predmer_jc_izmena'] = $predmerJc;
+            $changed = true;
+        }
+
+        $pecat = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
+        if (is_array($pecat[$key] ?? null) && (
+            ! empty($pecat[$key]['objedinjeno'])
+            || (($pecat[$key]['source'] ?? '') === 'predmer_fi_objedinjeno')
+        )) {
+            unset($pecat[$key]);
+            $meta['pecat_linije'] = $pecat;
+            $changed = true;
+        }
+
+        if ($changed) {
+            $comparison->update(['meta' => $meta]);
+        }
     }
 
     private function stampRenamedPhrase(int $count): string
@@ -3355,12 +3418,14 @@ class OfferComparisonController extends Controller
             ? $comparison->meta['pecat_linije'][$lineId]
             : null;
         $pecatBid = (int) ($pecat['bid_id'] ?? 0);
-        $selected = array_filter([
+        $selected = array_values(array_filter([
             (int) ($line->selected_bid_id ?? 0),
             (int) ($line->selected_rad_bid_id ?? 0),
             (int) ($line->selected_materijal_bid_id ?? 0),
-        ]);
-        if ($pecatBid > 0 && in_array($pecatBid, $selected, true) && isset($pecat['margin_percent'])) {
+        ]));
+        $objedinjeno = ! empty($pecat['objedinjeno']) || (($pecat['source'] ?? '') === 'predmer_fi_objedinjeno');
+        if ($selected !== [] && isset($pecat['margin_percent'])
+            && ($objedinjeno || ($pecatBid > 0 && in_array($pecatBid, $selected, true)))) {
             return round((float) $pecat['margin_percent'], 4);
         }
         $izbor = is_array($comparison->meta['izbor_fi'][$lineId] ?? null)
@@ -3369,6 +3434,7 @@ class OfferComparisonController extends Controller
         if ($selected !== [] && isset($izbor['margin_percent'])) {
             return round((float) $izbor['margin_percent'], 4);
         }
+        // Default: FI sa TEP 0.
         if ($selected !== [] && $this->marginIsDefined($comparison)) {
             return $this->marginPercent($comparison);
         }
@@ -4453,12 +4519,15 @@ class OfferComparisonController extends Controller
             ($request->boolean('use_izmena') && $bidId !== null) ? $parsedIzmena : null
         );
         $line->refresh();
+        // Novi izbor cena → skini objedinjenu JC/FI izmenu sa predmera (ponovo važi zbir R/M).
+        $this->clearObjedinjenaPredmerFi($comparison, $line);
         $stillSelected = (int) ($line->selected_bid_id ?? 0) > 0
             || (int) ($line->selected_rad_bid_id ?? 0) > 0
             || (int) ($line->selected_materijal_bid_id ?? 0) > 0;
         if (! $stillSelected) {
             $this->rememberIzborFi($comparison, $line, null);
         } elseif ($bidId !== null) {
+            // Default FI pri izboru = TEP 0.
             $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison));
         }
         $unitForPecat = $parsedIzmena;

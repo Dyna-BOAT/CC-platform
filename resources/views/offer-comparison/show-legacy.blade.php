@@ -2151,7 +2151,7 @@
             </div>
             <div class="modal-body">
                 <p class="small text-muted mb-2" id="oc-predmer-fi-label">Pozicija</p>
-                <p class="small text-muted mb-3">Jedinična i FI % su povezani: izmena jednog preračunava drugo polje (izlazna = JC × (1 + FI/100)).</p>
+                <p class="small text-muted mb-3">Jedinična i FI % su povezani: izmena jednog preračunava drugo polje (izlazna = JC × (1 + FI/100)). FI % po defaultu je sa TEP 0. Za R+M / više ponuda čuva se objedinjena cena na predmeru.</p>
                 <div class="mb-3">
                     <label class="form-label small mb-1" for="oc-predmer-fi-unit">Jedinična cena (pre FI)</label>
                     <input type="number" step="any" min="0" class="form-control" id="oc-predmer-fi-unit">
@@ -4414,18 +4414,12 @@ document.addEventListener('click', function (e) {
         }
         const pencil = e.target.closest('.js-oc-cell-pencil');
         const eye = e.target.closest('.js-oc-cell-eye');
-        const cancelBtn = e.target.closest('.js-oc-cell-cancel');
-        const saveBtn = e.target.closest('.js-oc-cell-save');
-        if (!pencil && !eye && !cancelBtn && !saveBtn) return;
-        if (!grid.contains(pencil || eye || cancelBtn || saveBtn)) return;
+        if (!pencil && !eye) return;
+        if (!grid.contains(pencil || eye)) return;
         e.preventDefault();
         e.stopPropagation();
-        const host = (pencil || eye || cancelBtn || saveBtn).closest('td');
+        const host = (pencil || eye).closest('td');
         if (!host) return;
-        if (saveBtn) {
-            confirmCellNote(host);
-            return;
-        }
         // JC predmera: olovčica otvara popup FI % / jedinična (uzajamno).
         if (pencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
             || (host.querySelector('.js-oc-cell-tools') || {}).getAttribute?.('data-oc-fi-popup') === '1')) {
@@ -4458,17 +4452,6 @@ document.addEventListener('click', function (e) {
         }
         if (eye) {
             openCellHistory(host);
-            return;
-        }
-        if (cancelBtn && editor) {
-            const input = editor.querySelector('.js-oc-cell-input');
-            if (input) {
-                const noteTextEl = note ? note.querySelector('.js-oc-cell-note-text') : null;
-                input.value = input.getAttribute('data-oc-original')
-                    || (noteTextEl ? noteTextEl.textContent : (note ? note.textContent : ''));
-            }
-            host.setAttribute('data-oc-note-cancel', '1');
-            editor.classList.add('d-none');
         }
     }, true);
 
@@ -4480,7 +4463,6 @@ document.addEventListener('click', function (e) {
         if (!editor || !host || editor.classList.contains('d-none')) return;
         const next = e.relatedTarget;
         if (next && editor.contains(next)) return;
-        if (next && next.closest && next.closest('.js-oc-cell-cancel, .js-oc-cell-save')) return;
         setTimeout(function () {
             if (host.getAttribute('data-oc-note-cancel') === '1') {
                 host.removeAttribute('data-oc-note-cancel');
@@ -5228,39 +5210,62 @@ document.addEventListener('click', function (e) {
         function paintFiBadges(tr, margin) {
             let text = fiBadgeText(margin);
             tr.setAttribute('data-applied-fi', text ? String(margin) : '');
-            // FI badge only on predmer unit price — never on offer / manual-calc columns.
-            // Offer FI % is changed with pečat, not by double-click on the bid cell.
             tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
             const hidePredmer = gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1';
             const canAdjustFi = gridRootBoot && gridRootBoot.getAttribute('data-can-adjust-fi') === '1';
-            const combined = tr.getAttribute('data-selected-bid') || '';
-            const rad = tr.getAttribute('data-selected-rad') || '';
-            const mat = tr.getAttribute('data-selected-mat') || '';
-            if (!text && (combined || rad || mat) && gridRootBoot) {
+            const selectedIds = parseIdList([
+                tr.getAttribute('data-selected-bids') || '',
+                tr.getAttribute('data-selected-rads') || '',
+                tr.getAttribute('data-selected-mats') || '',
+                tr.getAttribute('data-selected-bid') || '',
+                tr.getAttribute('data-selected-rad') || '',
+                tr.getAttribute('data-selected-mat') || ''
+            ].filter(Boolean).join(','));
+            if (!text && selectedIds.length && gridRootBoot) {
                 const fallback = gridRootBoot.getAttribute('data-margin-percent') || '';
                 if (fallback !== '') {
                     text = fiBadgeText(fallback);
                     if (text) tr.setAttribute('data-applied-fi', String(fallback));
                 }
             }
-            if (!text) return;
-            if (!hidePredmer && (combined || rad || mat)) {
-                const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
-                if (predmerCena && predmerCena.parentElement) {
-                    const badge = document.createElement('span');
-                    badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjustFi ? ' js-oc-fi-edit' : '');
-                    badge.title = canAdjustFi
-                        ? 'Izmena FI % ili jedinične cene'
-                        : 'FI dodat pri izboru / pečatu';
-                    if (canAdjustFi) {
-                        badge.setAttribute('role', 'button');
-                        badge.tabIndex = 0;
-                    }
-                    badge.textContent = text;
-                    if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
-                    else predmerCena.parentElement.appendChild(badge);
+            if (!text || !selectedIds.length || hidePredmer) return;
+
+            const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
+            if (predmerCena && predmerCena.parentElement) {
+                const badge = document.createElement('span');
+                badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjustFi ? ' js-oc-fi-edit' : '');
+                badge.title = canAdjustFi
+                    ? 'Izmena FI % ili jedinične cene'
+                    : 'FI dodat pri izboru / pečatu';
+                if (canAdjustFi) {
+                    badge.setAttribute('role', 'button');
+                    badge.tabIndex = 0;
                 }
+                badge.textContent = text;
+                if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
+                else predmerCena.parentElement.appendChild(badge);
             }
+
+            // FI i pored JC svake izabrane ponude (samo prikaz; izmena ostaje na predmeru).
+            selectedIds.forEach(function (bidId) {
+                const offerCena = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"] .js-oc-pick-value')
+                    || tr.querySelector('td[data-bid-kind="cena"][data-bid-id="' + bidId + '"] .js-oc-pick-value')
+                    || tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"]');
+                if (!offerCena || !offerCena.parentElement) return;
+                const host = offerCena.classList && offerCena.classList.contains('js-oc-pick-value')
+                    ? offerCena.parentElement
+                    : offerCena;
+                const after = offerCena.classList && offerCena.classList.contains('js-oc-pick-value')
+                    ? offerCena
+                    : host.querySelector('.js-oc-pick-value');
+                const badge = document.createElement('span');
+                badge.className = 'oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge';
+                badge.title = 'FI primenjen pri izboru';
+                badge.textContent = text;
+                if (after && after.nextSibling) host.insertBefore(badge, after.nextSibling);
+                else if (after) host.appendChild(badge);
+                else host.appendChild(badge);
+            });
         }
 
         function parseIdList(raw) {
@@ -5670,10 +5675,10 @@ document.addEventListener('click', function (e) {
                     || tr.getAttribute('data-selected-rad')
                     || tr.getAttribute('data-selected-mat')
                     || '';
+                const tep0Fi = gridRoot.getAttribute('data-margin-percent') || '0';
+                // FI default = TEP 0; ako linija već ima sačuvan FI, prikaži njega.
                 let fi = tr.getAttribute('data-applied-fi') || '';
-                if (fi === '') {
-                    fi = gridRoot.getAttribute('data-margin-percent') || '0';
-                }
+                if (fi === '') fi = tep0Fi;
                 let unit = tr.getAttribute('data-offer-unit') || '';
                 const marginN = Number(String(fi).replace(',', '.'));
                 if (!unit) {
@@ -5685,7 +5690,16 @@ document.addEventListener('click', function (e) {
                 if (labelEl) {
                     const sifra = tr.getAttribute('data-oc-sifra') || '';
                     const opis = tr.getAttribute('data-oc-opis') || '';
-                    labelEl.textContent = [sifra, opis].filter(Boolean).join(' — ') || ('Linija ' + lineId);
+                    const multi = (tr.getAttribute('data-selected-rads') || '').indexOf(',') >= 0
+                        || (tr.getAttribute('data-selected-mats') || '').indexOf(',') >= 0
+                        || (tr.getAttribute('data-selected-bids') || '').indexOf(',') >= 0
+                        || (
+                            (tr.getAttribute('data-selected-rads') || tr.getAttribute('data-selected-rad') || '')
+                            && (tr.getAttribute('data-selected-mats') || tr.getAttribute('data-selected-mat') || '')
+                            && !(tr.getAttribute('data-selected-bids') || tr.getAttribute('data-selected-bid') || '')
+                        );
+                    const head = [sifra, opis].filter(Boolean).join(' — ') || ('Linija ' + lineId);
+                    labelEl.textContent = multi ? (head + ' · objedinjena cena (R/M)') : head;
                 }
                 unitInput.value = unit !== '' ? unit : '';
                 marginInput.value = fi;

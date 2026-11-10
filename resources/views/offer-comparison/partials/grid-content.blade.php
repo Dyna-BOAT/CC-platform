@@ -504,6 +504,7 @@
                         $offerSelectedRad = $recapRow['selected_rad_bid_id'] ?? null;
                         $offerSelectedMat = $recapRow['selected_materijal_bid_id'] ?? null;
                         $offerPickedPredmer = $offerSelectedBid === null && $offerSelectedRad === null && $offerSelectedMat === null;
+                        $offerHasSelection = ! $offerPickedPredmer;
                         $offerMatch = (string) ($recapRow['match_key'] ?? '');
                         $offerIzmena = is_array($comparison->meta['jc_izmena_pick'][(string) $offerLineId] ?? null)
                             ? $comparison->meta['jc_izmena_pick'][(string) $offerLineId]
@@ -515,12 +516,16 @@
                         $offerPecatMap = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
                         $offerPecat = is_array($offerPecatMap[(string) $offerLineId] ?? null) ? $offerPecatMap[(string) $offerLineId] : null;
                         $offerPecatBid = (int) ($offerPecat['bid_id'] ?? 0);
-                        $offerPecatOn = $offerPecatBid > 0 && (
-                            (int) ($offerSelectedBid ?? 0) === $offerPecatBid
-                            || (int) ($offerSelectedRad ?? 0) === $offerPecatBid
-                            || (int) ($offerSelectedMat ?? 0) === $offerPecatBid
+                        $offerPecatObjedinjeno = ! empty($offerPecat['objedinjeno'])
+                            || (($offerPecat['source'] ?? '') === 'predmer_fi_objedinjeno');
+                        $offerPecatOn = $offerHasSelection && (
+                            $offerPecatObjedinjeno
+                            || ($offerPecatBid > 0 && (
+                                (int) ($offerSelectedBid ?? 0) === $offerPecatBid
+                                || (int) ($offerSelectedRad ?? 0) === $offerPecatBid
+                                || (int) ($offerSelectedMat ?? 0) === $offerPecatBid
+                            ))
                         );
-                        $offerHasSelection = ! $offerPickedPredmer;
                         $offerIzborFi = is_array($comparison->meta['izbor_fi'][(string) $offerLineId] ?? null)
                             ? $comparison->meta['izbor_fi'][(string) $offerLineId]
                             : null;
@@ -957,10 +962,18 @@
                             $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
                             $pecatLinija = is_array($pecatLinije[(string) $lineId] ?? null) ? $pecatLinije[(string) $lineId] : null;
                             $pecatBidId = (int) ($pecatLinija['bid_id'] ?? 0);
-                            $pecatNaIzboru = $pecatBidId > 0 && (
-                                (int) ($selectedBid ?? 0) === $pecatBidId
-                                || (int) ($selectedRad ?? 0) === $pecatBidId
-                                || (int) ($selectedMat ?? 0) === $pecatBidId
+                            $pecatObjedinjeno = ! empty($pecatLinija['objedinjeno'])
+                                || (($pecatLinija['source'] ?? '') === 'predmer_fi_objedinjeno');
+                            $pecatNaIzboru = $hasAnySelection && (
+                                $pecatObjedinjeno
+                                || ($pecatBidId > 0 && (
+                                    (int) ($selectedBid ?? 0) === $pecatBidId
+                                    || (int) ($selectedRad ?? 0) === $pecatBidId
+                                    || (int) ($selectedMat ?? 0) === $pecatBidId
+                                    || in_array($pecatBidId, $selectedBidIds, true)
+                                    || in_array($pecatBidId, $selectedRadIds, true)
+                                    || in_array($pecatBidId, $selectedMatIds, true)
+                                ))
                             );
                             $izborFi = is_array($comparison->meta['izbor_fi'][(string) $lineId] ?? null)
                                 ? $comparison->meta['izbor_fi'][(string) $lineId]
@@ -971,6 +984,7 @@
                             } elseif ($hasOfferSelection && isset($izborFi['margin_percent'])) {
                                 $appliedFi = (float) $izborFi['margin_percent'];
                             } elseif ($hasOfferSelection && ($marginDefined ?? false)) {
+                                // Default FI = TEP 0.
                                 $appliedFi = (float) ($marginPercent ?? 0);
                             } else {
                                 $appliedFi = null;
@@ -1031,11 +1045,17 @@
                             $predmerJcIzmena = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
                                 ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
                                 : null;
+                            $offerUnitRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices))
+                                ? $composedCenaRaw
+                                : null;
                             if (is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                 $marginedUnit = (float) $predmerJcIzmena['cena'];
                                 $marginedTotal = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
                                     ? (float) $predmerJcIzmena['ukupno']
                                     : (($formulaQty !== null) ? round($formulaQty * $marginedUnit, 4) : null);
+                                if (isset($predmerJcIzmena['unit']) && is_numeric($predmerJcIzmena['unit'])) {
+                                    $offerUnitRaw = (float) $predmerJcIzmena['unit'];
+                                }
                             }
                             $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
@@ -1068,7 +1088,7 @@
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
                             data-applied-fi="{{ $fiForBadge !== null ? $fiForBadge : '' }}"
-                            data-offer-unit="{{ ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) ? $composedCenaRaw : '' }}"
+                            data-offer-unit="{{ $offerUnitRaw !== null ? $offerUnitRaw : '' }}"
                             data-composed-cena="{{ ($writeSelectedToPredmer && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
                             data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
                             data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">

@@ -316,7 +316,7 @@
                                         'izmenaPicks' => is_array($offer['izmena'] ?? null) ? $offer['izmena'] : [],
                                         'canWriteCell' => $canWriteOffer ?? false,
                                         'appliedFi' => $offer['applied_fi'] ?? null,
-                                        'fiBadgeLabel' => null,
+                                        'fiBadgeLabel' => $offerFiLabel,
                                     ])
                                 @else
                                     <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>
@@ -402,6 +402,21 @@
                                 @endforeach
                                 @if($offerHead)
                                     @if(is_array($insertOffer))
+                                        @php
+                                            $insertFi = isset($insertOffer['applied_fi']) && is_numeric($insertOffer['applied_fi'])
+                                                ? (float) $insertOffer['applied_fi']
+                                                : null;
+                                            $insertFiLabel = null;
+                                            if ($insertFi !== null && (
+                                                ! empty($insertOffer['selected_bid'])
+                                                || ! empty($insertOffer['selected_rad'])
+                                                || ! empty($insertOffer['selected_mat'])
+                                            )) {
+                                                $insertFiLabel = abs($insertFi - round($insertFi)) < 0.0001
+                                                    ? (string) (int) round($insertFi)
+                                                    : rtrim(rtrim(number_format($insertFi, 2, ',', ''), '0'), ',');
+                                            }
+                                        @endphp
                                         @include('offer-comparison.partials.bid-cells', [
                                             'row' => $insertOffer['row'],
                                             'rowNotes' => $insertOffer['notes'] ?? [],
@@ -412,7 +427,7 @@
                                             'izmenaPicks' => is_array($insertOffer['izmena'] ?? null) ? $insertOffer['izmena'] : [],
                                             'canWriteCell' => $canWriteOffer ?? false,
                                             'appliedFi' => $insertOffer['applied_fi'] ?? null,
-                                            'fiBadgeLabel' => null,
+                                            'fiBadgeLabel' => $insertFiLabel,
                                         ])
                                     @else
                                         <td class="oc-offer-cell" colspan="{{ $offerColCount }}"></td>

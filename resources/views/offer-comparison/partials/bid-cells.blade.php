@@ -174,6 +174,9 @@
                                                 <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
                                                 </span>
+                                                @if($picked && ! empty($fiBadgeLabel) && empty($hidePredmerPrices))
+                                                    <span class="oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge" title="FI primenjen pri izboru">FI {{ $fiBadgeLabel }}%</span>
+                                                @endif
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,
                                                     'cellKey' => 'b:'.$bid->id.':jc',
