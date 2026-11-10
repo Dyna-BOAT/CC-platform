@@ -456,11 +456,11 @@
                     <div class="col-12">
                         <div class="comm-mail-section">
                         <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
-                                data-bs-target="#comm-sec-primaoci" aria-expanded="true" aria-controls="comm-sec-primaoci">
+                                data-bs-target="#comm-sec-primaoci" aria-expanded="false" aria-controls="comm-sec-primaoci">
                             <span>Primaoci (iz matrice komunikacije)</span>
                             <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
                         </button>
-                        <div class="collapse show comm-section-body" id="comm-sec-primaoci">
+                        <div class="collapse comm-section-body" id="comm-sec-primaoci">
                         <div class="small text-muted mb-2">Označite <strong>To</strong> pored osobe u matrici — žuti tagovi iznad moraju imati bar jednog primaoca pod „To” (ne samo CC).</div>
                         <div class="mb-2">
                             <label class="form-label small text-muted mb-1" for="js-matrix-recipient-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
@@ -540,11 +540,11 @@
                     <div class="col-12">
                         <div class="comm-mail-section">
                         <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
-                                data-bs-target="#comm-sec-predmet" aria-expanded="true" aria-controls="comm-sec-predmet">
+                                data-bs-target="#comm-sec-predmet" aria-expanded="false" aria-controls="comm-sec-predmet">
                             <span>Predmet, evidencija i status</span>
                             <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
                         </button>
-                        <div class="collapse show comm-section-body" id="comm-sec-predmet">
+                        <div class="collapse comm-section-body" id="comm-sec-predmet">
                         <div class="row g-3">
                     <div class="col-12 col-lg-6">
                         <label class="form-label fw-semibold">Predmet</label>
@@ -631,11 +631,11 @@
                     <div class="col-12">
                         <div class="comm-mail-section">
                         <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
-                                data-bs-target="#comm-sec-tekst" aria-expanded="true" aria-controls="comm-sec-tekst">
+                                data-bs-target="#comm-sec-tekst" aria-expanded="false" aria-controls="comm-sec-tekst">
                             <span>Tekst poruke</span>
                             <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
                         </button>
-                        <div class="collapse show comm-section-body" id="comm-sec-tekst">
+                        <div class="collapse comm-section-body" id="comm-sec-tekst">
                         <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6">{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                         <div class="form-text text-muted">
                             Formatiranje teksta (podebljano, liste, linkovi) — isti editor kao pri slanju upita za ponudu.
