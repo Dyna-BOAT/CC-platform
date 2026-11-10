@@ -2052,7 +2052,7 @@
              data-oc-poll="1"
              data-oc-status-url="{{ route('offer-comparison.status', $comparison) }}">
             <div class="fw-semibold mb-1">Obrada u toku</div>
-            <p class="mb-2 small">Predmer / ponude se obrađuju u pozadini. Napredak po fajlovima se ažurira uživo — cela strana se osvežava tek kad završi.</p>
+            <p class="mb-2 small">Obrada ide u posebnom CLI procesu (ne u browser requestu). Napredak po fajlovima se ažurira uživo — reload tek kad završi. Ako dugo stoji na 0%, klikni „Pokreni ponovo”.</p>
             <div class="mb-2">
                 <div class="d-flex justify-content-between small mb-1">
                     <span id="oc-processing-files">Fajlovi: —</span>

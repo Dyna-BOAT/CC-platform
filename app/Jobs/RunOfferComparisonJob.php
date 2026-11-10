@@ -47,6 +47,17 @@ class RunOfferComparisonJob
             'meta' => $meta,
         ]);
 
+        $names = is_array($meta['predmer_file_names'] ?? null) ? $meta['predmer_file_names'] : [];
+        $docs = is_array($meta['predmer_drive_docs'] ?? null) ? $meta['predmer_drive_docs'] : [];
+        $guessTotal = max(count($names), count($docs), 1);
+        $runner->reportProgress($comparison, [
+            'done' => 0,
+            'total' => $guessTotal,
+            'phase' => 'start',
+            'current' => null,
+            'message' => 'Proces obrade je startovan (PID '.((string) getmypid()).')…',
+        ]);
+
         $paths = $this->localPaths;
         if ($paths === [] && is_array($meta['run_local_paths'] ?? null)) {
             $paths = $meta['run_local_paths'];
@@ -67,13 +78,21 @@ class RunOfferComparisonJob
                 ]);
             }
         } finally {
-            $this->cleanupPaths($paths);
-            $fresh = OfferComparison::query()->find($this->comparisonId);
-            if ($fresh) {
+            // Ne briši run_local_paths na fail — treba za retry. Briši samo temp kopije.
+            if (($fresh = OfferComparison::query()->find($this->comparisonId)) && $fresh->status === 'ready') {
+                $this->cleanupPaths($paths);
                 $m = is_array($fresh->meta) ? $fresh->meta : [];
                 unset($m['run_local_paths'], $m['processing_pid']);
                 $m['processing_finished_at'] = now()->toIso8601String();
                 $fresh->update(['meta' => $m]);
+            } else {
+                $fresh = OfferComparison::query()->find($this->comparisonId);
+                if ($fresh) {
+                    $m = is_array($fresh->meta) ? $fresh->meta : [];
+                    unset($m['processing_pid']);
+                    $m['processing_finished_at'] = now()->toIso8601String();
+                    $fresh->update(['meta' => $m]);
+                }
             }
         }
     }

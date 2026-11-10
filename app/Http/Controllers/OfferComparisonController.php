@@ -799,8 +799,7 @@ class OfferComparisonController extends Controller
                 }
             }
 
-            // Uvek posle HTTP odgovora (ne u requestu) — izbegava 504 na StructuraPortal
-            // za 8+ velikih Excela; radi i bez queue:work.
+            // Van HTTP requesta (CLI nohup / afterResponse) — izbegava 504 na portalu.
             $durablePaths = $this->persistRunLocalPaths($comparison, $localPaths);
             $meta = is_array($comparison->meta) ? $comparison->meta : [];
             $meta['run_local_paths'] = $durablePaths;
@@ -811,11 +810,13 @@ class OfferComparisonController extends Controller
                 'meta' => $meta,
             ]);
 
-            RunOfferComparisonJob::dispatch($comparison->id, $durablePaths)->afterResponse();
+            $started = $this->dispatchOfferComparisonRun($comparison, $durablePaths);
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
-                ->with('success', 'Obrada je pokrenuta u pozadini. Stranica se osvežava dok ne bude gotovo.');
+                ->with('success', $started
+                    ? 'Obrada je pokrenuta u pozadini.'
+                    : 'Analiza je kreirana, ali pozadinski proces nije startovao — klikni „Pokreni obradu ponovo”.');
         } catch (\Throwable $e) {
             $this->cleanupLocalPaths($localPaths);
             $comparison->update([
@@ -838,18 +839,22 @@ class OfferComparisonController extends Controller
         abort_unless(auth()->check(), 403);
 
         $progress = \App\Services\OfferComparison\OfferComparisonRunner::readProgress((int) $comparison->id);
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
         if ($progress === null && $comparison->status === 'processing') {
-            $meta = is_array($comparison->meta) ? $comparison->meta : [];
             $names = is_array($meta['predmer_file_names'] ?? null) ? $meta['predmer_file_names'] : [];
             $docs = is_array($meta['predmer_drive_docs'] ?? null) ? $meta['predmer_drive_docs'] : [];
-            $guessTotal = max(count($names), count($docs), 1) + (int) $comparison->bids()->count();
+            $guessTotal = max(count($names), count($docs), 1);
+            $queuedAt = isset($meta['processing_queued_at']) ? strtotime((string) $meta['processing_queued_at']) : false;
+            $stale = $queuedAt !== false && (time() - $queuedAt) > 90;
             $progress = [
                 'done' => 0,
                 'total' => $guessTotal,
                 'percent' => 0,
-                'phase' => 'queued',
+                'phase' => $stale ? 'stale' : 'queued',
                 'current' => null,
-                'message' => 'Čeka se početak obrade…',
+                'message' => $stale
+                    ? 'Proces nije startovao — klikni „Pokreni obradu ponovo”.'
+                    : 'Pokretanje pozadinskog procesa…',
             ];
         }
 
@@ -861,6 +866,7 @@ class OfferComparisonController extends Controller
             'failed' => $comparison->status === 'failed',
             'processing' => $comparison->status === 'processing',
             'progress' => $progress,
+            'spawn' => $meta['processing_spawn'] ?? null,
         ]);
     }
 
@@ -888,11 +894,136 @@ class OfferComparisonController extends Controller
             'meta' => $meta,
         ]);
 
-        RunOfferComparisonJob::dispatch($comparison->id, $paths)->afterResponse();
+        $started = $this->dispatchOfferComparisonRun($comparison, $paths);
 
         return redirect()
             ->route('offer-comparison.show', $comparison)
-            ->with('success', 'Obrada je ponovo pokrenuta u pozadini.');
+            ->with('success', $started
+                ? 'Obrada je ponovo pokrenuta u pozadini.'
+                : 'Nije uspelo pokretanje pozadine — proveri log ili pokušaj ponovo.');
+    }
+
+    /**
+     * Pokreni obradu van HTTP: preferira CLI nohup (preživljava php-fpm), pa afterResponse.
+     *
+     * @param  array<string, mixed>  $paths
+     */
+    private function dispatchOfferComparisonRun(OfferComparison $comparison, array $paths = []): bool
+    {
+        $runner = app(\App\Services\OfferComparison\OfferComparisonRunner::class);
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $names = is_array($meta['predmer_file_names'] ?? null) ? $meta['predmer_file_names'] : [];
+        $docs = is_array($meta['predmer_drive_docs'] ?? null) ? $meta['predmer_drive_docs'] : [];
+        $total = max(count($names), count($docs), 1);
+
+        $runner->reportProgress($comparison, [
+            'done' => 0,
+            'total' => $total,
+            'phase' => 'queued',
+            'current' => null,
+            'message' => 'Pokrećem pozadinski proces…',
+        ]);
+
+        $spawn = $this->spawnOfferComparisonCli((int) $comparison->id);
+        $meta['processing_spawn'] = $spawn;
+        $comparison->update(['meta' => array_merge(is_array($comparison->meta) ? $comparison->meta : [], [
+            'processing_spawn' => $spawn,
+            'run_local_paths' => $paths !== [] ? $paths : ($meta['run_local_paths'] ?? []),
+        ])]);
+
+        if (! empty($spawn['ok'])) {
+            $runner->reportProgress($comparison, [
+                'done' => 0,
+                'total' => $total,
+                'phase' => 'queued',
+                'current' => null,
+                'message' => 'Pozadinski CLI proces pokrenut (PID '.($spawn['pid'] ?? '?').')…',
+            ]);
+
+            return true;
+        }
+
+        // Fallback: afterResponse (može pasti na nekim php-fpm podešavanjima).
+        try {
+            RunOfferComparisonJob::dispatch($comparison->id, $paths)->afterResponse();
+            $runner->reportProgress($comparison, [
+                'done' => 0,
+                'total' => $total,
+                'phase' => 'queued',
+                'current' => null,
+                'message' => 'Obrada zakazana posle HTTP odgovora…',
+            ]);
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+            $runner->reportProgress($comparison, [
+                'done' => 0,
+                'total' => $total,
+                'phase' => 'failed',
+                'current' => null,
+                'message' => 'Nije pokrenuto: '.$e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * @return array{ok: bool, pid?: int|string|null, method?: string, error?: string, log?: string}
+     */
+    private function spawnOfferComparisonCli(int $comparisonId): array
+    {
+        if (! function_exists('exec')) {
+            return ['ok' => false, 'error' => 'exec() disabled'];
+        }
+
+        // PHP_BINARY pod php-fpm često nije CLI — forsiraj php CLI.
+        $php = (string) (config('services.offer_comparison.php_binary') ?: '');
+        if ($php === '' || ! is_file($php)) {
+            $bin = defined('PHP_BINARY') ? (string) PHP_BINARY : '';
+            if ($bin !== '' && is_file($bin) && stripos($bin, 'fpm') === false) {
+                $php = $bin;
+            } elseif (is_file('/usr/bin/php')) {
+                $php = '/usr/bin/php';
+            } else {
+                $php = 'php';
+            }
+        }
+        $artisan = base_path('artisan');
+        $logDir = storage_path('logs');
+        if (! is_dir($logDir)) {
+            @mkdir($logDir, 0775, true);
+        }
+        $log = $logDir.'/offer-comparison-'.$comparisonId.'.log';
+        $cmd = sprintf(
+            'cd %s && nohup %s %s offer-comparison:run %d >> %s 2>&1 & echo $!',
+            escapeshellarg(base_path()),
+            escapeshellarg($php),
+            escapeshellarg($artisan),
+            $comparisonId,
+            escapeshellarg($log)
+        );
+
+        $output = [];
+        $code = 0;
+        @exec($cmd, $output, $code);
+        $pid = trim((string) ($output[0] ?? ''));
+        if ($pid !== '' && ctype_digit($pid)) {
+            return [
+                'ok' => true,
+                'pid' => (int) $pid,
+                'method' => 'cli_nohup',
+                'log' => $log,
+            ];
+        }
+
+        return [
+            'ok' => false,
+            'method' => 'cli_nohup',
+            'error' => 'no pid (exit '.$code.')',
+            'log' => $log,
+        ];
     }
 
     /**
