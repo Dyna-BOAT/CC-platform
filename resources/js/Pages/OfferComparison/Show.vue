@@ -586,7 +586,11 @@ async function saveNoteText(text) {
         if (data.composed) {
             applyPredmerPrices(target.row.line_id, data.composed);
         }
-        if (data.formula_pending || data.composed || data.rucna || data.recalculated) {
+        if (Array.isArray(data.formula_cells) && data.formula_cells.length) {
+            paintFormulaCells(data.formula_cells);
+        }
+        // Pending only when save response had no cells — avoid second full workbook pass.
+        if (data.formula_pending && (!Array.isArray(data.formula_cells) || !data.formula_cells.length)) {
             await refreshFormulas({ force: true });
         }
         return true;

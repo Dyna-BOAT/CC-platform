@@ -1469,7 +1469,7 @@
                 <i class="bi bi-exclamation-triangle"></i>
                 Nepotpuno pokriće (rad/materijal ili količina) na
                 <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
-                pozicija. Narandžasto je dok se ne izabere i druga strana, ponuda RM, ili dovoljna količina.
+                pozicija. Klik na badge ili dugme „Fali…“ skače na taj red (kao pretraga).
             </div>
             <ul class="mb-0 mt-2 small" id="oc-fali-materijal-files">
                 @foreach($gapsByFile as $fileName => $fileRows)
@@ -1489,8 +1489,12 @@
                                     default => 'fali izvođenje',
                                 };
                                 $gapSheet = trim((string) ($gr['source_sheet'] ?? ''));
+                                $gapLineId = (int) ($gr['line_id'] ?? 0);
                             @endphp
-                            <span class="badge text-bg-warning ms-1">{{ $gapLabel !== '' ? $gapLabel : 'pozicija' }}{{ $gapSheet !== '' ? ' · '.$gapSheet : '' }} · {{ $gapReason }}</span>
+                            <button type="button"
+                                    class="badge text-bg-warning ms-1 border-0 js-oc-gap-jump"
+                                    @if($gapLineId > 0) data-line-id="{{ $gapLineId }}" @endif
+                                    title="Idi na poziciju">{{ $gapLabel !== '' ? $gapLabel : 'pozicija' }}{{ $gapSheet !== '' ? ' · '.$gapSheet : '' }} · {{ $gapReason }}</button>
                         @endforeach
                     </li>
                 @endforeach
@@ -1946,7 +1950,7 @@
             {{-- Filter Δ isporuka je isključen. Kasnije: opcija u administratorskom panelu da se uključi.
             <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
             --}}
-            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal" data-cmp-label="Fali rad, materijal ili količina">Fali rad, materijal ili količina ({{ $missingMaterijalCount }})</button>
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="fali_materijal" data-cmp-label="Fali rad, materijal ili količina" title="Kao pretraga: skoči na pozicije gde fali rad, materijal ili količina (↑↓ / F3 za sledeću)">Fali rad, materijal ili količina ({{ $missingMaterijalCount }})</button>
             <button type="button" class="btn btn-sm btn-outline-dark" data-cmp-filter="naknadni">Naknadna pozicija</button>
             <button type="button" class="btn btn-sm btn-outline-success" id="oc-copy-cells">Selektuj ćelije</button>
             <span class="small text-muted align-self-center"><span class="d-inline-block border border-2 rounded me-1" style="width:0.9rem;border-color:#8e44ad!important;"></span>Ljubičasti okvir: vrednost Excel ćelije se razlikuje</span>
@@ -3876,10 +3880,16 @@ document.addEventListener('click', function (e) {
         }
         if (data && Array.isArray(data.formula_cells) && data.formula_cells.length
             && typeof window.ocPaintFormulaCells === 'function') {
+            // Includes edited sheet + rekapitulacija dependents from the save response.
             window.ocPaintFormulaCells(data.formula_cells);
+            const tr = host.closest('tr');
+            if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
+                window.ocRestoreSelectedUnitPrices(tr);
+            }
         }
-        // Posle izmene količine predmera uvek preračunaj vezane formule (ukupno / rekap).
-        if (data && (data.formula_pending || data.predmer_qty_updated || data.jm_qty_role === 'kolicina')
+        // Only when server could not return cells (empty paint) — avoid second full refresh.
+        if (data && data.formula_pending
+            && (!Array.isArray(data.formula_cells) || !data.formula_cells.length)
             && typeof window.ocScheduleFormulaRefresh === 'function') {
             window.ocScheduleFormulaRefresh();
         }
@@ -4947,7 +4957,25 @@ document.addEventListener('click', function (e) {
         filters.querySelectorAll('[data-cmp-filter]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const f = btn.getAttribute('data-cmp-filter') || 'all';
-                // Filter hides DOM rows only — load remaining segments first if needed.
+                // „Fali rad/materijal/količina“: kao pretraga — označi i skroluj na te redove (↑↓ / F3).
+                if (f === 'fali_materijal') {
+                    btn.disabled = true;
+                    try {
+                        if (typeof window.ocEnsureAllGridRows === 'function' && window.ocGridHasMoreRows && window.ocGridHasMoreRows()) {
+                            await window.ocEnsureAllGridRows('Učitavam redove sa nepotpunim pokrićem…');
+                        }
+                        if (typeof window.ocNavigateGapRows === 'function') {
+                            const n = window.ocNavigateGapRows();
+                            if (!n) {
+                                flashAutosave('Nema pozicija sa nepotpunim pokrićem');
+                            }
+                        }
+                    } finally {
+                        btn.disabled = false;
+                    }
+                    return;
+                }
+                // Ostali filteri sakrivaju DOM redove — učitaj ostatak ako treba.
                 if (f !== 'all' && typeof window.ocEnsureAllGridRows === 'function' && window.ocGridHasMoreRows && window.ocGridHasMoreRows()) {
                     btn.disabled = true;
                     await window.ocEnsureAllGridRows('Učitavam sve redove za filter…');
@@ -5210,8 +5238,11 @@ document.addEventListener('click', function (e) {
                 name.textContent = file;
                 li.appendChild(name);
                 groups[file].forEach((g) => {
-                    const badge = document.createElement('span');
-                    badge.className = 'badge text-bg-warning ms-1';
+                    const badge = document.createElement('button');
+                    badge.type = 'button';
+                    badge.className = 'badge text-bg-warning ms-1 border-0 js-oc-gap-jump';
+                    badge.title = 'Idi na poziciju';
+                    if (g.line_id) badge.setAttribute('data-line-id', String(g.line_id));
                     const sheet = g.sheet ? ' · ' + g.sheet : '';
                     badge.textContent = (g.label || 'pozicija') + sheet + ' · ' + (g.reason || '');
                     li.appendChild(badge);
@@ -5432,9 +5463,12 @@ document.addEventListener('click', function (e) {
             });
         }
 
-        function restoreSelectedUnitPrices() {
+        function restoreSelectedUnitPrices(scope) {
             if (gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1') return;
-            document.querySelectorAll('#oc-cmp-scroll tr.js-cmp-row').forEach(function (tr) {
+            const rows = scope
+                ? (scope.matches && scope.matches('tr.js-cmp-row') ? [scope] : scope.querySelectorAll('tr.js-cmp-row'))
+                : document.querySelectorAll('#oc-cmp-scroll tr.js-cmp-row');
+            Array.from(rows).forEach(function (tr) {
                 const picked = tr.getAttribute('data-selected-bid')
                     || tr.getAttribute('data-selected-rad')
                     || tr.getAttribute('data-selected-mat');
@@ -5455,6 +5489,7 @@ document.addEventListener('click', function (e) {
                 if (fi !== null && fi !== '') paintFiBadges(tr, Number(fi));
             });
         }
+        window.ocRestoreSelectedUnitPrices = restoreSelectedUnitPrices;
 
         let formulaRefreshTimer = null;
         let formulaRefreshSeq = 0;
@@ -5472,7 +5507,8 @@ document.addEventListener('click', function (e) {
             el.textContent = text;
             el.classList.toggle('is-busy', !!busy);
         }
-        function scheduleFormulaRefresh() {
+        function scheduleFormulaRefresh(opts) {
+            const options = opts || {};
             const url = gridRootBoot ? gridRootBoot.getAttribute('data-formula-url') : '';
             if (!url) return Promise.resolve(false);
             if (formulaRefreshTimer) clearTimeout(formulaRefreshTimer);
@@ -5501,7 +5537,8 @@ document.addEventListener('click', function (e) {
                                 && typeof window.ocPaintFormulaCells === 'function') {
                                 window.ocPaintFormulaCells(result.data.formula_cells);
                             }
-                            if (result.ok) {
+                            // After pick/pečat: re-apply selected JC on visible rows. Soft skips full-grid pass.
+                            if (result.ok && !options.soft) {
                                 restoreSelectedUnitPrices();
                             }
                             setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
@@ -6580,7 +6617,53 @@ document.addEventListener('click', function (e) {
             paintHits();
         }
 
+        let gapMode = false;
+
+        function collectGapHits() {
+            const out = [];
+            grid.querySelectorAll('tr.js-cmp-row').forEach(function (tr) {
+                const kinds = (tr.getAttribute('data-cmp-kinds') || '').split(/\s+/);
+                const on = tr.getAttribute('data-fali-materijal') === '1'
+                    || tr.classList.contains('oc-fali-materijal')
+                    || kinds.indexOf('fali_materijal') >= 0;
+                if (!on) return;
+                // Ciljaj prvu ćeliju reda (badge / šifra) radi skrola.
+                const td = tr.querySelector('td[data-oc-col], td');
+                if (td) out.push(td);
+            });
+            return out;
+        }
+
+        function runGapFind(advance) {
+            gapMode = true;
+            lastQuery = '__oc_gap__';
+            if (input) input.value = '';
+            hits = collectGapHits();
+            if (!hits.length) {
+                hitIndex = -1;
+                paintHits();
+                setCount('Nema nepotpunih');
+                return 0;
+            }
+            if (advance && hitIndex >= 0 && hits.length > 1) {
+                hitIndex = (hitIndex + 1) % hits.length;
+            } else if (hitIndex < 0 || hitIndex >= hits.length) {
+                hitIndex = 0;
+            }
+            paintHits();
+            return hits.length;
+        }
+
         function step(delta) {
+            if (gapMode && lastQuery === '__oc_gap__') {
+                if (!hits.length) {
+                    runGapFind(false);
+                    return;
+                }
+                hitIndex = (hitIndex + delta + hits.length) % hits.length;
+                paintHits();
+                return;
+            }
             if (!lastQuery) {
                 runFind(input.value, false);
                 return;
@@ -6593,8 +6676,54 @@ document.addEventListener('click', function (e) {
             paintHits();
         }
 
+        window.ocNavigateGapRows = function () {
+            // Ponovni klik = sledeći red; prvi klik = prvi pogodak.
+            const already = gapMode && lastQuery === '__oc_gap__' && hits.length > 0;
+            return runGapFind(already);
+        };
+
+        window.ocJumpToGapLine = function (lineId) {
+            const id = String(lineId || '');
+            if (!id) return false;
+            gapMode = true;
+            lastQuery = '__oc_gap__';
+            hits = collectGapHits();
+            let idx = hits.findIndex(function (td) {
+                const tr = td.closest('tr.js-cmp-row');
+                return tr && String(tr.getAttribute('data-line-id') || '') === id;
+            });
+            if (idx < 0) {
+                const tr = grid.querySelector('tr.js-cmp-row[data-line-id="' + id.replace(/"/g, '') + '"]');
+                const td = tr ? tr.querySelector('td[data-oc-col], td') : null;
+                if (!td) return false;
+                hits = [td];
+                idx = 0;
+            }
+            hitIndex = idx;
+            paintHits();
+            return true;
+        };
+
+        const gapSummary = document.getElementById('oc-fali-materijal-summary');
+        if (gapSummary) {
+            gapSummary.addEventListener('click', async function (e) {
+                const jump = e.target.closest('.js-oc-gap-jump');
+                if (!jump || !gapSummary.contains(jump)) return;
+                e.preventDefault();
+                const lineId = jump.getAttribute('data-line-id') || '';
+                if (!lineId) return;
+                if (typeof window.ocEnsureAllGridRows === 'function' && window.ocGridHasMoreRows && window.ocGridHasMoreRows()) {
+                    await window.ocEnsureAllGridRows('Učitavam redove…');
+                }
+                if (typeof window.ocJumpToGapLine === 'function') {
+                    window.ocJumpToGapLine(lineId);
+                }
+            });
+        }
+
         let debounce = null;
         input.addEventListener('input', function () {
+            gapMode = false;
             if (debounce) clearTimeout(debounce);
             debounce = setTimeout(function () {
                 runFind(input.value, false);
@@ -6603,12 +6732,14 @@ document.addEventListener('click', function (e) {
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
+                gapMode = false;
                 if (e.shiftKey) step(-1);
                 else if (hits.length && normalizeText(input.value) === normalizeText(lastQuery)) step(1);
                 else runFind(input.value, false);
             } else if (e.key === 'Escape') {
                 input.value = '';
                 lastQuery = '';
+                gapMode = false;
                 hits = [];
                 hitIndex = -1;
                 clearHighlights();
@@ -6625,6 +6756,7 @@ document.addEventListener('click', function (e) {
             if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'f') {
                 if (typing && e.target !== input) return;
                 e.preventDefault();
+                gapMode = false;
                 input.focus();
                 input.select();
                 return;

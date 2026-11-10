@@ -1778,10 +1778,8 @@ class OfferComparisonController extends Controller
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
             'formula_cells' => $formulaCells,
-            // Za izmenu količine predmera uvek zatraži pun preračun formula (ukupno / rekap),
-            // čak i kad su neke ćelije već vraćene u odgovoru.
-            'formula_pending' => ($needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [])
-                || ($qtyRecalc !== [] && $this->comparisonHasFormulaGrids($comparison)),
+            // Full workbook already ran above (active sheet + recap paint). Pending only if empty.
+            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [],
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,
@@ -5683,6 +5681,7 @@ class OfferComparisonController extends Controller
                 default => 'fali izvođenje',
             };
             $out[] = [
+                'line_id' => (int) $line->id,
                 'file' => trim((string) ($line->source_file ?: 'Bez fajla')),
                 'sheet' => trim((string) ($line->source_sheet ?: '')),
                 'label' => $label,
