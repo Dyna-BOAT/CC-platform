@@ -1772,6 +1772,11 @@ class OfferComparisonController extends Controller
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
             'formula_cells' => [],
+            // Predmer/količina ovde; Excel formule = poseban moment (formula_pending → /formule).
+            'calc_phases' => [
+                'predmer' => $needsFormula || $qtyRecalc !== [] || $predmer !== [] || $recalc !== [],
+                'excel_formulas' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
+            ],
             'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
@@ -2255,14 +2260,16 @@ class OfferComparisonController extends Controller
 
         $data = $request->validate([
             'margin_percent' => 'required|numeric|min:-100|max:1000',
-            'unit_amount' => 'required|numeric|min:0',
+            // Prazno = uzmi JC iz izabranih ponuda / postojeće izmene (upustivo).
+            'unit_amount' => 'nullable|numeric|min:0',
         ]);
 
         if (! $line->in_predmer) {
             return response()->json(['message' => 'Prvo izaberi jediničnu cenu ponude za ovu poziciju.'], 422);
         }
 
-        $comparison->loadMissing('bids');
+        $comparison->loadMissing(['bids', 'lines.values']);
+        $line->loadMissing('values');
         $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
         $selectedIds = \App\Support\OfferPriceSlots::allBidIds($slots);
         if ($selectedIds === []) {
@@ -2292,7 +2299,17 @@ class OfferComparisonController extends Controller
 
         // FI po defaultu je TEP 0; ovde stiže iz forme (UI puni TEP 0 ako nema sačuvanog).
         $margin = round((float) $data['margin_percent'], 4);
-        $unit = round((float) $data['unit_amount'], 6);
+        $unit = $this->resolvePredmerFiUnitAmount(
+            $comparison,
+            $line,
+            $composer,
+            $data['unit_amount'] ?? null
+        );
+        if ($unit === null) {
+            return response()->json([
+                'message' => 'Jedinična je prazna, a iz izabranih ponuda nije pročitana JC. Unesi iznos ili proveri izbor R/M.',
+            ], 422);
+        }
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $qty = $this->quantityForTotal($comparison, $line, null);
         $priced = StampPrice::apply($unit, $margin, $qty, $format);
@@ -2388,9 +2405,50 @@ class OfferComparisonController extends Controller
             'margin_percent' => $margin,
             'composed' => $composedLine,
             'istorija' => $stampEvent,
+            // Faza 1 (ovaj odgovor): predmer JC/FI. Faza 2: Excel formule — poseban endpoint.
+            'calc_phases' => [
+                'predmer' => true,
+                'excel_formulas' => $this->comparisonHasFormulaGrids($comparison),
+            ],
             'formula_cells' => [],
             'formula_pending' => $this->comparisonHasFormulaGrids($comparison),
         ]);
+    }
+
+    /**
+     * JC pre FI: eksplicitni unos, ili upustivo iz postojeće izmene / compose Σ izabranih.
+     */
+    private function resolvePredmerFiUnitAmount(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        OfferComparisonComposer $composer,
+        mixed $unitAmount
+    ): ?float {
+        if ($unitAmount !== null && $unitAmount !== '') {
+            return round((float) $unitAmount, 6);
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $pecat = is_array($meta['pecat_linije'][(string) $line->id] ?? null)
+            ? $meta['pecat_linije'][(string) $line->id]
+            : null;
+        if (is_array($pecat) && isset($pecat['unit']) && is_numeric($pecat['unit']) && (float) $pecat['unit'] > 0) {
+            return round((float) $pecat['unit'], 6);
+        }
+        $predmerJc = is_array($meta['predmer_jc_izmena'][(string) $line->id] ?? null)
+            ? $meta['predmer_jc_izmena'][(string) $line->id]
+            : null;
+        if (is_array($predmerJc) && isset($predmerJc['unit']) && is_numeric($predmerJc['unit']) && (float) $predmerJc['unit'] > 0) {
+            return round((float) $predmerJc['unit'], 6);
+        }
+
+        $composed = $composer->composeLine($line, $comparison->bids);
+        $cena = $composed['cena'] ?? null;
+        if ($cena !== null && $cena !== '' && is_numeric($cena) && (float) $cena > 0) {
+            return round((float) $cena, 6);
+        }
+
+        return null;
     }
 
     private function canAdjustSelectedPredmerFi(): bool
@@ -4661,8 +4719,10 @@ class OfferComparisonController extends Controller
         }
         $comparison->load(['lines', 'bids']);
 
+        // Poseban moment: samo Excel formule / rekapitulacija (ne predmer compose).
         return response()->json([
             'success' => true,
+            'calc_phase' => 'excel_formulas',
             'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison),
         ]);
     }

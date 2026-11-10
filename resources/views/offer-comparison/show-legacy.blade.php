@@ -2158,7 +2158,8 @@
                 <p class="small text-muted mb-3">Jedinična i FI % su povezani: izmena jednog preračunava drugo polje (izlazna = JC × (1 + FI/100)). FI % po defaultu je sa TEP 0. Za R+M / više ponuda čuva se objedinjena cena na predmeru.</p>
                 <div class="mb-3">
                     <label class="form-label small mb-1" for="oc-predmer-fi-unit">Jedinična cena (pre FI)</label>
-                    <input type="number" step="any" min="0" class="form-control" id="oc-predmer-fi-unit">
+                    <input type="number" step="any" min="0" class="form-control" id="oc-predmer-fi-unit" placeholder="prazno = iz izabranih ponuda">
+                    <div class="form-text">Može ostati prazno (upustivo) — uzima se Σ JC izabranih R/M ponuda.</div>
                 </div>
                 <div class="mb-3" style="max-width: 12rem;">
                     <label class="form-label small mb-1" for="oc-predmer-fi-margin">FI %</label>
@@ -3193,7 +3194,6 @@
         showNote(errorEl, '');
         showNote(okEl, '');
         if (pricedRows.length === 0) {
-            saveBtn.disabled = true;
             showNote(errorEl, 'Nema jediničnih cena za pečat.');
             return;
         }
@@ -3225,6 +3225,7 @@
                 const msg = (out.data && (out.data.message || (out.data.errors && Object.values(out.data.errors)[0] && Object.values(out.data.errors)[0][0]))) || 'Pečat nije sačuvan.';
                 showNote(errorEl, msg);
                 paintRows();
+                saveBtn.disabled = false;
                 return;
             }
             const saved = out.data || {};
@@ -3235,11 +3236,16 @@
                 && typeof window.ocPaintFormulaCells === 'function') {
                 window.ocPaintFormulaCells(saved.formula_cells);
             }
+            // Sačekaj Excel formule, pa zatvori modal + traku iznad grida.
             let formulasRefreshed = true;
-            if (saved.formula_pending) {
-                formulasRefreshed = typeof window.ocScheduleFormulaRefresh === 'function'
-                    ? await window.ocScheduleFormulaRefresh()
-                    : false;
+            if (saved.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+                try {
+                    formulasRefreshed = await window.ocScheduleFormulaRefresh({
+                        label: 'Excel: formule i rekapitulacija…'
+                    });
+                } catch (err) {
+                    formulasRefreshed = false;
+                }
             }
             if (saved.istorija) {
                 pecatHistory.unshift(saved.istorija);
@@ -3253,6 +3259,7 @@
                     ukupno: row.ukupno
                 };
             });
+            window.ocPecatLinije = pecatLinije;
             paintStampedOfferCells();
             paintHistory(stampBidId);
             document.querySelectorAll('.js-oc-stamp[data-bid-id="' + stampBidId + '"] .oc-stamp-svg').forEach(function (icon) {
@@ -3262,19 +3269,27 @@
                 btn.title = 'Pečatirano — pregled izbora i procenat izlazne jedinične';
             });
             endStampMode();
-            saveBtn.disabled = true;
-            if (!formulasRefreshed) {
-                showNote(errorEl, 'Pečat je sačuvan, ali preračun formula nije uspeo.');
-                return;
-            }
             if (window.bootstrap) {
                 window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
+            saveBtn.disabled = false;
+            if (!formulasRefreshed && typeof window.ocFlashAutosave === 'function') {
+                window.ocFlashAutosave('Pečat sačuvan — Excel formule nisu uspele');
+            } else if (typeof window.ocFlashAutosave === 'function') {
+                window.ocFlashAutosave('Pečat sačuvan');
             }
         }).catch(function () {
             showNote(errorEl, stampSaved
                 ? 'Pečat je sačuvan, ali završetak obrade nije uspeo.'
                 : 'Pečat nije sačuvan.');
             paintRows();
+            if (stampSaved) {
+                endStampMode();
+                if (window.bootstrap) {
+                    window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+                }
+            }
+            saveBtn.disabled = false;
         });
     });
 })();
@@ -3885,10 +3900,17 @@ document.addEventListener('click', function (e) {
                 window.ocRestoreSelectedUnitPrices(tr);
             }
         }
-        // Background: sheet + rekap formulas. Soft = don't rewrite every selected row.
+        // Faza predmer (ovaj odgovor) vs faza Excel (poseban poziv).
+        if (data && (data.recalculated || data.predmer_qty_updated || data.predmer || data.rucna)
+            && typeof window.ocFlashAutosave === 'function') {
+            window.ocFlashAutosave('Predmer ažuriran');
+        }
         if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
             const tr = host.closest('tr');
-            window.ocScheduleFormulaRefresh({ soft: true }).then(function () {
+            window.ocScheduleFormulaRefresh({
+                soft: true,
+                label: 'Excel: formule i rekapitulacija…'
+            }).then(function () {
                 if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
                     window.ocRestoreSelectedUnitPrices(tr);
                 }
@@ -4478,14 +4500,14 @@ document.addEventListener('click', function (e) {
                                 reason
                             );
                         }
+                        if (typeof window.ocFlashAutosave === 'function') {
+                            window.ocFlashAutosave('Predmer: oznaka sačuvana');
+                        }
                         if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                            window.ocScheduleFormulaRefresh();
+                            window.ocScheduleFormulaRefresh({ label: 'Excel: formule i rekapitulacija…' });
                         }
                         if (typeof window.ocRecountFileFill === 'function') {
                             window.ocRecountFileFill();
-                        }
-                        if (typeof window.ocFlashAutosave === 'function') {
-                            window.ocFlashAutosave('Oznaka sačuvana — predmer preračunat');
                         }
                     }
                 }).catch(() => {
@@ -5558,7 +5580,8 @@ document.addEventListener('click', function (e) {
             if (formulaRefreshTimer) clearTimeout(formulaRefreshTimer);
             formulaRefreshTimer = null;
             const seq = ++formulaRefreshSeq;
-            setFormulaStatus('Preračunavam formule (rekapitulacija)…', true);
+            // Poseban moment: samo Excel formule / rekap (ne predmer JC×kol).
+            setFormulaStatus(options.label || 'Excel: formule i rekapitulacija…', true);
             return new Promise(function (resolve) {
                 formulaRefreshWaiters.push(resolve);
                 formulaRefreshTimer = setTimeout(function () {
@@ -5575,6 +5598,7 @@ document.addEventListener('click', function (e) {
                     }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
                         .then(function (result) {
                             if (seq !== formulaRefreshSeq) {
+                                // Superseded — still unblock waiters from this call's promise chain.
                                 return;
                             }
                             if (result.ok && result.data && Array.isArray(result.data.formula_cells)
@@ -5585,22 +5609,22 @@ document.addEventListener('click', function (e) {
                             if (result.ok && !options.soft) {
                                 restoreSelectedUnitPrices();
                             }
-                            setFormulaStatus(result.ok ? 'Formule ažurirane' : 'Preračun formula nije uspeo', false);
+                            setFormulaStatus(result.ok ? 'Excel formule ažurirane' : 'Excel formule nisu uspele', false);
                             if (result.ok) {
                                 setTimeout(function () { if (seq === formulaRefreshSeq) setFormulaStatus('', false); }, 1800);
                             }
                             formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(result.ok); });
                         })
                         .catch(function () {
-                            if (seq === formulaRefreshSeq) {
-                                setFormulaStatus('Preračun formula nije uspeo', false);
-                                formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(false); });
-                            }
+                            if (seq !== formulaRefreshSeq) return;
+                            setFormulaStatus('Excel formule nisu uspele', false);
+                            formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(false); });
                         });
                 }, 120);
             });
         }
         window.ocScheduleFormulaRefresh = scheduleFormulaRefresh;
+        window.ocSetFormulaStatus = setFormulaStatus;
 
         const gridRoot = gridRootBoot;
         const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
@@ -5889,14 +5913,15 @@ document.addEventListener('click', function (e) {
                 const lineId = activeTr.getAttribute('data-line-id') || '';
                 const tpl = gridRoot.getAttribute('data-predmer-fi-url') || '';
                 const url = tpl.replace('LINE_ID', encodeURIComponent(lineId));
-                const unit = Number(String(unitInput.value || '').replace(',', '.'));
+                const unitRaw = String(unitInput.value || '').trim();
+                const unit = unitRaw === '' ? null : Number(unitRaw.replace(',', '.'));
                 const margin = Number(String(marginInput.value || '').replace(',', '.'));
                 if (!url || !lineId) {
                     showErr('Pozicija nije spremna.');
                     return;
                 }
-                if (!Number.isFinite(unit) || unit < 0) {
-                    showErr('Unesi ispravan iznos.');
+                if (unit !== null && (!Number.isFinite(unit) || unit < 0)) {
+                    showErr('Unesi ispravan iznos ili ostavi prazno.');
                     return;
                 }
                 if (!Number.isFinite(margin)) {
@@ -5928,6 +5953,9 @@ document.addEventListener('click', function (e) {
                         return;
                     }
                     const data = out.data || {};
+                    const savedUnit = (data.unit_amount !== null && data.unit_amount !== undefined)
+                        ? Number(data.unit_amount)
+                        : unit;
                     if (data.istorija) {
                         if (!Array.isArray(window.ocPecatHistory)) window.ocPecatHistory = [];
                         window.ocPecatHistory.unshift(data.istorija);
@@ -5938,14 +5966,16 @@ document.addEventListener('click', function (e) {
                         margin_percent: margin,
                         cena: data.composed && data.composed.cena != null ? data.composed.cena : null,
                         ukupno: data.composed && data.composed.ukupno != null ? data.composed.ukupno : null,
-                        unit: unit,
+                        unit: savedUnit,
                         objedinjeno: !!data.objedinjeno,
                         source: data.objedinjeno ? 'predmer_fi_objedinjeno' : 'predmer_fi'
                     };
                     const eyeBtn = activeTr.querySelector('.js-oc-cell-tools[data-oc-fi-popup="1"] .js-oc-cell-eye');
                     if (eyeBtn) eyeBtn.classList.remove('d-none');
                     if (data.composed) {
-                        activeTr.setAttribute('data-offer-unit', String(unit));
+                        if (savedUnit !== null && Number.isFinite(savedUnit)) {
+                            activeTr.setAttribute('data-offer-unit', String(savedUnit));
+                        }
                         activeTr.setAttribute('data-composed-cena', data.composed.cena != null ? String(data.composed.cena) : '');
                         activeTr.setAttribute('data-composed-ukupno', data.composed.ukupno != null ? String(data.composed.ukupno) : '');
                         if (data.composed.ukupno != null && data.composed.ukupno !== '') {
@@ -5958,11 +5988,15 @@ document.addEventListener('click', function (e) {
                         && typeof window.ocPaintFormulaCells === 'function') {
                         window.ocPaintFormulaCells(data.formula_cells);
                     }
+                    // Faza 1: predmer FI/JC. Faza 2: Excel — odvojeno.
+                    flashAutosave('Predmer: FI / JC sačuvano');
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                        window.ocScheduleFormulaRefresh();
+                        window.ocScheduleFormulaRefresh({
+                            soft: true,
+                            label: 'Excel: formule i rekapitulacija…'
+                        });
                     }
                     if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
-                    flashAutosave('FI / JC sačuvano');
                     window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
                 }).catch(function () {
                     saveBtn.disabled = false;
@@ -6114,8 +6148,9 @@ document.addEventListener('click', function (e) {
                         && typeof window.ocPaintFormulaCells === 'function') {
                         window.ocPaintFormulaCells(data.formula_cells);
                     }
+                    flashAutosave('Predmer: izbor sačuvan');
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                        window.ocScheduleFormulaRefresh();
+                        window.ocScheduleFormulaRefresh({ label: 'Excel: formule i rekapitulacija…' });
                     }
                     const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {
@@ -6123,7 +6158,6 @@ document.addEventListener('click', function (e) {
                     } else {
                         tr.setAttribute('data-ukupno-marza', '');
                     }
-                    flashAutosave('Izbor sačuvan');
                     recountFileFill();
                     const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje || !!data.fali_kolicina;
                     setFaliMaterijal(tr, gapOn, faliReasonFromData(data));
