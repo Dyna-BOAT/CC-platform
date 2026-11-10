@@ -647,11 +647,11 @@
                     <div class="col-12">
                         <div class="comm-mail-section">
                         <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
-                                data-bs-target="#comm-sec-prilozi" aria-expanded="true" aria-controls="comm-sec-prilozi">
+                                data-bs-target="#comm-sec-prilozi" aria-expanded="false" aria-controls="comm-sec-prilozi">
                             <span>Prilozi</span>
                             <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
                         </button>
-                        <div class="collapse show comm-section-body" id="comm-sec-prilozi">
+                        <div class="collapse comm-section-body" id="comm-sec-prilozi">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <button type="button" class="btn btn-outline-primary btn-sm" id="btnOpenDrivePick" data-bs-toggle="modal" data-bs-target="#drivePickModal">
                                 Dodaj sa Drive
@@ -772,11 +772,11 @@
                 <div class="tab-pane fade" id="commPaneExcel" role="tabpanel">
                     <div class="comm-mail-section">
                         <button type="button" class="comm-section-toggle" data-bs-toggle="collapse"
-                                data-bs-target="#comm-sec-excel" aria-expanded="true" aria-controls="comm-sec-excel">
+                                data-bs-target="#comm-sec-excel" aria-expanded="false" aria-controls="comm-sec-excel">
                             <span>Excel tabela za prilog</span>
                             <i class="bi bi-chevron-down comm-section-chevron" aria-hidden="true"></i>
                         </button>
-                        <div class="collapse show comm-section-body" id="comm-sec-excel">
+                        <div class="collapse comm-section-body" id="comm-sec-excel">
                         <div class="small text-muted mb-3">
                             Popunite tabelu za RFC, MS, MTS ili drugi mail. Kad je označeno <strong>RFC</strong> ili <strong>MS</strong>, svaki red ima status <strong>A</strong> ili <strong>B</strong> i filter po tom statusu.
                             <strong>Sačuvaj i priloži uz mail</strong> čuva .xlsx na Drive, upisuje podatke u bazu kao <strong>upit sa ugnježđenim redovima</strong>, i ubacuje link u tekst poruke.
@@ -1037,14 +1037,14 @@
                     type="button"
                     data-bs-toggle="collapse"
                     data-bs-target="#js-liste-poslato-collapse"
-                    aria-expanded="true"
+                    aria-expanded="false"
                     aria-controls="js-liste-poslato-collapse">
                 <strong>Liste (poslato)</strong>
                 <span class="text-muted fw-normal small ms-1">— pregled evidencije po tipu komunikacije</span>
                 <i class="bi bi-chevron-down ms-1 small text-muted"></i>
             </button>
         </div>
-        <div class="collapse show" id="js-liste-poslato-collapse">
+        <div class="collapse" id="js-liste-poslato-collapse">
         <div class="card-body border-top">
             <div class="row g-2 align-items-end mb-3 px-1">
                 <div class="col-12 col-lg-5">
