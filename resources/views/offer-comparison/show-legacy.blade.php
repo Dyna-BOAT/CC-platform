@@ -4351,7 +4351,11 @@ document.addEventListener('click', function (e) {
                             window.ocPaintRow(line, {
                                 combined: data.selected_bid_id,
                                 rad: data.selected_rad_bid_id,
-                                materijal: data.selected_materijal_bid_id
+                                materijal: data.selected_materijal_bid_id,
+                                combined_ids: data.selected_bid_ids || [],
+                                rad_ids: data.selected_rad_bid_ids || [],
+                                materijal_ids: data.selected_materijal_bid_ids || [],
+                                qty_short_bid_ids: data.qty_short_bid_ids || []
                             });
                         }
                         if (typeof window.ocPaintIzmena === 'function') {
@@ -5259,15 +5263,41 @@ document.addEventListener('click', function (e) {
             }
         }
 
+        function parseIdList(raw) {
+            if (Array.isArray(raw)) {
+                return raw.map((v) => String(parseInt(v, 10))).filter((v) => v && v !== 'NaN');
+            }
+            const text = String(raw || '').trim();
+            if (!text) return [];
+            return text.split(',').map((v) => String(parseInt(v, 10))).filter((v) => v && v !== 'NaN');
+        }
+
         function paintRow(tr, slots) {
-            const combined = slots && slots.combined ? String(slots.combined) : '';
-            const rad = slots && slots.rad ? String(slots.rad) : '';
-            const mat = slots && slots.materijal ? String(slots.materijal) : '';
+            const combinedIds = parseIdList(
+                (slots && (slots.combined_ids || slots.combinedIds))
+                || (slots && slots.combined ? [slots.combined] : [])
+            );
+            const radIds = parseIdList(
+                (slots && (slots.rad_ids || slots.radIds))
+                || (slots && slots.rad ? [slots.rad] : [])
+            );
+            const matIds = parseIdList(
+                (slots && (slots.materijal_ids || slots.materijalIds || slots.mat_ids))
+                || (slots && slots.materijal ? [slots.materijal] : [])
+            );
+            const combined = combinedIds[0] || '';
+            const rad = radIds[0] || '';
+            const mat = matIds[0] || '';
             tr.setAttribute('data-selected-bid', combined);
             tr.setAttribute('data-selected-rad', rad);
             tr.setAttribute('data-selected-mat', mat);
-            tr.classList.toggle('oc-row-selected-price', !!(combined || rad || mat));
-            // Highlight only jedinična cena (offer) / predmer cena-ukupno — not whole bid block.
+            tr.setAttribute('data-selected-bids', combinedIds.join(','));
+            tr.setAttribute('data-selected-rads', radIds.join(','));
+            tr.setAttribute('data-selected-mats', matIds.join(','));
+            if (slots && Array.isArray(slots.qty_short_bid_ids)) {
+                tr.setAttribute('data-qty-short-bids', slots.qty_short_bid_ids.map((v) => String(v)).join(','));
+            }
+            tr.classList.toggle('oc-row-selected-price', !!(combinedIds.length || radIds.length || matIds.length));
             tr.querySelectorAll('.js-oc-pick').forEach((td) => {
                 td.classList.remove('oc-picked', 'oc-picked-predmer', 'oc-picked-rad', 'oc-picked-mat');
                 const bid = td.getAttribute('data-bid-id') ?? '';
@@ -5276,15 +5306,45 @@ document.addEventListener('click', function (e) {
                 if (!isPredmerPick && kind !== 'cena') {
                     return;
                 }
-                if (combined === '' && rad === '' && mat === '' && bid === '') {
+                if (!combinedIds.length && !radIds.length && !matIds.length && bid === '') {
                     td.classList.add('oc-picked-predmer');
-                } else if (combined !== '' && bid === combined) {
+                } else if (bid !== '' && combinedIds.indexOf(bid) >= 0) {
                     td.classList.add('oc-picked');
-                } else if (rad !== '' && bid === rad) {
+                } else if (bid !== '' && radIds.indexOf(bid) >= 0) {
                     td.classList.add('oc-picked-rad');
-                } else if (mat !== '' && bid === mat) {
+                } else if (bid !== '' && matIds.indexOf(bid) >= 0) {
                     td.classList.add('oc-picked-mat');
                 }
+            });
+            paintQtyShortBadges(tr);
+        }
+
+        function paintQtyShortBadges(tr) {
+            const shortIds = parseIdList(tr.getAttribute('data-qty-short-bids') || '');
+            const picked = parseIdList([
+                ...(tr.getAttribute('data-selected-bids') || '').split(','),
+                ...(tr.getAttribute('data-selected-rads') || '').split(','),
+                ...(tr.getAttribute('data-selected-mats') || '').split(',')
+            ].join(','));
+            const predmerKol = tr.getAttribute('data-oc-kolicina') || '';
+            tr.querySelectorAll('td[data-bid-kind="kolicina"]').forEach((td) => {
+                const bid = String(td.getAttribute('data-bid-col') || '');
+                let badge = td.querySelector('.js-oc-qty-short');
+                const show = bid !== '' && shortIds.indexOf(bid) >= 0 && picked.indexOf(bid) >= 0;
+                if (!show) {
+                    if (badge) badge.remove();
+                    return;
+                }
+                const qtyEl = td.querySelector('.js-oc-bid-grid-value');
+                const offerKol = qtyEl ? String(qtyEl.textContent || '').trim() : '—';
+                if (!badge) {
+                    badge = document.createElement('div');
+                    badge.className = 'js-oc-qty-short mt-1';
+                    badge.innerHTML = '<span class="badge text-bg-warning" title="Količina ponude ne pokriva predmer"></span>';
+                    td.appendChild(badge);
+                }
+                const label = badge.querySelector('.badge');
+                if (label) label.textContent = offerKol + ' / ' + (predmerKol !== '' ? predmerKol : '—');
             });
         }
 
@@ -5508,6 +5568,10 @@ document.addEventListener('click', function (e) {
         window.ocFaliReasonFromData = faliReasonFromData;
         window.ocRenderGapList = renderGapList;
         window.ocFlashAutosave = flashAutosave;
+
+        document.querySelectorAll('#oc-cmp-scroll tr.js-cmp-row').forEach(function (tr) {
+            paintQtyShortBadges(tr);
+        });
 
         (function bindPredmerFiEdit() {
             if (!gridRoot || gridRoot.getAttribute('data-can-adjust-fi') !== '1') return;
@@ -5776,9 +5840,9 @@ document.addEventListener('click', function (e) {
             let rawBid = cell.getAttribute('data-bid-id');
             if ((rawBid === null || rawBid === '') && izmenaEl) rawBid = izmenaEl.getAttribute('data-bid-id');
             const clickedBid = rawBid === null || rawBid === '' ? '' : String(parseInt(rawBid, 10));
-            const currentCombined = tr.getAttribute('data-selected-bid') || '';
-            const currentRad = tr.getAttribute('data-selected-rad') || '';
-            const currentMat = tr.getAttribute('data-selected-mat') || '';
+            const currentCombinedIds = parseIdList(tr.getAttribute('data-selected-bids') || tr.getAttribute('data-selected-bid') || '');
+            const currentRadIds = parseIdList(tr.getAttribute('data-selected-rads') || tr.getAttribute('data-selected-rad') || '');
+            const currentMatIds = parseIdList(tr.getAttribute('data-selected-mats') || tr.getAttribute('data-selected-mat') || '');
             const tip = clickedBid !== ''
                 ? (cell.getAttribute('data-bid-type') || bidTipMap[clickedBid] || 'radimaterijal')
                 : '';
@@ -5787,23 +5851,18 @@ document.addEventListener('click', function (e) {
             let bidId = null;
             let slot = 'all';
             if (clickedBid === '') {
-                if (currentCombined === '' && currentRad === '' && currentMat === '') return;
+                if (!currentCombinedIds.length && !currentRadIds.length && !currentMatIds.length) return;
                 slot = 'all';
             } else if (tip === 'rad') {
                 slot = 'rad';
-                const on = currentRad === clickedBid;
-                const onIzmena = (tr.getAttribute('data-izmena-rad') || '') === clickedBid;
-                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
+                // Multi-select: uvek šaljemo bid — server radi toggle.
+                bidId = parseInt(clickedBid, 10);
             } else if (tip === 'materijal') {
                 slot = 'materijal';
-                const on = currentMat === clickedBid;
-                const onIzmena = (tr.getAttribute('data-izmena-materijal') || '') === clickedBid;
-                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
+                bidId = parseInt(clickedBid, 10);
             } else {
                 slot = 'puna';
-                const on = currentCombined === clickedBid;
-                const onIzmena = (tr.getAttribute('data-izmena-puna') || '') === clickedBid;
-                bidId = (useIzmena ? (on && onIzmena) : (on && !onIzmena)) ? null : parseInt(clickedBid, 10);
+                bidId = parseInt(clickedBid, 10);
             }
 
             // Offer pick only on positions matched to predmer; clearing selection always allowed.
@@ -5842,7 +5901,11 @@ document.addEventListener('click', function (e) {
                     paintRow(tr, {
                         combined: data.selected_bid_id,
                         rad: data.selected_rad_bid_id,
-                        materijal: data.selected_materijal_bid_id
+                        materijal: data.selected_materijal_bid_id,
+                        combined_ids: data.selected_bid_ids || [],
+                        rad_ids: data.selected_rad_bid_ids || [],
+                        materijal_ids: data.selected_materijal_bid_ids || [],
+                        qty_short_bid_ids: data.qty_short_bid_ids || []
                     });
                     paintIzmena(tr, {
                         puna: data.izmena_puna,
@@ -5854,7 +5917,10 @@ document.addEventListener('click', function (e) {
                         cena: null,
                         ukupno: null
                     });
-                    const pickedNow = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    const pickedNow = (Array.isArray(data.selected_bid_ids) && data.selected_bid_ids.length)
+                        || (Array.isArray(data.selected_rad_bid_ids) && data.selected_rad_bid_ids.length)
+                        || (Array.isArray(data.selected_materijal_bid_ids) && data.selected_materijal_bid_ids.length)
+                        || data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     let fiNow = null;
                     if (pickedNow && data.composed && data.composed.margin_percent !== null && data.composed.margin_percent !== undefined && data.composed.margin_percent !== '') {
                         fiNow = data.composed.margin_percent;

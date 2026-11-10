@@ -72,7 +72,10 @@ class OfferComparisonComposer
     public function composeLine(OfferComparisonLine $line, Collection $bids): array
     {
         $coverage = $line->priceCoverage($bids, false, $this->comparison);
-        $selectedBidId = $coverage['combined'];
+        $combinedIds = is_array($coverage['combined_ids'] ?? null) ? $coverage['combined_ids'] : array_values(array_filter([(int) ($coverage['combined'] ?? 0)]));
+        $radIds = is_array($coverage['rad_ids'] ?? null) ? $coverage['rad_ids'] : array_values(array_filter([(int) ($coverage['rad'] ?? 0)]));
+        $matIds = is_array($coverage['materijal_ids'] ?? null) ? $coverage['materijal_ids'] : array_values(array_filter([(int) ($coverage['materijal'] ?? 0)]));
+        $selectedBidId = $combinedIds[0] ?? ($radIds[0] ?? ($matIds[0] ?? null));
         $source = 'Predmer investitora';
         $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
         $predmerQty = $line->in_predmer && $line->predmer_kolicina !== null
@@ -86,91 +89,64 @@ class OfferComparisonComposer
         $qtyCovered = 0.0;
         $offerQtyParts = [];
 
-        if ($selectedBidId) {
-            $v = $line->valueForBid($selectedBidId);
-            if ($v && ! $this->isMissing($v)) {
-                $bid = $bids->firstWhere('id', $selectedBidId);
-                $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
-                $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
-                $cena = $izmena ?? ($v->cena !== null ? (float) $v->cena : null);
-                $offerQty = $this->pricingQty($line, (int) $selectedBidId, $predmerQty, $v);
-                if (! $line->in_predmer) {
-                    $kolicina = $offerQty ?? $kolicina;
-                    if (filled($v->opis)) {
-                        $opis = $v->opis;
-                    }
+        if ($combinedIds !== []) {
+            $priced = $this->sumSlotPrices($line, $bids, $combinedIds, $predmerQty, 'puna');
+            if ($priced['has']) {
+                $source = $priced['source'];
+                $cena = $priced['cena'];
+                $ukupno = $priced['ukupno'];
+                $qtyCovered = $priced['qty_sum'];
+                $offerQtyParts = $priced['qty_parts'];
+                $selectedBidId = $combinedIds[0];
+                if (! $line->in_predmer && $priced['qty_sum'] > 0) {
+                    $kolicina = $priced['qty_sum'];
                 }
-                $bidIsporuka = $this->trimOrNull($v->isporuka ?? null);
-                if ($bidIsporuka !== null) {
-                    $isporuka = $bidIsporuka;
+                if ($priced['opis'] !== null) {
+                    $opis = $priced['opis'];
                 }
-                $ukupno = $this->multiplyOrFallback(
-                    $offerQty,
-                    $cena,
-                    $izmena !== null ? null : ($v->ukupno !== null ? (float) $v->ukupno : null)
-                );
-                if ($offerQty !== null) {
-                    $qtyCovered = $offerQty;
-                    $offerQtyParts['puna'] = $offerQty;
+                if ($priced['isporuka'] !== null) {
+                    $isporuka = $priced['isporuka'];
                 }
             } else {
-                $izmena = $this->izmenaUnitPrice($line, $selectedBidId);
-                if ($izmena !== null) {
-                    $bid = $bids->firstWhere('id', $selectedBidId);
-                    $source = $bid ? $bid->displayLabel() : ('Ponuda #'.$selectedBidId);
-                    $cena = $izmena;
-                    $offerQty = $this->pricingQty($line, (int) $selectedBidId, $predmerQty, null);
-                    $ukupno = $this->multiplyOrFallback($offerQty, $cena, null);
-                    if ($offerQty !== null) {
-                        $qtyCovered = $offerQty;
-                        $offerQtyParts['puna'] = $offerQty;
-                    }
-                } else {
-                    $selectedBidId = null;
-                    $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
-                }
+                $selectedBidId = null;
+                $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
             }
-        } elseif ($coverage['rad'] || $coverage['materijal']) {
+        } elseif ($radIds !== [] || $matIds !== []) {
             $parts = [];
             $ukupnoSum = 0.0;
             $hasCena = false;
-            $unitSum = 0.0;
-            foreach (['rad' => 'Izvođenje', 'materijal' => 'Materijal'] as $slot => $label) {
-                $slotId = $coverage[$slot];
-                if (! $slotId) {
+            $roleQtyMax = 0.0;
+            foreach (['rad' => ['ids' => $radIds, 'label' => 'Izvođenje'], 'materijal' => ['ids' => $matIds, 'label' => 'Materijal']] as $slot => $meta) {
+                if ($meta['ids'] === []) {
                     continue;
                 }
-                $v = $line->valueForBid($slotId);
-                $izmena = $this->izmenaUnitPrice($line, (int) $slotId);
-                if ($izmena === null && (! $v || $this->isMissing($v) || $v->cena === null)) {
+                $priced = $this->sumSlotPrices($line, $bids, $meta['ids'], $predmerQty, $slot);
+                if (! $priced['has']) {
                     continue;
                 }
-                $unit = $izmena ?? (float) $v->cena;
-                $slotQty = $this->pricingQty($line, (int) $slotId, $predmerQty, $v);
                 $hasCena = true;
-                $unitSum += $unit;
-                if ($slotQty !== null) {
-                    $ukupnoSum += $unit * $slotQty;
-                    $offerQtyParts[$slot] = $slotQty;
-                    $qtyCovered = max($qtyCovered, $slotQty);
+                $ukupnoSum += (float) $priced['ukupno'];
+                $roleQtyMax = max($roleQtyMax, (float) $priced['qty_sum']);
+                $offerQtyParts[$slot] = $priced['qty_sum'];
+                foreach ($priced['qty_parts'] as $k => $q) {
+                    $offerQtyParts[$k] = $q;
                 }
-                $bid = $bids->firstWhere('id', $slotId);
-                $parts[] = $label.': '.($bid ? $bid->displayLabel() : ('Ponuda #'.$slotId));
-                $bidIsporuka = $v ? $this->trimOrNull($v->isporuka ?? null) : null;
-                if ($bidIsporuka !== null) {
-                    $isporuka = $bidIsporuka;
+                $parts[] = $meta['label'].': '.$priced['source'];
+                if ($priced['isporuka'] !== null) {
+                    $isporuka = $priced['isporuka'];
                 }
             }
             if ($hasCena) {
                 $source = implode(' + ', $parts);
+                $qtyCovered = $roleQtyMax;
                 if ($predmerQty !== null && abs($predmerQty) > 1e-12 && $ukupnoSum > 0) {
                     $cena = round($ukupnoSum / $predmerQty, 6);
                     $ukupno = round($ukupnoSum, 4);
                 } else {
-                    $cena = $unitSum;
-                    $ukupno = $this->multiplyOrFallback($predmerQty, $cena, $ukupnoSum > 0 ? round($ukupnoSum, 4) : null);
+                    $cena = null;
+                    $ukupno = round($ukupnoSum, 4);
                 }
-                $selectedBidId = $coverage['rad'] ?: $coverage['materijal'];
+                $selectedBidId = $radIds[0] ?? ($matIds[0] ?? null);
             } else {
                 $cena = $line->predmer_cena !== null ? (float) $line->predmer_cena : null;
                 $ukupno = $this->multiplyOrFallback($kolicina, $cena, $ukupno);
@@ -194,6 +170,7 @@ class OfferComparisonComposer
             'isporuka' => $isporuka,
             'source' => $source,
             'source_bid_id' => $selectedBidId,
+            'source_bid_ids' => array_values(array_unique(array_merge($combinedIds, $radIds, $matIds))),
             'in_predmer' => (bool) $line->in_predmer,
             'included' => $included,
             'naknadni_radovi' => $naknadni,
@@ -201,6 +178,81 @@ class OfferComparisonComposer
             'qty_covered' => $qtyCovered > 0 ? $qtyCovered : null,
             'offer_qty_parts' => $offerQtyParts,
             'fali_kolicina' => ! empty($coverage['fali_kolicina']),
+            'qty_short_bid_ids' => is_array($coverage['qty_short_bid_ids'] ?? null) ? $coverage['qty_short_bid_ids'] : [],
+        ];
+    }
+
+    /**
+     * Σ (JC × kol) za listu bidova iste uloge.
+     *
+     * @param  list<int>  $bidIds
+     * @return array{has: bool, cena: ?float, ukupno: ?float, qty_sum: float, qty_parts: array<string, float>, source: string, opis: ?string, isporuka: ?string}
+     */
+    private function sumSlotPrices(
+        OfferComparisonLine $line,
+        Collection $bids,
+        array $bidIds,
+        ?float $predmerQty,
+        string $role
+    ): array {
+        $ukupnoSum = 0.0;
+        $qtySum = 0.0;
+        $parts = [];
+        $qtyParts = [];
+        $has = false;
+        $opis = null;
+        $isporuka = null;
+        foreach ($bidIds as $bidId) {
+            $bidId = (int) $bidId;
+            if ($bidId <= 0) {
+                continue;
+            }
+            $v = $line->valueForBid($bidId);
+            $izmena = $this->izmenaUnitPrice($line, $bidId);
+            if ($izmena === null && (! $v || $this->isMissing($v) || $v->cena === null)) {
+                continue;
+            }
+            $unit = $izmena ?? (float) $v->cena;
+            $qty = $this->pricingQty($line, $bidId, $predmerQty, $v);
+            if ($qty === null) {
+                continue;
+            }
+            $has = true;
+            $ukupnoSum += $unit * $qty;
+            $qtySum += $qty;
+            $qtyParts[$role.':'.$bidId] = $qty;
+            $bid = $bids->firstWhere('id', $bidId);
+            $parts[] = $bid ? $bid->displayLabel() : ('Ponuda #'.$bidId);
+            if (! $line->in_predmer && $v && filled($v->opis)) {
+                $opis = $v->opis;
+            }
+            $bidIsporuka = $v ? $this->trimOrNull($v->isporuka ?? null) : null;
+            if ($bidIsporuka !== null) {
+                $isporuka = $bidIsporuka;
+            }
+        }
+
+        $cena = null;
+        $ukupno = null;
+        if ($has) {
+            $ukupno = round($ukupnoSum, 4);
+            if ($predmerQty !== null && abs($predmerQty) > 1e-12 && count($bidIds) > 1) {
+                // Više ponuda u istoj ulozi: JC = ponder na predmer (za prikaz).
+                $cena = round($ukupnoSum / $predmerQty, 6);
+            } elseif ($qtySum > 1e-12) {
+                $cena = round($ukupnoSum / $qtySum, 6);
+            }
+        }
+
+        return [
+            'has' => $has,
+            'cena' => $cena,
+            'ukupno' => $ukupno,
+            'qty_sum' => $qtySum,
+            'qty_parts' => $qtyParts,
+            'source' => implode(' + ', $parts),
+            'opis' => $opis,
+            'isporuka' => $isporuka,
         ];
     }
 

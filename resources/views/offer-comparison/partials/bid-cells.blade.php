@@ -13,11 +13,24 @@
                                         $inPredmer = ! empty($row['in_predmer']);
                                         $unmatchedWarn = 'Cena se ne može dodati jer pozicija nije uparena sa predmerom.';
                                         $canPick = empty($v['missing']) && $inPredmer;
-                                        $pickedCombined = $canPick && $selectedBid && (int) $selectedBid === (int) $bid->id;
-                                        $pickedRad = $canPick && $selectedRad && (int) $selectedRad === (int) $bid->id;
-                                        $pickedMat = $canPick && $selectedMat && (int) $selectedMat === (int) $bid->id;
+                                        $selectedBidIds = is_array($row['selected_bid_ids'] ?? null)
+                                            ? array_map('intval', $row['selected_bid_ids'])
+                                            : array_values(array_filter([(int) ($selectedBid ?? 0)]));
+                                        $selectedRadIds = is_array($row['selected_rad_bid_ids'] ?? null)
+                                            ? array_map('intval', $row['selected_rad_bid_ids'])
+                                            : array_values(array_filter([(int) ($selectedRad ?? 0)]));
+                                        $selectedMatIds = is_array($row['selected_materijal_bid_ids'] ?? null)
+                                            ? array_map('intval', $row['selected_materijal_bid_ids'])
+                                            : array_values(array_filter([(int) ($selectedMat ?? 0)]));
+                                        $qtyShortBidIds = is_array($row['qty_short_bid_ids'] ?? null)
+                                            ? array_map('intval', $row['qty_short_bid_ids'])
+                                            : [];
+                                        $pickedCombined = $canPick && in_array((int) $bid->id, $selectedBidIds, true);
+                                        $pickedRad = $canPick && in_array((int) $bid->id, $selectedRadIds, true);
+                                        $pickedMat = $canPick && in_array((int) $bid->id, $selectedMatIds, true);
                                         $picked = $pickedCombined || $pickedRad || $pickedMat;
                                         $pickedClass = $pickedCombined ? 'oc-picked' : ($pickedRad ? 'oc-picked-rad' : ($pickedMat ? 'oc-picked-mat' : ''));
+                                        $qtyShort = in_array((int) $bid->id, $qtyShortBidIds, true);
                                         $bidHover = $bid->hoverTitle();
                                         $bidDefaultType = $bid->tipAngazovanja() ?: 'radimaterijal';
                                         $rowBidTypes = is_array(($comparison->meta['bid_cell_types'] ?? [])[$matchKey] ?? null)
@@ -136,6 +149,15 @@
                                                 <span class="js-oc-bid-grid-value"
                                                       data-oc-original="{{ $kolOriginal }}"
                                                       title="{{ $qtyTip }}">{{ $kolOriginal }}</span>
+                                                @if(! empty($qtyShort) && $picked)
+                                                    @php
+                                                        $predmerKolLabel = $fmt($row['predmer_kolicina'] ?? null);
+                                                        $offerKolLabel = $fmt($bidQtyForTotal ?? ($v['kolicina'] ?? null));
+                                                    @endphp
+                                                    <div class="js-oc-qty-short mt-1">
+                                                        <span class="badge text-bg-warning" title="Količina ponude ne pokriva predmer">{{ $offerKolLabel }} / {{ $predmerKolLabel }}</span>
+                                                    </div>
+                                                @endif
                                             </td>
                                         @elseif($kind === 'cena')
                                             @php

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\OfferBidQuantity;
+use App\Support\OfferPriceSlots;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -70,54 +71,123 @@ class OfferComparisonLine extends Model
     }
 
     /**
-     * Pokriće cene: puna ponuda (rad i materijal) ili posebno izvođenje i materijal.
-     * Količina: izabrane ponude (sa izmenama) moraju pokriti predmer količinu.
+     * Pokriće cene: puna / rad / materijal (liste bidova).
+     * Količina: unutar uloge saberi kol.; između R i M svaka uloga mora pokriti predmer.
      *
      * @param  Collection<int, OfferComparisonBid>  $bids
-     * @return array{combined: ?int, rad: ?int, materijal: ?int, fali_materijal: bool, fali_izvodjenje: bool, fali_kolicina: bool}
+     * @return array{
+     *   combined: ?int,
+     *   rad: ?int,
+     *   materijal: ?int,
+     *   combined_ids: list<int>,
+     *   rad_ids: list<int>,
+     *   materijal_ids: list<int>,
+     *   fali_materijal: bool,
+     *   fali_izvodjenje: bool,
+     *   fali_kolicina: bool,
+     *   qty_by_role: array{puna?: float|null, rad?: float|null, materijal?: float|null},
+     *   qty_short_bid_ids: list<int>
+     * }
      */
     public function priceCoverage(Collection $bids, bool $materialOnlySheet = false, ?OfferComparison $comparison = null): array
     {
-        $combined = $this->selected_bid_id ? (int) $this->selected_bid_id : null;
-        $rad = $this->selected_rad_bid_id ? (int) $this->selected_rad_bid_id : null;
-        $mat = $this->selected_materijal_bid_id ? (int) $this->selected_materijal_bid_id : null;
+        $slots = $comparison
+            ? OfferPriceSlots::forLine($comparison, $this)
+            : [
+                'puna' => $this->selected_bid_id ? [(int) $this->selected_bid_id] : [],
+                'rad' => $this->selected_rad_bid_id ? [(int) $this->selected_rad_bid_id] : [],
+                'materijal' => $this->selected_materijal_bid_id ? [(int) $this->selected_materijal_bid_id] : [],
+            ];
 
-        if ($combined) {
-            $tip = $bids->firstWhere('id', $combined)?->tipAngazovanja();
-            if ($tip === ListaPonuda::TIP_RAD) {
-                $rad = $rad ?: $combined;
-                $combined = null;
-            } elseif ($tip === ListaPonuda::TIP_MATERIJAL) {
-                $mat = $mat ?: $combined;
-                $combined = null;
+        $combinedIds = $slots['puna'];
+        $radIds = $slots['rad'];
+        $matIds = $slots['materijal'];
+
+        // Legacy tip: RM kolona označena kao samo R/M → pomeri u odgovarajući slot.
+        if ($combinedIds !== [] && $radIds === [] && $matIds === []) {
+            $movedRad = [];
+            $movedMat = [];
+            $keptPuna = [];
+            foreach ($combinedIds as $cid) {
+                $tip = $bids->firstWhere('id', $cid)?->tipAngazovanja();
+                if ($tip === ListaPonuda::TIP_RAD) {
+                    $movedRad[] = $cid;
+                } elseif ($tip === ListaPonuda::TIP_MATERIJAL) {
+                    $movedMat[] = $cid;
+                } else {
+                    $keptPuna[] = $cid;
+                }
+            }
+            if ($keptPuna === [] && ($movedRad !== [] || $movedMat !== [])) {
+                $combinedIds = [];
+                $radIds = array_values(array_unique(array_merge($radIds, $movedRad)));
+                $matIds = array_values(array_unique(array_merge($matIds, $movedMat)));
             }
         }
 
+        $combined = $combinedIds[0] ?? null;
+        $rad = $radIds[0] ?? null;
+        $mat = $matIds[0] ?? null;
+
         $hasQty = $this->predmer_kolicina !== null;
-        $faliMaterijal = $hasQty && $combined === null && $rad !== null && $mat === null;
-        $faliIzvodjenje = ! $materialOnlySheet && $hasQty && $combined === null && $mat !== null && $rad === null;
+        $faliMaterijal = $hasQty && $combinedIds === [] && $radIds !== [] && $matIds === [];
+        $faliIzvodjenje = ! $materialOnlySheet && $hasQty && $combinedIds === [] && $matIds !== [] && $radIds === [];
+
         $faliKolicina = false;
+        $qtyByRole = [];
+        $qtyShortBidIds = [];
         if ($comparison && $hasQty) {
             $predmerQty = (float) $this->predmer_kolicina;
-            $slotIds = $combined
-                ? [$combined]
-                : array_values(array_filter([$rad, $mat]));
-            foreach ($slotIds as $slotId) {
-                $offerQty = OfferBidQuantity::effective($comparison, $this, (int) $slotId);
-                if (! OfferBidQuantity::coversPredmer($offerQty, $predmerQty)) {
+            $roles = $combinedIds !== []
+                ? ['puna' => $combinedIds]
+                : array_filter([
+                    'rad' => $radIds,
+                    'materijal' => $matIds,
+                ], static fn ($ids) => $ids !== []);
+
+            foreach ($roles as $role => $ids) {
+                $sum = 0.0;
+                $anyExplicit = false;
+                foreach ($ids as $slotId) {
+                    $offerQty = OfferBidQuantity::effective($comparison, $this, (int) $slotId);
+                    if ($offerQty === null) {
+                        // Nema kol. u ponudi → tretira se kao puna predmer količina.
+                        $sum += $predmerQty;
+                    } else {
+                        $anyExplicit = true;
+                        $sum += $offerQty;
+                        if (($offerQty + 0.0001) < $predmerQty && count($ids) === 1) {
+                            $qtyShortBidIds[] = (int) $slotId;
+                        }
+                    }
+                }
+                $qtyByRole[$role] = $sum;
+                // Unutar uloge: zbir mora pokriti predmer (kad postoji bar jedna eksplicitna kol.).
+                if ($anyExplicit && ($sum + 0.0001) < $predmerQty) {
                     $faliKolicina = true;
-                    break;
+                    foreach ($ids as $slotId) {
+                        $offerQty = OfferBidQuantity::effective($comparison, $this, (int) $slotId);
+                        if ($offerQty !== null) {
+                            $qtyShortBidIds[] = (int) $slotId;
+                        }
+                    }
                 }
             }
+            $qtyShortBidIds = array_values(array_unique($qtyShortBidIds));
         }
 
         return [
             'combined' => $combined,
             'rad' => $rad,
             'materijal' => $mat,
+            'combined_ids' => $combinedIds,
+            'rad_ids' => $radIds,
+            'materijal_ids' => $matIds,
             'fali_materijal' => $faliMaterijal,
             'fali_izvodjenje' => $faliIzvodjenje,
             'fali_kolicina' => $faliKolicina,
+            'qty_by_role' => $qtyByRole,
+            'qty_short_bid_ids' => $qtyShortBidIds,
         ];
     }
 

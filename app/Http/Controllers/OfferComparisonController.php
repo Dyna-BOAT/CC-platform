@@ -1803,7 +1803,7 @@ class OfferComparisonController extends Controller
         // If this bid is already picked on the line, move it to the matching R/M/RM slot
         // and immediately reprice predmer columns for the UI.
         $bidId = (int) $bid->id;
-        $oldSlot = $this->selectedSlotForBid($line, $bidId);
+            $oldSlot = $this->selectedSlotForBid($line, $bidId, $comparison);
         $isPicked = $oldSlot !== null;
         $newSlot = $this->slotForBidCellType($type);
         $composedLine = null;
@@ -1811,7 +1811,8 @@ class OfferComparisonController extends Controller
         $coverage = null;
         if ($isPicked) {
             $comparison->loadMissing('bids');
-            $this->applyPriceSlot($comparison, $line->fresh(), $bidId, $newSlot);
+            // Promena R/M/RM na već izabranoj ćeliji: premesti (ne toggle, da se ne skine).
+            $this->assignPriceSlot($comparison, $line->fresh(), $bidId, $newSlot);
             $line->refresh();
             if ($oldSlot !== null && $oldSlot !== $newSlot) {
                 $izmenaPick = $this->migrateJcIzmenaPickSlot($comparison, $line, $bidId, $oldSlot, $newSlot);
@@ -1861,6 +1862,10 @@ class OfferComparisonController extends Controller
             'selected_bid_id' => $isPicked ? ($coverage['combined'] ?? null) : null,
             'selected_rad_bid_id' => $isPicked ? ($coverage['rad'] ?? null) : null,
             'selected_materijal_bid_id' => $isPicked ? ($coverage['materijal'] ?? null) : null,
+            'selected_bid_ids' => $isPicked ? ($coverage['combined_ids'] ?? []) : [],
+            'selected_rad_bid_ids' => $isPicked ? ($coverage['rad_ids'] ?? []) : [],
+            'selected_materijal_bid_ids' => $isPicked ? ($coverage['materijal_ids'] ?? []) : [],
+            'qty_short_bid_ids' => $isPicked ? ($coverage['qty_short_bid_ids'] ?? []) : [],
             'izmena_puna' => $izmenaPick['puna'] ?? null,
             'izmena_rad' => $izmenaPick['rad'] ?? null,
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
@@ -2018,7 +2023,7 @@ class OfferComparisonController extends Controller
             $cellType = $comparison->meta['bid_cell_types'][(string) $line->match_key][(string) $bid->id]
                 ?? $bid->tipAngazovanja();
             $lineSlot = $this->slotForBidCellType(is_string($cellType) ? $cellType : null);
-            $this->applyPriceSlot($comparison, $line, (int) $bid->id, $lineSlot);
+            $this->assignPriceSlot($comparison, $line, (int) $bid->id, $lineSlot);
             $predmerLines[] = [
                 'line_id' => (int) $line->id,
                 'cena' => $priced['cena'],
@@ -2249,7 +2254,7 @@ class OfferComparisonController extends Controller
         $bid = $comparison->bids()->whereKey($bidId)->first();
         abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
 
-        $slot = $this->selectedSlotForBid($line, $bidId);
+        $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
         if ($slot === null) {
             return response()->json(['message' => 'Ponuda nije izabrana za ovu poziciju.'], 422);
         }
@@ -2660,7 +2665,7 @@ class OfferComparisonController extends Controller
             'rucna_ukupno' => $ukupno,
         ];
 
-        $slot = $this->selectedSlotForBid($line, $bidId);
+        $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
         if ($slot === null) {
             return $payload;
         }
@@ -3088,7 +3093,7 @@ class OfferComparisonController extends Controller
      */
     private function applyManualPriceToSelectedPredmer(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, float $cena): void
     {
-        $slot = $this->selectedSlotForBid($line, $bidId);
+        $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
         if ($slot === null) {
             return;
         }
@@ -3116,8 +3121,23 @@ class OfferComparisonController extends Controller
         $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $cena);
     }
 
-    private function selectedSlotForBid(OfferComparisonLine $line, int $bidId): ?string
+    private function selectedSlotForBid(OfferComparisonLine $line, int $bidId, ?OfferComparison $comparison = null): ?string
     {
+        if ($comparison !== null) {
+            $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+            if (in_array($bidId, $slots[\App\Support\OfferPriceSlots::SLOT_PUNA], true)) {
+                return 'puna';
+            }
+            if (in_array($bidId, $slots[\App\Support\OfferPriceSlots::SLOT_RAD], true)) {
+                return 'rad';
+            }
+            if (in_array($bidId, $slots[\App\Support\OfferPriceSlots::SLOT_MATERIJAL], true)) {
+                return 'materijal';
+            }
+
+            return null;
+        }
+
         return match (true) {
             (int) $line->selected_bid_id === $bidId => 'puna',
             (int) $line->selected_rad_bid_id === $bidId => 'rad',
@@ -3146,7 +3166,7 @@ class OfferComparisonController extends Controller
             return [];
         }
         $bidId = (int) $match[1];
-        $slot = $this->selectedSlotForBid($line, $bidId);
+        $slot = $this->selectedSlotForBid($line, $bidId, $comparison);
         if ($slot === null) {
             return [];
         }
@@ -3379,16 +3399,16 @@ class OfferComparisonController extends Controller
      */
     private function quantityForTotal(OfferComparison $comparison, OfferComparisonLine $line, ?array $composedLine): ?float
     {
-        // R+M: JC je ponderisan na predmer količinu → ukupno = JC × predmer.
         if (is_array($composedLine)) {
             $parts = is_array($composedLine['offer_qty_parts'] ?? null) ? $composedLine['offer_qty_parts'] : [];
-            if (isset($parts['rad']) || isset($parts['materijal'])) {
+            $multiIds = is_array($composedLine['source_bid_ids'] ?? null) ? $composedLine['source_bid_ids'] : [];
+            // R+M ili više ponuda u istoj ulozi: JC je ponderisan na predmer → ukupno = JC × predmer.
+            if (isset($parts['rad']) || isset($parts['materijal']) || count($multiIds) > 1) {
                 $fromPredmer = $this->predmerQuantity($comparison, $line);
                 if ($fromPredmer !== null) {
                     return $fromPredmer;
                 }
             }
-            // RM / jedna ponuda: obračun na količini iz ponude (ili izmeni).
             if (($composedLine['qty_covered'] ?? null) !== null && $composedLine['qty_covered'] !== '') {
                 return (float) $composedLine['qty_covered'];
             }
@@ -4505,12 +4525,16 @@ class OfferComparisonController extends Controller
             'selected_bid_id' => $coverage['combined'],
             'selected_rad_bid_id' => $coverage['rad'],
             'selected_materijal_bid_id' => $coverage['materijal'],
+            'selected_bid_ids' => $coverage['combined_ids'] ?? [],
+            'selected_rad_bid_ids' => $coverage['rad_ids'] ?? [],
+            'selected_materijal_bid_ids' => $coverage['materijal_ids'] ?? [],
             'izmena_puna' => $izmenaPick['puna'] ?? null,
             'izmena_rad' => $izmenaPick['rad'] ?? null,
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
             'fali_materijal' => $coverage['fali_materijal'],
             'fali_izvodjenje' => $coverage['fali_izvodjenje'],
             'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
+            'qty_short_bid_ids' => $coverage['qty_short_bid_ids'] ?? [],
             'gaps' => $gaps,
             'worked_by_name' => $workerName,
             'worked_names' => $workedNames,
@@ -5420,46 +5444,36 @@ class OfferComparisonController extends Controller
         $hasSplit = Schema::hasColumn('offer_comparison_lines', 'selected_rad_bid_id')
             && Schema::hasColumn('offer_comparison_lines', 'selected_materijal_bid_id');
 
-        if ($slot === 'all' || ! $hasSplit) {
-            $payload = ['selected_bid_id' => $slot === 'all' ? null : $bidId];
-            if ($hasSplit) {
-                $payload['selected_rad_bid_id'] = null;
-                $payload['selected_materijal_bid_id'] = null;
-            }
-            $line->update($payload);
+        if (! $hasSplit) {
+            $line->update(['selected_bid_id' => $slot === 'all' ? null : $bidId]);
 
             return;
         }
 
-        $bids = $comparison->relationLoaded('bids') ? $comparison->bids : $comparison->bids()->get();
-        $current = $line->priceCoverage($bids);
-        $combined = $current['combined'];
-        $rad = $current['rad'];
-        $mat = $current['materijal'];
+        $current = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        // bidId null / slot all → obriši sve; inače toggle (multi-select u istoj ulozi).
+        $next = \App\Support\OfferPriceSlots::toggle($current, (string) $slot, $bidId);
+        \App\Support\OfferPriceSlots::persist($comparison, $line, $next);
+        $comparison->refresh();
+        $line->refresh();
+    }
 
-        if ($slot === 'puna') {
-            $combined = $bidId;
-            $rad = null;
-            $mat = null;
-        } elseif ($slot === 'rad') {
-            $combined = null;
-            $rad = $bidId;
-            if ($mat === $bidId) {
-                $mat = null;
-            }
-        } elseif ($slot === 'materijal') {
-            $combined = null;
-            $mat = $bidId;
-            if ($rad === $bidId) {
-                $rad = null;
-            }
+    private function assignPriceSlot(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, string $slot): void
+    {
+        $hasSplit = Schema::hasColumn('offer_comparison_lines', 'selected_rad_bid_id')
+            && Schema::hasColumn('offer_comparison_lines', 'selected_materijal_bid_id');
+
+        if (! $hasSplit) {
+            $line->update(['selected_bid_id' => $bidId]);
+
+            return;
         }
 
-        $line->update([
-            'selected_bid_id' => $combined,
-            'selected_rad_bid_id' => $rad,
-            'selected_materijal_bid_id' => $mat,
-        ]);
+        $current = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        $next = \App\Support\OfferPriceSlots::assign($current, (string) $slot, $bidId);
+        \App\Support\OfferPriceSlots::persist($comparison, $line, $next);
+        $comparison->refresh();
+        $line->refresh();
     }
 
     private function jcIzmenaAmount(OfferComparison $comparison, OfferComparisonLine $line, int $bidId): ?float

@@ -925,7 +925,11 @@
                             $selectedBid = $row['selected_bid_id'] ?? null;
                             $selectedRad = $row['selected_rad_bid_id'] ?? null;
                             $selectedMat = $row['selected_materijal_bid_id'] ?? null;
-                            $predmerPicked = $selectedBid === null && $selectedRad === null && $selectedMat === null;
+                            $selectedBidIds = is_array($row['selected_bid_ids'] ?? null) ? $row['selected_bid_ids'] : array_values(array_filter([(int) ($selectedBid ?? 0)]));
+                            $selectedRadIds = is_array($row['selected_rad_bid_ids'] ?? null) ? $row['selected_rad_bid_ids'] : array_values(array_filter([(int) ($selectedRad ?? 0)]));
+                            $selectedMatIds = is_array($row['selected_materijal_bid_ids'] ?? null) ? $row['selected_materijal_bid_ids'] : array_values(array_filter([(int) ($selectedMat ?? 0)]));
+                            $hasAnySelection = $selectedBidIds !== [] || $selectedRadIds !== [] || $selectedMatIds !== [];
+                            $predmerPicked = ! $hasAnySelection;
                             $faliMaterijal = ! empty($row['fali_materijal']);
                             $faliIzvodjenje = ! empty($row['fali_izvodjenje']);
                             $faliKolicina = ! empty($row['fali_kolicina']);
@@ -1040,7 +1044,7 @@
                                 $rowUkupnoMarza = (string) $marginedTotal;
                             }
                         @endphp
-                        <tr class="js-cmp-row {{ ($selectedBid || $selectedRad || $selectedMat) ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                        <tr class="js-cmp-row {{ $hasAnySelection ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
                             data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
                             data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
                             data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
@@ -1052,6 +1056,10 @@
                             data-selected-bid="{{ $selectedBid ?? '' }}"
                             data-selected-rad="{{ $selectedRad ?? '' }}"
                             data-selected-mat="{{ $selectedMat ?? '' }}"
+                            data-selected-bids="{{ implode(',', array_map('intval', $selectedBidIds)) }}"
+                            data-selected-rads="{{ implode(',', array_map('intval', $selectedRadIds)) }}"
+                            data-selected-mats="{{ implode(',', array_map('intval', $selectedMatIds)) }}"
+                            data-qty-short-bids="{{ implode(',', array_map('intval', is_array($row['qty_short_bid_ids'] ?? null) ? $row['qty_short_bid_ids'] : [])) }}"
                             data-fali-materijal="{{ $faliPokrice ? '1' : '0' }}"
                             data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
                             data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
