@@ -71,7 +71,11 @@
                 </button>
             @endif
         @endif
-        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $hasHistory ? '' : 'd-none' }}" title="Istorija izmena">
+        @php
+            // Predmer JC/FI: satić uvek vidljiv (istorija FI/JC), inače samo kad ima istoriju ćelije.
+            $showHistoryBtn = $hasHistory || $predmerJcFiPopup;
+        @endphp
+        <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-cell-eye {{ $showHistoryBtn ? '' : 'd-none' }}" title="{{ $predmerJcFiPopup ? 'Istorija izmena FI / JC' : 'Istorija izmena' }}">
             <i class="bi bi-stopwatch"></i>
         </button>
     </div>

@@ -2348,6 +2348,7 @@ class OfferComparisonController extends Controller
             'at' => now()->format('d.m.Y H:i'),
             'user' => (string) (Auth::user()?->name ?: 'Korisnik'),
             'bid_id' => $isLineOverride ? 0 : $bidId,
+            'line_id' => (int) $line->id,
             'margin_percent' => $margin,
             'stavke' => [$lineText],
         ];

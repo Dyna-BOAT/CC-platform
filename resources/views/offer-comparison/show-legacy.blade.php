@@ -2170,10 +2170,9 @@
                 <div class="mb-3">
                     <label class="form-label small mb-1" for="oc-predmer-fi-out">Izlazna jedinična (sa FI)</label>
                     <input type="number" step="any" min="0" class="form-control" id="oc-predmer-fi-out">
-                    <div class="form-text">Menjaš izlaznu → preračunava se FI % (JC ostaje). Menjaš JC ili FI → preračunava se izlazna.</div>
+                    <div class="form-text">Menjaš izlaznu → preračunava se FI % (JC ostaje). Menjaš JC ili FI → preračunava se izlazna. Istorija izmena je na dugmetu satić pored olovčice.</div>
                 </div>
                 <div id="oc-predmer-fi-error" class="small text-danger d-none"></div>
-                <div id="oc-predmer-fi-history" class="mt-3"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
@@ -4282,14 +4281,60 @@ document.addEventListener('click', function (e) {
         body.appendChild(list);
     }
 
+    function renderFiJcHistory(lineId, sifra) {
+        const body = document.getElementById('oc-cell-history-body');
+        if (!body) return;
+        const hist = Array.isArray(window.ocPecatHistory) ? window.ocPecatHistory : [];
+        const lineKey = String(lineId || '');
+        const sifraKey = String(sifra || '').trim();
+        const mine = hist.filter(function (event) {
+            if (!event) return false;
+            if (lineKey !== '' && String(event.line_id || '') === lineKey) return true;
+            if (sifraKey === '') return false;
+            return (event.stavke || []).some(function (row) {
+                return String(row || '').indexOf(sifraKey + ':') === 0
+                    || String(row || '').indexOf(sifraKey + ' ') === 0;
+            });
+        }).slice(0, 20);
+        const entries = mine.map(function (event) {
+            const percent = event.margin_percent !== null && event.margin_percent !== undefined && event.margin_percent !== ''
+                ? ('FI ' + event.margin_percent + '%')
+                : '';
+            return {
+                name: [event.user, percent].filter(Boolean).join(' · '),
+                at: event.at || '',
+                text: (event.stavke || []).join('\n')
+            };
+        });
+        renderCellHistory(entries);
+    }
+
     function openCellHistory(host) {
         const tools = host ? host.querySelector('.js-oc-cell-tools') : null;
         const historyUrl = grid.getAttribute('data-cell-history-url') || '';
         const body = document.getElementById('oc-cell-history-body');
         const modalEl = document.getElementById('ocCellHistoryModal');
-        if (!tools || historyUrl === '' || !body || !modalEl || !window.bootstrap) return;
+        if (!tools || !body || !modalEl || !window.bootstrap) return;
         const matchKey = tools.getAttribute('data-match-key') || '';
         const cellKey = tools.getAttribute('data-cell-key') || '';
+        const tr = host.closest('tr.js-cmp-row');
+        const isPredmerFiCell = tools.getAttribute('data-oc-fi-popup') === '1'
+            || cellKey === 'p:cena'
+            || /^g:\d+$/.test(cellKey);
+        // Predmer JC/FI: istorija sa satića (ne u popup formi).
+        if (isPredmerFiCell && tr && (tr.getAttribute('data-selected-bid')
+            || tr.getAttribute('data-selected-rad')
+            || tr.getAttribute('data-selected-mat')
+            || tr.getAttribute('data-selected-bids')
+            || tr.getAttribute('data-selected-rads')
+            || tr.getAttribute('data-selected-mats'))) {
+            body.className = 'small text-muted';
+            body.textContent = 'Učitavanje…';
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            renderFiJcHistory(tr.getAttribute('data-line-id') || '', tr.getAttribute('data-oc-sifra') || '');
+            return;
+        }
+        if (historyUrl === '') return;
         body.className = 'small text-muted';
         body.textContent = 'Učitavanje…';
         window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -5663,7 +5708,6 @@ document.addEventListener('click', function (e) {
             const outInput = document.getElementById('oc-predmer-fi-out');
             const errEl = document.getElementById('oc-predmer-fi-error');
             const labelEl = document.getElementById('oc-predmer-fi-label');
-            const histEl = document.getElementById('oc-predmer-fi-history');
             const saveBtn = document.getElementById('oc-predmer-fi-save');
             if (!modalEl || !unitInput || !marginInput || !outInput || !saveBtn || !window.bootstrap) return;
             let activeTr = null;
@@ -5676,7 +5720,9 @@ document.addEventListener('click', function (e) {
             }
 
             function numOf(el) {
-                return Number(String((el && el.value) || '').replace(',', '.'));
+                const raw = String((el && el.value) || '').trim().replace(/\s/g, '').replace(',', '.');
+                if (raw === '') return NaN;
+                return Number(raw);
             }
 
             function setNum(el, value) {
@@ -5710,39 +5756,63 @@ document.addEventListener('click', function (e) {
                 }
             }
 
-            function paintOut() {
-                syncFrom('unit');
+            function parseJcText(text) {
+                let t = String(text || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+                if (t === '' || t === '—' || t === '-') return null;
+                if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+                else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\./g, '');
+                const n = Number(t);
+                return Number.isFinite(n) ? n : null;
             }
 
-            function paintHist(bidId) {
-                if (!histEl) return;
-                histEl.replaceChildren();
-                const hist = Array.isArray(window.ocPecatHistory) ? window.ocPecatHistory : [];
-                const mine = hist.filter(function (event) {
-                    return String(event.bid_id) === String(bidId);
-                }).slice(0, 8);
-                if (!mine.length) return;
-                const title = document.createElement('div');
-                title.className = 'small fw-semibold mb-2';
-                title.textContent = 'Istorija izmena';
-                histEl.appendChild(title);
-                mine.forEach(function (event) {
-                    const block = document.createElement('div');
-                    block.className = 'border rounded p-2 mb-2 small';
-                    const head = document.createElement('div');
-                    head.className = 'text-muted mb-1';
-                    const percent = event.margin_percent !== null && event.margin_percent !== undefined && event.margin_percent !== ''
-                        ? String(event.margin_percent) + '%'
-                        : '';
-                    head.textContent = [event.at, event.user, percent].filter(Boolean).join(' · ');
-                    block.appendChild(head);
-                    (event.stavke || []).forEach(function (line) {
-                        const row = document.createElement('div');
-                        row.textContent = line;
-                        block.appendChild(row);
+            /** Prefill JC (pre FI) from row attrs / selected offer cells — never treat empty as 0. */
+            function resolveUnitAmount(tr, marginN) {
+                const attr = tr.getAttribute('data-offer-unit') || '';
+                const attrN = Number(String(attr).replace(',', '.'));
+                if (Number.isFinite(attrN) && attrN > 0) return attrN;
+
+                const lineId = tr.getAttribute('data-line-id') || '';
+                const pecat = (window.ocPecatLinije && lineId) ? window.ocPecatLinije[lineId] : null;
+                if (pecat && pecat.unit != null && pecat.unit !== '') {
+                    const pu = Number(pecat.unit);
+                    if (Number.isFinite(pu) && pu > 0) return pu;
+                }
+
+                const ids = [];
+                ['data-selected-bids', 'data-selected-rads', 'data-selected-mats'].forEach(function (attrName) {
+                    String(tr.getAttribute(attrName) || '').split(',').forEach(function (id) {
+                        id = String(id || '').trim();
+                        if (id !== '') ids.push(id);
                     });
-                    histEl.appendChild(block);
                 });
+                ['data-selected-bid', 'data-selected-rad', 'data-selected-mat'].forEach(function (attrName) {
+                    const id = String(tr.getAttribute(attrName) || '').trim();
+                    if (id !== '') ids.push(id);
+                });
+                const unique = Array.from(new Set(ids));
+                let sum = 0;
+                let found = 0;
+                unique.forEach(function (bidId) {
+                    const td = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"]');
+                    if (!td) return;
+                    const noteText = td.querySelector('.js-oc-izmena-pick .js-oc-cell-note-text, .js-oc-cell-note:not(.d-none) .js-oc-cell-note-text');
+                    const pick = td.querySelector('.js-oc-pick-value');
+                    const raw = noteText && String(noteText.textContent || '').trim() !== ''
+                        ? noteText.textContent
+                        : (pick ? pick.textContent : '');
+                    const amt = parseJcText(raw);
+                    if (amt !== null && amt >= 0) {
+                        sum += amt;
+                        found += 1;
+                    }
+                });
+                if (found > 0 && sum > 0) return Math.round(sum * 1000000) / 1000000;
+
+                const composed = Number(String(tr.getAttribute('data-composed-cena') || '').replace(',', '.'));
+                if (Number.isFinite(composed) && composed > 0 && Number.isFinite(marginN)) {
+                    return Math.round((composed / (1 + (marginN / 100))) * 1000000) / 1000000;
+                }
+                return null;
             }
 
             function openFor(tr) {
@@ -5756,14 +5826,8 @@ document.addEventListener('click', function (e) {
                 // FI default = TEP 0; ako linija već ima sačuvan FI, prikaži njega.
                 let fi = tr.getAttribute('data-applied-fi') || '';
                 if (fi === '') fi = tep0Fi;
-                let unit = tr.getAttribute('data-offer-unit') || '';
                 const marginN = Number(String(fi).replace(',', '.'));
-                if (!unit) {
-                    const composed = Number(tr.getAttribute('data-composed-cena') || '');
-                    if (Number.isFinite(composed) && Number.isFinite(marginN)) {
-                        unit = String(composed / (1 + (marginN / 100)));
-                    }
-                }
+                const unitN = resolveUnitAmount(tr, marginN);
                 if (labelEl) {
                     const sifra = tr.getAttribute('data-oc-sifra') || '';
                     const opis = tr.getAttribute('data-oc-opis') || '';
@@ -5778,14 +5842,22 @@ document.addEventListener('click', function (e) {
                     const head = [sifra, opis].filter(Boolean).join(' — ') || ('Linija ' + lineId);
                     labelEl.textContent = multi ? (head + ' · objedinjena cena (R/M)') : head;
                 }
-                unitInput.value = unit !== '' ? unit : '';
+                unitInput.value = unitN !== null ? String(unitN) : '';
                 marginInput.value = fi;
                 outInput.value = '';
                 showErr('');
                 syncFrom('unit');
-                paintHist(bidId);
                 tr.setAttribute('data-fi-edit-bid', bidId);
-                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+                setTimeout(function () {
+                    if (unitInput.value === '') {
+                        unitInput.focus();
+                        if (typeof unitInput.select === 'function') unitInput.select();
+                    } else {
+                        outInput.focus();
+                    }
+                }, 200);
             }
 
             unitInput.addEventListener('input', function () { syncFrom('unit'); });
@@ -5860,6 +5932,18 @@ document.addEventListener('click', function (e) {
                         if (!Array.isArray(window.ocPecatHistory)) window.ocPecatHistory = [];
                         window.ocPecatHistory.unshift(data.istorija);
                     }
+                    if (!window.ocPecatLinije || Array.isArray(window.ocPecatLinije)) window.ocPecatLinije = {};
+                    window.ocPecatLinije[String(lineId)] = {
+                        bid_id: data.bid_id || 0,
+                        margin_percent: margin,
+                        cena: data.composed && data.composed.cena != null ? data.composed.cena : null,
+                        ukupno: data.composed && data.composed.ukupno != null ? data.composed.ukupno : null,
+                        unit: unit,
+                        objedinjeno: !!data.objedinjeno,
+                        source: data.objedinjeno ? 'predmer_fi_objedinjeno' : 'predmer_fi'
+                    };
+                    const eyeBtn = activeTr.querySelector('.js-oc-cell-tools[data-oc-fi-popup="1"] .js-oc-cell-eye');
+                    if (eyeBtn) eyeBtn.classList.remove('d-none');
                     if (data.composed) {
                         activeTr.setAttribute('data-offer-unit', String(unit));
                         activeTr.setAttribute('data-composed-cena', data.composed.cena != null ? String(data.composed.cena) : '');
