@@ -6,6 +6,7 @@ use App\Support\ExcelSheetFormulaMap;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Settings as SpreadsheetSettings;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -43,7 +44,9 @@ class PredmerExcelReader
         $definedNamesAttached = false;
         $orphanGrids = [];
         $inCellImages = $this->inCellImagesBySheet($path);
-        foreach ($ss->getAllSheets() as $sheet) {
+        // Kopija liste — posle svakog sheet-a disconnectCells (parent=null).
+        $sheets = $ss->getAllSheets();
+        foreach ($sheets as $sheetIndex => $sheet) {
             $title = (string) $sheet->getTitle();
             // Sheets outside the selected set still contribute formula grids so
             // rekapitulacija cross-sheet formulas can recalculate later.
@@ -56,6 +59,8 @@ class PredmerExcelReader
                 if (($formulaGrid['cells'] ?? []) !== []) {
                     $orphanGrids[$title] = $formulaGrid;
                 }
+                $sheet->disconnectCells();
+                unset($sheets[$sheetIndex], $sheet);
 
                 continue;
             }
@@ -64,7 +69,7 @@ class PredmerExcelReader
             // Never evaluate formulas on import — only Excel cached <v> values.
             // Live recalc runs later on unit-price pick / stamp / predmer JC edit.
             $rows = $this->hydrateRowsWithCachedValues(
-                $sheet->toArray(null, false, true, false),
+                $this->sheetValuesArray($sheet),
                 $formulaByCell,
                 $cachedByCell
             );
@@ -97,6 +102,10 @@ class PredmerExcelReader
                     }
                     $out[] = $item;
                 }
+                unset($rows, $sheetGrid, $formulaGrid);
+                $sheet->disconnectCells();
+                unset($sheets[$sheetIndex], $sheet);
+
                 continue;
             }
             $headerRow = $rows[$hi] ?? [];
@@ -188,19 +197,54 @@ class PredmerExcelReader
                 }
                 $out[] = $item;
             }
+            unset($rows, $sheetGrid, $formulaGrid, $recapTable, $imagesByRow);
+            $sheet->disconnectCells();
+            unset($sheets[$sheetIndex], $sheet);
+            if (function_exists('gc_collect_cycles')) {
+                gc_collect_cycles();
+            }
         }
         if ($out !== [] && $orphanGrids !== []) {
             $out[0]['extra_formula_grids'] = $orphanGrids;
         }
         } finally {
             $ss->disconnectWorksheets();
-            unset($ss, $formulaPack, $formulaMaps, $cachedMaps, $inCellImages, $orphanGrids);
+            unset($ss, $sheets, $formulaPack, $formulaMaps, $cachedMaps, $inCellImages, $orphanGrids);
+            try {
+                SpreadsheetSettings::getCache()->clear();
+            } catch (\Throwable) {
+                // ignore
+            }
             if (function_exists('gc_collect_cycles')) {
                 gc_collect_cycles();
             }
         }
 
         return $out;
+    }
+
+    /**
+     * toArray() ide do getHighestRow/Column (često “ghost” opseg) → OOM.
+     * Čitamo samo data opseg, sa hard cap-om.
+     *
+     * @return list<list<mixed>>
+     */
+    private function sheetValuesArray(Worksheet $sheet): array
+    {
+        $maxRow = min(5000, max(1, (int) $sheet->getHighestDataRow()));
+        $maxColIndex = min(
+            256,
+            max(1, Coordinate::columnIndexFromString($sheet->getHighestDataColumn() ?: 'A'))
+        );
+        $maxCol = Coordinate::stringFromColumnIndex($maxColIndex);
+
+        return $sheet->rangeToArray(
+            "A1:{$maxCol}{$maxRow}",
+            null,
+            false,
+            true,
+            false
+        );
     }
 
     /**
@@ -223,7 +267,7 @@ class PredmerExcelReader
         foreach ($ss->getAllSheets() as $sheet) {
             $title = trim((string) $sheet->getTitle());
             $rows = $this->hydrateRowsWithCachedValues(
-                $sheet->toArray(null, false, true, false),
+                $this->sheetValuesArray($sheet),
                 $formulaMaps[$title] ?? [],
                 $cachedMaps[$title] ?? []
             );

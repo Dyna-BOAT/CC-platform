@@ -149,13 +149,34 @@ class OfferComparisonRunner
                     }
                 }
             }
-            // Teški sheet/formula gridovi se odmah skidaju sa stavki da se ne gomilaju
-            // dok PhpSpreadsheet učitava sledeći Excel.
+            // Jedan dokument po jedan: parse → blob → free RAM pre sledećeg Excela.
+            $blobStore = app(OfferComparisonSheetBlobStore::class);
+            $incrementalBlobs = $blobStore->tableReady();
+            if ($incrementalBlobs) {
+                $blobStore->clearAll($comparison);
+            }
+            $this->clearGridImages($comparison);
+
             $excelSheetGrids = [];
             $excelFormulaGrids = [];
             $excelDefinedNames = [];
+            $excelGrids = [];
+            $excelGridRows = [];
+            $excelRecapTables = [];
+
             $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets);
-            $this->absorbHeavySheetPayloads($predmerItems, $excelSheetGrids, $excelFormulaGrids, $excelDefinedNames);
+            $this->flushPredmerDocumentBatch(
+                $comparison,
+                $blobStore,
+                $incrementalBlobs,
+                $predmerItems,
+                $excelSheetGrids,
+                $excelFormulaGrids,
+                $excelDefinedNames,
+                $excelGrids,
+                $excelGridRows,
+                $excelRecapTables
+            );
             $progressDone = 1;
             $this->reportProgress($comparison, [
                 'done' => $progressDone,
@@ -199,7 +220,19 @@ class OfferComparisonRunner
                 ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
                 $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets);
-                $this->absorbHeavySheetPayloads($extraItems, $excelSheetGrids, $excelFormulaGrids, $excelDefinedNames);
+                // Uvek flush sheet gridova ovog dokumenta; u linije idu samo novi match_key-evi.
+                $this->flushPredmerDocumentBatch(
+                    $comparison,
+                    $blobStore,
+                    $incrementalBlobs,
+                    $extraItems,
+                    $excelSheetGrids,
+                    $excelFormulaGrids,
+                    $excelDefinedNames,
+                    $excelGrids,
+                    $excelGridRows,
+                    $excelRecapTables
+                );
                 foreach ($extraItems as $item) {
                     $key = $item['match_key'];
                     if (isset($seenKeys[$key])) {
@@ -402,103 +435,6 @@ class OfferComparisonRunner
                 'message' => 'Uparivanje pozicija i upis u bazu…',
             ]);
 
-            $excelGrids = [];
-            $excelGridRows = [];
-            $excelRecapTables = [];
-            // $excelSheetGrids / $excelFormulaGrids / $excelDefinedNames već napunjeni po fajlu.
-            $this->clearGridImages($comparison);
-            foreach ($predmerItems as $item) {
-                $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
-                $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
-                if ($gridKey !== '||') {
-                    if (is_array($item['sheet_grid'] ?? null)) {
-                        $excelSheetGrids[$gridKey] = $item['sheet_grid'];
-                    }
-                    if (is_array($item['formula_grid'] ?? null)) {
-                        $excelFormulaGrids[$gridKey] = $item['formula_grid'];
-                    }
-                    if (is_array($item['extra_formula_grids'] ?? null)) {
-                        foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
-                            if (! is_array($extraGrid)) {
-                                continue;
-                            }
-                            $excelFormulaGrids[(string) ($item['source_file'] ?? '').'||'.(string) $extraSheet] = $extraGrid;
-                        }
-                    }
-                }
-                if (is_array($item['defined_names'] ?? null)) {
-                    $excelDefinedNames[(string) ($item['source_file'] ?? '')] = $item['defined_names'];
-                }
-                if ($headers === []) {
-                    continue;
-                }
-                if (! isset($excelGrids[$gridKey])) {
-                    $excelGrids[$gridKey] = [
-                        'file' => (string) ($item['source_file'] ?? ''),
-                        'sheet' => (string) ($item['source_sheet'] ?? ''),
-                        'headers' => $headers,
-                        'cena_index' => $item['grid_cena_index'] ?? null,
-                        'ukupno_index' => $item['grid_ukupno_index'] ?? null,
-                        'header_height_px' => $item['grid_header_height_px'] ?? null,
-                    ];
-                }
-                $formulaCells = array_values(array_map(
-                    static fn ($formula) => is_string($formula) ? $formula : '',
-                    is_array($item['grid_formulas'] ?? null) ? $item['grid_formulas'] : []
-                ));
-                $hasFormula = false;
-                foreach ($formulaCells as $formulaCell) {
-                    if (str_starts_with(ltrim($formulaCell), '=')) {
-                        $hasFormula = true;
-                        break;
-                    }
-                }
-                if (is_array($item['recap_table'] ?? null)) {
-                    $excelRecapTables[$gridKey] = $item['recap_table'];
-                }
-                $excelGridRows[(string) $item['match_key']] = [
-                    'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
-                    'raw' => is_array($item['grid_raw'] ?? null) ? array_values($item['grid_raw']) : [],
-                    'section' => ($item['grid_section'] ?? '') === 'recap' ? 'recap' : 'predmer',
-                    'formulas' => $hasFormula ? $formulaCells : [],
-                    'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
-                    'row' => $item['row_number'] ?? null,
-                    'height_px' => $item['grid_row_height_px'] ?? null,
-                    'layout' => ($item['grid_layout'] ?? '') === 'exception' ? 'exception' : 'position',
-                    'layout_cells' => ($item['grid_layout'] ?? '') === 'exception' && is_array($item['layout_cells'] ?? null)
-                        ? array_values($item['layout_cells'])
-                        : [],
-                ];
-            }
-            foreach ($manualLineSnapshots as $snap) {
-                $manualKey = (string) $snap['match_key'];
-                $afterKey = (string) ($snap['after_match_key'] ?? '');
-                $anchorGrid = $afterKey !== '' && is_array($excelGridRows[$afterKey] ?? null) ? $excelGridRows[$afterKey] : null;
-                $kept = is_array($snap['grid'] ?? null) ? $snap['grid'] : [];
-                $excelGridRows[$manualKey] = [
-                    'cells' => is_array($kept['cells'] ?? null) ? array_values($kept['cells']) : [],
-                    'formulas' => is_array($kept['formulas'] ?? null) ? array_values($kept['formulas']) : [],
-                    'images' => [],
-                    'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? ($kept['row'] ?? null)) : ($kept['row'] ?? null),
-                    'height_px' => null,
-                ];
-            }
-
-            $meta = $comparison->meta ?? [];
-            $meta['excel_grids'] = $excelGrids;
-            $meta['excel_grid_rows'] = $excelGridRows;
-            $meta['excel_recap_tables'] = $excelRecapTables;
-            $meta['excel_sheet_grids'] = $excelSheetGrids;
-            $meta['excel_formula_grids'] = $excelFormulaGrids;
-            $meta['excel_defined_names'] = $excelDefinedNames;
-            $meta['available_sheets'] = [
-                'predmer' => $predmerAvailable,
-                'bids' => $bidAvailableSheets,
-            ];
-            $meta['available_sheets_by_file'] = [
-                'predmer' => $predmerByFile,
-                'bids' => $bidSheetsByFile,
-            ];
             $matchSheetMap = [];
             foreach ($predmerItems as $item) {
                 $mk = (string) ($item['match_key'] ?? '');
@@ -525,10 +461,63 @@ class OfferComparisonRunner
                     ];
                 }
             }
-            $blobStore = app(OfferComparisonSheetBlobStore::class);
-            $meta = $blobStore->replaceAllAndStripMeta($comparison, $meta, $matchSheetMap);
-            $meta['sheet_blobs'] = 1;
-            $comparison->update(['meta' => $meta]);
+
+            $manualGridRows = [];
+            foreach ($manualLineSnapshots as $snap) {
+                $manualKey = (string) $snap['match_key'];
+                $afterKey = (string) ($snap['after_match_key'] ?? '');
+                $anchorGrid = $afterKey !== '' && is_array($excelGridRows[$afterKey] ?? null) ? $excelGridRows[$afterKey] : null;
+                $kept = is_array($snap['grid'] ?? null) ? $snap['grid'] : [];
+                $manualGridRows[$manualKey] = [
+                    'cells' => is_array($kept['cells'] ?? null) ? array_values($kept['cells']) : [],
+                    'formulas' => is_array($kept['formulas'] ?? null) ? array_values($kept['formulas']) : [],
+                    'images' => [],
+                    'row' => is_array($anchorGrid) ? ($anchorGrid['row'] ?? ($kept['row'] ?? null)) : ($kept['row'] ?? null),
+                    'height_px' => null,
+                ];
+            }
+
+            $meta = $comparison->meta ?? [];
+            $meta['excel_defined_names'] = $excelDefinedNames;
+            $meta['available_sheets'] = [
+                'predmer' => $predmerAvailable,
+                'bids' => $bidAvailableSheets,
+            ];
+            $meta['available_sheets_by_file'] = [
+                'predmer' => $predmerByFile,
+                'bids' => $bidSheetsByFile,
+            ];
+
+            if ($incrementalBlobs) {
+                if ($manualGridRows !== []) {
+                    $blobStore->upsertSheets(
+                        $comparison,
+                        [],
+                        [],
+                        [],
+                        [],
+                        $manualGridRows,
+                        $matchSheetMap
+                    );
+                }
+                $meta = $blobStore->stripHeavy($meta);
+                $meta['sheet_blobs'] = 1;
+                $comparison->update(['meta' => $meta]);
+            } else {
+                // Fallback bez blob tabele — stari put (sve u meta).
+                $meta['excel_grids'] = $excelGrids;
+                $meta['excel_grid_rows'] = array_replace($excelGridRows, $manualGridRows);
+                $meta['excel_recap_tables'] = $excelRecapTables;
+                $meta['excel_sheet_grids'] = $excelSheetGrids;
+                $meta['excel_formula_grids'] = $excelFormulaGrids;
+                $meta = $blobStore->replaceAllAndStripMeta($comparison, $meta, $matchSheetMap);
+                $meta['sheet_blobs'] = 1;
+                $comparison->update(['meta' => $meta]);
+            }
+            unset($excelSheetGrids, $excelFormulaGrids, $excelGrids, $excelGridRows, $excelRecapTables, $manualGridRows);
+            if (function_exists('gc_collect_cycles')) {
+                gc_collect_cycles();
+            }
 
             $predmerSheetTargets = [];
             foreach ($predmerByFile as $file) {
@@ -2000,31 +1989,46 @@ class OfferComparisonRunner
     }
 
     /**
-     * Skini sheet/formula gridove sa stavki odmah posle parsiranja fajla —
-     * inače N Excela drži N×pune sheet kopije u $predmerItems dok traje load.
+     * Jedan predmer dokument: skini teške gridove, upiši blob, oslobodi RAM.
      *
      * @param  list<array<string, mixed>>  $items
      * @param  array<string, mixed>  $excelSheetGrids
      * @param  array<string, mixed>  $excelFormulaGrids
      * @param  array<string, mixed>  $excelDefinedNames
+     * @param  array<string, mixed>  $excelGrids
+     * @param  array<string, mixed>  $excelGridRows
+     * @param  array<string, mixed>  $excelRecapTables
      */
-    private function absorbHeavySheetPayloads(
+    private function flushPredmerDocumentBatch(
+        OfferComparison $comparison,
+        OfferComparisonSheetBlobStore $blobStore,
+        bool $incrementalBlobs,
         array &$items,
         array &$excelSheetGrids,
         array &$excelFormulaGrids,
         array &$excelDefinedNames,
+        array &$excelGrids,
+        array &$excelGridRows,
+        array &$excelRecapTables,
     ): void {
+        $batchSheetGrids = [];
+        $batchFormulaGrids = [];
+        $batchGrids = [];
+        $batchGridRows = [];
+        $batchRecap = [];
+        $matchSheetMap = [];
+
         foreach ($items as $i => $item) {
             if (! is_array($item)) {
                 continue;
             }
             $gridKey = (string) (($item['source_file'] ?? '').'||'.($item['source_sheet'] ?? ''));
             if ($gridKey !== '||') {
-                if (is_array($item['sheet_grid'] ?? null) && ! isset($excelSheetGrids[$gridKey])) {
-                    $excelSheetGrids[$gridKey] = $item['sheet_grid'];
+                if (is_array($item['sheet_grid'] ?? null) && ! isset($batchSheetGrids[$gridKey])) {
+                    $batchSheetGrids[$gridKey] = $item['sheet_grid'];
                 }
-                if (is_array($item['formula_grid'] ?? null) && ! isset($excelFormulaGrids[$gridKey])) {
-                    $excelFormulaGrids[$gridKey] = $item['formula_grid'];
+                if (is_array($item['formula_grid'] ?? null) && ! isset($batchFormulaGrids[$gridKey])) {
+                    $batchFormulaGrids[$gridKey] = $item['formula_grid'];
                 }
                 if (is_array($item['extra_formula_grids'] ?? null)) {
                     foreach ($item['extra_formula_grids'] as $extraSheet => $extraGrid) {
@@ -2032,8 +2036,8 @@ class OfferComparisonRunner
                             continue;
                         }
                         $extraKey = (string) ($item['source_file'] ?? '').'||'.(string) $extraSheet;
-                        if (! isset($excelFormulaGrids[$extraKey])) {
-                            $excelFormulaGrids[$extraKey] = $extraGrid;
+                        if (! isset($batchFormulaGrids[$extraKey])) {
+                            $batchFormulaGrids[$extraKey] = $extraGrid;
                         }
                     }
                 }
@@ -2044,13 +2048,96 @@ class OfferComparisonRunner
                     $excelDefinedNames[$fileKey] = $item['defined_names'];
                 }
             }
+
+            $mk = (string) ($item['match_key'] ?? '');
+            if ($mk !== '') {
+                $matchSheetMap[$mk] = [
+                    'file' => trim((string) ($item['source_file'] ?? '')),
+                    'sheet' => trim((string) ($item['source_sheet'] ?? '')),
+                ];
+            }
+
+            $headers = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : [];
+            if ($headers !== [] && $gridKey !== '||' && ! isset($batchGrids[$gridKey])) {
+                $batchGrids[$gridKey] = [
+                    'file' => (string) ($item['source_file'] ?? ''),
+                    'sheet' => (string) ($item['source_sheet'] ?? ''),
+                    'headers' => $headers,
+                    'cena_index' => $item['grid_cena_index'] ?? null,
+                    'ukupno_index' => $item['grid_ukupno_index'] ?? null,
+                    'header_height_px' => $item['grid_header_height_px'] ?? null,
+                ];
+            }
+            if (is_array($item['recap_table'] ?? null) && $gridKey !== '||') {
+                $batchRecap[$gridKey] = $item['recap_table'];
+            }
+            if ($mk !== '' && $headers !== []) {
+                $formulaCells = array_values(array_map(
+                    static fn ($formula) => is_string($formula) ? $formula : '',
+                    is_array($item['grid_formulas'] ?? null) ? $item['grid_formulas'] : []
+                ));
+                $hasFormula = false;
+                foreach ($formulaCells as $formulaCell) {
+                    if (str_starts_with(ltrim($formulaCell), '=')) {
+                        $hasFormula = true;
+                        break;
+                    }
+                }
+                $batchGridRows[$mk] = [
+                    'cells' => is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : [],
+                    'raw' => is_array($item['grid_raw'] ?? null) ? array_values($item['grid_raw']) : [],
+                    'section' => ($item['grid_section'] ?? '') === 'recap' ? 'recap' : 'predmer',
+                    'formulas' => $hasFormula ? $formulaCells : [],
+                    'images' => $this->storeGridImages($comparison, is_array($item['grid_images'] ?? null) ? $item['grid_images'] : []),
+                    'row' => $item['row_number'] ?? null,
+                    'height_px' => $item['grid_row_height_px'] ?? null,
+                    'layout' => ($item['grid_layout'] ?? '') === 'exception' ? 'exception' : 'position',
+                    'layout_cells' => ($item['grid_layout'] ?? '') === 'exception' && is_array($item['layout_cells'] ?? null)
+                        ? array_values($item['layout_cells'])
+                        : [],
+                ];
+            }
+
             unset(
                 $items[$i]['sheet_grid'],
                 $items[$i]['formula_grid'],
                 $items[$i]['extra_formula_grids'],
                 $items[$i]['defined_names'],
+                $items[$i]['recap_table'],
+                $items[$i]['grid_headers'],
+                $items[$i]['grid_values'],
+                $items[$i]['grid_raw'],
+                $items[$i]['grid_formulas'],
+                $items[$i]['grid_images'],
+                $items[$i]['layout_cells'],
             );
         }
+
+        if ($incrementalBlobs) {
+            $blobStore->upsertSheets(
+                $comparison,
+                $batchGrids,
+                $batchSheetGrids,
+                $batchFormulaGrids,
+                $batchRecap,
+                $batchGridRows,
+                $matchSheetMap
+            );
+            // Ne drži sheet gridove u RAM-u — sledeći Excel mora stati.
+            $excelSheetGrids = [];
+            $excelFormulaGrids = [];
+            $excelGrids = [];
+            $excelGridRows = [];
+            $excelRecapTables = [];
+        } else {
+            $excelSheetGrids = array_replace($excelSheetGrids, $batchSheetGrids);
+            $excelFormulaGrids = array_replace($excelFormulaGrids, $batchFormulaGrids);
+            $excelGrids = array_replace($excelGrids, $batchGrids);
+            $excelGridRows = array_replace($excelGridRows, $batchGridRows);
+            $excelRecapTables = array_replace($excelRecapTables, $batchRecap);
+        }
+
+        unset($batchSheetGrids, $batchFormulaGrids, $batchGrids, $batchGridRows, $batchRecap, $matchSheetMap);
         if (function_exists('gc_collect_cycles')) {
             gc_collect_cycles();
         }

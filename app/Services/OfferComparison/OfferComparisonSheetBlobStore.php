@@ -26,6 +26,94 @@ class OfferComparisonSheetBlobStore
         return Schema::hasTable('offer_comparison_sheet_blobs');
     }
 
+    public function clearAll(OfferComparison $comparison): void
+    {
+        if (! $this->tableReady()) {
+            return;
+        }
+
+        OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->delete();
+    }
+
+    /**
+     * Upis/merge sheet payload-a za jedan dokument — bez brisanja ostalih blobova.
+     *
+     * @param  array<string, mixed>  $excelGrids
+     * @param  array<string, mixed>  $sheetGrids
+     * @param  array<string, mixed>  $formulaGrids
+     * @param  array<string, mixed>  $recapTables
+     * @param  array<string, mixed>  $gridRows
+     * @param  array<string, array{file?: string, sheet?: string}>  $matchSheetMap
+     */
+    public function upsertSheets(
+        OfferComparison $comparison,
+        array $excelGrids,
+        array $sheetGrids,
+        array $formulaGrids,
+        array $recapTables,
+        array $gridRows,
+        array $matchSheetMap = [],
+    ): void {
+        if (! $this->tableReady()) {
+            return;
+        }
+
+        $byKey = $this->payloadsByKey(
+            $excelGrids,
+            $sheetGrids,
+            $formulaGrids,
+            $recapTables,
+            $gridRows,
+            $matchSheetMap,
+            null
+        );
+        if ($byKey === []) {
+            return;
+        }
+
+        $now = now();
+        foreach ($byKey as $key => $payload) {
+            [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
+            $existing = OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->where('source_file', mb_substr($file, 0, 191))
+                ->where('source_sheet', mb_substr($sheet, 0, 191))
+                ->first();
+
+            if ($existing) {
+                $old = is_array($existing->payload) ? $existing->payload : [];
+                $merged = array_replace($old, $payload);
+                if (is_array($old['grid_rows'] ?? null) || is_array($payload['grid_rows'] ?? null)) {
+                    $merged['grid_rows'] = array_replace(
+                        is_array($old['grid_rows'] ?? null) ? $old['grid_rows'] : [],
+                        is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : []
+                    );
+                }
+                if (is_array($old['formula_cache_rows'] ?? null) || is_array($payload['formula_cache_rows'] ?? null)) {
+                    $merged['formula_cache_rows'] = array_replace(
+                        is_array($old['formula_cache_rows'] ?? null) ? $old['formula_cache_rows'] : [],
+                        is_array($payload['formula_cache_rows'] ?? null) ? $payload['formula_cache_rows'] : []
+                    );
+                }
+                $existing->update([
+                    'payload' => $merged,
+                    'updated_at' => $now,
+                ]);
+
+                continue;
+            }
+
+            OfferComparisonSheetBlob::query()->create([
+                'offer_comparison_id' => $comparison->id,
+                'source_file' => mb_substr($file, 0, 191),
+                'source_sheet' => mb_substr($sheet, 0, 191),
+                'payload' => $payload,
+            ]);
+        }
+    }
+
     /**
      * Replace all sheet blobs from in-memory heavy meta arrays, then strip them from $meta.
      *
@@ -76,6 +164,57 @@ class OfferComparisonSheetBlobStore
             return;
         }
 
+        $byKey = $this->payloadsByKey(
+            $excelGrids,
+            $sheetGrids,
+            $formulaGrids,
+            $recapTables,
+            $gridRows,
+            $matchSheetMap === [] ? $this->matchSheetMapFromLines($comparison) : $matchSheetMap,
+            $formulaCache
+        );
+
+        OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->delete();
+
+        $now = now();
+        $rows = [];
+        foreach ($byKey as $key => $payload) {
+            [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
+            $rows[] = [
+                'offer_comparison_id' => $comparison->id,
+                'source_file' => mb_substr($file, 0, 191),
+                'source_sheet' => mb_substr($sheet, 0, 191),
+                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        foreach (array_chunk($rows, 50) as $chunk) {
+            OfferComparisonSheetBlob::query()->insert($chunk);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $excelGrids
+     * @param  array<string, mixed>  $sheetGrids
+     * @param  array<string, mixed>  $formulaGrids
+     * @param  array<string, mixed>  $recapTables
+     * @param  array<string, mixed>  $gridRows
+     * @param  array<string, array{file?: string, sheet?: string}>  $matchSheetMap
+     * @param  array<string, mixed>|null  $formulaCache
+     * @return array<string, array<string, mixed>>
+     */
+    private function payloadsByKey(
+        array $excelGrids,
+        array $sheetGrids,
+        array $formulaGrids,
+        array $recapTables,
+        array $gridRows,
+        array $matchSheetMap,
+        ?array $formulaCache
+    ): array {
         $byKey = [];
         foreach ($excelGrids as $key => $grid) {
             $byKey[(string) $key]['excel_grid'] = $grid;
@@ -90,9 +229,6 @@ class OfferComparisonSheetBlobStore
             $byKey[(string) $key]['recap_table'] = $table;
         }
 
-        if ($matchSheetMap === []) {
-            $matchSheetMap = $this->matchSheetMapFromLines($comparison);
-        }
         foreach ($gridRows as $matchKey => $row) {
             $map = $matchSheetMap[(string) $matchKey] ?? null;
             if (! is_array($map)) {
@@ -125,26 +261,7 @@ class OfferComparisonSheetBlobStore
             }
         }
 
-        OfferComparisonSheetBlob::query()
-            ->where('offer_comparison_id', $comparison->id)
-            ->delete();
-
-        $now = now();
-        $rows = [];
-        foreach ($byKey as $key => $payload) {
-            [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
-            $rows[] = [
-                'offer_comparison_id' => $comparison->id,
-                'source_file' => mb_substr($file, 0, 191),
-                'source_sheet' => mb_substr($sheet, 0, 191),
-                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
-        }
-        foreach (array_chunk($rows, 50) as $chunk) {
-            OfferComparisonSheetBlob::query()->insert($chunk);
-        }
+        return $byKey;
     }
 
     /**

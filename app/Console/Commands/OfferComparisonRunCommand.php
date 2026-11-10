@@ -20,8 +20,11 @@ class OfferComparisonRunCommand extends Command
 
     public function handle(OfferComparisonRunner $runner): int
     {
-        // Veliki multi-Excel predmeri lako pređu 1GB u PhpSpreadsheet.
-        @ini_set('memory_limit', '3072M');
+        // Jedan dokument po jedan + blob flush; -1 ako host dozvoli (inače 3G).
+        @ini_set('memory_limit', '-1');
+        if ((string) ini_get('memory_limit') !== '-1') {
+            @ini_set('memory_limit', '3072M');
+        }
         @ini_set('max_execution_time', '0');
         @set_time_limit(0);
 
