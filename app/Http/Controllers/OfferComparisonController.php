@@ -799,24 +799,23 @@ class OfferComparisonController extends Controller
                 }
             }
 
-            $async = (bool) ($data['run_async'] ?? false);
-            if ($async) {
-                RunOfferComparisonJob::dispatch($comparison->id, $localPaths);
-                $comparison->update(['status' => 'processing']);
+            // Uvek posle HTTP odgovora (ne u requestu) — izbegava 504 na StructuraPortal
+            // za 8+ velikih Excela; radi i bez queue:work.
+            $durablePaths = $this->persistRunLocalPaths($comparison, $localPaths);
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+            $meta['run_local_paths'] = $durablePaths;
+            $meta['processing_queued_at'] = now()->toIso8601String();
+            $comparison->update([
+                'status' => 'processing',
+                'error_message' => null,
+                'meta' => $meta,
+            ]);
 
-                return redirect()
-                    ->route('offer-comparison.show', $comparison)
-                    ->with('success', 'Poređenje je u redu čekanja.');
-            }
-
-            $runner->run($comparison, $localPaths);
-            $this->cleanupLocalPaths($localPaths);
+            RunOfferComparisonJob::dispatch($comparison->id, $durablePaths)->afterResponse();
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
-                ->with('success', $bidRows === []
-                    ? 'Predmer investitora je otvoren u gridu.'
-                    : 'Poređenje je spremno.');
+                ->with('success', 'Obrada je pokrenuta u pozadini. Stranica se osvežava dok ne bude gotovo.');
         } catch (\Throwable $e) {
             $this->cleanupLocalPaths($localPaths);
             $comparison->update([
@@ -828,6 +827,114 @@ class OfferComparisonController extends Controller
                 ->route('offer-comparison.show', $comparison)
                 ->with('error', 'Greška: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Ponovo pokreni zaglavljenu / failed analizu (npr. posle 504).
+     */
+    public function retryProcessing(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        abort_unless(auth()->check(), 403);
+        abort_unless(in_array((string) $comparison->status, ['processing', 'failed', 'draft'], true), 422,
+            'Ponovno pokretanje je dostupno samo dok je obrada u toku, neuspešna ili draft.');
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $paths = is_array($meta['run_local_paths'] ?? null) ? $meta['run_local_paths'] : [];
+        // Ako temp fajlovi više ne postoje — runner skida sa Drive id-ova.
+        $paths = $this->existingRunPathsOnly($paths);
+
+        $meta['processing_queued_at'] = now()->toIso8601String();
+        $meta['processing_retry_at'] = now()->toIso8601String();
+        $meta['run_local_paths'] = $paths;
+        $comparison->update([
+            'status' => 'processing',
+            'error_message' => null,
+            'meta' => $meta,
+        ]);
+
+        RunOfferComparisonJob::dispatch($comparison->id, $paths)->afterResponse();
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'Obrada je ponovo pokrenuta u pozadini.');
+    }
+
+    /**
+     * Kopiraj upload temp fajlove u trajniji folder poređenja (preživljava afterResponse).
+     *
+     * @param  array<string, mixed>  $localPaths
+     * @return array<string, mixed>
+     */
+    private function persistRunLocalPaths(OfferComparison $comparison, array $localPaths): array
+    {
+        if ($localPaths === []) {
+            return [];
+        }
+        $dir = storage_path('app/offer-comparisons/'.$comparison->id.'/run');
+        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            return $localPaths;
+        }
+
+        $out = [];
+        foreach ($localPaths as $key => $path) {
+            if (is_array($path)) {
+                $list = [];
+                foreach ($path as $i => $one) {
+                    if (! is_string($one) || ! is_file($one)) {
+                        continue;
+                    }
+                    $dest = $dir.'/'.$key.'_'.$i.'_'.basename($one);
+                    if (@copy($one, $dest)) {
+                        $list[] = $dest;
+                        @unlink($one);
+                    } else {
+                        $list[] = $one;
+                    }
+                }
+                if ($list !== []) {
+                    $out[$key] = $list;
+                }
+
+                continue;
+            }
+            if (! is_string($path) || ! is_file($path)) {
+                continue;
+            }
+            $dest = $dir.'/'.$key.'_'.basename($path);
+            if (@copy($path, $dest)) {
+                $out[$key] = $dest;
+                @unlink($path);
+            } else {
+                $out[$key] = $path;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $paths
+     * @return array<string, mixed>
+     */
+    private function existingRunPathsOnly(array $paths): array
+    {
+        $out = [];
+        foreach ($paths as $key => $path) {
+            if (is_array($path)) {
+                $list = array_values(array_filter($path, static fn ($p) => is_string($p) && is_file($p)));
+                if ($list !== []) {
+                    $out[$key] = $list;
+                }
+
+                continue;
+            }
+            if (is_string($path) && is_file($path)) {
+                $out[$key] = $path;
+            }
+        }
+
+        return $out;
     }
 
     public function gridImage(OfferComparison $comparison, string $file)

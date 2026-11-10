@@ -4,48 +4,99 @@ namespace App\Jobs;
 
 use App\Models\OfferComparison;
 use App\Services\OfferComparison\OfferComparisonRunner;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
-class RunOfferComparisonJob implements ShouldQueue
+/**
+ * Ne koristi ShouldQueue — pokreće se via dispatch()->afterResponse()
+ * da izbegne nginx/Cloudflare 504 i radi i bez queue:work.
+ * Veliki predmeri (više Excela) mogu trajati dugo; ignore_user_abort + set_time_limit(0).
+ */
+class RunOfferComparisonJob
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 1;
-
-    public int $timeout = 600;
+    use Dispatchable, SerializesModels;
 
     /**
-     * @param  array<string, string>  $localPaths  predmer|bid_{id} => absolute path
+     * @param  array<string, mixed>  $localPaths  predmer|predmer_extra|bid_{id} => path(s)
      */
     public function __construct(
         public int $comparisonId,
         public array $localPaths = [],
     ) {}
 
-    public function handle(OfferComparisonRunner $runner): void
+    public function handle(?OfferComparisonRunner $runner = null): void
     {
-        $comparison = OfferComparison::find($this->comparisonId);
+        $runner ??= app(OfferComparisonRunner::class);
+
+        @ignore_user_abort(true);
+        @set_time_limit(0);
+
+        $comparison = OfferComparison::query()->find($this->comparisonId);
         if (! $comparison) {
             return;
         }
 
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $meta['processing_started_at'] = now()->toIso8601String();
+        $meta['processing_pid'] = getmypid() ?: null;
+        $comparison->update([
+            'status' => 'processing',
+            'error_message' => null,
+            'meta' => $meta,
+        ]);
+
+        $paths = $this->localPaths;
+        if ($paths === [] && is_array($meta['run_local_paths'] ?? null)) {
+            $paths = $meta['run_local_paths'];
+        }
+
         try {
-            $runner->run($comparison, $this->localPaths);
+            $runner->run($comparison, is_array($paths) ? $paths : []);
         } catch (\Throwable $e) {
             Log::error('RunOfferComparisonJob failed', [
                 'id' => $this->comparisonId,
                 'error' => $e->getMessage(),
             ]);
+            $fresh = OfferComparison::query()->find($this->comparisonId);
+            if ($fresh && $fresh->status !== 'ready') {
+                $fresh->update([
+                    'status' => 'failed',
+                    'error_message' => Str::limit($e->getMessage(), 1000),
+                ]);
+            }
         } finally {
-            foreach ($this->localPaths as $path) {
-                if (is_string($path) && is_file($path)) {
-                    @unlink($path);
-                }
+            $this->cleanupPaths($paths);
+            $fresh = OfferComparison::query()->find($this->comparisonId);
+            if ($fresh) {
+                $m = is_array($fresh->meta) ? $fresh->meta : [];
+                unset($m['run_local_paths'], $m['processing_pid']);
+                $m['processing_finished_at'] = now()->toIso8601String();
+                $fresh->update(['meta' => $m]);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $paths
+     */
+    private function cleanupPaths(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (is_array($path)) {
+                $this->cleanupPaths($path);
+
+                continue;
+            }
+            if (! is_string($path) || $path === '' || ! is_file($path)) {
+                continue;
+            }
+            // Briši samo temp / run inbox kopije, ne Drive kes.
+            if (str_contains($path, DIRECTORY_SEPARATOR.'offer-comparisons'.DIRECTORY_SEPARATOR)
+                || str_contains($path, 'offer_up_')
+                || str_starts_with($path, sys_get_temp_dir())) {
+                @unlink($path);
             }
         }
     }

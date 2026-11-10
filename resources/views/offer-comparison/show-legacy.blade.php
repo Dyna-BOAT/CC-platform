@@ -668,7 +668,18 @@
                 @if($comparison->tender) · Tender: {{ $comparison->tender->name }}@endif
                 @if($comparison->project) · Projekat: {{ $comparison->project->name }}@endif
                 · {{ optional($comparison->created_at)->format('d.m.Y H:i') }}
+                @if(in_array((string) $comparison->status, ['processing', 'failed', 'draft'], true))
+                    ·
+                    <form method="POST" action="{{ route('offer-comparison.retry', $comparison) }}" class="d-inline"
+                          onsubmit="return confirm('Ponovo pokrenuti obradu ove analize?');">
+                        @csrf
+                        <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Pokreni obradu ponovo</button>
+                    </form>
+                @endif
             </p>
+            @if($comparison->status === 'failed' && filled($comparison->error_message))
+                <p class="small text-danger mb-0">{{ $comparison->error_message }}</p>
+            @endif
             @if(!empty($hidePredmerPrices))
                 <p class="small mb-0">Izlazna ponuda je konačno odobrena. Predmer je otvoren bez jediničnih cena i ukupnih iznosa.</p>
             @endif
@@ -2037,7 +2048,47 @@
             </div>
         @endif
     @elseif($comparison->status === 'processing')
-        <div class="alert alert-warning">Obrada u toku — osveži stranicu za trenutak.</div>
+        <div class="alert alert-warning" id="oc-processing-banner" data-oc-poll="1">
+            <div class="fw-semibold mb-1">Obrada u toku</div>
+            <p class="mb-2 small">Predmer se obrađuje u pozadini (posle odgovora servera, da portal ne prekine zbog timeout-a). Stranica se sama osvežava.</p>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="small text-muted" id="oc-processing-tick">Čekam…</span>
+                <form method="POST" action="{{ route('offer-comparison.retry', $comparison) }}" class="d-inline"
+                      onsubmit="return confirm('Ponovo pokrenuti obradu ove analize?');">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-dark">Pokreni ponovo</button>
+                </form>
+                <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-sm btn-outline-secondary">Osveži sada</a>
+            </div>
+        </div>
+        <script>
+        (function () {
+            const banner = document.getElementById('oc-processing-banner');
+            if (!banner || banner.getAttribute('data-oc-poll') !== '1') return;
+            const tick = document.getElementById('oc-processing-tick');
+            let n = 0;
+            const started = Date.now();
+            setInterval(function () {
+                n += 1;
+                if (tick) {
+                    const sec = Math.floor((Date.now() - started) / 1000);
+                    tick.textContent = 'U toku… ' + sec + 's (provera #' + n + ')';
+                }
+            }, 1000);
+            // Auto-reload dok status ne postane ready/failed.
+            setTimeout(function () { window.location.reload(); }, 12000);
+        })();
+        </script>
+    @elseif($comparison->status === 'failed')
+        <div class="alert alert-danger">
+            <div class="fw-semibold mb-1">Obrada nije uspela</div>
+            <p class="mb-2 small">{{ $comparison->error_message ?: 'Nepoznata greška.' }}</p>
+            <form method="POST" action="{{ route('offer-comparison.retry', $comparison) }}" class="d-inline"
+                  onsubmit="return confirm('Ponovo pokrenuti obradu ove analize?');">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-dark">Pokreni ponovo</button>
+            </form>
+        </div>
     @else
         <div class="alert alert-secondary">Nema rezultata.</div>
     @endif

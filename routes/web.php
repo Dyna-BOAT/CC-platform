@@ -1132,6 +1132,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.tender.destroy');
     Route::get('/poredjenje-ponuda/{comparison}', [\App\Http\Controllers\OfferComparisonController::class, 'show'])
         ->name('offer-comparison.show');
+    Route::post('/poredjenje-ponuda/{comparison}/ponovo-obradi', [\App\Http\Controllers\OfferComparisonController::class, 'retryProcessing'])
+        ->name('offer-comparison.retry');
     Route::get('/poredjenje-ponuda/{comparison}/partneri', [\App\Http\Controllers\OfferComparisonController::class, 'partnersJson'])
         ->name('offer-comparison.partners');
     Route::get('/poredjenje-ponuda/{comparison}/log', [\App\Http\Controllers\OfferComparisonController::class, 'activities'])
