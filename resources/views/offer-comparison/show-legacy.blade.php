@@ -3880,18 +3880,20 @@ document.addEventListener('click', function (e) {
         }
         if (data && Array.isArray(data.formula_cells) && data.formula_cells.length
             && typeof window.ocPaintFormulaCells === 'function') {
-            // Includes edited sheet + rekapitulacija dependents from the save response.
             window.ocPaintFormulaCells(data.formula_cells);
             const tr = host.closest('tr');
             if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
                 window.ocRestoreSelectedUnitPrices(tr);
             }
         }
-        // Only when server could not return cells (empty paint) — avoid second full refresh.
-        if (data && data.formula_pending
-            && (!Array.isArray(data.formula_cells) || !data.formula_cells.length)
-            && typeof window.ocScheduleFormulaRefresh === 'function') {
-            window.ocScheduleFormulaRefresh();
+        // Background: sheet + rekap formulas. Soft = don't rewrite every selected row.
+        if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+            const tr = host.closest('tr');
+            window.ocScheduleFormulaRefresh({ soft: true }).then(function () {
+                if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
+                    window.ocRestoreSelectedUnitPrices(tr);
+                }
+            });
         }
     }
 
@@ -3922,7 +3924,8 @@ document.addEventListener('click', function (e) {
             return Promise.resolve(true);
         }
         if (host.getAttribute('data-oc-note-saving') === '1') {
-            return Promise.resolve(false);
+            // Already saving from Enter/blur — keep editor closed.
+            return Promise.resolve(true);
         }
         host.setAttribute('data-oc-note-saving', '1');
         const matchKey = tools.getAttribute('data-match-key') || '';
@@ -3994,11 +3997,7 @@ document.addEventListener('click', function (e) {
         const input = editor.querySelector('.js-oc-cell-input');
         if (input && document.activeElement === input) input.blur();
         return saveCellNote(host, { close: true }).then(function (ok) {
-            if (!ok) {
-                // Ako nije sačuvano, vrati editor da korisnik vidi grešku / ispravi.
-                editor.classList.remove('d-none');
-                if (input) input.focus();
-            }
+            // Keep closed after Enter; alert already shown on failure. Pencil reopens if needed.
             return ok;
         });
     }

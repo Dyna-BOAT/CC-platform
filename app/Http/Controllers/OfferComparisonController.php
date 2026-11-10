@@ -1751,15 +1751,9 @@ class OfferComparisonController extends Controller
             }
         }
 
+        // Keep this response fast: paint the edited row from composed/qty below,
+        // then let the client refresh workbook formulas (sheet + rekap) in background.
         $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null || $qtyRecalc !== [];
-        $formulaCells = [];
-        if ($needsFormula && $this->comparisonHasFormulaGrids($comparison)) {
-            try {
-                $formulaCells = $this->formulaCellsAfterPriceChoice($comparison->fresh(['lines', 'bids']), $line);
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
         // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
@@ -1777,9 +1771,8 @@ class OfferComparisonController extends Controller
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
             'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
             'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
-            'formula_cells' => $formulaCells,
-            // Full workbook already ran above (active sheet + recap paint). Pending only if empty.
-            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison) && $formulaCells === [],
+            'formula_cells' => [],
+            'formula_pending' => $needsFormula && $this->comparisonHasFormulaGrids($comparison),
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,

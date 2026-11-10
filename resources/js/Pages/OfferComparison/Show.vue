@@ -589,8 +589,7 @@ async function saveNoteText(text) {
         if (Array.isArray(data.formula_cells) && data.formula_cells.length) {
             paintFormulaCells(data.formula_cells);
         }
-        // Pending only when save response had no cells — avoid second full workbook pass.
-        if (data.formula_pending && (!Array.isArray(data.formula_cells) || !data.formula_cells.length)) {
+        if (data.formula_pending) {
             await refreshFormulas({ force: true });
         }
         return true;
