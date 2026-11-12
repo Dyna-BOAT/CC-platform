@@ -1963,6 +1963,14 @@ class OfferComparisonController extends Controller
             $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, $jmKolRole);
         } elseif (preg_match('/^g:(\d+)$/', $cellKey, $gridMatch)) {
             $predmerGridIndex = (int) $gridMatch[1];
+        } elseif ($cellKey === 'p:cena') {
+            $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
+        } elseif ($cellKey === 'p:ukupno') {
+            $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
+        } elseif ($cellKey === 'p:kol' || $cellKey === 'p:kolicina') {
+            $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, 'kolicina');
+        } elseif ($cellKey === 'p:jm') {
+            $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, 'jm');
         }
         if ($predmerGridIndex !== null) {
             try {
@@ -2024,15 +2032,17 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // Keep this response fast: paint the edited row from composed/qty below,
-        // then let the client refresh workbook formulas (sheet + rekap) in background.
-        $needsFormula = $predmer !== [] || $recalc !== [] || $editedGrid || $jmKolRole !== null || $qtyRecalc !== [];
+        // Izmena predmer ćelije (g:N / JM / količina / JC) → preračun Excel formula koje je referenciraju.
+        $isPredmerGridEdit = $editedGrid
+            || $jmKolRole !== null
+            || $predmer !== []
+            || (bool) preg_match('/^(g:\d+|p:(cena|kolicina|kol|jm|ukupno))$/', $cellKey);
+        $needsFormula = $isPredmerGridEdit || $recalc !== [] || $qtyRecalc !== [];
         $hasFormulaGrids = $needsFormula && $this->comparisonHasFormulaGrids($comparison);
 
-        // Količina: odmah preračunaj zavisne Excel ćelije u istom odgovoru (bez popup / drugog klika).
         $formulaCells = [];
         $formulaPending = $hasFormulaGrids;
-        if ($jmKolRole === 'kolicina' && $hasFormulaGrids) {
+        if ($hasFormulaGrids && $isPredmerGridEdit) {
             try {
                 $formulaCells = $this->formulaCellsAfterPriceChoice(
                     $comparison->fresh(['lines', 'bids']),
