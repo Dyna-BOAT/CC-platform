@@ -80,18 +80,8 @@ class OfferComparisonRunner
             }
 
             if (! $predmerPath) {
-                $persisted = $this->resolvePersistedPredmerPaths($comparison);
-                if ($persisted !== []) {
-                    $predmerPath = $persisted[0];
-                    if ($predmerExtraPaths === []) {
-                        $predmerExtraPaths = array_slice($persisted, 1);
-                    }
-                }
-            }
-
-            if (! $predmerPath) {
                 if (! $comparison->predmer_drive_file_id) {
-                    throw new \RuntimeException('Nedostaje predmer (lokalni upload ili Drive fajl).');
+                    throw new \RuntimeException('Nedostaje predmer (Drive fajl ili upload).');
                 }
                 $dl = $this->downloadOfferFile($project, $comparison->predmer_drive_file_id);
                 $predmerPath = $dl['path'];
@@ -101,7 +91,7 @@ class OfferComparisonRunner
                 }
             }
 
-            // Dodatni predmer fajlovi (multi-upload) — iz localPaths, persisted sources ili meta Drive id-ova
+            // Dodatni predmer fajlovi (multi-upload) — iz localPaths ili meta Drive id-ova
             $extraDownloadedNames = [];
             if ($predmerExtraPaths === []) {
                 $extraIds = $comparison->meta['predmer_extra_file_ids'] ?? [];
@@ -374,10 +364,10 @@ class OfferComparisonRunner
                     'message' => 'Čitam ponudu: '.$bidLabel,
                 ]);
 
-                $path = $localPaths['bid_'.$bid->id] ?? $this->resolvePersistedBidPath($comparison, $bid);
+                $path = $localPaths['bid_'.$bid->id] ?? null;
                 if (! $path) {
                     if (! $bid->drive_file_id) {
-                        throw new \RuntimeException('Ponuda „'.$bidLabel.'” nema lokalni fajl / Drive.');
+                        throw new \RuntimeException('Ponuda „'.$bidLabel.'” nema Drive fajl / upload.');
                     }
                     $dl = $this->downloadOfferFile($project, $bid->drive_file_id);
                     $path = $dl['path'];
@@ -2203,87 +2193,6 @@ class OfferComparisonRunner
     private function progressCacheKey(int $comparisonId): string
     {
         return 'offer_comparison_progress_'.$comparisonId;
-    }
-
-
-    /**
-     * Persist an uploaded Excel/PDF under the comparison so analysis works without Drive.
-     */
-    public function storeUploadedSource(OfferComparison $comparison, UploadedFile $file, string $slug): string
-    {
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'xlsx');
-        if (! in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
-            throw new \InvalidArgumentException('Dozvoljen je Excel/CSV ili PDF.');
-        }
-        $dir = $this->sourcesDir($comparison);
-        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
-            throw new \RuntimeException('Nije moguće kreirati folder za lokalne fajlove.');
-        }
-        $safe = preg_replace('/[^a-zA-Z0-9._-]+/', '_', $slug) ?: 'file';
-        $path = $dir.'/'.$safe.'_'.uniqid('', true).'.'.$ext;
-        $src = $file->getRealPath();
-        if (! $src || ! @copy($src, $path)) {
-            throw new \RuntimeException('Upload fajla nije sačuvan.');
-        }
-
-        return $path;
-    }
-
-    public function sourcesDir(OfferComparison $comparison): string
-    {
-        return storage_path('app/offer-comparisons/'.$comparison->id.'/sources');
-    }
-
-    public function sourceRelativePath(OfferComparison $comparison, string $absolutePath): string
-    {
-        $dir = $this->sourcesDir($comparison);
-        $prefix = rtrim(str_replace('\\', '/', $dir), '/').'/';
-        $norm = str_replace('\\', '/', $absolutePath);
-        if (str_starts_with($norm, $prefix)) {
-            return substr($norm, strlen($prefix));
-        }
-
-        return basename($absolutePath);
-    }
-
-    /**
-     * @return list<string> absolute paths that exist
-     */
-    public function resolvePersistedPredmerPaths(OfferComparison $comparison): array
-    {
-        $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        $rels = is_array($meta['local_predmer_paths'] ?? null) ? $meta['local_predmer_paths'] : [];
-        $out = [];
-        foreach ($rels as $rel) {
-            $abs = $this->absoluteSourcePath($comparison, (string) $rel);
-            if ($abs) {
-                $out[] = $abs;
-            }
-        }
-
-        return $out;
-    }
-
-    public function resolvePersistedBidPath(OfferComparison $comparison, OfferComparisonBid $bid): ?string
-    {
-        $meta = is_array($bid->meta) ? $bid->meta : [];
-        $rel = $meta['local_source_path'] ?? null;
-        if (! is_string($rel) || $rel === '') {
-            return null;
-        }
-
-        return $this->absoluteSourcePath($comparison, $rel);
-    }
-
-    private function absoluteSourcePath(OfferComparison $comparison, string $relative): ?string
-    {
-        $relative = ltrim(str_replace(['..', '\\'], ['', '/'], $relative), '/');
-        if ($relative === '') {
-            return null;
-        }
-        $path = $this->sourcesDir($comparison).'/'.$relative;
-
-        return is_file($path) ? $path : null;
     }
 
     private function loadOpisColumnChoice(OfferComparison $comparison): void

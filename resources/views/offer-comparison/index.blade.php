@@ -16,11 +16,12 @@
             </h2>
             <p class="text-muted mb-0 small">
                 @if($tender)
-                    Poređenja ovog tendera. Predmer/ponude: sa Drive liste, ili lokalni Excel sa računara.
+                    Poređenja ovog tendera. Predmer se uzima iz tenderske dokumentacije, ponude sa liste upita.
                 @elseif($project)
-                    Poređenja ovog projekta — Drive lista ili lokalni upload.
+                    Poređenja ovog projekta.
                 @else
-                    Tender/projekat opcioni. Predmer i ponude: lokalni Excel sa računara ili Drive link.
+                    Tender ili projekat su opcioni. Dokumente (predmer / ponude) moraš dodati ručno — upload ili Drive link —
+                    ili ih učitati sa liste ako izabereš kontekst.
                 @endif
             </p>
         </div>
@@ -71,8 +72,8 @@
                 </a>
             </div>
             <div class="small text-muted mt-2">
-                Lokalni fajlovi sa računara ulaze u analizu i bez Google Drive-a.
-                Sa tenderom/projektom možeš i birati dokumente sa liste upita.
+                Bez konteksta: na sledećem koraku ručno okači predmer i ponude (Excel/PDF).
+                Sa tenderom/projektom: možeš i učitati dokumente sa liste upita.
             </div>
             @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
             <div class="card border-primary mt-3 mb-0">

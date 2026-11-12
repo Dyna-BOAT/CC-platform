@@ -403,11 +403,7 @@
         display: none !important;
         content-visibility: hidden;
     }
-    .js-oc-pick { cursor: default; }
-    .oc-stamp-mode .js-oc-pick,
-    .oc-stamp-mode .js-oc-pick-value,
-    .oc-copy-mode .js-oc-pick,
-    .oc-copy-mode .js-oc-pick-value { cursor: cell; }
+    .js-oc-pick { cursor: pointer; }
     .js-oc-pick-value {
         cursor: pointer;
         display: inline-block;
@@ -6204,15 +6200,240 @@ document.addEventListener('click', function (e) {
                 if (!host) return;
                 const saveNote = window.ocSaveCellNote;
                 if (!saveNote) return;
-                // Save note only — do not re-fire pick via dblclick.
-                saveNote(host, { close: true, force: true });
+                saveNote(host, { close: true, force: true }).then(function (ok) {
+                    if (!ok) return;
+                    const note = host.querySelector('.js-oc-izmena-pick');
+                    if (note) note.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+                });
                 return;
             }
-            // Dupli klik više ne bira cenu. Koristi pečat (selektuj JC) ili „Selektuj ćelije”.
-            if (e.target.closest('.js-oc-pick, td[data-bid-kind="cena"], .js-oc-izmena-pick, .js-oc-cell-note, .js-oc-cell-editor')) {
-                e.preventDefault();
-                e.stopPropagation();
+            let izmenaEl = e.target.closest('.js-oc-izmena-pick');
+            const noteEl = e.target.closest('.js-oc-cell-note');
+            if (!izmenaEl && noteEl && /[0-9]/.test(noteEl.textContent || '')) {
+                const tools = noteEl.parentElement && noteEl.parentElement.querySelector('.js-oc-cell-tools');
+                const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
+                if (/^b:\d+:jc$/.test(cellKey)) izmenaEl = noteEl;
             }
+            if (!izmenaEl && e.target.closest('.js-oc-cell-editor, .js-oc-cell-note')) return;
+            // Izbor ponude samo na jediničnoj ceni (ili izmeni JC); predmer cena/ukupno i dalje za deselekciju.
+            const cell = e.target.closest('.js-oc-pick') || (izmenaEl && izmenaEl.closest('td'));
+            if (!cell || !gridRoot.contains(cell)) return;
+            const cellKind = cell.getAttribute('data-bid-kind') || '';
+            const isPredmerPick = cell.classList.contains('oc-pick-predmer');
+            if (!izmenaEl && !isPredmerPick && cellKind !== 'cena') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!urlTpl) {
+                alert('URL za izbor cene nije podešen. Osveži stranicu.');
+                return;
+            }
+            const tr = cell.closest('.js-cmp-row');
+            if (!tr) return;
+            const lineId = tr.getAttribute('data-line-id');
+            if (!lineId) return;
+            let rawBid = cell.getAttribute('data-bid-id');
+            if ((rawBid === null || rawBid === '') && izmenaEl) rawBid = izmenaEl.getAttribute('data-bid-id');
+            const clickedBid = rawBid === null || rawBid === '' ? '' : String(parseInt(rawBid, 10));
+            const currentCombinedIds = parseIdList(tr.getAttribute('data-selected-bids') || tr.getAttribute('data-selected-bid') || '');
+            const currentRadIds = parseIdList(tr.getAttribute('data-selected-rads') || tr.getAttribute('data-selected-rad') || '');
+            const currentMatIds = parseIdList(tr.getAttribute('data-selected-mats') || tr.getAttribute('data-selected-mat') || '');
+            const tip = clickedBid !== ''
+                ? (cell.getAttribute('data-bid-type') || bidTipMap[clickedBid] || 'radimaterijal')
+                : '';
+            const useIzmena = !!izmenaEl;
+
+            let bidId = null;
+            let slot = 'all';
+            if (clickedBid === '') {
+                if (!currentCombinedIds.length && !currentRadIds.length && !currentMatIds.length) return;
+                slot = 'all';
+            } else if (tip === 'rad') {
+                slot = 'rad';
+                // Multi-select: uvek šaljemo bid — server radi toggle.
+                bidId = parseInt(clickedBid, 10);
+            } else if (tip === 'materijal') {
+                slot = 'materijal';
+                bidId = parseInt(clickedBid, 10);
+            } else {
+                slot = 'puna';
+                bidId = parseInt(clickedBid, 10);
+            }
+
+            // Offer pick only on positions matched to predmer; clearing selection always allowed.
+            if (bidId !== null && tr.getAttribute('data-in-predmer') === '0') {
+                return;
+            }
+            // Offer pick requires FI % from TEP 0; clearing selection / predmer always allowed.
+            if (bidId !== null && !marginDefined) {
+                alert('FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.');
+                return;
+            }
+
+            const url = urlTpl.replace('__LINE__', lineId);
+            tr.classList.add('is-picking');
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    bid_id: bidId,
+                    slot: slot,
+                    use_izmena: useIzmena && bidId !== null,
+                    izmena_text: (useIzmena && izmenaEl) ? (izmenaEl.textContent || '').trim() : null
+                })
+            }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok) {
+                        alert(data.message || 'Izbor nije sačuvan.');
+                        return;
+                    }
+                    paintRow(tr, {
+                        combined: data.selected_bid_id,
+                        rad: data.selected_rad_bid_id,
+                        materijal: data.selected_materijal_bid_id,
+                        combined_ids: data.selected_bid_ids || [],
+                        rad_ids: data.selected_rad_bid_ids || [],
+                        materijal_ids: data.selected_materijal_bid_ids || [],
+                        qty_short_bid_ids: data.qty_short_bid_ids || []
+                    });
+                    paintIzmena(tr, {
+                        puna: data.izmena_puna,
+                        rad: data.izmena_rad,
+                        materijal: data.izmena_materijal
+                    });
+                    syncPredmerFromComposed(tr, data.composed || {
+                        source_bid_id: data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id || null,
+                        cena: null,
+                        ukupno: null
+                    });
+                    const pickedNow = (Array.isArray(data.selected_bid_ids) && data.selected_bid_ids.length)
+                        || (Array.isArray(data.selected_rad_bid_ids) && data.selected_rad_bid_ids.length)
+                        || (Array.isArray(data.selected_materijal_bid_ids) && data.selected_materijal_bid_ids.length)
+                        || data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    let fiNow = null;
+                    if (pickedNow && data.composed && data.composed.margin_percent !== null && data.composed.margin_percent !== undefined && data.composed.margin_percent !== '') {
+                        fiNow = data.composed.margin_percent;
+                    } else if (pickedNow && marginDefined) {
+                        fiNow = gridRoot.getAttribute('data-margin-percent') || 0;
+                    }
+                    paintFiBadges(tr, fiNow);
+                    if (pickedNow && data.composed && data.composed.cena != null) {
+                        const m = Number(fiNow);
+                        const out = Number(data.composed.cena);
+                        if (Number.isFinite(m) && Number.isFinite(out)) {
+                            tr.setAttribute('data-offer-unit', String(out / (1 + (m / 100))));
+                        }
+                    }
+                    if (Array.isArray(data.formula_cells) && data.formula_cells.length
+                        && typeof window.ocPaintFormulaCells === 'function') {
+                        window.ocPaintFormulaCells(data.formula_cells);
+                    }
+                    flashAutosave('Predmer: izbor sačuvan');
+                    if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+                        window.ocScheduleFormulaRefresh({ label: 'Excel: formule i rekapitulacija…' });
+                    }
+                    const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {
+                        tr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
+                    } else {
+                        tr.setAttribute('data-ukupno-marza', '');
+                    }
+                    recountFileFill();
+                    const gapOn = !!data.fali_materijal || !!data.fali_izvodjenje || !!data.fali_kolicina;
+                    setFaliMaterijal(tr, gapOn, faliReasonFromData(data));
+                    if (Array.isArray(data.gaps)) {
+                        renderGapList(data.gaps);
+                    }
+                    if (totalEl && data.totals) {
+                        totalEl.textContent = fmt(data.totals.ukupno);
+                    }
+                    if (data.bid_counts && data.line_total) {
+                        document.querySelectorAll('.js-oc-bid-percent').forEach((el) => {
+                            const id = String(el.getAttribute('data-bid-id'));
+                            const n = Number(data.bid_counts[id] || 0);
+                            const pct = Math.round(100 * n / Number(data.line_total));
+                            el.textContent = pct + '%';
+                        });
+                    }
+                    if (Array.isArray(data.popunjeno)) {
+                        document.querySelectorAll('.js-oc-popunjeno').forEach((el) => {
+                            const file = el.getAttribute('data-popunjeno-file') || '';
+                            const sheet = el.getAttribute('data-popunjeno-sheet') || '';
+                            const raw = el.getAttribute('data-popunjeno-raw') || '';
+                            const hit = data.popunjeno.some((key) => key === (file + '|' + sheet)
+                                || key === (file + '|' + raw)
+                                || key === ('|' + sheet)
+                                || key === ('|' + raw));
+                            el.hidden = !hit;
+                        });
+                    }
+                    const zipBtn = document.getElementById('oc-izlazna-zip');
+                    if (zipBtn && zipBtn.getAttribute('data-zip-always') !== '1' && data.izlazna_zip_ready !== undefined) {
+                        const zipReady = !!data.izlazna_zip_ready;
+                        zipBtn.classList.toggle('disabled', !zipReady);
+                        zipBtn.toggleAttribute('disabled', !zipReady);
+                        zipBtn.setAttribute('aria-disabled', zipReady ? 'false' : 'true');
+                        zipBtn.setAttribute('title', zipReady
+                            ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.'
+                            : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
+                        document.querySelectorAll('.js-oc-izlazna-zip').forEach((link) => {
+                            const withExtra = link.getAttribute('data-dodatne') === '1';
+                            const href = withExtra ? zipBtn.getAttribute('data-href-sa') : zipBtn.getAttribute('data-href-bez');
+                            if (zipReady && href) {
+                                link.setAttribute('href', href);
+                            } else {
+                                link.removeAttribute('href');
+                            }
+                        });
+                    }
+                    if (data.selected_total !== undefined && !(gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1')) {
+                        const byFile = data.selected_by_file || {};
+                        document.querySelectorAll('.js-oc-file-sum').forEach((el) => {
+                            const key = el.getAttribute('data-file-key') || '';
+                            el.textContent = fmt(byFile[key] || 0);
+                        });
+                    }
+                    if (Array.isArray(data.worked_names) && data.worked_names.length) {
+                        const sheet = data.worked_sheet || '';
+                        const file = data.worked_file || '';
+                        const names = data.worked_names.join(', ');
+                        document.querySelectorAll('.js-oc-worked').forEach((el) => {
+                            const elSheet = el.getAttribute('data-worked-sheet') || '';
+                            const elRaw = el.getAttribute('data-worked-raw') || '';
+                            const elFile = el.getAttribute('data-worked-file') || '';
+                            const sheetHit = sheet !== '' && (elSheet === sheet || elRaw === sheet);
+                            const fileHit = file === '' || elFile === '' || elFile === file;
+                            if (sheetHit && fileHit) {
+                                el.textContent = 'Obrađuju: ' + names + ' · nije zaključano';
+                            }
+                        });
+                        if (data.worked_bid_id) {
+                            document.querySelectorAll('.js-oc-bid-worker').forEach((el) => {
+                                if (String(el.getAttribute('data-bid-id')) === String(data.worked_bid_id)) {
+                                    const inHeader = el.closest('th');
+                                    el.textContent = (inHeader ? '' : '· ') + 'Obrađuje: ' + data.worked_by_name;
+                                }
+                            });
+                        }
+                    }
+                    if (data.totals && data.totals.missing_materijal_count !== undefined) {
+                        if (faliCountEl) faliCountEl.textContent = String(data.totals.missing_materijal_count);
+                        if (faliSummary) faliSummary.classList.toggle('d-none', !data.totals.missing_materijal_count);
+                        const filterBtn = filters.querySelector('[data-cmp-filter="fali_materijal"]');
+                        if (filterBtn) {
+                            filterBtn.textContent = 'Fali rad, materijal ili količina (' + data.totals.missing_materijal_count + ')';
+                        }
+                    } else {
+                        recountFali();
+                    }
+                })
+                .catch(() => alert('Greška pri čuvanju izbora.'))
+                .finally(() => tr.classList.remove('is-picking'));
         });
         recountFileFill();
     }
