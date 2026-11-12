@@ -1147,43 +1147,53 @@
             </div>
         </div>
 
-        <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+        <div class="mb-3 d-flex flex-wrap align-items-start gap-3">
             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
-                    Dodaj ponudu za ručnu kalkulaciju
-                </button>
-            @endif
-            <button type="button"
-                    class="btn btn-sm btn-outline-dark"
-                    id="oc-load-recap"
-                    data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
-                    title="Učitava Excel rekapitulaciju za aktivni fajl (nije deo prvog open-a).">
-                <i class="bi bi-table"></i>
-                <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju' }}</span>
-            </button>
-            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                <button type="button"
-                        class="btn btn-sm btn-outline-secondary"
-                        id="oc-run-formulas"
-                        title="Jedan prolaz kroz sve Excel formule i rekapitulaciju, posle niza izmena (količina, jedinična, ukupno). Ukupno u redu se i dalje računa odmah.">
-                    <i class="bi bi-calculator"></i>
-                    Obradi formule
-                    <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
-                </button>
-            @endif
-            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-primary"
-                            title="Obračunava uporedne rekapitulacije (lista + spremni sheetovi) i čuva ih.">
-                        <i class="bi bi-calculator"></i> Obračunaj rekapitulacije (lista)
+                <div>
+                    <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
+                        Dodaj ponudu za ručnu kalkulaciju
                     </button>
-                </form>
-                @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
-                    <span class="small text-muted">
-                        Poslednji obračun liste: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
-                    </span>
-                @endif
+                </div>
+            @endif
+            <div>
+                <button type="button"
+                        class="btn btn-sm btn-outline-dark"
+                        id="oc-load-recap"
+                        data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
+                        title="Prikaže Excel sheet rekapitulacije. Ne računa formule.">
+                    <i class="bi bi-table"></i>
+                    <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju' }}</span>
+                </button>
+                <div class="small text-muted mt-1">Prikaže Excel sheet</div>
+            </div>
+            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                <div>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            id="oc-run-formulas"
+                            title="Jedan prolaz kroz sve Excel formule i rekapitulaciju. Ukupno u redu se računa odmah, veze čekaju ovaj klik.">
+                        <i class="bi bi-arrow-repeat"></i>
+                        Obradi formule
+                        <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
+                    </button>
+                    <div class="small text-muted mt-1">Excel veze i rekap</div>
+                </div>
+                <div>
+                    <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-primary"
+                                title="Uporedna FI lista po sheetovima. Nije Excel prolaz.">
+                            <i class="bi bi-percent"></i> FI lista po sheetovima
+                        </button>
+                    </form>
+                    <div class="small text-muted mt-1">
+                        @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
+                            Lista: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
+                        @else
+                            Nije Excel prolaz
+                        @endif
+                    </div>
+                </div>
             @endif
         </div>
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
@@ -1908,7 +1918,7 @@
                             @if(($readySheetRecap ?? []) === [])
                                 <div class="text-muted">
                                     @if($hasReadySheets && ! $hasSavedReadySheetRecap)
-                                        Rekapitulacija još nije obračunata. Koristi dugme „Obračunaj rekapitulacije“.
+                                        FI lista još nije obračunata. Koristi dugme „FI lista po sheetovima“.
                                     @elseif($hasSavedReadySheetRecap && $hasReadySheets)
                                         Nema obračunatih iznosa za spremne sheetove.
                                     @else
@@ -1961,6 +1971,7 @@
             </div>
         @endif
 
+        <div id="oc-formula-wait" class="alert alert-warning py-2 mb-2 small" hidden></div>
         <div class="d-flex flex-wrap gap-1 mb-3" id="cmp-filters">
             <label class="small text-muted mb-0" for="oc-sheet-view">Sheet predmera</label>
             {{-- Inline onchange: works even if bottom scripts fail to load (timeout / partial HTML). --}}
@@ -2047,24 +2058,15 @@
             {{ (int) ($gridRowsTotal ?? count($rows)) }} stavki
             @if(!empty($gridHasMore)) (prikazano prvih {{ (int) (($gridRowsLimit ?? 200) ?: 200) }} — sheet je veliki, ostatak na skrol)@endif
             · {{ $bids->count() }} ponuda.
-            Header ponude prati kolone predmera od opisa pozicije.
-            Cena se bira pečatom: klikom označi jediničnu cenu, Shift+klikom opseg, Ctrl+klikom pojedinačne pozicije; označeno je zeleno, a već pečatirano crnim okvirom.
-            Već pečatirane JC možeš ponovo selektovati i potvrditi sa novim FI %.
-            Pečat obračunava FI i upisuje cenu u predmer nakon potvrde.
-            FI % se ne prikazuje na kolonama ponude / ručne kalkulacije — menja se pečatom (i badge-om na jediničnoj predmera).
-            @if(!empty($canAdjustSelectedFi))
-                Klik na žuti badge FI na jediničnoj predmera otvara izmenu FI % i iznosa (sa istorijom).
-            @endif
-            Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
-            Izmena količine ili jedinične odmah računa ukupno tog reda (JC × količina; ako su rad i materijal razdvojeni, zbir jediničnih × količina). Isto važi za predmer, ponudu i verziju.
-            Excel formule i rekapitulacija se ne pokreću posle svake olovke. Kad skupiš izmene (npr. desetak), klikni „Obradi formule”: jedan prolaz ažurira sve veze i rekap. Broj na dugmetu je koliko izmena čeka taj prolaz.
-            „Učitaj rekapitulaciju” samo prikaže sheet. „Obračunaj rekapitulacije (lista)” je FI lista, nije Excel prolaz.
-            Na ponudi za ručnu kalkulaciju, digitron računa izraz na = (uključujući zagrade) i čuva celu formulu. Broj posle znaka = je jedinična cena.
-            Na jediničnoj ceni predmera, isti digitron čuva formulu. Broj posle znaka = je jedinična cena predmera, a ukupno je ta cena puta količina.
-            Pretraga (Ctrl+F) traži tekst ili broj u ćelijama predmera i ponuda; F3 / Shift+F3 ide na sledeće / prethodno.
-            Strelice levo/desno skroluju široku tabelu.
-            Plus na broju reda otvara unos naknadne pozicije: forma je već popunjena tim redom i ubacuje se odmah ispod njega. Sačuvan red je sivo-plav.
-            Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno.
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-bs-toggle="collapse" data-bs-target="#oc-grid-help" aria-expanded="false">Uputstvo</button>
+            <div class="collapse mt-1" id="oc-grid-help">
+                Olovka na predmeru čuva izmenu odmah. Original ostaje, izmena je ispod. Na jediničnoj olovka otvara FI i iznos. Na ostalim kolonama otvara polje u ćeliji.
+                Količina ili jedinična odmah računa ukupno reda (JC × količina; rad i materijal razdvojeni: zbir × količina).
+                Excel veze ne idu posle svake olovke. Žuta traka iznad filtera kaže koliko izmena čeka „Obradi formule”.
+                „Učitaj rekapitulaciju” samo prikaže sheet. „FI lista po sheetovima” nije Excel prolaz.
+                Pečat: klik, Shift opseg, Ctrl pojedinačno, pa Potvrdi. Zeleni okvir je izbor, crni je već pečatirano.
+                Pretraga je Ctrl+F, F3 i Shift+F3. Strelice skroluju tabelu. Plus na broju reda ubacuje naknadnu poziciju.
+            </div>
         </div>
         @if(! empty($formulaErrors))
             <div class="alert alert-warning mt-3 mb-0 small">
@@ -6126,21 +6128,40 @@ document.addEventListener('click', function (e) {
         window.ocSetFormulaStatus = setFormulaStatus;
 
         let formulaEditPending = 0;
-        function paintFormulaButton() {
+        function paintFormulaButton(doneText) {
             const btn = document.getElementById('oc-run-formulas');
             const badge = document.getElementById('oc-formula-pending-count');
-            if (!btn) return;
+            const bar = document.getElementById('oc-formula-wait');
             const n = formulaEditPending;
-            if (badge) {
-                badge.textContent = String(n);
-                badge.classList.toggle('d-none', n < 1);
+            if (btn) {
+                if (badge) {
+                    badge.textContent = String(n);
+                    badge.classList.toggle('d-none', n < 1);
+                }
+                btn.classList.toggle('btn-warning', n >= 10);
+                btn.classList.toggle('btn-outline-primary', n > 0 && n < 10);
+                btn.classList.toggle('btn-outline-secondary', n < 1);
+                btn.title = n < 1
+                    ? 'Jedan prolaz kroz sve Excel formule i rekapitulaciju.'
+                    : ('Čeka ' + n + ' izmena. Klik prolazi sve Excel formule i rekapitulaciju.');
             }
-            btn.classList.toggle('btn-warning', n >= 10);
-            btn.classList.toggle('btn-outline-primary', n > 0 && n < 10);
-            btn.classList.toggle('btn-outline-secondary', n < 1);
-            btn.title = n < 1
-                ? 'Jedan prolaz kroz sve Excel formule i rekapitulaciju.'
-                : ('Čeka ' + n + ' izmena. Klik prolazi sve Excel formule i rekapitulaciju.');
+            if (!bar) return;
+            if (doneText) {
+                bar.hidden = false;
+                bar.className = 'alert alert-success py-2 mb-2 small';
+                bar.textContent = doneText;
+                return;
+            }
+            if (n < 1) {
+                bar.hidden = true;
+                bar.textContent = '';
+                return;
+            }
+            bar.hidden = false;
+            bar.className = n >= 10 ? 'alert alert-warning py-2 mb-2 small' : 'alert alert-light border py-2 mb-2 small';
+            bar.textContent = n >= 10
+                ? (n + ' izmena čeka. Klikni „Obradi formule” — Excel veze i rekap još nisu osveženi.')
+                : (n + (n === 1 ? ' izmena je sačuvana' : ' izmena su sačuvane') + ' u redu. Excel veze i rekap čekaju „Obradi formule”.');
         }
         window.ocNoteFormulaPending = function () {
             formulaEditPending += 1;
@@ -6161,7 +6182,10 @@ document.addEventListener('click', function (e) {
                 scheduleFormulaRefresh({ label: 'Formule…' }).then(function (ok) {
                     if (ok) {
                         formulaEditPending = 0;
-                        paintFormulaButton();
+                        paintFormulaButton('Formule gotove. Excel veze i rekapitulacija su u ovom prolazu.');
+                        setTimeout(function () {
+                            if (formulaEditPending === 0) paintFormulaButton();
+                        }, 4000);
                     }
                 }).finally(function () {
                     runFormulasBtn.removeAttribute('data-oc-busy');
