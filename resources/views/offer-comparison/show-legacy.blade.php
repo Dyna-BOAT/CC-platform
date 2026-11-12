@@ -1162,6 +1162,16 @@
                 <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju' }}</span>
             </button>
             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        id="oc-run-formulas"
+                        title="Jedan prolaz kroz sve Excel formule i rekapitulaciju, posle niza izmena (količina, jedinična, ukupno). Ukupno u redu se i dalje računa odmah.">
+                    <i class="bi bi-calculator"></i>
+                    Obradi formule
+                    <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
+                </button>
+            @endif
+            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                 <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-primary"
@@ -2046,6 +2056,9 @@
                 Klik na žuti badge FI na jediničnoj predmera otvara izmenu FI % i iznosa (sa istorijom).
             @endif
             Olovka upisuje izmenu ćelije (i u kolonama cene) — čuva se odmah, bez dugmeta Sačuvaj.
+            Izmena količine ili jedinične odmah računa ukupno tog reda (JC × količina; ako su rad i materijal razdvojeni, zbir jediničnih × količina). Isto važi za predmer, ponudu i verziju.
+            Excel formule i rekapitulacija se ne pokreću posle svake olovke. Kad skupiš izmene (npr. desetak), klikni „Obradi formule”: jedan prolaz ažurira sve veze i rekap. Broj na dugmetu je koliko izmena čeka taj prolaz.
+            „Učitaj rekapitulaciju” samo prikaže sheet. „Obračunaj rekapitulacije (lista)” je FI lista, nije Excel prolaz.
             Na ponudi za ručnu kalkulaciju, digitron računa izraz na = (uključujući zagrade) i čuva celu formulu. Broj posle znaka = je jedinična cena.
             Na jediničnoj ceni predmera, isti digitron čuva formulu. Broj posle znaka = je jedinična cena predmera, a ukupno je ta cena puta količina.
             Pretraga (Ctrl+F) traži tekst ili broj u ćelijama predmera i ponuda; F3 / Shift+F3 ide na sledeće / prethodno.
@@ -4274,22 +4287,10 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-            const tr = host.closest('tr');
-            const qtyForRestore = tr ? parseAmountText(tr.getAttribute('data-oc-kolicina') || '') : NaN;
-            const unitForRestore = tr ? parseAmountText(tr.getAttribute('data-composed-cena') || '') : NaN;
-            window.ocScheduleFormulaRefresh({
-                soft: true,
-                label: 'Formule…'
-            }).then(function () {
-                if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
-                    window.ocRestoreSelectedUnitPrices(tr);
-                }
-                // Excel ne sme da vrati staro ukupno posle izmene količine.
-                if (tr && Number.isFinite(qtyForRestore)) {
-                    recalcRowUkupnoFromQty(tr, qtyForRestore, unitForRestore);
-                }
-            });
+        // Excel formule ne idu posle svake olovke. Ukupno reda je već lokalno.
+        // „Obradi formule” jednom prođe sve veze i rekapitulaciju.
+        if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
+            window.ocNoteFormulaPending();
         }
     }
 
@@ -4377,7 +4378,7 @@ document.addEventListener('click', function (e) {
             applySavedCellNote(host, result.data);
             if (options.close) editor.classList.add('d-none');
             const hint = document.getElementById('oc-autosave-hint');
-            if (hint) {
+            if (hint && !(result.data && result.data.formula_pending)) {
                 const prev = hint.textContent;
                 hint.textContent = 'Izmena sačuvana';
                 hint.classList.add('text-success');
@@ -6123,6 +6124,51 @@ document.addEventListener('click', function (e) {
         }
         window.ocScheduleFormulaRefresh = scheduleFormulaRefresh;
         window.ocSetFormulaStatus = setFormulaStatus;
+
+        let formulaEditPending = 0;
+        function paintFormulaButton() {
+            const btn = document.getElementById('oc-run-formulas');
+            const badge = document.getElementById('oc-formula-pending-count');
+            if (!btn) return;
+            const n = formulaEditPending;
+            if (badge) {
+                badge.textContent = String(n);
+                badge.classList.toggle('d-none', n < 1);
+            }
+            btn.classList.toggle('btn-warning', n >= 10);
+            btn.classList.toggle('btn-outline-primary', n > 0 && n < 10);
+            btn.classList.toggle('btn-outline-secondary', n < 1);
+            btn.title = n < 1
+                ? 'Jedan prolaz kroz sve Excel formule i rekapitulaciju.'
+                : ('Čeka ' + n + ' izmena. Klik prolazi sve Excel formule i rekapitulaciju.');
+        }
+        window.ocNoteFormulaPending = function () {
+            formulaEditPending += 1;
+            paintFormulaButton();
+            const hint = document.getElementById('oc-autosave-hint');
+            if (hint && !hint.classList.contains('is-formula-busy')) {
+                hint.textContent = formulaEditPending >= 10
+                    ? ('Obradi formule (' + formulaEditPending + ')')
+                    : ('Izmena sačuvana · formule čekaju (' + formulaEditPending + ')');
+            }
+        };
+        const runFormulasBtn = document.getElementById('oc-run-formulas');
+        if (runFormulasBtn) {
+            runFormulasBtn.addEventListener('click', function () {
+                if (runFormulasBtn.getAttribute('data-oc-busy') === '1') return;
+                runFormulasBtn.setAttribute('data-oc-busy', '1');
+                runFormulasBtn.disabled = true;
+                scheduleFormulaRefresh({ label: 'Formule…' }).then(function (ok) {
+                    if (ok) {
+                        formulaEditPending = 0;
+                        paintFormulaButton();
+                    }
+                }).finally(function () {
+                    runFormulasBtn.removeAttribute('data-oc-busy');
+                    runFormulasBtn.disabled = false;
+                });
+            });
+        }
 
         const gridRoot = gridRootBoot;
         const marginDefined = gridRoot.getAttribute('data-margin-defined') === '1';
