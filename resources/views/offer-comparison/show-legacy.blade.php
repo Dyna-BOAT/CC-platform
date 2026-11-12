@@ -4230,8 +4230,19 @@ document.addEventListener('click', function (e) {
             return res.json().then(function (data) { return { ok: res.ok, data: data }; }).catch(function () { return { ok: false, data: {} }; });
         }).then(function (result) {
             if (!result.ok) {
-                const msg = (result.data && (result.data.message || (result.data.errors && JSON.stringify(result.data.errors)))) || 'Izmena nije sačuvana.';
-                alert(msg);
+                const msg = (result.data && (result.data.message || (result.data.errors && JSON.stringify(result.data.errors)))) || 'Izmena nije sačuvana';
+                const hint = document.getElementById('oc-autosave-hint');
+                if (hint) {
+                    const prev = hint.textContent;
+                    hint.textContent = msg;
+                    hint.classList.add('text-danger');
+                    hint.classList.remove('text-muted', 'text-success');
+                    setTimeout(function () {
+                        hint.textContent = prev || 'Čuva se odmah';
+                        hint.classList.add('text-muted');
+                        hint.classList.remove('text-danger', 'text-success');
+                    }, 2200);
+                }
                 return false;
             }
             applySavedCellNote(host, result.data);
@@ -4241,16 +4252,26 @@ document.addEventListener('click', function (e) {
                 const prev = hint.textContent;
                 hint.textContent = 'Izmena sačuvana';
                 hint.classList.add('text-success');
-                hint.classList.remove('text-muted');
+                hint.classList.remove('text-muted', 'text-danger');
                 setTimeout(function () {
                     hint.textContent = prev || 'Čuva se odmah';
                     hint.classList.add('text-muted');
-                    hint.classList.remove('text-success');
+                    hint.classList.remove('text-success', 'text-danger');
                 }, 1600);
             }
             return true;
         }).catch(function () {
-            alert('Izmena nije sačuvana.');
+            // Timeout/mreža: note je često već upisan — bez alert popup-a.
+            const hint = document.getElementById('oc-autosave-hint');
+            if (hint) {
+                const prev = hint.textContent;
+                hint.textContent = 'Čuvam… ako ne vidiš izmenu, osveži';
+                hint.classList.add('text-muted');
+                hint.classList.remove('text-success', 'text-danger');
+                setTimeout(function () {
+                    hint.textContent = prev || 'Čuva se odmah';
+                }, 2200);
+            }
             return false;
         }).finally(function () {
             host.removeAttribute('data-oc-note-saving');

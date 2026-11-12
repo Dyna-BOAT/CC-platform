@@ -1972,7 +1972,11 @@ class OfferComparisonController extends Controller
         } elseif ($cellKey === 'p:jm') {
             $predmerGridIndex = $this->predmerColumnIndex($comparison, $line, 'jm');
         }
-        if ($predmerGridIndex !== null) {
+
+        $isQtyEdit = $jmKolRole === 'kolicina' && ! preg_match('/^b:\d+:kol$/', $cellKey);
+        // Količina: NE radi storeCellValue/hydrate u requestu — timeout → alert „nije sačuvano”
+        // iako je note već upisan. Overlay u /formule čita cell_notes + predmer_kolicina.
+        if ($predmerGridIndex !== null && ! $isQtyEdit) {
             try {
                 $editedGrid = app(\App\Support\ExcelRecapFormulaLinker::class)->storeCellValue(
                     $comparison->fresh(),
@@ -1988,90 +1992,107 @@ class OfferComparisonController extends Controller
 
         $qtyRecalc = [];
         $qtyFormulaCells = [];
-        if ($jmKolRole === 'kolicina' && ! preg_match('/^b:\d+:kol$/', $cellKey)) {
-            // Predmer količina: odmah JC×kol (kao kod izmene JC), Excel ostale kolone u pozadini.
+        if ($isQtyEdit) {
+            // Brzi put: samo note + JC×kol u JSON. Teški grid write posle odgovora.
             try {
-                $freshComparison = $comparison->fresh(['tender', 'bids']);
-                $freshLine = $line->fresh(['values']);
-                $effectiveQty = $this->predmerQuantity($freshComparison, $freshLine);
+                $freshLine = $line->fresh();
+                $comparison->refresh();
+                $effectiveQty = $this->predmerQuantity($comparison, $freshLine);
+                $unitOut = null;
+                $sourceBidId = null;
                 if ($freshLine->hasChosenPrice()) {
-                    $composedLine = $this->pricedLineForPredmer($freshComparison, $freshLine);
-                } else {
-                    $unit = $freshLine->predmer_cena !== null && $freshLine->predmer_cena !== ''
-                        ? (float) $freshLine->predmer_cena
-                        : null;
-                    $composedLine = [
-                        'source_bid_id' => null,
-                        'cena' => $unit,
-                        'ukupno' => ($unit !== null && $effectiveQty !== null)
-                            ? round($unit * $effectiveQty, 4)
-                            : ($freshLine->predmer_ukupno !== null ? (float) $freshLine->predmer_ukupno : null),
-                        'margin_percent' => null,
-                        'kolicina' => $effectiveQty,
-                    ];
+                    try {
+                        $composedLine = $this->pricedLineForPredmer($comparison, $freshLine);
+                        $sourceBidId = $composedLine['source_bid_id'] ?? null;
+                        $unitOut = isset($composedLine['cena']) && is_numeric($composedLine['cena'])
+                            ? (float) $composedLine['cena']
+                            : null;
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
                 }
-                $unitOut = isset($composedLine['cena']) && is_numeric($composedLine['cena'])
-                    ? (float) $composedLine['cena']
+                if ($unitOut === null && $freshLine->predmer_cena !== null && $freshLine->predmer_cena !== '') {
+                    $unitOut = (float) $freshLine->predmer_cena;
+                }
+                $ukupnoOut = ($unitOut !== null && $effectiveQty !== null)
+                    ? round($unitOut * $effectiveQty, 4)
                     : null;
-                $ukupnoOut = isset($composedLine['ukupno']) && is_numeric($composedLine['ukupno'])
-                    ? (float) $composedLine['ukupno']
-                    : (($unitOut !== null && $effectiveQty !== null)
-                        ? round($unitOut * $effectiveQty, 4)
-                        : null);
-                if ($ukupnoOut !== null && ($freshLine->predmer_ukupno === null || (float) $freshLine->predmer_ukupno !== $ukupnoOut)) {
+                if ($ukupnoOut !== null) {
                     $freshLine->update(['predmer_ukupno' => $ukupnoOut]);
                 }
-                $ukupnoIndex = $this->predmerColumnIndex($freshComparison, $freshLine, 'ukupno');
+                $ukupnoIndex = $this->predmerColumnIndex($comparison, $freshLine, 'ukupno');
                 if ($ukupnoIndex !== null && $ukupnoOut !== null) {
-                    $format = \App\Support\OfferPriceFormat::normalize($freshComparison->meta['price_format'] ?? null);
+                    $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
                     $qtyFormulaCells[] = [
                         'line_id' => (int) $freshLine->id,
                         'index' => (int) $ukupnoIndex,
                         'formatted' => \App\Support\OfferPriceFormat::format($ukupnoOut, $format),
                     ];
                 }
-                $coverage = ['fali_materijal' => false, 'fali_izvodjenje' => false, 'fali_kolicina' => false];
-                $gaps = [];
-                try {
-                    $coverage = $freshLine->priceCoverage(
-                        $freshComparison->bids,
-                        $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
-                        $freshComparison
-                    );
-                    $freshComparison->loadMissing('lines');
-                    $gaps = $this->priceGapRows($freshComparison);
-                } catch (\Throwable $e) {
-                    report($e);
-                }
-                // Odgovor UI-ju PRVO — teški hydrate/write ne sme da proguta qtyRecalc.
                 $qtyRecalc = [
                     'recalculated' => true,
                     'predmer_qty_updated' => true,
                     'predmer_kolicina' => $effectiveQty,
-                    'composed' => array_merge($composedLine, [
+                    'composed' => [
+                        'source_bid_id' => $sourceBidId,
                         'cena' => $unitOut,
                         'ukupno' => $ukupnoOut,
+                        'margin_percent' => null,
                         'kolicina' => $effectiveQty,
-                    ]),
-                    'fali_materijal' => $coverage['fali_materijal'] ?? false,
-                    'fali_izvodjenje' => $coverage['fali_izvodjenje'] ?? false,
-                    'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
-                    'gaps' => $gaps,
-                    'missing_materijal_count' => count($gaps),
+                    ],
+                    'fali_materijal' => false,
+                    'fali_izvodjenje' => false,
+                    'fali_kolicina' => false,
+                    'gaps' => [],
+                    'missing_materijal_count' => 0,
                 ];
-                try {
-                    $this->writePredmerGridPrice($freshComparison, $freshLine->fresh(), $unitOut, $ukupnoOut);
-                } catch (\Throwable $e) {
-                    report($e);
-                }
+
+                $deferComparisonId = (int) $comparison->id;
+                $deferMatchKey = $matchKey;
+                $deferGridIndex = $predmerGridIndex;
+                $deferText = $text;
+                $deferKeep = $keepOriginal;
+                $deferLineId = (int) $freshLine->id;
+                $deferUnit = $unitOut;
+                $deferUkupno = $ukupnoOut;
+                app()->terminating(function () use (
+                    $deferComparisonId,
+                    $deferMatchKey,
+                    $deferGridIndex,
+                    $deferText,
+                    $deferKeep,
+                    $deferLineId,
+                    $deferUnit,
+                    $deferUkupno
+                ) {
+                    try {
+                        $c = \App\Models\OfferComparison::query()->find($deferComparisonId);
+                        if (! $c) {
+                            return;
+                        }
+                        $l = $c->lines()->whereKey($deferLineId)->first();
+                        if ($deferGridIndex !== null) {
+                            app(\App\Support\ExcelRecapFormulaLinker::class)->storeCellValue(
+                                $c,
+                                $deferMatchKey,
+                                (int) $deferGridIndex,
+                                $deferText,
+                                $deferKeep
+                            );
+                        }
+                        if ($l) {
+                            $this->writePredmerGridPrice($c->fresh(), $l, $deferUnit, $deferUkupno);
+                        }
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                });
             } catch (\Throwable $e) {
                 report($e);
             }
         }
 
-        // Izmena predmer ćelije (g:N / JM / količina / JC) → Excel formule u pozadini (/formule).
-        // Ne preračunavaj workbook ovde: sync PhpSpreadsheet često timeout-uje pa UI lažno kaže „nije sačuvano”
-        // iako je cell_note već upisan iznad.
+        // Izmena predmer ćelije → Excel formule u pozadini (/formule), ne u ovom requestu.
         $isPredmerGridEdit = $editedGrid
             || $jmKolRole !== null
             || $predmer !== []
