@@ -445,11 +445,13 @@ class ExcelRecapFormulaLinker
         foreach ($comparison->lines()->get([
             'id', 'match_key', 'source_sheet', 'source_file',
             'selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id',
+            'predmer_kolicina', 'predmer_cena', 'predmer_ukupno',
         ]) as $line) {
             $linesById[(int) $line->id] = $line;
         }
         $prepared = [];
         $anyFormula = false;
+        $cellNotes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
 
         foreach ($rows as $row) {
             $sheet = $this->sheetTitle((string) ($row['source_sheet'] ?? ''));
@@ -470,16 +472,32 @@ class ExcelRecapFormulaLinker
             $columnKey = trim($file).'||'.trim($sourceSheet);
             $columnRoles[$columnKey] ??= $this->columnRoles($comparison, $file, $sourceSheet);
             $columns = $this->priceColumns($comparison, $file, $sourceSheet);
-            $stored = is_array($storedRows[(string) ($row['match_key'] ?? '')] ?? null) ? $storedRows[(string) ($row['match_key'] ?? '')] : [];
+            $matchKey = (string) ($row['match_key'] ?? '');
+            $stored = is_array($storedRows[$matchKey] ?? null) ? $storedRows[$matchKey] : [];
             $lineId = (int) ($row['line_id'] ?? 0);
+            $line = $linesById[$lineId] ?? null;
             $overlay = $this->priceOverlay(
-                $linesById[$lineId] ?? null,
+                $line,
                 is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null,
                 is_array($izmena[(string) $lineId] ?? null) ? $izmena[(string) $lineId] : null,
                 $chosen[$lineId] ?? null
             );
+            $kolicina = $this->quantityOverlay(
+                $line,
+                is_array($cellNotes[$matchKey] ?? null) ? $cellNotes[$matchKey] : [],
+                $columns['kolicina']
+            );
+            $cena = is_array($overlay) && isset($overlay['cena']) && is_numeric($overlay['cena']) ? (float) $overlay['cena'] : null;
+            $ukupno = is_array($overlay) && isset($overlay['ukupno']) && is_numeric($overlay['ukupno']) ? (float) $overlay['ukupno'] : null;
+            // Kao kod JC: nova količina odmah ulazi u JC×kol proizvod.
+            if ($cena !== null && $kolicina !== null) {
+                $ukupno = round($cena * $kolicina, 4);
+            } elseif ($ukupno === null && $line instanceof OfferComparisonLine
+                && $line->predmer_ukupno !== null && $line->predmer_ukupno !== '') {
+                $ukupno = (float) $line->predmer_ukupno;
+            }
             $prepared[] = [
-                'match_key' => (string) ($row['match_key'] ?? ''),
+                'match_key' => $matchKey,
                 'sheet' => $sheet,
                 'excel_row' => $excelRow,
                 'cells' => $cells,
@@ -489,12 +507,46 @@ class ExcelRecapFormulaLinker
                 'cena_index' => $columns['cena'],
                 'kolicina_index' => $columns['kolicina'],
                 'ukupno_index' => $columns['ukupno'],
-                'cena' => is_array($overlay) && isset($overlay['cena']) && is_numeric($overlay['cena']) ? (float) $overlay['cena'] : null,
-                'ukupno' => is_array($overlay) && isset($overlay['ukupno']) && is_numeric($overlay['ukupno']) ? (float) $overlay['ukupno'] : null,
+                'cena' => $cena,
+                'kolicina' => $kolicina,
+                'ukupno' => $ukupno,
             ];
         }
 
         return ($anyFormula || $this->gridMode) ? $prepared : [];
+    }
+
+    /**
+     * Količina koju Excel formule vide: izmena ćelije (note) pa predmer_kolicina.
+     * Isti princip kao priceOverlay za JC — bez ovoga izmene količine ne ulaze u workbook.
+     *
+     * @param  array<string, mixed>  $rowNotes
+     */
+    private function quantityOverlay(?OfferComparisonLine $line, array $rowNotes, ?int $qtyIndex): ?float
+    {
+        $candidates = [];
+        if ($qtyIndex !== null) {
+            $candidates[] = 'g:'.$qtyIndex;
+        }
+        $candidates[] = 'p:kolicina';
+        $candidates[] = 'p:kol';
+        foreach ($candidates as $key) {
+            $text = trim((string) ($rowNotes[$key]['text'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $parsed = LocalizedNumber::parse($text) ?? ManualCalcPrice::fromText($text);
+            if ($parsed !== null) {
+                return (float) $parsed;
+            }
+        }
+        if ($line instanceof OfferComparisonLine
+            && $line->predmer_kolicina !== null
+            && $line->predmer_kolicina !== '') {
+            return (float) $line->predmer_kolicina;
+        }
+
+        return null;
     }
 
     /**
@@ -689,10 +741,22 @@ class ExcelRecapFormulaLinker
                 } catch (\Throwable) {
                 }
             }
-            if ($row['ukupno'] !== null && $row['ukupno_index'] !== null) {
+            // Izmena količine mora ući u workbook kao overlay (kao JC), inače =JC*KOL ostaje na staroj kol.
+            if ($row['kolicina'] !== null && ($row['kolicina_index'] ?? null) !== null) {
+                try {
+                    $coord = Coordinate::stringFromColumnIndex(((int) $row['kolicina_index']) + 1).$excelRow;
+                    $overrides[$sheet][$coord] = (float) $row['kolicina'];
+                } catch (\Throwable) {
+                }
+            }
+            $ukupnoOverride = $row['ukupno'] ?? null;
+            if (($row['cena'] ?? null) !== null && ($row['kolicina'] ?? null) !== null) {
+                $ukupnoOverride = round((float) $row['cena'] * (float) $row['kolicina'], 4);
+            }
+            if ($ukupnoOverride !== null && $row['ukupno_index'] !== null) {
                 try {
                     $coord = Coordinate::stringFromColumnIndex(((int) $row['ukupno_index']) + 1).$excelRow;
-                    $overrides[$sheet][$coord] = (float) $row['ukupno'];
+                    $overrides[$sheet][$coord] = (float) $ukupnoOverride;
                 } catch (\Throwable) {
                 }
             }
@@ -770,6 +834,37 @@ class ExcelRecapFormulaLinker
                     $worksheet->setCellValue((string) $coord, (float) $number);
                 } catch (\Throwable $e) {
                     $this->rememberError((string) $coord.': '.$e->getMessage());
+                }
+            }
+            // JC i količina uvek kao input overlay (pre evaluacije), da =JC*KOL vidi novu kol.
+            // Ukupno sa formulom ostaje formula — ne gazimo ga ovde.
+            foreach ($rows as $row) {
+                if ((string) ($row['sheet'] ?? '') !== $title) {
+                    continue;
+                }
+                $excelRow = (int) ($row['excel_row'] ?? 0);
+                if ($excelRow < 1) {
+                    continue;
+                }
+                foreach (['cena_index', 'kolicina_index'] as $idxKey) {
+                    $colIndex = $row[$idxKey] ?? null;
+                    if ($colIndex === null) {
+                        continue;
+                    }
+                    try {
+                        $coord = Coordinate::stringFromColumnIndex(((int) $colIndex) + 1).$excelRow;
+                    } catch (\Throwable) {
+                        continue;
+                    }
+                    $number = $overrides[$title][$coord] ?? null;
+                    if (! is_int($number) && ! is_float($number)) {
+                        continue;
+                    }
+                    try {
+                        $worksheet->setCellValue((string) $coord, (float) $number);
+                    } catch (\Throwable $e) {
+                        $this->rememberError((string) $coord.': '.$e->getMessage());
+                    }
                 }
             }
         }

@@ -1987,8 +1987,9 @@ class OfferComparisonController extends Controller
         }
 
         $qtyRecalc = [];
+        $qtyFormulaCells = [];
         if ($jmKolRole === 'kolicina' && ! preg_match('/^b:\d+:kol$/', $cellKey)) {
-            // Predmer količina: uvek preračunaj JC/ukupno (sa FI ako je izabrana ponuda) + formule.
+            // Predmer količina: odmah JC×kol (kao kod izmene JC), Excel ostale kolone u pozadini.
             try {
                 $freshComparison = $comparison->fresh(['tender', 'bids']);
                 $freshLine = $line->fresh(['values']);
@@ -2009,6 +2010,29 @@ class OfferComparisonController extends Controller
                         'kolicina' => $effectiveQty,
                     ];
                 }
+                $unitOut = isset($composedLine['cena']) && is_numeric($composedLine['cena'])
+                    ? (float) $composedLine['cena']
+                    : null;
+                $ukupnoOut = isset($composedLine['ukupno']) && is_numeric($composedLine['ukupno'])
+                    ? (float) $composedLine['ukupno']
+                    : (($unitOut !== null && $effectiveQty !== null)
+                        ? round($unitOut * $effectiveQty, 4)
+                        : null);
+                if ($ukupnoOut !== null && ($freshLine->predmer_ukupno === null || (float) $freshLine->predmer_ukupno !== $ukupnoOut)) {
+                    $freshLine->update(['predmer_ukupno' => $ukupnoOut]);
+                }
+                // Brzi put kao kod JC: ukupno u grid_rows odmah (prikaz), bez čekanja /formule.
+                // Excel formulu za ukupno ne gazimo — overlay količine u linkeru je vidi pri /formule.
+                $this->writePredmerGridPrice($freshComparison, $freshLine->fresh(), $unitOut, $ukupnoOut);
+                $ukupnoIndex = $this->predmerColumnIndex($freshComparison, $freshLine, 'ukupno');
+                if ($ukupnoIndex !== null && $ukupnoOut !== null) {
+                    $format = \App\Support\OfferPriceFormat::normalize($freshComparison->meta['price_format'] ?? null);
+                    $qtyFormulaCells[] = [
+                        'line_id' => (int) $freshLine->id,
+                        'index' => (int) $ukupnoIndex,
+                        'formatted' => \App\Support\OfferPriceFormat::format($ukupnoOut, $format),
+                    ];
+                }
                 $coverage = $freshLine->priceCoverage(
                     $freshComparison->bids,
                     $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
@@ -2020,7 +2044,11 @@ class OfferComparisonController extends Controller
                     'recalculated' => true,
                     'predmer_qty_updated' => true,
                     'predmer_kolicina' => $effectiveQty,
-                    'composed' => $composedLine,
+                    'composed' => array_merge($composedLine, [
+                        'cena' => $unitOut,
+                        'ukupno' => $ukupnoOut,
+                        'kolicina' => $effectiveQty,
+                    ]),
                     'fali_materijal' => $coverage['fali_materijal'],
                     'fali_izvodjenje' => $coverage['fali_izvodjenje'],
                     'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
@@ -2042,7 +2070,7 @@ class OfferComparisonController extends Controller
         $needsFormula = $isPredmerGridEdit || $recalc !== [] || $qtyRecalc !== [];
         $hasFormulaGrids = $needsFormula && $this->comparisonHasFormulaGrids($comparison);
 
-        $formulaCells = [];
+        $formulaCells = $qtyFormulaCells;
         $formulaPending = $hasFormulaGrids;
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
@@ -3182,13 +3210,23 @@ class OfferComparisonController extends Controller
     {
         // Izmena količine (cell_notes) ima prednost nad originalom u gridu.
         $qtyIndex = $this->predmerColumnIndex($comparison, $line, 'kolicina');
+        $rowNotes = is_array($comparison->meta['cell_notes'][(string) $line->match_key] ?? null)
+            ? $comparison->meta['cell_notes'][(string) $line->match_key]
+            : [];
+        $noteKeys = [];
         if ($qtyIndex !== null) {
-            $noteText = trim((string) ($comparison->meta['cell_notes'][(string) $line->match_key]['g:'.$qtyIndex]['text'] ?? ''));
-            if ($noteText !== '') {
-                $fromNote = LocalizedNumber::parse($noteText) ?? ManualCalcPrice::fromText($noteText);
-                if ($fromNote !== null) {
-                    return $fromNote;
-                }
+            $noteKeys[] = 'g:'.$qtyIndex;
+        }
+        $noteKeys[] = 'p:kolicina';
+        $noteKeys[] = 'p:kol';
+        foreach ($noteKeys as $noteKey) {
+            $noteText = trim((string) ($rowNotes[$noteKey]['text'] ?? ''));
+            if ($noteText === '') {
+                continue;
+            }
+            $fromNote = LocalizedNumber::parse($noteText) ?? ManualCalcPrice::fromText($noteText);
+            if ($fromNote !== null) {
+                return $fromNote;
             }
         }
         if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {

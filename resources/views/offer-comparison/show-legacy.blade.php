@@ -4006,13 +4006,18 @@ document.addEventListener('click', function (e) {
                                 || tr.getAttribute('data-selected-mat')
                                 || 1
                         }));
-                    } else {
-                        // Bez izabrane ponude: preračunaj predmer ukupno = JC × nova kol.
-                        tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach(function (el) {
-                            const kind = el.getAttribute('data-oc-predmer-kind');
-                            if (kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
-                                // Investitorska JC ostaje; ne diraj osim ako server pošalje.
-                            } else if (kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                    }
+                    // Količina → ukupno odmah (kao JC), i kad ima izmenu / izabranu ponudu.
+                    if (data.predmer_qty_updated
+                        && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                        const ukText = fmtPrice(composed.ukupno);
+                        tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                            el.textContent = ukText;
+                            el.setAttribute('data-oc-original', ukText);
+                        });
+                    } else if (!hasOffer) {
+                        tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                            if (composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                                 el.textContent = fmtPrice(composed.ukupno);
                                 el.setAttribute('data-oc-original', fmtPrice(composed.ukupno));
                             }
