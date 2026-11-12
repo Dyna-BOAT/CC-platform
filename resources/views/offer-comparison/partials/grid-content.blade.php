@@ -334,7 +334,7 @@
                     <span class="oc-tab-hint">{{ !empty($includeRecapSheets) ? 'Rekapitulacija učitana' : 'Samo aktivni sheet — rekap na dugme' }}</span>
                 </div>
             @endif
-            <div id="oc-formula-status" class="px-2 py-1 border-bottom bg-white small" hidden></div>
+            <div id="oc-formula-status" class="small" hidden aria-live="polite"></div>
             @foreach($sheetBlocks as $blockKey => $block)
             @php
                 $excelHeaders = $block['headers'];

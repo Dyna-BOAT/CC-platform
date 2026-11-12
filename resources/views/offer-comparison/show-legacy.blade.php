@@ -397,8 +397,24 @@
     }
     #oc-sheet-tabs .btn { font-size: 0.78rem; }
     #oc-sheet-tabs .oc-tab-hint { font-size: 0.72rem; color: #6c757d; margin-left: auto; }
-    #oc-formula-status { font-size: 0.72rem; color: #6c757d; min-height: 1em; }
-    #oc-formula-status.is-busy { color: #0d6efd; }
+    #oc-formula-status {
+        font-size: 0.7rem;
+        color: #adb5bd;
+        letter-spacing: 0.01em;
+        padding: 0.15rem 0.5rem;
+        border: 0;
+        background: transparent;
+        min-height: 0;
+        transition: opacity 0.25s ease, color 0.25s ease;
+    }
+    #oc-formula-status.is-busy {
+        color: #868e96;
+        opacity: 0.9;
+    }
+    #oc-autosave-hint.is-formula-busy {
+        color: #868e96 !important;
+        font-style: italic;
+    }
     .js-oc-sheet-block.oc-sheet-hidden {
         display: none !important;
         content-visibility: hidden;
@@ -3409,7 +3425,7 @@
                 try {
                     formulasRefreshed = await window.ocScheduleFormulaRefresh({
                         soft: true,
-                        label: 'Excel: formule i rekapitulacija…'
+                        label: 'Formule…'
                     });
                 } catch (err) {
                     formulasRefreshed = false;
@@ -4086,7 +4102,7 @@ document.addEventListener('click', function (e) {
             const tr = host.closest('tr');
             window.ocScheduleFormulaRefresh({
                 soft: true,
-                label: 'Excel: formule i rekapitulacija…'
+                label: 'Formule…'
             }).then(function () {
                 if (tr && typeof window.ocRestoreSelectedUnitPrices === 'function') {
                     window.ocRestoreSelectedUnitPrices(tr);
@@ -4681,7 +4697,7 @@ document.addEventListener('click', function (e) {
                             window.ocFlashAutosave('Predmer: oznaka sačuvana');
                         }
                         if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                            window.ocScheduleFormulaRefresh({ label: 'Excel: formule i rekapitulacija…' });
+                            window.ocScheduleFormulaRefresh({ label: 'Formule…' });
                         }
                         if (typeof window.ocRecountFileFill === 'function') {
                             window.ocRecountFileFill();
@@ -5745,18 +5761,61 @@ document.addEventListener('click', function (e) {
         let formulaRefreshTimer = null;
         let formulaRefreshSeq = 0;
         let formulaRefreshWaiters = [];
+        let formulaHintRestore = null;
         function setFormulaStatus(text, busy) {
             const el = document.getElementById('oc-formula-status');
+            const hint = document.getElementById('oc-autosave-hint');
+            if (hint) {
+                if (busy && text) {
+                    if (formulaHintRestore === null) {
+                        formulaHintRestore = {
+                            text: hint.textContent || 'Čuva se odmah',
+                            muted: hint.classList.contains('text-muted'),
+                            success: hint.classList.contains('text-success')
+                        };
+                    }
+                    hint.textContent = text;
+                    hint.classList.add('is-formula-busy');
+                    hint.classList.add('text-muted');
+                    hint.classList.remove('text-success');
+                } else if (formulaHintRestore !== null) {
+                    const restore = formulaHintRestore;
+                    formulaHintRestore = null;
+                    hint.classList.remove('is-formula-busy');
+                    if (text && !busy) {
+                        hint.textContent = text;
+                        hint.classList.toggle('text-success', text.indexOf('nisu') < 0);
+                        hint.classList.toggle('text-muted', text.indexOf('nisu') >= 0);
+                        setTimeout(function () {
+                            if (hint.classList.contains('is-formula-busy')) return;
+                            hint.textContent = restore.text;
+                            hint.classList.toggle('text-muted', restore.muted || !restore.success);
+                            hint.classList.toggle('text-success', !!restore.success);
+                        }, text.indexOf('nisu') >= 0 ? 2200 : 900);
+                    } else {
+                        hint.textContent = restore.text;
+                        hint.classList.toggle('text-muted', restore.muted || !restore.success);
+                        hint.classList.toggle('text-success', !!restore.success);
+                    }
+                }
+            }
             if (!el) return;
-            if (!text) {
+            // Tihi fallback (npr. fragment bez toolbar hint-a) — bez banner trake.
+            if (!text || (hint && busy)) {
                 el.hidden = true;
                 el.textContent = '';
                 el.classList.remove('is-busy');
                 return;
             }
-            el.hidden = false;
-            el.textContent = text;
-            el.classList.toggle('is-busy', !!busy);
+            if (!hint) {
+                el.hidden = false;
+                el.textContent = text;
+                el.classList.toggle('is-busy', !!busy);
+            } else {
+                el.hidden = true;
+                el.textContent = '';
+                el.classList.remove('is-busy');
+            }
         }
         function scheduleFormulaRefresh(opts) {
             const options = opts || {};
@@ -5766,7 +5825,7 @@ document.addEventListener('click', function (e) {
             formulaRefreshTimer = null;
             const seq = ++formulaRefreshSeq;
             // Poseban moment: samo Excel formule / rekap (ne predmer JC×kol).
-            setFormulaStatus(options.label || 'Excel: formule i rekapitulacija…', true);
+            setFormulaStatus(options.label || 'Formule…', true);
             return new Promise(function (resolve) {
                 formulaRefreshWaiters.push(resolve);
                 formulaRefreshTimer = setTimeout(function () {
@@ -5794,15 +5853,13 @@ document.addEventListener('click', function (e) {
                             if (result.ok && !options.soft) {
                                 restoreSelectedUnitPrices();
                             }
-                            setFormulaStatus(result.ok ? 'Excel formule ažurirane' : 'Excel formule nisu uspele', false);
-                            if (result.ok) {
-                                setTimeout(function () { if (seq === formulaRefreshSeq) setFormulaStatus('', false); }, 1800);
-                            }
+                            // Uspeh: samo ugasi hint (bez „uspešno” poruke). Greška ostaje kratko vidljiva.
+                            setFormulaStatus(result.ok ? '' : 'Formule nisu uspele', false);
                             formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(result.ok); });
                         })
                         .catch(function () {
                             if (seq !== formulaRefreshSeq) return;
-                            setFormulaStatus('Excel formule nisu uspele', false);
+                            setFormulaStatus('Formule nisu uspele', false);
                             formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(false); });
                         });
                 }, 120);
@@ -6178,7 +6235,7 @@ document.addEventListener('click', function (e) {
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
                         window.ocScheduleFormulaRefresh({
                             soft: true,
-                            label: 'Excel: formule i rekapitulacija…'
+                            label: 'Formule…'
                         });
                     }
                     if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
@@ -6335,7 +6392,7 @@ document.addEventListener('click', function (e) {
                     }
                     flashAutosave('Predmer: izbor sačuvan');
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                        window.ocScheduleFormulaRefresh({ label: 'Excel: formule i rekapitulacija…' });
+                        window.ocScheduleFormulaRefresh({ label: 'Formule…' });
                     }
                     const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {

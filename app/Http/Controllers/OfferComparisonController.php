@@ -2032,7 +2032,9 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // Izmena predmer ćelije (g:N / JM / količina / JC) → preračun Excel formula koje je referenciraju.
+        // Izmena predmer ćelije (g:N / JM / količina / JC) → Excel formule u pozadini (/formule).
+        // Ne preračunavaj workbook ovde: sync PhpSpreadsheet često timeout-uje pa UI lažno kaže „nije sačuvano”
+        // iako je cell_note već upisan iznad.
         $isPredmerGridEdit = $editedGrid
             || $jmKolRole !== null
             || $predmer !== []
@@ -2042,18 +2044,6 @@ class OfferComparisonController extends Controller
 
         $formulaCells = [];
         $formulaPending = $hasFormulaGrids;
-        if ($hasFormulaGrids && $isPredmerGridEdit) {
-            try {
-                $formulaCells = $this->formulaCellsAfterPriceChoice(
-                    $comparison->fresh(['lines', 'bids']),
-                    $line->fresh()
-                );
-                $formulaPending = $formulaCells === [];
-            } catch (\Throwable $e) {
-                report($e);
-                $formulaPending = true;
-            }
-        }
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
         // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
