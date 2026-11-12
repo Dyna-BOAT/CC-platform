@@ -3899,10 +3899,16 @@ document.addEventListener('click', function (e) {
     }
 
     function applySavedCellNote(host, data) {
-        const note = host.querySelector('.js-oc-cell-note');
+        let note = host.querySelector('.js-oc-cell-note');
         const editor = host.querySelector('.js-oc-cell-editor');
         const eyeBtn = host.querySelector('.js-oc-cell-eye');
-        if (!note) return;
+        if (!note) {
+            note = document.createElement('div');
+            note.className = 'js-oc-cell-note oc-cell-note d-none';
+            note.innerHTML = '<span class="js-oc-cell-note-text"></span>';
+            if (editor && editor.parentNode) editor.parentNode.insertBefore(note, editor);
+            else host.appendChild(note);
+        }
         const saved = String((data && data.text) || '').trim();
         const keepOriginal = !!(data && data.keep_original);
         paintCellNoteText(note, saved, keepOriginal);
@@ -3965,6 +3971,50 @@ document.addEventListener('click', function (e) {
             const icon = eyeBtn.querySelector('i');
             if (icon) icon.className = 'bi bi-stopwatch';
             eyeBtn.title = 'Istorija izmena';
+        }
+        const toolsKey = (host.querySelector('.js-oc-cell-tools') || {}).getAttribute
+            ? (host.querySelector('.js-oc-cell-tools').getAttribute('data-cell-key') || '')
+            : '';
+        const isQtyHost = !!(host.querySelector('[data-oc-predmer-kind="kolicina"]')
+            || host.getAttribute('data-bid-kind') === 'kolicina'
+            || data.jm_qty_role === 'kolicina'
+            || data.predmer_qty_updated
+            || /^(g:\d+|p:(kol|kolicina))$/.test(toolsKey));
+        // Lokalni fallback: i bez predmer_qty_updated ofarbaj ukupno = JC × nova kol.
+        if (isQtyHost && saved !== '' && !predmerPricesHidden()) {
+            const tr = host.closest('tr');
+            if (tr) {
+                let qtyRaw = String(saved).replace(/\u00a0/g, '').replace(/\s/g, '');
+                if (qtyRaw.indexOf(',') >= 0) qtyRaw = qtyRaw.replace(/\./g, '').replace(',', '.');
+                let qtyN = Number(qtyRaw);
+                if (!Number.isFinite(qtyN)) {
+                    qtyN = Number(String(data.predmer_kolicina ?? '').replace(',', '.'));
+                }
+                if (Number.isFinite(qtyN)) {
+                    tr.setAttribute('data-oc-kolicina', String(qtyN));
+                    let unit = NaN;
+                    const composedCena = (data.composed && data.composed.cena != null) ? data.composed.cena : tr.getAttribute('data-composed-cena');
+                    if (composedCena !== null && composedCena !== undefined && composedCena !== '') {
+                        unit = Number(String(composedCena).replace(/\s/g, '').replace(',', '.'));
+                    }
+                    if (!Number.isFinite(unit)) {
+                        const cenaEl = tr.querySelector('[data-oc-predmer-kind="cena"]');
+                        let raw = String((cenaEl && (cenaEl.getAttribute('data-oc-original') || cenaEl.textContent)) || '').replace(/\u00a0/g, '').replace(/\s/g, '');
+                        if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
+                        unit = Number(raw);
+                    }
+                    if (Number.isFinite(unit)) {
+                        const uk = Math.round(unit * qtyN * 10000) / 10000;
+                        const ukText = fmtPrice(uk);
+                        tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                            el.textContent = ukText;
+                            el.setAttribute('data-oc-original', ukText);
+                        });
+                        tr.setAttribute('data-composed-ukupno', String(uk));
+                        tr.setAttribute('data-ukupno-marza', String(uk));
+                    }
+                }
+            }
         }
         if (data && (data.recalculated || data.predmer_qty_updated)) {
             const tr = host.closest('tr');
@@ -4135,10 +4185,19 @@ document.addEventListener('click', function (e) {
             return Promise.resolve(false);
         }
         const input = editor.querySelector('.js-oc-cell-input');
-        const text = input ? String(input.value || '').trim() : '';
+        // textSnapshot sa Enter-a ima prednost — blur može da stigne pre čitanja value.
+        const text = (options.text !== undefined && options.text !== null)
+            ? String(options.text).trim()
+            : (input ? String(input.value || '').trim() : '');
         const noteTextEl = note.querySelector('.js-oc-cell-note-text');
-        const previous = ((noteTextEl ? noteTextEl.textContent : note.textContent) || '').trim();
-        if (!options.force && text === previous) {
+        const previous = ((noteTextEl ? noteTextEl.textContent : note.textContent) || '').trim()
+            .replace(/^\s*Izmena\s*/i, '')
+            .trim();
+        const openedWith = input ? String(input.getAttribute('data-oc-original') || '').trim() : '';
+        // Prvi Enter na originalu bez izmene note-a: ne šalji isti broj kao „izmenu”.
+        // Prava izmena: text !== previous (ili text !== ono što je bilo u editoru na open).
+        const unchanged = text === previous || (previous === '' && openedWith !== '' && text === openedWith);
+        if (!options.force && unchanged) {
             if (options.close) editor.classList.add('d-none');
             return Promise.resolve(true);
         }
@@ -4211,12 +4270,12 @@ document.addEventListener('click', function (e) {
         const editor = host.querySelector('.js-oc-cell-editor');
         if (!editor || editor.classList.contains('d-none')) return Promise.resolve(false);
         host.removeAttribute('data-oc-note-cancel');
-        // Odmah zatvori UI — čuvanje ide u pozadini.
-        editor.classList.add('d-none');
         const input = editor.querySelector('.js-oc-cell-input');
+        // Sačuvaj value PRE blur/hide — inače Enter često „ništa ne uradi”.
+        const textSnapshot = input ? String(input.value || '').trim() : '';
+        editor.classList.add('d-none');
         if (input && document.activeElement === input) input.blur();
-        return saveCellNote(host, { close: true }).then(function (ok) {
-            // Keep closed after Enter; alert already shown on failure. Pencil reopens if needed.
+        return saveCellNote(host, { close: true, text: textSnapshot }).then(function (ok) {
             return ok;
         });
     }
@@ -4815,12 +4874,13 @@ document.addEventListener('click', function (e) {
         if (isEnter && !e.shiftKey) {
             e.preventDefault();
             e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
             const host = input.closest('td');
             if (host) confirmCellNote(host);
         }
     }
+    // Samo na gridu — document+grid capture je ranije dva puta gasio Enter.
     grid.addEventListener('keydown', onCellInputKey, true);
-    document.addEventListener('keydown', onCellInputKey, true);
     // Bid grid ćelije (osim JM/količine): ako postoji izmena, prikaži je umesto originala.
     // JM/količina: original + izmena ostaju oba vidljiva (oc-cell-has-izmena).
     grid.querySelectorAll('td[data-oc-bid-grid-cell="1"]').forEach(function (host) {

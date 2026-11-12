@@ -2021,9 +2021,6 @@ class OfferComparisonController extends Controller
                 if ($ukupnoOut !== null && ($freshLine->predmer_ukupno === null || (float) $freshLine->predmer_ukupno !== $ukupnoOut)) {
                     $freshLine->update(['predmer_ukupno' => $ukupnoOut]);
                 }
-                // Brzi put kao kod JC: ukupno u grid_rows odmah (prikaz), bez čekanja /formule.
-                // Excel formulu za ukupno ne gazimo — overlay količine u linkeru je vidi pri /formule.
-                $this->writePredmerGridPrice($freshComparison, $freshLine->fresh(), $unitOut, $ukupnoOut);
                 $ukupnoIndex = $this->predmerColumnIndex($freshComparison, $freshLine, 'ukupno');
                 if ($ukupnoIndex !== null && $ukupnoOut !== null) {
                     $format = \App\Support\OfferPriceFormat::normalize($freshComparison->meta['price_format'] ?? null);
@@ -2033,13 +2030,20 @@ class OfferComparisonController extends Controller
                         'formatted' => \App\Support\OfferPriceFormat::format($ukupnoOut, $format),
                     ];
                 }
-                $coverage = $freshLine->priceCoverage(
-                    $freshComparison->bids,
-                    $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
-                    $freshComparison
-                );
-                $freshComparison->loadMissing('lines');
-                $gaps = $this->priceGapRows($freshComparison);
+                $coverage = ['fali_materijal' => false, 'fali_izvodjenje' => false, 'fali_kolicina' => false];
+                $gaps = [];
+                try {
+                    $coverage = $freshLine->priceCoverage(
+                        $freshComparison->bids,
+                        $freshComparison->sheetIsMaterialOnly($freshLine->source_file, $freshLine->source_sheet),
+                        $freshComparison
+                    );
+                    $freshComparison->loadMissing('lines');
+                    $gaps = $this->priceGapRows($freshComparison);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+                // Odgovor UI-ju PRVO — teški hydrate/write ne sme da proguta qtyRecalc.
                 $qtyRecalc = [
                     'recalculated' => true,
                     'predmer_qty_updated' => true,
@@ -2049,12 +2053,17 @@ class OfferComparisonController extends Controller
                         'ukupno' => $ukupnoOut,
                         'kolicina' => $effectiveQty,
                     ]),
-                    'fali_materijal' => $coverage['fali_materijal'],
-                    'fali_izvodjenje' => $coverage['fali_izvodjenje'],
+                    'fali_materijal' => $coverage['fali_materijal'] ?? false,
+                    'fali_izvodjenje' => $coverage['fali_izvodjenje'] ?? false,
                     'fali_kolicina' => $coverage['fali_kolicina'] ?? false,
                     'gaps' => $gaps,
                     'missing_materijal_count' => count($gaps),
                 ];
+                try {
+                    $this->writePredmerGridPrice($freshComparison, $freshLine->fresh(), $unitOut, $ukupnoOut);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             } catch (\Throwable $e) {
                 report($e);
             }
