@@ -15,7 +15,9 @@
                 @endif
             </h2>
             <p class="text-muted mb-0 small">
-                @if($tender)
+                @if(($predmerSource ?? 'drive') === 'local')
+                    Nova analiza prima samo fajlove otpremljene sa računara.
+                @elseif($tender)
                     Poređenja ovog tendera. Predmer se uzima iz tenderske dokumentacije, ponude sa liste upita.
                 @elseif($project)
                     Poređenja ovog projekta.
@@ -32,6 +34,29 @@
     @endif
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
+    @if($canManagePredmerSource ?? false)
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="fw-semibold mb-1">Podešavanje izvora predmera</h5>
+                <p class="small text-muted mb-3">Vidi samo administrator. Važi za svaku novu analizu.</p>
+                <form method="POST" action="{{ route('offer-comparison.predmer-source') }}" class="d-flex flex-column gap-2">
+                    @csrf
+                    <label class="form-check">
+                        <input class="form-check-input" type="radio" name="predmer_source" value="drive" @checked(($predmerSource ?? 'drive') === 'drive')>
+                        <span class="form-check-label">Tenderska dokumentacija — Excel se bira iz foldera tendera</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="radio" name="predmer_source" value="local" @checked(($predmerSource ?? 'drive') === 'local')>
+                        <span class="form-check-label">Samo sa računara — Drive i lista upita se ne koriste</span>
+                    </label>
+                    <div>
+                        <button type="submit" class="btn btn-outline-dark btn-sm">Sačuvaj podešavanje</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     @endif
 
     <div class="card mb-4">

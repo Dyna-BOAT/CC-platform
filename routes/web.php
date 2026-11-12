@@ -1126,6 +1126,8 @@ Route::post('/tender/{tender}/grupa/{grupa}/upload', [AnalizaPonudaController::c
 Route::middleware(['auth'])->group(function () {
     Route::get('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'index'])
         ->name('offer-comparison.index');
+    Route::post('/poredjenje-ponuda/izvor-predmera', [\App\Http\Controllers\OfferComparisonController::class, 'updatePredmerSource'])
+        ->name('offer-comparison.predmer-source');
     Route::get('/poredjenje-ponuda/novo', [\App\Http\Controllers\OfferComparisonController::class, 'create'])
         ->name('offer-comparison.create');
     Route::get('/poredjenje-ponuda/lista-dokumenta', [\App\Http\Controllers\OfferComparisonController::class, 'listaDocuments'])

@@ -35,6 +35,7 @@ use App\Support\CellNoteHistory;
 use App\Support\ExcelSheetCopy;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
+use App\Support\OfferComparisonSource;
 use App\Support\OfferPriceFormat;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\PredmerCommercialAccess;
@@ -133,6 +134,8 @@ class OfferComparisonController extends Controller
         $user = Auth::user();
         $canDeleteVariant = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
         $canDeleteTenderComparisons = $canDeleteVariant && $tender !== null;
+        $canManagePredmerSource = (bool) $canDeleteVariant && Schema::hasTable('offer_comparison_settings');
+        $predmerSource = OfferComparisonSource::mode();
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -147,8 +150,33 @@ class OfferComparisonController extends Controller
             'canCopyComparison',
             'canViewLog',
             'canDeleteVariant',
-            'canDeleteTenderComparisons'
+            'canDeleteTenderComparisons',
+            'canManagePredmerSource',
+            'predmerSource'
         ));
+    }
+
+    public function updatePredmerSource(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless(
+            $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']),
+            403
+        );
+
+        abort_unless(Schema::hasTable('offer_comparison_settings'), 503, 'Tabela offer_comparison_settings nije kreirana — pokreni migracije.');
+
+        $data = $request->validate([
+            'predmer_source' => 'required|in:drive,local',
+        ]);
+        OfferComparisonSource::save($data['predmer_source']);
+
+        return back()->with(
+            'success',
+            $data['predmer_source'] === OfferComparisonSource::LOCAL
+                ? 'Nova analiza prima samo fajlove sa računara.'
+                : 'Nova analiza uzima predmer iz tenderske dokumentacije.'
+        );
     }
 
     public function destroyTenderComparisons(Tender $tender)
@@ -269,7 +297,7 @@ class OfferComparisonController extends Controller
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
         $hasContext = (bool) ($tenderId || $projectId);
-        $localOnly = (bool) config('services.offer_comparison.local_only');
+        $localOnly = OfferComparisonSource::localOnly();
 
         // Okačeni dokumenti sa liste upita — samo ako postoji tender/projekat
         $listaDocs = $hasContext && ! $localOnly
@@ -440,7 +468,7 @@ class OfferComparisonController extends Controller
             'predmer_file_ids.*' => 'string|max:128',
         ]);
 
-        $localOnly = (bool) config('services.offer_comparison.local_only');
+        $localOnly = OfferComparisonSource::localOnly();
         $predmerFileId = OfferComparisonRunner::extractDriveFileId($data['predmer_drive_url'] ?? null);
         $predmerUploads = $this->collectPredmerUploads($request);
         $hasPredmerUpload = $predmerUploads !== [];
