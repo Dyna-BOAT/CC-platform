@@ -5188,11 +5188,65 @@ class OfferComparisonController extends Controller
         }
         $comparison->load(['lines', 'bids']);
 
-        // Poseban moment: samo Excel formule / rekapitulacija (ne predmer compose).
+        $calculatedAt = now()->toIso8601String();
+        $linker = app(\App\Support\ExcelRecapFormulaLinker::class);
+        try {
+            // Ceo workbook (rekap SUM-ovi treba sve sheetove).
+            $formulaCells = $linker->responseCells($comparison->fresh(), []);
+            $errors = $linker->errors();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'ok' => false,
+                'calc_phase' => 'excel_formulas',
+                'formula_cells' => [],
+                'cell_count' => 0,
+                'recap_included' => false,
+                'recap_cell_count' => 0,
+                'calculated_at' => $calculatedAt,
+                'errors' => [trim($e->getMessage()) !== '' ? $e->getMessage() : 'Formule nisu izračunate.'],
+                'message' => 'Formule nisu uspele',
+            ], 500);
+        }
+
+        $recapCellCount = 0;
+        $recapSheets = [];
+        foreach ($formulaCells as $cell) {
+            $sheet = trim((string) ($cell['sheet'] ?? ''));
+            if ($sheet === '') {
+                continue;
+            }
+            $isRecap = \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet)
+                || ExcelSheetCopy::isRecapSheet($comparison, '', $sheet);
+            if (! $isRecap) {
+                continue;
+            }
+            $recapCellCount++;
+            $recapSheets[$sheet] = true;
+        }
+
+        $comparison->refresh();
+        $cacheAt = $comparison->meta['excel_formula_value_cache']['at'] ?? $calculatedAt;
+        $hasFormulaGrids = $this->comparisonHasFormulaGrids($comparison);
+        // Rekap je u obračunu ako postoje formula gridovi (ceo workbook) ili smo dobili rekap ćelije.
+        $recapIncluded = $hasFormulaGrids || $recapCellCount > 0 || $recapSheets !== [];
+
         return response()->json([
             'success' => true,
+            'ok' => true,
             'calc_phase' => 'excel_formulas',
-            'formula_cells' => $this->formulaCellsAfterPriceChoice($comparison),
+            'formula_cells' => $formulaCells,
+            'cell_count' => count($formulaCells),
+            'recap_included' => $recapIncluded,
+            'recap_cell_count' => $recapCellCount,
+            'recap_sheets' => array_keys($recapSheets),
+            'calculated_at' => is_string($cacheAt) && $cacheAt !== '' ? $cacheAt : $calculatedAt,
+            'errors' => array_values(array_slice($errors, 0, 20)),
+            'message' => $errors === []
+                ? 'Formule gotove'
+                : 'Formule gotove (sa upozorenjima)',
         ]);
     }
 

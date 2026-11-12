@@ -5977,9 +5977,40 @@ document.addEventListener('click', function (e) {
         let formulaRefreshSeq = 0;
         let formulaRefreshWaiters = [];
         let formulaHintRestore = null;
+        function formulaStatusIsError(text) {
+            const t = String(text || '').toLowerCase();
+            return t.indexOf('nisu') >= 0 || t.indexOf('grešk') >= 0;
+        }
+        function formatFormulaDoneStatus(data) {
+            if (!data || typeof data !== 'object') return 'Formule gotove';
+            const cells = Number(data.cell_count);
+            const recap = !!data.recap_included;
+            const recapCells = Number(data.recap_cell_count);
+            const errors = Array.isArray(data.errors) ? data.errors.filter(Boolean) : [];
+            const atRaw = String(data.calculated_at || '');
+            let clock = '';
+            if (atRaw) {
+                const d = new Date(atRaw);
+                if (!isNaN(d.getTime())) {
+                    clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                }
+            }
+            const parts = [errors.length ? 'Formule gotove (upozorenja)' : 'Formule gotove'];
+            if (Number.isFinite(cells)) parts.push(cells + ' ćel.');
+            if (recap) {
+                parts.push(Number.isFinite(recapCells) && recapCells > 0
+                    ? ('rekap ' + recapCells)
+                    : 'rekap da');
+            } else {
+                parts.push('rekap —');
+            }
+            if (clock) parts.push(clock);
+            return parts.join(' · ');
+        }
         function setFormulaStatus(text, busy) {
             const el = document.getElementById('oc-formula-status');
             const hint = document.getElementById('oc-autosave-hint');
+            const isErr = !busy && formulaStatusIsError(text);
             if (hint) {
                 if (busy && text) {
                     if (formulaHintRestore === null) {
@@ -5992,25 +6023,32 @@ document.addEventListener('click', function (e) {
                     hint.textContent = text;
                     hint.classList.add('is-formula-busy');
                     hint.classList.add('text-muted');
-                    hint.classList.remove('text-success');
+                    hint.classList.remove('text-success', 'text-danger');
+                    if (text) hint.setAttribute('title', text);
                 } else if (formulaHintRestore !== null) {
                     const restore = formulaHintRestore;
                     formulaHintRestore = null;
                     hint.classList.remove('is-formula-busy');
                     if (text && !busy) {
                         hint.textContent = text;
-                        hint.classList.toggle('text-success', text.indexOf('nisu') < 0);
-                        hint.classList.toggle('text-muted', text.indexOf('nisu') >= 0);
+                        hint.classList.toggle('text-success', !isErr);
+                        hint.classList.toggle('text-muted', isErr && text.indexOf('upozoren') < 0);
+                        hint.classList.toggle('text-danger', text.indexOf('nisu') >= 0);
+                        hint.setAttribute('title', text);
                         setTimeout(function () {
                             if (hint.classList.contains('is-formula-busy')) return;
                             hint.textContent = restore.text;
+                            hint.classList.remove('text-danger');
                             hint.classList.toggle('text-muted', restore.muted || !restore.success);
                             hint.classList.toggle('text-success', !!restore.success);
-                        }, text.indexOf('nisu') >= 0 ? 2200 : 900);
+                            hint.setAttribute('title', 'Izbori cena i izmene ćelija');
+                        }, isErr ? 2800 : 2200);
                     } else {
                         hint.textContent = restore.text;
+                        hint.classList.remove('text-danger');
                         hint.classList.toggle('text-muted', restore.muted || !restore.success);
                         hint.classList.toggle('text-success', !!restore.success);
+                        hint.setAttribute('title', 'Izbori cena i izmene ćelija');
                     }
                 }
             }
@@ -6068,9 +6106,12 @@ document.addEventListener('click', function (e) {
                             if (result.ok) {
                                 restoreSelectedUnitPrices();
                             }
-                            // Uspeh: samo ugasi hint (bez „uspešno” poruke). Greška ostaje kratko vidljiva.
-                            setFormulaStatus(result.ok ? '' : 'Formule nisu uspele', false);
-                            formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(result.ok); });
+                            const doneOk = !!(result.ok && result.data && (result.data.ok !== false) && result.data.success !== false);
+                            const statusText = doneOk
+                                ? formatFormulaDoneStatus(result.data)
+                                : ((result.data && result.data.message) || 'Formule nisu uspele');
+                            setFormulaStatus(statusText, false);
+                            formulaRefreshWaiters.splice(0).forEach(function (waiter) { waiter(doneOk); });
                         })
                         .catch(function () {
                             if (seq !== formulaRefreshSeq) return;
