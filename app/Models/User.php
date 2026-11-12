@@ -16,6 +16,11 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasRoles;
 
     /**
+     * Users table PK is named primary_key (see create_users_table migration).
+     */
+    protected $primaryKey = 'primary_key';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>

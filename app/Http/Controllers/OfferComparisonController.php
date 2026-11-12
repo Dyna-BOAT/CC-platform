@@ -597,7 +597,7 @@ class OfferComparisonController extends Controller
                 if ($tenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
-                        'Izaberi bar jedan dokument iz finalne verzije tendera.'
+                        'Izaberi dokument iz finalne verzije ili uploaduj lokalni Excel predmer sa računara.'
                     );
                 }
                 $fromTenderDocs = true;
@@ -613,7 +613,7 @@ class OfferComparisonController extends Controller
                 if ($availableTenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
-                        'U tenderskoj dokumentaciji nema Excel predmera za ovaj tender.'
+                        'U tenderskoj dokumentaciji nema Excel predmera. Uploaduj lokalni Excel predmer sa računara.'
                     );
                 }
                 $wanted = array_flip($selectedFinalIds);
@@ -624,7 +624,7 @@ class OfferComparisonController extends Controller
                 if ($tenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
-                        'Izaberi bar jedan Excel dokument iz tenderske dokumentacije (ili uploaduj predmer).'
+                        'Izaberi Excel iz tenderske dokumentacije ili uploaduj lokalni predmer sa računara.'
                     );
                 }
                 $fromTenderDocs = true;
@@ -687,45 +687,7 @@ class OfferComparisonController extends Controller
                 .(count($predmerUploads) > 1 ? ' (+'.(count($predmerUploads) - 1).')' : '');
         }
 
-        // Sa tenderom: upload predmera na Drive (Analiza ponuda / Predmer investitora) radi rerun-a
-        if ($hasPredmerUpload && $tenderId && ! $localOnly) {
-            $tender = Tender::find($tenderId);
-            if ($tender) {
-                $folderPath = 'Tenderi/'.$tender->name.'/Analiza ponuda/Predmer investitora';
-                $storage = new TenderStorage;
-                foreach ($predmerUploads as $i => $upload) {
-                    try {
-                        $uploaded = $storage->uploadFile($folderPath, $upload);
-                        TenderDocument::create([
-                            'tender_id' => $tender->id,
-                            'folder_id' => $uploaded['folder_id'] ?? null,
-                            'file_id' => $uploaded['file_id'],
-                            'name' => $uploaded['name'],
-                            'path' => $folderPath,
-                            'link' => 'https://drive.google.com/file/d/'.$uploaded['file_id'].'/view',
-                        ]);
-                        $predmerDriveDocs[] = [
-                            'file_id' => $uploaded['file_id'],
-                            'name' => $uploaded['name'],
-                            'url' => $uploaded['webViewLink']
-                                ?? ('https://drive.google.com/file/d/'.$uploaded['file_id'].'/view'),
-                        ];
-                        if ($i === 0 && ! $predmerFileId) {
-                            $predmerFileId = $uploaded['file_id'];
-                            $predmerUrl = $predmerDriveDocs[0]['url'];
-                        } elseif ($i > 0) {
-                            $predmerExtraFileIds[] = $uploaded['file_id'];
-                        }
-                    } catch (\Throwable $e) {
-                        \Log::warning('Predmer investitora Drive upload failed', [
-                            'tender_id' => $tenderId,
-                            'file' => $upload->getClientOriginalName(),
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
-                }
-            }
-        }
+        // Local predmer/bid uploads stay under offer-comparisons/{id}/sources — not mirrored to Drive.
 
         $comparison = OfferComparison::create([
             'project_id' => $projectId,
@@ -736,8 +698,8 @@ class OfferComparisonController extends Controller
                 .($grupaLabel ? $grupaLabel.' · ' : '')
                 .now()->format('d.m.Y H:i')
             ),
-            'predmer_drive_file_id' => $predmerFileId,
-            'predmer_url' => $predmerUrl,
+            'predmer_drive_file_id' => $hasPredmerUpload ? null : $predmerFileId,
+            'predmer_url' => $hasPredmerUpload ? null : $predmerUrl,
             'predmer_name' => $predmerName,
             'status' => 'draft',
             'meta' => array_filter([
@@ -758,19 +720,28 @@ class OfferComparisonController extends Controller
 
         $localPaths = [];
         try {
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+
             if ($hasPredmerUpload) {
                 $paths = [];
-                foreach ($predmerUploads as $upload) {
-                    $paths[] = $runner->storeUploadedTemp($upload);
+                foreach ($predmerUploads as $i => $upload) {
+                    $paths[] = $runner->storeUploadedSource($comparison, $upload, 'predmer_'.$i);
                 }
                 $localPaths['predmer'] = $paths[0];
                 if (count($paths) > 1) {
                     $localPaths['predmer_extra'] = array_slice($paths, 1);
                 }
-            } elseif ($baselineBidLocalIndex !== null) {
-                $localPaths['predmer'] = $runner->storeUploadedTemp(
-                    $request->file('bids.'.$baselineBidLocalIndex.'.file')
+                $meta['local_predmer_paths'] = array_map(
+                    static fn (string $p) => $runner->sourceRelativePath($comparison, $p),
+                    $paths
                 );
+                $comparison->update(['meta' => $meta]);
+            } elseif ($baselineBidLocalIndex !== null) {
+                $upload = $request->file('bids.'.$baselineBidLocalIndex.'.file');
+                $path = $runner->storeUploadedSource($comparison, $upload, 'predmer_baseline');
+                $localPaths['predmer'] = $path;
+                $meta['local_predmer_paths'] = [$runner->sourceRelativePath($comparison, $path)];
+                $comparison->update(['meta' => $meta]);
             }
 
             foreach ($bidRows as $order => $row) {
@@ -793,9 +764,13 @@ class OfferComparisonController extends Controller
                     'selected_sheets' => $bidSheets,
                 ]);
                 if ($row['has_file'] && $row['index'] !== null) {
-                    $localPaths['bid_'.$bid->id] = $runner->storeUploadedTemp(
-                        $request->file('bids.'.$row['index'].'.file')
-                    );
+                    // Skip re-storing the same file used as baseline predmer when it is also first bid.
+                    $upload = $request->file('bids.'.$row['index'].'.file');
+                    $path = $runner->storeUploadedSource($comparison, $upload, 'bid_'.$bid->id);
+                    $localPaths['bid_'.$bid->id] = $path;
+                    $bidMeta = is_array($bid->meta) ? $bid->meta : [];
+                    $bidMeta['local_source_path'] = $runner->sourceRelativePath($comparison, $path);
+                    $bid->update(['meta' => $bidMeta]);
                 }
             }
 
@@ -818,7 +793,6 @@ class OfferComparisonController extends Controller
                     ? 'Obrada je pokrenuta u pozadini.'
                     : 'Analiza je kreirana, ali pozadinski proces nije startovao — klikni „Pokreni obradu ponovo”.');
         } catch (\Throwable $e) {
-            $this->cleanupLocalPaths($localPaths);
             $comparison->update([
                 'status' => 'failed',
                 'error_message' => $e->getMessage(),

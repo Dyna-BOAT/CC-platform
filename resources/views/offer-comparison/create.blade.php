@@ -100,8 +100,23 @@
                                 </div>
                             @endforeach
                         </div>
-                        <div class="small text-muted">Označite dokumente koji ulaze u poređenje. Excel i PDF iz ove verzije.</div>
+                        <div class="small text-muted mb-2">Označite dokumente koji ulaze u poređenje. Excel i PDF iz ove verzije.</div>
                     @endif
+                    <div class="row g-2 mb-2 mt-1">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Lokalni predmer (Excel / PDF) @if(($tenderPredmerFiles ?? []) === [])<span class="text-danger">*</span>@endif</label>
+                            <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
+                                   accept=".xlsx,.xls,.xlsm,.csv,.pdf"
+                                   @if(($tenderPredmerFiles ?? []) === []) required @endif>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small">Drive link (opciono — ne mora)</label>
+                            <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
+                                   value="{{ old('predmer_drive_url') }}"
+                                   placeholder="https://drive.google.com/file/d/.../view">
+                        </div>
+                    </div>
+                    <div class="small text-muted">Lokalni fajl se čuva samo u analizi, ne na Google Drive.</div>
                 @elseif($tender ?? null)
                     @if($tenderPredmerError)
                         <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
@@ -136,45 +151,45 @@
                             @endforeach
                         </div>
                     @else
-                        <div class="alert alert-warning py-2 small mb-2">
-                            U tenderskoj dokumentaciji nema Excel predmera
-                            (Drive nije povezan ili folder još nema fajl). Uploaduj predmer sa računara ispod.
+                        <div class="alert alert-info py-2 small mb-2">
+                            U tenderskoj dokumentaciji nema Excel predmera na Drive-u —
+                            <strong>nije problem</strong>: okači lokalni Excel ispod. Ne mora na Drive.
                         </div>
                     @endif
                     <div class="row g-2 mb-2">
-                        <div class="col-md-7">
-                            <label class="form-label small">Drive link ili file ID (opciono)</label>
-                            <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
-                                   value="{{ old('predmer_drive_url') }}"
-                                   placeholder="https://drive.google.com/file/d/.../view">
-                        </div>
                         <div class="col-md-5">
-                            <label class="form-label small">Upload predmera (Excel)</label>
+                            <label class="form-label small fw-semibold">Lokalni predmer (Excel / PDF) @if(($tenderPredmerFiles ?? []) === [])<span class="text-danger">*</span>@endif</label>
                             <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
                                    accept=".xlsx,.xls,.xlsm,.csv,.pdf"
                                    @if(($tenderPredmerFiles ?? []) === []) required @endif>
                         </div>
+                        <div class="col-md-7">
+                            <label class="form-label small">Drive link (opciono — ne mora)</label>
+                            <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
+                                   value="{{ old('predmer_drive_url') }}"
+                                   placeholder="https://drive.google.com/file/d/.../view">
+                        </div>
                     </div>
                     <div class="small text-muted">
-                        Upload / Drive link zamenjuje izbor iz dokumentacije. Više fajlova — pozicije se spajaju.
+                        Lokalni fajl se čuva samo u analizi, ne na Google Drive. Više fajlova — pozicije se spajaju.
                     </div>
                 @else
                 <div class="row g-2 mb-2">
                     <div class="col-md-7">
-                        <label class="form-label small">Drive link ili file ID</label>
+                        <label class="form-label small">Drive link ili file ID (opciono)</label>
                         <input type="text" name="predmer_drive_url" id="oc-predmer-url" class="form-control"
                                value="{{ old('predmer_drive_url') }}"
                                placeholder="https://drive.google.com/file/d/.../view">
                     </div>
                     <div class="col-md-5">
-                        <label class="form-label small">ili upload (više fajlova)</label>
+                        <label class="form-label small">Lokalni Excel / PDF sa računara</label>
                         <input type="file" name="predmer_files[]" id="oc-predmer-file" class="form-control" multiple
                                accept=".xlsx,.xls,.xlsm,.csv,.pdf">
                     </div>
                 </div>
                 <div class="small text-muted">
-                    Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim ponudama (prva = osnova).
-                    Možeš uploadovati više fajlova — pozicije se spajaju.
+                    Ako ne dodaš predmer, pri potvrdi možeš nastaviti sa priloženim lokalnim ponudama (prva = osnova).
+                    Više fajlova — pozicije se spajaju. Drive nije obavezan.
                 </div>
                 @endif
             </div>
@@ -249,17 +264,22 @@
 
         <div class="card mb-3 border-primary">
             <div class="card-header d-flex justify-content-between align-items-center bg-primary-subtle">
-                <strong>Ponude — ručno dodavanje @if(!($hasContext ?? false))<span class="text-danger">*</span>@endif</strong>
+                <strong>Ponude — lokalni fajlovi / Drive @if(!($hasContext ?? false))<span class="text-danger">*</span>@endif</strong>
                 <button type="button" class="btn btn-sm btn-primary" id="oc-add-bid">+ Dodaj dokument</button>
             </div>
-            <div class="card-body" id="oc-bids"></div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    Okači Excel sa računara (bez Drive-a) ili Drive link. Tip angažovanja: rad / materijal / rad+materijal.
+                </p>
+                <div id="oc-bids"></div>
+            </div>
             <div class="card-footer small text-muted">
                 @if($tender ?? null)
                     Ponude nisu obavezne. Predmer investitora se otvara u gridu i pre pristiglih ponuda.
                 @elseif($hasContext ?? false)
-                    Bar jedan dokument: izbor sa liste, Excel upload ili Google Drive link.
+                    Bar jedan dokument: izbor sa liste, lokalni Excel upload ili Google Drive link.
                 @else
-                    Obavezno bar jedan dokument: Excel upload ili Google Drive link.
+                    Obavezno bar jedan dokument: lokalni Excel upload ili Google Drive link.
                 @endif
             </div>
         </div>
@@ -282,7 +302,7 @@
             </div>
             <div class="modal-body">
                 @if($tender ?? null)
-                    <p class="mb-0">Nema predmera. Uploaduj Excel predmer u polje <strong>Upload predmera</strong> na formi (radi i bez Drive-a), pa potvrdi ponovo.</p>
+                    <p class="mb-0">Nema predmera. Okači <strong>lokalni Excel</strong> u polje „Lokalni predmer” (Drive nije potreban), pa potvrdi ponovo.</p>
                 @else
                     <p class="mb-2">Nisi dodao/la predmer (Drive link ili Excel upload).</p>
                     <p class="mb-0 text-muted small">
@@ -331,11 +351,11 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small">Excel upload</label>
-                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv">
+                <label class="form-label small">Lokalni Excel</label>
+                <input type="file" name="bids[__I__][file]" class="form-control form-control-sm" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
             </div>
             <div class="col-12">
-                <label class="form-label small">Drive link</label>
+                <label class="form-label small">Drive link (opciono ako ima lokalni fajl)</label>
                 <input type="text" name="bids[__I__][drive_url]" class="form-control form-control-sm" placeholder="https://drive.google.com/file/d/...">
             </div>
         </div>
@@ -449,8 +469,9 @@
         btn.addEventListener('click', function () {
             addBidRow();
         });
+        // Always offer at least one local-upload row so analysis can start without Drive.
+        addBidRow('Ponuda A');
         if (!hasContext) {
-            addBidRow('Ponuda A');
             addBidRow('Ponuda B');
         }
     }
@@ -472,10 +493,7 @@
     }
 
     function hasPredmer() {
-        if (fromProjectPredmer) {
-            return document.querySelectorAll('.js-final-doc:checked').length > 0;
-        }
-        if (hasTender) {
+        if (fromProjectPredmer || hasTender) {
             return document.querySelectorAll('.js-final-doc:checked').length > 0 || hasPredmerUploadOrLink();
         }
         return hasPredmerUploadOrLink();
@@ -530,16 +548,8 @@
                 return;
             }
             e.preventDefault();
-            if (fromProjectPredmer) {
-                alert('Izaberi bar jedan dokument iz finalne verzije tendera.');
-                return;
-            }
-            if (hasTender) {
-                if (tenderPredmerCount > 0) {
-                    alert('Izaberi bar jedan dokument iz tenderske dokumentacije, ili uploaduj / nalepi Drive link.');
-                } else {
-                    alert('Dodaj Excel predmer: upload sa računara ili Drive link u polju Predmer investitora.');
-                }
+            if (fromProjectPredmer || hasTender) {
+                alert('Izaberi dokument sa liste ili okači lokalni Excel / PDF predmer sa računara (Drive nije obavezan).');
                 if (predmerCard) {
                     predmerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }

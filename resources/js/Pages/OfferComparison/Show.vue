@@ -87,15 +87,16 @@ watch(() => props.predmer_files, (next) => {
 });
 
 const copyMode = ref(false);
-const copySel = ref(new Set());
+const copySel = ref([]); // list of "rowIndex::colKey"
 const copyAnchor = ref(null);
 
 const stampMode = ref(false);
 const stampBidId = ref('');
 const stampBidRucna = ref(false);
 const stampLabel = ref('');
-const stampSel = ref(new Set());
+const stampSel = ref([]); // list of line_id strings
 const stampAnchor = ref(null);
+const stampDragging = ref(false);
 const stampModal = ref(false);
 const stampMargin = ref('');
 const stampRows = ref([]);
@@ -214,7 +215,11 @@ function changeSheet(key) {
 }
 
 function isStampSelected(lineId) {
-    return stampSel.value.has(String(lineId));
+    return stampSel.value.includes(String(lineId));
+}
+
+function isCopySelected(rowIndex, colKey) {
+    return copySel.value.includes(`${rowIndex}::${colKey}`);
 }
 
 function lineStampedForBid(lineId, bidId) {
@@ -223,13 +228,14 @@ function lineStampedForBid(lineId, bidId) {
 }
 
 function clearCopy() {
-    copySel.value = new Set();
+    copySel.value = [];
     copyAnchor.value = null;
 }
 
 function clearStamp() {
-    stampSel.value = new Set();
+    stampSel.value = [];
     stampAnchor.value = null;
+    stampDragging.value = false;
 }
 
 function endStampMode() {
@@ -254,7 +260,7 @@ function startStamp(bid) {
 function toggleCopyMode() {
     if (stampMode.value) return;
     if (copyMode.value) {
-        if (copySel.value.size === 0) {
+        if (copySel.value.length === 0) {
             copyMode.value = false;
             return;
         }
@@ -283,23 +289,24 @@ function applyCopyClick(rowIndex, colKey, e) {
         const [fr, fc] = copyAnchor.value.split('::');
         const ci1 = Math.min(colList.indexOf(fc), colList.indexOf(toCol));
         const ci2 = Math.max(colList.indexOf(fc), colList.indexOf(toCol));
-        const next = new Set();
+        const next = [];
         for (let r = Math.min(Number(fr), rowIndex); r <= Math.max(Number(fr), rowIndex); r++) {
             for (let c = ci1; c <= ci2; c++) {
-                if (colList[c]) next.add(`${r}::${colList[c]}`);
+                if (colList[c]) next.push(`${r}::${colList[c]}`);
             }
         }
         copySel.value = next;
     } else if (e.ctrlKey || e.metaKey) {
-        const next = new Set(copySel.value);
         const full = `${rowIndex}::${toCol}`;
-        if (next.has(full)) next.delete(full);
-        else next.add(full);
+        const next = [...copySel.value];
+        const at = next.indexOf(full);
+        if (at >= 0) next.splice(at, 1);
+        else next.push(full);
         copySel.value = next;
         copyAnchor.value = full;
     } else {
         const full = `${rowIndex}::${toCol}`;
-        copySel.value = new Set([full]);
+        copySel.value = [full];
         copyAnchor.value = full;
     }
 }
@@ -348,19 +355,29 @@ function isUnitPriceHeader(header) {
     if (header.is_unit_price) return true;
     if (header.kind === 'cena') return true;
     const indexes = props.sheet.unit_price_indexes || [];
-    return indexes.includes(Number(header.index));
+    if (indexes.map(Number).includes(Number(header.index))) return true;
+    const n = String(header.label || '').toLowerCase();
+    if (!n) return false;
+    if (/ukup|total|sum|količ|kolic|qty|quantity/.test(n)) return false;
+    return /cena|price|jc\b|jedinič|jedinic|unit\s*price/.test(n);
+}
+
+function resolveStampLineId(fromEl) {
+    const td = fromEl?.closest?.('td[data-stamp-unit], td.oc-stamp-target');
+    if (!td) return null;
+    const bidId = td.getAttribute('data-bid-id');
+    if (bidId && String(bidId) !== String(stampBidId.value)) return null;
+    return td.getAttribute('data-line-id');
 }
 
 function onGridMouseDown(e) {
+    if (e.target.closest('button, a, input, textarea, select')) return;
     if (stampMode.value) {
         e.preventDefault();
         e.stopPropagation();
-        const td = e.target.closest('td[data-stamp-unit]');
-        if (!td) return;
-        const lineId = td.getAttribute('data-line-id');
+        const lineId = resolveStampLineId(e.target);
         if (!lineId) return;
-        const bidId = td.getAttribute('data-bid-id');
-        if (bidId && String(bidId) !== String(stampBidId.value)) return;
+        stampDragging.value = true;
         applyStampClick(lineId, e);
         return;
     }
@@ -369,10 +386,24 @@ function onGridMouseDown(e) {
     e.stopPropagation();
     const td = e.target.closest('td[data-copy-col]');
     if (!td) return;
-    // Prefer unit-price columns from postavka when selecting ranges for copy.
     const tr = td.closest('tr[data-row-index]');
     if (!tr) return;
     applyCopyClick(Number(tr.getAttribute('data-row-index')), td.getAttribute('data-copy-col'), e);
+}
+
+function onGridMouseOver(e) {
+    if (!stampMode.value || !stampDragging.value) return;
+    if (!(e.buttons & 1)) {
+        stampDragging.value = false;
+        return;
+    }
+    const lineId = resolveStampLineId(e.target);
+    if (!lineId) return;
+    applyStampClick(lineId, { shiftKey: true, ctrlKey: false, metaKey: false });
+}
+
+function onGridMouseUp() {
+    stampDragging.value = false;
 }
 
 function applyStampClick(lineId, e) {
@@ -380,7 +411,7 @@ function applyStampClick(lineId, e) {
     const ids = list.map((r) => String(r.line_id));
     const index = ids.indexOf(String(lineId));
     if (index < 0) {
-        stampSel.value = new Set([String(lineId)]);
+        stampSel.value = [String(lineId)];
         stampAnchor.value = String(lineId);
         return;
     }
@@ -388,19 +419,20 @@ function applyStampClick(lineId, e) {
         const a = ids.indexOf(String(stampAnchor.value));
         const from = Math.min(a, index);
         const to = Math.max(a, index);
-        const next = new Set();
-        for (let i = from; i <= to; i++) next.add(ids[i]);
+        const next = [];
+        for (let i = from; i <= to; i++) next.push(ids[i]);
         stampSel.value = next;
-        stampAnchor.value = String(lineId);
+        // Keep original anchor so drag/Shift range stays stable.
     } else if (e.ctrlKey || e.metaKey) {
-        const next = new Set(stampSel.value);
         const id = String(lineId);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
+        const next = [...stampSel.value];
+        const at = next.indexOf(id);
+        if (at >= 0) next.splice(at, 1);
+        else next.push(id);
         stampSel.value = next;
         stampAnchor.value = id;
     } else {
-        stampSel.value = new Set([String(lineId)]);
+        stampSel.value = [String(lineId)];
         stampAnchor.value = String(lineId);
     }
 }
@@ -408,7 +440,7 @@ function applyStampClick(lineId, e) {
 function openStampReview(useAll = false) {
     const bidId = stampBidId.value;
     const list = visibleRows.value.filter((r) => !r.van_obrade && !r.nije_pozicija);
-    const picked = useAll ? list : list.filter((r) => stampSel.value.has(String(r.line_id)));
+    const picked = useAll ? list : list.filter((r) => stampSel.value.includes(String(r.line_id)));
     const fresh = [];
     let skipped = 0;
     picked.forEach((row) => {
@@ -494,53 +526,6 @@ async function saveStamp() {
         stampStatus.value = '';
     } finally {
         stampSaving.value = false;
-    }
-}
-
-async function pickPrice(row, bid) {
-    if (stampMode.value || copyMode.value) return;
-    if (!canEdit.value) return;
-    if (!row.in_predmer) return;
-    const url = props.urls.select_tpl.replace('__LINE__', String(row.line_id));
-    const tip = bid.tip || 'radimaterijal';
-    let slot = 'puna';
-    if (tip === 'rad') slot = 'rad';
-    else if (tip === 'materijal') slot = 'materijal';
-    const current = tip === 'rad'
-        ? row.selected_rad_bid_id
-        : (tip === 'materijal' ? row.selected_materijal_bid_id : row.selected_bid_id);
-    const bidId = String(current) === String(bid.id) ? null : bid.id;
-    if (bidId !== null && !props.margin.defined) {
-        showFlash('FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.', true);
-        return;
-    }
-    try {
-        const { data } = await axios.post(url, { bid_id: bidId, slot }, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() },
-        });
-        const idx = rows.value.findIndex((r) => r.line_id === row.line_id);
-        if (idx >= 0) {
-            const next = { ...rows.value[idx] };
-            next.selected_bid_id = data.selected_bid_id ?? null;
-            next.selected_rad_bid_id = data.selected_rad_bid_id ?? null;
-            next.selected_materijal_bid_id = data.selected_materijal_bid_id ?? null;
-            rows.value.splice(idx, 1, next);
-            syncRowCoverage(row.line_id, {
-                fali_materijal: !!data.fali_materijal,
-                fali_izvodjenje: !!data.fali_izvodjenje,
-                fali_kolicina: !!data.fali_kolicina,
-            });
-        }
-        const picked = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
-        if (picked && data.composed) {
-            applyPredmerPrices(row.line_id, data.composed);
-        } else if (!picked) {
-            // Clearing selection: leave original grid until formula refresh / next paint.
-        }
-        if (data.formula_pending || data.composed) await refreshFormulas({ force: true });
-        showFlash('Izbor sačuvan');
-    } catch (err) {
-        showFlash(err?.response?.data?.message || 'Izbor cene nije sačuvan.', true);
     }
 }
 
@@ -1598,13 +1583,13 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
         :disabled="stampMode"
         @click="toggleCopyMode"
       >
-        {{ copyMode ? (copySel.size ? `Kopiraj (${copySel.size})` : 'Prekini kopiranje') : 'Selektuj ćelije' }}
+        {{ copyMode ? (copySel.length ? `Kopiraj (${copySel.length})` : 'Prekini kopiranje') : 'Selektuj ćelije' }}
       </button>
     </div>
 
     <div v-if="stampMode" class="alert alert-dark py-2 d-flex flex-wrap align-items-center gap-2">
       <span class="me-auto">
-        Pečat za {{ stampLabel }} · {{ stampSel.size }} označenih —
+        Pečat za {{ stampLabel }} · {{ stampSel.length }} označenih —
         selektuj kolone jedinične cene (predmer iz postavke) ili JC ponude (klik / Ctrl / Shift)
       </span>
       <button type="button" class="btn btn-sm btn-outline-light" @click="endStampMode">Otkaži</button>
@@ -1616,6 +1601,8 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
       class="table-responsive border rounded"
       :class="{ 'oc-copy-mode': copyMode, 'oc-stamp-mode': stampMode }"
       @mousedown.capture="onGridMouseDown"
+      @mouseover.capture="onGridMouseOver"
+      @mouseup.capture="onGridMouseUp"
     >
       <table class="table table-sm table-bordered mb-0 align-middle oc-table js-cmp-table oc-vue-grid">
         <thead class="table-light">
@@ -1680,7 +1667,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
               :data-stamp-unit="stampMode && isUnitPriceHeader(h) ? '1' : null"
               :data-line-id="row.line_id"
               :class="{
-                'oc-copy-sel': copyMode && copySel.has(rowIndex + '::g-' + h.index),
+                'oc-copy-sel': copyMode && isCopySelected(rowIndex, 'g-' + h.index),
                 'oc-unit-price': isUnitPriceHeader(h),
                 'oc-stamp-target': stampMode && isUnitPriceHeader(h),
                 'oc-stamp-sel': stampMode && isUnitPriceHeader(h) && isStampSelected(row.line_id),
@@ -1696,7 +1683,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
                   :data-copy-col="'b-' + bid.id + '-kolicina'"
                   :class="[
                     row.bids?.[bid.id]?.css,
-                    { 'oc-copy-sel': copyMode && copySel.has(rowIndex + '::b-' + bid.id + '-kolicina') },
+                    { 'oc-copy-sel': copyMode && isCopySelected(rowIndex, 'b-' + bid.id + '-kolicina') },
                   ]"
                 >
                   {{ fmt(row.bids?.[bid.id]?.kolicina) }}
@@ -1709,7 +1696,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
                   :class="[
                     row.bids?.[bid.id]?.css,
                     {
-                      'oc-copy-sel': copyMode && copySel.has(rowIndex + '::b-' + bid.id + '-cena'),
+                      'oc-copy-sel': copyMode && isCopySelected(rowIndex, 'b-' + bid.id + '-cena'),
                       'oc-stamp-target': stampMode && String(stampBidId) === String(bid.id),
                       'oc-stamp-sel': stampMode && isStampSelected(row.line_id) && String(stampBidId) === String(bid.id),
                       'oc-picked': isPicked(row, bid),
@@ -1742,7 +1729,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
                   :data-copy-col="'b-' + bid.id + '-ukupno'"
                   :class="[
                     row.bids?.[bid.id]?.css,
-                    { 'oc-copy-sel': copyMode && copySel.has(rowIndex + '::b-' + bid.id + '-ukupno') },
+                    { 'oc-copy-sel': copyMode && isCopySelected(rowIndex, 'b-' + bid.id + '-ukupno') },
                   ]"
                 >
                   {{ fmt(row.bids?.[bid.id]?.ukupno) }}
@@ -1911,6 +1898,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 <style scoped>
 .oc-vue-grid th, .oc-vue-grid td { white-space: nowrap; font-size: 0.82rem; }
 .oc-vue-grid td :deep(span) { white-space: normal; }
+.oc-copy-mode, .oc-stamp-mode { user-select: none; -webkit-user-select: none; }
 .oc-copy-mode td { cursor: cell; }
 .oc-copy-sel { box-shadow: inset 0 0 0 2px #198754; background: #e8f6ee !important; }
 .oc-stamp-mode .oc-stamp-target { cursor: cell; box-shadow: inset 0 0 0 1px rgba(33,37,41,.35); }
