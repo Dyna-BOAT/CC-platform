@@ -1141,26 +1141,18 @@ class FinanceController extends Controller
     public function kontoStavke(Request $request)
     {
         @set_time_limit(90);
-        // Read-only pregled stavki kada se dolazi iz Bilansa uspeha / Bilansa stanja
-        // (?from_bilans=1). Tada nema filter forme i nema admin/direktor restrikcije —
-        // dovoljno je da je korisnik prošao opšti CheckFinanceAccess middleware.
+        // Iz bilansa (?from_bilans=1) stavke vidi svaka finansijska uloga osim Direktora razvoja.
+        // Direktan ulaz (pretraga po kontu) ostaje samo za admin i ulogu Direktor.
         $fromBilans = $request->boolean('from_bilans');
+        $user = auth()->user();
+        $hasKontoAccess = $user && method_exists($user, 'canSearchFinanceByAccount') && $user->canSearchFinanceByAccount();
 
-        if (!$fromBilans) {
-            $user = auth()->user();
-            $allowedKontoRoles = ['admin', 'superadmin', 'Direktor', 'direktor'];
-            $hasKontoAccess = $user
-                && method_exists($user, 'hasAnyRole')
-                && $user->hasAnyRole($allowedKontoRoles);
+        if ($user && $user->hasAnyRole(\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES) && ! $hasKontoAccess) {
+            abort(403, 'Direktor razvoja nema pristup pretrazi po kontu.');
+        }
 
-            if (!$hasKontoAccess) {
-                $userRoles = $user?->roles?->pluck('name')->toArray() ?? [];
-                $hasKontoAccess = !empty(array_intersect($userRoles, $allowedKontoRoles));
-            }
-
-            if (!$hasKontoAccess) {
-                abort(403, 'Samo admin i direktor mogu da pristupe strani finansije po kontu.');
-            }
+        if (!$fromBilans && !$hasKontoAccess) {
+            abort(403, 'Samo admin i direktor mogu da pristupe strani finansije po kontu.');
         }
 
         $data = $request->validate([

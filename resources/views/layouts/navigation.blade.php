@@ -100,7 +100,7 @@
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>{{ __('nav.communication_matrix') }}</small></a>
                 <a href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato" class="btn btn-outline-primary btn-sm"><small>Komunikacija</small></a>
-                @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor'], \App\Support\TechnicalDirectorRoles::NAMES)))
+                @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor'], \App\Support\TechnicalDirectorRoles::NAMES, \App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES)))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>{{ __('nav.finances') }}</small></a>
                 @endif
                     @if($project->tender && auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor'], \App\Support\TechnicalDirectorRoles::NAMES, \App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES)))

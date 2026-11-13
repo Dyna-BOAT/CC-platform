@@ -103,7 +103,7 @@
                         $isSection = ($r->type ?? '') === 'section';
                         $isCalc = ($r->type ?? '') === 'calc';
                         $cls = $isSection ? 'table-secondary' : ($isCalc ? 'table-warning' : '');
-                        $canLink = !$isSection && !$isCalc && !empty($r->group);
+                        $canLink = !$isSection && !$isCalc && !empty($r->group) && (auth()->user()?->canSearchFinanceByAccount() || ! auth()->user()?->hasAnyRole(\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES));
                         $detailQuery = array_filter(array_merge(($filters ?? []), [
                             'view' => 'detaljno',
                             'konta' => (string) ($r->group ?? ''),

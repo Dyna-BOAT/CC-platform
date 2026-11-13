@@ -736,7 +736,7 @@
                                 </div>
                                 <div class="modal-footer">
                                     @php
-                                        $canOpenKontoStavke = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor']);
+                                        $canOpenKontoStavke = auth()->check() && auth()->user()->canSearchFinanceByAccount();
                                         $ganttIsplKontoStavkeUrl = route('finances.kontoStavke', array_filter([
                                             'konta' => \App\Services\Finance\GanttCashflowPsitService::isplKontaCsv(),
                                             'vrsta_analitike' => 'projekat',

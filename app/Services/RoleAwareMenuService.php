@@ -159,12 +159,16 @@ class RoleAwareMenuService
             return [];
         }
 
-        return [
+        $items = [
             $this->link('financial_overview', 'dashboard.financial_overview', 'bi-graph-up', route('finances.finansije'), 'finances.finansije'),
             $this->link('income_statement', 'dashboard.income_statement', 'bi-bar-chart', route('finances.bilans-uspeha'), 'finances.bilans-uspeha'),
-            $this->link('finances_by_account', 'dashboard.finances_by_account', 'bi-calculator', route('finances.kontoStavke'), 'finances.kontoStavke'),
-            $this->link('import_accounts', 'dashboard.import_accounts', 'bi-upload', route('kontos.importForm'), 'kontos.importForm'),
         ];
+        if ($user->canSearchFinanceByAccount()) {
+            $items[] = $this->link('finances_by_account', 'dashboard.finances_by_account', 'bi-calculator', route('finances.kontoStavke'), 'finances.kontoStavke');
+        }
+        $items[] = $this->link('import_accounts', 'dashboard.import_accounts', 'bi-upload', route('kontos.importForm'), 'kontos.importForm');
+
+        return $items;
     }
 
     private function adminItems(User $user): array

@@ -172,6 +172,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Pretraga finansija po kontu. Uloga Direktor je vidi; Direktor razvoja ne.
+     */
+    public function canSearchFinanceByAccount(): bool
+    {
+        return $this->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor']);
+    }
+
+    /**
      * Unos količina iz građevinske knjige na Gantt-u (klik na kooperanta).
      * Finansijske uloge, rukovodioci radova, menadžer dokumentacije i sve uloge Koordinator*.
      */

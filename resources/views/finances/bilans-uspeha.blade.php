@@ -114,7 +114,7 @@
                         $isSection = ($r->type ?? '') === 'section';
                         $isCalc = ($r->type ?? '') === 'calc';
                         $cls = $isSection ? 'table-secondary' : ($isCalc ? 'table-warning' : '');
-                        $canLink = !$isSection && !$isCalc && !empty($r->group);
+                        $canLink = !$isSection && !$isCalc && !empty($r->group) && (auth()->user()?->canSearchFinanceByAccount() || ! auth()->user()?->hasAnyRole(\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES));
                         $defaultYear = (int) ($years[0] ?? 0);
                         $groupPeriodDateFrom = !empty($filters['datum_od'])
                             ? ($defaultYear > 0 ? ($defaultYear . '-' . \Carbon\Carbon::parse($filters['datum_od'])->format('m-d')) : null)
@@ -161,6 +161,7 @@
                                     : (in_array($displayKind, ['rashod', 'aktiva'], true)
                                         ? $dug
                                         : (float) ($r->saldo[$y] ?? ($pot - $dug)));
+                                $canOpenKonto = auth()->user()?->canSearchFinanceByAccount() || ! auth()->user()?->hasAnyRole(\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES);
                                 $canModal = !$isSection && !empty($r->group);
                                 $periodDateFrom = !empty($filters['datum_od'])
                                     ? ((int) $y . '-' . \Carbon\Carbon::parse($filters['datum_od'])->format('m-d'))
@@ -190,7 +191,7 @@
                                         data-kind="{{ e($displayKind) }}"
                                         data-dug="{{ $dug }}"
                                         data-pot="{{ $pot }}"
-                                        data-detail-url="{{ route('finances.kontoStavke', $detailQuery) }}">
+                                        @if($canOpenKonto) data-detail-url="{{ route('finances.kontoStavke', $detailQuery) }}" @endif>
                                         {{ number_format((float)$displayVal, 2, ',', '.') }}
                                     </button>
                                 @else
