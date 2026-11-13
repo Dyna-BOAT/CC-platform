@@ -7110,7 +7110,7 @@ class OfferComparisonController extends Controller
         OfferComparisonLine $line,
         string $cellKey
     ): bool {
-        if (preg_match('/^b:\d+:jc$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno'], true)) {
+        if (preg_match('/^b:\d+:jc$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno', 'p:sifra'], true)) {
             return false;
         }
         if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
@@ -7120,11 +7120,18 @@ class OfferComparisonController extends Controller
                 return false;
             }
             $grid = $this->excelGridForLine($comparison, $line);
-            $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
-            $kind = \App\Support\PredmerHeaderColumns::kind(
-                \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '')
+            $headers = is_array($grid) && is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+            $headerLabel = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
+            $kind = \App\Support\PredmerHeaderColumns::kind($headerLabel);
+            $field = \App\Support\PredmerHeaderColumns::field($headerLabel);
+            $isCodeColumn = $field === 'sifra' || (
+                $index === 0
+                && $headerLabel !== ''
+                && $field !== 'redni_broj'
+                && ! in_array($kind, ['opis', 'jm', 'isporuka', 'kolicina', 'ukupno'], true)
+                && ! \App\Support\PredmerHeaderColumns::isUnitPriceKind($kind)
             );
-            if (\App\Support\PredmerHeaderColumns::isUnitPriceKind($kind) || $kind === 'ukupno') {
+            if ($isCodeColumn || \App\Support\PredmerHeaderColumns::isUnitPriceKind($kind) || $kind === 'ukupno') {
                 return false;
             }
         }

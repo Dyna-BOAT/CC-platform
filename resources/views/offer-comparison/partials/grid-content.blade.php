@@ -1176,14 +1176,22 @@
                                     @php
                                         $cellNoteForDual = $rowNotes['g:'.$cellIndex] ?? null;
                                         $cellNoteTextDual = is_array($cellNoteForDual) ? trim((string) ($cellNoteForDual['text'] ?? '')) : '';
-                                        // JC/ukupno predmera: original uvek vidljiv; izmena (ako postoji) ispod.
-                                        $dualPriceOrOther = $cellNoteTextDual !== '';
-                                        $showDualPredmer = $isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell);
+                                        // Šifra: upisana vrednost je ono što se vidi. Original ostaje sitno, kao „Bilo”.
+                                        $isSifraCell = $headerField === 'sifra' || (
+                                            (int) $cellIndex === 0
+                                            && trim((string) $headerLabel) !== ''
+                                            && $headerField !== 'redni_broj'
+                                            && ! $isPriceCell && ! $isKolicinaCell && ! $isJmCell
+                                            && ! in_array($headerKind, ['opis', 'isporuka'], true)
+                                        );
+                                        $dualPriceOrOther = $cellNoteTextDual !== '' && ! $isSifraCell;
+                                        $showDualPredmer = ! $isSifraCell && ($isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell));
                                     @endphp
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
                                         @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
                                         @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
+                                        @if($isSifraCell) data-oc-field="sifra" @endif
                                         @if($isPriceCell) data-bid-id="" @endif>
                                         @include('offer-comparison.partials.cell-note', [
                                             'matchKey' => $matchKey !== '' ? $matchKey : ('line:'.$lineId),
@@ -1192,7 +1200,8 @@
                                             'canWrite' => $canWriteCell,
                                             'fiEdit' => $isCenaCell && $canOpenFiForm,
                                             'showOriginalAndIzmena' => $showDualPredmer,
-                                            'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell),
+                                            'valueReplacesCell' => $isSifraCell,
+                                            'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),
                                         ])
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
                                             <div>
@@ -1214,7 +1223,14 @@
                                                 <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
                                         @endif
-                                        @if($isPriceCell)
+                                        @if($isSifraCell)
+                                            <span class="js-oc-cell-value fw-semibold"
+                                                  data-oc-original="{{ $gridCell }}"
+                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $cellNoteTextDual !== '' ? $cellNoteTextDual : ($gridCell !== '' ? $gridCell : '—') }}</span>
+                                            @if($cellNoteTextDual !== '' && $cellNoteTextDual !== $gridCell)
+                                                <div class="text-muted small js-oc-sifra-bilo">Bilo: {{ $gridCell !== '' ? $gridCell : '—' }}</div>
+                                            @endif
+                                        @elseif($isPriceCell)
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
@@ -1260,10 +1276,12 @@
                                     <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                 @endif
                             </td>
-                            <td class="oc-pin oc-pin-sifra {{ $pSifraNote !== '' ? 'oc-cell-has-izmena' : '' }}" data-oc-col="p-1" data-oc-pin="p-1">
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => true])
-                                <span class="oc-cell-original-label">Original</span>
-                                <span class="js-oc-cell-value fw-semibold" data-oc-original="{{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}">{{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}</span>
+                            <td class="oc-pin oc-pin-sifra" data-oc-col="p-1" data-oc-pin="p-1" data-oc-field="sifra">
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:sifra', 'note' => $rowNotes['p:sifra'] ?? null, 'canWrite' => $canWriteCell, 'showOriginalAndIzmena' => false, 'valueReplacesCell' => true])
+                                <span class="js-oc-cell-value fw-semibold" data-oc-original="{{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}">{{ $pSifraNote !== '' ? $pSifraNote : ($pSifraOrig !== '' ? $pSifraOrig : '—') }}</span>
+                                @if($pSifraNote !== '' && $pSifraNote !== $pSifraOrig)
+                                    <div class="text-muted small js-oc-sifra-bilo">Bilo: {{ $pSifraOrig !== '' ? $pSifraOrig : '—' }}</div>
+                                @endif
                                 @if(! empty($row['redni_broj']))
                                     <div class="text-muted">rb {{ $row['redni_broj'] }}</div>
                                 @endif

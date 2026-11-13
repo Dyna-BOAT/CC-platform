@@ -30,9 +30,12 @@
         ! empty($forceSingleLine)
         || (bool) preg_match('/^(g:\d+|p:[a-z]+|b:\d+:(kol|jm|jc|uk|isp|c\d+))$/', $cellKeyStr)
     );
-    $showDualValues = (! $isJcPick && ! $isPriceNote && ($isJmQtyNote || $noteText !== ''))
-        || ! empty($showOriginalAndIzmena);
-    $showNoteText = $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
+    $valueReplacesCell = ! empty($valueReplacesCell);
+    $showDualValues = ! $valueReplacesCell && (
+        (! $isJcPick && ! $isPriceNote && ($isJmQtyNote || $noteText !== ''))
+        || ! empty($showOriginalAndIzmena)
+    );
+    $showNoteText = ! $valueReplacesCell && $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
 @endphp
 @php
     $typeLabels = ['rad' => 'R', 'materijal' => 'M', 'radimaterijal' => 'RM'];

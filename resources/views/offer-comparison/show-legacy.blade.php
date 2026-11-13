@@ -4036,14 +4036,32 @@ document.addEventListener('click', function (e) {
         }
         const gridValue = host.querySelector('.js-oc-bid-grid-value, .js-oc-cell-value[data-oc-original]');
         const cellTd = host.closest('td') || host;
-        if (gridValue && !keepOriginal) {
-            // Ostale izmene mogu zameniti prikaz; JM/količina zadržava original.
+        const sifraCell = cellTd.getAttribute('data-oc-field') === 'sifra';
+        if (gridValue && (!keepOriginal || sifraCell)) {
             gridValue.textContent = saved !== '' ? saved : (gridValue.getAttribute('data-oc-original') || '');
             cellTd.classList.remove('oc-cell-has-izmena');
         } else if (gridValue && keepOriginal) {
             gridValue.textContent = gridValue.getAttribute('data-oc-original') || gridValue.textContent || '';
             cellTd.classList.toggle('oc-cell-has-izmena', saved !== '');
         }
+        if (sifraCell) {
+            const orig = gridValue ? (gridValue.getAttribute('data-oc-original') || '') : '';
+            let bilo = cellTd.querySelector('.js-oc-sifra-bilo');
+            if (saved !== '' && saved !== orig) {
+                if (!bilo) {
+                    bilo = document.createElement('div');
+                    bilo.className = 'text-muted small js-oc-sifra-bilo';
+                    cellTd.appendChild(bilo);
+                }
+                bilo.textContent = 'Bilo: ' + (orig !== '' ? orig : '—');
+            } else if (bilo) {
+                bilo.remove();
+            }
+            const tr = cellTd.closest('tr');
+            if (tr) tr.setAttribute('data-oc-sifra', saved);
+        }
+        const savedInput = host.querySelector('.js-oc-cell-input');
+        if (savedInput) savedInput.value = saved;
         if (data && Array.isArray(data.mirrored_notes)) {
             const tr = host.closest('tr');
             data.mirrored_notes.forEach(function (item) {
@@ -4081,7 +4099,7 @@ document.addEventListener('click', function (e) {
             note.removeAttribute('data-bid-id');
             note.classList.remove('oc-izmena-picked');
         }
-        if (gridValue && !jcBid && !keepOriginal) note.classList.add('d-none');
+        if (gridValue && !jcBid && (!keepOriginal || sifraCell)) note.classList.add('d-none');
         if (eyeBtn) {
             const hasHistory = saved !== '' || !!(data && data.has_history);
             eyeBtn.classList.toggle('d-none', !hasHistory);

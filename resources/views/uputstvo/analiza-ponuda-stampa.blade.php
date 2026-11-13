@@ -306,7 +306,7 @@
                     </thead>
                     <tbody>
                         <tr><td><strong>Naslov</strong></td><td>Ime ove obrade.</td></tr>
-                        <tr><td>Predmer</td><td>Uzima se iz tenderske dokumentacije. Drive link ili upload ako predmer treba dodati ručno.</td></tr>
+                        <tr><td>Predmer</td><td>Uzima se iz tenderske dokumentacije, osim ako administrator na listi Analiza ponuda izabere <em>Samo sa računara</em>. Tada se predmer otprema sa računara. Drive link i dalje može da zameni izbor.</td></tr>
                         <tr><td><strong>Pretraga po kategoriji radova</strong></td><td>Sužava dokumente sa liste upita.</td></tr>
                         <tr><td><strong>Izaberi ponude sa liste upita</strong></td><td>Excel dokumenti koji ulaze u grid.</td></tr>
                         <tr><td><strong>+ Dodaj dokument</strong></td><td>Ručni red: oznaka, partner, tip angažovanja (Rad / Materijal / Rad i materijal), Excel upload ili Drive link.</td></tr>
@@ -330,8 +330,9 @@
                         <tr><td><strong>Preuzmi dokument obrade</strong></td><td>Skida pregled onoga što je trenutno u tabeli.</td></tr>
                         <tr><td><strong>Opis pozicije</strong></td><td>Kolona po kojoj se uparuju predmer i ponuda (zatim šifra / rb). Ako header nije „opis/naziv“, izaberite pravu kolonu. Izmena ponovo uparuje stavke; izabrane cene ostaju.</td></tr>
                         <tr><td><strong>Jedinična cena</strong></td><td>Kolona predmera na koju ide FI. Prvo kolone koje liče na cenu, zatim ostale.</td></tr>
+                        <tr><td><strong>Količina</strong> i <strong>Cena ukupno</strong></td><td>U bloku <em>Formula obračuna i uparivanje</em>, pored opisa i jedinične. Izmena količine ili jedinične odmah računa ukupno reda: jedinična puta količina. Ako su rad i materijal razdvojeni i oba izabrana, ukupno je zbir jediničnih puta količina. Isto važi za predmer, ponudu i verziju.</td></tr>
                         <tr><td><strong>Sheetovi rekapitulacije</strong></td><td>Kućice kolona zbira na sheetu koji je rekapitulacija.</td></tr>
-                        <tr><td><strong>Formula obračuna</strong></td><td>Tri kolone: jedinična, količina, cena ukupno. Jedinična u predmeru prima izabranu cenu sa FI. Količina se čita. Ukupno u predmeru je njihov proizvod. Svaka izmena u Postavci se čuva odmah.</td></tr>
+                        <tr><td><strong>Formula obračuna</strong></td><td>Opis, jedinična, količina i cena ukupno. Jedinična u predmeru prima izabranu cenu sa FI. Ukupno reda je proizvod, odmah. Excel veze i rekapitulacija čekaju dugme <strong>Obradi formule</strong>. Svaka izmena u Postavci se čuva odmah.</td></tr>
                     </tbody>
                 </table>
                 <h3>Filteri redova i rad u tabeli</h3>
@@ -340,20 +341,20 @@
                         <tr><th>Dugme</th><th>Šta radi</th></tr>
                     </thead>
                     <tbody>
-                        <tr><td><strong>Sve</strong></td><td>Sve pozicije aktivnog sheeta.</td></tr>
-                        <tr><td><strong>Nove</strong></td><td>Stavke iz ponude kojih nema u predmeru.</td></tr>
-                        <tr><td><strong>Samo u predmeru</strong></td><td>Stavke investitora bez para u ponudi.</td></tr>
-                        <tr><td><strong>Izmenjen opis</strong></td><td>Opis se razlikuje.</td></tr>
-                        <tr><td><strong>Δ cena</strong> / <strong>Δ količina</strong> / <strong>Δ isporuka</strong></td><td>Razlika cene, količine ili isporuke.</td></tr>
-                        <tr><td><strong>Fali rad ili materijal</strong></td><td>Izabran je samo rad ili samo materijal.</td></tr>
+                        <tr><td><strong>Sve</strong> / <strong>Nove</strong> / <strong>Samo u predmeru</strong></td><td>Sve pozicije, stavke iz ponude bez para u predmeru, ili stavke predmera bez para u ponudi.</td></tr>
+                        <tr><td><strong>Fali rad, materijal ili količina</strong></td><td>Skoči na pozicije gde fali rad, materijal ili količina. F3 i strelice idu na sledeću.</td></tr>
                         <tr><td><strong>Naknadna pozicija</strong></td><td>Redovi ubačeni ručno.</td></tr>
+                        <tr><td>Ikone na ponudi</td><td>Izmenjen opis, Δ cena i Δ količina nisu posebni filteri. Stoje kao ikone na koloni ponude. Filter Δ isporuka je isključen.</td></tr>
                         <tr><td><strong>Selektuj ćelije</strong></td><td>Režim kopiranja. Jedan klik = ćelija, zeleno. Shift = pravougaonik. Ctrl = dodaj ili skini ćeliju. Dugme tada piše <em>Kopiraj (broj)</em> i stavlja oznaku u clipboard. <strong>Prekini kopiranje</strong> ili Escape gasi režim. Dok traje, olovka, stoperica, unos, dupli klik za cenu i pečat ne rade.</td></tr>
                         <tr><td><strong>Pronađi vrednost…</strong></td><td>Pretraga teksta ili broja u ćelijama (kao Find u Excelu). Pogodci: svetložuta pozadina; trenutni: svetloplava. Brojač npr. <em>3 / 12</em>. <kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Cmd</kbd>+<kbd>F</kbd> fokusira polje. <kbd>F3</kbd> / ↓ sledeći, <kbd>Shift</kbd>+<kbd>F3</kbd> / ↑ prethodni. <kbd>Escape</kbd> briše pretragu. Brojevi se porede i u različitim formatima. Ako je pogodak na drugom sheet tabu, tab se otvara.</td></tr>
                         <tr><td>Pečat pored naziva ponude</td><td>Poseban izbor, nije zelena selekcija za kopiranje. Klik na pečat označava jedinične cene te ponude tamnim okvirom. Traka iznad tabele broji ih i ima <strong>Potvrdi pečat</strong> i <strong>Otkaži</strong>. Dok pečat traje, <strong>Selektuj ćelije</strong> je neaktivno. <strong>FI % za pečat</strong> u prozoru računa izlaznu jediničnu: jedinična puta (1 + FI / 100). Ako nijedna jedinična nije označena, u prozoru stoji <em>Sve jedinične ove ponude</em>.</td></tr>
                         <tr><td>Ikona clipboard u zaglavlju kolone</td><td>Van režima kopiranja: cela kolona svih redova.</td></tr>
-                        <tr><td>Dupli klik na jediničnu cenu ponude</td><td>Bira tu ponudu za poziciju. Drugi dupli klik na istu je skida. Tip ponude određuje slot (puna, samo rad, samo materijal). Rad i materijal mogu biti dve ponude. Bez FI izbor ne prolazi. Jedinična i ukupno u predmeru se upišu odmah; formule i rekapitulacija se preračunaju u pozadini (<em>Preračunavam formule…</em>).</td></tr>
+                        <tr><td>Dupli klik na jediničnu cenu ponude</td><td>Bira tu ponudu za poziciju. Drugi dupli klik na istu je skida. Tip ponude određuje slot (puna, samo rad, samo materijal). Rad i materijal mogu biti dve ponude. Bez FI izbor ne prolazi. Jedinična i ukupno u predmeru se upišu odmah. Excel veze idu u prolaz formula.</td></tr>
+                        <tr><td><strong>Učitaj rekapitulaciju</strong></td><td>Samo prikaže Excel sheet. Ne računa formule.</td></tr>
+                        <tr><td><strong>Obradi formule</strong></td><td>Jedan prolaz kroz sve Excel formule i rekapitulaciju. Broj na dugmetu je koliko izmena čeka. Od desete dugme požuti. Izmena količine ili jedinične i dalje odmah računa ukupno reda.</td></tr>
+                        <tr><td><strong>FI lista po sheetovima</strong></td><td>Uporedna FI lista spremnih sheetova. Nije Excel prolaz.</td></tr>
                         <tr><td>Dupli klik na cenu predmera</td><td>Zadržava cenu investitora.</td></tr>
-                        <tr><td>Olovka na ćeliji</td><td>Izmena te ćelije. Čuva se na izlasku iz polja ili na Enter. Escape vraća prethodni tekst. <strong>Otkaži</strong> zatvara unos.</td></tr>
+                        <tr><td>Olovka na ćeliji</td><td>Na jediničnoj ceni predmera otvara izmenu FI i iznosa. Na ostalim kolonama predmera čuva izmenu u ćeliji: original ostaje, izmena je ispod. Čuva se na izlasku iz polja ili na Enter. Escape vraća prethodni tekst. <strong>Otkaži</strong> zatvara unos.</td></tr>
                         <tr><td>Stoperica</td><td>Prozor <em>Istorija izmena</em> za tu ćeliju: ko je upisao, kada, i koji tekst. Najnovija je prva. Vidi se kad izmena postoji. Brisanje ostaje u istoriji kao <em>Obrisano</em>.</td></tr>
                         <tr><td>Plus na početku reda</td><td>Naknadna pozicija odmah ispod tog reda.</td></tr>
                         <tr><td><strong>Sheet predmera</strong></td><td>Padajuća lista: koji sheet ulazi u filter. Iznad grida su i <strong>tabovi</strong> (jedan sheet + rekapitulacija; dugme <em>Svi</em> prikazuje sve). Rekapitulacija sabira sheetove označene kao spremni.</td></tr>
@@ -362,7 +363,7 @@
                         <tr><td><strong>Sheetovi ponuda</strong></td><td>Po sheetu: spremnost i komentar. Značka broji koliko je sheetova spremno.</td></tr>
                         <tr><td><strong>Dodaj ponudu u ovu obradu</strong></td><td>Dokumenti sa liste upita koji još nisu u gridu. Ctrl bira više. <strong>Dodaj u obradu</strong> ih ubacuje; već izabrane cene ostaju.</td></tr>
                         <tr><td><strong>Dodaj ponudu za ručnu kalkulaciju</strong></td><td>Vidi se dok izlazna nije objavljena. Prozor traži oznaku, partnera (opciono) i tip: Rad, Materijal, ili Rad i materijal. U gridu kolona nosi bedž <em>Ručna kalkulacija</em>. Opis, jedinica, količina i ostale kolone od opisa nadalje prate predmer tog sheeta. Jedinična cena je prazna dok se ne upiše.</td></tr>
-                        <tr><td>Olovka i digitron na jediničnoj ceni</td><td>Olovka čuva tekst odmah. Ako taj tekst ima znak =, jedinična cena je broj posle poslednjeg =. Digitron (ikona pored olovke) otvara kalkulator: brojevi, + − × ÷, <strong>zagrade ( )</strong>, zarez, C i brisanje. <strong>=</strong> izračuna izraz (npr. <code>(120+30)×1,1=165</code>). <strong>Sačuvaj izraz</strong> čuva celu formulu. Jedinična cena je broj posle znaka =. Ukupno je jedinična puta količina predmera. Formula ostaje vidljiva ispod ćelije. Radi i na jediničnoj ceni predmera. Dupli klik bira tu ponudu za poziciju.</td></tr>
+                        <tr><td>Olovka i digitron na jediničnoj ceni ponude</td><td>Olovka čuva tekst odmah. Ako taj tekst ima znak =, jedinična cena je broj posle poslednjeg =. Digitron i procenat stoje na kolonama ponude, ne na predmeru. Digitron: brojevi, + − × ÷, <strong>zagrade ( )</strong>, zarez. <strong>=</strong> izračuna izraz (npr. <code>(120+30)×1,1=165</code>). <strong>Sačuvaj izraz</strong> čuva celu formulu. Ukupno je jedinična puta količina. Na jediničnoj predmera olovka otvara FI, ne digitron.</td></tr>
                         <tr><td><strong>Ručni unos cena (bez Excela)</strong></td><td>Količina je iz predmera. Unosi se jedinična. Ukupno u prozoru je jedinična puta količina. <strong>Sačuvaj cene</strong> upisuje. <strong>Otkaži</strong> zatvara.</td></tr>
                         <tr><td><strong>Sačuvaj red</strong> / <strong>Na kraj</strong></td><td>Snimanje ručno ubačene pozicije, ili ubacivanje na kraj tabele.</td></tr>
                     </tbody>
@@ -379,7 +380,7 @@
                     <li>Kućica <strong>Uračunato</strong> ako fajl ulazi u izlaznu ponudu.</li>
                     <li>Kućica <strong>Odobrena</strong>, izbor ko odobrava, pa na dnu kartice <strong>Sačuvaj odobrenu ponudu</strong>.</li>
                     <li><strong>Obrada</strong> vezuje Excel stavke tog fajla na šifarnik.</li>
-                    <li><strong>Poređenje Excel</strong> bira cene po poziciji. <strong>Sačuvaj verziju</strong>, zatim <strong>Objavi</strong> kad je dokument gotov.</li>
+                    <li><strong>Poređenje Excel</strong> bira cene po poziciji. Ukupno reda vidi se odmah. <strong>Obradi formule</strong> osvežava Excel veze i rekapitulaciju. <strong>Sačuvaj verziju</strong>, zatim <strong>Objavi</strong> kad je dokument gotov.</li>
                 </ol>
             </section>
         </div>
