@@ -1498,6 +1498,14 @@ class OfferComparisonController extends Controller
             'dual_jc_mode' => 'nullable|string|in:split,merge',
             'formula_kolicina' => 'nullable|string|max:200',
             'formula_ukupno' => 'nullable|string|max:200',
+            'sheet_cols' => 'nullable|array|max:120',
+            'sheet_cols.*.key' => 'required|string|max:500',
+            'sheet_cols.*.jm' => 'nullable|string|max:8',
+            'sheet_cols.*.kolicina' => 'nullable|string|max:8',
+            'sheet_cols.*.ukupno' => 'nullable|string|max:8',
+            'sheet_cols.*.cena' => 'nullable|string|max:8',
+            'sheet_cols.*.cena_rad' => 'nullable|string|max:8',
+            'sheet_cols.*.cena_materijal' => 'nullable|string|max:8',
         ]);
         $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
@@ -1520,6 +1528,23 @@ class OfferComparisonController extends Controller
                 $indexes[] = (int) $index;
             }
             $recapPicks[$key] = array_values(array_unique($indexes));
+        }
+
+        $sheetExplicit = [];
+        foreach ($data['sheet_cols'] ?? [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $sheetKey = (string) ($row['key'] ?? '');
+            if ($sheetKey === '') {
+                continue;
+            }
+            foreach (['jm', 'kolicina', 'ukupno', 'cena', 'cena_rad', 'cena_materijal'] as $field) {
+                $raw = trim((string) ($row[$field] ?? ''));
+                if ($raw !== '' && ctype_digit($raw)) {
+                    $sheetExplicit[$sheetKey][$field] = (int) $raw;
+                }
+            }
         }
 
         $stored = [];
@@ -1558,14 +1583,17 @@ class OfferComparisonController extends Controller
             $formulaKol = $this->headerIndexByLabel($headers, (string) ($data['formula_kolicina'] ?? ''));
             $formulaUk = $this->headerIndexByLabel($headers, (string) ($data['formula_ukupno'] ?? ''));
             $dualModeForSheet = trim((string) ($data['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
+            $picked = is_array($sheetExplicit[(string) $key] ?? null) ? $sheetExplicit[(string) $key] : [];
             $stored[(string) $key] = [
                 'opis' => $formulaOpis ?? $this->guessHeaderIndex($headers, 'opis'),
-                'kolicina' => $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
-                'cena' => $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
-                'cena_rad' => $dualModeForSheet === 'split' ? $formulaJcRad : null,
-                'cena_materijal' => $dualModeForSheet === 'split' ? $formulaJcMat : null,
+                'jm' => $picked['jm'] ?? null,
+                'kolicina' => $picked['kolicina'] ?? $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
+                'cena' => $picked['cena'] ?? $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
+                'cena_rad' => $picked['cena_rad'] ?? ($dualModeForSheet === 'split' ? $formulaJcRad : null),
+                'cena_materijal' => $picked['cena_materijal'] ?? ($dualModeForSheet === 'split' ? $formulaJcMat : null),
                 'cena_indexes' => $cenaIndexes,
-                'ukupno' => $formulaUk ?? $this->guessHeaderIndex($headers, 'ukupno'),
+                'ukupno' => $picked['ukupno'] ?? $formulaUk ?? $this->guessHeaderIndex($headers, 'ukupno'),
+                'explicit' => array_keys($picked),
             ];
             $file = trim((string) ($grid['file'] ?? ''));
             $labels[] = ($file !== '' ? $file.' · ' : '').($sheetName !== '' ? $sheetName : 'sheet');
@@ -3427,6 +3455,21 @@ class OfferComparisonController extends Controller
     {
         $grid = $this->excelGridForLine($comparison, $line);
         $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $choice = $this->valueColumnChoice($comparison, $line);
+        $explicit = is_array($choice) && is_array($choice['explicit'] ?? null) ? $choice['explicit'] : [];
+        $choiceKey = match ($role) {
+            'cena' => 'cena',
+            'cena_rad' => 'cena_rad',
+            'cena_materijal' => 'cena_materijal',
+            default => $role,
+        };
+        if (in_array($choiceKey, $explicit, true)
+            && is_array($choice)
+            && isset($choice[$choiceKey])
+            && $choice[$choiceKey] !== ''
+            && $choice[$choiceKey] !== null) {
+            return (int) $choice[$choiceKey];
+        }
         $formula = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
         $formulaKey = match ($role) {
             'kolicina' => 'kolicina',
@@ -3446,13 +3489,6 @@ class OfferComparisonController extends Controller
             }
         }
 
-        $choice = $this->valueColumnChoice($comparison, $line);
-        $choiceKey = match ($role) {
-            'cena' => 'cena',
-            'cena_rad' => 'cena_rad',
-            'cena_materijal' => 'cena_materijal',
-            default => $role,
-        };
         if (is_array($choice) && isset($choice[$choiceKey]) && $choice[$choiceKey] !== '' && $choice[$choiceKey] !== null) {
             return (int) $choice[$choiceKey];
         }
@@ -3698,8 +3734,11 @@ class OfferComparisonController extends Controller
             $matIndex = $this->predmerColumnIndex($comparison, $line, 'cena_materijal');
             $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
             $writeCombined = $parts['combined'] ?? ($price['cena'] ?? null);
+            $sheetChoice = $this->valueColumnChoice($comparison, $line);
+            $sheetExplicit = is_array($sheetChoice) && is_array($sheetChoice['explicit'] ?? null) ? $sheetChoice['explicit'] : [];
+            $sheetSplit = in_array('cena_rad', $sheetExplicit, true) && in_array('cena_materijal', $sheetExplicit, true);
             $canSplitWrite = $touchCena
-                && $dualMode === 'split'
+                && ($dualMode === 'split' || $sheetSplit)
                 && $parts !== null
                 && ($radIndex !== null || $matIndex !== null);
 
@@ -7545,16 +7584,23 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $choice = is_array($saved[$key] ?? null) ? $saved[$key] : [];
-            $sheets[] = [
+            $explicit = is_array($choice['explicit'] ?? null) ? $choice['explicit'] : [];
+            $flatHeaders = array_map(fn ($header) => $this->scalarHeaderLabel($header), $headers);
+            $sheetRow = [
                 'key' => (string) $key,
                 'file' => (string) ($grid['file'] ?? ''),
                 'sheet' => (string) ($grid['sheet'] ?? ''),
-                'headers' => $headers,
-                'opis' => $this->chosenColumnIndex($choice, 'opis', $this->guessHeaderIndex($headers, 'opis')),
-                'kolicina' => $this->chosenColumnIndex($choice, 'kolicina', $this->guessHeaderIndex($headers, 'kolicina')),
-                'cena' => $this->chosenColumnIndex($choice, 'cena', isset($grid['cena_index']) ? (int) $grid['cena_index'] : null),
-                'ukupno' => $this->chosenColumnIndex($choice, 'ukupno', isset($grid['ukupno_index']) ? (int) $grid['ukupno_index'] : null),
+                'headers' => $flatHeaders,
+                'explicit' => $explicit,
+                'is_recap' => \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet((string) ($grid['sheet'] ?? '')),
             ];
+            foreach (['opis', 'jm', 'kolicina', 'cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
+                $sheetRow[$role.'_guess'] = $this->guessHeaderIndex($flatHeaders, $role);
+                $sheetRow[$role] = in_array($role, $explicit, true)
+                    ? $this->chosenColumnIndex($choice, $role, null)
+                    : null;
+            }
+            $sheets[] = $sheetRow;
         }
 
         return $sheets;
@@ -7789,6 +7835,7 @@ class OfferComparisonController extends Controller
                 'cena_rad' => $headerKind === 'cena_rad',
                 'cena_materijal' => $headerKind === 'cena_materijal',
                 'ukupno' => str_contains($name, 'ukupno') || in_array($slug, ['vrednost', 'iznos'], true),
+                'jm' => $headerKind === 'jm',
                 default => false,
             };
             if ($match) {

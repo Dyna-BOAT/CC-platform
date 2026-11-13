@@ -185,6 +185,10 @@ class User extends Authenticatable
             return true;
         }
 
+        if ($this->hasAnyRole(\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES)) {
+            return true;
+        }
+
         return $this->hasAnyRole([
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',

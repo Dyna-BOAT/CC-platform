@@ -374,7 +374,7 @@
             @if(Auth::user()->hasAnyRole([
                 'superadmin','admin',
                 'Direktor','Izvršni direktor','Zamenik direktora',
-                'Operativni', 'Direktor razvoja'
+                'Operativni'
 
             ]))
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">

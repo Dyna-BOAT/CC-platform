@@ -317,7 +317,7 @@
         <p class="text-muted small mb-0">
             Pregled ugovora, vrednosti i dokumenata kooperanta je dostupan korisnicima sa ulogama:
             <strong>admin</strong>, <strong>Direktor</strong>, <strong>Izvršni direktor</strong>,
-            <strong>Direktor razvoja</strong> / <strong>Istraživanje i razvoj</strong>
+            <strong>Istraživanje i razvoj</strong>
             (podešavanje u <code>config/finance_sensitive_roles.php</code>).
         </p>
     @elseif($ugovoriKooperanta->count())

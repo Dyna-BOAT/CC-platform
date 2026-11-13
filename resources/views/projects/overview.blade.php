@@ -175,7 +175,7 @@
         @endif
 
         <!-- Mesečno praćenje -->
-        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Direktor razvoja', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+        @if(auth()->user()?->hasAnyRole(array_merge(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG'], \App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES)))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">
                     <div class="card-body">

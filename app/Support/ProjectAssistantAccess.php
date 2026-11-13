@@ -13,7 +13,10 @@ class ProjectAssistantAccess
             return false;
         }
 
-        if ($user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Direktor razvoja'])) {
+        if ($user->hasAnyRole(array_merge(
+            ['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor'],
+            UserRoleAccess::RESEARCH_DIRECTOR_ROLES
+        ))) {
             return true;
         }
 

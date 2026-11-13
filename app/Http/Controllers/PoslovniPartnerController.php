@@ -44,7 +44,7 @@ class PoslovniPartnerController extends Controller
             'superadmin',
             'Direktor',
             'direktor',
-            'Direktor razvoja',
+            ...\App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES,
             'Izvršni direktor',
             'Izvrsni direktor',
             'izvrsni',

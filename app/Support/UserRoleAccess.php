@@ -6,11 +6,22 @@ use App\Models\User;
 
 class UserRoleAccess
 {
+    /**
+     * Direktor istraživanja i razvoja vidi iste ekrane kao direktor, bez finansija.
+     *
+     * @var list<string>
+     */
+    public const RESEARCH_DIRECTOR_ROLES = [
+        'Direktor razvoja',
+        'Direktor istraživanje i razvoj',
+        'Direktor istrazivanje i razvoj',
+    ];
+
     /** @var list<string> */
     public const DIRECTOR_ROLES = [
         'Direktor',
         'direktor',
-        'Direktor razvoja',
+        ...self::RESEARCH_DIRECTOR_ROLES,
         'Izvršni direktor',
         'Izvrsni direktor',
         'izvrsni direktor',
@@ -98,6 +109,7 @@ class UserRoleAccess
             'Izvrsni direktor',
             'Operativni direktor',
             'Operativni',
+            ...self::RESEARCH_DIRECTOR_ROLES,
             ...TechnicalDirectorRoles::NAMES,
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
@@ -130,6 +142,7 @@ class UserRoleAccess
                 'Izvrsni direktor',
                 'Operativni direktor',
                 'Operativni',
+                ...self::RESEARCH_DIRECTOR_ROLES,
                 'Rukovodilac radova na gradilištu AG',
                 'Rukovodilac radova na gradilistu AG',
                 'Menadžer gradilišne dokumentacije',

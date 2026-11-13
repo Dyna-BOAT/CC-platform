@@ -68,7 +68,7 @@
                 @isset($project)
                 @if(auth()->user()->hasAnyRole([
                     'admin','superadmin',
-                    'Direktor','direktor','Direktor razvoja',
+                    'Direktor','direktor','Direktor razvoja','Direktor istraživanje i razvoj','Direktor istrazivanje i razvoj',
                     'Izvrsni direktor','Izvršni direktor','izvrsni',
                     'Tehnicki direktor','Tehnički direktor',
                     'Zamenik direktora','Operativni',
@@ -100,9 +100,10 @@
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>{{ __('nav.communication_matrix') }}</small></a>
                 <a href="{{ route('projects.communication.mail', $project->id) }}#liste-poslato" class="btn btn-outline-primary btn-sm"><small>Komunikacija</small></a>
-                @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor', 'Direktor razvoja'], \App\Support\TechnicalDirectorRoles::NAMES)))
+                @if(auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor'], \App\Support\TechnicalDirectorRoles::NAMES)))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>{{ __('nav.finances') }}</small></a>
-                    @if($project->tender)
+                @endif
+                    @if($project->tender && auth()->user()->hasAnyRole(array_merge(['admin','superadmin', 'direktor', 'izvrsni direktor'], \App\Support\TechnicalDirectorRoles::NAMES, \App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES)))
                         @php
                         $approvedPonuda = $project->tender->ponuda->where('prihvacena', 'da')->first();
                         @endphp
@@ -110,7 +111,6 @@
                             <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name.'/Tenderske Ponude/Ponuda_' . $approvedPonuda->verzija_br ]) }}" class="btn btn-outline-dark btn-sm"><small>{{ __('nav.tender_documentation') }}</small></a>
                             @endif
                     @endif
-                @endif
                
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>{{ __('ui.documents') }}</small></a>
                 @endif

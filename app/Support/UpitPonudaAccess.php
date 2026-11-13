@@ -16,7 +16,7 @@ class UpitPonudaAccess
     public const DIRECTOR_ROLES = [
         'Direktor',
         'direktor',
-        'Direktor razvoja',
+        ...UserRoleAccess::RESEARCH_DIRECTOR_ROLES,
         'Izvršni direktor',
         'Izvrsni direktor',
         'izvrsni direktor',

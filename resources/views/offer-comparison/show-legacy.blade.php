@@ -1140,6 +1140,66 @@
                             Izmena kolone opisa ponovo uparuje stavke (čuva izabrane cene).
                         </p>
                     </div>
+                    @php
+                        $sheetColRows = collect($valueColumnSheets ?? [])->filter(function ($sheet) {
+                            return empty($sheet['is_recap']);
+                        })->values();
+                        $sheetColFields = [
+                            'jm' => 'Jedinica mere',
+                            'kolicina' => 'Količina',
+                            'ukupno' => 'Cena ukupno',
+                            'cena' => 'Jedinična cena',
+                            'cena_rad' => 'Jedinična cena rada',
+                            'cena_materijal' => 'Jedinična cena materijala',
+                        ];
+                    @endphp
+                    @if($sheetColRows->isNotEmpty())
+                        <div class="border rounded p-2 mt-2">
+                            <div class="small fw-semibold mb-1">Po sheetu — potvrda kolona</div>
+                            <p class="small text-muted mb-2">Iznad je jedan izbor za sve sheetove, po nazivu zaglavlja. Ovde, za sheet čija jedinica mere, količina, ukupno ili jedinična nisu prepoznati, izaberi kolonu. Prazno znači automatski. Jedinična rada i jedinična materijala su varijanta kad predmer ima dve cene: ukupno je njihov zbir puta količina.</p>
+                            @foreach($sheetColRows as $sheetIndex => $sheetCol)
+                                @php
+                                    $missing = [];
+                                    foreach (['jm', 'kolicina', 'ukupno', 'cena'] as $need) {
+                                        $known = in_array($need, $sheetCol['explicit'] ?? [], true) || ($sheetCol[$need.'_guess'] ?? null) !== null;
+                                        if (! $known) {
+                                            $missing[] = $sheetColFields[$need];
+                                        }
+                                    }
+                                @endphp
+                                <details class="mb-2" @if($missing !== []) open @endif>
+                                    <summary class="small">
+                                        {{ ($sheetCol['file'] ?? '') !== '' ? $sheetCol['file'].' · ' : '' }}{{ ($sheetCol['sheet'] ?? '') !== '' ? $sheetCol['sheet'] : 'Sheet' }}
+                                        @if($missing !== [])
+                                            <span class="badge text-bg-warning">nije prepoznato: {{ implode(', ', $missing) }}</span>
+                                        @else
+                                            <span class="badge text-bg-light border">prepoznato</span>
+                                        @endif
+                                    </summary>
+                                    <input type="hidden" name="sheet_cols[{{ $sheetIndex }}][key]" value="{{ $sheetCol['key'] }}">
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        @foreach($sheetColFields as $field => $fieldLabel)
+                                            @php
+                                                $selectedIndex = in_array($field, $sheetCol['explicit'] ?? [], true) ? ($sheetCol[$field] ?? null) : null;
+                                                $guessIndex = $sheetCol[$field.'_guess'] ?? null;
+                                                $guessLabel = ($guessIndex !== null && isset($sheetCol['headers'][$guessIndex])) ? $sheetCol['headers'][$guessIndex] : '';
+                                            @endphp
+                                            <label class="small mb-0">
+                                                {{ $fieldLabel }}
+                                                <select name="sheet_cols[{{ $sheetIndex }}][{{ $field }}]" class="form-select form-select-sm mt-1" style="min-width:12rem;"
+                                                        @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
+                                                    <option value="">{{ $guessLabel !== '' ? 'Automatski ('.$guessLabel.')' : 'Nije prepoznato — izaberi' }}</option>
+                                                    @foreach($sheetCol['headers'] as $headerIndex => $headerLabel)
+                                                        <option value="{{ $headerIndex }}" @selected($selectedIndex !== null && (int) $selectedIndex === (int) $headerIndex)>{{ $headerLabel !== '' ? $headerLabel : ('Kolona '.($headerIndex + 1)) }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </details>
+                            @endforeach
+                        </div>
+                    @endif
 
                 </form>
             @endif
@@ -1512,12 +1572,14 @@
         @endphp
         <div id="oc-fali-materijal-summary"
              class="alert alert-warning py-2 mb-3 {{ $missingMaterijalCount > 0 ? '' : 'd-none' }}">
+            {{--
             <div>
                 <i class="bi bi-exclamation-triangle"></i>
                 Nepotpuno pokriće (rad/materijal ili količina) na
                 <strong id="oc-fali-materijal-count">{{ $missingMaterijalCount }}</strong>
                 pozicija. Klik na badge ili dugme „Fali…“ skače na taj red (kao pretraga).
             </div>
+            --}}
             <ul class="mb-0 mt-2 small" id="oc-fali-materijal-files">
                 @foreach($gapsByFile as $fileName => $fileRows)
                     <li>

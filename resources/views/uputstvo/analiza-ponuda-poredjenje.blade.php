@@ -80,7 +80,7 @@
                                         <li>Ista kolona ukupno kod ponude ostaje iznos iz fajla ponude. Obračun sa FI ne ide tamo.</li>
                                         <li><strong>Sheetovi rekapitulacije</strong> — čekirajte kolone zbira na sheetu koji je rekapitulacija, ne pozicija.</li>
                                         <li>Svaka izmena u ovom bloku se čuva odmah i osveži tabelu.</li>
-                                        <li><strong>Postavke namene</strong> — oznaka sheeta je već po sheetu (OPIS, LEGENDA, Prilog, Rekapitulacija, Samo materijal). Kolone obračuna su još jedan izbor za celu analizu, po nazivu zaglavlja. Sledeća razrada: namena sheeta i namena svake kolone u tom sheetu (šifra, opis, JM, količina, jedinična, rad, materijal, ukupno), pa obračun čita kolone tog sheeta.</li>
+                                        <li><strong>Po sheetu</strong> — ako JM, količina, ukupno ili jedinična nisu prepoznati, izaberite kolonu za taj sheet. Prazno je automatski. Jedinična rada i jedinična materijala su posebne kolone: ukupno je njihov zbir puta količina.</li>
                                     </ul>
                                 </div>
                             </div>

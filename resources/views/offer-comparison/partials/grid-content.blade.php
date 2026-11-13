@@ -125,18 +125,28 @@
                                 $cenaIndexes[] = (int) $cenaIndex;
                             }
                             $cenaIndexes = array_values(array_unique($cenaIndexes));
+                            $explicitCols = is_array($savedCols['explicit'] ?? null) ? $savedCols['explicit'] : [];
                             $formulaJcIndex = $ocIndexByLabel($flatHeaders, $formulaJcLabel);
                             $formulaKolIndex = $ocIndexByLabel($flatHeaders, $formulaKolLabel);
                             $formulaUkIndex = $ocIndexByLabel($flatHeaders, $formulaUkLabel);
-                            if ($formulaJcIndex !== null) {
+                            if (! in_array('cena', $explicitCols, true) && $formulaJcIndex !== null) {
                                 $cenaIndex = $formulaJcIndex;
                             }
-                            if ($formulaKolIndex !== null) {
+                            if (! in_array('kolicina', $explicitCols, true) && $formulaKolIndex !== null) {
                                 $kolicinaIndex = $formulaKolIndex;
                             }
-                            if ($formulaUkIndex !== null) {
+                            if (! in_array('ukupno', $explicitCols, true) && $formulaUkIndex !== null) {
                                 $ukupnoIndex = $formulaUkIndex;
                             }
+                            $jmIndex = in_array('jm', $explicitCols, true) && is_array($savedCols) && ($savedCols['jm'] ?? '') !== ''
+                                ? (int) $savedCols['jm']
+                                : null;
+                            $cenaRadIndex = in_array('cena_rad', $explicitCols, true) && is_array($savedCols) && ($savedCols['cena_rad'] ?? '') !== ''
+                                ? (int) $savedCols['cena_rad']
+                                : null;
+                            $cenaMatIndex = in_array('cena_materijal', $explicitCols, true) && is_array($savedCols) && ($savedCols['cena_materijal'] ?? '') !== ''
+                                ? (int) $savedCols['cena_materijal']
+                                : null;
                             $ocKindIndex = function (array $headers, string $kind): ?int {
                                 foreach ($headers as $hi => $hLabel) {
                                     if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($hLabel)) === $kind) {
@@ -180,6 +190,9 @@
                                 'cena_index' => $cenaIndex,
                                 'kolicina_index' => $kolicinaIndex,
                                 'ukupno_index' => $ukupnoIndex,
+                                'jm_index' => $jmIndex,
+                                'cena_rad_index' => $cenaRadIndex,
+                                'cena_mat_index' => $cenaMatIndex,
                                 'cena_indexes' => $cenaIndexes,
                                 'header_height_px' => $gridMeta['header_height_px'] ?? null,
                                 'rows' => [],
@@ -362,6 +375,9 @@
                 $blockFormulaCena = ($block['cena_index'] ?? null) !== null && ($block['cena_index'] ?? '') !== '' ? (int) $block['cena_index'] : null;
                 $blockFormulaKol = ($block['kolicina_index'] ?? null) !== null && ($block['kolicina_index'] ?? '') !== '' ? (int) $block['kolicina_index'] : null;
                 $blockFormulaUk = ($block['ukupno_index'] ?? null) !== null && ($block['ukupno_index'] ?? '') !== '' ? (int) $block['ukupno_index'] : null;
+                $blockFormulaJm = ($block['jm_index'] ?? null) !== null && ($block['jm_index'] ?? '') !== '' ? (int) $block['jm_index'] : null;
+                $blockFormulaCenaRad = ($block['cena_rad_index'] ?? null) !== null && ($block['cena_rad_index'] ?? '') !== '' ? (int) $block['cena_rad_index'] : null;
+                $blockFormulaCenaMat = ($block['cena_mat_index'] ?? null) !== null && ($block['cena_mat_index'] ?? '') !== '' ? (int) $block['cena_mat_index'] : null;
                 if ($blockFormulaCena === null) {
                     foreach ($blockCenaIndexes as $fallbackCena) {
                         if ($fallbackCena === $blockFormulaKol || $fallbackCena === $blockFormulaUk) {
@@ -745,10 +761,16 @@
                                     $headerRole = null;
                                     if ($headerKindForRole === 'ukupno' || ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk)) {
                                         $headerRole = 'Cena ukupno';
+                                    } elseif ($blockFormulaCenaRad !== null && (int) $headerIndex === (int) $blockFormulaCenaRad) {
+                                        $headerRole = 'JC rad';
+                                    } elseif ($blockFormulaCenaMat !== null && (int) $headerIndex === (int) $blockFormulaCenaMat) {
+                                        $headerRole = 'JC materijal';
                                     } elseif ($blockFormulaCena !== null && (int) $headerIndex === $blockFormulaCena) {
                                         $headerRole = 'Jedinična cena';
                                     } elseif ($headerKindForRole === 'kolicina' || ($blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol)) {
                                         $headerRole = 'Količina';
+                                    } elseif ($headerKindForRole === 'jm' || ($blockFormulaJm !== null && (int) $headerIndex === (int) $blockFormulaJm)) {
+                                        $headerRole = 'Jedinica mere';
                                     }
                                 @endphp
                                 @php
@@ -756,10 +778,16 @@
                                     $headerField = \App\Support\PredmerHeaderColumns::field($headerText);
                                     if ($blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) {
                                         $headerField = 'kolicina';
+                                    } elseif ($blockFormulaCenaRad !== null && (int) $headerIndex === (int) $blockFormulaCenaRad) {
+                                        $headerField = 'cena';
+                                    } elseif ($blockFormulaCenaMat !== null && (int) $headerIndex === (int) $blockFormulaCenaMat) {
+                                        $headerField = 'cena';
                                     } elseif ($blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) {
                                         $headerField = 'cena';
                                     } elseif ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) {
                                         $headerField = 'ukupno';
+                                    } elseif ($blockFormulaJm !== null && (int) $headerIndex === (int) $blockFormulaJm) {
+                                        $headerField = 'jm';
                                     }
                                 @endphp
                                 <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
@@ -1119,10 +1147,13 @@
                                             || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk && ! in_array($headerKind, ['kolicina', 'cena', 'opis', 'jm'], true));
                                         $isKolicinaCell = $headerKind === 'kolicina'
                                             || ($blockFormulaKol !== null && (int) $cellIndex === (int) $blockFormulaKol);
-                                        $isJmCell = $headerKind === 'jm';
+                                        $isJmCell = $headerKind === 'jm'
+                                            || ($blockFormulaJm !== null && (int) $cellIndex === (int) $blockFormulaJm);
                                         $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && (
                                             $headerKind === 'cena'
                                             || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena)
+                                            || ($blockFormulaCenaRad !== null && (int) $cellIndex === (int) $blockFormulaCenaRad)
+                                            || ($blockFormulaCenaMat !== null && (int) $cellIndex === (int) $blockFormulaCenaMat)
                                         );
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null)));

@@ -56,7 +56,7 @@
                         'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme',
                     ]));
                     $canUpdatePhases = $u->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']);
-                    $canFinance = $u->hasAnyRole(array_merge($rolesTopExec, ['Direktor razvoja', 'Istraživanje i razvoj']));
+                    $canFinance = $u->hasAnyRole(array_merge($rolesTopExec, ['Istraživanje i razvoj']));
                     $canInvoices = $u->hasAnyRole(array_merge($rolesTopExec, ['Koordinator projekta', 'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']));
                 @endphp
                 <td>

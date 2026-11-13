@@ -21,6 +21,7 @@ class ProjectAccess
             'admin', 'superadmin',
             'izvrsni direktor', 'tehnicki direktor', 'direktor',
             'Direktor', 'Izvršni direktor', 'Izvrsni direktor',
+            ...UserRoleAccess::RESEARCH_DIRECTOR_ROLES,
             'Istraživanje i razvoj', 'Istrazivanje i razvoj',
             'Rukovodilac projektnog biroa',
             'Rukovodilac službe nabavke',

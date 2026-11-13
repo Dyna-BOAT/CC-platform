@@ -61,7 +61,7 @@ class ProjectController extends Controller
         'Direktor',
         'admin',
         'superadmin',
-        'Direktor razvoja',
+        ...UserRoleAccess::RESEARCH_DIRECTOR_ROLES,
         'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',

@@ -762,10 +762,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor|Pravnik');
     Route::get('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'mesecnoPracenje'])
         ->name('projects.mesecno-pracenje')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Direktor istraživanje i razvoj|Direktor istrazivanje i razvoj|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
     Route::put('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'saveMesecnoPracenje'])
         ->name('projects.mesecno-pracenje.save')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Direktor istraživanje i razvoj|Direktor istrazivanje i razvoj|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
     // Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])

@@ -1837,6 +1837,19 @@ class ExcelRecapFormulaLinker
                 $roles[(int) $index] = 'label';
             }
         }
+        $columnKey = trim($file).'||'.trim($sheet);
+        $choices = is_array($meta['value_columns'] ?? null) ? $meta['value_columns'] : [];
+        $choice = is_array($choices[$columnKey] ?? null) ? $choices[$columnKey] : [];
+        $explicit = is_array($choice['explicit'] ?? null) ? $choice['explicit'] : [];
+        foreach (['kolicina', 'ukupno', 'cena', 'cena_rad', 'cena_materijal'] as $role) {
+            if (! in_array($role, $explicit, true) || ! isset($choice[$role]) || $choice[$role] === '' || $choice[$role] === null) {
+                continue;
+            }
+            $roles[(int) $choice[$role]] = 'number';
+        }
+        if (in_array('jm', $explicit, true) && isset($choice['jm']) && $choice['jm'] !== '' && $choice['jm'] !== null) {
+            $roles[(int) $choice['jm']] = 'label';
+        }
         if ($headers !== [] && ! isset($roles[0])) {
             $firstKind = PredmerHeaderColumns::kind(PredmerHeaderColumns::scalarLabel($headers[0]));
             $firstField = PredmerHeaderColumns::field(PredmerHeaderColumns::scalarLabel($headers[0]));
