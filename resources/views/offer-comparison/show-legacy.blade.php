@@ -3070,6 +3070,8 @@
     const stampAllBtn = document.getElementById('oc-stamp-all-btn');
     const copyBtn = document.getElementById('oc-copy-cells');
     let stampLabel = '';
+    let stampSession = 0;
+    let stampConfirmed = false;
 
     function stampMarkCount() {
         let n = 0;
@@ -3151,6 +3153,7 @@
     paintStampedOfferCells();
 
     function endStampMode() {
+        stampSession += 1;
         clearStampMarks();
         grid.classList.remove('oc-stamp-mode');
         if (stampBar) stampBar.classList.add('d-none');
@@ -3228,6 +3231,8 @@
         if (grid.classList.contains('oc-copy-mode')) return;
         const nextId = btn.getAttribute('data-bid-id') || '';
         if (nextId === '') return;
+        const session = stampSession;
+        stampConfirmed = false;
         clearStampMarks();
         stampBidId = nextId;
         stampBidRucna = btn.getAttribute('data-bid-rucna') === '1';
@@ -3236,17 +3241,20 @@
         markStampTargets();
         grid.classList.add('oc-stamp-mode');
         markStampTargets();
-        if (typeof window.ocEnsureAllGridRows === 'function') {
-            try {
-                await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
-            } catch (err) { /* keep going with what is loaded */ }
-        }
-        markStampTargets();
         if (stampBar) stampBar.classList.remove('d-none');
         if (copyBtn) {
             copyBtn.disabled = true;
             copyBtn.title = 'Prvo otkaži pečat.';
         }
+        paintStampBar();
+        if (typeof window.ocEnsureAllGridRows === 'function') {
+            try {
+                await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
+            } catch (err) { /* keep going with what is loaded */ }
+        }
+        if (session !== stampSession || !grid.classList.contains('oc-stamp-mode')) return;
+        markStampTargets();
+        if (stampBar) stampBar.classList.remove('d-none');
         paintStampBar();
         if (stampBar) stampBar.scrollIntoView({ block: 'nearest' });
     }
@@ -3319,13 +3327,15 @@
     }
 
     async function openStampReview(useAll) {
+        const session = stampSession;
         if (titleEl) titleEl.textContent = stampLabel || 'ponuda';
         if (typeof window.ocEnsureAllGridRows === 'function') {
             try {
                 await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
-                markStampTargets();
             } catch (err) { /* ignore */ }
         }
+        if (session !== stampSession || !grid.classList.contains('oc-stamp-mode')) return;
+        markStampTargets();
         const pickedRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
         const restampedCount = pickedRows.filter(function (row) { return lineStampedForBid(row.lineId, stampBidId); }).length;
         stampRows = pickedRows;
@@ -3371,6 +3381,13 @@
     });
 
     if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
+    if (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            if (!stampConfirmed) return;
+            stampConfirmed = false;
+            endStampMode();
+        });
+    }
     if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { openStampReview(false); });
     if (stampAllBtn) stampAllBtn.addEventListener('click', function () { openStampReview(true); });
     document.addEventListener('keydown', function (e) {
@@ -3428,6 +3445,7 @@
             }
             const saved = out.data || {};
             stampSaved = true;
+            stampConfirmed = true;
             showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
             paintStampedPredmer(saved);
             if (Array.isArray(saved.formula_cells) && saved.formula_cells.length
