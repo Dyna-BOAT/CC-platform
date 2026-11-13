@@ -37,6 +37,7 @@ use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferComparisonSource;
 use App\Support\OfferPriceFormat;
+use App\Support\PredmerFiSplit;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\PredmerCommercialAccess;
 use App\Support\StampPrice;
@@ -2637,11 +2638,28 @@ class OfferComparisonController extends Controller
         }
         $meta['pecat_linije'] = $pecatLinije;
         $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
+        $tepForSlots = $this->marginIsDefined($comparison) ? $this->marginPercent($comparison) : null;
         foreach ($predmerLines as $predmerLine) {
-            $izborFi[(string) $predmerLine['line_id']] = [
+            $id = (string) $predmerLine['line_id'];
+            $freshLine = $lines->get((int) $predmerLine['line_id']);
+            $prev = is_array($izborFi[$id] ?? null) ? $izborFi[$id] : [];
+            $slots = [];
+            if ($freshLine instanceof OfferComparisonLine) {
+                $slots = PredmerFiSplit::recordStamp(
+                    $prev,
+                    isset($predmerLine['slot']) ? (string) $predmerLine['slot'] : null,
+                    (int) $bid->id,
+                    $margin,
+                    (int) ($freshLine->selected_rad_bid_id ?? 0),
+                    (int) ($freshLine->selected_materijal_bid_id ?? 0),
+                    $tepForSlots
+                );
+            }
+            $izborFi[$id] = [
                 'margin_percent' => $margin,
                 'at' => now()->toIso8601String(),
                 'source' => 'pecat',
+                'slots' => $slots,
             ];
         }
         $meta['izbor_fi'] = $izborFi;
@@ -2699,17 +2717,26 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $parts = $this->dualJcPartsForLine($freshComparison, $freshLine, $composed['cena']);
-            $predmerLines[$i]['cena'] = $composed['cena'];
-            $predmerLines[$i]['ukupno'] = $composed['ukupno'];
+            $fiSplit = $this->fiSplitPayload($freshComparison, $freshLine);
+            $cenaOut = $composed['cena'];
+            $ukupnoOut = $composed['ukupno'];
+            if ($fiSplit !== null && $parts['combined'] !== null) {
+                $cenaOut = $parts['combined'];
+                $qtyNow = $this->predmerQuantity($freshComparison, $freshLine);
+                $ukupnoOut = $qtyNow !== null ? round($qtyNow * (float) $cenaOut, 4) : $ukupnoOut;
+            }
+            $predmerLines[$i]['cena'] = $cenaOut;
+            $predmerLines[$i]['ukupno'] = $ukupnoOut;
             $predmerLines[$i]['combined'] = true;
+            $predmerLines[$i]['fi_split'] = $fiSplit;
             $freshLine->update([
-                'predmer_cena' => $composed['cena'],
-                'predmer_ukupno' => $composed['ukupno'],
+                'predmer_cena' => $cenaOut,
+                'predmer_ukupno' => $ukupnoOut,
             ]);
             $splitRewrite[] = [
                 'line' => $freshLine,
-                'cena' => $composed['cena'],
-                'ukupno' => $composed['ukupno'],
+                'cena' => $cenaOut,
+                'ukupno' => $ukupnoOut,
                 'cena_rad' => $parts['cena_rad'],
                 'cena_materijal' => $parts['cena_materijal'],
             ];
@@ -2853,6 +2880,7 @@ class OfferComparisonController extends Controller
             'margin_percent' => $margin,
             'at' => now()->toIso8601String(),
             'source' => $isLineOverride ? 'predmer_fi_objedinjeno' : 'predmer_fi',
+            'slots' => [],
         ];
         $meta['izbor_fi'] = $izborFi;
 
@@ -2918,6 +2946,7 @@ class OfferComparisonController extends Controller
             'objedinjeno' => $isLineOverride,
             'unit_amount' => $unit,
             'margin_percent' => $margin,
+            'fi_split' => null,
             'composed' => $composedLine,
             'istorija' => $stampEvent,
             // Faza 1 (ovaj odgovor): predmer JC/FI. Faza 2: Excel formule — poseban endpoint.
@@ -3533,8 +3562,25 @@ class OfferComparisonController extends Controller
     {
         $comparison->loadMissing('bids');
         $margin = $this->appliedMarginPercent($comparison, $line);
-        $cenaRad = $this->marginedSlotUnit($comparison, $line, (int) ($line->selected_rad_bid_id ?? 0), $margin);
-        $cenaMat = $this->marginedSlotUnit($comparison, $line, (int) ($line->selected_materijal_bid_id ?? 0), $margin);
+        $split = PredmerFiSplit::margins(
+            is_array($comparison->meta) ? $comparison->meta : [],
+            (int) $line->id,
+            (int) ($line->selected_rad_bid_id ?? 0),
+            (int) ($line->selected_materijal_bid_id ?? 0),
+            $this->marginIsDefined($comparison) ? $this->marginPercent($comparison) : null
+        );
+        $cenaRad = $this->marginedSlotUnit(
+            $comparison,
+            $line,
+            (int) ($line->selected_rad_bid_id ?? 0),
+            $split['rad'] ?? $margin
+        );
+        $cenaMat = $this->marginedSlotUnit(
+            $comparison,
+            $line,
+            (int) ($line->selected_materijal_bid_id ?? 0),
+            $split['materijal'] ?? $margin
+        );
         $combined = null;
         if ($cenaRad !== null || $cenaMat !== null) {
             $combined = (float) ($cenaRad ?? 0) + (float) ($cenaMat ?? 0);
@@ -3551,9 +3597,20 @@ class OfferComparisonController extends Controller
 
     private function marginedSlotUnit(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, ?float $margin): ?float
     {
+        $unit = $this->rawSlotUnit($comparison, $line, $bidId);
+        if ($unit === null) {
+            return null;
+        }
+
+        return $this->totalFromMarginedUnit($comparison, $unit, null, true, $margin)['cena'];
+    }
+
+    private function rawSlotUnit(OfferComparison $comparison, OfferComparisonLine $line, int $bidId): ?float
+    {
         if ($bidId <= 0) {
             return null;
         }
+        $comparison->loadMissing('bids');
         $bid = $comparison->bids->firstWhere('id', $bidId);
         if (! $bid instanceof OfferComparisonBid) {
             return null;
@@ -3562,11 +3619,53 @@ class OfferComparisonController extends Controller
         if ($unit === null) {
             $unit = $this->stampUnitPrice($comparison, $line, $bid);
         }
-        if ($unit === null) {
+
+        return $unit;
+    }
+
+    /**
+     * Detalj na bedžu predmera samo kad rad i materijal imaju različit FI.
+     *
+     * @return array{rad: array{bid_id: int, label: string, unit: float|null, fi: float, out: float|null}, mat: array{bid_id: int, label: string, unit: float|null, fi: float, out: float|null}}|null
+     */
+    private function fiSplitPayload(OfferComparison $comparison, OfferComparisonLine $line): ?array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $radId = (int) ($line->selected_rad_bid_id ?? 0);
+        $matId = (int) ($line->selected_materijal_bid_id ?? 0);
+        $margins = PredmerFiSplit::differingMargins(
+            $meta,
+            (int) $line->id,
+            $radId,
+            $matId,
+            $this->marginIsDefined($comparison) ? $this->marginPercent($comparison) : null
+        );
+        if ($margins === null) {
             return null;
         }
 
-        return $this->totalFromMarginedUnit($comparison, $unit, null, true, $margin)['cena'];
+        $comparison->loadMissing(['bids.partner']);
+        $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $pack = function (int $bidId, float $fi) use ($comparison, $line, $format): array {
+            $bid = $comparison->bids->firstWhere('id', $bidId);
+            $unit = $this->rawSlotUnit($comparison, $line, $bidId);
+            $out = $unit !== null
+                ? OfferPriceFormat::round($unit * (1 + ($fi / 100)), $format)
+                : null;
+
+            return [
+                'bid_id' => $bidId,
+                'label' => $bid instanceof OfferComparisonBid ? $bid->displayLabel() : ('Ponuda '.$bidId),
+                'unit' => $unit,
+                'fi' => $fi,
+                'out' => $out,
+            ];
+        };
+
+        return [
+            'rad' => $pack($radId, $margins['rad']),
+            'mat' => $pack($matId, $margins['materijal']),
+        ];
     }
 
     private function gridNumberAt(OfferComparison $comparison, OfferComparisonLine $line, ?int $index): ?float
@@ -3903,6 +4002,7 @@ class OfferComparisonController extends Controller
         return [
             'recalculated' => true,
             'composed' => $composedLine,
+            'fi_split' => $this->fiSplitPayload($comparison->fresh(['bids.partner']), $line->fresh()),
             'izmena_puna' => $izmenaPick['puna'] ?? null,
             'izmena_rad' => $izmenaPick['rad'] ?? null,
             'izmena_materijal' => $izmenaPick['materijal'] ?? null,
@@ -3979,16 +4079,28 @@ class OfferComparisonController extends Controller
             ? (int) $composedLine['source_bid_id']
             : null;
         $lineMargin = $this->appliedMarginPercent($comparison, $line);
-        $priced = $this->totalFromMarginedUnit(
-            $comparison,
-            $rawCena,
-            $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null),
-            $sourceBidId !== null,
-            $lineMargin
-        );
-        $cena = $priced['cena'];
-        $ukupno = $priced['ukupno'];
-        $margin = $priced['margin_percent'];
+        $fiSplit = $this->fiSplitPayload($comparison, $line);
+        if ($fiSplit !== null && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null)) {
+            $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+            $cena = OfferPriceFormat::round(
+                (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0),
+                $format
+            );
+            $qty = $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null);
+            $ukupno = $qty !== null ? round($qty * (float) $cena, 4) : $ukupno;
+            $margin = $lineMargin ?? 0.0;
+        } else {
+            $priced = $this->totalFromMarginedUnit(
+                $comparison,
+                $rawCena,
+                $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null),
+                $sourceBidId !== null,
+                $lineMargin
+            );
+            $cena = $priced['cena'];
+            $ukupno = $priced['ukupno'];
+            $margin = $priced['margin_percent'];
+        }
 
         return [
             'source_bid_id' => $sourceBidId,
@@ -4079,18 +4191,34 @@ class OfferComparisonController extends Controller
         return null;
     }
 
-    private function rememberIzborFi(OfferComparison $comparison, OfferComparisonLine $line, ?float $margin): void
-    {
+    private function rememberIzborFi(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        ?float $margin,
+        ?string $slot = null,
+        ?int $bidId = null
+    ): void {
+        $comparison->refresh();
+        $line->refresh();
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $map = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
         $key = (string) $line->id;
         if ($margin === null) {
             unset($map[$key]);
         } else {
+            $prev = is_array($map[$key] ?? null) ? $map[$key] : [];
             $map[$key] = [
                 'margin_percent' => round($margin, 4),
                 'at' => now()->toIso8601String(),
                 'source' => 'izbor',
+                'slots' => PredmerFiSplit::recordSelection(
+                    $prev,
+                    $slot,
+                    (int) ($bidId ?? 0),
+                    $margin,
+                    (int) ($line->selected_rad_bid_id ?? 0),
+                    (int) ($line->selected_materijal_bid_id ?? 0)
+                ),
             ];
         }
         $meta['izbor_fi'] = $map;
@@ -5164,7 +5292,9 @@ class OfferComparisonController extends Controller
         if (! $stillSelected) {
             $this->rememberIzborFi($comparison, $line, null);
         } elseif ($bidId !== null) {
-            // Default FI pri izboru = TEP 0.
+            // Default FI pri izboru = TEP 0, samo za ulogu koja se bira.
+            $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison), (string) $slot, $bidId);
+        } else {
             $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison));
         }
         $unitForPecat = $parsedIzmena;
@@ -5204,6 +5334,18 @@ class OfferComparisonController extends Controller
             $composedLine['cena'] = $priced['cena'];
             $composedLine['ukupno'] = $priced['ukupno'];
             $composedLine['margin_percent'] = $priced['margin_percent'];
+        }
+        $fiSplit = $this->fiSplitPayload($comparison, $line);
+        if ($fiSplit !== null && is_array($composedLine)
+            && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null)) {
+            $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+            $splitCena = OfferPriceFormat::round(
+                (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0),
+                $format
+            );
+            $splitQty = $this->quantityForTotal($comparison, $line, $composedLine);
+            $composedLine['cena'] = $splitCena;
+            $composedLine['ukupno'] = $splitQty !== null ? round($splitQty * (float) $splitCena, 4) : null;
         }
         // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
         $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
@@ -5252,6 +5394,7 @@ class OfferComparisonController extends Controller
             'bid_counts' => $fillStats['bid_counts'],
             'line_total' => $fillStats['total'],
             'composed' => $composedLine,
+            'fi_split' => $fiSplit,
             'selected_total' => $selectedNow['total'],
             'selected_by_file' => $selectedNow['by_file'],
             'izlazna_zip_ready' => $comparison->lines->isNotEmpty()

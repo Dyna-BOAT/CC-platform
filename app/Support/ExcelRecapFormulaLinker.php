@@ -566,7 +566,10 @@ class ExcelRecapFormulaLinker
             if ($text === '') {
                 continue;
             }
-            $parsed = LocalizedNumber::parse($text) ?? ManualCalcPrice::fromText($text);
+            // Samo čist broj ili ručni obračun posle znaka =.
+            // „Pečat 10%: 660,00“ i „… (prethodno 600,00)“ nisu iznos:
+            // skidanje slova spoji FI i oba iznosa u 10660 ili u stotine milijardi.
+            $parsed = ManualCalcPrice::fromText($text);
             if ($parsed !== null) {
                 return (float) $parsed;
             }

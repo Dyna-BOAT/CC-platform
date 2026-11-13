@@ -175,7 +175,22 @@
                                                     {{ $fmtPrice($v['cena'] ?? null) }}
                                                 </span>
                                                 @if($picked && ! empty($fiBadgeLabel) && empty($hidePredmerPrices))
-                                                    <span class="oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge" title="FI primenjen pri izboru">FI {{ $fiBadgeLabel }}%</span>
+                                                    @php
+                                                        $offerFiLabel = $fiBadgeLabel;
+                                                        $splitNow = is_array($fiSplitClient ?? null) ? $fiSplitClient : null;
+                                                        $offerFiNow = null;
+                                                        if ($splitNow && (int) $bid->id === (int) ($splitNow['rad']['bid_id'] ?? 0)) {
+                                                            $offerFiNow = $splitNow['rad']['fi'] ?? null;
+                                                        } elseif ($splitNow && (int) $bid->id === (int) ($splitNow['mat']['bid_id'] ?? 0)) {
+                                                            $offerFiNow = $splitNow['mat']['fi'] ?? null;
+                                                        }
+                                                        if ($offerFiNow !== null && is_numeric($offerFiNow)) {
+                                                            $offerFiLabel = abs((float) $offerFiNow - round((float) $offerFiNow)) < 0.0001
+                                                                ? (string) (int) round((float) $offerFiNow)
+                                                                : rtrim(rtrim(number_format((float) $offerFiNow, 2, ',', ''), '0'), ',');
+                                                        }
+                                                    @endphp
+                                                    <span class="oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge" title="FI primenjen pri izboru">FI {{ $offerFiLabel }}%</span>
                                                 @endif
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,

@@ -623,6 +623,13 @@
         white-space: nowrap;
         vertical-align: middle;
     }
+    .oc-fi-badge.oc-fi-split {
+        white-space: normal;
+        max-width: 22rem;
+        text-align: left;
+        font-weight: 600;
+        vertical-align: top;
+    }
     td .js-oc-cell-fi-edit {
         opacity: 1 !important;
         color: #997404 !important;
@@ -2367,7 +2374,7 @@
             </div>
             <div class="modal-body">
                 <p class="small text-muted mb-2" id="oc-predmer-fi-label">Pozicija</p>
-                <p class="small text-muted mb-3">Jedinična i FI % su povezani: izmena jednog preračunava drugo polje (izlazna = JC × (1 + FI/100)). FI % po defaultu je sa TEP 0. Za R+M / više ponuda čuva se objedinjena cena na predmeru.</p>
+                <p class="small text-muted mb-3">Jedinična i FI % su povezani: izmena jednog preračunava drugo polje (izlazna = JC × (1 + FI/100)). FI % po defaultu je sa TEP 0. Ako su rad i materijal sa različitim FI, bedž na predmeru pokazuje iz koje ponude je koji deo. Izmena jedinične ovde traži jedan FI i skida tu podelu.</p>
                 <div class="mb-3">
                     <label class="form-label small mb-1" for="oc-predmer-fi-unit">Jedinična cena (pre FI)</label>
                     <input type="number" step="any" min="0" class="form-control" id="oc-predmer-fi-unit" placeholder="prazno = iz izabranih ponuda">
@@ -3036,16 +3043,29 @@
                     tr.setAttribute('data-ukupno-marza', String(row.ukupno));
                     tr.setAttribute('data-composed-ukupno', String(row.ukupno));
                 }
+                if (row.fi_split && row.fi_split.rad && row.fi_split.mat) {
+                    tr.setAttribute('data-fi-split', JSON.stringify(row.fi_split));
+                    const rawSum = Number(row.fi_split.rad.unit) + Number(row.fi_split.mat.unit);
+                    if (Number.isFinite(rawSum) && rawSum > 0) {
+                        tr.setAttribute('data-offer-unit', String(Math.round(rawSum * 1e6) / 1e6));
+                    }
+                } else {
+                    tr.removeAttribute('data-fi-split');
+                }
                 if (row.cena !== null && row.cena !== undefined && row.cena !== '') {
                     tr.setAttribute('data-composed-cena', String(row.cena));
                     const m = Number(data && data.margin_percent != null ? data.margin_percent : '');
-                    if (Number.isFinite(m)) {
+                    if (Number.isFinite(m) && !(row.fi_split && row.fi_split.rad && row.fi_split.mat)) {
                         const unit = Number(row.cena) / (1 + (m / 100));
                         if (Number.isFinite(unit) && unit > 0) {
                             tr.setAttribute('data-offer-unit', String(Math.round(unit * 1e6) / 1e6));
                         }
                         tr.setAttribute('data-applied-fi', String(m));
                     }
+                }
+                if (typeof window.ocPaintFiBadges === 'function') {
+                    const mPaint = Number(data && data.margin_percent != null ? data.margin_percent : '');
+                    window.ocPaintFiBadges(tr, Number.isFinite(mPaint) ? mPaint : null);
                 }
                 if (slot === 'rad') {
                     tr.setAttribute('data-selected-rad', bidId);
@@ -4001,7 +4021,24 @@ document.addEventListener('click', function (e) {
         return Number.isFinite(n) ? n : NaN;
     }
 
-    /** Posle izmene količine/JC: ukupno = JC × kol; R+M = (JC rad + JC mat) × kol. */
+    function readFiSplit(tr) {
+        if (!tr) return null;
+        const raw = tr.getAttribute('data-fi-split') || '';
+        if (!raw) return null;
+        try {
+            const data = JSON.parse(raw);
+            if (!data || !data.rad || !data.mat) return null;
+            const radFi = Number(data.rad.fi);
+            const matFi = Number(data.mat.fi);
+            if (!Number.isFinite(radFi) || !Number.isFinite(matFi)) return null;
+            if (Math.abs(radFi - matFi) < 0.0001) return null;
+            return data;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /** Posle izmene količine/JC: ukupno = JC × kol; R+M = svaka JC sa svojim FI. */
     function recalcRowUkupnoFromQty(tr, qtyN, unitHint, forceUnit, extraIndexes) {
         if (!tr || !Number.isFinite(qtyN)) return null;
         tr.setAttribute('data-oc-kolicina', String(qtyN));
@@ -4015,10 +4052,23 @@ document.addEventListener('click', function (e) {
             const radU = parseAmountText(radEl ? radEl.textContent : '');
             const matU = parseAmountText(matEl ? matEl.textContent : '');
             if (Number.isFinite(radU) || Number.isFinite(matU)) {
-                let sum = (Number.isFinite(radU) ? radU : 0) + (Number.isFinite(matU) ? matU : 0);
-                const fi = parseAmountText(tr.getAttribute('data-applied-fi') || '');
-                if (Number.isFinite(fi)) sum = sum * (1 + fi / 100);
-                unit = sum;
+                const split = readFiSplit(tr);
+                const fiOf = function (part, fallback) {
+                    const n = part ? Number(part.fi) : NaN;
+                    return Number.isFinite(n) ? n : fallback;
+                };
+                if (split) {
+                    const fiRad = fiOf(split.rad, NaN);
+                    const fiMat = fiOf(split.mat, NaN);
+                    const radPart = (Number.isFinite(radU) ? radU : 0) * (Number.isFinite(fiRad) ? (1 + fiRad / 100) : 1);
+                    const matPart = (Number.isFinite(matU) ? matU : 0) * (Number.isFinite(fiMat) ? (1 + fiMat / 100) : 1);
+                    unit = radPart + matPart;
+                } else {
+                    let sum = (Number.isFinite(radU) ? radU : 0) + (Number.isFinite(matU) ? matU : 0);
+                    const fi = parseAmountText(tr.getAttribute('data-applied-fi') || '');
+                    if (Number.isFinite(fi)) sum = sum * (1 + fi / 100);
+                    unit = sum;
+                }
             }
         }
         if (!Number.isFinite(unit)) {
@@ -4322,6 +4372,16 @@ document.addEventListener('click', function (e) {
                         rad: data.izmena_rad,
                         materijal: data.izmena_materijal
                     });
+                }
+                if (Object.prototype.hasOwnProperty.call(data, 'fi_split')) {
+                    if (data.fi_split && data.fi_split.rad && data.fi_split.mat) {
+                        tr.setAttribute('data-fi-split', JSON.stringify(data.fi_split));
+                    } else {
+                        tr.removeAttribute('data-fi-split');
+                    }
+                    if (typeof window.ocPaintFiBadges === 'function') {
+                        window.ocPaintFiBadges(tr, tr.getAttribute('data-applied-fi'));
+                    }
                 }
                 if (!predmerPricesHidden()) {
                     const hasOffer = !!(composed.source_bid_id
@@ -5929,9 +5989,21 @@ document.addEventListener('click', function (e) {
             return 'FI ' + label + '%';
         }
 
+        function splitPartLine(role, part) {
+            const unit = Number(part && part.unit);
+            const out = Number(part && part.out);
+            const fi = fiBadgeText(part && part.fi).replace(/^FI\s+/, '');
+            let text = role + ' · ' + (part && part.label ? part.label : '') + ' · ' + (Number.isFinite(unit) ? fmtPrice(unit) : '—') + ' · FI ' + fi;
+            if (Number.isFinite(out)) text += ' → ' + fmtPrice(out);
+            return text;
+        }
+
         function paintFiBadges(tr, margin) {
+            const split = readFiSplit(tr);
             let text = fiBadgeText(margin);
-            tr.setAttribute('data-applied-fi', text ? String(margin) : '');
+            if (!split) {
+                tr.setAttribute('data-applied-fi', text ? String(margin) : '');
+            }
             tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
             const hidePredmer = gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1';
             const canAdjustFi = gridRootBoot && gridRootBoot.getAttribute('data-can-adjust-fi') === '1';
@@ -5943,27 +6015,41 @@ document.addEventListener('click', function (e) {
                 tr.getAttribute('data-selected-rad') || '',
                 tr.getAttribute('data-selected-mat') || ''
             ].filter(Boolean).join(','));
-            if (!text && selectedIds.length && gridRootBoot) {
+            if (!split && !text && selectedIds.length && gridRootBoot) {
                 const fallback = gridRootBoot.getAttribute('data-margin-percent') || '';
                 if (fallback !== '') {
                     text = fiBadgeText(fallback);
                     if (text) tr.setAttribute('data-applied-fi', String(fallback));
                 }
             }
-            if (!text || !selectedIds.length || hidePredmer) return;
+            if ((!split && !text) || !selectedIds.length || hidePredmer) return;
 
             const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
             if (predmerCena && predmerCena.parentElement) {
                 const badge = document.createElement('span');
-                badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjustFi ? ' js-oc-fi-edit' : '');
-                badge.title = canAdjustFi
-                    ? 'Izmena FI % ili jedinične cene'
-                    : 'FI dodat pri izboru / pečatu';
+                badge.className = 'oc-fi-badge js-oc-fi-badge' + (split ? ' oc-fi-split' : '') + (canAdjustFi ? ' js-oc-fi-edit' : '');
                 if (canAdjustFi) {
                     badge.setAttribute('role', 'button');
                     badge.tabIndex = 0;
                 }
-                badge.textContent = text;
+                if (split) {
+                    const radLine = splitPartLine('Rad', split.rad);
+                    const matLine = splitPartLine('Materijal', split.mat);
+                    badge.title = radLine + ' | ' + matLine;
+                    const radEl = document.createElement('span');
+                    radEl.className = 'd-block';
+                    radEl.textContent = radLine;
+                    const matEl = document.createElement('span');
+                    matEl.className = 'd-block';
+                    matEl.textContent = matLine;
+                    badge.appendChild(radEl);
+                    badge.appendChild(matEl);
+                } else {
+                    badge.title = canAdjustFi
+                        ? 'Izmena FI % ili jedinične cene'
+                        : 'FI dodat pri izboru / pečatu';
+                    badge.textContent = text;
+                }
                 if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
                 else predmerCena.parentElement.appendChild(badge);
             }
@@ -5983,12 +6069,17 @@ document.addEventListener('click', function (e) {
                 const badge = document.createElement('span');
                 badge.className = 'oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge';
                 badge.title = 'FI primenjen pri izboru';
-                badge.textContent = text;
+                let offerText = text;
+                if (split && String(split.rad.bid_id) === String(bidId)) offerText = fiBadgeText(split.rad.fi);
+                else if (split && String(split.mat.bid_id) === String(bidId)) offerText = fiBadgeText(split.mat.fi);
+                if (!offerText) return;
+                badge.textContent = offerText;
                 if (after && after.nextSibling) host.insertBefore(badge, after.nextSibling);
                 else if (after) host.appendChild(badge);
                 else host.appendChild(badge);
             });
         }
+        window.ocPaintFiBadges = paintFiBadges;
 
         function parseIdList(raw) {
             if (Array.isArray(raw)) {
@@ -6720,6 +6811,7 @@ document.addEventListener('click', function (e) {
                             activeTr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
                         }
                         syncPredmerFromComposed(activeTr, data.composed);
+                        activeTr.removeAttribute('data-fi-split');
                         paintFiBadges(activeTr, data.margin_percent);
                     }
                     if (Array.isArray(data.formula_cells) && data.formula_cells.length
@@ -6868,6 +6960,11 @@ document.addEventListener('click', function (e) {
                         || (Array.isArray(data.selected_rad_bid_ids) && data.selected_rad_bid_ids.length)
                         || (Array.isArray(data.selected_materijal_bid_ids) && data.selected_materijal_bid_ids.length)
                         || data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
+                    if (data.fi_split && data.fi_split.rad && data.fi_split.mat) {
+                        tr.setAttribute('data-fi-split', JSON.stringify(data.fi_split));
+                    } else {
+                        tr.removeAttribute('data-fi-split');
+                    }
                     let fiNow = null;
                     if (pickedNow && data.composed && data.composed.margin_percent !== null && data.composed.margin_percent !== undefined && data.composed.margin_percent !== '') {
                         fiNow = data.composed.margin_percent;
@@ -6875,7 +6972,12 @@ document.addEventListener('click', function (e) {
                         fiNow = gridRoot.getAttribute('data-margin-percent') || 0;
                     }
                     paintFiBadges(tr, fiNow);
-                    if (pickedNow && data.composed && data.composed.cena != null) {
+                    if (data.fi_split && data.fi_split.rad && data.fi_split.mat) {
+                        const rawSum = Number(data.fi_split.rad.unit) + Number(data.fi_split.mat.unit);
+                        if (Number.isFinite(rawSum) && rawSum > 0) {
+                            tr.setAttribute('data-offer-unit', String(rawSum));
+                        }
+                    } else if (pickedNow && data.composed && data.composed.cena != null) {
                         const m = Number(fiNow);
                         const out = Number(data.composed.cena);
                         if (Number.isFinite(m) && Number.isFinite(out)) {

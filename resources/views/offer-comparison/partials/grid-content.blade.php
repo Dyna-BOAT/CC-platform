@@ -1,5 +1,9 @@
 @php
     $bids = $comparison->bids;
+    $bidLabels = [];
+    foreach ($bids as $bidLabelModel) {
+        $bidLabels[(int) $bidLabelModel->id] = $bidLabelModel->displayLabel();
+    }
     $rows = $diff['rows'] ?? [];
     $counts = $diff['counts'] ?? [];
     $missingMaterijalCount = (int) ($diff['missing_materijal_count'] ?? ($counts['fali_materijal'] ?? 0));
@@ -1058,13 +1062,59 @@
                             if ($formulaQty === null && $row['predmer_kolicina'] !== null && $row['predmer_kolicina'] !== '') {
                                 $formulaQty = (float) $row['predmer_kolicina'];
                             }
+                            $fiSplitMargins = \App\Support\PredmerFiSplit::differingMargins(
+                                is_array($comparison->meta) ? $comparison->meta : [],
+                                (int) $lineId,
+                                (int) ($selectedRad ?? 0),
+                                (int) ($selectedMat ?? 0),
+                                ($marginDefined ?? false) ? (float) ($marginPercent ?? 0) : null
+                            );
+                            $fiSplitClient = null;
                             $marginedUnit = ($writeSelectedToPredmer && $composedCenaRaw !== null)
                                 ? \App\Support\OfferPriceFormat::round($composedCenaRaw * $marginFactor, $priceFormat)
                                 : null;
                             $marginedTotal = ($marginedUnit !== null && $formulaQty !== null)
                                 ? round($formulaQty * $marginedUnit, 4)
                                 : null;
-                            if ($pecatNaIzboru && isset($pecatLinija['cena']) && is_numeric($pecatLinija['cena'])) {
+                            if ($fiSplitMargins !== null) {
+                                $jcAmounts = is_array($comparison->meta['jc_izmena_amount'][(string) $lineId] ?? null)
+                                    ? $comparison->meta['jc_izmena_amount'][(string) $lineId]
+                                    : [];
+                                $rawBidUnit = function (int $bidId, string $slot) use ($row, $jcAmounts, $izmenaPicks): ?float {
+                                    if ((int) ($izmenaPicks[$slot] ?? 0) === $bidId && isset($jcAmounts[$slot]) && is_numeric($jcAmounts[$slot])) {
+                                        return (float) $jcAmounts[$slot];
+                                    }
+                                    $cell = $row['bids'][$bidId]['cena'] ?? ($row['bids'][(string) $bidId]['cena'] ?? null);
+
+                                    return is_numeric($cell) ? (float) $cell : null;
+                                };
+                                $splitPack = function (string $key, int $bidId, float $fi) use ($bidLabels, $rawBidUnit, $priceFormat): array {
+                                    $unit = $rawBidUnit($bidId, $key === 'rad' ? 'rad' : 'materijal');
+                                    $out = $unit !== null
+                                        ? \App\Support\OfferPriceFormat::round($unit * (1 + ($fi / 100)), $priceFormat)
+                                        : null;
+
+                                    return [
+                                        'bid_id' => $bidId,
+                                        'label' => $bidLabels[$bidId] ?? ('Ponuda '.$bidId),
+                                        'unit' => $unit,
+                                        'fi' => $fi,
+                                        'out' => $out,
+                                    ];
+                                };
+                                $fiSplitClient = [
+                                    'rad' => $splitPack('rad', (int) $selectedRad, (float) $fiSplitMargins['rad']),
+                                    'mat' => $splitPack('mat', (int) $selectedMat, (float) $fiSplitMargins['materijal']),
+                                ];
+                                $radOut = $fiSplitClient['rad']['out'];
+                                $matOut = $fiSplitClient['mat']['out'];
+                                if ($radOut !== null || $matOut !== null) {
+                                    $marginedUnit = (float) ($radOut ?? 0) + (float) ($matOut ?? 0);
+                                    $marginedTotal = $formulaQty !== null ? round($formulaQty * $marginedUnit, 4) : null;
+                                    $offerUnitRaw = (float) ($fiSplitClient['rad']['unit'] ?? 0) + (float) ($fiSplitClient['mat']['unit'] ?? 0);
+                                }
+                            }
+                            if ($fiSplitClient === null && $pecatNaIzboru && isset($pecatLinija['cena']) && is_numeric($pecatLinija['cena'])) {
                                 $marginedUnit = (float) $pecatLinija['cena'];
                                 $marginedTotal = isset($pecatLinija['ukupno']) && is_numeric($pecatLinija['ukupno'])
                                     ? (float) $pecatLinija['ukupno']
@@ -1073,10 +1123,15 @@
                             $predmerJcIzmena = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
                                 ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
                                 : null;
-                            $offerUnitRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices))
-                                ? $composedCenaRaw
-                                : null;
-                            if (is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                            if (! isset($offerUnitRaw)) {
+                                $offerUnitRaw = null;
+                            }
+                            if ($fiSplitClient === null) {
+                                $offerUnitRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices))
+                                    ? $composedCenaRaw
+                                    : null;
+                            }
+                            if ($fiSplitClient === null && is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
                                 $marginedUnit = (float) $predmerJcIzmena['cena'];
                                 $marginedTotal = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
                                     ? (float) $predmerJcIzmena['ukupno']
@@ -1090,6 +1145,38 @@
                             $rowUkupnoMarza = '';
                             if (empty($row['van_obrade']) && empty($row['nije_pozicija']) && $marginedTotal !== null) {
                                 $rowUkupnoMarza = (string) $marginedTotal;
+                            }
+                            $predmerFiBadgeHtml = '';
+                            if ($showFiOnPredmer) {
+                                $fiClick = ! empty($canOpenFiForm) ? ' role="button" tabindex="0"' : '';
+                                $fiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canOpenFiForm) ? ' js-oc-fi-edit' : '');
+                                if (is_array($fiSplitClient)) {
+                                    $fiPct = function ($n): string {
+                                        $n = (float) $n;
+
+                                        return abs($n - round($n)) < 0.0001
+                                            ? (string) (int) round($n)
+                                            : rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
+                                    };
+                                    $splitLine = function (string $role, array $part) use ($fmtPrice, $fiPct): string {
+                                        $unit = $part['unit'] ?? null;
+                                        $out = $part['out'] ?? null;
+                                        $text = $role.' · '.($part['label'] ?? '').' · '.($unit !== null ? $fmtPrice($unit) : '—').' · FI '.$fiPct($part['fi'] ?? 0).'%';
+                                        if ($out !== null) {
+                                            $text .= ' → '.$fmtPrice($out);
+                                        }
+
+                                        return $text;
+                                    };
+                                    $radLine = $splitLine('Rad', is_array($fiSplitClient['rad'] ?? null) ? $fiSplitClient['rad'] : []);
+                                    $matLine = $splitLine('Materijal', is_array($fiSplitClient['mat'] ?? null) ? $fiSplitClient['mat'] : []);
+                                    $predmerFiBadgeHtml = '<span class="'.$fiClass.' oc-fi-split"'.$fiClick.' title="'.e($radLine.' | '.$matLine).'">'
+                                        .'<span class="d-block">'.e($radLine).'</span>'
+                                        .'<span class="d-block">'.e($matLine).'</span></span>';
+                                } else {
+                                    $fiTitle = ! empty($canOpenFiForm) ? 'Izmena FI % ili jedinične cene' : 'FI dodat pri izboru / pečatu';
+                                    $predmerFiBadgeHtml = '<span class="'.$fiClass.'"'.$fiClick.' title="'.e($fiTitle).'">FI '.e((string) $fiBadgeLabel).'%</span>';
+                                }
                             }
                         @endphp
                         <tr class="js-cmp-row {{ $hasAnySelection ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
@@ -1116,6 +1203,7 @@
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
                             data-applied-fi="{{ $fiForBadge !== null ? $fiForBadge : '' }}"
+                            @if(is_array($fiSplitClient ?? null)) data-fi-split="@json($fiSplitClient)" @endif
                             data-offer-unit="{{ $offerUnitRaw !== null ? $offerUnitRaw : '' }}"
                             data-composed-cena="{{ ($writeSelectedToPredmer && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
                             data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
@@ -1266,7 +1354,7 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice }}</span>@if($predmerKind === 'cena' && $showFiOnPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiForm ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiForm) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru / pečatu" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
+                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice }}</span>@if($predmerKind === 'cena'){!! $predmerFiBadgeHtml !!}@endif
                                         @else
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value"
@@ -1376,7 +1464,7 @@
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="cena"
-                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>@if($showFiOnPredmer)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiForm ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiForm) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru / pečatu" @endif>FI {{ $fiBadgeLabel }}%</span>@endif
+                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>{!! $predmerFiBadgeHtml !!}
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"

@@ -20,6 +20,14 @@ class ManualCalcPriceTest extends TestCase
         $this->assertSame(150.5, ManualCalcPrice::fromText('150,5'));
     }
 
+    public function test_stamp_sentence_is_not_an_amount(): void
+    {
+        $this->assertNull(ManualCalcPrice::fromText('Pečat 10%: 660,00'));
+        $this->assertNull(ManualCalcPrice::fromText('Pečat 10%: izlazno ukupno 2.035,00'));
+        $this->assertNull(ManualCalcPrice::fromText('Pečat 10%: izlazno ukupno 152,25 (prethodno 145,00)'));
+        $this->assertSame(2035.0, ManualCalcPrice::fromText('2.035,00'));
+    }
+
     public function test_expression_without_equals_does_not_become_a_price(): void
     {
         $this->assertNull(ManualCalcPrice::fromText('120+30'));
