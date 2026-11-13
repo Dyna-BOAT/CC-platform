@@ -2088,7 +2088,16 @@ class OfferComparisonController extends Controller
             try {
                 $freshLine = $line->fresh();
                 $comparison->refresh();
-                $effectiveQty = $this->predmerQuantity($comparison, $freshLine);
+                $typedQty = null;
+                if ($text !== '') {
+                    $parsedQty = LocalizedNumber::parse($text);
+                    if ($parsedQty === null) {
+                        $parsedQty = ManualCalcPrice::fromText($text);
+                    }
+                    $typedQty = $this->saneQuantity($parsedQty !== null ? (float) $parsedQty : null);
+                }
+                // Uvek količina iz ovog upisa. Posle refresh-a note može biti stariji zapis.
+                $effectiveQty = $typedQty ?? $this->predmerQuantity($comparison, $freshLine);
                 $unitOut = null;
                 $sourceBidId = null;
                 if ($freshLine->hasChosenPrice()) {

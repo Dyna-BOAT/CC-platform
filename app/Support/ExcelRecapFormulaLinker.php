@@ -129,6 +129,8 @@ class ExcelRecapFormulaLinker
         string $text,
         bool $keepOriginalDisplay = false
     ): bool {
+        // Svež meta: inače stari cell_notes iz ovog requesta pregaze noviju izmenu količine.
+        $comparison->refresh();
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         if (empty($comparison->meta['excel_formula_grids']) && empty($comparison->meta['excel_grid_rows'])) {
             $blobStore->hydrateAll($comparison);

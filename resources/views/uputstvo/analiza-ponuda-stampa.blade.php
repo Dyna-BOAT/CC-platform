@@ -335,6 +335,19 @@
                         <tr><td><strong>Formula obračuna</strong></td><td>Opis, jedinična, količina i cena ukupno. Jedinična u predmeru prima izabranu cenu sa FI. Ukupno reda je proizvod, odmah. Excel veze i rekapitulacija čekaju dugme <strong>Obradi formule</strong>. Svaka izmena u Postavci se čuva odmah.</td></tr>
                     </tbody>
                 </table>
+                <h3>Postavke — namena sheeta i kolona</h3>
+                <p>Postavke kažu programu šta je koji sheet i koja kolona ulazi u obračun. Bez toga grid pogađa po nazivu zaglavlja.</p>
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr><th>Postavka</th><th>Šta važi sada</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>Oznaka sheeta</strong></td><td>Na listi sheetova predmera, po fajlu i sheetu: <em>Bez oznake</em>, <em>Samo materijal</em>, <em>OPIS</em>, <em>LEGENDA</em>, <em>Prilog</em>, <em>Rekapitulacija</em>. OPIS, LEGENDA, Prilog i Rekapitulacija nisu pozicije za izbor cene. Uz oznaku stoje <em>Spreman</em> i komentar sheeta.</td></tr>
+                        <tr><td><strong>Kolone obračuna</strong></td><td>U bloku Postavka, jedan izbor za celu analizu, po nazivu zaglavlja: opis (uparivanje), jedinična, količina, cena ukupno. Ako predmer ima odvojene kolone, uključuje se uparivanje JC rada i JC materijala. Isti naziv važi na svakom sheetu koji ga ima.</td></tr>
+                        <tr><td><strong>Sheetovi rekapitulacije</strong></td><td>Već po sheetu: kućice kolona koje ulaze u zbir tog rekap sheet-a.</td></tr>
+                    </tbody>
+                </table>
+                <p class="mb-0"><strong>Sledeća razrada.</strong> Namena ide po sheetu, ne jednom za sve. Svaki sheet dobija svoju namenu (pozicije, rekapitulacija, opis, legenda, prilog, samo materijal). U tom sheetu svaka kolona dobija svoju namenu: šifra, opis, jedinica mere, količina, jedinična, jedinična rada, jedinična materijala, ukupno. Obračun reda čita te kolone tog sheeta: jedinična × količina, a ako su rad i materijal razdvojeni — zbir tih jediničnih × količina.</p>
                 <h3>Filteri redova i rad u tabeli</h3>
                 <table class="table table-sm table-bordered">
                     <thead class="table-light">

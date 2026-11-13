@@ -3940,7 +3940,7 @@ document.addEventListener('click', function (e) {
     }
 
     /** Posle izmene količine/JC: ukupno = JC × kol; R+M = (JC rad + JC mat) × kol. */
-    function recalcRowUkupnoFromQty(tr, qtyN, unitHint, forceUnit) {
+    function recalcRowUkupnoFromQty(tr, qtyN, unitHint, forceUnit, extraIndexes) {
         if (!tr || !Number.isFinite(qtyN)) return null;
         tr.setAttribute('data-oc-kolicina', String(qtyN));
         let unit = Number.isFinite(unitHint) ? unitHint : NaN;
@@ -3986,26 +3986,25 @@ document.addEventListener('click', function (e) {
         if (!Number.isFinite(unit)) return null;
         const uk = Math.round(unit * qtyN * 10000) / 10000;
         const ukText = fmtPrice(uk);
+        const paintUkCol = function (col) {
+            if (col === null || col === undefined || col === '') return;
+            const td = tr.querySelector('td[data-oc-col="g-' + col + '"]');
+            const val = td ? td.querySelector('.js-oc-cell-value') : null;
+            if (!val) return;
+            const kind = val.getAttribute('data-oc-predmer-kind');
+            if (kind === 'kolicina' || kind === 'cena' || kind === 'jm') return;
+            val.textContent = ukText;
+        };
         tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
             el.textContent = ukText;
-            el.setAttribute('data-oc-original', ukText);
         });
         const block = tr.closest('.js-oc-sheet-block');
         if (block) {
-            const ukTh = block.querySelector('th[data-oc-formula="ukupno"], th[data-oc-field="ukupno"]');
-            if (ukTh) {
-                const col = ukTh.getAttribute('data-oc-predmer-col');
-                if (col !== null && col !== '') {
-                    const td = tr.querySelector('td[data-oc-col="g-' + col + '"]');
-                    const val = td ? td.querySelector('.js-oc-cell-value') : null;
-                    if (val && val.getAttribute('data-oc-predmer-kind') !== 'kolicina'
-                        && val.getAttribute('data-oc-predmer-kind') !== 'cena') {
-                        val.textContent = ukText;
-                        val.setAttribute('data-oc-original', ukText);
-                    }
-                }
-            }
+            block.querySelectorAll('th[data-oc-formula="ukupno"], th[data-oc-field="ukupno"]').forEach(function (ukTh) {
+                paintUkCol(ukTh.getAttribute('data-oc-predmer-col'));
+            });
         }
+        (extraIndexes || []).forEach(paintUkCol);
         tr.setAttribute('data-composed-ukupno', String(uk));
         tr.setAttribute('data-ukupno-marza', String(uk));
         tr.setAttribute('data-composed-cena', String(unit));
@@ -4016,13 +4015,24 @@ document.addEventListener('click', function (e) {
         return Number.isFinite(n) && Math.abs(n) < 1e8 ? n : NaN;
     }
 
-    /** Količina iz ćelije. Ako tekst da milijarde (tačke bez decimale), ostaje sačuvana količina. */
+    /** Izmena količine je u napomeni. Glavni broj u ćeliji ostaje original iz Excela. */
+    function qtyFromNote(td) {
+        if (!td) return NaN;
+        const note = td.querySelector('.js-oc-cell-note-text');
+        if (!note) return NaN;
+        return saneQty(parseAmountText(note.textContent));
+    }
+
     function rowQty(tr) {
         const el = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+        const fromKindNote = qtyFromNote(el ? el.closest('td') : null);
+        if (Number.isFinite(fromKindNote)) return fromKindNote;
+        const pinned = tr.querySelector('.js-oc-cell-tools[data-cell-key="p:kol"], .js-oc-cell-tools[data-cell-key="p:kolicina"]');
+        const fromPinned = qtyFromNote(pinned ? pinned.closest('td') : null);
+        if (Number.isFinite(fromPinned)) return fromPinned;
         const fromCell = el ? saneQty(parseAmountText(el.textContent)) : NaN;
-        const fromAttr = saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || ''));
         if (Number.isFinite(fromCell)) return fromCell;
-        return fromAttr;
+        return saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || ''));
     }
 
     function recalcSameRow(tr, unitHint) {
@@ -4285,7 +4295,6 @@ document.addEventListener('click', function (e) {
                         const ukText = fmtPrice(composed.ukupno);
                         tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                             el.textContent = ukText;
-                            el.setAttribute('data-oc-original', ukText);
                         });
                         tr.setAttribute('data-composed-ukupno', String(composed.ukupno));
                         tr.setAttribute('data-ukupno-marza', String(composed.ukupno));
@@ -4346,9 +4355,12 @@ document.addEventListener('click', function (e) {
                 window.ocRestoreSelectedUnitPrices(tr);
             }
             if (tr && isQtyHost) {
-                const qtyN = saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || saved));
-                if (Number.isFinite(qtyN)) {
-                    recalcRowUkupnoFromQty(tr, qtyN, parseAmountText(tr.getAttribute('data-composed-cena') || ''));
+                const qtyN = saneQty(parseAmountText(saved));
+                const qtyKeep = Number.isFinite(qtyN)
+                    ? qtyN
+                    : saneQty(parseAmountText(data && data.predmer_kolicina));
+                if (Number.isFinite(qtyKeep)) {
+                    recalcRowUkupnoFromQty(tr, qtyKeep, parseAmountText(tr.getAttribute('data-composed-cena') || ''));
                 }
             }
         }
@@ -4360,18 +4372,23 @@ document.addEventListener('click', function (e) {
         const trNow = host.closest('tr');
         const qtyCell = !!(host.querySelector('[data-oc-predmer-kind="kolicina"]')
             || host.getAttribute('data-bid-kind') === 'kolicina'
-            || (data && data.jm_qty_role === 'kolicina')
+            || (data && (data.jm_qty_role === 'kolicina' || data.predmer_qty_updated))
             || /^(p:(kol|kolicina))$/.test(toolsKey));
         if (trNow && (qtyCell || isCenaHost) && !isOfferKolHost) {
             const typedQty = qtyCell ? saneQty(parseAmountText(saved)) : NaN;
+            const serverQty = saneQty(parseAmountText(data && data.predmer_kolicina));
+            const qtyN = Number.isFinite(typedQty) ? typedQty : serverQty;
             const unitHint = (data && data.composed && data.composed.cena != null && data.composed.cena !== '')
                 ? parseAmountText(data.composed.cena)
                 : ((data && data.predmer_cena != null && data.predmer_cena !== '')
                     ? parseAmountText(data.predmer_cena)
                     : NaN);
-            if (Number.isFinite(typedQty)) {
-                recalcRowUkupnoFromQty(trNow, typedQty, unitHint);
-            } else {
+            const formulaIndexes = (data && Array.isArray(data.formula_cells))
+                ? data.formula_cells.map(function (cell) { return cell ? cell.index : null; })
+                : [];
+            if (Number.isFinite(qtyN)) {
+                recalcRowUkupnoFromQty(trNow, qtyN, unitHint, false, formulaIndexes);
+            } else if (isCenaHost) {
                 recalcSameRow(trNow, unitHint);
             }
         }
