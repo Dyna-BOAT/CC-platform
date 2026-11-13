@@ -329,6 +329,14 @@
         </div>
     @endif
 
+    @if(\App\Support\CommunicationMatrixAccess::canAddContact(auth()->user(), $project))
+        @include('projects.communication.partials.partner-contact-picker', [
+            'pickerId' => 'mail-partner-contact',
+            'searchUrl' => route('projects.communication-plan.partners', $project),
+            'storeUrl' => route('projects.communication-plan.partner-contact', $project),
+        ])
+    @endif
+
     <div class="card mb-4">
         <div class="card-header bg-light d-flex align-items-center justify-content-between gap-2">
             <button class="btn btn-link btn-sm text-decoration-none p-0 text-start text-dark flex-grow-1 fw-semibold"

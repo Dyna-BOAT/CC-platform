@@ -26,6 +26,14 @@
         <div class="card-body">
             <p class="mb-3">Unesite i održavajte učesnike u <strong>planu komunikacije</strong> — firme, uloge, pozicije i kontakte.</p>
 
+            @if($canAddCommContact)
+                @include('projects.communication.partials.partner-contact-picker', [
+                    'pickerId' => 'plan-partner-mail',
+                    'searchUrl' => route('projects.communication-plan.partners', $project),
+                    'storeUrl' => route('projects.communication-plan.partner-contact', $project),
+                ])
+            @endif
+
             <div class="mb-3">
                 <label class="form-label small text-muted mb-1" for="js-comm-plan-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
                 <input type="search"

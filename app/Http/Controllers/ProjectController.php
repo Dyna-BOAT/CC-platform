@@ -849,6 +849,8 @@ class ProjectController extends Controller
             $tender = Tender::find($pr->tender_id);
             if ($tender) {
                 \App\Services\ProjectLicnaKartaTep0Sync::syncTep0ToProject($pr, auth()->id());
+                app(\App\Services\Communication\PartnerMailContact::class)
+                    ->attachTenderContactsToProject($tender, $pr);
             }
         }
 

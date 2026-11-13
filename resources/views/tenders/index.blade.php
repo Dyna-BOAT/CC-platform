@@ -426,6 +426,11 @@
                                         <i class="bi bi-clock-history"></i><span>Log pripreme</span>
                                     </a>
                                 @endif
+                                @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender) || \App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender) || \App\Support\TenderTeamAccess::userInTenderTeam(auth()->user(), $tender) || \App\Support\TenderTeamAccess::canManageTenderUi(auth()->user(), $tender))
+                                    <a href="{{ route('tenders.communication', $tender) }}" class="btn btn-outline-success">
+                                        <i class="bi bi-envelope"></i><span>Komunikacija</span>
+                                    </a>
+                                @endif
                                 @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender))
                                     <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-outline-success">
                                         <i class="bi bi-envelope-plus"></i><span>Pošalji upite</span>

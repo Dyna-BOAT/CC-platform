@@ -46,6 +46,7 @@ use App\Http\Controllers\FileProxyController;
 use App\Http\Controllers\Role\UserRolesController;
 use App\Http\Controllers\SituacijaUlaznaController;
 use App\Http\Controllers\SituacijaIzlaznaController;
+use App\Http\Controllers\TenderCommunicationController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
@@ -530,6 +531,16 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/projects/{project}/communication-plan/{communication_plan}', [CommunicationPlanController::class, 'destroy'])
         ->name('projects.communication-plan.destroy');
+    Route::get('/projects/{project}/communication-plan/partneri', [TenderCommunicationController::class, 'searchProjectPartners'])
+        ->name('projects.communication-plan.partners');
+    Route::post('/projects/{project}/communication-plan/partner-kontakt', [TenderCommunicationController::class, 'storeProjectPartnerContact'])
+        ->name('projects.communication-plan.partner-contact');
+    Route::get('/tenders/{tender}/komunikacija', [TenderCommunicationController::class, 'show'])
+        ->name('tenders.communication');
+    Route::get('/tenders/{tender}/komunikacija/partneri', [TenderCommunicationController::class, 'searchPartners'])
+        ->name('tenders.communication.partners');
+    Route::post('/tenders/{tender}/komunikacija/partner-kontakt', [TenderCommunicationController::class, 'storePartnerContact'])
+        ->name('tenders.communication.partner-contact');
 
     Route::resource('plan-ugovaranja', PlanUgovaranjaController::class);
 
