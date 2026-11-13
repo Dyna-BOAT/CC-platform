@@ -173,7 +173,11 @@
                 <tbody>
                     @forelse($comparisons as $c)
                         @php
-                            $fiRecap = is_array($c->meta['list_fi_recap'] ?? null) ? $c->meta['list_fi_recap'] : null;
+                            $savedRecap = is_array($c->meta['list_fi_recap'] ?? null) ? $c->meta['list_fi_recap'] : null;
+                            $liveRecap = ($listFiRecaps ?? [])[(int) $c->id] ?? null;
+                            $fiRecap = (is_array($savedRecap) && ($savedRecap['sheets'] ?? []) !== [])
+                                ? $savedRecap
+                                : (is_array($liveRecap) ? $liveRecap : null);
                             $fmtMoney = fn ($n) => number_format((float) $n, 2, ',', '.');
                         @endphp
                         <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
@@ -185,7 +189,7 @@
                                             class="btn btn-link btn-sm p-0 mt-1 oc-list-fi-toggle"
                                             data-bs-toggle="collapse"
                                             data-bs-target="#oc-list-fi-{{ $c->id }}"
-                                            aria-expanded="false"
+                                            aria-expanded="true"
                                             aria-controls="oc-list-fi-{{ $c->id }}">
                                         <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
                                         @if($c->meta['list_fi_recap_calculated_at'] ?? false)
@@ -332,7 +336,7 @@
                         @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
                             <tr class="oc-list-fi-row">
                                 <td colspan="9" class="p-0 border-0">
-                                    <div id="oc-list-fi-{{ $c->id }}" class="collapse">
+                                    <div id="oc-list-fi-{{ $c->id }}" class="collapse show">
                                         <div class="px-3 py-2 bg-light border-bottom">
                                             <div class="table-responsive">
                                                 <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">

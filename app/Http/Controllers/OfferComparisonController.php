@@ -136,6 +136,7 @@ class OfferComparisonController extends Controller
         $canDeleteTenderComparisons = $canDeleteVariant && $tender !== null;
         $canManagePredmerSource = (bool) $canDeleteVariant && Schema::hasTable('offer_comparison_settings');
         $predmerSource = OfferComparisonSource::mode();
+        $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -152,7 +153,8 @@ class OfferComparisonController extends Controller
             'canDeleteVariant',
             'canDeleteTenderComparisons',
             'canManagePredmerSource',
-            'predmerSource'
+            'predmerSource',
+            'listFiRecaps'
         ));
     }
 
