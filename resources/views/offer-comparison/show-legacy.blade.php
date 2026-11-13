@@ -3492,6 +3492,23 @@
                     if (tr) window.ocRestoreSelectedUnitPrices(tr);
                 });
             }
+            // Excel prolaz ne sme da ostavi staro ukupno. Ista formula kao izmena količine:
+            // ukupno = jedinična sa FI × količina (R+M je već zbir na serveru).
+            if (typeof window.ocRecalcRowUkupnoFromQty === 'function') {
+                (saved.predmer || []).forEach(function (row) {
+                    const unit = Number(row.cena);
+                    if (!Number.isFinite(unit)) return;
+                    grid.querySelectorAll('tr.js-cmp-row[data-line-id="' + row.line_id + '"]').forEach(function (tr) {
+                        let qtyN = parseAmount(tr.getAttribute('data-oc-kolicina') || '');
+                        if (qtyN === null) {
+                            const kolEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+                            qtyN = parseAmount(kolEl ? kolEl.textContent : '');
+                        }
+                        if (qtyN === null) return;
+                        window.ocRecalcRowUkupnoFromQty(tr, qtyN, unit, true);
+                    });
+                });
+            }
             endStampMode();
             if (window.bootstrap) {
                 window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
@@ -3923,14 +3940,14 @@ document.addEventListener('click', function (e) {
     }
 
     /** Posle izmene količine/JC: ukupno = JC × kol; R+M = (JC rad + JC mat) × kol. */
-    function recalcRowUkupnoFromQty(tr, qtyN, unitHint) {
+    function recalcRowUkupnoFromQty(tr, qtyN, unitHint, forceUnit) {
         if (!tr || !Number.isFinite(qtyN)) return null;
         tr.setAttribute('data-oc-kolicina', String(qtyN));
         let unit = Number.isFinite(unitHint) ? unitHint : NaN;
         const radId = String(tr.getAttribute('data-selected-rad') || tr.getAttribute('data-selected-rads') || '').split(',')[0] || '';
         const matId = String(tr.getAttribute('data-selected-mat') || tr.getAttribute('data-selected-mats') || '').split(',')[0] || '';
-        // R+M razdvojeno: zbir jediničnih.
-        if (radId !== '' && matId !== '' && radId !== '0' && matId !== '0') {
+        // R+M razdvojeno: zbir jediničnih. Pečat već šalje jediničnu sa FI, pa se ne sabira ponovo.
+        if (!forceUnit && radId !== '' && matId !== '' && radId !== '0' && matId !== '0') {
             const radEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + radId + '"] .js-oc-pick-value, td[data-bid-kind="cena"][data-bid-id="' + radId + '"] .js-oc-pick-value');
             const matEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + matId + '"] .js-oc-pick-value, td[data-bid-kind="cena"][data-bid-id="' + matId + '"] .js-oc-pick-value');
             const radU = parseAmountText(radEl ? radEl.textContent : '');
@@ -3990,6 +4007,33 @@ document.addEventListener('click', function (e) {
         tr.setAttribute('data-ukupno-marza', String(uk));
         tr.setAttribute('data-composed-cena', String(unit));
         return uk;
+    }
+
+    function saneQty(n) {
+        return Number.isFinite(n) && Math.abs(n) < 1e8 ? n : NaN;
+    }
+
+    /** Količina iz ćelije. Ako tekst da milijarde (tačke bez decimale), ostaje sačuvana količina. */
+    function rowQty(tr) {
+        const el = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+        const fromCell = el ? saneQty(parseAmountText(el.textContent)) : NaN;
+        const fromAttr = saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || ''));
+        if (Number.isFinite(fromCell)) return fromCell;
+        return fromAttr;
+    }
+
+    function recalcSameRow(tr, unitHint) {
+        if (!tr) return;
+        const qtyN = rowQty(tr);
+        if (!Number.isFinite(qtyN)) return;
+        let unit = Number.isFinite(unitHint) ? unitHint : NaN;
+        if (!Number.isFinite(unit)) unit = parseAmountText(tr.getAttribute('data-composed-cena') || '');
+        if (!Number.isFinite(unit)) {
+            const cenaEl = tr.querySelector('[data-oc-predmer-kind="cena"]');
+            unit = cenaEl ? parseAmountText(cenaEl.textContent) : NaN;
+        }
+        if (!Number.isFinite(unit) || Math.abs(unit) >= 1e9) return;
+        recalcRowUkupnoFromQty(tr, qtyN, unit);
     }
 
     function paintOfferQtyUkupno(tr, data) {
@@ -4142,11 +4186,11 @@ document.addEventListener('click', function (e) {
             if (tr) {
                 const prevKol = tr.getAttribute('data-oc-kolicina') || '';
                 if (prevKol !== '') tr.setAttribute('data-oc-kolicina-prev', prevKol);
-                let qtyN = parseAmountText(saved);
-                if (!Number.isFinite(qtyN)) qtyN = parseAmountText(data.predmer_kolicina);
+                let qtyN = saneQty(parseAmountText(saved));
+                if (!Number.isFinite(qtyN)) qtyN = saneQty(parseAmountText(data.predmer_kolicina));
                 if (!Number.isFinite(qtyN) && saved === '') {
                     const origQty = host.querySelector('[data-oc-predmer-kind="kolicina"], .js-oc-cell-value[data-oc-original]');
-                    qtyN = parseAmountText(origQty ? (origQty.getAttribute('data-oc-original') || origQty.textContent) : '');
+                    qtyN = saneQty(parseAmountText(origQty ? (origQty.getAttribute('data-oc-original') || origQty.textContent) : ''));
                 }
                 const unitHint = (data.composed && data.composed.cena != null)
                     ? parseAmountText(data.composed.cena)
@@ -4280,29 +4324,15 @@ document.addEventListener('click', function (e) {
         if (data && data.predmer && !predmerPricesHidden()) {
             const tr = host.closest('tr');
             if (tr) {
-                let uk = data.predmer_ukupno;
                 const jc = data.predmer_cena;
-                const qtyEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
-                let qtyText = String((qtyEl ? qtyEl.textContent : '') || tr.getAttribute('data-oc-kolicina') || '').replace(/\u00a0/g, '').replace(/\s/g, '');
-                if (qtyText.indexOf(',') >= 0) qtyText = qtyText.replace(/\./g, '').replace(',', '.');
-                else if ((qtyText.match(/\./g) || []).length > 1) qtyText = qtyText.replace(/\./g, '');
-                const qty = Number(qtyText);
-                if (jc !== null && jc !== undefined && jc !== '' && Number.isFinite(qty)) {
-                    uk = Math.round(Number(jc) * qty * 10000) / 10000;
-                }
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
                 const ownCena = host.querySelector('[data-oc-predmer-kind="cena"]');
                 if (ownCena) {
                     ownCena.textContent = jcText;
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
-                const ownUkupno = tr.querySelector('[data-oc-predmer-kind="ukupno"]');
-                if (ownUkupno) {
-                    const ukText = (uk === null || uk === undefined || uk === '') ? '—' : fmtPrice(uk);
-                    ownUkupno.textContent = ukText;
-                    ownUkupno.setAttribute('data-oc-original', ukText);
-                }
-                tr.setAttribute('data-ukupno-marza', (uk === null || uk === undefined || uk === '') ? '' : String(uk));
+                const unitNow = (jc !== null && jc !== undefined && jc !== '') ? Number(jc) : NaN;
+                recalcSameRow(tr, unitNow);
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
@@ -4320,12 +4350,35 @@ document.addEventListener('click', function (e) {
                 }
             }
         }
+        // Formula istog reda odmah: ukupno = JC × količina. Cela sveska i rekap ostaju na „Obradi formule”.
+        const isCenaHost = !!(host.querySelector('[data-oc-predmer-kind="cena"]')
+            || host.getAttribute('data-bid-kind') === 'cena'
+            || /^(p:cena|b:\d+:jc)$/.test(toolsKey)
+            || (data && data.predmer));
+        const trNow = host.closest('tr');
+        const qtyCell = !!(host.querySelector('[data-oc-predmer-kind="kolicina"]')
+            || host.getAttribute('data-bid-kind') === 'kolicina'
+            || (data && data.jm_qty_role === 'kolicina')
+            || /^(p:(kol|kolicina))$/.test(toolsKey));
+        if (trNow && (qtyCell || isCenaHost) && !isOfferKolHost) {
+            const typedQty = qtyCell ? saneQty(parseAmountText(saved)) : NaN;
+            const unitHint = (data && data.composed && data.composed.cena != null && data.composed.cena !== '')
+                ? parseAmountText(data.composed.cena)
+                : ((data && data.predmer_cena != null && data.predmer_cena !== '')
+                    ? parseAmountText(data.predmer_cena)
+                    : NaN);
+            if (Number.isFinite(typedQty)) {
+                recalcRowUkupnoFromQty(trNow, typedQty, unitHint);
+            } else {
+                recalcSameRow(trNow, unitHint);
+            }
+        }
         // Faza predmer (ovaj odgovor) vs faza Excel (poseban poziv).
         if (data && (data.recalculated || data.predmer_qty_updated || data.predmer || data.rucna)
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Excel formule ne idu posle svake olovke. Ukupno reda je već lokalno.
+        // Excel veze i rekap ne idu posle svake olovke. Ukupno ovog reda je već lokalno.
         // „Obradi formule” jednom prođe sve veze i rekapitulaciju.
         if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
             window.ocNoteFormulaPending();
