@@ -19,6 +19,7 @@ class ProjectCommMailTd extends Model
 
     protected $fillable = [
         'project_id',
+        'tender_id',
         'sent_by',
         'to_email',
         'to_name',

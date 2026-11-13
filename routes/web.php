@@ -541,6 +541,10 @@ Route::middleware('auth')->group(function () {
         ->name('tenders.communication.partners');
     Route::post('/tenders/{tender}/komunikacija/partner-kontakt', [TenderCommunicationController::class, 'storePartnerContact'])
         ->name('tenders.communication.partner-contact');
+    Route::post('/tenders/{tender}/komunikacija/posalji', [TenderCommunicationController::class, 'send'])
+        ->name('tenders.communication.send');
+    Route::post('/tenders/{tender}/komunikacija/{list}/{mail}/odobri', [TenderCommunicationController::class, 'approve'])
+        ->name('tenders.communication.approve');
 
     Route::resource('plan-ugovaranja', PlanUgovaranjaController::class);
 

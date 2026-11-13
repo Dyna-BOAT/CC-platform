@@ -7,6 +7,8 @@ use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PartnerMailContact
 {
@@ -74,6 +76,35 @@ class PartnerMailContact
                     ->orWhere('project_id', '0');
             })
             ->update(['project_id' => $project->id]);
+
+        $this->attachTenderMailsToProject($tender, $project);
+    }
+
+    /**
+     * Poruke poslate sa tendera pre projekta ulaze u evidenciju tog projekta.
+     */
+    public function attachTenderMailsToProject(Tender $tender, Project $project): void
+    {
+        foreach ([
+            'project_comm_mail_rfi',
+            'project_comm_mail_rfc',
+            'project_comm_mail_ms',
+            'project_comm_mail_mts',
+            'project_comm_mail_trm',
+            'project_comm_mail_obavestenja',
+            'project_comm_mail_dopisi',
+            'project_comm_mail_td',
+            'project_comm_mail_dopunske_ponude',
+        ] as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tender_id')) {
+                continue;
+            }
+
+            DB::table($table)
+                ->where('tender_id', $tender->id)
+                ->whereNull('project_id')
+                ->update(['project_id' => $project->id]);
+        }
     }
 
     private function existing(string $email, ?Project $project, ?Tender $tender): ?CommunicationPlan
