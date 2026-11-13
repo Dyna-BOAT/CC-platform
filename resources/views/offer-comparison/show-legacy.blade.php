@@ -3946,14 +3946,17 @@ document.addEventListener('click', function (e) {
         let unit = Number.isFinite(unitHint) ? unitHint : NaN;
         const radId = String(tr.getAttribute('data-selected-rad') || tr.getAttribute('data-selected-rads') || '').split(',')[0] || '';
         const matId = String(tr.getAttribute('data-selected-mat') || tr.getAttribute('data-selected-mats') || '').split(',')[0] || '';
-        // R+M razdvojeno: zbir jediničnih. Pečat već šalje jediničnu sa FI, pa se ne sabira ponovo.
+        // R+M razdvojeno: (JC rad + JC mat) sa FI. Pečat već šalje zbir sa FI.
         if (!forceUnit && radId !== '' && matId !== '' && radId !== '0' && matId !== '0') {
             const radEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + radId + '"] .js-oc-pick-value, td[data-bid-kind="cena"][data-bid-id="' + radId + '"] .js-oc-pick-value');
             const matEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + matId + '"] .js-oc-pick-value, td[data-bid-kind="cena"][data-bid-id="' + matId + '"] .js-oc-pick-value');
             const radU = parseAmountText(radEl ? radEl.textContent : '');
             const matU = parseAmountText(matEl ? matEl.textContent : '');
             if (Number.isFinite(radU) || Number.isFinite(matU)) {
-                unit = (Number.isFinite(radU) ? radU : 0) + (Number.isFinite(matU) ? matU : 0);
+                let sum = (Number.isFinite(radU) ? radU : 0) + (Number.isFinite(matU) ? matU : 0);
+                const fi = parseAmountText(tr.getAttribute('data-applied-fi') || '');
+                if (Number.isFinite(fi)) sum = sum * (1 + fi / 100);
+                unit = sum;
             }
         }
         if (!Number.isFinite(unit)) {
@@ -4177,7 +4180,7 @@ document.addEventListener('click', function (e) {
             || host.getAttribute('data-bid-kind') === 'kolicina'
             || data.jm_qty_role === 'kolicina'
             || data.predmer_qty_updated
-            || /^(g:\d+|p:(kol|kolicina))$/.test(toolsKey));
+            || /^(p:(kol|kolicina))$/.test(toolsKey));
         // Količina → ukupno lokalno. Predmer: JC×kol (R+M = zbir×kol). Ponuda: samo ta ponuda.
         const isOfferKolHost = host.getAttribute('data-bid-kind') === 'kolicina'
             || /^b:\d+:kol$/.test(toolsKey);
@@ -4197,15 +4200,6 @@ document.addEventListener('click', function (e) {
                     : NaN;
                 if (Number.isFinite(qtyN)) {
                     recalcRowUkupnoFromQty(tr, qtyN, unitHint);
-                    if (data.composed && data.composed.ukupno != null && data.composed.ukupno !== '') {
-                        const ukText = fmtPrice(data.composed.ukupno);
-                        tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
-                            el.textContent = ukText;
-                            el.setAttribute('data-oc-original', ukText);
-                        });
-                        tr.setAttribute('data-composed-ukupno', String(data.composed.ukupno));
-                        tr.setAttribute('data-ukupno-marza', String(data.composed.ukupno));
-                    }
                 }
             }
         }
@@ -4216,8 +4210,8 @@ document.addEventListener('click', function (e) {
                 if (data && data.offer_recalc) {
                     paintOfferQtyUkupno(tr, data);
                 } else {
-                    let qtyN = parseAmountText(saved);
-                    if (!Number.isFinite(qtyN)) qtyN = parseAmountText(data.offer_kolicina);
+                    let qtyN = saneQty(parseAmountText(saved));
+                    if (!Number.isFinite(qtyN)) qtyN = saneQty(parseAmountText(data.offer_kolicina));
                     const jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"] .js-oc-pick-value');
                     const unit = Number.isFinite(parseAmountText(data.offer_cena))
                         ? parseAmountText(data.offer_cena)
@@ -4240,12 +4234,14 @@ document.addEventListener('click', function (e) {
             const tr = host.closest('tr');
             const composed = data.composed || {};
             if (tr) {
-                if (data.predmer_qty_updated || data.jm_qty_role === 'kolicina') {
-                    const qtyVal = (data.predmer_kolicina !== null && data.predmer_kolicina !== undefined && data.predmer_kolicina !== '')
-                        ? data.predmer_kolicina
-                        : parseAmountText(saved);
-                    if (Number.isFinite(Number(qtyVal))) {
-                        recalcRowUkupnoFromQty(tr, Number(qtyVal), parseAmountText(composed.cena));
+                    if (data.predmer_qty_updated || data.jm_qty_role === 'kolicina') {
+                    const qtyVal = saneQty(parseAmountText(
+                        (data.predmer_kolicina !== null && data.predmer_kolicina !== undefined && data.predmer_kolicina !== '')
+                            ? data.predmer_kolicina
+                            : saved
+                    ));
+                    if (Number.isFinite(qtyVal)) {
+                        recalcRowUkupnoFromQty(tr, qtyVal, parseAmountText(composed.cena));
                     }
                 }
                 if (typeof window.ocPaintIzmena === 'function') {
@@ -4274,12 +4270,18 @@ document.addEventListener('click', function (e) {
                     }
                     // Posle syncPredmer ponovo nametni ukupno iz nove količine.
                     if (data.predmer_qty_updated || data.jm_qty_role === 'kolicina') {
-                        const qtyN = parseAmountText(tr.getAttribute('data-oc-kolicina') || data.predmer_kolicina || saved);
+                        const qtyN = saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || data.predmer_kolicina || saved));
                         if (Number.isFinite(qtyN)) {
                             recalcRowUkupnoFromQty(tr, qtyN, parseAmountText(composed.cena));
                         }
                     }
-                    if (composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                    const composedUk = Number(composed.ukupno);
+                    const composedCena = Number(composed.cena);
+                    const impliedQty = (Number.isFinite(composedUk) && Number.isFinite(composedCena) && Math.abs(composedCena) > 1e-9)
+                        ? composedUk / composedCena
+                        : composedUk;
+                    if (composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== ''
+                        && Number.isFinite(composedUk) && Math.abs(impliedQty) < 1e8) {
                         const ukText = fmtPrice(composed.ukupno);
                         tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                             el.textContent = ukText;
@@ -4344,7 +4346,7 @@ document.addEventListener('click', function (e) {
                 window.ocRestoreSelectedUnitPrices(tr);
             }
             if (tr && isQtyHost) {
-                const qtyN = parseAmountText(tr.getAttribute('data-oc-kolicina') || saved);
+                const qtyN = saneQty(parseAmountText(tr.getAttribute('data-oc-kolicina') || saved));
                 if (Number.isFinite(qtyN)) {
                     recalcRowUkupnoFromQty(tr, qtyN, parseAmountText(tr.getAttribute('data-composed-cena') || ''));
                 }

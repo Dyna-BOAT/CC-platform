@@ -531,13 +531,16 @@ class ExcelRecapFormulaLinker
     private function quantityOverlay(?OfferComparisonLine $line, array $rowNotes, ?int $qtyIndex): ?float
     {
         $fromNote = $this->amountFromNotes($rowNotes, $qtyIndex, ['p:kolicina', 'p:kol']);
-        if ($fromNote !== null) {
+        if ($fromNote !== null && abs($fromNote) < 1e8) {
             return $fromNote;
         }
         if ($line instanceof OfferComparisonLine
             && $line->predmer_kolicina !== null
             && $line->predmer_kolicina !== '') {
-            return (float) $line->predmer_kolicina;
+            $stored = (float) $line->predmer_kolicina;
+            if (abs($stored) < 1e8) {
+                return $stored;
+            }
         }
 
         return null;

@@ -3368,6 +3368,15 @@ class OfferComparisonController extends Controller
         $comparison->update(['meta' => $meta]);
     }
 
+    private function saneQuantity(?float $qty): ?float
+    {
+        if ($qty === null || ! is_finite($qty) || abs($qty) >= 1e8) {
+            return null;
+        }
+
+        return $qty;
+    }
+
     private function predmerQuantity(OfferComparison $comparison, OfferComparisonLine $line): ?float
     {
         // Izmena količine (cell_notes) ima prednost nad originalom u gridu.
@@ -3386,15 +3395,18 @@ class OfferComparisonController extends Controller
             if ($noteText === '') {
                 continue;
             }
-            $fromNote = LocalizedNumber::parse($noteText) ?? ManualCalcPrice::fromText($noteText);
+            $fromNote = $this->saneQuantity(LocalizedNumber::parse($noteText) ?? ManualCalcPrice::fromText($noteText));
             if ($fromNote !== null) {
                 return $fromNote;
             }
         }
         if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
-            return (float) $line->predmer_kolicina;
+            $stored = $this->saneQuantity((float) $line->predmer_kolicina);
+            if ($stored !== null) {
+                return $stored;
+            }
         }
-        $fromGrid = $this->gridNumberAt($comparison, $line, $qtyIndex);
+        $fromGrid = $this->saneQuantity($this->gridNumberAt($comparison, $line, $qtyIndex));
         if ($fromGrid !== null) {
             return $fromGrid;
         }
