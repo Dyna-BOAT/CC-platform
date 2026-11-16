@@ -5,14 +5,19 @@
 <div class="container-fluid py-4 px-lg-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h2 class="h4 fw-bold mb-1">Tehnička analiza i izrada izlazne ponude</h2>
+            <h2 class="h4 fw-bold mb-1">Pregled predmera (original)</h2>
             <p class="text-muted mb-0">
                 {{ $comparison->title ?: 'Analiza #'.$comparison->id }} · Tender: <strong>{{ $tender->name }}</strong>
             </p>
         </div>
-        <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-secondary btn-sm">
-            Nazad na analize
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-outline-primary btn-sm">
+                Tenderska dokumentacija / komentari
+            </a>
+            <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-secondary btn-sm">
+                Nazad na analize
+            </a>
+        </div>
     </div>
 
     @if(session('success'))
@@ -22,8 +27,8 @@
         <div class="alert alert-danger">{{ $errors->first() }}</div>
     @endif
     <div class="alert alert-info py-2">
-        Možete menjati samo tehničke podatke predmera. Cene, ponuđači, dokumenti ponuda,
-        finansijski podaci i objavljivanje izlaznih varijanti nisu prikazani.
+        Predmer je samo za pregled i kopiranje. Sadržaj se ne menja ovde.
+        Komentare ostavljate na dokumentima u tenderskoj dokumentaciji.
     </div>
 
     @if($sheetOptions->isNotEmpty())
@@ -38,11 +43,20 @@
                 </select>
             </div>
             <button class="btn btn-sm btn-outline-primary" type="submit">Prikaži</button>
+            <button type="button" class="btn btn-sm btn-outline-dark" id="copy-predmer-table">
+                Kopiraj prikazane ćelije
+            </button>
         </form>
+    @else
+        <div class="mb-3">
+            <button type="button" class="btn btn-sm btn-outline-dark" id="copy-predmer-table">
+                Kopiraj prikazane ćelije
+            </button>
+        </div>
     @endif
 
     <div class="table-responsive border rounded">
-        <table class="table table-sm table-striped align-middle mb-0">
+        <table id="technical-predmer-table" class="table table-sm table-striped align-middle mb-0 user-select-all">
             <thead class="table-dark">
                 <tr>
                     <th style="width:7rem">R.br.</th>
@@ -58,33 +72,9 @@
                     <tr>
                         <td>{{ $line->redni_broj ?? '—' }}</td>
                         <td>{{ $line->sifra ?? '—' }}</td>
-                        <td>
-                            <form method="POST" action="{{ route('offer-comparison.cell-note', $comparison) }}" class="d-flex gap-1">
-                                @csrf
-                                <input type="hidden" name="match_key" value="line:{{ $line->id }}">
-                                <input type="hidden" name="cell_key" value="p:opis">
-                                <textarea name="text" rows="2" class="form-control form-control-sm" required>{{ $line->opis }}</textarea>
-                                <button class="btn btn-sm btn-outline-primary align-self-start" type="submit">Sačuvaj</button>
-                            </form>
-                        </td>
-                        <td>
-                            <form method="POST" action="{{ route('offer-comparison.cell-note', $comparison) }}" class="d-flex gap-1">
-                                @csrf
-                                <input type="hidden" name="match_key" value="line:{{ $line->id }}">
-                                <input type="hidden" name="cell_key" value="p:jm">
-                                <input name="text" value="{{ $line->jm }}" class="form-control form-control-sm" required>
-                                <button class="btn btn-sm btn-outline-primary" type="submit">✓</button>
-                            </form>
-                        </td>
-                        <td>
-                            <form method="POST" action="{{ route('offer-comparison.cell-note', $comparison) }}" class="d-flex gap-1">
-                                @csrf
-                                <input type="hidden" name="match_key" value="line:{{ $line->id }}">
-                                <input type="hidden" name="cell_key" value="p:kol">
-                                <input name="text" value="{{ $line->predmer_kolicina }}" class="form-control form-control-sm" inputmode="decimal" required>
-                                <button class="btn btn-sm btn-outline-primary" type="submit">✓</button>
-                            </form>
-                        </td>
+                        <td style="white-space: pre-wrap;">{{ $line->opis }}</td>
+                        <td>{{ $line->jm }}</td>
+                        <td>{{ $line->predmer_kolicina }}</td>
                         <td>
                             <span class="badge {{ $line->in_predmer ? 'bg-secondary' : 'bg-info text-dark' }}">
                                 {{ $line->in_predmer ? 'Predmer' : 'Dodatno' }}
@@ -99,4 +89,39 @@
     </div>
     <div class="mt-3">{{ $lines->links() }}</div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('copy-predmer-table');
+    const table = document.getElementById('technical-predmer-table');
+    if (!btn || !table) return;
+
+    btn.addEventListener('click', async function () {
+        const rows = Array.from(table.querySelectorAll('tr'));
+        const tsv = rows.map(function (row) {
+            return Array.from(row.querySelectorAll('th,td')).map(function (cell) {
+                return String(cell.innerText || '')
+                    .replace(/\r?\n/g, ' ')
+                    .replace(/\t/g, ' ')
+                    .trim();
+            }).join('\t');
+        }).join('\n');
+
+        try {
+            await navigator.clipboard.writeText(tsv);
+            btn.textContent = 'Kopirano';
+            setTimeout(function () { btn.textContent = 'Kopiraj prikazane ćelije'; }, 1500);
+        } catch (e) {
+            const range = document.createRange();
+            range.selectNodeContents(table);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            btn.textContent = 'Selektovano — Ctrl+C';
+        }
+    });
+});
+</script>
+@endpush
 @endsection

@@ -62,7 +62,7 @@
 
     <div class="row">
         {{-- 📁 Folderi --}}
-        <div class="col-md-8">
+        <div class="col-md-5">
             <h5 class="fw-bold mb-2">📁 Folderi</h5>
             @if(count($folders) > 0)
             <table class="table table-hover align-middle">
@@ -97,7 +97,7 @@
         </div>
 
         {{-- 📄 Dokumenti --}}
-        <div class="col-md-4 bg-light p-3 rounded">
+        <div class="col-md-7 bg-light p-3 rounded">
             <h5 class="fw-bold mb-3">📄 Dokumenti</h5>
             @if(!empty($insideFinalOffer))
                 <p class="small mb-2">Ovo je folder finalne ponude. Ovde se ništa ne označava. Predmer sa cenama ostaje u ovom folderu.</p>
@@ -112,9 +112,17 @@
                     <button type="submit" name="akcija" value="ukloni" class="btn btn-sm btn-outline-secondary">Ukloni oznaku</button>
                 </form>
             @endif
+            @php
+                $canCommentDocs = $canCommentDocs ?? false;
+                $documentComments = $documentComments ?? collect();
+            @endphp
             @if(count($documents) > 0)
             <ul class="list-group">
                 @foreach($documents as $index => $document)
+                @php
+                    $docPath = trim((string) ($document['path'] ?? ''));
+                    $docComments = $documentComments->get($docPath, collect());
+                @endphp
                 <li class="list-group-item">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                     @if(!empty($canDefineIzvodjenje) && empty($insideFinalOffer))
@@ -134,8 +142,12 @@
                             @if(!empty($document['je_predmer']))
                                 <span class="badge text-bg-primary" title="Cene neće biti prikazane.">Predmer za izvođenje</span>
                             @endif
+                            @if($docComments->isNotEmpty())
+                                <span class="badge text-bg-secondary">{{ $docComments->count() }} komentar{{ $docComments->count() === 1 ? '' : 'a' }}</span>
+                            @endif
                         </div>
                     </div>
+                    @if($canManageDocs ?? true)
                     <form method="POST" action="{{ route('tenders.file.delete', $tender->id) }}" class="ms-2">
                         @csrf
                         @method('DELETE')
@@ -146,7 +158,34 @@
                             ✖
                         </button>
                     </form>
+                    @endif
                     </div>
+
+                    @if($canCommentDocs && $docPath !== '')
+                        <div class="mt-2 border-top pt-2">
+                            <div class="fw-semibold small mb-1">Komentari</div>
+                            @forelse($docComments as $comment)
+                                <div class="bg-white border rounded p-2 mb-2 small">
+                                    <div class="d-flex justify-content-between gap-2 text-muted mb-1">
+                                        <strong class="text-dark">{{ $comment->user?->name ?? 'Korisnik' }}</strong>
+                                        <span>{{ optional($comment->created_at)->format('d.m.Y H:i') }}</span>
+                                    </div>
+                                    <div style="white-space:pre-wrap;">{{ $comment->body }}</div>
+                                </div>
+                            @empty
+                                <p class="small text-muted mb-2">Još nema komentara.</p>
+                            @endforelse
+                            <form method="POST" action="{{ route('tender.folder.comments.store', $tender) }}">
+                                @csrf
+                                <input type="hidden" name="source_path" value="{{ $docPath }}">
+                                <input type="hidden" name="return_path" value="{{ $currentPath }}">
+                                <div class="input-group input-group-sm">
+                                    <textarea name="body" class="form-control" rows="2" maxlength="5000" required placeholder="Dodaj komentar na ovaj dokument…"></textarea>
+                                    <button type="submit" class="btn btn-outline-primary">Sačuvaj</button>
+                                </div>
+                            </form>
+                        </div>
+                    @endif
                 </li>
                 @endforeach
             </ul>

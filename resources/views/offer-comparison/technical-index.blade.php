@@ -5,15 +5,21 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h2 class="h4 fw-bold mb-1">Analiza i izrada izlazne ponude</h2>
+            <h2 class="h4 fw-bold mb-1">Pregled predmera</h2>
             <p class="text-muted mb-0">Tender: <strong>{{ $tender->name }}</strong></p>
         </div>
-        <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">Nazad na tendere</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-outline-primary btn-sm">
+                Tenderska dokumentacija / komentari
+            </a>
+            <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">Nazad na tendere</a>
+        </div>
     </div>
 
     <div class="alert alert-info py-2">
-        Tehnički režim: dostupni su opisi, jedinice mere i količine. Cene, ponuđači,
-        dokumenti ponuda, finansijski podaci i objavljivanje varijanti nisu dostupni.
+        Dostupan je originalni predmer za pregled i kopiranje ćelija.
+        Sadržaj se ne menja. Cene, ponuđači i objavljivanje nisu dostupni.
+        Komentare ostavljate u tenderskoj dokumentaciji, uz svaki dokument.
     </div>
 
     <div class="table-responsive border rounded">
@@ -22,8 +28,8 @@
                 <tr>
                     <th>Analiza</th>
                     <th>Datum</th>
-                    <th>Tehničke pozicije</th>
-                    <th>Status obrade</th>
+                    <th>Pozicije</th>
+                    <th>Status</th>
                     <th></th>
                 </tr>
             </thead>
@@ -40,14 +46,14 @@
                         </td>
                         <td class="text-end">
                             <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-sm btn-primary">
-                                Otvori tehničku izradu
+                                Otvori predmer
                             </a>
                         </td>
                     </tr>
                 @empty
                     <tr>
                         <td colspan="5" class="text-center text-muted py-4">
-                            Još nema pripremljene analize za ovaj tender.
+                            Još nema pripremljenog predmera za ovaj tender.
                         </td>
                     </tr>
                 @endforelse

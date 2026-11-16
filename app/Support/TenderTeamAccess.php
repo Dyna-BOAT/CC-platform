@@ -156,7 +156,7 @@ class TenderTeamAccess
             && ! self::canManageDocsAndOffersUi($user, $tender);
     }
 
-    /** Tehnička analiza i priprema izlazne ponude, bez komercijalnih podataka i objavljivanja. */
+    /** Pregled originalnog predmera (bez izmene sadržaja / cena / objave). */
     public static function canUseTechnicalOfferAnalysis(?User $user, Tender $tender): bool
     {
         if (self::canManageDocsAndOffersUi($user, $tender)) {

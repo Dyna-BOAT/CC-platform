@@ -1959,7 +1959,7 @@ class OfferComparisonController extends Controller
     {
         $this->ensureTables();
         if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
-            return $this->storeTechnicalLineChange($request, $comparison);
+            abort(403, 'Predmer je samo za pregled i kopiranje. Komentare ostavljate na dokumentima.');
         }
 
         $this->abortUnlessCanEditObrada($comparison);
@@ -8632,41 +8632,7 @@ class OfferComparisonController extends Controller
     private function storeTechnicalLineChange(Request $request, OfferComparison $comparison)
     {
         $this->authorizeTechnicalOnlyComparison($request, $comparison);
-        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
-
-        $data = $request->validate([
-            'match_key' => ['required', 'string', 'regex:/^line:\d+$/'],
-            'cell_key' => ['required', 'in:p:opis,p:jm,p:kol'],
-            'text' => ['nullable', 'string', 'max:2000'],
-        ]);
-
-        preg_match('/^line:(\d+)$/', $data['match_key'], $match);
-        $line = $comparison->lines()->whereKey((int) ($match[1] ?? 0))->firstOrFail();
-        $text = trim((string) ($data['text'] ?? ''));
-
-        if ($data['cell_key'] === 'p:opis') {
-            abort_if($text === '', 422, 'Opis pozicije ne može biti prazan.');
-            $line->update(['opis' => $text]);
-            $place = 'opis';
-        } elseif ($data['cell_key'] === 'p:jm') {
-            abort_if($text === '', 422, 'Jedinica mere ne može biti prazna.');
-            $line->update(['jm' => mb_substr($text, 0, 50)]);
-            $place = 'jedinica mere';
-        } else {
-            $quantity = LocalizedNumber::parse($text);
-            abort_if($quantity === null || $quantity < 0, 422, 'Količina nije ispravna.');
-            $line->update(['predmer_kolicina' => $quantity]);
-            $place = 'količina';
-        }
-
-        $this->logPrep($comparison, 'tehnicka_izmena', $text, [
-            'file' => $line->source_file,
-            'sheet' => $line->source_sheet,
-            'sifra' => $line->sifra,
-            'mesto' => $place,
-        ]);
-
-        return back()->with('success', 'Tehnička izmena je sačuvana.');
+        abort(403, 'Predmer je samo za pregled i kopiranje. Komentare ostavljate na dokumentima.');
     }
 
     private function authorizeTechnicalOnlyComparison(Request $request, OfferComparison $comparison): Tender

@@ -24,6 +24,7 @@ use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderDepartmentRoles;
 use App\Support\TenderProcessAccess;
 use App\Support\TenderSektori;
+use App\Models\TenderDokumentComment;
 use App\Models\TenderIzvodjenjeDokument;
 use App\Support\TenderIzvodjenjeDocs;
 use App\Support\TenderTeamAccess;
@@ -1367,6 +1368,8 @@ class TenderController extends Controller
                 'folders' => [],
                 'documents' => [],
                 'canManageDocs' => false,
+                'canCommentDocs' => TenderTeamAccess::canReviewIncomingDocumentation(auth()->user(), $tender),
+                'documentComments' => collect(),
                 'canDefineIzvodjenje' => false,
                 'insideFinalOffer' => false,
                 'finalOfferPrefix' => '',
@@ -1483,6 +1486,18 @@ class TenderController extends Controller
             })->values()->toArray() ?? [];
 
         $canManageDocs = $this->canManageTenderDocsAndOffers(auth()->user(), $tender);
+        $canCommentDocs = TenderTeamAccess::canReviewIncomingDocumentation(auth()->user(), $tender);
+        $documentComments = collect();
+        if ($canCommentDocs && Schema::hasTable('tender_dokument_comments') && ! empty($documents)) {
+            $paths = collect($documents)->pluck('path')->filter()->values()->all();
+            $documentComments = TenderDokumentComment::query()
+                ->with('user:id,name')
+                ->where('tender_id', $tender->id)
+                ->whereIn('source_path', $paths)
+                ->orderBy('created_at')
+                ->get()
+                ->groupBy('source_path');
+        }
 
         return view('tenders.folder', compact(
             'tender',
@@ -1490,11 +1505,64 @@ class TenderController extends Controller
             'folders',
             'documents',
             'canManageDocs',
+            'canCommentDocs',
+            'documentComments',
             'listingWarning',
             'canDefineIzvodjenje',
             'insideFinalOffer',
             'finalOfferPrefix'
         ));
+    }
+
+    public function storeDokumentComment(Request $request, Tender $tender)
+    {
+        abort_unless(
+            TenderTeamAccess::canReviewIncomingDocumentation($request->user(), $tender),
+            403,
+            'Nemate pristup komentarisanju tenderske dokumentacije.'
+        );
+        abort_unless(Schema::hasTable('tender_dokument_comments'), 503, 'Tabela komentara nije kreirana — pokreni migracije.');
+
+        $data = $request->validate([
+            'source_path' => ['required', 'string', 'max:500'],
+            'body' => ['required', 'string', 'max:5000'],
+            'return_path' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $sourcePath = trim($data['source_path'], "/ \t\n\r\0\x0B");
+        abort_if($sourcePath === '', 422, 'Putanja dokumenta nije ispravna.');
+
+        $rootPrefix = 'Tenderi/'.$tender->name;
+        abort_unless(
+            $sourcePath === $rootPrefix || str_starts_with($sourcePath, $rootPrefix.'/'),
+            422,
+            'Dokument ne pripada ovom tenderu.'
+        );
+
+        if (
+            TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender)
+            && collect(explode('/', $sourcePath))->contains(
+                fn (string $segment): bool => mb_strtolower(trim($segment)) === mb_strtolower('Tenderske Ponude')
+            )
+        ) {
+            abort(403, 'Nemate pristup izlaznim ponudama.');
+        }
+
+        TenderDokumentComment::create([
+            'tender_id' => $tender->id,
+            'source_path' => $sourcePath,
+            'user_id' => $request->user()->id,
+            'body' => trim($data['body']),
+        ]);
+
+        $returnPath = trim((string) ($data['return_path'] ?? ''), "/ \t\n\r\0\x0B");
+        if ($returnPath === '') {
+            $returnPath = dirname($sourcePath);
+        }
+
+        return redirect()
+            ->route('tender.folder', ['tender' => $tender->id, 'path' => $returnPath !== '.' ? $returnPath : $rootPrefix])
+            ->with('success', 'Komentar dokumenta je sačuvan.');
     }
 
     public function markIzvodjenjeDokumenta(Request $request)

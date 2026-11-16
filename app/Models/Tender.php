@@ -105,6 +105,11 @@ class Tender extends Model
         return $this->hasMany(TenderDokumentacijaAnaliza::class)->latest('id');
     }
 
+    public function dokumentComments()
+    {
+        return $this->hasMany(TenderDokumentComment::class)->latest('id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

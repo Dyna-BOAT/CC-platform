@@ -825,6 +825,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/tenders/{tender}/folder/{path?}', [TenderController::class, 'folder'])
         ->where('path', '.*')
         ->name('tender.folder');
+    Route::post('/tenders/{tender}/folder-komentari', [TenderController::class, 'storeDokumentComment'])
+        ->name('tender.folder.comments.store');
 
     Route::get('/projects/{project}/download/{path}', [ProjectController::class, 'download'])
         ->where('path', '.*')

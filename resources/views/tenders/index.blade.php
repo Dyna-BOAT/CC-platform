@@ -415,9 +415,13 @@
                                         <i class="bi bi-stars"></i><span>AI analiza dokumentacije</span>
                                     </a>
                                 @endif
-                                @if(\App\Support\TenderTeamAccess::canUseTechnicalOfferAnalysis(auth()->user(), $tender))
+                                @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
                                     <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary tender-offer-analysis-action">
                                         <i class="bi bi-clipboard2-data"></i><span>Analiza i izrada izlazne ponude</span>
+                                    </a>
+                                @elseif(\App\Support\TenderTeamAccess::canUseTechnicalOfferAnalysis(auth()->user(), $tender))
+                                    <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary tender-offer-analysis-action">
+                                        <i class="bi bi-table"></i><span>Pregled predmera</span>
                                     </a>
                                 @endif
                                 @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
