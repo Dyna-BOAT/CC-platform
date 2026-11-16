@@ -348,8 +348,10 @@ window.initSendUpitForm = function () {
                     data.forEach(partner => {
                         const li = document.createElement('li');
                         li.className = 'list-group-item list-group-item-action';
+                        const mesto = [partner.mesto, partner.drzava].filter(Boolean).join(', ');
                         li.textContent = partner.naziv
                             + (partner.pib ? ` (PIB: ${partner.pib})` : '')
+                            + (mesto ? ` · ${mesto}` : '')
                             + (partner.email ? ` (${partner.email})` : '');
                         li.addEventListener('click', () => {
                             addPartnerTag(partner);

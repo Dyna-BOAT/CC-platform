@@ -1438,9 +1438,10 @@ class ListaPonudaController extends Controller
             $emails[] = (string) $partner->email;
         }
         foreach ($partner->kontakti ?? [] as $kontakt) {
-            if (! empty($kontakt->email)) {
-                $emails[] = (string) $kontakt->email;
+            if (! empty($kontakt->inactive) || empty($kontakt->email)) {
+                continue;
             }
+            $emails[] = (string) $kontakt->email;
         }
 
         return array_values(array_unique(array_filter($emails)));

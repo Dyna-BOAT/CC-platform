@@ -60,7 +60,10 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'list-group-item list-group-item-action';
-            btn.textContent = firma.naziv + (firma.pib ? ' · PIB ' + firma.pib : '');
+            const mesto = [firma.mesto, firma.drzava].filter(Boolean).join(', ');
+            btn.textContent = firma.naziv
+                + (firma.pib ? ' · PIB ' + firma.pib : '')
+                + (mesto ? ' · ' + mesto : '');
             btn.addEventListener('click', function () { showContacts(firma); });
             results.appendChild(btn);
         });

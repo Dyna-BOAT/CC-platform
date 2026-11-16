@@ -366,7 +366,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'list-group-item list-group-item-action';
-            btn.textContent = firma.naziv + (firma.pib ? ' · ' + firma.pib : '');
+            const mesto = [firma.mesto, firma.drzava].filter(Boolean).join(', ');
+            btn.textContent = firma.naziv
+                + (firma.pib ? ' · ' + firma.pib : '')
+                + (mesto ? ' · ' + mesto : '');
             btn.addEventListener('click', function () { showFirma(firma); });
             firmaList.appendChild(btn);
         });

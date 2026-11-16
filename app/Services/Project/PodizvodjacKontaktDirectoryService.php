@@ -7,6 +7,7 @@ use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\ProjectPodizvodjacImenik;
 use App\Models\UgovorPodizvodjac;
+use App\Services\Partners\PartnerContactSearch;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 
@@ -34,9 +35,12 @@ class PodizvodjacKontaktDirectoryService
         $partners = PoslovniPartner::query()
             ->whereIn('id', $ids)
             ->with(['kontakti' => function ($q) {
-                $q->orderBy('inactive')
-                    ->orderBy('ime')
-                    ->orderBy('prezime');
+                if (Schema::hasColumn('kontakt_osobas', 'inactive')) {
+                    $q->where(function ($active) {
+                        $active->where('inactive', false)->orWhereNull('inactive');
+                    });
+                }
+                $q->orderBy('ime')->orderBy('prezime');
             }])
             ->orderBy('naziv')
             ->get();
@@ -65,35 +69,7 @@ class PodizvodjacKontaktDirectoryService
             return [];
         }
 
-        return PoslovniPartner::query()
-            ->visibleInLists()
-            ->where(function ($query) use ($term) {
-                $query->where('naziv', 'like', '%'.$term.'%')
-                    ->orWhere('pib', 'like', '%'.$term.'%');
-            })
-            ->with(['kontakti' => function ($q) {
-                $q->orderBy('inactive')->orderBy('ime')->orderBy('prezime');
-            }])
-            ->orderBy('naziv')
-            ->limit(12)
-            ->get()
-            ->map(function (PoslovniPartner $partner) {
-                return [
-                    'id' => (int) $partner->id,
-                    'naziv' => (string) $partner->naziv,
-                    'pib' => (string) ($partner->pib ?? ''),
-                    'email' => (string) ($partner->email ?? ''),
-                    'kontakti' => $partner->kontakti->map(fn ($kontakt) => [
-                        'id' => (int) $kontakt->id,
-                        'ime' => $kontakt->punoIme(),
-                        'email' => (string) ($kontakt->email ?? ''),
-                        'telefon' => (string) ($kontakt->telefon ?? ''),
-                        'pozicija' => (string) ($kontakt->pozicija ?? ''),
-                        'inactive' => (bool) $kontakt->inactive,
-                    ])->values()->all(),
-                ];
-            })
-            ->all();
+        return app(PartnerContactSearch::class)->firms($term, 12);
     }
 
     /**

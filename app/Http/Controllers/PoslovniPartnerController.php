@@ -11,6 +11,7 @@ use App\Models\PartnerRating;
 use App\Models\PoslovniPartner;
 use App\Models\PoslovniPartnerActivity;
 use App\Support\PoslovniPartnerTaxonomy;
+use App\Services\Communication\PartnerMailContact;
 use App\Services\Partners\NoviPoslovniPartnerNotifier;
 use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Services\Ponude\PartnerEmailUpitStatsService;
@@ -668,6 +669,7 @@ class PoslovniPartnerController extends Controller
         $before = $this->partnerActivity()->kontaktSnapshot($kontakt);
         $kontakt->update($data);
         $kontakt->refresh();
+        app(PartnerMailContact::class)->refreshFromKontakt($kontakt);
         $this->partnerActivity()->logKontaktUpdated(
             $partner,
             $kontakt,

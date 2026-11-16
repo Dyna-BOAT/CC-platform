@@ -171,7 +171,7 @@ class PoslovniPartner extends Model
     }
 
     /**
-     * Pretraga po nazivu, PIB-u ili opisu primarne delatnosti.
+     * Pretraga po nazivu, PIB-u, mestu, državi, delatnosti i kategorijama radova.
      * Tip „Ostalo“ se ne prikazuje, osim kada se traži po PIB-u.
      */
     public function scopeSearchTerm($query, ?string $term)
@@ -191,7 +191,23 @@ class PoslovniPartner extends Model
                             ->orWhere('pib', 'like', '%'.$term.'%')
                             ->orWhere('mesto', 'like', '%'.$term.'%')
                             ->orWhere('drzava', 'like', '%'.$term.'%')
-                            ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
+                            ->orWhere('primarna_delatnost', 'like', '%'.$term.'%')
+                            ->orWhereHas('kategorijeRadova.grupaRadova', function ($kategorija) use ($term) {
+                                $kategorija->where('naziv', 'like', '%'.$term.'%')
+                                    ->orWhere('sifra', 'like', '%'.$term.'%');
+                            })
+                            ->orWhereHas('kategorijeRadova.vrstaRadova', function ($kategorija) use ($term) {
+                                $kategorija->where('naziv', 'like', '%'.$term.'%')
+                                    ->orWhere('sifra', 'like', '%'.$term.'%');
+                            })
+                            ->orWhereHas('kategorijeRadova.pozicijaRadova', function ($kategorija) use ($term) {
+                                $kategorija->where('naziv', 'like', '%'.$term.'%')
+                                    ->orWhere('sifra', 'like', '%'.$term.'%');
+                            })
+                            ->orWhereHas('kategorijeRadova.podpozicijaRadova', function ($kategorija) use ($term) {
+                                $kategorija->where('naziv', 'like', '%'.$term.'%')
+                                    ->orWhere('sifra', 'like', '%'.$term.'%');
+                            });
 
                         $delatnostKeys = PoslovniPartnerTaxonomy::delatnostKeysMatchingTerm($term);
                         foreach ($delatnostKeys as $delatnostKey) {

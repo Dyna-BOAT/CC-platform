@@ -6,6 +6,7 @@ use App\Exports\IzabraniIzvodjaciExport;
 use App\Http\Controllers\Controller;
 use App\Models\PoslovniPartner;
 use App\Models\SubcontractorList;
+use App\Services\Partners\PartnerContactSearch;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -44,31 +45,8 @@ class PoslovniPartneriController extends Controller
         ), 'izvodjaci.xlsx');
     }
 
-    public function search(Request $request)
+    public function search(Request $request, PartnerContactSearch $search)
     {
-        $query = $request->input('q', '');
-
-        $partners = PoslovniPartner::query()
-            ->with('kontakti')
-            ->searchTermAutocomplete($query)
-            ->select('id', 'naziv', 'email', 'drzava', 'pib', 'primarna_delatnost', 'tip')
-            ->limit(5)
-            ->get()
-            ->map(function ($partner) {
-                $emails = [];
-                if ($partner->email) {
-                    $emails[] = $partner->email;
-                }
-                foreach ($partner->kontakti as $kontakt) {
-                    if ($kontakt->email) {
-                        $emails[] = $kontakt->email;
-                    }
-                }
-                // array_values: array_unique keeps gaps (e.g. partner email == kontakt email),
-                // which JSON-encodes as an object — sendUpit JS then skips To/Cc (.length / .forEach).
-                $partner->emails = array_values(array_unique(array_filter($emails)));
-                return $partner;
-            });
-        return response()->json($partners);
+        return response()->json($search->forMail((string) $request->input('q', ''), 5));
     }
 }

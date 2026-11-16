@@ -29,7 +29,7 @@ class PartnerMailContact
             return null;
         }
 
-        $existing = $this->existing($email, $project, $tender);
+        $existing = $this->existing($email, $project, $tender, $kontakt);
         if ($existing) {
             if ($project && (string) $existing->project_id !== (string) $project->id) {
                 $existing->project_id = $project->id;
@@ -37,6 +37,8 @@ class PartnerMailContact
             if ($tender && (int) $existing->tender_id !== (int) $tender->id) {
                 $existing->tender_id = $tender->id;
             }
+            $this->copyKontakt($existing, $partner, $kontakt);
+            $existing->email = trim((string) $kontakt->email);
             $existing->inactive = false;
             $existing->save();
 
@@ -58,8 +60,42 @@ class PartnerMailContact
         if ($tender) {
             $payload['tender_id'] = $tender->id;
         }
+        if (Schema::hasColumn('communication_plans', 'poslovni_partner_id')) {
+            $payload['poslovni_partner_id'] = $partner->id;
+            $payload['kontakt_osoba_id'] = $kontakt->id;
+        }
 
         return CommunicationPlan::query()->create($payload);
+    }
+
+    /**
+     * Izmena kontakta na kartici partnera osvežava već vezane redove matrice.
+     */
+    public function refreshFromKontakt(KontaktOsoba $kontakt): void
+    {
+        if (! Schema::hasColumn('communication_plans', 'kontakt_osoba_id')) {
+            return;
+        }
+
+        $kontakt->loadMissing('partner');
+        $partner = $kontakt->partner;
+        if (! $partner) {
+            return;
+        }
+
+        $email = trim((string) $kontakt->email);
+        $validEmail = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL);
+
+        CommunicationPlan::query()
+            ->where('kontakt_osoba_id', $kontakt->id)
+            ->each(function (CommunicationPlan $row) use ($kontakt, $partner, $email, $validEmail) {
+                $this->copyKontakt($row, $partner, $kontakt);
+                if ($validEmail) {
+                    $row->email = $email;
+                }
+                $row->inactive = (bool) $kontakt->inactive || ! $validEmail;
+                $row->save();
+            });
     }
 
     /**
@@ -107,9 +143,33 @@ class PartnerMailContact
         }
     }
 
-    private function existing(string $email, ?Project $project, ?Tender $tender): ?CommunicationPlan
+    private function existing(string $email, ?Project $project, ?Tender $tender, KontaktOsoba $kontakt): ?CommunicationPlan
     {
-        $query = CommunicationPlan::query()->whereRaw('LOWER(email) = ?', [$email]);
+        if (Schema::hasColumn('communication_plans', 'kontakt_osoba_id')) {
+            $linked = $this->onMatrix(
+                CommunicationPlan::query()->where('kontakt_osoba_id', $kontakt->id),
+                $project,
+                $tender
+            );
+            if ($linked) {
+                return $linked;
+            }
+        }
+
+        $byEmail = $this->onMatrix(
+            CommunicationPlan::query()->whereRaw('LOWER(email) = ?', [$email]),
+            $project,
+            $tender
+        );
+        if ($byEmail && $byEmail->kontakt_osoba_id && (int) $byEmail->kontakt_osoba_id !== (int) $kontakt->id) {
+            return null;
+        }
+
+        return $byEmail;
+    }
+
+    private function onMatrix($query, ?Project $project, ?Tender $tender): ?CommunicationPlan
+    {
         if ($project) {
             $onProject = (clone $query)->where('project_id', $project->id)->first();
             if ($onProject) {
@@ -121,5 +181,17 @@ class PartnerMailContact
         }
 
         return null;
+    }
+
+    private function copyKontakt(CommunicationPlan $row, PoslovniPartner $partner, KontaktOsoba $kontakt): void
+    {
+        $row->company_name = (string) $partner->naziv;
+        $row->name = $kontakt->punoIme();
+        $row->phone = trim((string) $kontakt->telefon) !== '' ? (string) $kontakt->telefon : null;
+        $row->position = trim((string) $kontakt->pozicija) !== '' ? (string) $kontakt->pozicija : null;
+        if (Schema::hasColumn('communication_plans', 'poslovni_partner_id')) {
+            $row->poslovni_partner_id = $partner->id;
+            $row->kontakt_osoba_id = $kontakt->id;
+        }
     }
 }

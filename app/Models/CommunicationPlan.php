@@ -18,7 +18,9 @@ class CommunicationPlan extends Model
         'position',
         'name',
         'phone',
-        'email'
+        'email',
+        'poslovni_partner_id',
+        'kontakt_osoba_id',
     ];
 
     public function project()
@@ -32,5 +34,15 @@ class CommunicationPlan extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function poslovniPartner()
+    {
+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function kontaktOsoba()
+    {
+        return $this->belongsTo(KontaktOsoba::class, 'kontakt_osoba_id');
     }
 }

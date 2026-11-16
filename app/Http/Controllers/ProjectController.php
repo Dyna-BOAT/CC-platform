@@ -42,6 +42,7 @@ use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
+use App\Services\Communication\PartnerMailContact;
 use App\Services\Partners\PoslovniPartnerActivityLogger;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
@@ -296,6 +297,7 @@ class ProjectController extends Controller
         $before = $logger->kontaktSnapshot($kontakt);
         $kontakt->update($this->validatedPodizvodjacKontakt($request));
         $kontakt->refresh();
+        app(PartnerMailContact::class)->refreshFromKontakt($kontakt);
         $logger->logKontaktUpdated($partner, $kontakt, $before, $logger->kontaktSnapshot($kontakt));
 
         return redirect()
