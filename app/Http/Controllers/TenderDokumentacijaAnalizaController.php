@@ -6,6 +6,7 @@ use App\Jobs\RunTenderDokumentacijaAnalizaJob;
 use App\Models\Tender;
 use App\Models\TenderDokumentacijaAnaliza;
 use App\Models\TenderDokumentacijaAnalizaChecklistItem;
+use App\Models\TenderDokumentacijaAnalizaComment;
 use App\Services\Tender\TenderDokumentacijaAnalizaService;
 use App\Support\TenderTeamAccess;
 use Illuminate\Http\JsonResponse;
@@ -22,18 +23,22 @@ class TenderDokumentacijaAnalizaController extends Controller
     public function show(Request $request, Tender $tender): View
     {
         $this->authorizeDocs($request, $tender);
+        $hideCommercialData = TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender);
 
         $documents = [];
         $driveError = null;
         try {
             $documents = $this->service->listDriveDocuments($tender);
+            if ($hideCommercialData) {
+                $documents = $this->withoutOutgoingOffers($documents);
+            }
         } catch (\Throwable $e) {
             $driveError = $e->getMessage();
         }
 
         $latest = TenderDokumentacijaAnaliza::query()
             ->where('tender_id', $tender->id)
-            ->with(['findings', 'checklistItems'])
+            ->with(['findings', 'checklistItems', 'comments.user'])
             ->latest('id')
             ->first();
 
@@ -50,6 +55,10 @@ class TenderDokumentacijaAnalizaController extends Controller
             'latest' => $latest,
             'history' => $history,
             'rootPath' => $this->service->tenderRootPath($tender),
+            'hideCommercialData' => $hideCommercialData,
+            'visibleSelectedSources' => $this->visibleSelectedSources($latest, $hideCommercialData),
+            'canRetryLatest' => $latest !== null
+                && ! ($hideCommercialData && $this->containsOutgoingOfferSource($latest)),
         ]);
     }
 
@@ -66,6 +75,12 @@ class TenderDokumentacijaAnalizaController extends Controller
         $root = $this->service->tenderRootPath($tender);
         if (! str_starts_with($path, $root)) {
             return response()->json(['ok' => false, 'error' => 'Nedozvoljena putanja.'], 403);
+        }
+        if (
+            TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender)
+            && $this->isOutgoingOfferPath($path)
+        ) {
+            return response()->json(['ok' => false, 'error' => 'Nemate pristup izlaznim ponudama.'], 403);
         }
 
         try {
@@ -94,6 +109,12 @@ class TenderDokumentacijaAnalizaController extends Controller
             if (! str_starts_with($file['path'], $root)) {
                 return back()->with('error', 'Nedozvoljena putanja fajla: '.$file['path']);
             }
+            abort_if(
+                TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender)
+                    && $this->isOutgoingOfferPath($file['path']),
+                403,
+                'Nemate pristup izlaznim ponudama.'
+            );
         }
 
         try {
@@ -113,6 +134,12 @@ class TenderDokumentacijaAnalizaController extends Controller
     {
         $this->authorizeDocs($request, $tender);
         abort_unless((int) $analiza->tender_id === (int) $tender->id, 404);
+        abort_if(
+            TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender)
+                && $this->containsOutgoingOfferSource($analiza),
+            403,
+            'Nemate pristup izlaznim ponudama.'
+        );
 
         if ($analiza->status === TenderDokumentacijaAnaliza::STATUS_PROCESSING) {
             return back()->with('error', 'Analiza je već u toku.');
@@ -143,13 +170,17 @@ class TenderDokumentacijaAnalizaController extends Controller
     {
         $this->authorizeDocs($request, $tender);
         abort_unless((int) $analiza->tender_id === (int) $tender->id, 404);
+        $hideCommercialData = TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender);
 
-        $analiza->load(['findings', 'checklistItems']);
+        $analiza->load(['findings', 'checklistItems', 'comments.user']);
 
         $documents = [];
         $driveError = null;
         try {
             $documents = $this->service->listDriveDocuments($tender);
+            if ($hideCommercialData) {
+                $documents = $this->withoutOutgoingOffers($documents);
+            }
         } catch (\Throwable $e) {
             $driveError = $e->getMessage();
         }
@@ -167,7 +198,45 @@ class TenderDokumentacijaAnalizaController extends Controller
             'latest' => $analiza,
             'history' => $history,
             'rootPath' => $this->service->tenderRootPath($tender),
+            'hideCommercialData' => $hideCommercialData,
+            'visibleSelectedSources' => $this->visibleSelectedSources($analiza, $hideCommercialData),
+            'canRetryLatest' => ! ($hideCommercialData && $this->containsOutgoingOfferSource($analiza)),
         ]);
+    }
+
+    public function storeComment(
+        Request $request,
+        Tender $tender,
+        TenderDokumentacijaAnaliza $analiza
+    ): RedirectResponse {
+        $this->authorizeDocs($request, $tender);
+        abort_unless((int) $analiza->tender_id === (int) $tender->id, 404);
+
+        $data = $request->validate([
+            'source_path' => ['required', 'string', 'max:1000'],
+            'body' => ['required', 'string', 'max:5000'],
+        ]);
+        $allowedPaths = collect($analiza->selected_sources ?? [])
+            ->pluck('path')
+            ->filter()
+            ->map(fn ($path) => trim((string) $path))
+            ->all();
+        abort_unless(in_array(trim($data['source_path']), $allowedPaths, true), 422, 'Dokument nije deo ove analize.');
+        abort_if(
+            TenderTeamAccess::hasDocumentationOnlyAccess($request->user(), $tender)
+                && $this->isOutgoingOfferPath($data['source_path']),
+            403,
+            'Nemate pristup izlaznim ponudama.'
+        );
+
+        TenderDokumentacijaAnalizaComment::create([
+            'analiza_id' => $analiza->id,
+            'source_path' => trim($data['source_path']),
+            'user_id' => $request->user()->id,
+            'body' => trim($data['body']),
+        ]);
+
+        return back()->with('success', 'Komentar dokumenta je sačuvan.');
     }
 
     public function toggleChecklist(Request $request, Tender $tender, TenderDokumentacijaAnalizaChecklistItem $item): RedirectResponse
@@ -191,9 +260,52 @@ class TenderDokumentacijaAnalizaController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            TenderTeamAccess::canManageDocsAndOffersUi($user, $tender),
+            TenderTeamAccess::canReviewIncomingDocumentation($user, $tender),
             403,
             'Nemate pristup analizi dokumentacije ovog tendera.'
         );
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $documents
+     * @return list<array<string, mixed>>
+     */
+    private function withoutOutgoingOffers(array $documents): array
+    {
+        return array_values(array_filter(
+            $documents,
+            fn (array $document): bool => ! $this->isOutgoingOfferPath((string) ($document['path'] ?? ''))
+        ));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function visibleSelectedSources(?TenderDokumentacijaAnaliza $analiza, bool $hideCommercialData): array
+    {
+        $sources = is_array($analiza?->selected_sources) ? $analiza->selected_sources : [];
+
+        if (! $hideCommercialData) {
+            return $sources;
+        }
+
+        return array_values(array_filter(
+            $sources,
+            fn ($source): bool => is_array($source)
+                && ! $this->isOutgoingOfferPath((string) ($source['path'] ?? ''))
+        ));
+    }
+
+    private function containsOutgoingOfferSource(TenderDokumentacijaAnaliza $analiza): bool
+    {
+        return collect($analiza->selected_sources ?? [])->contains(
+            fn ($source): bool => is_array($source)
+                && $this->isOutgoingOfferPath((string) ($source['path'] ?? ''))
+        );
+    }
+
+    private function isOutgoingOfferPath(string $path): bool
+    {
+        return preg_match('~(?:^|/)Tenderske\s+Ponude(?:/|$)~iu', str_replace('\\', '/', $path)) === 1;
     }
 }

@@ -594,6 +594,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina', [PlanUgovaranjaController::class, 'storeGkKolicina'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.store');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/import-odobrena-ponuda', [PlanUgovaranjaController::class, 'importGkKolicinaFromOdobrenaPonuda'])
+        ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
         ->name('plan-ugovaranja.gantt-gk-kolicina.import-odobrena');
     Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina/pdf-boq/extract', [PlanUgovaranjaController::class, 'extractGkPdfBoqDraft'])
         ->name('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.extract');
@@ -656,6 +657,7 @@ Route::middleware('auth')->group(function () {
     Route::get('projects/{project}/plan-podugovaranja/export', [PlanPodugovaranjaController::class, 'exportPodugovaranje'])->name('plan.podugovaranja.export');
     Route::post('projects/{project}/plan-podugovaranja/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.podugovaranja.assign-dinamika');
     Route::post('projects/{project}/plan-podugovaranja/manualna-vrednost', [PlanPodugovaranjaController::class, 'setManualPlaniranaVrednost'])->name('plan.podugovaranja.manualna-vrednost');
+    Route::middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)->group(function () {
     Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/link', [PlanPodugovaranjaController::class, 'linkOdobrenaPonudaToDinamika'])->name('plan.odobrena-ponuda.link');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.odobrena-ponuda.assign-dinamika');
@@ -665,6 +667,7 @@ Route::middleware('auth')->group(function () {
     Route::get('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije', [OdobrenaPonudaPredmerKatController::class, 'show'])->name('plan.odobrena-ponuda.predmer-kategorije');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije/reload', [OdobrenaPonudaPredmerKatController::class, 'reload'])->name('plan.odobrena-ponuda.predmer-kategorije.reload');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/{listaPonuda}/predmer-kategorije', [OdobrenaPonudaPredmerKatController::class, 'save'])->name('plan.odobrena-ponuda.predmer-kategorije.save');
+    });
 
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
@@ -686,6 +689,8 @@ Route::middleware('auth')->group(function () {
         ->name('tenders.analiza-dokumentacije.show');
     Route::post('/tenders/{tender}/analiza-dokumentacije/checklist/{item}/toggle', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'toggleChecklist'])
         ->name('tenders.analiza-dokumentacije.checklist.toggle');
+    Route::post('/tenders/{tender}/analiza-dokumentacije/{analiza}/komentari', [\App\Http\Controllers\TenderDokumentacijaAnalizaController::class, 'storeComment'])
+        ->name('tenders.analiza-dokumentacije.comments.store');
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
     Route::get('/nabavke/placeni-materijali', [PlaceniMaterijaliController::class, 'index'])
         ->name('nabavke.placeni-materijali');
@@ -829,6 +834,7 @@ Route::middleware('auth')->group(function () {
         ->name('projects.documentation-stats');
 
     Route::get('/projects/{project}/izvestaji-ponude', [ProjectPonudeIzvestajController::class, 'show'])
+        ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
         ->name('projects.ponude-izvestaj');
 
     Route::get('/projects/{project}/izvestaji/nedeljni', [ProjectWeeklyReportController::class, 'show'])
@@ -876,8 +882,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');
 
-    Route::get('/kontos/import', [KontoController::class, 'importForm'])->name('kontos.importForm');
-    Route::post('/kontos/import', [KontoController::class, 'import'])->name('kontos.import');
+    Route::get('/kontos/import', [KontoController::class, 'importForm'])
+        ->name('kontos.importForm')
+        ->middleware(CheckFinanceAccess::class);
+    Route::post('/kontos/import', [KontoController::class, 'import'])
+        ->name('kontos.import')
+        ->middleware(CheckFinanceAccess::class);
 
     // Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
     Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
@@ -1015,9 +1025,16 @@ Route::prefix('tenders')->middleware('auth')->group(function () {
         ->name('tenders.izvodjenje-dokument');
 });
 
-Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenderskaPonuda'])->name('tender-ponuda');
-Route::post('/tender/ponuda', [TenderController::class, 'uploadPonuda'])->name('tender-ponuda.upload'); //
-Route::put('/tender/ponuda/{ponuda}', [TenderController::class, 'updatePonuda'])->name('tender-ponuda.update');
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
+Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenderskaPonuda'])
+    ->middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])
+    ->name('tender-ponuda');
+Route::post('/tender/ponuda', [TenderController::class, 'uploadPonuda'])
+    ->middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])
+    ->name('tender-ponuda.upload');
+Route::put('/tender/ponuda/{ponuda}', [TenderController::class, 'updatePonuda'])
+    ->middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])
+    ->name('tender-ponuda.update');
 Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('ponude.upload');
 Route::put('/ponude/dokumenti/{ponudaDokument}', [ListaPonudaController::class, 'updateDokument'])
     ->name('ponude.dokumenti.update')
@@ -1073,7 +1090,11 @@ Route::post('/ponude/{ponuda}/gmail-prilozi/dodaj', [ListaPonudaController::clas
 Route::get('/lista-upita-za-ponudu', [ListaPonudaController::class, 'globalLista'])
     ->middleware('auth')
     ->name('lista-upita-ponuda.global');
-Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
+});
+Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])
+    ->middleware('auth')
+    ->name('lista-upita-ponuda');
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::post('/lista-upita-ponuda/{tender}/import-ulazne', [ListaPonudaController::class, 'importUlaznePonude'])
     ->middleware('auth')
     ->name('lista-upita-ponuda.import-ulazne');
@@ -1103,11 +1124,13 @@ Route::get('/send-upit-projekat/{project}', [ListaPonudaController::class, 'send
 Route::get('/posalji-upit-ponudu', [ListaPonudaController::class, 'sendUpitGlobalPage'])
     ->middleware('auth')
     ->name('upit-ponuda.global');
+});
 
 Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal'])
     ->middleware('auth')
     ->name('ajax.search-materijal');
 
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::get('/posalji-upit-ponudu/forma/{project}', [ListaPonudaController::class, 'sendUpitGlobalFormFragment'])
     ->middleware('auth')
     ->name('upit-ponuda.global.form');
@@ -1115,15 +1138,19 @@ Route::get('/posalji-upit-ponudu/forma/{project}', [ListaPonudaController::class
 Route::get('/posalji-upit-ponudu/forma-tender/{tender}', [ListaPonudaController::class, 'sendUpitGlobalTenderFormFragment'])
     ->middleware('auth')
     ->name('upit-ponuda.global.form.tender');
+});
 
 Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
 
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');
 Route::post('/plan-ugovaranja/{tender}/link-ponuda', [PlanUgovaranjaController::class, 'storeLinkPonuda'])->name('plan.storeLinkPonuda');
+});
 
 Route::get('/saglasnosti-na-ponude', [AnalizaPonudaController::class, 'globalSaglasnosti'])
     ->middleware('auth')
     ->name('saglasnosti.ponude.index');
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::get('/saglasnosti-na-ponude/{ponuda}/istorija', [AnalizaPonudaController::class, 'istorijaAktivnosti'])
     ->middleware('auth')
     ->name('saglasnosti.ponude.istorija');
@@ -1133,16 +1160,27 @@ Route::post('/saglasnosti-na-ponude/{ponuda}/odustali', [AnalizaPonudaController
 Route::post('/saglasnosti-na-ponude/dokument/{ponudaDokument}/pregled', [AnalizaPonudaController::class, 'sacuvajPregled'])
     ->middleware('auth')
     ->name('saglasnosti.ponude.pregled');
-Route::get('/analiza-ponuda/{tender}/{grupaRadova?}', [AnalizaPonudaController::class, 'pregledAnaliza'])->name('analiza.ponuda');
+});
+Route::get('/analiza-ponuda/{tender}/{grupaRadova?}', [AnalizaPonudaController::class, 'pregledAnaliza'])
+    ->middleware('auth')
+    ->name('analiza.ponuda');
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::post('/analiza-ponuda/{tender}', [AnalizaPonudaController::class, 'linkAnalizaPonuda'])
     ->whereNumber('tender')
+    ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
     ->name('analiza.ponuda.sacuvaj');
-Route::post('/analiza-ponuda/{tender}/{grupaRadova?}/link-analiza-ponuda', [AnalizaPonudaController::class, 'linkAnalizaPonuda'])->name('link.analiza.ponuda');
-Route::get('/analiza-ponuda/{tender}/{grupaRadova}', [AnalizaPonudaController::class, 'showUploadForm'])->name('analiza.upload.form');
+Route::post('/analiza-ponuda/{tender}/{grupaRadova?}/link-analiza-ponuda', [AnalizaPonudaController::class, 'linkAnalizaPonuda'])
+    ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
+    ->name('link.analiza.ponuda');
+Route::get('/analiza-ponuda/{tender}/{grupaRadova}', [AnalizaPonudaController::class, 'showUploadForm'])
+    ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
+    ->name('analiza.upload.form');
 Route::post('/tender/{tender}/grupa/{grupa}/upload', [AnalizaPonudaController::class, 'uploadAnaliza'])
+    ->middleware(\App\Http\Middleware\BlockTenderCommercialAccess::class)
     ->name('analiza.upload');
+});
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
     Route::get('/poredjenje-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'index'])
         ->name('offer-comparison.index');
     Route::post('/poredjenje-ponuda/izvor-predmera', [\App\Http\Controllers\OfferComparisonController::class, 'updatePredmerSource'])
@@ -1239,6 +1277,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('offer-comparison.destroy');
 });
 
+Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])->group(function () {
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])
     ->middleware('auth')
     ->name('analiza.saglasnost.upload');
@@ -1269,6 +1308,7 @@ Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::c
     ->name('ponude.odobri');
 
 Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena']);
+});
 
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrupa']);
 Route::get('/ajax/search-kategorije', [KategorijeRadovaController::class, 'searchKategorije'])
@@ -1342,6 +1382,7 @@ Route::get('/kategorije/spisak', [KategorijeController::class, 'spisak'])->name(
 Route::get('/kategorije/export', [KategorijeController::class, 'export'])->name('kategorije.export');
 
 Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePonudaStatus'])
+    ->middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::class])
     ->name('tender-ponuda.update-status');
 
 Route::post('/plan-ugovaranja/{plan}/files-upload', [PlanUgovaranjaController::class, 'uploadFiles'])

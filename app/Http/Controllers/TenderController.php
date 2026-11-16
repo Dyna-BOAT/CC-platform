@@ -98,7 +98,6 @@ class TenderController extends Controller
         'Referent tehnicke pripreme',
         'Rukovodilac službe nabavke',
         'Rukovodilac sluzbe nabavke',
-        'Koordinator projekta',
         'Rukovodilac nabavke',
         'Menadžer službe nabavke',
         'Pravnik',
@@ -214,6 +213,11 @@ class TenderController extends Controller
 
         if (TenderSektori::userIsRspTp($u)) {
             return $this->rspTpCanViewTender($tender, $u);
+        }
+
+        if ($u->hasAnyRole(TenderTeamAccess::DOCUMENTATION_REVIEW_ROLES)
+            && TenderTeamAccess::canReviewIncomingDocumentation($u, $tender)) {
+            return true;
         }
 
         return $this->userInTenderCommunicationMatrix($tender, $u);

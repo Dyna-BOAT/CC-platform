@@ -56,8 +56,9 @@
                         'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme',
                     ]));
                     $canUpdatePhases = $u->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']);
-                    $canFinance = $u->hasAnyRole(array_merge($rolesTopExec, \App\Support\UserRoleAccess::RESEARCH_DIRECTOR_ROLES, ['Istraživanje i razvoj']));
+                    $canFinance = $u->hasAnyRole((array) config('finance_sensitive_roles.roles', []));
                     $canInvoices = $u->hasAnyRole(array_merge($rolesTopExec, ['Koordinator projekta', 'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']));
+                    $isTenderDocumentationOnly = \App\Support\TenderTeamAccess::isDocumentationRestrictedUser($u);
                 @endphp
                 <td>
                     <div class="project-action-bar">
@@ -103,9 +104,11 @@
                                 @if($canModel)<li><a class="dropdown-item" href="{{ route('model.ifc-models.index', $project->id) }}"><i class="bi bi-building"></i> 3D model</a></li>@endif
                                 @if($project->tender_id)
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><a class="dropdown-item" href="{{ route('projects.sendUpitPonuda', $project->id) }}"><i class="bi bi-envelope-plus"></i> Slanje upita za ponudu</a></li>
+                                    @unless($isTenderDocumentationOnly)
+                                        <li><a class="dropdown-item" href="{{ route('projects.sendUpitPonuda', $project->id) }}"><i class="bi bi-envelope-plus"></i> Slanje upita za ponudu</a></li>
+                                    @endunless
                                     <li><a class="dropdown-item" href="{{ route('lista-upita-ponuda', $project->tender_id) }}"><i class="bi bi-list-check"></i> Lista upita za ponudu</a></li>
-                                    @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda($u))
+                                    @if(\App\Support\UserRoleAccess::canOpenAnalizaPonuda($u) || $isTenderDocumentationOnly)
                                         <li><a class="dropdown-item" href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}"><i class="bi bi-file-earmark-check"></i> Saglasnosti na ponude</a></li>
                                     @endif
                                 @endif

@@ -17,6 +17,8 @@
                     $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
                     $canEnterGk = auth()->check() && auth()->user()->canEnterGkKolicine();
                     $canOpenPartnerModal = $canSeeMoney || $canEnterGk;
+                    $canUseApprovedOffer = $canOpenPartnerModal
+                        && !\App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user());
                     $ganttRekapStavke = collect($ugovor?->rekapitulacijaStavke ?? []);
                     $ganttRekapPdfId = $ugovor?->ugovor_dokument_google_file_id ?? null;
                     $ganttRekapValuta = $ugovor?->valutaKod() ?? 'RSD';
@@ -84,11 +86,12 @@
             @endphp
             window.__ganttSituacijeByUgovorId = @json(($canSeeMoney || $canEnterGk) ? $ganttSitJs : []);
             window.__ganttGkKolicinaByUgovorId = @json($canOpenPartnerModal ? ($ganttGkKolicinaByUgovorId ?? []) : []);
-            window.__ganttGkImportOdobrenaUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project, false));
+            window.__ganttGkImportOdobrenaUrl = @json($canUseApprovedOffer ? route('plan-ugovaranja.gantt-gk-kolicina.import-odobrena', $project, false) : '');
             window.__ganttGkPdfBoqExtractUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.extract', $project, false));
             window.__ganttGkPdfBoqConfirmUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.pdf-boq.confirm', $project, false));
-            window.__ganttOdobrenaPonudaByUgovorId = @json($canOpenPartnerModal ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
-            window.__ganttOdobrenaPonudaPageUrl = @json(route('plan.odobrena-ponuda.index', $project, false));
+            window.__ganttOdobrenaPonudaByUgovorId = @json($canUseApprovedOffer ? ($ganttOdobrenaPonudaByUgovorId ?? []) : []);
+            window.__ganttOdobrenaPonudaPageUrl = @json($canUseApprovedOffer ? route('plan.odobrena-ponuda.index', $project, false) : '');
+            window.__ganttHideOfferSource = @json(!$canUseApprovedOffer);
             window.__ganttGkDestroyBase = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project, false));
             window.__ganttGkMeseci = @json($canOpenPartnerModal ? ($ganttGkMeseci ?? []) : []);
         </script>
@@ -555,8 +558,8 @@
                                     </div>
                                     @endif
                                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                        <h6 class="mb-0">Predmer iz odobrene ponude</h6>
-                                        @if($canEnterGk)
+                                        <h6 class="mb-0">{{ $canUseApprovedOffer ? 'Predmer iz odobrene ponude' : 'Praćenje količina predmera' }}</h6>
+                                        @if($canEnterGk && $canUseApprovedOffer)
                                         <div class="d-flex flex-wrap gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-success" id="ganttGkImportOdobrenaBtn" title="Excel ili PDF odobrene ponude (PDF → Document AI draft)">
                                                 Uvezi iz odobrene ponude
@@ -570,7 +573,12 @@
                                         </div>
                                         @endif
                                     </div>
-                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema predmera — uvezi iz odobrene ponude (Excel ili PDF). Za PDF se otvara draft tabela za pregled. Klik na red zatim otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).</p>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">
+                                        {{ $canUseApprovedOffer
+                                            ? 'Još nema predmera — uvezi iz odobrene ponude (Excel ili PDF). Za PDF se otvara draft tabela za pregled.'
+                                            : 'Još nema stavki predmera dostupnih za praćenje.' }}
+                                        Klik na red otvara unos realizovanih količina po mesecu (nije vezano za situacije / PSIT).
+                                    </p>
                                     <div class="small mb-2" id="ganttGkPonudaBox"></div>
                                     <div class="small mb-2" id="ganttGkImportStatus"></div>
                                     <div id="ganttGkPdfBoqDraftPanel" class="border rounded p-2 mb-2 bg-light" style="display:none;">
@@ -635,7 +643,7 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="mb-3" id="ganttGkRealMeta"></div>
-                                    <p class="small text-muted mb-2">Količine sa odobrene ponude, po mesecu. Nije vezano za situacije ni PSIT isplate.</p>
+                                    <p class="small text-muted mb-2">Količine predmera po mesecu. Nije vezano za situacije ni PSIT isplate.</p>
                                     <div class="table-responsive">
                                         <table class="table table-sm table-bordered align-middle mb-0">
                                             <thead class="table-light">
@@ -2793,6 +2801,9 @@
             }
 
             function izvorBadge(r) {
+                if (window.__ganttHideOfferSource && String(r && r.izvor ? r.izvor : '') === 'odobrena_ponuda') {
+                    return '<div class="mt-1"><span class="badge bg-light text-muted border fw-normal" style="font-size:0.7rem;">pozicija predmera</span></div>';
+                }
                 const label = (r && r.izvor_label) ? r.izvor_label : ({
                     odobrena_ponuda: 'odobrene pozicije',
                     pdf_boq: 'PDF tabela',

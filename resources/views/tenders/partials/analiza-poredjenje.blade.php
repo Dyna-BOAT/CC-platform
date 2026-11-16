@@ -1,6 +1,19 @@
 @php
     $cmp = $cmp ?? [];
+    $hideCommercialData = !empty($hideCommercialData);
     $rows = is_array($cmp['rows'] ?? null) ? $cmp['rows'] : [];
+    if ($hideCommercialData) {
+        $rows = array_values(array_filter($rows, function ($row) {
+            $kind = (string) ($row['kind'] ?? 'ok');
+            if ($kind !== 'cena_diff') {
+                return true;
+            }
+
+            return !empty($row['opis_changed'])
+                || !empty($row['qty_diff'])
+                || !empty($row['isporuka_diff']);
+        }));
+    }
     $counts = is_array($cmp['counts'] ?? null) ? $cmp['counts'] : [];
     $sideA = $cmp['side_a']['name'] ?? 'Predmer';
     $sideB = $cmp['side_b']['name'] ?? 'Drugi dokument';
@@ -27,7 +40,9 @@
         <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
         <button type="button" class="btn btn-sm btn-outline-danger" data-cmp-filter="opis">Izmenjen opis ({{ (int) ($counts['opis_changed'] ?? 0) }})</button>
-        <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
+        @if(!$hideCommercialData)
+            <button type="button" class="btn btn-sm btn-outline-warning" data-cmp-filter="cena">Δ cena ({{ (int) ($counts['cena_diff'] ?? 0) }})</button>
+        @endif
         <button type="button" class="btn btn-sm btn-outline-info" data-cmp-filter="isporuka">Δ isporuka ({{ (int) ($counts['isporuka_diff'] ?? 0) }})</button>
     </div>
     <div class="table-responsive">
@@ -38,7 +53,9 @@
                     <th>POZ / šifra</th>
                     <th>Opis</th>
                     <th class="text-end">Kol. A → B</th>
-                    <th class="text-end">Cena A → B</th>
+                    @if(!$hideCommercialData)
+                        <th class="text-end">Cena A → B</th>
+                    @endif
                     <th>Isporuka</th>
                 </tr>
             </thead>
@@ -46,11 +63,16 @@
                 @foreach($rows as $row)
                     @php
                         $kind = $row['kind'] ?? 'ok';
+                        if ($hideCommercialData && $kind === 'cena_diff') {
+                            $kind = !empty($row['opis_changed'])
+                                ? 'opis_changed'
+                                : (!empty($row['qty_diff']) ? 'qty_diff' : 'isporuka_diff');
+                        }
                         $filters = [$kind];
                         if (! empty($row['opis_changed'])) {
                             $filters[] = 'opis';
                         }
-                        if (! empty($row['cena_diff'])) {
+                        if (! $hideCommercialData && ! empty($row['cena_diff'])) {
                             $filters[] = 'cena';
                         }
                         if (! empty($row['isporuka_diff'])) {
@@ -60,22 +82,30 @@
                             'unique_b' => 'bg-success',
                             'unique_a' => 'bg-secondary',
                             'opis_changed' => 'bg-danger',
-                            'cena_diff' => 'bg-warning text-dark',
+                            'cena_diff' => $hideCommercialData ? 'bg-light text-dark' : 'bg-warning text-dark',
                             'isporuka_diff' => 'bg-info text-dark',
                             'qty_diff' => 'bg-warning text-dark',
                             default => 'bg-light text-dark',
                         };
+                        $displayLabel = $hideCommercialData
+                            ? match ($kind) {
+                                'opis_changed' => 'izmenjen opis',
+                                'qty_diff' => 'količina',
+                                'isporuka_diff' => 'isporuka',
+                                default => $row['label'] ?? $kind,
+                            }
+                            : ($row['label'] ?? $kind);
                     @endphp
                     <tr class="js-cmp-row" data-cmp-kinds="{{ implode(' ', array_unique($filters)) }}">
                         <td>
-                            <span class="badge {{ $badge }}">{{ $row['label'] ?? $kind }}</span>
+                            <span class="badge {{ $badge }}">{{ $displayLabel }}</span>
                             @if($kind === 'unique_b')
                                 <div class="small fw-semibold text-success">Jedinstvena</div>
                             @endif
                             @if(! empty($row['opis_changed']) && $kind !== 'opis_changed')
                                 <div><span class="badge bg-danger">opis</span></div>
                             @endif
-                            @if(! empty($row['cena_diff']) && $kind !== 'cena_diff')
+                            @if(!$hideCommercialData && ! empty($row['cena_diff']) && $kind !== 'cena_diff')
                                 <div><span class="badge bg-warning text-dark">cena</span></div>
                             @endif
                             @if(! empty($row['isporuka_diff']) && $kind !== 'isporuka_diff')
@@ -92,11 +122,13 @@
                         <td class="text-end {{ ! empty($row['qty_diff']) ? 'text-warning fw-semibold' : '' }}">
                             {{ $fmt($row['kolicina_a'] ?? null) }} → {{ $fmt($row['kolicina_b'] ?? null) }}
                         </td>
-                        <td class="text-end {{ ! empty($row['cena_diff']) ? 'fw-semibold' : '' }}">
-                            <span class="{{ ! empty($row['cena_diff']) ? 'text-danger' : '' }}">
-                                {{ $fmt($row['cena_a'] ?? null) }} → {{ $fmt($row['cena_b'] ?? null) }}
-                            </span>
-                        </td>
+                        @if(!$hideCommercialData)
+                            <td class="text-end {{ ! empty($row['cena_diff']) ? 'fw-semibold' : '' }}">
+                                <span class="{{ ! empty($row['cena_diff']) ? 'text-danger' : '' }}">
+                                    {{ $fmt($row['cena_a'] ?? null) }} → {{ $fmt($row['cena_b'] ?? null) }}
+                                </span>
+                            </td>
+                        @endif
                         <td class="{{ ! empty($row['isporuka_diff']) ? 'text-danger' : '' }}">
                             @if(($row['isporuka_a'] ?? '') === '' && ($row['isporuka_b'] ?? '') === '')
                                 —
@@ -112,5 +144,8 @@
             </tbody>
         </table>
     </div>
-    <p class="small text-muted mb-0">Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno. Nove pozicije su samo u dokumentu B. Δ cena i Δ isporuka su odvojene od opisa.</p>
+    <p class="small text-muted mb-0">
+        Izmenjen opis: crveni tekst je nov/izmenjen, precrtano je uklonjeno. Nove pozicije su samo u dokumentu B.
+        @if(!$hideCommercialData) Δ cena i @endif Δ isporuka su odvojene od opisa.
+    </p>
 @endif

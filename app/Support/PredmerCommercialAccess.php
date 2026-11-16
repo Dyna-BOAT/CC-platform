@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Cene predmera: direktori, koordinator projekta, tehnička priprema, admin i superadmin.
+ * Cene predmera: direktori, tehnička priprema, admin i superadmin.
  * Član tima za obradu vidi predmer konačno odobrene izlazne ponude bez cena.
  */
 class PredmerCommercialAccess
@@ -19,7 +19,6 @@ class PredmerCommercialAccess
             [
                 'admin',
                 'superadmin',
-                'Koordinator projekta',
                 'Rukovodilac službe tehničke pripreme',
                 'Rukovodilac službe tehnicke pripreme',
                 'Rukovodilac sluzbe tehničke pripreme',
@@ -54,7 +53,7 @@ class PredmerCommercialAccess
     }
 
     /**
-     * Cene na pripremi predmera: koordinator projekta, plan i analiza, tehnička priprema, direktori, admin i superadmin.
+     * Cene na pripremi predmera: plan i analiza, tehnička priprema, direktori, admin i superadmin.
      *
      * @return list<string>
      */
@@ -64,7 +63,6 @@ class PredmerCommercialAccess
             [
                 'admin',
                 'superadmin',
-                'Koordinator projekta',
                 'Plan i analiza',
                 'Plan i anlaiza',
                 'Rukovodilac službe tehničke pripreme',

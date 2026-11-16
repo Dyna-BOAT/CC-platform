@@ -4,23 +4,12 @@
  * Uloge koje vide osetljive finansijske podatke (Gantt iznosi, ugovori kooperanta na kartici partnera, itd.).
  * Dodajte tačan naziv uloge kako stoji u Spatie (roles.name).
  *
- * Gantt / finansije: admin, Direktor, Izvršni direktor, Direktor razvoja, Istraživanje i razvoj, Koordinator projekta.
- * Pretragu po kontu vidi samo admin i uloga Direktor, ne Direktor razvoja.
+ * Finansije vide direktori, posebna uloga Finansije i administratori.
+ * Koordinator projekta i samostalna uloga Istraživanje i razvoj nemaju pristup.
  */
 return [
-    'roles' => [
-        'admin',
-        'superadmin',
-        'Direktor',
-        'direktor',
-        'Izvršni direktor',
-        'Izvrsni direktor',
-        'izvrsni direktor',
-        'Direktor razvoja',
-        'Direktor istraživanje i razvoj',
-        'Direktor istrazivanje i razvoj',
-        'Istraživanje i razvoj',
-        'Istrazivanje i razvoj',
-        'Koordinator projekta',
-    ],
+    'roles' => array_values(array_unique(array_merge(
+        ['admin', 'superadmin', 'Finansije'],
+        \App\Support\UserRoleAccess::DIRECTOR_ROLES,
+    ))),
 ];

@@ -407,13 +407,15 @@
                             </div>
 
                             <div class="tender-actions">
-                                @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
+                                @if(\App\Support\TenderTeamAccess::canReviewIncomingDocumentation(auth()->user(), $tender))
                                     <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-folder2-open"></i><span>Tenderska dokumentacija</span>
                                     </a>
                                     <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-stars"></i><span>AI analiza dokumentacije</span>
                                     </a>
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
                                     <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary tender-offer-analysis-action">
                                         <i class="bi bi-clipboard2-data"></i><span>Analiza i priprema izlazne ponude</span>
                                     </a>
@@ -421,7 +423,9 @@
                                         <i class="bi bi-send-check"></i><span>Izlazne ponude</span>
                                     </a>
                                 @endif
-                                @if(\App\Support\TenderTeamAccess::userInTenderTeam(auth()->user(), $tender) && ! \App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
+                                @if(\App\Support\TenderTeamAccess::userInTenderTeam(auth()->user(), $tender)
+                                    && ! \App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender)
+                                    && ! \App\Support\TenderTeamAccess::hasDocumentationOnlyAccess(auth()->user(), $tender))
                                     <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-clock-history"></i><span>Log pripreme</span>
                                     </a>
@@ -435,6 +439,9 @@
                                     <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-outline-success">
                                         <i class="bi bi-envelope-plus"></i><span>Pošalji upite</span>
                                     </a>
+                                @endif
+                                @if(\App\Support\TenderTeamAccess::canManageUpitiUi(auth()->user(), $tender)
+                                    || \App\Support\TenderTeamAccess::canReviewIncomingDocumentation(auth()->user(), $tender))
                                     <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-outline-success">
                                         <i class="bi bi-list-check"></i><span>Lista upita i ponuda</span>
                                     </a>

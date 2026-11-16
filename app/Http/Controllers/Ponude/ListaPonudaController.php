@@ -31,6 +31,7 @@ use App\Services\Ponude\UlaznePonudeListaSyncService;
 use App\Support\ListaUpitStakeholderRecipients;
 use App\Support\NotificationSubscriptions;
 use App\Support\TenderListVisibility;
+use App\Support\TenderTeamAccess;
 use App\Support\UpitObradaAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UpitTenderDocumentationAccess;
@@ -51,7 +52,17 @@ class ListaPonudaController extends Controller
 
     public function show(Request $request, $tenderId)
     {
-        if ($redirect = $this->redirectToOdgovorPage($request, (int) $tenderId)) {
+        $tender = Tender::with('project')->findOrFail($tenderId);
+        $restrictedOfferView = TenderTeamAccess::isDocumentationRestrictedUser($request->user());
+        if ($restrictedOfferView) {
+            abort_unless(
+                TenderTeamAccess::canReviewIncomingDocumentation($request->user(), $tender),
+                403,
+                'Nemate pristup evidenciji ponuda ovog tendera.'
+            );
+        }
+
+        if (! $restrictedOfferView && ($redirect = $this->redirectToOdgovorPage($request, (int) $tenderId))) {
             return $redirect;
         }
 
@@ -81,8 +92,11 @@ class ListaPonudaController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(10)
             ->appends($request->except('page'));
-        $tender = Tender::with('project')->find($tenderId);
         $project = $tender?->project;
+        if ($restrictedOfferView) {
+            return view('ponuda.lista-restricted', compact('ponude', 'tender', 'project'));
+        }
+
         // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
         $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderId) {
                 $q->select('user_id')

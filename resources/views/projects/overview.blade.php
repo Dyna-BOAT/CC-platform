@@ -251,7 +251,8 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije'])
+                        && !\App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user()))
                         <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm w-100" style="float:left">
                             Ažuriranje ugovaranja
                         </a>
@@ -393,12 +394,20 @@
         </div>
         @endif
 
-        @if($project->tender_id && \App\Support\UserRoleAccess::canOpenAnalizaPonuda(auth()->user()))
+        @if($project->tender_id
+            && (
+                \App\Support\UserRoleAccess::canOpenAnalizaPonuda(auth()->user())
+                || \App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user())
+            ))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">Analiza ponuda</h5>
-                    <p class="card-text text-muted small flex-grow-1">Saglasnosti na ponude po grupama radova i poređenje Excel-a</p>
+                    <p class="card-text text-muted small flex-grow-1">
+                        {{ \App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user())
+                            ? 'Evidencija postojanja ponuda i saglasnosti, bez pristupa dokumentima i cenama'
+                            : 'Saglasnosti na ponude po grupama radova i poređenje Excel-a' }}
+                    </p>
                     <div class="d-grid gap-2">
                         <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
                             Otvori analizu ponuda

@@ -12,6 +12,40 @@ class TenderTeamAccess
         'Koordinator radova za HVAC',
     ];
 
+    public const DOCUMENTATION_REVIEW_ROLES = [
+        'Koordinator projekta',
+        'Rukovodilac radova na gradilištu AG',
+        'Rukovodilac radova na gradilistu AG',
+        'Rukovodilac radova na gradilištu',
+        'Rukovodilac radova na gradilistu',
+    ];
+
+    private const COMMERCIAL_ROLES = [
+        'admin', 'superadmin',
+        'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
+        'Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
+        'Referent tehnicke pripreme',
+        'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
+        'Rukovodilac nabavke', 'Menadžer službe nabavke',
+        'Pravnik', 'Rukovodilac pravne službe', 'Rukovodilac pravne sluzbe',
+    ];
+
+    public static function hasCommercialRole(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(array_merge(
+            TechnicalDirectorRoles::NAMES,
+            self::COMMERCIAL_ROLES,
+        ));
+    }
+
+    public static function isDocumentationRestrictedUser(?User $user): bool
+    {
+        return $user !== null
+            && $user->hasAnyRole(self::DOCUMENTATION_REVIEW_ROLES)
+            && ! self::hasCommercialRole($user)
+            && ! TenderProcessAccess::canManageProcess($user);
+    }
+
     public static function userInTenderTeam(?User $user, Tender $tender): bool
     {
         if (! $user) {
@@ -89,19 +123,37 @@ class TenderTeamAccess
             return true;
         }
 
-        return $user->hasAnyRole(array_merge(
-            TechnicalDirectorRoles::NAMES,
-            [
-                'admin', 'superadmin',
-                'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
-                'Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
-                'Referent tehnicke pripreme',
-                'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
-                'Koordinator projekta',
-                'Rukovodilac nabavke', 'Menadžer službe nabavke',
-                'Pravnik', 'Rukovodilac pravne službe', 'Rukovodilac pravne sluzbe',
-            ]
-        ));
+        return self::hasCommercialRole($user);
+    }
+
+    /** Ulazna tenderska dokumentacija i AI analiza, bez cena i ponuda. */
+    public static function canReviewIncomingDocumentation(?User $user, Tender $tender): bool
+    {
+        if (self::canManageDocsAndOffersUi($user, $tender)) {
+            return true;
+        }
+
+        if ($user === null || ! $user->hasAnyRole(self::DOCUMENTATION_REVIEW_ROLES)) {
+            return false;
+        }
+
+        if (self::userInTenderTeam($user, $tender)) {
+            return true;
+        }
+
+        $project = $tender->relationLoaded('project')
+            ? $tender->project
+            : $tender->project()->first();
+
+        return $project !== null
+            && CommunicationMatrixAccess::isOnProjectMatrix($user, $project);
+    }
+
+    /** Korisnik koji ima samo dokumentacioni, a ne komercijalni pristup tenderu. */
+    public static function hasDocumentationOnlyAccess(?User $user, Tender $tender): bool
+    {
+        return self::canReviewIncomingDocumentation($user, $tender)
+            && ! self::canManageDocsAndOffersUi($user, $tender);
     }
 
     /** Pošalji upite i lista upita / ponuda. */
@@ -125,7 +177,6 @@ class TenderTeamAccess
             'Rukovodilac službe tehnicke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
             'Referent tehnicke pripreme',
             'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
-            'Koordinator projekta',
             'Rukovodilac nabavke', 'Menadžer službe nabavke',
         ]);
     }

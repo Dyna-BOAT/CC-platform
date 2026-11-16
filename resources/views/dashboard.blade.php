@@ -364,22 +364,19 @@
             @endif
 
             {{-- Finansije i konta --}}
-            @if(Auth::user()->hasAnyRole([
-                'superadmin','admin',
-                'Direktor','Izvršni direktor','Zamenik direktora',
-                'Operativni'
-
-            ]))
+            @if(Auth::user()->hasAnyRole((array) config('finance_sensitive_roles.roles', [])))
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.financial_overview') }}
                 </a><br />
                 <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.income_statement') }}
                 </a><br />
+                @if(Auth::user()->canSearchFinanceByAccount())
                 <a href="{{ route('finances.kontoStavke') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.finances_by_account') }}
                 </a><br />
-                <a href="{{ route('kontos.import') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                @endif
+                <a href="{{ route('kontos.importForm') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.import_accounts') }}
                 </a><br />
             @endif

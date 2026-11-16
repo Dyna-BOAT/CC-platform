@@ -16,6 +16,7 @@ use App\Models\Tender;
 use App\Models\User;
 use App\Support\PonudaOdobravanjeAccess;
 use App\Support\ProjectListAccess;
+use App\Support\TenderTeamAccess;
 use App\Support\UpitPonudaAccess;
 use App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda;
 use App\Services\Ponude\OdobrenaPonudaApprovalNotifier;
@@ -238,7 +239,11 @@ class AnalizaPonudaController extends Controller
             $selectedPartnerLabel = (string) $request->input('partner');
         }
 
-        return view('ponuda.saglasnosti-index', [
+        $view = TenderTeamAccess::isDocumentationRestrictedUser($user)
+            ? 'ponuda.saglasnosti-restricted'
+            : 'ponuda.saglasnosti-index';
+
+        return view($view, [
             'documents' => $query->paginate(30)->withQueryString(),
             'projects' => $projects,
             'tenders' => $tenders,
@@ -404,6 +409,14 @@ class AnalizaPonudaController extends Controller
             : Tender::findOrFail($tenderId);
         $tenderId = (int) $tender->id;
         $tender->loadMissing('project');
+        $restrictedOfferView = TenderTeamAccess::isDocumentationRestrictedUser($request->user());
+        if ($restrictedOfferView) {
+            abort_unless(
+                TenderTeamAccess::canReviewIncomingDocumentation($request->user(), $tender),
+                403,
+                'Nemate pristup evidenciji saglasnosti ovog tendera.'
+            );
+        }
 
         $podPozicija = PozicijaRadova::all();
         // dd($podPozicija);
@@ -433,6 +446,16 @@ class AnalizaPonudaController extends Controller
         }
 
         $ponude = $query->paginate(10);
+        if ($restrictedOfferView) {
+            return view('ponuda.lista-restricted', [
+                'ponude' => $ponude,
+                'tender' => $tender,
+                'project' => $tender->project,
+                'pageTitle' => 'Saglasnosti na ponude',
+                'showApprovalsLink' => false,
+            ]);
+        }
+
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');

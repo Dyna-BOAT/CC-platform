@@ -61,4 +61,11 @@ class TenderDokumentacijaAnaliza extends Model
             ->orderBy('sort_order')
             ->orderBy('id');
     }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(TenderDokumentacijaAnalizaComment::class, 'analiza_id')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
 }

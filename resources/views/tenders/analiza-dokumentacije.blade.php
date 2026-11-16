@@ -26,6 +26,11 @@
     @if($driveError)
         <div class="alert alert-warning">Drive: {{ $driveError }}</div>
     @endif
+    @if(!empty($hideCommercialData))
+        <div class="alert alert-info py-2">
+            Prikaz ulazne tenderske dokumentacije: finansijski podaci, cene i ponude nisu dostupni.
+        </div>
+    @endif
 
     @php
         $statusLabels = [
@@ -40,6 +45,25 @@
             'medium' => 'warning',
             'low' => 'secondary',
         ];
+        $isCommercialText = static function (...$values): bool {
+            $text = mb_strtolower(implode(' ', array_map(static fn ($value) => (string) $value, $values)));
+            return preg_match('/\b(cena|cene|ceni|price|iznos|vrednost|valuta|finans|ponuda|ponude|ponuđač|ponudjac)\b/u', $text) === 1;
+        };
+        $visibleFindings = $latest
+            ? $latest->findings->reject(fn ($finding) => !empty($hideCommercialData) && $isCommercialText(
+                $finding->category,
+                $finding->title,
+                $finding->reason,
+                $finding->source_quote,
+                $finding->suggestion
+            ))->values()
+            : collect();
+        $visibleChecklist = $latest
+            ? $latest->checklistItems->reject(fn ($item) => !empty($hideCommercialData) && $isCommercialText($item->label))->values()
+            : collect();
+        $commentsBySource = $latest
+            ? $latest->comments->groupBy(fn ($comment) => trim((string) $comment->source_path))
+            : collect();
     @endphp
 
     @if($latest)
@@ -61,7 +85,7 @@
                 @if(in_array($latest->status, ['queued', 'processing'], true))
                     <a href="{{ route('tenders.analiza-dokumentacije.show', [$tender, $latest]) }}" class="btn btn-sm btn-outline-primary">Osveži</a>
                 @endif
-                @if(in_array($latest->status, ['done', 'error', 'queued'], true))
+                @if(($canRetryLatest ?? true) && in_array($latest->status, ['done', 'error', 'queued'], true))
                     <form method="POST" action="{{ route('tenders.analiza-dokumentacije.retry', [$tender, $latest]) }}">
                         @csrf
                         <button type="submit" class="btn btn-sm btn-warning">Ponovi extract + AI</button>
@@ -126,10 +150,11 @@
         $cmpDiffN = (int) ($cmpCounts['unique_b'] ?? 0)
             + (int) ($cmpCounts['unique_a'] ?? 0)
             + (int) ($cmpCounts['opis_changed'] ?? 0)
-            + (int) ($cmpCounts['cena_diff'] ?? 0)
+            + (empty($hideCommercialData) ? (int) ($cmpCounts['cena_diff'] ?? 0) : 0)
             + (int) ($cmpCounts['isporuka_diff'] ?? 0);
     @endphp
     <ul class="nav nav-tabs" role="tablist">
+        @if(empty($hideCommercialData))
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-poredjenje" data-bs-toggle="tab" data-bs-target="#pane-poredjenje" type="button" role="tab">
                 Poređenje
@@ -140,20 +165,21 @@
                 @endif
             </button>
         </li>
+        @endif
         <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-sporno" data-bs-toggle="tab" data-bs-target="#pane-sporno" type="button" role="tab">
+            <button class="nav-link {{ !empty($hideCommercialData) ? 'active' : '' }}" id="tab-sporno" data-bs-toggle="tab" data-bs-target="#pane-sporno" type="button" role="tab">
                 Sporno
-                @if($latest && $latest->findings)
-                    <span class="badge bg-danger">{{ $latest->findings->count() }}</span>
+                @if($latest)
+                    <span class="badge bg-danger">{{ $visibleFindings->count() }}</span>
                 @endif
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-kontekst" data-bs-toggle="tab" data-bs-target="#pane-kontekst" type="button" role="tab">
                 Kontekst
-                @if($latest && is_array($latest->selected_sources))
+                @if($latest && !empty($visibleSelectedSources))
                     @php
-                        $ctxOk = collect($latest->selected_sources)->where('extract_ok', true)->count();
+                        $ctxOk = collect($visibleSelectedSources)->where('extract_ok', true)->count();
                     @endphp
                     <span class="badge bg-primary">{{ $ctxOk }}</span>
                 @endif
@@ -162,10 +188,10 @@
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-checklist" data-bs-toggle="tab" data-bs-target="#pane-checklist" type="button" role="tab">
                 Ček-lista
-                @if($latest && $latest->checklistItems)
+                @if($latest)
                     @php
-                        $checked = $latest->checklistItems->where('is_checked', true)->count();
-                        $total = $latest->checklistItems->count();
+                        $checked = $visibleChecklist->where('is_checked', true)->count();
+                        $total = $visibleChecklist->count();
                     @endphp
                     <span class="badge bg-secondary">{{ $checked }}/{{ $total }}</span>
                 @endif
@@ -174,23 +200,29 @@
     </ul>
 
     <div class="tab-content border border-top-0 rounded-bottom p-3 bg-white mb-4">
+        @if(empty($hideCommercialData))
         <div class="tab-pane fade show active" id="pane-poredjenje" role="tabpanel">
-            @include('tenders.partials.analiza-poredjenje', ['cmp' => $cmp ?? [], 'latest' => $latest])
+            @include('tenders.partials.analiza-poredjenje', [
+                'cmp' => $cmp ?? [],
+                'latest' => $latest,
+                'hideCommercialData' => $hideCommercialData ?? false,
+            ])
         </div>
-        <div class="tab-pane fade" id="pane-sporno" role="tabpanel">
+        @endif
+        <div class="tab-pane fade {{ !empty($hideCommercialData) ? 'show active' : '' }}" id="pane-sporno" role="tabpanel">
             @if(!$latest)
                 <p class="text-muted mb-0">Pokreni analizu nad izabranim dokumentima.</p>
-            @elseif($latest->findings->isEmpty() && in_array($latest->status, ['queued', 'processing'], true))
+            @elseif($visibleFindings->isEmpty() && in_array($latest->status, ['queued', 'processing'], true))
                 <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
-            @elseif($latest->findings->isEmpty() && $latest->status === 'done')
-                <p class="text-muted mb-0">AI nije upisao sporne stavke. Pogledaj tab <strong>Poređenje</strong> za razlike u pozicijama i cenama.</p>
-            @elseif($latest->findings->isEmpty())
+            @elseif($visibleFindings->isEmpty() && $latest->status === 'done')
+                <p class="text-muted mb-0">AI nije upisao sporne stavke dostupne u ovom pregledu.</p>
+            @elseif($visibleFindings->isEmpty())
                 <p class="text-muted mb-0">Još nema spornih stavki. Pokreni analizu nad izabranim dokumentima.</p>
             @elseif(in_array($latest->status, ['queued', 'processing'], true))
                 <p class="text-muted mb-0">Analiza je u toku — sačekaj pa osveži stranicu.</p>
             @else
                 @php
-                    $findingsByGroup = $latest->findings->groupBy(fn ($f) => $f->work_group ?: 'ostalo');
+                    $findingsByGroup = $visibleFindings->groupBy(fn ($f) => $f->work_group ?: 'ostalo');
                     $groupLabels = [
                         'projekat' => 'Ceo projekat / tender',
                         'AG' => 'AG / Građevinski',
@@ -250,14 +282,14 @@
         </div>
 
         <div class="tab-pane fade" id="pane-kontekst" role="tabpanel">
-            @if(!$latest || !is_array($latest->selected_sources) || count($latest->selected_sources) === 0)
+            @if(!$latest || empty($visibleSelectedSources))
                 <p class="text-muted mb-0">Nema izabranih izvora. Pokreni analizu da se pročita kontekst dokumenata.</p>
             @else
                 <p class="small text-muted mb-3">
                     Pregled pročitanog teksta (izvod). Za Excel ulaze samo izabrani sheetovi.
                     AI koristi ovaj kontekst za tab <strong>Sporno</strong>.
                 </p>
-                @foreach($latest->selected_sources as $src)
+                @foreach($visibleSelectedSources as $src)
                     @php
                         $hasExtractFlag = array_key_exists('extract_ok', $src);
                         $extractOk = !empty($src['extract_ok']);
@@ -301,17 +333,46 @@
                         @elseif(!$extractOk)
                             <p class="small text-muted mb-0">Extract nije uspeo za ovaj fajl.</p>
                         @endif
+
+                        @php
+                            $sourcePath = trim((string) ($src['path'] ?? ''));
+                            $sourceComments = $commentsBySource->get($sourcePath, collect());
+                        @endphp
+                        <div class="border-top mt-3 pt-3">
+                            <div class="fw-semibold small mb-2">Komentari dokumenta</div>
+                            @forelse($sourceComments as $comment)
+                                <div class="bg-light border rounded p-2 mb-2 small">
+                                    <div class="d-flex justify-content-between gap-2 text-muted mb-1">
+                                        <strong class="text-dark">{{ $comment->user?->name ?? 'Korisnik' }}</strong>
+                                        <span>{{ optional($comment->created_at)->format('d.m.Y H:i') }}</span>
+                                    </div>
+                                    <div style="white-space:pre-wrap;">{{ $comment->body }}</div>
+                                </div>
+                            @empty
+                                <p class="small text-muted mb-2">Još nema komentara.</p>
+                            @endforelse
+                            @if($sourcePath !== '')
+                                <form method="POST" action="{{ route('tenders.analiza-dokumentacije.comments.store', [$tender, $latest]) }}">
+                                    @csrf
+                                    <input type="hidden" name="source_path" value="{{ $sourcePath }}">
+                                    <div class="input-group input-group-sm">
+                                        <textarea name="body" class="form-control" rows="2" maxlength="5000" required placeholder="Dodaj komentar na ovaj dokument…"></textarea>
+                                        <button type="submit" class="btn btn-outline-primary">Sačuvaj komentar</button>
+                                    </div>
+                                </form>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             @endif
         </div>
 
         <div class="tab-pane fade" id="pane-checklist" role="tabpanel">
-            @if(!$latest || $latest->checklistItems->isEmpty())
+            @if(!$latest || $visibleChecklist->isEmpty())
                 <p class="text-muted mb-0">Ček-lista se kreira kad pokreneš analizu.</p>
             @else
                 <ul class="list-group list-group-flush">
-                    @foreach($latest->checklistItems as $item)
+                    @foreach($visibleChecklist as $item)
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                             <div>
                                 <span class="{{ $item->is_checked ? 'text-decoration-line-through text-muted' : '' }}">
