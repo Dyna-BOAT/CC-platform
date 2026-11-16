@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Http\Middleware\BlockTenderCommercialAccess;
 use App\Support\TenderTeamAccess;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Mockery;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -40,6 +41,20 @@ class TenderDocumentationAccessTest extends TestCase
         $siteManager = $this->userWithRoles(['Rukovodilac radova na gradilištu AG']);
 
         $this->assertTrue(TenderTeamAccess::isDocumentationRestrictedUser($siteManager));
+    }
+
+    public function test_coordinator_can_enter_only_named_technical_analysis_routes(): void
+    {
+        $coordinator = $this->userWithRoles(['Koordinator projekta']);
+        $request = Request::create('/poredjenje-ponuda');
+        $request->setUserResolver(fn () => $coordinator);
+        $route = (new Route(['GET'], '/poredjenje-ponuda', fn () => null))
+            ->name('offer-comparison.index');
+        $request->setRouteResolver(fn () => $route);
+
+        $response = (new BlockTenderCommercialAccess)->handle($request, fn () => response('ok'));
+
+        $this->assertSame(200, $response->getStatusCode());
     }
 
     /**

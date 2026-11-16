@@ -67,6 +67,29 @@ class OfferComparisonController extends Controller
         $tenderId = $request->integer('tender_id') ?: null;
         $projectId = $request->integer('project_id') ?: null;
         $scopedList = (bool) ($tenderId || $projectId);
+        if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
+            abort_unless($tenderId, 403, 'Tehnička analiza je dostupna samo sa kartice tendera.');
+            $tender = Tender::with('project')->findOrFail($tenderId);
+            abort_unless(
+                TenderTeamAccess::canUseTechnicalOfferAnalysis($request->user(), $tender),
+                403,
+                'Nemate pristup tehničkoj analizi ovog tendera.'
+            );
+
+            $comparisons = OfferComparison::query()
+                ->where('tender_id', $tender->id)
+                ->with(['user:id,name'])
+                ->withCount('lines')
+                ->latest()
+                ->paginate(20)
+                ->withQueryString();
+
+            return view('offer-comparison.technical-index', [
+                'comparisons' => $comparisons,
+                'tender' => $tender,
+                'project' => $tender->project,
+            ]);
+        }
 
         if ($scopedList) {
             $query = OfferComparison::query()
@@ -1174,6 +1197,10 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
+        if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
+            return $this->showTechnicalOnly($request, $comparison);
+        }
+
         $gridFragment = $request->boolean('grid_fragment');
 
         // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
@@ -1931,6 +1958,10 @@ class OfferComparisonController extends Controller
     public function storeCellNote(Request $request, OfferComparison $comparison)
     {
         $this->ensureTables();
+        if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
+            return $this->storeTechnicalLineChange($request, $comparison);
+        }
+
         $this->abortUnlessCanEditObrada($comparison);
         abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
 
@@ -8551,6 +8582,101 @@ class OfferComparisonController extends Controller
         }
 
         return $pairs;
+    }
+
+    private function showTechnicalOnly(Request $request, OfferComparison $comparison)
+    {
+        $tender = $this->authorizeTechnicalOnlyComparison($request, $comparison);
+        $sheet = trim((string) $request->query('sheet', ''));
+
+        $sheetOptions = $comparison->lines()
+            ->whereNotNull('source_sheet')
+            ->where('source_sheet', '!=', '')
+            ->distinct()
+            ->orderBy('source_sheet')
+            ->pluck('source_sheet');
+
+        $lines = $comparison->lines()
+            ->select([
+                'id',
+                'offer_comparison_id',
+                'sifra',
+                'redni_broj',
+                'opis',
+                'jm',
+                'source_sheet',
+                'source_file',
+                'predmer_kolicina',
+                'in_predmer',
+                'sort_order',
+            ])
+            ->when($sheet !== '', fn ($query) => $query->where('source_sheet', $sheet))
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->paginate(100)
+            ->withQueryString();
+
+        return view('offer-comparison.technical-show', [
+            'comparison' => $comparison,
+            'tender' => $tender,
+            'lines' => $lines,
+            'sheetOptions' => $sheetOptions,
+            'selectedSheet' => $sheet,
+        ]);
+    }
+
+    private function storeTechnicalLineChange(Request $request, OfferComparison $comparison)
+    {
+        $this->authorizeTechnicalOnlyComparison($request, $comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'match_key' => ['required', 'string', 'regex:/^line:\d+$/'],
+            'cell_key' => ['required', 'in:p:opis,p:jm,p:kol'],
+            'text' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        preg_match('/^line:(\d+)$/', $data['match_key'], $match);
+        $line = $comparison->lines()->whereKey((int) ($match[1] ?? 0))->firstOrFail();
+        $text = trim((string) ($data['text'] ?? ''));
+
+        if ($data['cell_key'] === 'p:opis') {
+            abort_if($text === '', 422, 'Opis pozicije ne može biti prazan.');
+            $line->update(['opis' => $text]);
+            $place = 'opis';
+        } elseif ($data['cell_key'] === 'p:jm') {
+            abort_if($text === '', 422, 'Jedinica mere ne može biti prazna.');
+            $line->update(['jm' => mb_substr($text, 0, 50)]);
+            $place = 'jedinica mere';
+        } else {
+            $quantity = LocalizedNumber::parse($text);
+            abort_if($quantity === null || $quantity < 0, 422, 'Količina nije ispravna.');
+            $line->update(['predmer_kolicina' => $quantity]);
+            $place = 'količina';
+        }
+
+        $this->logPrep($comparison, 'tehnicka_izmena', $text, [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'mesto' => $place,
+        ]);
+
+        return back()->with('success', 'Tehnička izmena je sačuvana.');
+    }
+
+    private function authorizeTechnicalOnlyComparison(Request $request, OfferComparison $comparison): Tender
+    {
+        $comparison->loadMissing(['tender.project']);
+        $tender = $comparison->tender;
+
+        abort_unless(
+            $tender && TenderTeamAccess::canUseTechnicalOfferAnalysis($request->user(), $tender),
+            403,
+            'Nemate pristup tehničkoj analizi ovog tendera.'
+        );
+
+        return $tender;
     }
 
     private function ensureSelectedBidColumn(): void

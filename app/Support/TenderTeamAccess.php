@@ -156,6 +156,18 @@ class TenderTeamAccess
             && ! self::canManageDocsAndOffersUi($user, $tender);
     }
 
+    /** Tehnička analiza i priprema izlazne ponude, bez komercijalnih podataka i objavljivanja. */
+    public static function canUseTechnicalOfferAnalysis(?User $user, Tender $tender): bool
+    {
+        if (self::canManageDocsAndOffersUi($user, $tender)) {
+            return true;
+        }
+
+        return $user !== null
+            && $user->hasRole('Koordinator projekta')
+            && self::canReviewIncomingDocumentation($user, $tender);
+    }
+
     /** Pošalji upite i lista upita / ponuda. */
     public static function canManageUpitiUi(?User $user, Tender $tender): bool
     {

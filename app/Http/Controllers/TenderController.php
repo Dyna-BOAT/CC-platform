@@ -1382,6 +1382,15 @@ class TenderController extends Controller
             fn ($s) => $s !== '' && !preg_match('/[\x00-\x1F\|]/u', $s)
         ));
         $currentPath = implode('/', $segmentsClean);
+        $documentationOnly = TenderTeamAccess::hasDocumentationOnlyAccess(auth()->user(), $tender);
+        if (
+            $documentationOnly
+            && collect($segmentsClean)->contains(
+                fn (string $segment): bool => mb_strtolower(trim($segment)) === mb_strtolower('Tenderske Ponude')
+            )
+        ) {
+            abort(403, 'Dostupna je samo ulazna tenderska dokumentacija.');
+        }
 
         // Ako nema path, kreiraj folder za tender
         if (!$currentPath) {
@@ -1431,6 +1440,8 @@ class TenderController extends Controller
         }
         // dd($contents);
         $folders = $contents->filter(fn($item) => $item->type() === 'dir')
+            ->reject(fn ($item) => $documentationOnly
+                && mb_strtolower(trim(basename($item->path()))) === mb_strtolower('Tenderske Ponude'))
             ->map(fn($dir) => [
                 'name' => basename($dir->path()),
                 'path' => $dir->path(),
