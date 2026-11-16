@@ -14,60 +14,30 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
 use App\Imports\PlanNabavkaImport;
 use App\Models\PoslovniPartner;
+use App\Support\PlanNabavkaAccess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
 {
-    private const NABAVKA_SERVICE_ROLES = [
-        'Rukovodilac službe nabavke',
-        'Rukovodilac sluzbe nabavke',
-        'Referent službe nabavke',
-        'Referent sluzbe nabavke',
-    ];
-
-    private function canEdit()
+    private function canEdit(Project $project): bool
     {
-        return auth()->user()->hasAnyRole(array_merge([
-            'admin',
-            'superadmin',
-            'Koordinator projekta',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-        ], self::NABAVKA_SERVICE_ROLES));
+        return PlanNabavkaAccess::canEdit(auth()->user(), $project);
     }
 
-    private function canImport()
+    private function canImport(Project $project): bool
     {
-        return auth()->user()->hasAnyRole(array_merge([
-            'admin',
-            'superadmin',
-            'Koordinator projekta',
-            'Rukovodilac radova na gradilištu AG',
-            'Rukovodilac radova na gradilistu AG',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-        ], self::NABAVKA_SERVICE_ROLES));
+        return PlanNabavkaAccess::canImport(auth()->user(), $project);
     }
 
-    private function canView()
+    private function canView(Project $project): bool
     {
-        return auth()->check();
+        return PlanNabavkaAccess::canView(auth()->user(), $project);
     }
 
-    private function canManagePlanNabavkaOtpremnice(): bool
+    private function canManagePlanNabavkaOtpremnice(Project $project): bool
     {
-        $u = auth()->user();
-        if (!$u) {
-            return false;
-        }
-
-        return $u->hasAnyRole(array_merge([
-            'admin',
-            'superadmin',
-            'Koordinator projekta',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-        ], self::NABAVKA_SERVICE_ROLES));
+        return PlanNabavkaAccess::canManageOtpremnice(auth()->user(), $project);
     }
 
     /**
@@ -187,6 +157,8 @@ class PlanNabavkaController extends Controller
 
     public function showByProject(Request $request, Project $project)
     {
+        abort_unless($this->canView($project), 403, 'Nemate pristup planu nabavke ovog projekta.');
+
         $projectId = (int) $project->id;
         // Do not load full rows here; the frontend will fetch minimal data for the first tab via AJAX
         $versions = PlanNabavka::where('project_id', $projectId)
@@ -285,6 +257,9 @@ class PlanNabavkaController extends Controller
             ->where('verzija_br', $verzija)
             ->where('status_verzije', 'draft')
             ->exists();
+        $draftVersion = PlanNabavka::where('project_id', $projectId)
+            ->where('status_verzije', 'draft')
+            ->max('verzija_br');
         $versionInfo = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->select('import_date', 'import_file_name', 'import_file_google_id')
@@ -310,13 +285,17 @@ class PlanNabavkaController extends Controller
             ->orderBy('naziv')
             ->get(['id', 'naziv', 'pib', 'tip']);
 
-        $canImportPlan = $this->canImport();
+        $canEditPlan = $this->canEdit($project);
+        $canImportPlan = $this->canImport($project);
+        $canDeletePlan = PlanNabavkaAccess::canDelete(auth()->user(), $project);
+        $canManagePlanOtpremnice = $this->canManagePlanNabavkaOtpremnice($project);
         $dinamikaGenerateContext = DinamikaIzvodjenja::planNabavkaGenerateContext($projectId);
 
         return view('nabavke.project', compact(
             'plans', 'project', 'projectId', 'versions', 'latestVersion',
-            'verzija', 'isDraft', 'versionInfo', 'statusOptions', 'partners',
-            'canImportPlan', 'dinamikaGenerateContext'
+            'verzija', 'isDraft', 'draftVersion', 'versionInfo', 'statusOptions', 'partners',
+            'canEditPlan', 'canImportPlan', 'canDeletePlan', 'canManagePlanOtpremnice',
+            'dinamikaGenerateContext'
         ));
     }
 
@@ -325,8 +304,11 @@ class PlanNabavkaController extends Controller
      */
     public function generateFromDinamikaPredmer(Request $request, Project $project, PlanNabavkaFromDinamikaPredmerGenerator $generator)
     {
-        if (!$this->canImport()) {
+        if (!$this->canImport($project)) {
             abort(403, 'Nemate dozvolu za generisanje plana nabavke.');
+        }
+        if (PlanNabavka::where('project_id', $project->id)->where('status_verzije', 'draft')->exists()) {
+            return back()->with('error', 'Već postoji DRAFT verzija. Potvrdite je pre generisanja nove verzije.');
         }
 
         $validated = $request->validate([
@@ -370,6 +352,8 @@ class PlanNabavkaController extends Controller
      */
     public function items(Project $project)
     {
+        abort_unless($this->canView($project), 403, 'Nemate pristup planu nabavke ovog projekta.');
+
         $projectId = (int) $project->id;
         $items = PlanNabavka::where('project_id', $projectId)
             ->select([
@@ -410,6 +394,8 @@ class PlanNabavkaController extends Controller
 
     public function downloadTemplate(Project $project)
     {
+        abort_unless($this->canView($project), 403, 'Nemate pristup planu nabavke ovog projekta.');
+
         $fileName = 'plan_nabavka_template_' . $project->id . '.xlsx';
         return Excel::download(new PlanNabavkaTemplateExport(), $fileName);
     }
@@ -420,12 +406,15 @@ class PlanNabavkaController extends Controller
     public function import(Request $request, Project $project)
     {
         $projectId = (int) $project->id;
-        if (!$this->canImport()) {
+        if (!$this->canImport($project)) {
             abort(403, 'Nemate dozvolu za import plana nabavke.');
+        }
+        if (PlanNabavka::where('project_id', $projectId)->where('status_verzije', 'draft')->exists()) {
+            return back()->with('error', 'Već postoji DRAFT verzija. Potvrdite je pre uvoza nove verzije.');
         }
 
         $request->validate([
-            'file' => 'required|file',
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:20480',
         ]);
 
         $file = $request->file('file');
@@ -446,8 +435,13 @@ class PlanNabavkaController extends Controller
             ]);
             // pass the UploadedFile directly so the reader type can be detected
             Excel::import($import, $file);
-        } catch (\Exception $e) {
-            dd($e);
+            $created = PlanNabavka::where('project_id', $projectId)
+                ->where('verzija_br', $newVersion)
+                ->count();
+            if ($created === 0) {
+                return back()->with('error', 'Fajl nema nijednu popunjenu stavku za uvoz.');
+            }
+        } catch (\Throwable $e) {
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }
 
@@ -456,10 +450,120 @@ class PlanNabavkaController extends Controller
             ->with('success', "Fajl je importovan u novu verziju {$newVersion} (DRAFT).");
     }
 
+    public function createManualVersion(Request $request, Project $project)
+    {
+        abort_unless(
+            $this->canEdit($project),
+            403,
+            'Nemate dozvolu za ručno kreiranje verzije plana nabavke.'
+        );
+
+        $projectId = (int) $project->id;
+        $latestVersion = (int) (PlanNabavka::where('project_id', $projectId)->max('verzija_br') ?? 0);
+        $hasDraft = PlanNabavka::where('project_id', $projectId)
+            ->where('status_verzije', 'draft')
+            ->exists();
+        if ($hasDraft) {
+            return back()->with('error', 'Već postoji DRAFT verzija. Potvrdite je pre kreiranja nove verzije.');
+        }
+
+        if ($latestVersion === 0) {
+            $data = $request->validate([
+                'pozicija_predmera' => 'nullable|string|max:255',
+                'grupa_radova' => 'nullable|string|max:255',
+                'pozicija' => 'required|string|max:255',
+                'opis_materijala' => 'nullable|string|max:1000',
+                'jedinica_mere' => 'nullable|string|max:50',
+                'proverene_kolicine' => 'nullable',
+                'datum_isporuke' => 'nullable|date',
+                'datum_ugovaranja' => 'nullable|date',
+                'status' => 'nullable|string|max:100',
+                'napomena' => 'nullable|string|max:2000',
+            ]);
+            $quantity = $this->parseLocalizedNumber($data['proverene_kolicine'] ?? null);
+            $positionNumber = null;
+            if (! empty($data['pozicija_predmera'])) {
+                $digits = preg_replace('/\D/', '', (string) $data['pozicija_predmera']);
+                $positionNumber = $digits !== '' ? (int) $digits : null;
+            }
+
+            PlanNabavka::create([
+                'project_id' => $projectId,
+                'tender_id' => $project->tender_id,
+                'verzija_br' => 1,
+                'status_verzije' => 'draft',
+                'tip_verzije' => 'manual',
+                'is_changed' => true,
+                'pozicija_predmera' => $positionNumber,
+                'grupa_radova' => $data['grupa_radova'] ?? null,
+                'pozicija' => $data['pozicija'],
+                'opis_materijala' => $data['opis_materijala'] ?? null,
+                'jedinica_mere' => $data['jedinica_mere'] ?? null,
+                'proverene_kolicine' => $quantity,
+                'kolicina' => $quantity,
+                'datum_isporuke' => $data['datum_isporuke'] ?? null,
+                'datum_ugovaranja' => $data['datum_ugovaranja'] ?? null,
+                'status' => ($data['status'] ?? null) ?: 'Planirano',
+                'napomena' => $data['napomena'] ?? null,
+                'updated_by' => auth()->id(),
+            ]);
+
+            return redirect()
+                ->route('plan-nabavka.project.show', ['project' => $projectId, 'verzija' => 1])
+                ->with('success', 'Kreirana je prva ručna DRAFT verzija plana nabavke.');
+        }
+
+        $data = $request->validate([
+            'source_version' => 'required|integer|min:1',
+        ]);
+        $sourceVersion = (int) $data['source_version'];
+        $sourceRows = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $sourceVersion)
+            ->orderBy('id')
+            ->get();
+        if ($sourceRows->isEmpty()) {
+            return back()->with('error', 'Izabrana verzija ne postoji.');
+        }
+
+        $newVersion = $latestVersion + 1;
+        DB::transaction(function () use ($sourceRows, $newVersion) {
+            foreach ($sourceRows as $source) {
+                $copy = $source->replicate([
+                    'status_verzije',
+                    'tip_verzije',
+                    'copied_from_id',
+                    'is_changed',
+                    'potvrdjena_verzija_at',
+                    'potvrdio_user_id',
+                    'updated_by',
+                    'import_file_name',
+                    'import_file_google_id',
+                    'import_date',
+                ]);
+                $copy->verzija_br = $newVersion;
+                $copy->status_verzije = 'draft';
+                $copy->tip_verzije = 'manual';
+                $copy->copied_from_id = $source->id;
+                $copy->is_changed = false;
+                $copy->potvrdjena_verzija_at = null;
+                $copy->potvrdio_user_id = null;
+                $copy->updated_by = auth()->id();
+                $copy->import_file_name = null;
+                $copy->import_file_google_id = null;
+                $copy->import_date = null;
+                $copy->save();
+            }
+        });
+
+        return redirect()
+            ->route('plan-nabavka.project.show', ['project' => $projectId, 'verzija' => $newVersion])
+            ->with('success', "Kreirana je ručna DRAFT verzija {$newVersion} kopiranjem verzije {$sourceVersion}.");
+    }
+
     public function confirmVersion(Request $request, Project $project, $verzija)
     {
         $projectId = (int) $project->id;
-        if (!$this->canEdit()) {
+        if (!$this->canEdit($project)) {
             abort(403, 'Nemate dozvolu za potvrdu verzije plana nabavke.');
         }
 
@@ -497,6 +601,10 @@ class PlanNabavkaController extends Controller
      */
     public function approve(Request $request, PlanNabavka $plan)
     {
+        $project = Project::findOrFail($plan->project_id);
+        abort_unless($this->canEdit($project), 403, 'Nemate dozvolu za odobravanje stavke plana nabavke.');
+        abort_if($plan->status_verzije !== 'draft', 422, 'Potvrđena verzija se ne može menjati.');
+
         // find an offer for this plan that is marked as approved (case-insensitive)
         $offer = PlanNabavkaOffer::where('plan_nabavka_id', $plan->id)
             ->whereRaw('LOWER(status) LIKE ?', ['%odobren%'])
@@ -516,7 +624,8 @@ class PlanNabavkaController extends Controller
     }
     public function updateItem(Request $request, PlanNabavka $plan)
     {
-        if (!$this->canEdit()) {
+        $project = Project::findOrFail($plan->project_id);
+        if (!$this->canEdit($project)) {
             abort(403, 'Nemate dozvolu za izmenu stavki plana nabavke.');
         }
         if ($plan->status_verzije !== 'draft') {
@@ -597,7 +706,7 @@ class PlanNabavkaController extends Controller
     public function update(Request $request, Project $project)
     {
         $projectId = (int) $project->id;
-        if (!$this->canEdit()) {
+        if (!$this->canEdit($project)) {
             abort(403, 'Nemate dozvolu za izmenu plana nabavke.');
         }
 
@@ -692,7 +801,14 @@ class PlanNabavkaController extends Controller
 
     public function destroy(PlanNabavka $planNabavka)
     {
-        // Authorize: only admin role may delete (route also protected)
+        $project = Project::findOrFail($planNabavka->project_id);
+        abort_unless(
+            PlanNabavkaAccess::canDelete(auth()->user(), $project),
+            403,
+            'Nemate dozvolu za brisanje stavki plana nabavke.'
+        );
+        abort_if($planNabavka->status_verzije !== 'draft', 422, 'Potvrđena verzija se ne može brisati.');
+
         $planNabavka->delete();
 
         return back()->with('success', 'Stavka je obrisana.');
@@ -700,7 +816,8 @@ class PlanNabavkaController extends Controller
 
     public function storePlanOtpremnica(Request $request, PlanNabavka $plan)
     {
-        if (!$this->canManagePlanNabavkaOtpremnice()) {
+        $project = Project::findOrFail($plan->project_id);
+        if (!$this->canManagePlanNabavkaOtpremnice($project)) {
             abort(403, 'Nemate dozvolu za dodavanje otpremnica.');
         }
 
@@ -712,7 +829,6 @@ class PlanNabavkaController extends Controller
             'fajl' => 'required|file|max:20480',
         ]);
 
-        $project = Project::findOrFail($plan->project_id);
         $uploadedFile = $request->file('fajl');
         $filename = $uploadedFile->getClientOriginalName();
         $googleFileId = null;
@@ -746,10 +862,6 @@ class PlanNabavkaController extends Controller
 
     public function replacePlanOtpremnica(Request $request, PlanNabavkaOtpremnica $planNabavkaOtpremnica)
     {
-        if (!$this->canManagePlanNabavkaOtpremnice()) {
-            abort(403, 'Nemate dozvolu za izmenu otpremnice.');
-        }
-
         $request->validate([
             'fajl' => 'required|file|max:20480',
         ]);
@@ -759,6 +871,9 @@ class PlanNabavkaController extends Controller
             abort(404);
         }
         $project = Project::findOrFail($plan->project_id);
+        if (!$this->canManagePlanNabavkaOtpremnice($project)) {
+            abort(403, 'Nemate dozvolu za izmenu otpremnice.');
+        }
 
         if ($planNabavkaOtpremnica->google_file_id && $project->google_refresh_token) {
             try {
@@ -796,12 +911,11 @@ class PlanNabavkaController extends Controller
 
     public function destroyPlanOtpremnica(PlanNabavkaOtpremnica $planNabavkaOtpremnica)
     {
-        if (!$this->canManagePlanNabavkaOtpremnice()) {
-            abort(403, 'Nemate dozvolu za brisanje otpremnice.');
-        }
-
         $plan = $planNabavkaOtpremnica->planNabavka;
         $project = $plan ? Project::find($plan->project_id) : null;
+        if (!$project || !$this->canManagePlanNabavkaOtpremnice($project)) {
+            abort(403, 'Nemate dozvolu za brisanje otpremnice.');
+        }
 
         if ($planNabavkaOtpremnica->google_file_id && $project && $project->google_refresh_token) {
             try {

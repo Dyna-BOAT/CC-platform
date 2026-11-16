@@ -470,6 +470,8 @@ Route::middleware('auth')->group(function () {
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}/generate-from-dinamika-predmer', [PlanNabavkaController::class, 'generateFromDinamikaPredmer'])
         ->name('plan-nabavka.generate-from-dinamika-predmer');
+    Route::post('plan-nabavka/{project}/manual-version', [PlanNabavkaController::class, 'createManualVersion'])
+        ->name('plan-nabavka.manual-version');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
     Route::post('plan-nabavka/{project}/confirm-version/{verzija}', [PlanNabavkaController::class, 'confirmVersion'])
         ->name('plan-nabavka.confirmVersion');

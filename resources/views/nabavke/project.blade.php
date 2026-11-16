@@ -13,28 +13,94 @@
                 @endif
             </p>
         </div>
-        <div class="d-flex gap-2 flex-wrap align-items-center">
-            <a href="{{ route('nabavke.placeni-materijali', ['project_id' => $projectId]) }}" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-table"></i> Plaćeni materijali
-            </a>
-            @include('nabavke.partials.placeni-materijali-import-form', [
-                'projectId' => $projectId,
-                'buttonLabel' => 'Uvezi u bazu materijala',
-            ])
-            <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-secondary">
-                <i class="bi bi-file-earmark-excel"></i> Preuzmi šablon (Excel)
-            </a>
-            <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2 align-items-center">
-                @csrf
-                <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm" style="width: 240px;">
-                <button class="btn btn-sm btn-warning btn-outline-dark">
-                    <i class="bi bi-upload"></i> Uvezi
-                </button>
-            </form>
-        </div>
+        <a href="{{ route('projects.overview', $project) }}" class="btn btn-sm btn-outline-secondary">← Projekat</a>
     </div>
 
-    @if(!empty($canImportPlan) && !empty($dinamikaGenerateContext['versions']))
+    @if(!empty($canImportPlan))
+    <div class="card shadow-sm mb-4 border-warning">
+        <div class="card-header bg-warning-subtle py-2">
+            <strong><i class="bi bi-file-earmark-arrow-up"></i> Uvoz plana nabavke — preporučeni način</strong>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-lg-4">
+                    <div class="small text-muted mb-1">1. Preuzmite Excel sa tačnim kolonama</div>
+                    <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-outline-success w-100">
+                        <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel šablon
+                    </a>
+                </div>
+                <div class="col-lg-8">
+                    @if(!empty($draftVersion))
+                        <div class="alert alert-warning mb-0">
+                            Već postoji DRAFT verzija {{ $draftVersion }}. Potvrdite je pre uvoza nove verzije.
+                            <a href="{{ route('plan-nabavka.project.show', ['project' => $project, 'verzija' => $draftVersion]) }}" class="alert-link">Otvori DRAFT</a>
+                        </div>
+                    @else
+                    <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        <label class="form-label small text-muted">2. Popunite šablon, izaberite fajl i uvezite ga kao novu DRAFT verziju</label>
+                        <div class="input-group">
+                            <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control">
+                            <button class="btn btn-warning btn-outline-dark">
+                                <i class="bi bi-upload"></i> Uvezi novu verziju
+                            </button>
+                        </div>
+                    </form>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    @if(!empty($canEditPlan))
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light py-2">
+            <strong><i class="bi bi-pencil-square"></i> Ručni unos</strong>
+        </div>
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+            @if(empty($versions))
+                <div>
+                    <div class="fw-semibold">Plan još nema verziju</div>
+                    <div class="small text-muted">Kreirajte prvu DRAFT verziju unosom prve stavke.</div>
+                </div>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#firstManualVersionModal">
+                    <i class="bi bi-plus-lg"></i> Kreiraj prvu verziju ručno
+                </button>
+            @elseif(!empty($isDraft))
+                <div>
+                    <div class="fw-semibold">Verzija {{ $verzija }} je DRAFT</div>
+                    <div class="small text-muted">Dodajte stavke u tabeli i potvrdite verziju kada završite.</div>
+                </div>
+                <button type="button" class="btn btn-outline-primary" onclick="document.getElementById('toggleNewPlanRow')?.click(); document.getElementById('newPlanRow')?.scrollIntoView({behavior:'smooth'});">
+                    <i class="bi bi-plus-lg"></i> Dodaj stavku
+                </button>
+            @elseif(!empty($draftVersion))
+                <div>
+                    <div class="fw-semibold">Već postoji DRAFT verzija {{ $draftVersion }}</div>
+                    <div class="small text-muted">Završite ili potvrdite postojeću DRAFT verziju pre kreiranja sledeće.</div>
+                </div>
+                <a href="{{ route('plan-nabavka.project.show', ['project' => $project, 'verzija' => $draftVersion]) }}" class="btn btn-outline-warning">
+                    Otvori DRAFT v{{ $draftVersion }}
+                </a>
+            @else
+                <div>
+                    <div class="fw-semibold">Nova verzija iz postojećeg plana</div>
+                    <div class="small text-muted">Verzija {{ $verzija }} biće kopirana u novu DRAFT verziju; original ostaje nepromenjen.</div>
+                </div>
+                <form method="POST" action="{{ route('plan-nabavka.manual-version', $project) }}" onsubmit="return confirm('Kreirati novu DRAFT verziju kopiranjem verzije {{ $verzija }}?');">
+                    @csrf
+                    <input type="hidden" name="source_version" value="{{ $verzija }}">
+                    <button class="btn btn-outline-primary">
+                        <i class="bi bi-files"></i> Kreiraj novu verziju
+                    </button>
+                </form>
+            @endif
+        </div>
+    </div>
+    @endif
+
+    @if(!empty($canImportPlan) && empty($draftVersion) && !empty($dinamikaGenerateContext['versions']))
     <div class="card shadow-sm mb-4 border-primary-subtle">
         <div class="card-header bg-light py-2">
             <strong><i class="bi bi-lightning-charge"></i> Generiši plan nabavke iz dinamike</strong>
@@ -72,6 +138,7 @@
     {{-- Version Management --}}
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light">
+            @if(!empty($versions))
             <div class="row align-items-center">
                 <div class="col-md-4">
                     <label class="mb-0"><strong>Verzija plana nabavke:</strong></label>
@@ -108,6 +175,7 @@
                 <div class="col-md-8 text-end">
                     @if(!empty($isDraft))
                         <span class="badge bg-warning text-dark">DRAFT</span>
+                        @if(!empty($canEditPlan))
                         <form method="POST"
                               action="{{ route('plan-nabavka.confirmVersion', ['project' => $projectId, 'verzija' => $verzija]) }}"
                               class="d-inline-block ms-2"
@@ -117,11 +185,15 @@
                                 <i class="bi bi-check2-circle"></i> Potvrdi verziju
                             </button>
                         </form>
+                        @endif
                     @else
                         <span class="badge bg-success">POTVRĐENO</span>
                     @endif
                 </div>
             </div>
+            @else
+                <div class="text-muted"><i class="bi bi-info-circle"></i> Plan nabavke još nema nijednu verziju.</div>
+            @endif
         </div>
     </div>
 
@@ -191,17 +263,23 @@
     {{-- Plan nabavke table --}}
     <div class="card shadow-sm">
         <div class="card-body">
+            @php
+                $canModifyCurrent = !empty($canEditPlan) && !empty($isDraft);
+            @endphp
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div>
-                    @if(!empty($isDraft))
+                    @if($canModifyCurrent)
                         <button type="button" id="toggleNewPlanRow" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-plus-lg"></i> Dodaj novu stavku
                         </button>
                     @endif
                 </div>
                 <div class="text-muted small">
-                    Editabilna polja: <strong>Datum isporuke</strong>, <strong>Datum ugovaranja</strong>, <strong>Status</strong>, <strong>Napomena</strong>, <strong>Dobavljač/Podizvođač</strong>.
-                    Ostala polja (br. predmera, grupa, pozicija, j.m., količina) možete menjati kroz Excel import nove verzije.
+                    @if($canModifyCurrent)
+                        DRAFT verzija: sva polja možete menjati i ručno sačuvati.
+                    @else
+                        Pregled bez izmene. Za izmene kreirajte novu DRAFT verziju.
+                    @endif
                 </div>
             </div>
 
@@ -276,6 +354,7 @@
                                                    name="plans[{{ $plan->id }}][pozicija_predmera]"
                                                    value="{{ $brPredmera }}"
                                                    class="form-control form-control-sm"
+                                            @disabled(!$canModifyCurrent)
                                                    placeholder="Br. predmera">
                                         </td>
                                         <td class="col-grupa-radova">
@@ -283,6 +362,7 @@
                                                    name="plans[{{ $plan->id }}][grupa_radova]"
                                                    value="{{ $plan->grupa_radova }}"
                                                    class="form-control form-control-sm"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="Grupa">
                                         </td>
                                         <td>
@@ -290,11 +370,13 @@
                                                    name="plans[{{ $plan->id }}][pozicija]"
                                                    value="{{ $pozicijaPrikaz }}"
                                                    class="form-control form-control-sm mb-1"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="Pozicija / materijal">
                                             <input type="text"
                                                    name="plans[{{ $plan->id }}][opis_materijala]"
                                                    value="{{ $materijalOpis }}"
                                                    class="form-control form-control-sm"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="Opis materijala">
                                             @if($plan->dinamikaIzvodjenja)
                                                 <div class="small text-muted mt-1" title="Povezano sa stavkom dinamike (v{{ $plan->dinamikaIzvodjenja->verzija_br }})">
@@ -309,6 +391,7 @@
                                                    name="plans[{{ $plan->id }}][jedinica_mere]"
                                                    value="{{ $plan->jedinica_mere }}"
                                                    class="form-control form-control-sm"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="J.M.">
                                         </td>
                                         <td>
@@ -317,22 +400,25 @@
                                                    name="plans[{{ $plan->id }}][proverene_kolicine]"
                                                    value="{{ $kolicinaFmt }}"
                                                    class="form-control form-control-sm localized-number text-end"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="0,00">
                                         </td>
                                         <td>
                                             <input type="date"
                                                    name="plans[{{ $plan->id }}][datum_isporuke]"
                                                    value="{{ $plan->datum_isporuke ? \Carbon\Carbon::parse($plan->datum_isporuke)->format('Y-m-d') : '' }}"
+                                                   @disabled(!$canModifyCurrent)
                                                    class="form-control form-control-sm">
                                         </td>
                                         <td>
                                             <input type="date"
                                                    name="plans[{{ $plan->id }}][datum_ugovaranja]"
                                                    value="{{ $plan->datum_ugovaranja ? \Carbon\Carbon::parse($plan->datum_ugovaranja)->format('Y-m-d') : '' }}"
+                                                   @disabled(!$canModifyCurrent)
                                                    class="form-control form-control-sm">
                                         </td>
                                         <td>
-                                            <select name="plans[{{ $plan->id }}][status]" class="form-select form-select-sm">
+                                            <select name="plans[{{ $plan->id }}][status]" class="form-select form-select-sm" @disabled(!$canModifyCurrent)>
                                                 <option value="">--</option>
                                                 @php
                                                     $statusList = collect(['Planirano','U toku','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'])
@@ -351,6 +437,7 @@
                                                    name="plans[{{ $plan->id }}][napomena]"
                                                    value="{{ $plan->napomena }}"
                                                    class="form-control form-control-sm"
+                                                   @disabled(!$canModifyCurrent)
                                                    placeholder="Napomena…">
                                             @if(($plan->napomenaLogs ?? collect())->count() > 0)
                                                 <details class="mt-1 small">
@@ -376,7 +463,7 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select">
+                                            <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select" @disabled(!$canModifyCurrent)>
                                                 <option value="">-- Odaberi --</option>
                                                 @foreach($partners as $partner)
                                                     <option value="{{ $partner->id }}"
@@ -420,7 +507,7 @@
                                                     <i class="bi bi-check2-circle"></i> Odobri
                                                 </button>
                                                 --}}
-                                                @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
+                                                @if(!empty($canDeletePlan) && !empty($isDraft))
                                                     <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
                                                             onclick="event.preventDefault(); if(confirm('Da li ste sigurni da želite obrisati ovu stavku?')) document.getElementById('delete-plan-{{ $plan->id }}').submit();"
@@ -433,6 +520,7 @@
                                     </tr>
                                 @endforeach
 
+                                @if($canModifyCurrent)
                                 {{-- Novi red (Dodaj) --}}
                                 <tr class="table-success d-none" id="newPlanRow">
                                     <td></td>
@@ -468,14 +556,19 @@
                                     </td>
                                     <td class="text-muted small">Sačuvaj dugmetom ispod</td>
                                 </tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mt-3">
+                        @if($canModifyCurrent)
                         <button type="submit" class="btn btn-warning btn-outline-dark">
                             <i class="bi bi-save"></i> Sačuvaj izmene
                         </button>
+                        @else
+                            <span></span>
+                        @endif
                         <div class="text-muted small">
                             Prikazano: {{ $plans->count() }} od {{ $plans->total() }}
                         </div>
@@ -490,7 +583,7 @@
                           class="d-none">
                         @csrf
                     </form>
-                    @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
+                    @if(!empty($canDeletePlan) && !empty($isDraft))
                         <form id="delete-plan-{{ $plan->id }}"
                               action="{{ route('plan-nabavka.destroy', $plan->id) }}"
                               method="POST"
@@ -501,14 +594,7 @@
                     @endif
                 @endforeach
 
-                @php
-                    $canPlanOtpremnice = auth()->user() && auth()->user()->hasAnyRole([
-                        'admin', 'superadmin', 'Koordinator projekta',
-                        'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
-                        'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
-                        'Referent službe nabavke', 'Referent sluzbe nabavke',
-                    ]);
-                @endphp
+                @php $canPlanOtpremnice = !empty($canManagePlanOtpremnice); @endphp
                 @foreach($plans as $plan)
                     <div class="modal fade" id="planOtpremnicaModal{{ $plan->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-xl">
@@ -640,6 +726,73 @@
         </div>
     </div>
 </div>
+
+@if(!empty($canEditPlan) && empty($versions))
+<div class="modal fade" id="firstManualVersionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="POST" action="{{ route('plan-nabavka.manual-version', $project) }}" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Prva ručna verzija plana nabavke</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Unesite prvu stavku. Biće kreirana verzija 1 u DRAFT statusu, a zatim možete dodavati ostale stavke u tabeli.</p>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Br. predmera</label>
+                        <input type="text" name="pozicija_predmera" class="form-control" value="{{ old('pozicija_predmera') }}">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">Grupa radova</label>
+                        <input type="text" name="grupa_radova" class="form-control" value="{{ old('grupa_radova') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Jedinica mere</label>
+                        <input type="text" name="jedinica_mere" class="form-control" value="{{ old('jedinica_mere') }}">
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">Pozicija / materijal <span class="text-danger">*</span></label>
+                        <input type="text" name="pozicija" class="form-control" value="{{ old('pozicija') }}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Količina</label>
+                        <input type="text" inputmode="decimal" name="proverene_kolicine" class="form-control localized-number" value="{{ old('proverene_kolicine') }}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Opis materijala</label>
+                        <input type="text" name="opis_materijala" class="form-control" value="{{ old('opis_materijala') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Datum isporuke</label>
+                        <input type="date" name="datum_isporuke" class="form-control" value="{{ old('datum_isporuke') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Datum ugovaranja</label>
+                        <input type="date" name="datum_ugovaranja" class="form-control" value="{{ old('datum_ugovaranja') }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-select">
+                            @foreach(['Planirano','U toku','Poruceno','Isporuceno','Otkazano','Podizvodjac ugovoreno'] as $status)
+                                <option value="{{ $status }}" @selected(old('status', 'Planirano') === $status)>{{ $status }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Napomena</label>
+                        <textarea name="napomena" class="form-control" rows="2">{{ old('napomena') }}</textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Kreiraj verziju 1</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 {{-- Invoice modal --}}
 <div class="modal fade" id="invoiceModal" tabindex="-1" aria-hidden="true">
