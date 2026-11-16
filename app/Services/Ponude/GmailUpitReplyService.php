@@ -128,6 +128,74 @@ class GmailUpitReplyService
     }
 
     /**
+     * Poslednji primljeni odgovor u niti, ili po predmetu ako nit nije sačuvana.
+     *
+     * @return array{from:string,date:string,body:string,gmail_url:string}|null
+     */
+    public function latestIncoming(User $user, ?string $threadId, ?string $subject, ?\DateTimeInterface $sentAt): ?array
+    {
+        if (! filled($user->google_refresh_token)) {
+            return null;
+        }
+
+        $threadId = trim((string) $threadId);
+        if ($threadId !== '') {
+            return $this->latestInThread($user, $threadId);
+        }
+
+        $subject = trim((string) $subject);
+        if ($subject === '' || ! $sentAt) {
+            return null;
+        }
+
+        $messages = $this->messagesForSubject($user, $subject, $sentAt, false);
+
+        return $messages === [] ? null : $messages[array_key_last($messages)];
+    }
+
+    /**
+     * @return array{from:string,date:string,body:string,gmail_url:string}|null
+     */
+    private function latestInThread(User $user, string $threadId): ?array
+    {
+        $gmail = $this->gmail($user);
+        $thread = $gmail->users_threads->get('me', $threadId, ['format' => 'full']);
+        $latest = null;
+        $latestAt = 0;
+
+        foreach ($thread->getMessages() ?? [] as $message) {
+            $labels = $message->getLabelIds() ?? [];
+            if ($this->hasExcludedLabel($labels)) {
+                continue;
+            }
+
+            $at = (int) $message->getInternalDate();
+            if ($latest && $at < $latestAt) {
+                continue;
+            }
+
+            $payload = $message->getPayload();
+            $headers = $this->headers($payload);
+            $body = $this->plainBody($payload);
+            if ($body === '') {
+                $body = trim((string) $message->getSnippet());
+            }
+
+            $latestAt = $at;
+            $latest = [
+                'from' => $headers['from'] ?? 'Nepoznat pošiljalac',
+                'date' => $at > 0
+                    ? Carbon::createFromTimestampMs($at)->setTimezone(config('app.timezone'))->format('d.m.Y H:i')
+                    : ($headers['date'] ?? ''),
+                'body' => mb_substr($this->stripQuotedHistory($body), 0, 500),
+                'gmail_url' => 'https://mail.google.com/mail/u/0/#inbox/'.$threadId,
+            ];
+        }
+
+        return $latest;
+    }
+
+    /**
      * Odgovori iz inboxa za poslednji dan, samo na predmetima poslatih upita i komunikacije.
      *
      * @param  list<string>  $subjects

@@ -18,6 +18,17 @@
                 @if(! empty($stagedZip))
                     <div class="border rounded px-2 py-2 mb-2 bg-success-subtle small">
                         Priložen ZIP varijante v{{ $stagedZip['version'] }}: <strong>{{ $stagedZip['name'] }}</strong>
+                        @if(! empty($stagedZip['files']))
+                            <div class="mt-2">Dokumenti u ZIP-u:</div>
+                            <ul class="mb-0 mt-1">
+                                @foreach($stagedZip['files'] as $zipFile)
+                                    <li>{{ $zipFile }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        @if(! empty($stagedZip['reopen']))
+                            <div class="mt-2">Isti pripremljeni izlaz. Čuvanje pravi novu verziju ponude.</div>
+                        @endif
                     </div>
                     <input type="hidden" name="varijanta_draft_id" value="{{ $stagedZip['draft_id'] }}">
                 @endif
@@ -62,11 +73,11 @@
                 <div class="small fw-semibold mb-2">Mejl uz ponudu</div>
                 <div class="mb-2">
                     <label class="form-label small" for="mail_za">Primaoc</label>
-                    <input type="email" name="mail_za" id="mail_za" class="form-control form-control-sm" value="{{ old('mail_za') }}" placeholder="ime@firma.rs">
+                    <input type="email" name="mail_za" id="mail_za" class="form-control form-control-sm" value="{{ old('mail_za', $stagedZip['mail_za'] ?? '') }}" placeholder="ime@firma.rs">
                 </div>
                 <div class="mb-2">
                     <label class="form-label small" for="mail_naslov">Naslov</label>
-                    <input type="text" name="mail_naslov" id="mail_naslov" class="form-control form-control-sm" maxlength="200" value="{{ old('mail_naslov', ! empty($stagedZip) ? 'Izlazna ponuda — '.$tender->name : '') }}">
+                    <input type="text" name="mail_naslov" id="mail_naslov" class="form-control form-control-sm" maxlength="200" value="{{ old('mail_naslov', $stagedZip['mail_naslov'] ?? (! empty($stagedZip) ? 'Izlazna ponuda — '.$tender->name : '')) }}">
                 </div>
                 <div class="mb-0">
                     <label class="form-label small" for="mail_poruka">Poruka</label>
@@ -92,6 +103,7 @@
                     <th>Datum predavanja</th>
                     <th>Zapisnik</th>
                     <th>Fajlovi ponude</th>
+                    <th>Mejl</th>
                     <th>Odobrena</th>
                     <th>Akcije</th>
                 </tr>
@@ -130,6 +142,36 @@
                             -
                         @endif
                     </td>
+                    <td class="small">
+                        @php
+                            $mail = $mailByPonuda[$p->id] ?? null;
+                            $prepared = $preparedByPonuda[$p->id] ?? null;
+                        @endphp
+                        @if(filled($p->mail_za))
+                            <div>Poslato: <strong>{{ $p->mail_za }}</strong></div>
+                            @if($p->mail_poslat_at)
+                                <div class="text-muted">{{ $p->mail_poslat_at->format('d.m.Y H:i') }}</div>
+                            @endif
+                            @if(($mail['state'] ?? null) === 'reply' && ! empty($mail['reply']))
+                                <div class="mt-1">Odgovor: {{ $mail['reply']['from'] ?? '' }}</div>
+                                @if(! empty($mail['reply']['date']))
+                                    <div class="text-muted">{{ $mail['reply']['date'] }}</div>
+                                @endif
+                                @if(! empty($mail['reply']['body']))
+                                    <div class="mt-1" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit($mail['reply']['body'], 280) }}</div>
+                                @endif
+                                @if(! empty($mail['reply']['gmail_url']))
+                                    <a href="{{ $mail['reply']['gmail_url'] }}" target="_blank" rel="noopener" class="small">Otvori u Gmailu</a>
+                                @endif
+                            @elseif(($mail['state'] ?? null) === 'unavailable')
+                                <div class="text-muted mt-1">Odgovor nije učitan. Gmail pošiljaoca nije dostupan.</div>
+                            @else
+                                <div class="text-muted mt-1">Nema odgovora.</div>
+                            @endif
+                        @else
+                            <span class="text-muted">Nije poslato</span>
+                        @endif
+                    </td>
                     <td>
                         @if($p->prihvacena === 'da')
                             <span class="badge bg-success">Odobreno</span>
@@ -144,6 +186,12 @@
                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $p->id }}">
                             <i class="bi bi-pencil"></i> Izmeni
                         </button>
+                        @if($prepared)
+                            <a href="{{ route('tender-ponuda', ['tenderId' => $tender->id, 'varijanta' => $prepared['draft_id'], 'ponovo' => 1, 'iz' => $p->id]) }}"
+                               class="btn btn-sm btn-outline-success ms-1">
+                                Ponovo sa ovim izlazom
+                            </a>
+                        @endif
 
                         @if(auth()->user() && auth()->user()->hasRole('admin'))
                         <form action="{{ route('ponude.delete', $p->id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Da li ste sigurni da želite obrisati ovu ponudu?');">
@@ -206,7 +254,7 @@
                 </div>
                 @empty
                 <tr>
-                    <td colspan="7" class="text-center text-muted py-3">
+                    <td colspan="9" class="text-center text-muted py-3">
                         Nema unetih ponuda za ovaj tender.
                     </td>
                 </tr>

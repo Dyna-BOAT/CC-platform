@@ -23,6 +23,17 @@ class TenderPonuda extends Model
         'datum_predavanja',
         'rok_izvodjenja',
         'napomene',
+        'izlazna_draft_id',
+        'mail_za',
+        'mail_naslov',
+        'mail_poslat_at',
+        'mail_user_id',
+        'gmail_message_id',
+        'gmail_thread_id',
+    ];
+
+    protected $casts = [
+        'mail_poslat_at' => 'datetime',
     ];
 
     public function tender()
@@ -33,6 +44,16 @@ class TenderPonuda extends Model
     public function documents()
     {
         return $this->hasMany(TenderDocument::class, 'tender_ponuda_id');
+    }
+
+    public function mailUser()
+    {
+        return $this->belongsTo(User::class, 'mail_user_id');
+    }
+
+    public function izlaznaDraft()
+    {
+        return $this->belongsTo(OfferComparisonIzlaznaDraft::class, 'izlazna_draft_id');
     }
 
 }

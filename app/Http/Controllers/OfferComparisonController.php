@@ -5199,6 +5199,9 @@ class OfferComparisonController extends Controller
             $snapshot = is_array($draft->snapshot_json) ? $draft->snapshot_json : [];
             $snapshot['izlazna_zip_path'] = $relative;
             $snapshot['izlazna_zip_name'] = $name;
+            $snapshot['izlazna_zip_files'] = $exporter->entryNames(
+                \Illuminate\Support\Facades\Storage::disk('local')->path($relative)
+            );
             $draft->update(['snapshot_json' => $snapshot]);
             $this->logPrep($comparison, 'objava', 'v'.$draft->version_no.' čeka izlaznu ponudu', [
                 'verzija' => (string) $draft->version_no,

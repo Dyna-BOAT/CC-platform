@@ -148,6 +148,33 @@ class OfferComparisonStyledIzlaznaExporter
     }
 
     /**
+     * @return list<string>
+     */
+    public function entryNames(string $zipPath): array
+    {
+        if (! class_exists(ZipArchive::class) || ! is_file($zipPath)) {
+            return [];
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath) !== true) {
+            return [];
+        }
+
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if (! is_string($name) || $name === '' || str_ends_with($name, '/')) {
+                continue;
+            }
+            $names[] = basename(str_replace('\\', '/', $name));
+        }
+        $zip->close();
+
+        return $names;
+    }
+
+    /**
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<int, array<string, mixed>>  $priceByLine
      * @param  array<string, array<string, mixed>>  $columnChoices
