@@ -601,6 +601,7 @@ class PoslovniPartnerController extends Controller
             'partnerActivityEntries'
         ))
             ->with('canManagePartners', $this->canManagePartners())
+            ->with('canRatePartners', $this->canRatePartners())
             ->with('canSeePartnerResearchFields', $this->canSeePartnerResearchFields());
     }
 

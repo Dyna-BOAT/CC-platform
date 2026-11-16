@@ -332,7 +332,7 @@
             @if(Auth::user()->hasAnyRole(array_merge(
                 $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
                 $roles_pravna, $roles_proj_biro, $roles_mep, $roles_iir,
-                $roles_gradiliste
+                $roles_gradiliste, $roles_koord, $roles_pa
             )))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     {{ __('dashboard.add_partner') }}

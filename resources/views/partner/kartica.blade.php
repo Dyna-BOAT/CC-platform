@@ -4,7 +4,11 @@
 @php
     $canSeeFinance = auth()->user()->canSeeFinanceSensitiveValues();
     $canManagePartners = $canManagePartners ?? false;
+    $canRatePartners = $canRatePartners ?? false;
     $canSeePartnerResearchFields = $canSeePartnerResearchFields ?? false;
+    $myPartnerRating = $canRatePartners
+        ? ($partner->ratings ?? collect())->firstWhere('user_id', auth()->id())
+        : null;
 @endphp
 <div class="container py-5">
 
@@ -554,7 +558,17 @@
     </table>
 
     <hr>
-    <h5>Ocene i komentari</h5>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h5 class="mb-0">Ocene i komentari</h5>
+        @if($canRatePartners)
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#partnerRatingModal">
+                {{ $myPartnerRating ? 'Izmeni ocenu / komentar' : 'Dodaj ocenu / komentar' }}
+            </button>
+        @endif
+    </div>
     @if(($partner->ratings ?? collect())->count() > 0)
         <table class="table table-bordered table-sm">
             <thead>
@@ -578,6 +592,41 @@
         </table>
     @else
         <div class="text-muted">Nema ocena.</div>
+    @endif
+
+    @if($canRatePartners)
+        <div class="modal fade" id="partnerRatingModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('partner.rating.upsert', $partner) }}">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">Ocena / komentar: {{ $partner->naziv }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-2">
+                                <label class="form-label" for="partnerKarticaRatingStars">Zvezdice</label>
+                                <select class="form-select" name="stars" id="partnerKarticaRatingStars" required>
+                                    <option value="">Izaberi...</option>
+                                    @for($i = 1; $i <= 5; $i++)
+                                        <option value="{{ $i }}" @selected((int) ($myPartnerRating->stars ?? 0) === $i)>{{ $i }}</option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label" for="partnerKarticaRatingComment">Komentar</label>
+                                <textarea class="form-control" name="comment" id="partnerKarticaRatingComment" rows="3">{{ $myPartnerRating->comment ?? '' }}</textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     @endif
 
 </div>

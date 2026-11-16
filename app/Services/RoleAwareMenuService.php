@@ -329,7 +329,8 @@ class RoleAwareMenuService
         return $this->hasAny($user, array_merge(
             $this->adminRoles(), UserRoleAccess::DIRECTOR_ROLES, $this->technicalPreparationRoles(),
             $this->procurementRoles(), $this->legalRoles(), $this->projectBureauRoles(),
-            $this->mepRoles(), $this->researchRoles(), $this->siteRoles()
+            $this->mepRoles(), $this->researchRoles(), $this->siteRoles(),
+            $this->coordinatorRoles(), $this->planAnalysisRoles()
         ));
     }
 
