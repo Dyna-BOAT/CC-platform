@@ -1063,9 +1063,18 @@ class ProjectController extends Controller
         $canAccessLicnaKarta = $user?->hasAnyRole($this->licnaKartaAllowedRoleNames());
         $canManageProjectAdministration = UserRoleAccess::canManageProjectAdministration($user);
         $canDefineIzvodjenjeDocs = \App\Support\TenderIzvodjenjeDocs::canDefine($user);
+        $hideOutgoingPrices = \App\Support\PredmerCommercialAccess::seesApprovedOfferWithoutOutgoingPrices($user);
+        $canSeePricedFinal = \App\Support\PredmerCommercialAccess::canSeePrices($user) && ! $hideOutgoingPrices;
+        $approvedOutgoing = ['verzija' => null];
         $tenderIzvodjenjeDokumenta = collect();
+        $tenderModel = $hasTender
+            ? ($project->relationLoaded('tender') ? $project->tender : $project->tender()->first())
+            : null;
+        if ($tenderModel) {
+            $approvedOutgoing = \App\Support\TenderIzvodjenjeDocs::approvedZipPackage($tenderModel);
+            unset($approvedOutgoing['relative']);
+        }
         if ($hasTender && Schema::hasTable('tender_izvodjenje_dokumenta')) {
-            $tenderModel = $project->relationLoaded('tender') ? $project->tender : $project->tender()->first();
             $finalPrefix = $tenderModel ? \App\Support\TenderIzvodjenjeDocs::finalOfferPrefix($tenderModel) : null;
             $tenderIzvodjenjeDokumenta = \App\Models\TenderIzvodjenjeDokument::query()
                 ->where('tender_id', $project->tender_id)
@@ -1089,6 +1098,9 @@ class ProjectController extends Controller
             'canManageProjectAdministration',
             'canDefineIzvodjenjeDocs',
             'tenderIzvodjenjeDokumenta',
+            'hideOutgoingPrices',
+            'canSeePricedFinal',
+            'approvedOutgoing',
         ));
     }
 

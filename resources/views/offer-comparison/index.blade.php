@@ -11,7 +11,7 @@
                 @elseif($project)
                     Analiza ponuda — {{ $project->name }}
                 @else
-                    Analiza / poređenje ponuda
+                    Analiza i priprema izlazne ponude
                 @endif
             </h2>
             <p class="text-muted mb-0 small">
@@ -22,8 +22,7 @@
                 @elseif($project)
                     Poređenja ovog projekta.
                 @else
-                    Tender ili projekat su opcioni. Dokumente (predmer / ponude) moraš dodati ručno — upload ili Drive link —
-                    ili ih učitati sa liste ako izabereš kontekst.
+                    Analiza i obrada ponuda otvara se sa kartice tendera.
                 @endif
             </p>
         </div>
@@ -156,13 +155,10 @@
             @elseif($project)
                 Poređenja projekta {{ $project->name }}
             @else
-                Postojeća poređenja
+                Analiza je na tenderu
             @endif
         </h5>
         <div class="d-flex flex-wrap gap-2">
-            @if($tenderId || $projectId)
-                <a href="{{ route('offer-comparison.index') }}" class="btn btn-outline-secondary btn-sm">Prikaži sva</a>
-            @endif
             @if($canDeleteTenderComparisons ?? false)
                 <form method="POST"
                       action="{{ route('offer-comparison.tender.destroy', $tender) }}"
@@ -439,7 +435,7 @@
                         @endif
                     @empty
                         <tr>
-                            <td colspan="9" class="text-muted">Nema poređenja. Kreiraj novo — sa ili bez tendera/projekta.</td>
+                            <td colspan="9" class="text-muted">{{ empty($scopedList) ? 'Analiza i obrada ponuda otvara se sa kartice tendera.' : 'Nema poređenja za ovaj tender.' }}</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -63,9 +63,23 @@
 
     <div class="card">
         <div class="card-body">
-            <h5 class="card-title">Predmer finalne ponude</h5>
+            <h5 class="card-title">Odobrena izlazna ponuda</h5>
             @if(!$finalPrefix)
                 <p class="mb-0">Izlazna ponuda još nije konačno odobrena, pa folder finalne ponude nije određen.</p>
+            @elseif(!empty($hideOutgoingPrices))
+                <p class="small text-muted mb-2">Verzija {{ $approvedZip['verzija'] ?? '' }}. U ovom pregledu nema izlaznih cena. Namenjen je sektoru Izvođenje, osim direktora.</p>
+                @if(!empty($approvedZip['files']))
+                    <ul class="list-group mb-3">
+                        @foreach($approvedZip['files'] as $fileName)
+                            <li class="list-group-item">{{ $fileName }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if(!empty($approvedZip['available']))
+                    <a href="{{ route('projects.prikaz-predmera.bez-cena', $project) }}" class="btn btn-sm btn-outline-primary">Preuzmi bez cena</a>
+                @else
+                    <p class="mb-0">ZIP odobrene ponude trenutno nije sačuvan za pregled bez cena.</p>
+                @endif
             @elseif($canSeePrices)
                 <p class="small text-muted">Folder se ne menja: {{ $finalPrefix }}</p>
                 @if($finalError)

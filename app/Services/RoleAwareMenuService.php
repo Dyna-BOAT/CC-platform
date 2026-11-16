@@ -82,9 +82,6 @@ class RoleAwareMenuService
         if (UpitPonudaAccess::canSendGlobal($user)) {
             $items[] = $this->link('send_rfq', 'dashboard.send_rfq', 'bi-envelope-plus', route('upit-ponuda.global'), 'upit-ponuda.*');
         }
-        if (UserRoleAccess::canOpenAnalizaPonuda($user) || $this->hasAny($user, array_merge($this->procurementRoles(), $this->planAnalysisRoles()))) {
-            $items[] = $this->link('offer_comparison', 'dashboard.offer_comparison', 'bi-table', route('offer-comparison.index'), 'offer-comparison.*');
-        }
 
         return $items;
     }

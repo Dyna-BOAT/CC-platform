@@ -337,6 +337,17 @@
                             @endforeach
                         </ul>
                     @endif
+                    @if(!empty($hideOutgoingPrices) && !empty($approvedOutgoing['verzija']))
+                        <div class="border-top pt-2 mt-2">
+                            <div class="fw-semibold small">Odobrena izlazna ponuda v{{ $approvedOutgoing['verzija'] }}</div>
+                            <p class="small text-muted mb-2">Pregled za sektor Izvođenje, bez izlaznih cena.</p>
+                            <a href="{{ route('projects.prikaz-predmera', $project) }}" class="btn btn-outline-primary btn-sm">Otvori bez cena</a>
+                        </div>
+                    @elseif(!empty($canSeePricedFinal) && !empty($approvedOutgoing['verzija']))
+                        <div class="border-top pt-2 mt-2">
+                            <a href="{{ route('projects.prikaz-predmera', $project) }}" class="btn btn-outline-dark btn-sm">Odobrena izlazna ponuda v{{ $approvedOutgoing['verzija'] }}</a>
+                        </div>
+                    @endif
                     @if(!empty($canDefineIzvodjenjeDocs) && $project->tender)
                         <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}" class="btn btn-outline-dark btn-sm mt-auto">
                             Označi dokumenta
@@ -352,7 +363,7 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">Priprema predmera</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        Dokumentacija tendera ili sačuvani predmer. Kategorije, jedna pozicija i veza sa dinamikom izvođenja. Poređenje ponuda je na kartici Analiza ponuda.
+                        Dokumentacija tendera ili sačuvani predmer. Kategorije, jedna pozicija i veza sa dinamikom izvođenja. Analiza i priprema izlazne ponude ostaje na tenderu.
                     </p>
                     <div class="d-grid gap-2">
                         <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-primary btn-sm">
@@ -391,10 +402,6 @@
                     <div class="d-grid gap-2">
                         <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
                             Otvori analizu ponuda
-                        </a>
-                        <a href="{{ route('offer-comparison.index', ['tender_id' => $project->tender_id, 'project_id' => $project->id]) }}"
-                           class="btn btn-outline-primary btn-sm">
-                            Poređenje ponuda
                         </a>
                     </div>
                 </div>

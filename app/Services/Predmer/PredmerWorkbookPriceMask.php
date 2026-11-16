@@ -59,7 +59,11 @@ class PredmerWorkbookPriceMask
         }
 
         SpreadsheetDefinedNameSanitizer::stripBroken($spreadsheet);
-        (new Xlsx($spreadsheet))->save($path);
+        $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        $writer = $ext === 'xls'
+            ? IOFactory::createWriter($spreadsheet, 'Xls')
+            : new Xlsx($spreadsheet);
+        $writer->save($path);
         $spreadsheet->disconnectWorksheets();
     }
 
@@ -67,13 +71,13 @@ class PredmerWorkbookPriceMask
     {
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {
-            return;
+            throw new \RuntimeException('ZIP predmera nije otvoren.');
         }
 
         $names = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = (string) $zip->getNameIndex($i);
-            if (preg_match('/\.xlsx$/i', $name) && ! str_contains($name, '..')) {
+            if (preg_match('/\.(xlsx|xlsm|xls)$/i', $name) && ! str_contains($name, '..')) {
                 $names[] = $name;
             }
         }
@@ -87,17 +91,21 @@ class PredmerWorkbookPriceMask
             if ($tmp === false) {
                 continue;
             }
-            $xlsx = $tmp.'.xlsx';
+            $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+            if (! in_array($ext, ['xlsx', 'xlsm', 'xls'], true)) {
+                $ext = 'xlsx';
+            }
+            $workbook = $tmp.'.'.$ext;
             @unlink($tmp);
-            file_put_contents($xlsx, $bytes);
+            file_put_contents($workbook, $bytes);
             try {
-                $this->maskWorkbook($xlsx);
-                $masked = file_get_contents($xlsx);
+                $this->maskWorkbook($workbook);
+                $masked = file_get_contents($workbook);
                 if (is_string($masked)) {
                     $zip->addFromString($name, $masked);
                 }
             } finally {
-                @unlink($xlsx);
+                @unlink($workbook);
             }
         }
 

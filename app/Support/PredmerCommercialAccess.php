@@ -36,6 +36,23 @@ class PredmerCommercialAccess
         return $user !== null && $user->hasAnyRole(self::priceViewerRoles());
     }
 
+    public static function isExecutionSector(?User $user): bool
+    {
+        return $user !== null
+            && TenderSektori::canonical($user->sektor ?? null) === 'Izvođenje';
+    }
+
+    public static function isDirector(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(UserRoleAccess::DIRECTOR_ROLES);
+    }
+
+    /** Tehnička dokumentacija: odobrena izlazna ponuda bez cena. Sektor Izvođenje, bez direktora. */
+    public static function seesApprovedOfferWithoutOutgoingPrices(?User $user): bool
+    {
+        return self::isExecutionSector($user) && ! self::isDirector($user);
+    }
+
     /**
      * Cene na pripremi predmera: koordinator projekta, plan i analiza, tehnička priprema, direktori, admin i superadmin.
      *

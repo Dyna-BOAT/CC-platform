@@ -66,32 +66,40 @@ class OfferComparisonController extends Controller
 
         $tenderId = $request->integer('tender_id') ?: null;
         $projectId = $request->integer('project_id') ?: null;
+        $scopedList = (bool) ($tenderId || $projectId);
 
-        $query = OfferComparison::query()
-            ->with(['user:id,name', 'tender:id,name', 'project:id,name', 'bids'])
-            ->latest();
+        if ($scopedList) {
+            $query = OfferComparison::query()
+                ->with(['user:id,name', 'tender:id,name', 'project:id,name', 'bids'])
+                ->latest();
 
-        if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
-            $query->with(['izlaznaDrafts' => fn ($q) => $q->forList()]);
-            $query->withCount([
-                'izlaznaDrafts as open_izlazna_drafts_count' => fn ($q) => $q->where('status', '!=', 'published'),
-                'izlaznaDrafts as published_izlazna_drafts_count' => fn ($q) => $q->where('status', 'published'),
+            if (Schema::hasTable('offer_comparison_izlazna_drafts')) {
+                $query->with(['izlaznaDrafts' => fn ($q) => $q->forList()]);
+                $query->withCount([
+                    'izlaznaDrafts as open_izlazna_drafts_count' => fn ($q) => $q->where('status', '!=', 'published'),
+                    'izlaznaDrafts as published_izlazna_drafts_count' => fn ($q) => $q->where('status', 'published'),
+                ]);
+            }
+            if (Schema::hasTable('offer_comparison_sheet_statuses')) {
+                $query->withCount([
+                    'sheetStatuses as ready_sheets_count' => fn ($q) => $q->where('is_ready', true),
+                ]);
+            }
+
+            if ($tenderId) {
+                $query->where('tender_id', $tenderId);
+            }
+            if ($projectId) {
+                $query->where('project_id', $projectId);
+            }
+
+            $comparisons = $query->paginate(20)->withQueryString();
+        } else {
+            $comparisons = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 20, 1, [
+                'path' => $request->url(),
+                'query' => $request->query(),
             ]);
         }
-        if (Schema::hasTable('offer_comparison_sheet_statuses')) {
-            $query->withCount([
-                'sheetStatuses as ready_sheets_count' => fn ($q) => $q->where('is_ready', true),
-            ]);
-        }
-
-        if ($tenderId) {
-            $query->where('tender_id', $tenderId);
-        }
-        if ($projectId) {
-            $query->where('project_id', $projectId);
-        }
-
-        $comparisons = $query->paginate(20)->withQueryString();
         $tender = $tenderId ? Tender::find($tenderId) : null;
         $project = $projectId ? Project::find($projectId) : ($tender?->project);
 
@@ -155,7 +163,8 @@ class OfferComparisonController extends Controller
             'canDeleteTenderComparisons',
             'canManagePredmerSource',
             'predmerSource',
-            'listFiRecaps'
+            'listFiRecaps',
+            'scopedList'
         ));
     }
 

@@ -5,7 +5,7 @@
 <div class="container py-4" style="max-width: 1240px;">
     <div class="d-flex justify-content-between align-items-start mb-3 gap-2 flex-wrap">
         <div>
-            <h3 class="fw-bold mb-1">Analiza dokumentacije</h3>
+            <h3 class="fw-bold mb-1">AI analiza dokumentacije</h3>
             <p class="text-muted mb-0">Tender: <strong>{{ $tender->name }}</strong></p>
             <p class="small text-muted mb-0">Drive: <code>{{ $rootPath }}</code></p>
         </div>

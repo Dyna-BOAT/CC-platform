@@ -412,7 +412,7 @@
                                         <i class="bi bi-folder2-open"></i><span>Tenderska dokumentacija</span>
                                     </a>
                                     <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}" class="btn btn-outline-primary">
-                                        <i class="bi bi-stars"></i><span>Analiza dokumentacije</span>
+                                        <i class="bi bi-stars"></i><span>AI analiza dokumentacije</span>
                                     </a>
                                     <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary tender-offer-analysis-action">
                                         <i class="bi bi-clipboard2-data"></i><span>Analiza i priprema izlazne ponude</span>

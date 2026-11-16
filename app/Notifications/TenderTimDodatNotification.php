@@ -25,7 +25,7 @@ class TenderTimDodatNotification extends Notification
 
         return [
             'type' => 'tender_tim_dodat',
-            'title' => 'Dodati ste u tim tendera',
+            'title' => 'Dodati ste u tim tendera „'.$this->tenderName.'”',
             'message' => 'Dodati ste u tenderski tim tendera „'.$this->tenderName.'”.',
             'url' => $url,
             'href' => $url,

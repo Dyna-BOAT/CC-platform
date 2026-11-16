@@ -808,6 +808,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/prikaz-predmera', [\App\Http\Controllers\ProjectPredmerPrikazController::class, 'show'])
         ->name('projects.prikaz-predmera');
+    Route::get('/projects/{project}/prikaz-predmera/odobrena-bez-cena', [\App\Http\Controllers\ProjectPredmerPrikazController::class, 'downloadApproved'])
+        ->name('projects.prikaz-predmera.bez-cena');
 
     Route::get('/projects/{project}/folder/{path?}', [ProjectController::class, 'folder'])
         ->where('path', '.*')
