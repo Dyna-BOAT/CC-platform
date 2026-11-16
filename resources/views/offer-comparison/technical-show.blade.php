@@ -20,25 +20,18 @@
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-    @if($errors->any())
-        <div class="alert alert-danger">{{ $errors->first() }}</div>
-    @endif
     <div class="alert alert-info py-2">
-        Predmer je samo za pregled i kopiranje. Sadržaj se ne menja ovde.
-        Komentare ostavljate na dokumentima u tenderskoj dokumentaciji.
+        Predmer je prikazan kao originalni grid. Kolone cene i ukupne vrednosti su prazne.
+        Ćelije se mogu kopirati. Sadržaj se ne menja ovde.
     </div>
 
-    @if($sheetOptions->isNotEmpty())
+    @if($sheetOptions !== [])
         <form method="GET" class="d-flex flex-wrap gap-2 align-items-end mb-3">
             <div>
                 <label for="technical-sheet" class="form-label small mb-1">Sheet</label>
                 <select name="sheet" id="technical-sheet" class="form-select form-select-sm">
-                    <option value="">Svi sheetovi</option>
-                    @foreach($sheetOptions as $sheet)
-                        <option value="{{ $sheet }}" @selected($selectedSheet === $sheet)>{{ $sheet }}</option>
+                    @foreach($sheetOptions as $option)
+                        <option value="{{ $option['key'] }}" @selected($selectedSheet === $option['key'])>{{ $option['label'] }}</option>
                     @endforeach
                 </select>
             </div>
@@ -47,47 +40,38 @@
                 Kopiraj prikazane ćelije
             </button>
         </form>
-    @else
-        <div class="mb-3">
-            <button type="button" class="btn btn-sm btn-outline-dark" id="copy-predmer-table">
-                Kopiraj prikazane ćelije
-            </button>
-        </div>
     @endif
 
-    <div class="table-responsive border rounded">
-        <table id="technical-predmer-table" class="table table-sm table-striped align-middle mb-0 user-select-all">
-            <thead class="table-dark">
-                <tr>
-                    <th style="width:7rem">R.br.</th>
-                    <th style="width:9rem">Šifra</th>
-                    <th>Opis</th>
-                    <th style="width:10rem">JM</th>
-                    <th style="width:13rem">Količina</th>
-                    <th style="width:8rem">Izvor</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($lines as $line)
-                    <tr>
-                        <td>{{ $line->redni_broj ?? '—' }}</td>
-                        <td>{{ $line->sifra ?? '—' }}</td>
-                        <td style="white-space: pre-wrap;">{{ $line->opis }}</td>
-                        <td>{{ $line->jm }}</td>
-                        <td>{{ $line->predmer_kolicina }}</td>
-                        <td>
-                            <span class="badge {{ $line->in_predmer ? 'bg-secondary' : 'bg-info text-dark' }}">
-                                {{ $line->in_predmer ? 'Predmer' : 'Dodatno' }}
-                            </span>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" class="text-center text-muted py-4">Nema tehničkih pozicija.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    <div class="mt-3">{{ $lines->links() }}</div>
+    @if(empty($predmerGrid['rows']))
+        <div class="alert alert-warning">Za ovaj sheet nema sačuvanog grid predmera.</div>
+    @else
+        <div class="table-responsive border rounded bg-white">
+            <table id="technical-predmer-table" class="table table-bordered table-sm align-top mb-0 user-select-all" style="width: max-content;">
+                @if(!empty($predmerGrid['cols']))
+                    <colgroup>
+                        @foreach($predmerGrid['cols'] as $col)
+                            <col style="width: {{ (int) ($col['w'] ?? 72) }}px">
+                        @endforeach
+                    </colgroup>
+                @endif
+                <tbody>
+                    @foreach($predmerGrid['rows'] as $row)
+                        <tr @if(!empty($row['h'])) style="height: {{ (int) $row['h'] }}px" @endif>
+                            @foreach($row['cells'] as $cell)
+                                @if(!empty($cell['skip']))
+                                    @continue
+                                @endif
+                                <td @if(!empty($cell['rs']) && (int) $cell['rs'] > 1) rowspan="{{ (int) $cell['rs'] }}" @endif
+                                    @if(!empty($cell['cs']) && (int) $cell['cs'] > 1) colspan="{{ (int) $cell['cs'] }}" @endif
+                                    @if(!empty($cell['style']['b'])) class="fw-semibold" @endif
+                                    style="white-space: pre-wrap; min-width: 2.5rem;">{{ $cell['t'] ?? '' }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 </div>
 
 @push('scripts')

@@ -170,7 +170,23 @@
                                         <strong class="text-dark">{{ $comment->user?->name ?? 'Korisnik' }}</strong>
                                         <span>{{ optional($comment->created_at)->format('d.m.Y H:i') }}</span>
                                     </div>
-                                    <div style="white-space:pre-wrap;">{{ $comment->body }}</div>
+                                    @if((int) $comment->user_id === (int) auth()->id())
+                                        <form method="POST" action="{{ route('tender.folder.comments.update', [$tender, $comment]) }}" class="mb-1">
+                                            @csrf
+                                            @method('PUT')
+                                            <input type="hidden" name="return_path" value="{{ $currentPath }}">
+                                            <textarea name="body" class="form-control form-control-sm mb-1" rows="2" maxlength="5000" required>{{ $comment->body }}</textarea>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Sačuvaj izmenu</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('tender.folder.comments.destroy', [$tender, $comment]) }}" onsubmit="return confirm('Obrisati svoj komentar?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <input type="hidden" name="return_path" value="{{ $currentPath }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Obriši</button>
+                                        </form>
+                                    @else
+                                        <div style="white-space:pre-wrap;">{{ $comment->body }}</div>
+                                    @endif
                                 </div>
                             @empty
                                 <p class="small text-muted mb-2">Još nema komentara.</p>

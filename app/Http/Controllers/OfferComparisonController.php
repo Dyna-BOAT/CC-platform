@@ -18,6 +18,7 @@ use App\Models\OfferComparisonIzlaznaDraft;
 use App\Models\OfferComparisonViewPref;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
+use App\Models\OfferComparisonSheetBlob;
 use App\Models\OfferComparisonSheetStatus;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
@@ -8587,46 +8588,303 @@ class OfferComparisonController extends Controller
     private function showTechnicalOnly(Request $request, OfferComparison $comparison)
     {
         $tender = $this->authorizeTechnicalOnlyComparison($request, $comparison);
-        $sheet = trim((string) $request->query('sheet', ''));
-
-        // reorder(): lines() relationship default-orders by sort_order/id; MySQL
-        // rejects DISTINCT when ORDER BY columns are outside the SELECT list.
-        $sheetOptions = $comparison->lines()
-            ->reorder()
-            ->whereNotNull('source_sheet')
-            ->where('source_sheet', '!=', '')
-            ->select('source_sheet')
-            ->distinct()
-            ->orderBy('source_sheet')
-            ->pluck('source_sheet');
-
-        $lines = $comparison->lines()
-            ->select([
-                'id',
-                'offer_comparison_id',
-                'sifra',
-                'redni_broj',
-                'opis',
-                'jm',
-                'source_sheet',
-                'source_file',
-                'predmer_kolicina',
-                'in_predmer',
-                'sort_order',
-            ])
-            ->when($sheet !== '', fn ($query) => $query->where('source_sheet', $sheet))
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->paginate(100)
-            ->withQueryString();
+        $sheetOptions = $this->technicalSheetOptions($comparison);
+        $selectedKey = trim((string) $request->query('sheet', ''));
+        $selected = null;
+        foreach ($sheetOptions as $option) {
+            if ($option['key'] === $selectedKey) {
+                $selected = $option;
+                break;
+            }
+        }
+        $selected ??= $sheetOptions[0] ?? null;
+        $grid = $selected
+            ? $this->technicalPredmerGrid($comparison, $selected['file'], $selected['sheet'])
+            : null;
 
         return view('offer-comparison.technical-show', [
             'comparison' => $comparison,
             'tender' => $tender,
-            'lines' => $lines,
             'sheetOptions' => $sheetOptions,
-            'selectedSheet' => $sheet,
+            'selectedSheet' => $selected['key'] ?? '',
+            'predmerGrid' => $grid,
         ]);
+    }
+
+    /**
+     * @return list<array{key: string, file: string, sheet: string, label: string}>
+     */
+    private function technicalSheetOptions(OfferComparison $comparison): array
+    {
+        $options = [];
+        if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+            $blobs = OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->orderBy('source_file')
+                ->orderBy('source_sheet')
+                ->get(['source_file', 'source_sheet']);
+            foreach ($blobs as $blob) {
+                $file = trim((string) $blob->source_file);
+                $sheet = trim((string) $blob->source_sheet);
+                if ($file === '' && $sheet === '') {
+                    continue;
+                }
+                $key = OfferComparisonSheetBlob::packKey($file, $sheet);
+                $options[$key] = [
+                    'key' => $key,
+                    'file' => $file,
+                    'sheet' => $sheet,
+                    'label' => trim(($file !== '' ? $file.' · ' : '').($sheet !== '' ? $sheet : 'Sheet')),
+                ];
+            }
+        }
+
+        if ($options !== []) {
+            return array_values($options);
+        }
+
+        $rows = $comparison->lines()
+            ->reorder()
+            ->select('source_file', 'source_sheet')
+            ->distinct()
+            ->orderBy('source_file')
+            ->orderBy('source_sheet')
+            ->get();
+        foreach ($rows as $row) {
+            $file = trim((string) ($row->source_file ?? ''));
+            $sheet = trim((string) ($row->source_sheet ?? ''));
+            if ($file === '' && $sheet === '') {
+                continue;
+            }
+            $key = OfferComparisonSheetBlob::packKey($file, $sheet);
+            $options[$key] = [
+                'key' => $key,
+                'file' => $file,
+                'sheet' => $sheet,
+                'label' => trim(($file !== '' ? $file.' · ' : '').($sheet !== '' ? $sheet : 'Sheet')),
+            ];
+        }
+
+        return array_values($options);
+    }
+
+    /**
+     * Originalni grid predmera. Kolone cene i ukupno ostaju u rasporedu, ali su prazne.
+     *
+     * @return array{cols: list<array{w: int}>, rows: list<array{h: int, cells: list<array<string, mixed>>}>}|null
+     */
+    private function technicalPredmerGrid(OfferComparison $comparison, string $file, string $sheet): ?array
+    {
+        $payload = [];
+        if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+            $blob = OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->where('source_file', $file)
+                ->where('source_sheet', $sheet)
+                ->first();
+            $payload = is_array($blob?->payload) ? $blob->payload : [];
+        }
+
+        $excelGrid = is_array($payload['excel_grid'] ?? null) ? $payload['excel_grid'] : [];
+        $headers = array_values(is_array($excelGrid['headers'] ?? null) ? $excelGrid['headers'] : []);
+        $priceIndexes = $this->technicalPriceColumnIndexes($comparison, $file, $sheet, $excelGrid, $headers);
+        $headerLabels = [];
+        foreach ($headers as $index => $header) {
+            $headerLabels[(int) $index] = mb_strtolower($this->scalarHeaderLabel($header));
+        }
+
+        $sheetGrid = is_array($payload['sheet_grid'] ?? null) ? $payload['sheet_grid'] : null;
+        if (is_array($sheetGrid) && is_array($sheetGrid['rows'] ?? null) && $sheetGrid['rows'] !== []) {
+            return $this->blankTechnicalPriceColumns($sheetGrid, $priceIndexes, $headerLabels);
+        }
+
+        $fromRows = $this->technicalGridFromStoredRows(
+            is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [],
+            $headers,
+            $priceIndexes,
+            $headerLabels
+        );
+        if ($fromRows !== null) {
+            return $fromRows;
+        }
+
+        $lines = $comparison->lines()
+            ->reorder()
+            ->where('source_file', $file)
+            ->where('source_sheet', $sheet)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['redni_broj', 'sifra', 'opis', 'jm', 'predmer_kolicina']);
+        if ($lines->isEmpty()) {
+            return null;
+        }
+
+        $rows = [[
+            'h' => 0,
+            'cells' => [
+                ['t' => 'R.br.'],
+                ['t' => 'Šifra'],
+                ['t' => 'Opis'],
+                ['t' => 'JM'],
+                ['t' => 'Količina'],
+            ],
+        ]];
+        foreach ($lines as $line) {
+            $rows[] = [
+                'h' => 0,
+                'cells' => [
+                    ['t' => (string) ($line->redni_broj ?? '')],
+                    ['t' => (string) ($line->sifra ?? '')],
+                    ['t' => (string) ($line->opis ?? '')],
+                    ['t' => (string) ($line->jm ?? '')],
+                    ['t' => (string) ($line->predmer_kolicina ?? '')],
+                ],
+            ];
+        }
+
+        return [
+            'cols' => [['w' => 70], ['w' => 90], ['w' => 360], ['w' => 70], ['w' => 90]],
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $excelGrid
+     * @param  list<mixed>  $headers
+     * @return array<int, true>
+     */
+    private function technicalPriceColumnIndexes(
+        OfferComparison $comparison,
+        string $file,
+        string $sheet,
+        array $excelGrid,
+        array $headers
+    ): array {
+        $indexes = [];
+        foreach (['cena_index', 'ukupno_index'] as $key) {
+            if (isset($excelGrid[$key]) && $excelGrid[$key] !== '' && $excelGrid[$key] !== null) {
+                $indexes[(int) $excelGrid[$key]] = true;
+            }
+        }
+
+        $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
+        $choice = is_array($saved[$file.'||'.$sheet] ?? null) ? $saved[$file.'||'.$sheet] : [];
+        foreach (['cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $field) {
+            if (isset($choice[$field]) && $choice[$field] !== '' && $choice[$field] !== null) {
+                $indexes[(int) $choice[$field]] = true;
+            }
+        }
+        foreach (is_array($choice['cena_indexes'] ?? null) ? $choice['cena_indexes'] : [] as $index) {
+            $indexes[(int) $index] = true;
+        }
+
+        foreach ($headers as $index => $header) {
+            $label = $this->scalarHeaderLabel($header);
+            $kind = \App\Support\PredmerHeaderColumns::kind($label);
+            if (in_array($kind, ['cena', 'cena_rad', 'cena_materijal', 'ukupno'], true) || $this->headerLooksLikePrice($label)) {
+                $indexes[(int) $index] = true;
+            }
+        }
+
+        return $indexes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $sheetGrid
+     * @param  array<int, true>  $priceIndexes
+     * @param  array<int, string>  $headerLabels
+     * @return array{cols: list<array{w: int}>, rows: list<array{h: int, cells: list<array<string, mixed>>}>}
+     */
+    private function blankTechnicalPriceColumns(array $sheetGrid, array $priceIndexes, array $headerLabels): array
+    {
+        $rows = [];
+        foreach (is_array($sheetGrid['rows'] ?? null) ? $sheetGrid['rows'] : [] as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $cells = [];
+            foreach (is_array($row['cells'] ?? null) ? $row['cells'] : [] as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                unset($cell['formula']);
+                $index = isset($cell['i']) ? (int) $cell['i'] : null;
+                if ($index !== null && isset($priceIndexes[$index]) && empty($cell['skip'])) {
+                    $text = mb_strtolower(trim((string) ($cell['t'] ?? '')));
+                    $header = $headerLabels[$index] ?? '';
+                    if ($header === '' || $text !== $header) {
+                        $cell['t'] = '';
+                    }
+                }
+                $cells[] = $cell;
+            }
+            $rows[] = [
+                'h' => (int) ($row['h'] ?? 0),
+                'cells' => $cells,
+            ];
+        }
+
+        $cols = [];
+        foreach (is_array($sheetGrid['cols'] ?? null) ? $sheetGrid['cols'] : [] as $col) {
+            $cols[] = ['w' => max(28, (int) (is_array($col) ? ($col['w'] ?? 72) : 72))];
+        }
+
+        return ['cols' => $cols, 'rows' => $rows];
+    }
+
+    /**
+     * @param  array<string, mixed>  $gridRows
+     * @param  list<mixed>  $headers
+     * @param  array<int, true>  $priceIndexes
+     * @param  array<int, string>  $headerLabels
+     * @return array{cols: list<array{w: int}>, rows: list<array{h: int, cells: list<array<string, mixed>>}>}|null
+     */
+    private function technicalGridFromStoredRows(array $gridRows, array $headers, array $priceIndexes, array $headerLabels): ?array
+    {
+        if ($headers === [] && $gridRows === []) {
+            return null;
+        }
+
+        $width = count($headers);
+        foreach ($gridRows as $row) {
+            if (is_array($row) && is_array($row['cells'] ?? null)) {
+                $width = max($width, count($row['cells']));
+            }
+        }
+        if ($width < 1) {
+            return null;
+        }
+
+        $headerCells = [];
+        for ($index = 0; $index < $width; $index++) {
+            $label = $this->scalarHeaderLabel($headers[$index] ?? '');
+            if (isset($priceIndexes[$index])) {
+                $label = $headerLabels[$index] ?? $label;
+            }
+            $headerCells[] = ['i' => $index, 't' => $label];
+        }
+
+        $rows = [['h' => 0, 'cells' => $headerCells]];
+        foreach ($gridRows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $values = array_values(is_array($row['cells'] ?? null) ? $row['cells'] : []);
+            $cells = [];
+            for ($index = 0; $index < $width; $index++) {
+                $text = $this->scalarHeaderLabel($values[$index] ?? '');
+                if (isset($priceIndexes[$index])) {
+                    $text = '';
+                }
+                $cells[] = ['i' => $index, 't' => $text];
+            }
+            $rows[] = ['h' => (int) ($row['height_px'] ?? 0), 'cells' => $cells];
+        }
+
+        return [
+            'cols' => array_fill(0, $width, ['w' => 96]),
+            'rows' => $rows,
+        ];
     }
 
     private function storeTechnicalLineChange(Request $request, OfferComparison $comparison)

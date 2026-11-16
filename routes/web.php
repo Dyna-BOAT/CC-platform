@@ -827,6 +827,10 @@ Route::middleware('auth')->group(function () {
         ->name('tender.folder');
     Route::post('/tenders/{tender}/folder-komentari', [TenderController::class, 'storeDokumentComment'])
         ->name('tender.folder.comments.store');
+    Route::put('/tenders/{tender}/folder-komentari/{dokumentComment}', [TenderController::class, 'updateDokumentComment'])
+        ->name('tender.folder.comments.update');
+    Route::delete('/tenders/{tender}/folder-komentari/{dokumentComment}', [TenderController::class, 'destroyDokumentComment'])
+        ->name('tender.folder.comments.destroy');
 
     Route::get('/projects/{project}/download/{path}', [ProjectController::class, 'download'])
         ->where('path', '.*')

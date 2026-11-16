@@ -1565,6 +1565,56 @@ class TenderController extends Controller
             ->with('success', 'Komentar dokumenta je sačuvan.');
     }
 
+    public function updateDokumentComment(Request $request, Tender $tender, TenderDokumentComment $dokumentComment)
+    {
+        $this->assertOwnDokumentComment($request, $tender, $dokumentComment);
+
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:5000'],
+            'return_path' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $dokumentComment->update(['body' => trim($data['body'])]);
+
+        return $this->redirectToDokumentComment($tender, $dokumentComment, $data['return_path'] ?? null)
+            ->with('success', 'Komentar je izmenjen.');
+    }
+
+    public function destroyDokumentComment(Request $request, Tender $tender, TenderDokumentComment $dokumentComment)
+    {
+        $this->assertOwnDokumentComment($request, $tender, $dokumentComment);
+        $returnPath = $request->input('return_path');
+        $dokumentComment->delete();
+
+        return $this->redirectToDokumentComment($tender, $dokumentComment, is_string($returnPath) ? $returnPath : null)
+            ->with('success', 'Komentar je obrisan.');
+    }
+
+    private function assertOwnDokumentComment(Request $request, Tender $tender, TenderDokumentComment $dokumentComment): void
+    {
+        abort_unless(
+            TenderTeamAccess::canReviewIncomingDocumentation($request->user(), $tender),
+            403,
+            'Nemate pristup komentarisanju tenderske dokumentacije.'
+        );
+        abort_unless((int) $dokumentComment->tender_id === (int) $tender->id, 404);
+        abort_unless((int) $dokumentComment->user_id === (int) $request->user()->id, 403, 'Možete menjati samo svoj komentar.');
+    }
+
+    private function redirectToDokumentComment(Tender $tender, TenderDokumentComment $dokumentComment, ?string $returnPath)
+    {
+        $path = trim((string) $returnPath, "/ \t\n\r\0\x0B");
+        if ($path === '') {
+            $path = dirname((string) $dokumentComment->source_path);
+        }
+        $rootPrefix = 'Tenderi/'.$tender->name;
+
+        return redirect()->route('tender.folder', [
+            'tender' => $tender->id,
+            'path' => $path !== '.' ? $path : $rootPrefix,
+        ]);
+    }
+
     public function markIzvodjenjeDokumenta(Request $request)
     {
         abort_unless(TenderIzvodjenjeDocs::canDefine(auth()->user()), 403, 'Dokumenta za izvođenje označava koordinator projekta.');
