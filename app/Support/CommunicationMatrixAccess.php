@@ -49,7 +49,7 @@ class CommunicationMatrixAccess
             return true;
         }
 
-        foreach ($user->roles()->pluck('name') as $roleName) {
+        foreach ($user->getRoleNames() as $roleName) {
             if (str_starts_with(mb_strtolower((string) $roleName), 'rukovodilac')) {
                 return true;
             }
@@ -66,6 +66,19 @@ class CommunicationMatrixAccess
         }
 
         $email = mb_strtolower(trim((string) $user->email));
+
+        if ($project->relationLoaded('communicationPlan')) {
+            return $project->communicationPlan->contains(function ($row) use ($user, $email) {
+                if ($row->inactive) {
+                    return false;
+                }
+                if ((int) ($row->user_id ?? 0) === (int) $user->id) {
+                    return true;
+                }
+
+                return $email !== '' && mb_strtolower(trim((string) ($row->email ?? ''))) === $email;
+            });
+        }
 
         return $project->communicationPlan()
             ->where('inactive', false)

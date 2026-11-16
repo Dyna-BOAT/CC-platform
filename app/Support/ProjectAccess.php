@@ -38,6 +38,13 @@ class ProjectAccess
             return true;
         }
 
+        if ($project->relationLoaded('communicationPlan')) {
+            return $project->communicationPlan->contains(function ($row) use ($user) {
+                return (int) ($row->user_id ?? 0) === (int) $user->id
+                    || (string) ($row->email ?? '') === (string) $user->email;
+            });
+        }
+
         return $project->communicationPlan()
             ->where(function ($q) use ($user) {
                 $q->where('user_id', $user->id)

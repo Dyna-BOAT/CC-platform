@@ -64,6 +64,11 @@
                         <a href="{{ route('projects.overview', $project) }}" class="btn btn-sm btn-primary">
                             <i class="bi bi-box-arrow-up-right"></i> Otvori projekat
                         </a>
+                        @if(\App\Support\ProjectDeadlinesAccess::canViewProjectCalendar($u, $project))
+                            <a href="{{ route('projects.deadlines', $project) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-calendar-event"></i> Kalendar rokova
+                            </a>
+                        @endif
 
                         @if($canGantt || $canProcurementPlan || $canSchedule || $canImportSchedule)
                             <div class="dropdown">

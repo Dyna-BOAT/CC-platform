@@ -32,11 +32,11 @@ class ProjectDeadlinesAccess
             return true;
         }
 
-        if (CommunicationMatrixAccess::isOnProjectMatrix($user, $project)) {
+        if (CommunicationMatrixAccess::canManage($user)) {
             return true;
         }
 
-        if (CommunicationMatrixAccess::canManage($user)) {
+        if (CommunicationMatrixAccess::isOnProjectMatrix($user, $project)) {
             return true;
         }
 
