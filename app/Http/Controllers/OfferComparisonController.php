@@ -8680,26 +8680,6 @@ class OfferComparisonController extends Controller
         if (! preg_match('/^(g:\d+|p:[a-z]{2,12})$/', $cellKey)) {
             return false;
         }
-        if (in_array($cellKey, ['p:cena', 'p:ukupno'], true)) {
-            return false;
-        }
-        if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
-            $index = (int) $match[1];
-            foreach (['cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
-                $column = $this->predmerColumnIndex($comparison, $line, $role);
-                if ($column !== null && $column === $index) {
-                    return false;
-                }
-            }
-            $grid = $this->excelGridForLine($comparison, $line);
-            $headers = is_array($grid) && is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
-            $label = $this->scalarHeaderLabel($headers[$index] ?? '');
-            $kind = \App\Support\PredmerHeaderColumns::kind($label);
-            if (in_array($kind, ['cena', 'cena_rad', 'cena_materijal', 'ukupno'], true) || ($label !== '' && $this->headerLooksLikePrice($label))) {
-                return false;
-            }
-        }
-
         return true;
     }
 

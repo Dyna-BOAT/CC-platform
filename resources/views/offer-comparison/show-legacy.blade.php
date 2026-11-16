@@ -704,7 +704,7 @@
                 <p class="small text-danger mb-0">{{ $comparison->error_message }}</p>
             @endif
             @if(!empty($predmerOnly))
-                <p class="small mb-0">Predmer je prikazan bez ponuđača. Kolone cene su prazne. Olovka na ostalim ćelijama čuva izmenu, original ostaje.</p>
+                <p class="small mb-0">Predmer je bez ponuđača. Jedinična i ukupna cena su prazne. Olovka na ćeliji unosi izmenu, a original se ne prepisuje.</p>
             @elseif(!empty($hidePredmerPrices))
                 <p class="small mb-0">Izlazna ponuda je konačno odobrena. Predmer je otvoren bez jediničnih cena i ukupnih iznosa.</p>
             @endif

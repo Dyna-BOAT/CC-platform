@@ -795,10 +795,13 @@
                                     }
                                 @endphp
                                 <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
+                                    @php
+                                        $hidePriceHeader = ! empty($predmerOnly) && in_array($headerField, ['cena', 'ukupno'], true);
+                                    @endphp
                                     <span class="d-inline-flex align-items-start gap-1">
                                         <span>
-                                            {{ is_scalar($headerLabel) ? $headerLabel : '' }}
-                                            @if($headerRole)
+                                            {{ $hidePriceHeader ? '' : (is_scalar($headerLabel) ? $headerLabel : '') }}
+                                            @if($headerRole && ! $hidePriceHeader)
                                                 <span class="badge text-bg-light border fw-normal d-block mt-1">{{ $headerRole }}</span>
                                             @endif
                                         </span>
@@ -812,7 +815,7 @@
                         @foreach(['Oznaka', 'Šifra / rb', 'Opis predmer', 'JM', 'Predmer kol.', 'Predmer jc', 'Predmer uk.', 'Isporuka predmer'] as $legacyIndex => $legacyLabel)
                         <th @if($legacyIndex === 1) class="oc-pin oc-pin-sifra" data-oc-pin="p-1" @elseif($legacyIndex === 2) class="oc-pin oc-pin-opis" data-oc-pin="p-2" @endif>
                             <span class="d-inline-flex align-items-start gap-1">
-                                <span>{{ $legacyLabel }}</span>
+                                <span>{{ (! empty($predmerOnly) && in_array($legacyIndex, [5, 6], true)) ? '' : $legacyLabel }}</span>
                                 <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu za Excel">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
@@ -1238,16 +1241,22 @@
                                         $isJmCell = $headerKind === 'jm'
                                             || ($blockFormulaJm !== null && (int) $cellIndex === (int) $blockFormulaJm);
                                         $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && (
-                                            $headerKind === 'cena'
+                                            in_array($headerKind, ['cena', 'cena_rad', 'cena_materijal'], true)
                                             || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena)
                                             || ($blockFormulaCenaRad !== null && (int) $cellIndex === (int) $blockFormulaCenaRad)
                                             || ($blockFormulaCenaMat !== null && (int) $cellIndex === (int) $blockFormulaCenaMat)
                                         );
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
+                                        $blankPriceColumn = ! empty($predmerOnly) && $isPriceCell;
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null)));
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
-                                        if (! empty($hidePredmerPrices) && $isPriceCell) {
+                                        if (! empty($blankPriceColumn)) {
+                                            $originalPrice = '';
+                                            $displayPrice = '';
+                                            $gridCell = '';
+                                            $formulaText = '';
+                                        } elseif (! empty($hidePredmerPrices) && $isPriceCell) {
                                             $originalPrice = '—';
                                             $displayPrice = '—';
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
@@ -1316,7 +1325,7 @@
                                             'matchKey' => $matchKey !== '' ? $matchKey : ('line:'.$lineId),
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
-                                            'canWrite' => $canWriteCell && (empty($predmerOnly) || ! $isPriceCell),
+                                            'canWrite' => $canWriteCell,
                                             'fiEdit' => $isCenaCell && $canOpenFiForm,
                                             'showOriginalAndIzmena' => $showDualPredmer,
                                             'valueReplacesCell' => $isSifraCell,
@@ -1350,11 +1359,13 @@
                                                 <div class="text-muted small js-oc-sifra-bilo">Bilo: {{ $gridCell !== '' ? $gridCell : '—' }}</div>
                                             @endif
                                         @elseif($isPriceCell)
+                                            @unless(! empty($blankPriceColumn))
                                             <span class="oc-cell-original-label">Original</span>
+                                            @endunless
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice }}</span>@if($predmerKind === 'cena'){!! $predmerFiBadgeHtml !!}@endif
+                                                  @if($excelAddr !== '' && empty($blankPriceColumn)) title="{{ $excelAddr }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn)){!! $predmerFiBadgeHtml !!}@endif
                                         @else
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value"
@@ -1442,7 +1453,12 @@
                                 if ($pCenaNote !== '') {
                                     $dispCena = $origCena;
                                 }
-                                if (! empty($hidePredmerPrices)) {
+                                if (! empty($predmerOnly)) {
+                                    $origCena = '';
+                                    $origUkupno = '';
+                                    $dispCena = '';
+                                    $dispUkupno = '';
+                                } elseif (! empty($hidePredmerPrices)) {
                                     $origCena = '—';
                                     $origUkupno = '—';
                                     $dispCena = '—';
@@ -1456,7 +1472,7 @@
                                     'matchKey' => $pMatch,
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
-                                    'canWrite' => $canWriteCell && empty($predmerOnly),
+                                    'canWrite' => $canWriteCell,
                                     'fiEdit' => $canOpenFiForm,
                                     'showOriginalAndIzmena' => true,
                                     'forceSingleLine' => true,
@@ -1469,7 +1485,7 @@
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"
                                 data-bid-id="">
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell && empty($predmerOnly)])
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="ukupno"
                                       data-oc-original="{{ $origUkupno }}">{{ $dispUkupno }}</span>
