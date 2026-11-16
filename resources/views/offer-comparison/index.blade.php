@@ -35,6 +35,39 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if(session('popup_error'))
+        <script>alert(@json(session('popup_error')));</script>
+    @endif
+    <script>
+    function objaviVarijantu(form) {
+        var version = form.getAttribute('data-version') || '';
+        if (!confirm('Objaviti varijantu v' + version + '? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.')) {
+            return false;
+        }
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }).then(function (response) {
+            if (response.status === 422) {
+                return response.json().then(function (data) {
+                    alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+                });
+            }
+            if (response.redirected && response.url) {
+                window.location = response.url;
+                return;
+            }
+            window.location.reload();
+        }).catch(function () {
+            HTMLFormElement.prototype.submit.call(form);
+        });
+        return false;
+    }
+    </script>
 
     @if($canManagePredmerSource ?? false)
         <div class="card mb-4">
@@ -239,7 +272,12 @@
                                     @endphp
                                     <div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1 bg-white">
                                         @if($draft->isPublished())
-                                            <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata {{ $sentLabel }}</span>
+                                            <div>
+                                                <span class="badge text-bg-success">Poslata {{ $sentLabel }}</span>
+                                                @if(filled($sentPonuda->mail_za ?? null))
+                                                    <div class="small">{{ $sentPonuda->mail_za }}</div>
+                                                @endif
+                                            </div>
                                         @else
                                             <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Radno v{{ $draft->version_no }}</span>
                                         @endif
@@ -254,7 +292,8 @@
                                                     </form>
                                                     @if($c->tender_id && ! $draft->isPublished())
                                                         <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}" class="mb-0 d-flex flex-wrap gap-1"
-                                                              onsubmit="return confirm('Objaviti varijantu v{{ $draft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
+                                                              data-version="{{ $draft->version_no }}"
+                                                              onsubmit="return objaviVarijantu(this);">
                                                             @csrf
                                                             <select name="dodatne" class="form-select form-select-sm" style="width:auto;">
                                                                 <option value="0">Bez dodatnih</option>
@@ -289,7 +328,10 @@
                                 @if($metaPonudaId > 0 && ! in_array($metaPonudaId, $linkedSentIds, true))
                                     @php $sentPonuda = ($sentPonude ?? collect())[$metaPonudaId] ?? null; @endphp
                                     <div class="border rounded px-2 py-1 bg-white">
-                                        <span class="badge text-bg-success"><i class="bi bi-send me-1"></i>Poslata {{ $sentPonuda ? 'v'.$sentPonuda->verzija_br : '' }}</span>
+                                        <span class="badge text-bg-success">Poslata {{ $sentPonuda ? 'v'.$sentPonuda->verzija_br : '' }}</span>
+                                        @if(filled($sentPonuda->mail_za ?? null))
+                                            <div class="small">{{ $sentPonuda->mail_za }}</div>
+                                        @endif
                                     </div>
                                 @endif
                                 </div>

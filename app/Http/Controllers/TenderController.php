@@ -499,7 +499,7 @@ class TenderController extends Controller
             'user_id' => Auth::id(),
             'prihvacena' => $request->prihvacena ?? 'ne',
             'vrednost' => $request->vrednost,
-            'valuta' => $request->valuta ?? 'RSD',
+            'valuta' => $request->valuta ?? 'EUR',
             'pocetak_radova' => $request->pocetak_radova,
             'datum_predavanja' => $request->datum_predavanja,
             'verzija_br' => $nextVersion,
@@ -820,7 +820,7 @@ class TenderController extends Controller
 
         $ponuda->update([
             'vrednost' => $request->vrednost,
-            'valuta' => $request->valuta ?? 'RSD',
+            'valuta' => $request->valuta ?? 'EUR',
             'pocetak_radova' => $request->pocetak_radova,
             'datum_predavanja' => $request->datum_predavanja,
             'prihvacena' => $request->prihvacena ?? 'ne',

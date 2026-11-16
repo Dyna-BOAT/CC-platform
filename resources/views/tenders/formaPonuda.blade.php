@@ -48,8 +48,8 @@
                 <div class="col-md-4">
                     <label class="form-label small">Valuta</label>
                     <select name="valuta" class="form-control form-control-sm">
-                        <option value="RSD" selected>RSD</option>
-                        <option value="EUR">EUR</option>
+                        <option value="EUR" selected>EUR</option>
+                        <option value="RSD">RSD</option>
                     </select>
                 </div>
             </div>
@@ -112,7 +112,7 @@
                 @forelse($tender->ponuda as $p)
                 <tr>
                     <td>{{ $p->verzija_br }}</td>
-                    <td>{{ number_format($p->vrednost, 2, ',', '.') }} {{ $p->valuta ?? 'RSD' }}</td>
+                    <td>{{ number_format($p->vrednost, 2, ',', '.') }} {{ $p->valuta ?? 'EUR' }}</td>
                     <td>{{ $p->pocetak_radova ? \Carbon\Carbon::parse($p->pocetak_radova)->format('d.m.Y') : '-' }}</td>
                     <td>{{ $p->datum_predavanja ? \Carbon\Carbon::parse($p->datum_predavanja)->format('d.m.Y') : '-' }}</td>
 
@@ -223,8 +223,8 @@
                                         <div class="col-md-4">
                                             <label class="form-label small">Valuta</label>
                                             <select name="valuta" class="form-control form-control-sm">
-                                                <option value="RSD" {{ ($p->valuta ?? 'RSD') === 'RSD' ? 'selected' : '' }}>RSD</option>
-                                                <option value="EUR" {{ ($p->valuta ?? 'RSD') === 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                <option value="EUR" {{ ($p->valuta ?? 'EUR') === 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                <option value="RSD" {{ ($p->valuta ?? 'EUR') === 'RSD' ? 'selected' : '' }}>RSD</option>
                                             </select>
                                         </div>
                                     </div>

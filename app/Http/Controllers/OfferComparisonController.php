@@ -5168,7 +5168,17 @@ class OfferComparisonController extends Controller
         $this->ensureDraftTable();
         $this->abortUnlessCanEditObrada($comparison);
         abort_unless((int) $draft->offer_comparison_id === (int) $comparison->id, 404);
-        abort_if($draft->isPublished(), 403, 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+        if ($draft->isPublished()) {
+            $message = 'Ova varijanta je već sačuvana kao izlazna ponuda.';
+            if ($request->header('X-Inertia')) {
+                return back()->with('error', $message);
+            }
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return back()->with('popup_error', $message);
+        }
         if (! $comparison->tender_id) {
             return back()->with('error', 'Izlazna ponuda se otvara samo kada je analiza vezana za tender.');
         }
@@ -5678,7 +5688,7 @@ class OfferComparisonController extends Controller
                 'user_id' => Auth::id(),
                 'prihvacena' => 'ne',
                 'vrednost' => $composed['total'] ?: null,
-                'valuta' => 'RSD',
+                'valuta' => 'EUR',
                 'verzija_br' => $nextVersion,
                 'napomene' => 'Formirano iz analize ponuda #'.$comparison->id,
             ]);

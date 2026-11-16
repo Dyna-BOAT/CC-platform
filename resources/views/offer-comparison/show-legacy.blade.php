@@ -771,6 +771,39 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if(session('popup_error'))
+        <script>alert(@json(session('popup_error')));</script>
+    @endif
+    <script>
+    function objaviVarijantu(form) {
+        var version = form.getAttribute('data-version') || '';
+        if (!confirm('Objaviti varijantu v' + version + '? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.')) {
+            return false;
+        }
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }).then(function (response) {
+            if (response.status === 422) {
+                return response.json().then(function (data) {
+                    alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+                });
+            }
+            if (response.redirected && response.url) {
+                window.location = response.url;
+                return;
+            }
+            window.location.reload();
+        }).catch(function () {
+            HTMLFormElement.prototype.submit.call(form);
+        });
+        return false;
+    }
+    </script>
     @if($comparison->error_message)
         <div class="alert alert-danger">{{ $comparison->error_message }}</div>
     @endif
@@ -870,7 +903,8 @@
                     @endphp
                     @if($openDraft && $comparison->tender_id && ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                         <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$comparison, $openDraft]) }}" class="d-flex flex-wrap align-items-center gap-1"
-                              onsubmit="return confirm('Objaviti varijantu v{{ $openDraft->version_no }}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.');">
+                              data-version="{{ $openDraft->version_no }}"
+                              onsubmit="return objaviVarijantu(this);">
                             @csrf
                             <select name="dodatne" class="form-select form-select-sm" style="width:auto;">
                                 <option value="0">Bez dodatnih pozicija</option>

@@ -974,7 +974,13 @@ function publishDraft() {
     if (!window.confirm(`Objaviti varijantu v${openDraft.value.version_no}? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.`)) {
         return;
     }
-    router.post(openDraft.value.publish_url, { dodatne: publishDodatne.value }, { preserveScroll: false });
+    router.post(openDraft.value.publish_url, { dodatne: publishDodatne.value }, {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            const message = page.props.flash?.error;
+            if (message) window.alert(message);
+        },
+    });
 }
 
 function downloadObrada() {
