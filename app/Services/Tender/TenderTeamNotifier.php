@@ -5,7 +5,9 @@ namespace App\Services\Tender;
 use App\Models\Tender;
 use App\Models\User;
 use App\Notifications\TenderOtvorenNotification;
+use App\Notifications\TenderStatusPromenaNotification;
 use App\Notifications\TenderTimDodatNotification;
+use App\Notifications\TenderVarijantaPoslataNotification;
 use App\Support\NotificationSubscriptions;
 use App\Support\TenderDepartmentRoles;
 use App\Support\TenderSektori;
@@ -76,5 +78,94 @@ class TenderTeamNotifier
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Kreator iz Istraživanja i razvoja dobija poruku kad neko drugi promeni status tendera.
+     */
+    public function statusChanged(Tender $tender, string $oldStatus, string $newStatus, ?User $actor): void
+    {
+        $creatorId = (int) ($tender->created_by ?? 0);
+        if ($creatorId <= 0 || $oldStatus === $newStatus) {
+            return;
+        }
+        if ($actor && (int) $actor->id === $creatorId) {
+            return;
+        }
+
+        try {
+            $creator = $this->researchCreator($tender);
+            if (! $creator) {
+                return;
+            }
+
+            $recipients = NotificationSubscriptions::filterUsers(
+                collect([$creator]),
+                TenderStatusPromenaNotification::class
+            );
+            if ($recipients->isEmpty()) {
+                return;
+            }
+
+            Notification::send($recipients, new TenderStatusPromenaNotification(
+                tenderId: (int) $tender->id,
+                tenderName: (string) $tender->name,
+                oldStatus: $oldStatus,
+                newStatus: $newStatus,
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Obaveštenje o promeni statusa tendera nije poslato.', [
+                'tender_id' => $tender->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Isti kreator dobija poruku kad je varijanta tenderske ponude poslata mejlom.
+     */
+    public function variantSent(Tender $tender, string $variantLabel, string $recipientEmail): void
+    {
+        try {
+            $creator = $this->researchCreator($tender);
+            if (! $creator) {
+                return;
+            }
+
+            $recipients = NotificationSubscriptions::filterUsers(
+                collect([$creator]),
+                TenderVarijantaPoslataNotification::class
+            );
+            if ($recipients->isEmpty()) {
+                return;
+            }
+
+            Notification::send($recipients, new TenderVarijantaPoslataNotification(
+                tenderId: (int) $tender->id,
+                tenderName: (string) $tender->name,
+                variantLabel: $variantLabel,
+                recipientEmail: $recipientEmail,
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Obaveštenje o poslatoj varijanti tenderske ponude nije poslato.', [
+                'tender_id' => $tender->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function researchCreator(Tender $tender): ?User
+    {
+        $creatorId = (int) ($tender->created_by ?? 0);
+        if ($creatorId <= 0) {
+            return null;
+        }
+
+        $creator = User::query()->active()->find($creatorId);
+        if (! $creator || ! $creator->hasAnyRole(['Istraživanje i razvoj', 'Istrazivanje i razvoj'])) {
+            return null;
+        }
+
+        return $creator;
     }
 }

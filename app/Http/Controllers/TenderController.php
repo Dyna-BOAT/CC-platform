@@ -61,6 +61,8 @@ class TenderController extends Controller
         'Rukovodilac službe nabavke',
         'Rukovodilac projektnog biroa',
         'Rukovodilac sektora projektovanja',
+        'Rukovodilac sektora za MEP',
+        'Rukovodilac sektora MEP',
         'Rukovodilac pravne službe',
         'Istraživanje i razvoj',
     ];
@@ -578,6 +580,15 @@ class TenderController extends Controller
                 return back()->with('error', 'Ponuda je sačuvana. Mejl nije poslat: '.$e->getMessage());
             }
 
+            $variantLabel = $staged
+                ? 'varijanta v'.$staged['draft']->version_no.' (ponuda v'.$ponuda->verzija_br.')'
+                : 'ponuda v'.$ponuda->verzija_br;
+            app(TenderTeamNotifier::class)->variantSent(
+                $tender,
+                $variantLabel,
+                (string) $request->input('mail_za')
+            );
+
             return back()->with('success', 'Ponuda je sačuvana i mejl je poslat.');
         }
 
@@ -907,11 +918,19 @@ class TenderController extends Controller
         $request->validate($this->sektoriValidationRules());
         $sektori = TenderSektori::sanitizeList($request->input('sektori', []));
         $data = $this->applySektoriToTenderData($request->except(['sektori', '_token', '_method']), $sektori);
+        $oldStatus = trim((string) ($tender->status ?? ''));
 
         try {
             $tender->update($data);
         } catch (Exception $e) {
             dd($e->getMessage());
+        }
+
+        if ($request->exists('status')) {
+            $newStatus = trim((string) ($tender->status ?? ''));
+            if ($newStatus !== $oldStatus) {
+                app(TenderTeamNotifier::class)->statusChanged($tender, $oldStatus, $newStatus, auth()->user());
+            }
         }
 
         return redirect()->route('tenders.index')

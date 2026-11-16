@@ -143,7 +143,7 @@
                         'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
                         'Referent tehnicke pripreme','Referent tehničke pripreme',
                         'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
-                        'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
+                        'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac sektora za MEP','Rukovodilac sektora MEP','Rukovodilac pravne službe',
                         'Koordinator projekta',
                         'Istraživanje i razvoj'
                     ]))
@@ -193,7 +193,7 @@
                 'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
                 'Referent tehnicke pripreme','Referent tehničke pripreme',
                 'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
-                'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
+                'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac sektora za MEP','Rukovodilac sektora MEP','Rukovodilac pravne službe',
                 'Istraživanje i razvoj'
             ]) || \App\Support\TenderProcessAccess::canManageProcess(auth()->user()))
                 <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProjectModal">
@@ -414,8 +414,8 @@
                                     <a href="{{ route('tenders.analiza-dokumentacije', $tender) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-stars"></i><span>Analiza dokumentacije</span>
                                     </a>
-                                    <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary">
-                                        <i class="bi bi-clipboard2-data"></i><span>Analiza ponuda</span>
+                                    <a href="{{ route('offer-comparison.index', ['tender_id' => $tender->id]) }}" class="btn btn-outline-primary tender-offer-analysis-action">
+                                        <i class="bi bi-clipboard2-data"></i><span>Analiza i priprema izlazne ponude</span>
                                     </a>
                                     <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-outline-primary">
                                         <i class="bi bi-send-check"></i><span>Izlazne ponude</span>
@@ -665,12 +665,12 @@
     .tender-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
     .tender-actions .btn{display:flex;align-items:center;justify-content:flex-start;gap:.5rem;text-align:left;font-size:.85rem;padding:.55rem .65rem}
     .tender-actions .btn .bi{flex:0 0 1rem}
-    .tender-project-action,.tender-delete-action{grid-column:1/-1}
+    .tender-offer-analysis-action,.tender-project-action,.tender-delete-action{grid-column:1/-1}
     @media(max-width:767.98px){
         .tender-list-toolbar{padding:.85rem}
         .tender-card .accordion-body{padding:.75rem}
         .tender-actions{grid-template-columns:1fr}
-        .tender-project-action,.tender-delete-action{grid-column:auto}
+        .tender-offer-analysis-action,.tender-project-action,.tender-delete-action{grid-column:auto}
     }
 </style>
 @endpush
