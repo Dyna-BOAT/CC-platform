@@ -989,7 +989,7 @@
                                 ? $comparison->meta['jc_izmena_pick'][(string) $lineId]
                                 : [];
                             $rowNotes = is_array(($cellNotes ?? [])[$matchKey] ?? null) ? $cellNotes[$matchKey] : [];
-                            $canWriteCell = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false);
+                            $canWriteCell = (($canEditObrada ?? false) || ! empty($predmerOnly)) && ! ($izlaznaLocked ?? false);
                             $composedRow = $composedByLine->get($lineId);
                             $pecatLinije = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
                             $pecatLinija = is_array($pecatLinije[(string) $lineId] ?? null) ? $pecatLinije[(string) $lineId] : null;
@@ -1316,7 +1316,7 @@
                                             'matchKey' => $matchKey !== '' ? $matchKey : ('line:'.$lineId),
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
-                                            'canWrite' => $canWriteCell,
+                                            'canWrite' => $canWriteCell && (empty($predmerOnly) || ! $isPriceCell),
                                             'fiEdit' => $isCenaCell && $canOpenFiForm,
                                             'showOriginalAndIzmena' => $showDualPredmer,
                                             'valueReplacesCell' => $isSifraCell,
@@ -1338,7 +1338,7 @@
                                             @if($naknadniRadovi)
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
-                                            @if($canWriteCell)
+                                            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                                 <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
                                         @endif
@@ -1362,7 +1362,7 @@
                                                   @if($predmerKind) data-oc-predmer-kind="{{ $predmerKind }}" @endif
                                                   data-oc-original="{{ $gridCell !== '' ? $gridCell : '' }}">{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
                                         @endif
-                                        @if($formulaText !== '')
+                                        @if($formulaText !== '' && (empty($hidePredmerPrices) || ! $isPriceCell))
                                             <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
                                         @endif
                                     </td>
@@ -1456,7 +1456,7 @@
                                     'matchKey' => $pMatch,
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
-                                    'canWrite' => $canWriteCell,
+                                    'canWrite' => $canWriteCell && empty($predmerOnly),
                                     'fiEdit' => $canOpenFiForm,
                                     'showOriginalAndIzmena' => true,
                                     'forceSingleLine' => true,
@@ -1469,7 +1469,7 @@
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"
                                 data-bid-id="">
-                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell])
+                                @include('offer-comparison.partials.cell-note', ['matchKey' => $pMatch, 'cellKey' => 'p:ukupno', 'note' => $rowNotes['p:ukupno'] ?? null, 'canWrite' => $canWriteCell && empty($predmerOnly)])
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="ukupno"
                                       data-oc-original="{{ $origUkupno }}">{{ $dispUkupno }}</span>

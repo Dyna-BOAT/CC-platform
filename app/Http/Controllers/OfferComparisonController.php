@@ -1198,8 +1198,9 @@ class OfferComparisonController extends Controller
         OfferComparisonComposer $composer
     ) {
         $this->ensureTables();
-        if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
-            return $this->showTechnicalOnly($request, $comparison);
+        $predmerOnly = TenderTeamAccess::isDocumentationRestrictedUser($request->user());
+        if ($predmerOnly) {
+            $this->authorizeTechnicalOnlyComparison($request, $comparison);
         }
 
         $gridFragment = $request->boolean('grid_fragment');
@@ -1362,6 +1363,13 @@ class OfferComparisonController extends Controller
         $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison, metaOnly: $gridFragment), true);
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
+        if ($predmerOnly) {
+            $canEditObrada = false;
+            $canAdjustSelectedFi = false;
+            $showPositionTracking = false;
+            $hidePredmerPrices = true;
+            $comparison->setRelation('bids', collect());
+        }
         $sheetFilterSelected = count($pick['sheets']) === 1
             ? $this->packSheet($pick['sheets'][0]['file'], $pick['sheets'][0]['sheet'])
             : '';
@@ -1375,6 +1383,7 @@ class OfferComparisonController extends Controller
                 'canAdjustSelectedFi',
                 'cellNotes',
                 'hidePredmerPrices',
+                'predmerOnly',
                 'izlaznaLocked',
                 'marginDefined',
                 'marginPercent',
@@ -1404,7 +1413,9 @@ class OfferComparisonController extends Controller
                 'missing_materijal_count' => (int) ($diff['missing_materijal_count'] ?? 0),
                 'line_count' => $linesTotal,
                 'selected_count' => (int) ($selectedComposed['selected_count'] ?? 0),
-                'total' => OfferPriceFormat::format($selectedComposed['total'] ?? ($composed['total'] ?? 0), $priceFormat),
+                'total' => $predmerOnly
+                    ? '—'
+                    : OfferPriceFormat::format($selectedComposed['total'] ?? ($composed['total'] ?? 0), $priceFormat),
             ]);
         }
 
@@ -1514,6 +1525,7 @@ class OfferComparisonController extends Controller
             'stampedBidIds',
             'pecatIstorija',
             'hidePredmerPrices',
+            'predmerOnly',
             'formulaErrors',
             'showPositionTracking'
         ));
@@ -1960,7 +1972,7 @@ class OfferComparisonController extends Controller
     {
         $this->ensureTables();
         if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
-            abort(403, 'Predmer je samo za pregled i kopiranje. Komentare ostavljate na dokumentima.');
+            return $this->storePredmerIzmenaNote($request, $comparison);
         }
 
         $this->abortUnlessCanEditObrada($comparison);
@@ -2530,6 +2542,10 @@ class OfferComparisonController extends Controller
         $cellKey = $data['cell_key'];
         $line = $comparison->lines()->where('match_key', $matchKey)->first();
         abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
+        if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
+            $this->authorizeTechnicalOnlyComparison($request, $comparison);
+            abort_unless($this->documentationUserMayNoteCell($comparison, $line, $cellKey), 403, 'Izmena je dozvoljena samo na predmeru, bez kolona cene.');
+        }
         if (preg_match('/^b:(\d+):/', $cellKey, $bidMatch)) {
             abort_unless($comparison->bids()->whereKey((int) $bidMatch[1])->exists(), 422, 'Ponuda nije deo ovog poređenja.');
         }
@@ -8583,6 +8599,108 @@ class OfferComparisonController extends Controller
         }
 
         return $pairs;
+    }
+
+    private function storePredmerIzmenaNote(Request $request, OfferComparison $comparison)
+    {
+        $this->authorizeTechnicalOnlyComparison($request, $comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'match_key' => 'required|string|max:191',
+            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12})$/'],
+            'text' => 'nullable|string|max:2000',
+        ]);
+
+        $matchKey = trim($data['match_key']);
+        $cellKey = $data['cell_key'];
+        $text = trim((string) ($data['text'] ?? ''));
+        if (preg_match('/^line:(\d+)$/', $matchKey, $lineKeyMatch)) {
+            $line = $comparison->lines()->whereKey((int) ($lineKeyMatch[1] ?? 0))->first();
+            if ($line) {
+                $matchKey = (string) $line->match_key;
+            }
+        } else {
+            $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        }
+        abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
+        abort_unless(
+            $this->documentationUserMayNoteCell($comparison, $line, $cellKey),
+            403,
+            'Izmena je dozvoljena samo na predmeru, bez kolona cene.'
+        );
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $existingNote = is_array($rowNotes[$cellKey] ?? null) ? $rowNotes[$cellKey] : null;
+        $savedNote = CellNoteHistory::apply(
+            $existingNote,
+            $text,
+            (int) Auth::id(),
+            (string) (Auth::user()?->name ?: 'Korisnik'),
+            now()->format('d.m.Y H:i')
+        );
+        if ($savedNote === null) {
+            unset($rowNotes[$cellKey]);
+        } else {
+            $rowNotes[$cellKey] = $savedNote;
+        }
+        if ($rowNotes === []) {
+            unset($notes[$matchKey]);
+        } else {
+            $notes[$matchKey] = $rowNotes;
+        }
+        $meta['cell_notes'] = $notes;
+        $comparison->update(['meta' => $meta]);
+        $this->logPrep($comparison, $text === '' ? 'celija_obrisana' : 'celija_izmena', $text, [
+            'file' => $line->source_file,
+            'sheet' => $line->source_sheet,
+            'sifra' => $line->sifra,
+            'mesto' => $this->cellPlaceLabel($cellKey),
+            'predmer_only' => true,
+        ]);
+
+        $saved = $rowNotes[$cellKey] ?? null;
+
+        return response()->json([
+            'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
+            'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
+            'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
+            'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
+            'formula_cells' => [],
+            'calc_phases' => ['predmer' => false, 'excel_formulas' => false],
+            'formula_pending' => false,
+            'keep_original' => true,
+        ]);
+    }
+
+    private function documentationUserMayNoteCell(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey): bool
+    {
+        if (! preg_match('/^(g:\d+|p:[a-z]{2,12})$/', $cellKey)) {
+            return false;
+        }
+        if (in_array($cellKey, ['p:cena', 'p:ukupno'], true)) {
+            return false;
+        }
+        if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            $index = (int) $match[1];
+            foreach (['cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
+                $column = $this->predmerColumnIndex($comparison, $line, $role);
+                if ($column !== null && $column === $index) {
+                    return false;
+                }
+            }
+            $grid = $this->excelGridForLine($comparison, $line);
+            $headers = is_array($grid) && is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+            $label = $this->scalarHeaderLabel($headers[$index] ?? '');
+            $kind = \App\Support\PredmerHeaderColumns::kind($label);
+            if (in_array($kind, ['cena', 'cena_rad', 'cena_materijal', 'ukupno'], true) || ($label !== '' && $this->headerLooksLikePrice($label))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function showTechnicalOnly(Request $request, OfferComparison $comparison)

@@ -14,6 +14,7 @@ class BlockTenderCommercialAccess
             'offer-comparison.index',
             'offer-comparison.show',
             'offer-comparison.cell-note',
+            'offer-comparison.cell-history',
         ];
         $isTechnicalAnalysisRoute = $request->route()
             && in_array($request->route()->getName(), $technicalAnalysisRoutes, true);
