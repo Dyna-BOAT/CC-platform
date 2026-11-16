@@ -794,14 +794,14 @@
                                         $headerField = 'jm';
                                     }
                                 @endphp
+                                @if(! empty($predmerOnly) && in_array($headerField, ['cena', 'ukupno'], true))
+                                    @continue
+                                @endif
                                 <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
-                                    @php
-                                        $hidePriceHeader = ! empty($predmerOnly) && in_array($headerField, ['cena', 'ukupno'], true);
-                                    @endphp
                                     <span class="d-inline-flex align-items-start gap-1">
                                         <span>
-                                            {{ $hidePriceHeader ? '' : (is_scalar($headerLabel) ? $headerLabel : '') }}
-                                            @if($headerRole && ! $hidePriceHeader)
+                                            {{ is_scalar($headerLabel) ? $headerLabel : '' }}
+                                            @if($headerRole)
                                                 <span class="badge text-bg-light border fw-normal d-block mt-1">{{ $headerRole }}</span>
                                             @endif
                                         </span>
@@ -813,9 +813,12 @@
                             @endforeach
                         @else
                         @foreach(['Oznaka', 'Šifra / rb', 'Opis predmer', 'JM', 'Predmer kol.', 'Predmer jc', 'Predmer uk.', 'Isporuka predmer'] as $legacyIndex => $legacyLabel)
+                        @if(! empty($predmerOnly) && in_array($legacyIndex, [5, 6], true))
+                            @continue
+                        @endif
                         <th @if($legacyIndex === 1) class="oc-pin oc-pin-sifra" data-oc-pin="p-1" @elseif($legacyIndex === 2) class="oc-pin oc-pin-opis" data-oc-pin="p-2" @endif>
                             <span class="d-inline-flex align-items-start gap-1">
-                                <span>{{ (! empty($predmerOnly) && in_array($legacyIndex, [5, 6], true)) ? '' : $legacyLabel }}</span>
+                                <span>{{ $legacyLabel }}</span>
                                 <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-copy-col" data-oc-col="p-{{ $legacyIndex }}" title="Kopiraj celu kolonu za Excel">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
@@ -875,8 +878,10 @@
                         <th class="oc-pin oc-pin-opis" data-oc-pin="p-2"></th>
                         <th></th>
                         <th></th>
+                        @unless(! empty($predmerOnly))
                         <th></th>
                         <th></th>
+                        @endunless
                         <th></th>
                         @endunless
                         @if(! empty($showPositionTracking))
@@ -1315,6 +1320,9 @@
                                         $dualPriceOrOther = $cellNoteTextDual !== '' && ! $isSifraCell;
                                         $showDualPredmer = ! $isSifraCell && ($isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell));
                                     @endphp
+                                    @if(! empty($blankPriceColumn))
+                                        @continue
+                                    @endif
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
                                         @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
@@ -1465,6 +1473,7 @@
                                     $dispUkupno = '—';
                                 }
                             @endphp
+                            @if(empty($predmerOnly))
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }} {{ $pCenaNote !== '' ? 'oc-cell-has-izmena' : '' }}"
                                 data-oc-col="p-5"
                                 data-bid-id="">
@@ -1490,6 +1499,7 @@
                                       data-oc-predmer-kind="ukupno"
                                       data-oc-original="{{ $origUkupno }}">{{ $dispUkupno }}</span>
                             </td>
+                            @endif
                             @php
                                 $pIspOrig = trim((string) ($row['predmer_isporuka'] ?? ''));
                             @endphp

@@ -8677,10 +8677,27 @@ class OfferComparisonController extends Controller
 
     private function documentationUserMayNoteCell(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey): bool
     {
-        if (! preg_match('/^(g:\d+|p:[a-z]{2,12})$/', $cellKey)) {
+        if (! preg_match('/^(g:\d+|p:[a-z]{2,12})$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno'], true)) {
             return false;
         }
-        return true;
+        if (! preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            return true;
+        }
+
+        $index = (int) $match[1];
+        foreach (['cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
+            $column = $this->predmerColumnIndex($comparison, $line, $role);
+            if ($column !== null && $column === $index) {
+                return false;
+            }
+        }
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid) && is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $label = $this->scalarHeaderLabel($headers[$index] ?? '');
+        $kind = \App\Support\PredmerHeaderColumns::kind($label);
+
+        return ! in_array($kind, ['cena', 'cena_rad', 'cena_materijal', 'ukupno'], true)
+            && ($label === '' || ! $this->headerLooksLikePrice($label));
     }
 
     private function showTechnicalOnly(Request $request, OfferComparison $comparison)
