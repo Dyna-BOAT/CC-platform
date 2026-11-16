@@ -8589,9 +8589,13 @@ class OfferComparisonController extends Controller
         $tender = $this->authorizeTechnicalOnlyComparison($request, $comparison);
         $sheet = trim((string) $request->query('sheet', ''));
 
+        // reorder(): lines() relationship default-orders by sort_order/id; MySQL
+        // rejects DISTINCT when ORDER BY columns are outside the SELECT list.
         $sheetOptions = $comparison->lines()
+            ->reorder()
             ->whereNotNull('source_sheet')
             ->where('source_sheet', '!=', '')
+            ->select('source_sheet')
             ->distinct()
             ->orderBy('source_sheet')
             ->pluck('source_sheet');
