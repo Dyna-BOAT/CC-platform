@@ -204,9 +204,10 @@
                         @php
                             $savedRecap = is_array($c->meta['list_fi_recap'] ?? null) ? $c->meta['list_fi_recap'] : null;
                             $liveRecap = ($listFiRecaps ?? [])[(int) $c->id] ?? null;
-                            $fiRecap = (is_array($savedRecap) && ($savedRecap['sheets'] ?? []) !== [])
-                                ? $savedRecap
-                                : (is_array($liveRecap) ? $liveRecap : null);
+                            $fiRecap = (is_array($liveRecap) && ($liveRecap['sheets'] ?? []) !== [])
+                                ? $liveRecap
+                                : ((is_array($savedRecap) && ($savedRecap['sheets'] ?? []) !== []) ? $savedRecap : null);
+                            $fiRecapIsLive = $fiRecap !== null && $fiRecap === $liveRecap;
                             $fmtMoney = fn ($n) => number_format((float) $n, 2, ',', '.');
                         @endphp
                         <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
@@ -221,7 +222,7 @@
                                             aria-expanded="true"
                                             aria-controls="oc-list-fi-{{ $c->id }}">
                                         <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
-                                        @if($c->meta['list_fi_recap_calculated_at'] ?? false)
+                                        @if(! ($fiRecapIsLive ?? false) && ($c->meta['list_fi_recap_calculated_at'] ?? false))
                                             <span class="text-muted">
                                                 (obračun {{ \Illuminate\Support\Carbon::parse($c->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }})
                                             </span>
