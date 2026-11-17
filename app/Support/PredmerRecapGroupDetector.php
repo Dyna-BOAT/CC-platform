@@ -53,7 +53,10 @@ class PredmerRecapGroupDetector
                 continue;
             }
             $predmerRows[$key][$excelRow] = true;
-            $maxPredmer[$key] = max($maxPredmer[$key] ?? 0, $excelRow);
+            $qty = $line->predmer_kolicina;
+            if ($qty !== null && $qty !== '') {
+                $maxPredmer[$key] = max($maxPredmer[$key] ?? 0, $excelRow);
+            }
         }
 
         $book = $this->cellsBySheet($formulaGrids);
@@ -185,8 +188,12 @@ class PredmerRecapGroupDetector
             return $empty;
         }
 
+        $floor = $this->recapFloor($byRow, $maxPredmer);
         $candidates = [];
         foreach ($byRow as $row => $rowCells) {
+            if ($floor > 0 && (int) $row <= $floor) {
+                continue;
+            }
             $label = $this->descriptionOnRow($rowCells);
             if ($label === '') {
                 continue;
@@ -240,6 +247,39 @@ class PredmerRecapGroupDetector
         }
 
         return ['groups' => $groupsOut, 'nulla_label' => 'NULLA'];
+    }
+
+    /**
+     * Poslednji red predmera, uključujući ukupno nalepjen odmah ispod pozicija.
+     * Rekapitulacija počinje posle praznine.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $byRow
+     */
+    private function recapFloor(array $byRow, int $maxPredmer): int
+    {
+        $floor = $maxPredmer;
+        if ($floor < 1) {
+            return 0;
+        }
+        $contentRows = array_keys($byRow);
+        sort($contentRows);
+        $changed = true;
+        while ($changed) {
+            $changed = false;
+            foreach ($contentRows as $contentRow) {
+                if ($contentRow <= $floor) {
+                    continue;
+                }
+                if ($contentRow > $floor + 3) {
+                    break;
+                }
+                $floor = (int) $contentRow;
+                $changed = true;
+                break;
+            }
+        }
+
+        return $floor;
     }
 
     /**
@@ -553,6 +593,9 @@ class PredmerRecapGroupDetector
                 $text = trim((string) $cell['v']);
             }
             $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+            if (str_starts_with($text, '=') || preg_match('/^[A-Z]{1,3}\d+$/i', $text) === 1) {
+                continue;
+            }
             if (preg_match('/\p{L}/u', $text) !== 1) {
                 continue;
             }
