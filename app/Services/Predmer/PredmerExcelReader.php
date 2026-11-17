@@ -2,6 +2,7 @@
 
 namespace App\Services\Predmer;
 
+use App\Support\ExcelFormulaLinks;
 use App\Support\ExcelSheetFormulaMap;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -1343,11 +1344,14 @@ class PredmerExcelReader
             }
         }
 
+        $title = (string) $sheet->getTitle();
+
         return [
-            'sheet' => (string) $sheet->getTitle(),
+            'sheet' => $title,
             'rows' => $highestRow,
             'cols' => $width,
             'cells' => $cells,
+            'links' => (new ExcelFormulaLinks)->linksForCells($cells, $title),
         ];
     }
 

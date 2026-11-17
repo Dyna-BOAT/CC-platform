@@ -865,6 +865,10 @@
                         $zipAnytime = (bool) ($canDownloadIzlaznaAnytime ?? false);
                         $zipReadyNow = $zipAnytime || ($izlaznaZipReady ?? false);
                     @endphp
+                    <div class="form-check mb-0 align-self-center">
+                        <input class="form-check-input" type="checkbox" id="oc-izlazna-nulla" checked>
+                        <label class="form-check-label small" for="oc-izlazna-nulla">Nulta rekapitulacija na sheetovima</label>
+                    </div>
                     <div class="btn-group">
                         <button type="button" id="oc-izlazna-zip" class="btn btn-success dropdown-toggle {{ $zipReadyNow ? '' : 'disabled' }}"
                                 data-bs-toggle="dropdown"
@@ -891,6 +895,19 @@
                             </li>
                         </ul>
                     </div>
+                    <script>
+                        document.querySelectorAll('.js-oc-izlazna-zip').forEach(function (link) {
+                            link.addEventListener('click', function (event) {
+                                const href = link.getAttribute('href');
+                                if (!href) return;
+                                event.preventDefault();
+                                const box = document.getElementById('oc-izlazna-nulla');
+                                const url = new URL(href, window.location.origin);
+                                url.searchParams.set('nulla', box && box.checked ? '1' : '0');
+                                window.location.href = url.toString();
+                            });
+                        });
+                    </script>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
                         <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; FI dolazi iz TEP 0.">
@@ -912,6 +929,11 @@
                                 <option value="0">Bez dodatnih pozicija</option>
                                 <option value="1">Sa dodatnim pozicijama</option>
                             </select>
+                            <input type="hidden" name="nulla" value="0">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" name="nulla" value="1" id="oc-publish-nulla" checked>
+                                <label class="form-check-label small" for="oc-publish-nulla">Nulta rekapitulacija</label>
+                            </div>
                             <button type="submit" class="btn btn-success" title="Objavi znači potvrdu verzije.">Objavi v{{ $openDraft->version_no }}</button>
                         </form>
                     @endif
@@ -1274,7 +1296,7 @@
                     <button type="button"
                             class="btn btn-sm btn-outline-secondary"
                             id="oc-run-formulas"
-                            title="Jedan prolaz kroz sve Excel formule i rekapitulaciju. Ukupno u redu se računa odmah, veze čekaju ovaj klik.">
+                            title="Formule izmenjenog reda i ćelije povezane pri uvozu. Bez čekajućih izmena prolazi ceo workbook.">
                         <i class="bi bi-arrow-repeat"></i>
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
@@ -4555,10 +4577,10 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Excel veze i rekap ne idu posle svake olovke. Ukupno ovog reda je već lokalno.
-        // „Obradi formule” jednom prođe sve veze i rekapitulaciju.
+        // Excel veze ne idu posle svake olovke. Ukupno ovog reda je već lokalno.
+        // „Obradi formule” računa formule tog reda i ćelije povezane pri uvozu.
         if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
-            window.ocNoteFormulaPending();
+            window.ocNoteFormulaPending(host);
         }
     }
 
@@ -5180,7 +5202,7 @@ document.addEventListener('click', function (e) {
                             window.ocFlashAutosave('Predmer: oznaka sačuvana');
                         }
                         if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                            window.ocScheduleFormulaRefresh({ label: 'Formule…' });
+                            window.ocScheduleFormulaRefresh({ label: 'Formule…', row: line });
                         }
                         if (typeof window.ocRecountFileFill === 'function') {
                             window.ocRecountFileFill();
@@ -6370,8 +6392,42 @@ document.addEventListener('click', function (e) {
                 el.classList.remove('is-busy');
             }
         }
+        let formulaOrigins = [];
+        function rememberFormulaOrigin(sheet, addr) {
+            addr = String(addr || '').replace(/\$/g, '').toUpperCase();
+            if (!/^[A-Z]{1,3}\d+$/.test(addr)) return;
+            const key = String(sheet || '') + '|' + addr;
+            for (let i = 0; i < formulaOrigins.length; i++) {
+                if ((formulaOrigins[i].sheet + '|' + formulaOrigins[i].addr) === key) return;
+            }
+            if (formulaOrigins.length >= 200) return;
+            formulaOrigins.push({ sheet: String(sheet || ''), addr: addr });
+        }
+        function originsFromRow(tr) {
+            if (!tr) return;
+            const block = tr.closest('.js-oc-sheet-block');
+            const sheet = block ? (block.getAttribute('data-sheet') || '') : '';
+            tr.querySelectorAll('[data-oc-addr]').forEach(function (el) {
+                rememberFormulaOrigin(sheet, el.getAttribute('data-oc-addr'));
+            });
+        }
+        function originFromHost(host) {
+            if (!host) return;
+            const marked = host.matches && host.matches('[data-oc-addr]')
+                ? host
+                : host.querySelector('[data-oc-addr]');
+            const tr = host.closest ? host.closest('tr') : null;
+            if (marked) {
+                const block = host.closest('.js-oc-sheet-block');
+                rememberFormulaOrigin(block ? (block.getAttribute('data-sheet') || '') : '', marked.getAttribute('data-oc-addr'));
+                return;
+            }
+            originsFromRow(tr);
+        }
         function scheduleFormulaRefresh(opts) {
             const options = opts || {};
+            if (options.row) originsFromRow(options.row);
+            if (options.host) originFromHost(options.host);
             const url = gridRootBoot ? gridRootBoot.getAttribute('data-formula-url') : '';
             if (!url) return Promise.resolve(false);
             if (formulaRefreshTimer) clearTimeout(formulaRefreshTimer);
@@ -6391,7 +6447,7 @@ document.addEventListener('click', function (e) {
                             'X-CSRF-TOKEN': csrf,
                             'X-Requested-With': 'XMLHttpRequest'
                         },
-                        body: '{}'
+                        body: JSON.stringify({ origins: formulaOrigins.slice() })
                     }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
                         .then(function (result) {
                             if (seq !== formulaRefreshSeq) {
@@ -6407,6 +6463,7 @@ document.addEventListener('click', function (e) {
                                 restoreSelectedUnitPrices();
                             }
                             const doneOk = !!(result.ok && result.data && (result.data.ok !== false) && result.data.success !== false);
+                            if (doneOk) formulaOrigins = [];
                             const statusText = doneOk
                                 ? formatFormulaDoneStatus(result.data)
                                 : ((result.data && result.data.message) || 'Formule nisu uspele');
@@ -6439,8 +6496,8 @@ document.addEventListener('click', function (e) {
                 btn.classList.toggle('btn-outline-primary', n > 0 && n < 10);
                 btn.classList.toggle('btn-outline-secondary', n < 1);
                 btn.title = n < 1
-                    ? 'Jedan prolaz kroz sve Excel formule i rekapitulaciju.'
-                    : ('Čeka ' + n + ' izmena. Klik prolazi sve Excel formule i rekapitulaciju.');
+                    ? 'Bez čekajućih izmena prolazi ceo workbook.'
+                    : ('Čeka ' + n + ' izmena. Klik računa formule tih redova i ćelije povezane pri uvozu.');
             }
             if (!bar) return;
             if (doneText) {
@@ -6457,10 +6514,11 @@ document.addEventListener('click', function (e) {
             bar.hidden = false;
             bar.className = n >= 10 ? 'alert alert-warning py-2 mb-2 small' : 'alert alert-light border py-2 mb-2 small';
             bar.textContent = n >= 10
-                ? (n + ' izmena čeka. Klikni „Obradi formule” — Excel veze i rekap još nisu osveženi.')
-                : (n + (n === 1 ? ' izmena je sačuvana' : ' izmena su sačuvane') + ' u redu. Excel veze i rekap čekaju „Obradi formule”.');
+                ? (n + ' izmena čeka. Klikni „Obradi formule” — povezane ćelije još nisu osvežene.')
+                : (n + (n === 1 ? ' izmena je sačuvana' : ' izmena su sačuvane') + ' u redu. Formule reda i povezane ćelije čekaju „Obradi formule”.');
         }
-        window.ocNoteFormulaPending = function () {
+        window.ocNoteFormulaPending = function (host) {
+            originFromHost(host);
             formulaEditPending += 1;
             paintFormulaButton();
             const hint = document.getElementById('oc-autosave-hint');
@@ -6859,7 +6917,8 @@ document.addEventListener('click', function (e) {
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
                         window.ocScheduleFormulaRefresh({
                             soft: true,
-                            label: 'Formule…'
+                            label: 'Formule…',
+                            row: activeTr
                         });
                     }
                     if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
@@ -7026,7 +7085,7 @@ document.addEventListener('click', function (e) {
                     }
                     flashAutosave('Predmer: izbor sačuvan');
                     if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                        window.ocScheduleFormulaRefresh({ label: 'Formule…' });
+                        window.ocScheduleFormulaRefresh({ label: 'Formule…', row: tr });
                     }
                     const pickedOffer = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id;
                     if (pickedOffer && data.composed && data.composed.ukupno !== null && data.composed.ukupno !== undefined && data.composed.ukupno !== '') {

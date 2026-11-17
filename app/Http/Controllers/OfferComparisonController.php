@@ -5244,7 +5244,12 @@ class OfferComparisonController extends Controller
             $drafts->openDraft($comparison, $draft);
             $user = Auth::user();
             $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
-            $temp = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $request->boolean('dodatne'));
+            $temp = $exporter->buildZip(
+                $comparison->fresh(['bids', 'lines.values', 'tender']),
+                $allowIncomplete,
+                $request->boolean('dodatne'),
+                $request->has('nulla') ? $request->boolean('nulla') : true
+            );
             $includeExtra = $request->boolean('dodatne');
             $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-v'.$draft->version_no.($includeExtra ? '-sa-dodatnim' : '')))
                 ?: ('izlazna-v'.$draft->version_no.'.zip');
@@ -5483,7 +5488,7 @@ class OfferComparisonController extends Controller
         ]);
     }
 
-    public function refreshFormulas(OfferComparison $comparison)
+    public function refreshFormulas(Request $request, OfferComparison $comparison)
     {
         $this->ensureTables();
         if (! auth()->check()) {
@@ -5493,8 +5498,12 @@ class OfferComparisonController extends Controller
 
         $calculatedAt = now()->toIso8601String();
         $linker = app(\App\Support\ExcelRecapFormulaLinker::class);
+        $origins = $request->input('origins', []);
+        if (is_array($origins) && $origins !== []) {
+            $linker->setFormulaOrigins($origins);
+        }
         try {
-            // Ceo workbook (rekap SUM-ovi treba sve sheetove).
+            // Bez adrese izmene: ceo workbook. Sa adresom: formule tog reda i povezane ćelije.
             $formulaCells = $linker->responseCells($comparison->fresh(), []);
             $errors = $linker->errors();
         } catch (\Throwable $e) {
@@ -5697,7 +5706,8 @@ class OfferComparisonController extends Controller
             $comparison->loadMissing('tender');
             $allowIncomplete = $this->canDownloadIzlaznaAnytime($comparison);
             $includeExtra = $request->boolean('dodatne');
-            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $includeExtra);
+            $includeNulla = $request->has('nulla') ? $request->boolean('nulla') : true;
+            $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $includeExtra, $includeNulla);
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }

@@ -41,7 +41,7 @@ class OfferComparisonStyledIzlaznaExporter
         );
     }
 
-    public function buildZip(OfferComparison $comparison, bool $allowIncomplete = false, bool $includeExtraPositions = false): string
+    public function buildZip(OfferComparison $comparison, bool $allowIncomplete = false, bool $includeExtraPositions = false, bool $includeNullaRecap = true): string
     {
         if (! class_exists(ZipArchive::class)) {
             throw new \RuntimeException('PHP nema ZipArchive, ZIP izlazne ponude nije moguć.');
@@ -123,7 +123,7 @@ class OfferComparisonStyledIzlaznaExporter
                     continue;
                 }
 
-                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine, $columnChoices, $priceFormat, $includeExtraPositions, $extraAfter, $gridRows);
+                $filled = $this->fillWorkbook($source['path'], (string) $source['label'], $linesByKey, $priceByLine, $columnChoices, $priceFormat, $includeExtraPositions, $extraAfter, $gridRows, $includeNullaRecap);
                 $entry = $this->uniqueZipName((string) ($source['name'] ?: $source['label']), $usedNames);
                 $zip->addFile($filled, $entry);
                 $temps[] = $filled;
@@ -181,7 +181,7 @@ class OfferComparisonStyledIzlaznaExporter
      * @param  array<string, mixed>  $extraAfter
      * @param  array<string, mixed>  $gridRows
      */
-    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine, array $columnChoices = [], string $priceFormat = OfferPriceFormat::DEFAULT, bool $includeExtraPositions = false, array $extraAfter = [], array $gridRows = []): string
+    private function fillWorkbook(string $path, string $fileLabel, array $linesByKey, array $priceByLine, array $columnChoices = [], string $priceFormat = OfferPriceFormat::DEFAULT, bool $includeExtraPositions = false, array $extraAfter = [], array $gridRows = [], bool $includeNullaRecap = true): string
     {
         $columns = $this->reader->priceColumnsBySheet($path);
         $items = $this->runner->parseOfferItems($path, null, $fileLabel);
@@ -233,6 +233,10 @@ class OfferComparisonStyledIzlaznaExporter
                 $this->writePrice($sheet, $cenaIndex, $rowNumber, $price['cena'] ?? null, $priceFormat);
             }
             $this->writeTotal($sheet, $map['ukupno'] ?? null, $rowNumber, $price['ukupno'] ?? null, $priceFormat);
+        }
+
+        if (! $includeNullaRecap) {
+            $this->stripNullaRecap($spreadsheet, $fileLabel, $items, $linesByKey, $gridRows);
         }
 
         if ($includeExtraPositions) {
@@ -339,6 +343,115 @@ class OfferComparisonStyledIzlaznaExporter
         }
 
         return $fallback;
+    }
+
+    /**
+     * Skida blok nulte rekapitulacije ispod predmera. Poseban sheet „Rekapitulacija” ostaje.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     * @param  array<string, mixed>  $gridRows
+     */
+    private function stripNullaRecap(\PhpOffice\PhpSpreadsheet\Spreadsheet $spreadsheet, string $fileLabel, array $items, array $linesByKey, array $gridRows): void
+    {
+        $lastPosition = [];
+        foreach ($items as $item) {
+            $sheetName = trim((string) ($item['source_sheet'] ?? ''));
+            $row = (int) ($item['row_number'] ?? 0);
+            $matchKey = (string) ($item['match_key'] ?? '');
+            if ($sheetName === '' || $row < 1) {
+                continue;
+            }
+            $grid = is_array($gridRows[$matchKey] ?? null) ? $gridRows[$matchKey] : null;
+            if (is_array($grid) && ($grid['section'] ?? '') === 'recap') {
+                continue;
+            }
+            $lastPosition[$sheetName] = max($lastPosition[$sheetName] ?? 0, $row);
+        }
+
+        $recapStart = [];
+        foreach ($gridRows as $matchKey => $row) {
+            if (! is_array($row) || ($row['section'] ?? '') !== 'recap') {
+                continue;
+            }
+            $line = $linesByKey[(string) $matchKey] ?? null;
+            if (! $line instanceof OfferComparisonLine) {
+                continue;
+            }
+            $lineFile = trim((string) ($line->source_file ?? ''));
+            if ($lineFile !== '' && $lineFile !== $fileLabel) {
+                continue;
+            }
+            $sheetName = trim((string) ($line->source_sheet ?? ''));
+            $excelRow = (int) ($row['row'] ?? 0);
+            if ($sheetName === '' || $excelRow < 1) {
+                continue;
+            }
+            $recapStart[$sheetName] = min($recapStart[$sheetName] ?? $excelRow, $excelRow);
+        }
+
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            $sheetName = $sheet->getTitle();
+            $floor = (int) ($lastPosition[$sheetName] ?? 0);
+            if ($floor < 1) {
+                continue;
+            }
+            $start = $recapStart[$sheetName] ?? $this->nullaLabelRow($sheet, $floor);
+            if ($start === null || $start <= $floor || $start < 2) {
+                continue;
+            }
+            $highest = (int) $sheet->getHighestRow();
+            if ($start > $highest) {
+                continue;
+            }
+            foreach ($sheet->getMergeCells() as $range) {
+                try {
+                    [, $end] = Coordinate::rangeBoundaries($range);
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ((int) $end[1] >= $start) {
+                    $sheet->unmergeCells($range);
+                }
+            }
+            $sheet->removeRow($start, $highest - $start + 1);
+        }
+    }
+
+    private function nullaLabelRow(Worksheet $sheet, int $afterRow): ?int
+    {
+        $highest = min(5000, (int) $sheet->getHighestRow());
+        $width = 12;
+        try {
+            $width = min(30, Coordinate::columnIndexFromString($sheet->getHighestColumn() ?: 'A'));
+        } catch (\Throwable) {
+            $width = 12;
+        }
+        for ($row = max(1, $afterRow + 1); $row <= $highest; $row++) {
+            $parts = [];
+            for ($col = 1; $col <= $width; $col++) {
+                try {
+                    $value = $sheet->getCell([$col, $row])->getValue();
+                } catch (\Throwable) {
+                    continue;
+                }
+                if ($value instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) {
+                    $value = $value->getPlainText();
+                }
+                if (is_string($value) && trim($value) !== '') {
+                    $parts[] = trim($value);
+                }
+            }
+            $line = mb_strtolower(implode(' ', $parts));
+            if ($line === '') {
+                continue;
+            }
+            if (str_contains($line, 'rekapitulac') || preg_match('/\bnulla\b|\bnula\b/u', $line) === 1) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     private function copyRowStyle(Worksheet $sheet, int $fromRow, int $toRow): void

@@ -39,6 +39,9 @@ class ExcelRecapFormulaLinker
     /** @var array<string, Worksheet> */
     private array $calcSheets = [];
 
+    /** @var list<array{sheet?: string, addr?: string}> */
+    private array $formulaOrigins = [];
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -924,14 +927,17 @@ class ExcelRecapFormulaLinker
         $this->calcSheets = $sheets;
         $this->pinCrossSheetReferences($spreadsheet, $sheets);
 
+        $only = $this->formulaOrigins === []
+            ? null
+            : (new ExcelFormulaLinks)->closure($stored, $formulaIndex, $this->formulaOrigins);
         $out = [];
         try {
-            $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
-            // Second pass only when cross-sheet refs need numbers from the first pass.
-            if ($this->formulaIndexHasCrossSheet($formulaIndex)) {
+            $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $only);
+            // Drugi prolaz samo ako veza koja se računa ide na drugi sheet.
+            if ($this->formulaIndexHasCrossSheet($formulaIndex, $only)) {
                 $this->pinCrossSheetReferences($spreadsheet, $sheets);
                 Calculation::getInstance($spreadsheet)->clearCalculationCache();
-                $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows);
+                $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $only);
             }
         } catch (\Throwable $e) {
             $this->rememberError($e->getMessage());
@@ -957,19 +963,47 @@ class ExcelRecapFormulaLinker
     }
 
     /**
-     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  list<array{sheet?: string, addr?: string}>  $origins
      */
-    private function formulaIndexHasCrossSheet(array $formulaIndex): bool
+    public function setFormulaOrigins(array $origins): void
     {
-        foreach ($formulaIndex as $byRow) {
+        $this->formulaOrigins = [];
+        foreach ($origins as $origin) {
+            if (! is_array($origin)) {
+                continue;
+            }
+            $addr = strtoupper(trim((string) ($origin['addr'] ?? '')));
+            if ($addr === '') {
+                continue;
+            }
+            $this->formulaOrigins[] = [
+                'sheet' => trim((string) ($origin['sheet'] ?? '')),
+                'addr' => $addr,
+            ];
+            if (count($this->formulaOrigins) >= 200) {
+                break;
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  array<string, array<int, array<int, true>>>|null  $only
+     */
+    private function formulaIndexHasCrossSheet(array $formulaIndex, ?array $only = null): bool
+    {
+        foreach ($formulaIndex as $sheet => $byRow) {
             if (! is_array($byRow)) {
                 continue;
             }
-            foreach ($byRow as $formulas) {
+            foreach ($byRow as $row => $formulas) {
                 if (! is_array($formulas)) {
                     continue;
                 }
-                foreach ($formulas as $formula) {
+                foreach ($formulas as $index => $formula) {
+                    if ($only !== null && ! isset($only[$sheet][(int) $row][(int) $index])) {
+                        continue;
+                    }
                     if (is_string($formula) && str_contains($formula, '!')) {
                         return true;
                     }
@@ -2831,9 +2865,10 @@ class ExcelRecapFormulaLinker
      * @param  array<string, Worksheet>  $sheets
      * @param  array<string, array<int, array<int, string>>>  $formulaIndex
      * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, array<int, array<int, true>>>|null  $only
      * @return array<string, array<int, string>>
      */
-    private function evaluateStoredFormulas(array $sheets, array $formulaIndex, array $rows): array
+    private function evaluateStoredFormulas(array $sheets, array $formulaIndex, array $rows, ?array $only = null): array
     {
         foreach ($sheets as $worksheet) {
             $parent = $worksheet->getParent();
@@ -2850,10 +2885,17 @@ class ExcelRecapFormulaLinker
                 continue;
             }
             $excelRow = (int) ($row['excel_row'] ?? 0);
-            $seenRows[$row['sheet']][$excelRow] = true;
+            $sheetName = (string) ($row['sheet'] ?? '');
+            if ($only !== null && ! isset($only[$sheetName][$excelRow])) {
+                continue;
+            }
+            $seenRows[$sheetName][$excelRow] = true;
             $merged = is_array($row['formulas'] ?? null) ? $row['formulas'] : [];
-            foreach ($formulaIndex[$row['sheet']][$excelRow] ?? [] as $index => $formula) {
+            foreach ($formulaIndex[$sheetName][$excelRow] ?? [] as $index => $formula) {
                 $merged[(int) $index] = $formula;
+            }
+            if ($only !== null) {
+                $merged = array_intersect_key($merged, $only[$sheetName][$excelRow]);
             }
             $row['formulas'] = $merged;
             $values = $this->calculatedFormulas($worksheet, $row);
@@ -2870,6 +2912,15 @@ class ExcelRecapFormulaLinker
             foreach ($byRow as $excelRow => $formulas) {
                 if (isset($seenRows[$sheet][(int) $excelRow]) || ! is_array($formulas)) {
                     continue;
+                }
+                if ($only !== null) {
+                    if (! isset($only[$sheet][(int) $excelRow])) {
+                        continue;
+                    }
+                    $formulas = array_intersect_key($formulas, $only[$sheet][(int) $excelRow]);
+                    if ($formulas === []) {
+                        continue;
+                    }
                 }
                 $values = $this->calculatedFormulas($worksheet, [
                     'sheet' => $sheet,
