@@ -6959,6 +6959,9 @@ class OfferComparisonController extends Controller
                 $file = trim((string) ($line->source_file ?? ''));
                 $sheet = trim((string) ($line->source_sheet ?? ''));
                 $short = preg_match('/^F\d+:\s*(.+)$/u', $sheet, $m) ? $m[1] : $sheet;
+                if (preg_match('/rekapitulac/iu', $short) === 1) {
+                    continue;
+                }
                 $label = $short !== '' ? $short : ($file !== '' ? $file : 'Bez sheeta');
                 $key = $file.'|'.$sheet;
                 if (! isset($buckets[$key])) {

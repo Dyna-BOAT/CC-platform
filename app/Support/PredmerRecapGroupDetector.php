@@ -86,7 +86,7 @@ class PredmerRecapGroupDetector
                 continue;
             }
             $title = $sheetByKey[$bucketKey] ?? $this->sheetTitle($sheet);
-            if (preg_match('/rekapitulac/iu', $title) === 1 && ($predmerRows[$bucketKey] ?? []) === []) {
+            if (preg_match('/rekapitulac/iu', $title) === 1) {
                 continue;
             }
             $ukupnoIndex = $this->ukupnoIndex($excelGrids, $file, $sheet, $bucketKey);
@@ -177,13 +177,16 @@ class PredmerRecapGroupDetector
         }
 
         $byRow = [];
-        foreach ($cells as $cell) {
+        foreach ($cells as $coord => $cell) {
             if (! is_array($cell)) {
                 continue;
             }
             $row = (int) ($cell['r'] ?? 0);
             if ($row < 1) {
                 continue;
+            }
+            if (is_string($coord) && preg_match('/^[A-Z]+\d+$/i', $coord) === 1) {
+                $cell['_coord'] = strtoupper($coord);
             }
             $byRow[$row][] = $cell;
         }
@@ -195,7 +198,7 @@ class PredmerRecapGroupDetector
             return $empty;
         }
 
-        $floor = $this->recapFloor($byRow, $maxPredmer);
+        $floor = $this->recapFloor($byRow, $maxPredmer, $ukupnoIndex);
         $candidates = [];
         foreach ($byRow as $row => $rowCells) {
             if ($floor > 0 && (int) $row <= $floor) {
@@ -215,7 +218,7 @@ class PredmerRecapGroupDetector
                 if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
                     continue;
                 }
-                foreach ($this->totalCoverage($book, $sheetTitle, $formula, $ukupnoIndex, 0, $seen) as $coveredRow) {
+                foreach ($this->totalCoverage($book, $sheetTitle, $formula, $ukupnoIndex, $predmerRows, 0, $seen) as $coveredRow) {
                     $covered[$coveredRow] = true;
                 }
             }
@@ -226,13 +229,14 @@ class PredmerRecapGroupDetector
             sort($rows);
             $onPredmer = [];
             foreach ($rows as $coveredRow) {
-                if (isset($predmerRows[$coveredRow])) {
+                if ($coveredRow <= $floor && isset($predmerRows[$coveredRow])) {
                     $onPredmer[] = $coveredRow;
                 }
             }
-            if ($onPredmer !== []) {
-                $rows = $onPredmer;
+            if ($onPredmer === []) {
+                continue;
             }
+            $rows = $onPredmer;
             $candidates[] = [
                 'row' => (int) $row,
                 'rows' => $rows,
@@ -262,13 +266,26 @@ class PredmerRecapGroupDetector
      *
      * @param  array<int, list<array<string, mixed>>>  $byRow
      */
-    private function recapFloor(array $byRow, int $maxPredmer): int
+    private function recapFloor(array $byRow, int $maxPredmer, int $ukupnoIndex): int
     {
         $floor = $maxPredmer;
         if ($floor < 1) {
             return 0;
         }
-        $contentRows = array_keys($byRow);
+        $amountRow = $this->recapAmountRow($byRow, $maxPredmer, $ukupnoIndex);
+        if ($amountRow > $floor) {
+            return $amountRow - 1;
+        }
+        $heading = $this->recapHeadingRow($byRow, $maxPredmer);
+        if ($heading > $floor) {
+            return $heading;
+        }
+        $contentRows = [];
+        foreach ($byRow as $row => $rowCells) {
+            if ($this->rowHasUkupnoFormula($rowCells, $ukupnoIndex)) {
+                $contentRows[] = (int) $row;
+            }
+        }
         sort($contentRows);
         $changed = true;
         while ($changed) {
@@ -287,6 +304,99 @@ class PredmerRecapGroupDetector
         }
 
         return $floor;
+    }
+
+    /**
+     * Prvi iznos rekapitulacije: formula van kolone ukupno koja pokazuje na tu kolonu, npr. =G37.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $byRow
+     */
+    private function recapAmountRow(array $byRow, int $maxPredmer, int $ukupnoIndex): int
+    {
+        $rows = array_keys($byRow);
+        sort($rows);
+        foreach ($rows as $row) {
+            if ((int) $row <= $maxPredmer) {
+                continue;
+            }
+            foreach ($byRow[$row] as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $column = $this->coordColumn((string) ($cell['_coord'] ?? ''));
+                if ($column === null || $column === $ukupnoIndex) {
+                    continue;
+                }
+                $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
+                if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
+                    continue;
+                }
+                foreach ($this->cellRefs($formula, '') as $ref) {
+                    if ($this->coordColumn($ref['coord']) === $ukupnoIndex) {
+                        return (int) $row;
+                    }
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Naslov rekapitulacije ispod predmera. Taj red i sve iznad njega nisu podgrupe.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $byRow
+     */
+    private function recapHeadingRow(array $byRow, int $maxPredmer): int
+    {
+        $rows = array_keys($byRow);
+        sort($rows);
+        foreach ($rows as $row) {
+            if ((int) $row <= $maxPredmer) {
+                continue;
+            }
+            foreach ($byRow[$row] as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $text = trim((string) ($cell['t'] ?? ''));
+                if ($text === '' && isset($cell['v']) && (is_string($cell['v']) || is_numeric($cell['v']))) {
+                    $text = trim((string) $cell['v']);
+                }
+                if ($text === '' || str_starts_with($text, '=')) {
+                    continue;
+                }
+                if (preg_match('/rekapitulac/iu', $text) === 1) {
+                    return (int) $row;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Zbir u koloni ukupno predmera. To je još predmer, ne podgrupa ispod njega.
+     *
+     * @param  list<array<string, mixed>>  $rowCells
+     */
+    private function rowHasUkupnoFormula(array $rowCells, int $ukupnoIndex): bool
+    {
+        foreach ($rowCells as $cell) {
+            if (! is_array($cell)) {
+                continue;
+            }
+            $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
+            if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
+                continue;
+            }
+            $column = $this->coordColumn((string) ($cell['_coord'] ?? ''));
+            if ($column === $ukupnoIndex) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -461,7 +571,7 @@ class PredmerRecapGroupDetector
     {
         $rows = [];
         foreach ($this->rangesIn($formula, $formulaSheet, $predmerSheet) as $range) {
-            if ($ukupnoIndex < $range['c1'] || $ukupnoIndex > $range['c2']) {
+            if ($range['c1'] !== $ukupnoIndex || $range['c2'] !== $ukupnoIndex) {
                 continue;
             }
             $start = min($range['r1'], $range['r2']);
@@ -628,7 +738,7 @@ class PredmerRecapGroupDetector
             $formula = $text;
         }
         $ref = $formula !== '' ? $this->loneCellRef($formula, $sheetTitle) : null;
-        if ($ref === null) {
+        if ($ref === null || $this->norm($this->sheetTitle($ref['sheet'])) !== $this->norm($this->sheetTitle($sheetTitle))) {
             return '';
         }
         $target = $book[$this->norm($this->sheetTitle($ref['sheet']))][$ref['coord']] ?? null;
@@ -662,10 +772,11 @@ class PredmerRecapGroupDetector
      * Redovi predmera koje formula ukupno sabira, uključujući =G177+G180 i referencu na SUM.
      *
      * @param  array<string, array<string, array<string, mixed>>>  $book
+     * @param  array<int, true>  $predmerRows
      * @param  array<string, true>  $seen
      * @return list<int>
      */
-    private function totalCoverage(array $book, string $sheetTitle, string $formula, int $ukupnoIndex, int $depth, array &$seen): array
+    private function totalCoverage(array $book, string $sheetTitle, string $formula, int $ukupnoIndex, array $predmerRows, int $depth, array &$seen): array
     {
         $formula = trim($formula);
         if ($formula === '' || $depth > 8) {
@@ -681,8 +792,47 @@ class PredmerRecapGroupDetector
             foreach ($this->coveredRows($formula, $sheetTitle, $sheetTitle, $ukupnoIndex) as $row) {
                 $rows[$row] = true;
             }
+            $sheetKey = $this->norm($this->sheetTitle($sheetTitle));
+            foreach ($this->rangesIn($formula, $sheetTitle) as $range) {
+                if ($ukupnoIndex >= $range['c1'] && $ukupnoIndex <= $range['c2']) {
+                    continue;
+                }
+                $r1 = min($range['r1'], $range['r2']);
+                $r2 = max($range['r1'], $range['r2']);
+                if ($r2 - $r1 > 80 || $range['c2'] - $range['c1'] > 6) {
+                    continue;
+                }
+                for ($row = $r1; $row <= $r2; $row++) {
+                    for ($col = $range['c1']; $col <= $range['c2']; $col++) {
+                        try {
+                            $coord = strtoupper(Coordinate::stringFromColumnIndex($col + 1)).$row;
+                        } catch (\Throwable) {
+                            continue;
+                        }
+                        $target = $book[$sheetKey][$coord] ?? null;
+                        if (! is_array($target)) {
+                            continue;
+                        }
+                        $next = trim((string) ($target['f'] ?? $target['formula'] ?? ''));
+                        if ($next === '') {
+                            continue;
+                        }
+                        foreach ($this->totalCoverage($book, $sheetTitle, $next, $ukupnoIndex, $predmerRows, $depth + 1, $seen) as $coveredRow) {
+                            $rows[$coveredRow] = true;
+                        }
+                    }
+                }
+            }
         }
         foreach ($this->cellRefs($formula, $sheetTitle) as $ref) {
+            if ($this->norm($this->sheetTitle($ref['sheet'])) !== $this->norm($this->sheetTitle($sheetTitle))) {
+                continue;
+            }
+            $refRow = $this->coordRow($ref['coord']);
+            $refCol = $this->coordColumn($ref['coord']);
+            if ($refRow > 0 && $refCol === $ukupnoIndex && isset($predmerRows[$refRow])) {
+                $rows[$refRow] = true;
+            }
             $target = $book[$this->norm($this->sheetTitle($ref['sheet']))][$ref['coord']] ?? null;
             if (! is_array($target)) {
                 continue;
@@ -691,7 +841,7 @@ class PredmerRecapGroupDetector
             if ($next === '') {
                 continue;
             }
-            foreach ($this->totalCoverage($book, $ref['sheet'], $next, $ukupnoIndex, $depth + 1, $seen) as $row) {
+            foreach ($this->totalCoverage($book, $ref['sheet'], $next, $ukupnoIndex, $predmerRows, $depth + 1, $seen) as $row) {
                 $rows[$row] = true;
             }
         }
@@ -721,6 +871,27 @@ class PredmerRecapGroupDetector
         }
 
         return $refs;
+    }
+
+    private function coordRow(string $coord): int
+    {
+        if (preg_match('/(\d+)$/', $coord, $match) !== 1) {
+            return 0;
+        }
+
+        return (int) $match[1];
+    }
+
+    private function coordColumn(string $coord): ?int
+    {
+        if (preg_match('/^([A-Z]+)/i', $coord, $match) !== 1) {
+            return null;
+        }
+        try {
+            return Coordinate::columnIndexFromString($match[1]) - 1;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function clip(string $text): string

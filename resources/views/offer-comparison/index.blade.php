@@ -437,7 +437,7 @@
                                                 ));
                                             @endphp
                                             @if($groupSheets !== [])
-                                                <div class="small fw-semibold text-secondary mt-3 mb-1">Grupna rekapitulacija</div>
+                                                <div class="small fw-semibold text-secondary mt-3 mb-1">Međuzbirovi i podgrupe ispod predmera</div>
                                                 <div class="table-responsive">
                                                     <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
                                                         <thead class="table-light">
