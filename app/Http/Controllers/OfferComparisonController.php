@@ -6801,6 +6801,8 @@ class OfferComparisonController extends Controller
             }
 
             $linesById = $selected->keyBy(fn ($line) => (int) $line->id);
+            $groupDetector = app(\App\Support\PredmerRecapGroupDetector::class);
+            $groupMap = $groupDetector->forComparison($comparison);
             $buckets = [];
             $baseTotal = 0.0;
             $fiTotal = 0.0;
@@ -6849,12 +6851,31 @@ class OfferComparisonController extends Controller
                 $label = $short !== '' ? $short : ($file !== '' ? $file : 'Bez sheeta');
                 $key = $file.'|'.$sheet;
                 if (! isset($buckets[$key])) {
+                    $spec = $groupMap['sheets'][$key] ?? null;
+                    $groupBuckets = [];
+                    foreach (is_array($spec['groups'] ?? null) ? $spec['groups'] : [] as $groupDef) {
+                        $groupId = (string) ($groupDef['id'] ?? '');
+                        if ($groupId === '') {
+                            continue;
+                        }
+                        $groupBuckets[$groupId] = [
+                            'id' => $groupId,
+                            'label' => (string) ($groupDef['label'] ?? 'Grupa'),
+                            'ranges' => is_array($groupDef['ranges'] ?? null) ? $groupDef['ranges'] : [],
+                            'base' => 0.0,
+                            'fi' => 0.0,
+                            'positions' => [],
+                            'margin_entries' => [],
+                        ];
+                    }
                     $buckets[$key] = [
                         'label' => $label,
                         'base' => 0.0,
                         'fi' => 0.0,
                         'positions' => [],
                         'margin_entries' => [],
+                        'group_buckets' => $groupBuckets,
+                        'nulla_label' => (string) ($spec['nulla_label'] ?? 'NULLA'),
                     ];
                 }
                 $posLabel = $this->shortPositionLabel($line);
@@ -6865,6 +6886,40 @@ class OfferComparisonController extends Controller
                     'label' => $posLabel,
                     'margin' => $margin,
                 ];
+                $excelRow = (int) ($groupMap['rows'][(string) ($line->match_key ?? '')] ?? 0);
+                $groupId = $groupDetector->groupIdForRow(
+                    array_values($buckets[$key]['group_buckets']),
+                    $excelRow
+                );
+                if ($groupId === null && $buckets[$key]['group_buckets'] !== []) {
+                    if (! isset($buckets[$key]['group_buckets']['_other'])) {
+                        $buckets[$key]['group_buckets']['_other'] = [
+                            'id' => '_other',
+                            'label' => 'Van grupa',
+                            'ranges' => [],
+                            'base' => 0.0,
+                            'fi' => 0.0,
+                            'positions' => [],
+                            'margin_entries' => [],
+                        ];
+                    }
+                    $groupId = '_other';
+                }
+                if ($groupId !== null && isset($buckets[$key]['group_buckets'][$groupId])) {
+                    $buckets[$key]['group_buckets'][$groupId]['base'] = round(
+                        $buckets[$key]['group_buckets'][$groupId]['base'] + $baseUk,
+                        4
+                    );
+                    $buckets[$key]['group_buckets'][$groupId]['fi'] = round(
+                        $buckets[$key]['group_buckets'][$groupId]['fi'] + $fiUk,
+                        4
+                    );
+                    $buckets[$key]['group_buckets'][$groupId]['positions'][] = $posLabel;
+                    $buckets[$key]['group_buckets'][$groupId]['margin_entries'][] = [
+                        'label' => $posLabel,
+                        'margin' => $margin,
+                    ];
+                }
                 $allMarginEntries[] = [
                     'label' => $posLabel,
                     'margin' => $margin,
@@ -6885,6 +6940,47 @@ class OfferComparisonController extends Controller
                     $tipParts[] = '… +'.(count($positions) - 12);
                 }
                 $marginSummary = $this->summarizeListFiMargins($bucket['margin_entries']);
+                $groups = [];
+                $nullaBase = 0.0;
+                $nullaFi = 0.0;
+                $nullaMargins = [];
+                foreach ($bucket['group_buckets'] ?? [] as $groupBucket) {
+                    if (($groupBucket['positions'] ?? []) === []) {
+                        continue;
+                    }
+                    $groupPositions = array_values(array_unique(array_filter($groupBucket['positions'])));
+                    $groupTipParts = array_slice($groupPositions, 0, 12);
+                    if (count($groupPositions) > 12) {
+                        $groupTipParts[] = '… +'.(count($groupPositions) - 12);
+                    }
+                    $groupMargins = $this->summarizeListFiMargins($groupBucket['margin_entries'] ?? []);
+                    $groups[] = [
+                        'label' => (string) ($groupBucket['label'] ?? 'Grupa'),
+                        'base' => (float) $groupBucket['base'],
+                        'fi' => (float) $groupBucket['fi'],
+                        'margins' => $groupMargins['margins'],
+                        'margin_label' => $groupMargins['label'],
+                        'margin_tip' => $groupMargins['tip'],
+                        'positions' => $groupPositions,
+                        'positions_tip' => $groupTipParts === [] ? '' : implode(' · ', $groupTipParts),
+                    ];
+                    $nullaBase = round($nullaBase + (float) $groupBucket['base'], 4);
+                    $nullaFi = round($nullaFi + (float) $groupBucket['fi'], 4);
+                    foreach ($groupBucket['margin_entries'] ?? [] as $entry) {
+                        $nullaMargins[] = $entry;
+                    }
+                }
+                $nulla = null;
+                if ($groups !== []) {
+                    $nullaSummary = $this->summarizeListFiMargins($nullaMargins);
+                    $nulla = [
+                        'label' => (string) ($bucket['nulla_label'] ?? 'NULLA'),
+                        'base' => $nullaBase,
+                        'fi' => $nullaFi,
+                        'margin_label' => $nullaSummary['label'],
+                        'margin_tip' => $nullaSummary['tip'],
+                    ];
+                }
                 $sheets[] = [
                     'label' => $bucket['label'],
                     'base' => (float) $bucket['base'],
@@ -6894,6 +6990,8 @@ class OfferComparisonController extends Controller
                     'margin_tip' => $marginSummary['tip'],
                     'positions' => $positions,
                     'positions_tip' => $tipParts === [] ? '' : implode(' · ', $tipParts),
+                    'groups' => $groups,
+                    'nulla' => $nulla,
                 ];
             }
 

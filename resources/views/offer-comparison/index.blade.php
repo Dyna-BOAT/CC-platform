@@ -410,6 +410,39 @@
                                                                 </td>
                                                                 <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['fi'] ?? 0) }}</td>
                                                             </tr>
+                                                            @foreach(($sheetRecap['groups'] ?? []) as $groupRecap)
+                                                                @php
+                                                                    $groupCount = count($groupRecap['positions'] ?? []);
+                                                                    $groupMargin = (string) ($groupRecap['margin_label'] ?? '—');
+                                                                    $groupTip = (string) ($groupRecap['margin_tip'] ?? '');
+                                                                    if ($groupTip === '' && $groupCount > 1) {
+                                                                        $groupTip = (string) ($groupRecap['positions_tip'] ?? '');
+                                                                    }
+                                                                @endphp
+                                                                <tr class="small" @if($groupTip !== '') title="{{ $groupTip }}" @endif>
+                                                                    <td class="ps-4">
+                                                                        {{ $groupRecap['label'] ?? 'Grupa' }}
+                                                                        @if($groupCount > 1)
+                                                                            <span class="badge text-bg-light border ms-1">{{ $groupCount }}</span>
+                                                                        @endif
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['base'] ?? 0) }}</td>
+                                                                    <td class="text-center text-nowrap {{ $groupTip !== '' ? 'text-decoration-underline text-decoration-dotted' : '' }}">
+                                                                        {{ $groupMargin }}
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['fi'] ?? 0) }}</td>
+                                                                </tr>
+                                                            @endforeach
+                                                            @if(is_array($sheetRecap['nulla'] ?? null))
+                                                                <tr class="small fw-semibold">
+                                                                    <td class="ps-4">{{ $sheetRecap['nulla']['label'] ?? 'NULLA' }}</td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['base'] ?? 0) }}</td>
+                                                                    <td class="text-center text-nowrap" @if(($sheetRecap['nulla']['margin_tip'] ?? '') !== '') title="{{ $sheetRecap['nulla']['margin_tip'] }}" @endif>
+                                                                        {{ $sheetRecap['nulla']['margin_label'] ?? '—' }}
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['fi'] ?? 0) }}</td>
+                                                                </tr>
+                                                            @endif
                                                         @endforeach
                                                     </tbody>
                                                     <tfoot>
