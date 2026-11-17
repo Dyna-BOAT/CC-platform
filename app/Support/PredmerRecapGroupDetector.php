@@ -32,6 +32,7 @@ class PredmerRecapGroupDetector
 
         $predmerRows = [];
         $maxPredmer = [];
+        $qtyPredmer = [];
         $rowsByMatch = [];
         $sheetByKey = [];
         foreach ($comparison->lines as $line) {
@@ -53,9 +54,15 @@ class PredmerRecapGroupDetector
                 continue;
             }
             $predmerRows[$key][$excelRow] = true;
+            $maxPredmer[$key] = max($maxPredmer[$key] ?? 0, $excelRow);
             $qty = $line->predmer_kolicina;
             if ($qty !== null && $qty !== '') {
-                $maxPredmer[$key] = max($maxPredmer[$key] ?? 0, $excelRow);
+                $qtyPredmer[$key] = max($qtyPredmer[$key] ?? 0, $excelRow);
+            }
+        }
+        foreach ($qtyPredmer as $key => $qtyRow) {
+            if ($qtyRow > 0) {
+                $maxPredmer[$key] = $qtyRow;
             }
         }
 
@@ -194,7 +201,7 @@ class PredmerRecapGroupDetector
             if ($floor > 0 && (int) $row <= $floor) {
                 continue;
             }
-            $label = $this->descriptionOnRow($rowCells);
+            $label = $this->descriptionOnRow($rowCells, $book, $sheetTitle);
             if ($label === '') {
                 continue;
             }
@@ -250,8 +257,8 @@ class PredmerRecapGroupDetector
     }
 
     /**
-     * Poslednji red predmera, uključujući ukupno nalepjen odmah ispod pozicija.
-     * Rekapitulacija počinje posle praznine.
+     * Poslednja pozicija predmera. Ukupno nalepjeno odmah ispod nje još je predmer.
+     * Rekapitulacija, zajedno sa podgrupama, počinje posle praznine.
      *
      * @param  array<int, list<array<string, mixed>>>  $byRow
      */
@@ -577,40 +584,78 @@ class PredmerRecapGroupDetector
     }
 
     /**
-     * Opis na redu koji pored sebe ima formulu ukupno. Šifra i broj nisu opis.
+     * Opis na redu ispod predmera. =C83 nije naziv: naziv je tekst koji u C83 piše.
      *
      * @param  list<array<string, mixed>>  $cells
+     * @param  array<string, array<string, array<string, mixed>>>  $book
      */
-    private function descriptionOnRow(array $cells): string
+    private function descriptionOnRow(array $cells, array $book, string $sheetTitle): string
     {
         $best = '';
         foreach ($cells as $cell) {
             if (! is_array($cell)) {
                 continue;
             }
-            $text = trim((string) ($cell['t'] ?? ''));
-            if ($text === '' && isset($cell['v']) && (is_string($cell['v']) || is_numeric($cell['v']))) {
-                $text = trim((string) $cell['v']);
-            }
-            $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
-            if (str_starts_with($text, '=') || preg_match('/^[A-Z]{1,3}\d+$/i', $text) === 1) {
+            $text = $this->writtenDescription($cell, $book, $sheetTitle);
+            if (! $this->isDescription($text) || mb_strlen($text) <= mb_strlen($best)) {
                 continue;
             }
-            if (preg_match('/\p{L}/u', $text) !== 1) {
-                continue;
-            }
-            if (preg_match('/^\d{2}(?:[\s.\-]+\d{2,3}){1,4}$/u', $text) === 1) {
-                continue;
-            }
-            if (preg_match('/^\[?\s*(kom|m|m2|m3|kg|l|rsd|din)\.?\s*\]?$/iu', $text) === 1) {
-                continue;
-            }
-            if (mb_strlen($text) > mb_strlen($best)) {
-                $best = $text;
-            }
+            $best = $text;
         }
 
         return $this->clip($best);
+    }
+
+    /**
+     * @param  array<string, mixed>  $cell
+     * @param  array<string, array<string, array<string, mixed>>>  $book
+     */
+    private function writtenDescription(array $cell, array $book, string $sheetTitle, int $depth = 0): string
+    {
+        $text = trim((string) ($cell['t'] ?? ''));
+        if ($text === '' && isset($cell['v']) && (is_string($cell['v']) || is_numeric($cell['v']))) {
+            $text = trim((string) $cell['v']);
+        }
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+        if ($this->isDescription($text)) {
+            return $text;
+        }
+        if ($depth >= 2) {
+            return '';
+        }
+        $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
+        if ($formula === '' && str_starts_with($text, '=')) {
+            $formula = $text;
+        }
+        $ref = $formula !== '' ? $this->loneCellRef($formula, $sheetTitle) : null;
+        if ($ref === null) {
+            return '';
+        }
+        $target = $book[$this->norm($this->sheetTitle($ref['sheet']))][$ref['coord']] ?? null;
+        if (! is_array($target)) {
+            return '';
+        }
+
+        return $this->writtenDescription($target, $book, $ref['sheet'], $depth + 1);
+    }
+
+    private function isDescription(string $text): bool
+    {
+        $text = trim($text);
+        if ($text === '' || str_starts_with($text, '=')) {
+            return false;
+        }
+        if (preg_match('/\p{L}/u', $text) !== 1) {
+            return false;
+        }
+        if (preg_match('/^\d{2}(?:[\s.\-]+\d{2,3}){1,4}$/u', $text) === 1) {
+            return false;
+        }
+        if (preg_match('/^\[?\s*(kom|m|m2|m3|kg|l|rsd|din)\.?\s*\]?$/iu', $text) === 1) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
