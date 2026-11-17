@@ -6,6 +6,7 @@ use App\Models\Tender;
 use App\Models\User;
 use App\Support\TenderSektori;
 use App\Support\UserRoleAccess;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 use Illuminate\Http\Request;
@@ -76,6 +77,35 @@ class UserRoleController extends Controller
         }
 
         return redirect()->route('admin.users.index')->with('success', $msg);
+    }
+
+    public function destroy(User $user)
+    {
+        abort_unless(UserRoleAccess::canManage(auth()->user()), 403);
+
+        if ($user->id === auth()->id()) {
+            return redirect()->route('admin.users.index')
+                ->with('error', 'Ne možete obrisati sopstveni nalog.');
+        }
+        if ($user->hasRole('superadmin')) {
+            return redirect()->route('admin.users.index')
+                ->with('error', 'Ne možete obrisati superadmin nalog.');
+        }
+
+        $email = $user->email;
+        try {
+            $user->syncRoles([]);
+            $user->syncPermissions([]);
+            $user->delete();
+        } catch (QueryException $e) {
+            report($e);
+
+            return redirect()->route('admin.users.index')
+                ->with('error', 'Nalog '.$email.' nije obrisan jer je vezan za postojeće podatke. Možete ga deaktivirati.');
+        }
+
+        return redirect()->route('admin.users.index')
+            ->with('success', 'Nalog '.$email.' je obrisan.');
     }
 
     public function createRole(Request $request)

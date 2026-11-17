@@ -122,6 +122,10 @@ Route::get('/admin/users/', [UserRoleController::class, 'index'])
 Route::post('/admin/users/{user}/roles', [UserRoleController::class, 'updateRoles'])
     ->name('admin.users.updateRoles');
 
+Route::delete('/admin/users/{user}', [UserRoleController::class, 'destroy'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.users.destroy');
+
 Route::post('/admin/roles/create', [UserRoleController::class, 'createRole'])
     ->middleware(['auth', 'verified'])
     ->name('admin.roles.create');

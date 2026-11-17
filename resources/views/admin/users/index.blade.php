@@ -353,6 +353,13 @@
                                 <button type="submit" class="btn btn-primary btn-sm">
                                     <i class="bi bi-save"></i> Sačuvaj
                                 </button>
+                                @if($user->id !== auth()->id() && !$user->hasRole('superadmin'))
+                                    <button type="submit"
+                                            class="btn btn-outline-danger btn-sm mt-1"
+                                            form="delete-user-{{ $user->id }}">
+                                        <i class="bi bi-trash"></i> Obriši
+                                    </button>
+                                @endif
                             </td>
                         </form>
                         @endif
@@ -361,6 +368,16 @@
                 </tbody>
             </table>
             </div>
+            @if($canManage)
+                @foreach($users as $user)
+                    @if($user->id !== auth()->id() && !$user->hasRole('superadmin'))
+                        <form id="delete-user-{{ $user->id }}" method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-none" onsubmit="return confirm(@json('Obrisati nalog '.$user->email.'? Nalog se ne može vratiti.'));">
+                            @csrf
+                            @method('DELETE')
+                        </form>
+                    @endif
+                @endforeach
+            @endif
         </div>
     </div>
 </div>
