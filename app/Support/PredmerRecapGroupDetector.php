@@ -126,6 +126,34 @@ class PredmerRecapGroupDetector
     }
 
     /**
+     * Svaka grupa čiji opseg pokriva red, ne samo najuža.
+     * Parent ukupno time dobija iznos svojih podgrupa.
+     *
+     * @param  list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>  $groups
+     * @return list<string>
+     */
+    public function groupIdsForRow(array $groups, int $excelRow): array
+    {
+        if ($excelRow < 1 || $groups === []) {
+            return [];
+        }
+        $ids = [];
+        foreach ($groups as $group) {
+            foreach ($group['ranges'] as $range) {
+                $start = (int) ($range[0] ?? 0);
+                $end = (int) ($range[1] ?? 0);
+                if ($excelRow < $start || $excelRow > $end) {
+                    continue;
+                }
+                $ids[] = (string) $group['id'];
+                break;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
      * @param  array<string, array<string, mixed>>  $cells
      * @param  array<string, array<string, array<string, mixed>>>  $book
      * @param  array<int, true>  $predmerRows
@@ -158,29 +186,43 @@ class PredmerRecapGroupDetector
         }
 
         $candidates = [];
-        foreach ($cells as $cell) {
-            if (! is_array($cell)) {
+        foreach ($byRow as $row => $rowCells) {
+            $label = $this->descriptionOnRow($rowCells);
+            if ($label === '') {
                 continue;
             }
-            $formula = trim((string) ($cell['f'] ?? ''));
-            $row = (int) ($cell['r'] ?? 0);
-            if ($formula === '' || $row <= $maxPredmer) {
+            $covered = [];
+            $seen = [];
+            foreach ($rowCells as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
+                if ($formula === '' || ! str_starts_with(ltrim($formula), '=')) {
+                    continue;
+                }
+                foreach ($this->totalCoverage($book, $sheetTitle, $formula, $ukupnoIndex, 0, $seen) as $coveredRow) {
+                    $covered[$coveredRow] = true;
+                }
+            }
+            if ($covered === []) {
                 continue;
             }
-            $resolved = $this->resolveSum($book, $sheetTitle, $formula, $row);
-            if ($resolved === null) {
-                continue;
+            $rows = array_keys($covered);
+            sort($rows);
+            $onPredmer = [];
+            foreach ($rows as $coveredRow) {
+                if (isset($predmerRows[$coveredRow])) {
+                    $onPredmer[] = $coveredRow;
+                }
             }
-            $covered = $this->coveredRows($resolved['formula'], $resolved['sheet'], $sheetTitle, $ukupnoIndex);
-            if (count($covered) < 2) {
-                continue;
+            if ($onPredmer !== []) {
+                $rows = $onPredmer;
             }
             $candidates[] = [
-                'row' => $row,
-                'rows' => $covered,
-                'label' => $this->labelFor($byRow, $row, $ukupnoIndex),
-                'source_row' => (int) $resolved['row'],
-                'via_ref' => ! preg_match('/\bSUM(?:IF|IFS)?\s*\(/i', $formula),
+                'row' => (int) $row,
+                'rows' => $rows,
+                'label' => $label,
             ];
         }
         if ($candidates === []) {
@@ -188,107 +230,16 @@ class PredmerRecapGroupDetector
         }
         usort($candidates, fn (array $a, array $b) => $a['row'] <=> $b['row']);
 
-        $anchorRows = [];
+        $groupsOut = [];
         foreach ($candidates as $candidate) {
-            $hits = 0;
-            foreach ($candidate['rows'] as $coveredRow) {
-                if (isset($predmerRows[$coveredRow])) {
-                    $hits++;
-                }
-            }
-            if ($hits < 2) {
-                continue;
-            }
-            $anchorRows[$candidate['row']] = true;
-            if ($candidate['source_row'] > 0) {
-                $anchorRows[$candidate['source_row']] = true;
-            }
-        }
-
-        $position = [];
-        $nullaLabel = 'NULLA';
-        $sawNulla = false;
-        foreach ($candidates as $candidate) {
-            $predmerHits = 0;
-            $anchorHits = 0;
-            foreach ($candidate['rows'] as $coveredRow) {
-                if (isset($predmerRows[$coveredRow])) {
-                    $predmerHits++;
-                }
-                if (isset($anchorRows[$coveredRow])) {
-                    $anchorHits++;
-                }
-            }
-            if ($predmerHits < 2 && $anchorHits >= 2) {
-                $nullaLabel = $this->preferNullaLabel($candidate['label'], $nullaLabel, $sawNulla);
-                $sawNulla = true;
-                continue;
-            }
-            if ($predmerHits < 2) {
-                if (! $sawNulla && preg_match('/\bnulla\b|\bnula\b/iu', $candidate['label']) === 1) {
-                    $nullaLabel = $this->preferNullaLabel($candidate['label'], $nullaLabel, false);
-                    $sawNulla = true;
-                }
-                continue;
-            }
-            $position[] = $candidate;
-        }
-
-        $groups = [];
-        foreach ($position as $candidate) {
-            $superset = false;
-            foreach ($position as $other) {
-                if ($other['row'] === $candidate['row'] && $other['rows'] === $candidate['rows']) {
-                    continue;
-                }
-                if ($this->coversAll($candidate['rows'], $other['rows']) && count($candidate['rows']) > count($other['rows'])) {
-                    $superset = true;
-                    break;
-                }
-            }
-            if ($superset) {
-                if (! $sawNulla && preg_match('/\bnulla\b|\bnula\b|\bukupno\b/iu', $candidate['label']) === 1) {
-                    $nullaLabel = $this->preferNullaLabel($candidate['label'], $nullaLabel, false);
-                    $sawNulla = true;
-                }
-                continue;
-            }
-            $groups[] = $candidate;
-        }
-
-        $unique = [];
-        $out = [];
-        foreach ($groups as $candidate) {
-            $signature = implode(',', $candidate['rows']);
-            $label = trim((string) $candidate['label']);
-            if (isset($unique[$signature])) {
-                $index = $unique[$signature];
-                $incomingVia = (bool) ($candidate['via_ref'] ?? false);
-                if ($label !== '' && $incomingVia && ! ($out[$index]['via_ref'] ?? false)) {
-                    $out[$index]['label'] = $label;
-                    $out[$index]['via_ref'] = true;
-                } elseif ($out[$index]['label'] === '' && $label !== '') {
-                    $out[$index]['label'] = $label;
-                }
-                continue;
-            }
-            $unique[$signature] = count($out);
-            $out[] = [
-                'label' => $label,
-                'via_ref' => (bool) ($candidate['via_ref'] ?? false),
+            $groupsOut[] = [
+                'id' => (string) count($groupsOut),
+                'label' => $candidate['label'],
                 'ranges' => $this->compactRanges($candidate['rows']),
             ];
         }
-        $groupsOut = [];
-        foreach ($out as $row) {
-            $groupsOut[] = [
-                'id' => (string) count($groupsOut),
-                'label' => $row['label'] !== '' ? $row['label'] : ('Grupa '.(count($groupsOut) + 1)),
-                'ranges' => $row['ranges'],
-            ];
-        }
 
-        return ['groups' => $groupsOut, 'nulla_label' => $nullaLabel];
+        return ['groups' => $groupsOut, 'nulla_label' => 'NULLA'];
     }
 
     /**
@@ -333,7 +284,7 @@ class PredmerRecapGroupDetector
             if (! is_array($cell)) {
                 continue;
             }
-            $formula = trim((string) ($cell['f'] ?? ''));
+            $formula = trim((string) ($cell['f'] ?? $cell['formula'] ?? ''));
             if ($formula === '' || ! preg_match('/\bSUM(?:IF|IFS)?\s*\(/i', $formula)) {
                 continue;
             }
@@ -586,56 +537,112 @@ class PredmerRecapGroupDetector
     }
 
     /**
-     * @param  array<int, list<array<string, mixed>>>  $byRow
+     * Opis na redu koji pored sebe ima formulu ukupno. Šifra i broj nisu opis.
+     *
+     * @param  list<array<string, mixed>>  $cells
      */
-    private function labelFor(array $byRow, int $row, int $ukupnoIndex): string
+    private function descriptionOnRow(array $cells): string
     {
-        $floor = max(1, $row - 3);
-        for ($cursor = $row; $cursor >= $floor; $cursor--) {
-            $text = $this->rowText($byRow[$cursor] ?? [], $ukupnoIndex);
-            if ($text === '') {
+        $best = '';
+        foreach ($cells as $cell) {
+            if (! is_array($cell)) {
                 continue;
             }
-            if ($cursor !== $row && preg_match('/rekapitulac/iu', $text) === 1) {
+            $text = trim((string) ($cell['t'] ?? ''));
+            if ($text === '' && isset($cell['v']) && (is_string($cell['v']) || is_numeric($cell['v']))) {
+                $text = trim((string) $cell['v']);
+            }
+            $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+            if (preg_match('/\p{L}/u', $text) !== 1) {
                 continue;
             }
-
-            return $text;
+            if (preg_match('/^\d{2}(?:[\s.\-]+\d{2,3}){1,4}$/u', $text) === 1) {
+                continue;
+            }
+            if (preg_match('/^\[?\s*(kom|m|m2|m3|kg|l|rsd|din)\.?\s*\]?$/iu', $text) === 1) {
+                continue;
+            }
+            if (mb_strlen($text) > mb_strlen($best)) {
+                $best = $text;
+            }
         }
 
-        return '';
+        return $this->clip($best);
     }
 
     /**
-     * @param  list<array<string, mixed>>  $cells
+     * Redovi predmera koje formula ukupno sabira, uključujući =G177+G180 i referencu na SUM.
+     *
+     * @param  array<string, array<string, array<string, mixed>>>  $book
+     * @param  array<string, true>  $seen
+     * @return list<int>
      */
-    private function rowText(array $cells, int $ukupnoIndex): string
+    private function totalCoverage(array $book, string $sheetTitle, string $formula, int $ukupnoIndex, int $depth, array &$seen): array
     {
-        $parts = [];
-        foreach ($cells as $cell) {
-            $index = (int) ($cell['i'] ?? -1);
-            if ($index < 0 || $index >= $ukupnoIndex) {
-                continue;
-            }
-            if (trim((string) ($cell['f'] ?? '')) !== '') {
-                continue;
-            }
-            $text = trim((string) ($cell['t'] ?? $cell['v'] ?? ''));
-            if ($text === '' || is_numeric(str_replace([' ', ','], ['', '.'], $text))) {
-                continue;
-            }
-            $parts[$index] = preg_replace('/\s+/u', ' ', $text) ?? $text;
+        $formula = trim($formula);
+        if ($formula === '' || $depth > 8) {
+            return [];
         }
-        if ($parts === []) {
-            return '';
+        $seenKey = $this->norm($sheetTitle).'|'.$formula;
+        if (isset($seen[$seenKey])) {
+            return [];
         }
-        ksort($parts);
-        $label = trim(implode(' ', $parts));
-        if (mb_strlen($label) > 140) {
-            $label = mb_substr($label, 0, 137).'…';
+        $seen[$seenKey] = true;
+        $rows = [];
+        if (preg_match('/\bSUM(?:IF|IFS)?\s*\(/i', $formula) === 1) {
+            foreach ($this->coveredRows($formula, $sheetTitle, $sheetTitle, $ukupnoIndex) as $row) {
+                $rows[$row] = true;
+            }
+        }
+        foreach ($this->cellRefs($formula, $sheetTitle) as $ref) {
+            $target = $book[$this->norm($this->sheetTitle($ref['sheet']))][$ref['coord']] ?? null;
+            if (! is_array($target)) {
+                continue;
+            }
+            $next = trim((string) ($target['f'] ?? $target['formula'] ?? ''));
+            if ($next === '') {
+                continue;
+            }
+            foreach ($this->totalCoverage($book, $ref['sheet'], $next, $ukupnoIndex, $depth + 1, $seen) as $row) {
+                $rows[$row] = true;
+            }
+        }
+        $list = array_keys($rows);
+        sort($list);
+
+        return $list;
+    }
+
+    /**
+     * @return list<array{sheet: string, coord: string}>
+     */
+    private function cellRefs(string $formula, string $sheetTitle): array
+    {
+        $body = preg_replace('/"[^"]*"/', '', $formula) ?? $formula;
+        $body = str_replace('$', '', $body);
+        if (preg_match_all('/(?:(?:\'([^\']+)\'|([A-Za-z0-9_ ]+))!)?([A-Z]{1,3}\d+)/iu', $body, $matches, PREG_SET_ORDER) < 1) {
+            return [];
+        }
+        $refs = [];
+        foreach ($matches as $match) {
+            $sheet = trim((string) (($match[1] ?? '') !== '' ? $match[1] : (($match[2] ?? '') !== '' ? $match[2] : $sheetTitle)));
+            $refs[] = [
+                'sheet' => $this->sheetTitle($sheet),
+                'coord' => strtoupper((string) $match[3]),
+            ];
         }
 
-        return $label;
+        return $refs;
+    }
+
+    private function clip(string $text): string
+    {
+        $text = trim($text);
+        if (mb_strlen($text) > 140) {
+            return mb_substr($text, 0, 137).'…';
+        }
+
+        return $text;
     }
 
     /**
@@ -752,37 +759,115 @@ class PredmerRecapGroupDetector
         $formulas = is_array($meta['excel_formula_grids'] ?? null) ? $meta['excel_formula_grids'] : [];
         $grids = is_array($meta['excel_grids'] ?? null) ? $meta['excel_grids'] : [];
         $rows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
-        if ($formulas !== [] && $rows !== []) {
-            return ['formulas' => $formulas, 'grids' => $grids, 'rows' => $rows];
-        }
+        $sheetGrids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
+        $recapTables = is_array($meta['excel_recap_tables'] ?? null) ? $meta['excel_recap_tables'] : [];
 
         $store = app(OfferComparisonSheetBlobStore::class);
-        if (! $store->tableReady()) {
-            return ['formulas' => $formulas, 'grids' => $grids, 'rows' => $rows];
-        }
-
-        $needFormulas = $formulas === [];
-        $needGrids = $grids === [];
-        $needRows = $rows === [];
-        $blobs = OfferComparisonSheetBlob::query()
-            ->where('offer_comparison_id', $comparison->id)
-            ->get(['source_file', 'source_sheet', 'payload']);
-        foreach ($blobs as $blob) {
-            $payload = is_array($blob->payload) ? $blob->payload : [];
-            $key = OfferComparisonSheetBlob::packKey((string) $blob->source_file, (string) $blob->source_sheet);
-            if ($needFormulas && is_array($payload['formula_grid'] ?? null)) {
-                $formulas[$key] = $payload['formula_grid'];
-            }
-            if ($needGrids && is_array($payload['excel_grid'] ?? null)) {
-                $grids[$key] = $payload['excel_grid'];
-            }
-            if ($needRows) {
-                foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $matchKey => $row) {
-                    $rows[(string) $matchKey] = $row;
+        if ($store->tableReady() && ($formulas === [] || $rows === [] || $sheetGrids === [] || $recapTables === [])) {
+            $needFormulas = $formulas === [];
+            $needGrids = $grids === [];
+            $needRows = $rows === [];
+            $needSheets = $sheetGrids === [];
+            $needRecap = $recapTables === [];
+            $blobs = OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->get(['source_file', 'source_sheet', 'payload']);
+            foreach ($blobs as $blob) {
+                $payload = is_array($blob->payload) ? $blob->payload : [];
+                $key = OfferComparisonSheetBlob::packKey((string) $blob->source_file, (string) $blob->source_sheet);
+                if ($needFormulas && is_array($payload['formula_grid'] ?? null)) {
+                    $formulas[$key] = $payload['formula_grid'];
+                }
+                if ($needGrids && is_array($payload['excel_grid'] ?? null)) {
+                    $grids[$key] = $payload['excel_grid'];
+                }
+                if ($needSheets && is_array($payload['sheet_grid'] ?? null)) {
+                    $sheetGrids[$key] = $payload['sheet_grid'];
+                }
+                if ($needRecap && is_array($payload['recap_table'] ?? null)) {
+                    $recapTables[$key] = $payload['recap_table'];
+                }
+                if ($needRows) {
+                    foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $matchKey => $row) {
+                        $rows[(string) $matchKey] = $row;
+                    }
                 }
             }
         }
 
+        $formulas = $this->mergeVisualFormulas($formulas, $sheetGrids);
+        $formulas = $this->mergeVisualFormulas($formulas, $recapTables);
+
         return ['formulas' => $formulas, 'grids' => $grids, 'rows' => $rows];
+    }
+
+    /**
+     * sheet_grid i recap_table drže formulu u "formula", formula_grid u "f".
+     * Rekapitulacija ispod predmera je često samo u vizuelnoj mreži.
+     *
+     * @param  array<string, mixed>  $formulas
+     * @param  array<string, mixed>  $visuals
+     * @return array<string, mixed>
+     */
+    private function mergeVisualFormulas(array $formulas, array $visuals): array
+    {
+        foreach ($visuals as $key => $grid) {
+            if (! is_array($grid)) {
+                continue;
+            }
+            $existing = is_array($formulas[$key] ?? null) ? $formulas[$key] : [];
+            $cells = is_array($existing['cells'] ?? null) ? $existing['cells'] : [];
+            $sheet = trim((string) ($existing['sheet'] ?? $grid['sheet'] ?? ''));
+            if ($sheet === '' && is_string($key) && str_contains($key, '||')) {
+                $sheet = trim(explode('||', $key, 2)[1] ?? '');
+            }
+            foreach (is_array($grid['rows'] ?? null) ? $grid['rows'] : [] as $visualRow) {
+                if (! is_array($visualRow)) {
+                    continue;
+                }
+                $excelRow = (int) ($visualRow['excel_row'] ?? 0);
+                foreach (is_array($visualRow['cells'] ?? null) ? $visualRow['cells'] : [] as $cell) {
+                    if (! is_array($cell) || ! empty($cell['skip'])) {
+                        continue;
+                    }
+                    $coord = strtoupper(trim((string) ($cell['a'] ?? '')));
+                    $index = isset($cell['i']) && is_numeric($cell['i']) ? (int) $cell['i'] : null;
+                    if ($coord === '' && $index !== null && $excelRow > 0) {
+                        try {
+                            $coord = Coordinate::stringFromColumnIndex($index + 1).$excelRow;
+                        } catch (\Throwable) {
+                            $coord = '';
+                        }
+                    }
+                    if ($coord === '') {
+                        continue;
+                    }
+                    $prior = is_array($cells[$coord] ?? null) ? $cells[$coord] : [];
+                    $formula = trim((string) ($cell['formula'] ?? $cell['f'] ?? ''));
+                    if ($formula !== '' && trim((string) ($prior['f'] ?? '')) === '') {
+                        $prior['f'] = $formula;
+                    }
+                    if ($excelRow > 0 && (int) ($prior['r'] ?? 0) < 1) {
+                        $prior['r'] = $excelRow;
+                    }
+                    if ($index !== null && ! isset($prior['i'])) {
+                        $prior['i'] = $index;
+                    }
+                    $text = trim((string) ($cell['t'] ?? ''));
+                    if ($text !== '' && trim((string) ($prior['t'] ?? '')) === '') {
+                        $prior['t'] = $text;
+                    }
+                    $cells[$coord] = $prior;
+                }
+            }
+            if ($cells === []) {
+                continue;
+            }
+            $existing['sheet'] = $sheet;
+            $existing['cells'] = $cells;
+            $formulas[$key] = $existing;
+        }
+
+        return $formulas;
     }
 }

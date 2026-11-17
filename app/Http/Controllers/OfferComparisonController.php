@@ -6779,6 +6779,128 @@ class OfferComparisonController extends Controller
      * @param  \Illuminate\Support\Collection<int, OfferComparison>  $comparisons
      * @return array<int, array{sheets: list<array{label: string, base: float, fi: float, margins: list<float>, margin_label: string, margin_tip: string, positions: list<string>, positions_tip: string}>, base_total: float, fi_total: float, margins: list<float>, margin_label: string, margin_tip: string}>
      */
+    /**
+     * Količina kao na gridu analize: ćelija količine, pa sastavljena, pa predmer.
+     *
+     * @param  array<string, mixed>  $composedLine
+     */
+    private function recapFormulaQuantity(OfferComparison $comparison, OfferComparisonLine $line, array $composedLine): ?float
+    {
+        $fromGrid = $this->saneQuantity($this->gridNumberAt(
+            $comparison,
+            $line,
+            $this->predmerColumnIndex($comparison, $line, 'kolicina')
+        ));
+        if ($fromGrid !== null) {
+            return $fromGrid;
+        }
+        if (isset($composedLine['kolicina']) && $composedLine['kolicina'] !== '' && is_numeric($composedLine['kolicina'])) {
+            $fromComposed = $this->saneQuantity((float) $composedLine['kolicina']);
+            if ($fromComposed !== null) {
+                return $fromComposed;
+            }
+        }
+        if ($line->predmer_kolicina !== null && $line->predmer_kolicina !== '') {
+            return $this->saneQuantity((float) $line->predmer_kolicina);
+        }
+
+        return null;
+    }
+
+    /**
+     * Izlazna bez FI i sa FI za jednu poziciju, istim redom kao ćelija na predmeru.
+     *
+     * @param  array<string, mixed>  $composedLine
+     * @return array{base: float, fi: float, parts: list<array{role: string, margin: float|null}>}|null
+     */
+    private function listIzlaznaAmounts(OfferComparison $comparison, OfferComparisonLine $line, array $composedLine): ?array
+    {
+        $qty = $this->recapFormulaQuantity($comparison, $line, $composedLine);
+        if ($qty === null) {
+            return null;
+        }
+        $fiSplit = $this->fiSplitPayload($comparison, $line);
+        $splitLive = $fiSplit !== null
+            && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null);
+        if ($splitLive) {
+            $raw = (float) ($fiSplit['rad']['unit'] ?? 0) + (float) ($fiSplit['mat']['unit'] ?? 0);
+            $fiUnit = (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0);
+            $parts = [];
+            if (isset($fiSplit['rad']['fi'])) {
+                $parts[] = ['role' => 'rad', 'margin' => (float) $fiSplit['rad']['fi']];
+            }
+            if (isset($fiSplit['mat']['fi'])) {
+                $parts[] = ['role' => 'mat', 'margin' => (float) $fiSplit['mat']['fi']];
+            }
+
+            return [
+                'base' => round($qty * $raw, 4),
+                'fi' => round($qty * $fiUnit, 4),
+                'parts' => $parts,
+            ];
+        }
+
+        if (! isset($composedLine['cena']) || ! is_numeric($composedLine['cena'])) {
+            return null;
+        }
+        $unit = (float) $composedLine['cena'];
+        $base = round($qty * $unit, 4);
+        $margin = $this->appliedMarginPercent($comparison, $line);
+        if ($margin === null) {
+            $fi = $base;
+        } else {
+            $priced = $this->totalFromMarginedUnit($comparison, $unit, $qty, true, $margin);
+            $fi = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $base;
+        }
+
+        $lineId = (string) $line->id;
+        $izmena = is_array($comparison->meta['predmer_jc_izmena'][$lineId] ?? null)
+            ? $comparison->meta['predmer_jc_izmena'][$lineId]
+            : null;
+        if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
+            if (isset($izmena['unit']) && is_numeric($izmena['unit'])) {
+                $base = round($qty * (float) $izmena['unit'], 4);
+            }
+            $fi = isset($izmena['ukupno']) && is_numeric($izmena['ukupno'])
+                ? (float) $izmena['ukupno']
+                : round($qty * (float) $izmena['cena'], 4);
+        }
+
+        return [
+            'base' => $base,
+            'fi' => $fi,
+            'parts' => [['role' => '', 'margin' => $margin]],
+        ];
+    }
+
+    private function attachListGridRows(OfferComparison $comparison): void
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        if (is_array($meta['excel_grid_rows'] ?? null) && $meta['excel_grid_rows'] !== []) {
+            return;
+        }
+        $store = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (! $store->tableReady()) {
+            return;
+        }
+        $rows = [];
+        $blobs = \App\Models\OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->get(['payload']);
+        foreach ($blobs as $blob) {
+            $payload = is_array($blob->payload) ? $blob->payload : [];
+            foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $matchKey => $row) {
+                $rows[(string) $matchKey] = $row;
+            }
+        }
+        if ($rows === []) {
+            return;
+        }
+        $meta['excel_grid_rows'] = $rows;
+        $comparison->meta = $meta;
+        $comparison->syncOriginalAttribute('meta');
+    }
+
     private function listFiRecapsForComparisons($comparisons): array
     {
         $composer = app(OfferComparisonComposer::class);
@@ -6788,6 +6910,7 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $comparison->loadMissing(['lines.values', 'bids', 'tender']);
+            $this->attachListGridRows($comparison);
             $selected = $comparison->lines
                 ->filter(fn ($line) => $line->in_predmer
                     && $line->hasChosenPrice()
@@ -6826,33 +6949,12 @@ class OfferComparisonController extends Controller
                 if (! $line) {
                     continue;
                 }
-                $qty = $this->quantityForTotal($comparison, $line, $composedLine);
-                if ($qty === null) {
+                $amounts = $this->listIzlaznaAmounts($comparison, $line, $composedLine);
+                if ($amounts === null) {
                     continue;
                 }
-                $unit = (float) $composedLine['cena'];
-                $margin = $this->appliedMarginPercent($comparison, $line);
-                $fiSplit = $this->fiSplitPayload($comparison, $line);
-                $splitOut = $fiSplit !== null
-                    && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null);
-                if ($splitOut) {
-                    $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-                    $rawSum = (float) ($fiSplit['rad']['unit'] ?? 0) + (float) ($fiSplit['mat']['unit'] ?? 0);
-                    $fiUnit = \App\Support\OfferPriceFormat::round(
-                        (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0),
-                        $format
-                    );
-                    $baseUk = round($qty * $rawSum, 4);
-                    $fiUk = round($qty * $fiUnit, 4);
-                } else {
-                    $baseUk = round($qty * $unit, 4);
-                    if ($margin === null) {
-                        $fiUk = $baseUk;
-                    } else {
-                        $priced = $this->totalFromMarginedUnit($comparison, $unit, $qty, true, $margin);
-                        $fiUk = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $baseUk;
-                    }
-                }
+                $baseUk = $amounts['base'];
+                $fiUk = $amounts['fi'];
 
                 $file = trim((string) ($line->source_file ?? ''));
                 $sheet = trim((string) ($line->source_sheet ?? ''));
@@ -6889,16 +6991,13 @@ class OfferComparisonController extends Controller
                 }
                 $posLabel = $this->shortPositionLabel($line);
                 $lineMargins = [];
-                if ($splitOut) {
-                    if (isset($fiSplit['rad']['fi'])) {
-                        $lineMargins[] = ['label' => $posLabel.' rad', 'margin' => (float) $fiSplit['rad']['fi']];
-                    }
-                    if (isset($fiSplit['mat']['fi'])) {
-                        $lineMargins[] = ['label' => $posLabel.' mat', 'margin' => (float) $fiSplit['mat']['fi']];
-                    }
-                }
-                if ($lineMargins === []) {
-                    $lineMargins[] = ['label' => $posLabel, 'margin' => $margin];
+                foreach ($amounts['parts'] as $part) {
+                    $suffix = match ($part['role']) {
+                        'rad' => ' rad',
+                        'mat' => ' mat',
+                        default => '',
+                    };
+                    $lineMargins[] = ['label' => $posLabel.$suffix, 'margin' => $part['margin']];
                 }
                 $buckets[$key]['base'] = round($buckets[$key]['base'] + $baseUk, 4);
                 $buckets[$key]['fi'] = round($buckets[$key]['fi'] + $fiUk, 4);
@@ -6907,11 +7006,11 @@ class OfferComparisonController extends Controller
                     $buckets[$key]['margin_entries'][] = $lineMargin;
                 }
                 $excelRow = (int) ($groupMap['rows'][(string) ($line->match_key ?? '')] ?? 0);
-                $groupId = $groupDetector->groupIdForRow(
+                $groupIds = $groupDetector->groupIdsForRow(
                     array_values($buckets[$key]['group_buckets']),
                     $excelRow
                 );
-                if ($groupId === null && $buckets[$key]['group_buckets'] !== []) {
+                if ($groupIds === [] && $buckets[$key]['group_buckets'] !== []) {
                     if (! isset($buckets[$key]['group_buckets']['_other'])) {
                         $buckets[$key]['group_buckets']['_other'] = [
                             'id' => '_other',
@@ -6923,9 +7022,12 @@ class OfferComparisonController extends Controller
                             'margin_entries' => [],
                         ];
                     }
-                    $groupId = '_other';
+                    $groupIds = ['_other'];
                 }
-                if ($groupId !== null && isset($buckets[$key]['group_buckets'][$groupId])) {
+                foreach ($groupIds as $groupId) {
+                    if (! isset($buckets[$key]['group_buckets'][$groupId])) {
+                        continue;
+                    }
                     $buckets[$key]['group_buckets'][$groupId]['base'] = round(
                         $buckets[$key]['group_buckets'][$groupId]['base'] + $baseUk,
                         4
@@ -6959,11 +7061,9 @@ class OfferComparisonController extends Controller
                 }
                 $marginSummary = $this->summarizeListFiMargins($bucket['margin_entries']);
                 $groups = [];
-                $nullaBase = 0.0;
-                $nullaFi = 0.0;
-                $nullaMargins = [];
                 foreach ($bucket['group_buckets'] ?? [] as $groupBucket) {
-                    if (($groupBucket['positions'] ?? []) === []) {
+                    $isOther = ($groupBucket['id'] ?? '') === '_other';
+                    if ($isOther && ($groupBucket['positions'] ?? []) === []) {
                         continue;
                     }
                     $groupPositions = array_values(array_unique(array_filter($groupBucket['positions'])));
@@ -6982,23 +7082,8 @@ class OfferComparisonController extends Controller
                         'positions' => $groupPositions,
                         'positions_tip' => $groupTipParts === [] ? '' : implode(' · ', $groupTipParts),
                     ];
-                    $nullaBase = round($nullaBase + (float) $groupBucket['base'], 4);
-                    $nullaFi = round($nullaFi + (float) $groupBucket['fi'], 4);
-                    foreach ($groupBucket['margin_entries'] ?? [] as $entry) {
-                        $nullaMargins[] = $entry;
-                    }
                 }
                 $nulla = null;
-                if ($groups !== []) {
-                    $nullaSummary = $this->summarizeListFiMargins($nullaMargins);
-                    $nulla = [
-                        'label' => (string) ($bucket['nulla_label'] ?? 'NULLA'),
-                        'base' => $nullaBase,
-                        'fi' => $nullaFi,
-                        'margin_label' => $nullaSummary['label'],
-                        'margin_tip' => $nullaSummary['tip'],
-                    ];
-                }
                 $sheets[] = [
                     'label' => $bucket['label'],
                     'base' => (float) $bucket['base'],

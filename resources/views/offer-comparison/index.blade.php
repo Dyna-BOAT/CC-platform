@@ -377,6 +377,7 @@
                                 <td colspan="9" class="p-0 border-0">
                                     <div id="oc-list-fi-{{ $c->id }}" class="collapse show">
                                         <div class="px-3 py-2 bg-light border-bottom">
+                                            <div class="small fw-semibold text-secondary mb-1">Uporedna rekapitulacija po sheetu</div>
                                             <div class="table-responsive">
                                                 <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
                                                     <thead class="table-light">
@@ -411,39 +412,6 @@
                                                                 </td>
                                                                 <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['fi'] ?? 0) }}</td>
                                                             </tr>
-                                                            @foreach(($sheetRecap['groups'] ?? []) as $groupRecap)
-                                                                @php
-                                                                    $groupCount = count($groupRecap['positions'] ?? []);
-                                                                    $groupMargin = (string) ($groupRecap['margin_label'] ?? '—');
-                                                                    $groupTip = (string) ($groupRecap['margin_tip'] ?? '');
-                                                                    if ($groupTip === '' && $groupCount > 1) {
-                                                                        $groupTip = (string) ($groupRecap['positions_tip'] ?? '');
-                                                                    }
-                                                                @endphp
-                                                                <tr class="small" @if($groupTip !== '') title="{{ $groupTip }}" @endif>
-                                                                    <td class="ps-4">
-                                                                        {{ $groupRecap['label'] ?? 'Grupa' }}
-                                                                        @if($groupCount > 1)
-                                                                            <span class="badge text-bg-light border ms-1">{{ $groupCount }}</span>
-                                                                        @endif
-                                                                    </td>
-                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['base'] ?? 0) }}</td>
-                                                                    <td class="text-center text-nowrap {{ $groupTip !== '' ? 'text-decoration-underline text-decoration-dotted' : '' }}">
-                                                                        {{ $groupMargin }}
-                                                                    </td>
-                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['fi'] ?? 0) }}</td>
-                                                                </tr>
-                                                            @endforeach
-                                                            @if(is_array($sheetRecap['nulla'] ?? null))
-                                                                <tr class="small fw-semibold">
-                                                                    <td class="ps-4">{{ $sheetRecap['nulla']['label'] ?? 'NULLA' }}</td>
-                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['base'] ?? 0) }}</td>
-                                                                    <td class="text-center text-nowrap" @if(($sheetRecap['nulla']['margin_tip'] ?? '') !== '') title="{{ $sheetRecap['nulla']['margin_tip'] }}" @endif>
-                                                                        {{ $sheetRecap['nulla']['margin_label'] ?? '—' }}
-                                                                    </td>
-                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['fi'] ?? 0) }}</td>
-                                                                </tr>
-                                                            @endif
                                                         @endforeach
                                                     </tbody>
                                                     <tfoot>
@@ -462,6 +430,67 @@
                                                     </tfoot>
                                                 </table>
                                             </div>
+                                            @php
+                                                $groupSheets = array_values(array_filter(
+                                                    $fiRecap['sheets'],
+                                                    fn ($sheetRecap) => ($sheetRecap['groups'] ?? []) !== []
+                                                ));
+                                            @endphp
+                                            @if($groupSheets !== [])
+                                                <div class="small fw-semibold text-secondary mt-3 mb-1">Grupna rekapitulacija</div>
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th>Grupa radova</th>
+                                                                <th class="text-end">Izlazna (bez FI)</th>
+                                                                <th class="text-center text-nowrap" style="min-width:5rem;">FI %</th>
+                                                                <th class="text-end">Sa FI</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach($groupSheets as $sheetRecap)
+                                                                <tr class="table-light">
+                                                                    <td colspan="4" class="fw-semibold">{{ $sheetRecap['label'] }}</td>
+                                                                </tr>
+                                                                @foreach(($sheetRecap['groups'] ?? []) as $groupRecap)
+                                                                    @php
+                                                                        $groupCount = count($groupRecap['positions'] ?? []);
+                                                                        $groupMargin = (string) ($groupRecap['margin_label'] ?? '—');
+                                                                        $groupTip = (string) ($groupRecap['margin_tip'] ?? '');
+                                                                        if ($groupTip === '' && $groupCount > 1) {
+                                                                            $groupTip = (string) ($groupRecap['positions_tip'] ?? '');
+                                                                        }
+                                                                    @endphp
+                                                                    <tr class="small" @if($groupTip !== '') title="{{ $groupTip }}" @endif>
+                                                                        <td class="ps-3">
+                                                                            {{ $groupRecap['label'] ?? 'Grupa' }}
+                                                                            @if($groupCount > 1)
+                                                                                <span class="badge text-bg-light border ms-1">{{ $groupCount }}</span>
+                                                                            @endif
+                                                                        </td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['base'] ?? 0) }}</td>
+                                                                        <td class="text-center text-nowrap {{ $groupTip !== '' ? 'text-decoration-underline text-decoration-dotted' : '' }}">
+                                                                            {{ $groupMargin }}
+                                                                        </td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['fi'] ?? 0) }}</td>
+                                                                    </tr>
+                                                                @endforeach
+                                                                @if(is_array($sheetRecap['nulla'] ?? null))
+                                                                    <tr class="small fw-semibold">
+                                                                        <td class="ps-3">{{ $sheetRecap['nulla']['label'] ?? 'NULLA' }}</td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['base'] ?? 0) }}</td>
+                                                                        <td class="text-center text-nowrap" @if(($sheetRecap['nulla']['margin_tip'] ?? '') !== '') title="{{ $sheetRecap['nulla']['margin_tip'] }}" @endif>
+                                                                            {{ $sheetRecap['nulla']['margin_label'] ?? '—' }}
+                                                                        </td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['fi'] ?? 0) }}</td>
+                                                                    </tr>
+                                                                @endif
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
