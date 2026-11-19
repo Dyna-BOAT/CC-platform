@@ -2353,6 +2353,7 @@ class OfferComparisonController extends Controller
                 'excel_formulas' => $hasFormulaGrids,
             ],
             'formula_pending' => $formulaPending,
+            'first_izmena' => $previous === '' && $text !== '',
             'jm_qty_role' => $jmKolRole,
             'mirrored_notes' => $mirroredNotes,
             'keep_original' => $keepOriginal,

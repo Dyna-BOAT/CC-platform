@@ -352,11 +352,17 @@
     .oc-cell-has-izmena .oc-cell-original-label { display: block; }
     .oc-cell-original-label { display: none; }
     .oc-cell-note.oc-cell-izmena-value {
+        display: inline-block;
         margin-top: 0.15rem;
         font-weight: 600;
         color: #664d03;
         background: #fff3cd;
         border-left-color: #ffc107;
+        vertical-align: middle;
+    }
+    .oc-cell-note + .oc-fi-badge {
+        margin-left: 0.35rem;
+        vertical-align: middle;
     }
     .oc-cell-note.oc-cell-izmena-value .oc-cell-izmena-label {
         color: #997404;
@@ -1309,7 +1315,7 @@
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
-                    <div class="small text-muted mt-1">Excel veze i rekapitulacija. Ne na svaku izmenu cene.</div>
+                    <div class="small text-muted mt-1">Prva izmena reda računa formule. Sledeće čekaju ovde.</div>
                 </div>
                 <div>
                     <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
@@ -4625,9 +4631,7 @@ document.addEventListener('click', function (e) {
                     }
                     const noteBox = host.querySelector('.js-oc-cell-note');
                     const noteVisible = noteBox && !noteBox.classList.contains('d-none');
-                    const fiAnchor = noteVisible
-                        ? noteBox.querySelector('.js-oc-cell-note-text')
-                        : ownCena;
+                    const fiAnchor = noteVisible ? noteBox : ownCena;
                     if (fiAnchor && fiAnchor.parentElement && Number.isFinite(directN)) {
                         const directLabel = Math.abs(directN - Math.round(directN)) < 0.0001
                             ? String(Math.round(directN))
@@ -4705,9 +4709,10 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Excel veze ne idu posle svake olovke. Ukupno ovog reda je već lokalno.
-        // „Obradi formule” računa formule tog reda i ćelije povezane pri uvozu.
-        if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
+        // Prva izmena ćelije odmah računa formule tog reda. Sledeća čeka „Obradi formule”.
+        if (data && data.formula_pending && data.first_izmena && typeof window.ocScheduleFormulaRefresh === 'function') {
+            window.ocScheduleFormulaRefresh({ host: host, label: 'Formule…' });
+        } else if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
             window.ocNoteFormulaPending(host);
         }
     }

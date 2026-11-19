@@ -113,7 +113,8 @@
     @endif
     <div class="js-oc-cell-note oc-cell-note {{ $showDualValues ? 'oc-cell-izmena-value' : '' }} {{ $isJcPick ? 'js-oc-izmena-pick' : '' }} {{ ($izmenaActive ?? false) ? 'oc-izmena-picked' : '' }} {{ $showNoteText ? '' : 'd-none' }}"
          @if($isJcPick) data-bid-id="{{ (int) $pickBidId }}" @endif
-         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span>@if($showNoteText && ! empty($fiBadgeHtml)){!! $fiBadgeHtml !!}@endif</div>
+         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span></div>
+    @if($showNoteText && ! empty($fiBadgeHtml)){!! $fiBadgeHtml !!}@endif
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
             @if($isSingleLineEdit)
