@@ -360,9 +360,13 @@
         border-left-color: #ffc107;
         vertical-align: middle;
     }
+    .oc-cell-note .oc-fi-badge,
     .oc-cell-note + .oc-fi-badge {
         margin-left: 0.35rem;
-        vertical-align: middle;
+        vertical-align: baseline;
+        background: #13243a;
+        color: #ffd400;
+        border-color: #13243a;
     }
     .oc-cell-note.oc-cell-izmena-value .oc-cell-izmena-label {
         color: #997404;
@@ -4635,7 +4639,8 @@ document.addEventListener('click', function (e) {
                         noteBox.classList.add('oc-cell-izmena-value');
                     }
                     const noteVisible = noteBox && !noteBox.classList.contains('d-none');
-                    const fiAnchor = noteVisible ? noteBox : ownCena;
+                    const noteTextEl = noteVisible ? noteBox.querySelector('.js-oc-cell-note-text') : null;
+                    const fiAnchor = noteTextEl || (noteVisible ? noteBox : ownCena);
                     const fiLabel = data.fi_label ? String(data.fi_label) : '';
                     const badgeText = fiLabel === 'nije unesen'
                         ? 'nije unesen'
@@ -6233,7 +6238,10 @@ document.addEventListener('click', function (e) {
 
             const combo = splitComboText(split);
             const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
-            if (predmerCena && predmerCena.parentElement && (combo || text)) {
+            const izmenaText = predmerCena
+                ? (predmerCena.closest('td') || tr).querySelector('.js-oc-cell-note:not(.d-none) .js-oc-cell-note-text')
+                : null;
+            if ((izmenaText || (predmerCena && predmerCena.parentElement)) && (combo || text)) {
                 const badge = document.createElement(combo ? 'button' : 'span');
                 if (combo) badge.type = 'button';
                 badge.className = 'oc-fi-badge js-oc-fi-badge' + (combo ? ' oc-fi-split js-oc-fi-combo' : '') + (!combo && canAdjustFi ? ' js-oc-fi-edit' : '');
@@ -6245,8 +6253,8 @@ document.addEventListener('click', function (e) {
                     badge.setAttribute('role', 'button');
                     badge.tabIndex = 0;
                 }
-                if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
-                else predmerCena.parentElement.appendChild(badge);
+                const anchor = izmenaText || predmerCena;
+                anchor.insertAdjacentElement('afterend', badge);
             }
             if (!selectedIds.length) return;
 
