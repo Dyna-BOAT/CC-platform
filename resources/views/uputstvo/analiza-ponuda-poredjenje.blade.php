@@ -242,7 +242,7 @@
                                         <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
                                         <li><strong>Učitaj rekapitulaciju</strong> samo prikaže sheet. <strong>Obradi formule</strong> je prolaz Excel veza i rekapitulacije. Izmena jedinične u ponudi taj prolaz ne pokreće: ona odmah menja samo tu poziciju. <strong>FI lista po sheetovima</strong> i <strong>Osveži</strong> na listi analiza rade isti uporedni zbir i nisu Excel prolaz. Lista drži poslednji sačuvani zbir. Uz njega piše vreme poslednje izmene i da li je potreban refresh.</li>
-<li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Upis je cena bez FI. Sa FI ide procenat sačuvan na TEP 0.</li>
+<li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Unos koji nema sačuvan FI piše <em>nije unesen</em>. Sledeći direktan unos jedinične dodaje FI iz TEP 0: upis je cena bez FI, sa FI je taj iznos sa sačuvanim procentom.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>

@@ -3465,13 +3465,20 @@ class OfferComparisonController extends Controller
             return [];
         }
 
-        $cena = $text === '' ? null : ManualCalcPrice::fromText($text);
-        if ($text !== '' && $cena === null) {
+        $entered = $text === '' ? null : ManualCalcPrice::fromText($text);
+        if ($text !== '' && $entered === null) {
             return [];
         }
 
         $qty = $this->predmerQuantity($comparison, $line);
-        $ukupno = ($cena !== null && $qty !== null) ? round($cena * $qty, 4) : null;
+        $margin = $entered !== null ? $this->savedTep0Margin($comparison) : null;
+        $cena = $entered;
+        $ukupno = ($entered !== null && $qty !== null) ? round($entered * $qty, 4) : null;
+        if ($entered !== null && $margin !== null) {
+            $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
+            $cena = $priced['cena'];
+            $ukupno = $priced['ukupno'];
+        }
         $line->update([
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
@@ -3482,7 +3489,18 @@ class OfferComparisonController extends Controller
             'ukupno' => $ukupno,
             'clear_cena' => $cena === null,
         ]]);
-        $this->storePredmerColumnEdit($comparison, $line, $cena, $ukupno);
+        $this->storePredmerColumnEdit($comparison, $line, $cena, $ukupno, $entered, $margin);
+
+        $recalcLines = [];
+        if ($entered !== null && $margin !== null) {
+            $recalcLines[] = [
+                'role' => 'Predmer',
+                'label' => 'Unos u ćeliju',
+                'unit' => $entered,
+                'fi' => $margin,
+                'out' => $cena,
+            ];
+        }
 
         return [
             'predmer' => true,
@@ -3490,16 +3508,23 @@ class OfferComparisonController extends Controller
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
             'fi_split' => null,
+            'recalc_lines' => $recalcLines,
             'composed' => [
                 'cena' => $cena,
                 'ukupno' => $ukupno,
-                'margin_percent' => null,
+                'margin_percent' => $margin,
             ],
         ];
     }
 
-    private function storePredmerColumnEdit(OfferComparison $comparison, OfferComparisonLine $line, ?float $cena, ?float $ukupno): void
-    {
+    private function storePredmerColumnEdit(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        ?float $cena,
+        ?float $ukupno,
+        ?float $unit = null,
+        ?float $margin = null
+    ): void {
         $comparison->refresh();
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $map = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
@@ -3507,11 +3532,16 @@ class OfferComparisonController extends Controller
         if ($cena === null) {
             unset($map[$key]);
         } else {
-            $map[$key] = [
+            $row = [
                 'cena' => $cena,
                 'ukupno' => $ukupno,
                 'source' => 'objedinjeno',
             ];
+            if ($unit !== null && $margin !== null) {
+                $row['unit'] = $unit;
+                $row['margin_percent'] = $margin;
+            }
+            $map[$key] = $row;
         }
         $meta['predmer_jc_izmena'] = $map;
         $comparison->update(['meta' => $meta]);
@@ -7003,22 +7033,18 @@ class OfferComparisonController extends Controller
         // Direktan unos u jediničnu predmera zamenjuje zbir ponuda, i kad rad i materijal imaju različit FI.
         if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
             $entered = (float) $izmena['cena'];
+            $storedMargin = isset($izmena['margin_percent']) && is_numeric($izmena['margin_percent'])
+                ? (float) $izmena['margin_percent']
+                : null;
             if (isset($izmena['unit']) && is_numeric($izmena['unit'])) {
                 $base = round($qty * (float) $izmena['unit'], 4);
                 $fi = round($qty * $entered, 4);
-                $margin = isset($izmena['margin_percent']) && is_numeric($izmena['margin_percent'])
-                    ? (float) $izmena['margin_percent']
-                    : $this->savedTep0Margin($comparison);
+                $margin = $storedMargin;
             } else {
-                // Digitron: upis je cena bez FI. Sa FI ide sačuvani TEP 0.
+                // Stari direktan unos nema sačuvan FI. Ne dodaje se naknadno.
                 $base = round($qty * $entered, 4);
-                $margin = $this->savedTep0Margin($comparison);
-                if ($margin === null) {
-                    $fi = $base;
-                } else {
-                    $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
-                    $fi = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $base;
-                }
+                $margin = $storedMargin;
+                $fi = $base;
             }
 
             return [

@@ -1156,9 +1156,9 @@
                             }
                             $predmerFiBadgeHtml = '';
                             $directPredmerPrice = is_array($predmerJcIzmena)
-                                && ($predmerJcIzmena['source'] ?? '') === 'objedinjeno'
-                                && ! isset($predmerJcIzmena['margin_percent']);
-                            if ($showFiOnPredmer && ! $directPredmerPrice) {
+                                && ($predmerJcIzmena['source'] ?? '') === 'objedinjeno';
+                            $directWithoutFi = $directPredmerPrice && ! isset($predmerJcIzmena['margin_percent']);
+                            if ($showFiOnPredmer && ! $directWithoutFi) {
                                 $fiClick = ! empty($canOpenFiForm) ? ' role="button" tabindex="0"' : '';
                                 $fiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canOpenFiForm) ? ' js-oc-fi-edit' : '');
                                 if (is_array($fiSplitClient)) {
