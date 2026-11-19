@@ -16,11 +16,19 @@
                         predmer investitora i pristigle Excel ponude u jednoj tabeli.
                         Svaka stavka ispod je jedna funkcija tog ekrana.
                     </p>
-                    <p class="mb-4">
+                    <p class="mb-3">
                         Saglasnost, odobrenje i anotacija fajla ostaju na analizi ponuda.
                         To je opisano u uputstvu
                         <a href="{{ route('uputstvo.pracenje-ponuda') }}">Praćenje ponuda i saglasnosti</a>.
                     </p>
+                    <div class="alert alert-warning">
+                        <strong>Obradi formule</strong> je dugme iznad tabele.
+                        Izmena jedinične cene u ponudi, ako je ta cena izabrana, odmah preračuna samo tu poziciju:
+                        zbir sirovih jediničnih, zatim FI, pa ukupno reda.
+                        Excel veze i rekapitulacija sheeta na tu izmenu ne kreću.
+                        One kreću tek klikom na <strong>Obradi formule</strong>.
+                        Broj na dugmetu i žuta traka kažu koliko izmena čeka.
+                    </div>
 
                     <div class="accordion" id="analizaPoredjenjeAccordion">
 
@@ -156,7 +164,7 @@
                                         <li>Dupli klik na cenu predmera zadržava cenu investitora.</li>
                                         <li>Tip ponude određuje slot: puna ponuda, samo rad ili samo materijal. Rad i materijal mogu biti dve različite ponude.</li>
                                         <li>Bez unetog FI izbor ponude ne prolazi.</li>
-                                        <li>Posle izbora, <strong>jedinična i ukupno</strong> u predmeru se odmah upišu (sa FI). Excel veze i rekapitulacija idu dugmetom <strong>Obradi formule</strong>. Izbor, pečat i izmena FI taj prolaz pokreću sami.</li>
+                                        <li>Posle izbora, <strong>jedinična i ukupno</strong> u predmeru se odmah upišu: zbir izabranih jediničnih, pa FI. Excel veze i rekapitulacija sheeta čekaju dugme <strong>Obradi formule</strong>.</li>
                                         <li>Izbor se čuva odmah. Dugme <code>Sačuvaj verziju</code> pravi snimak, ne čeka se za sam izbor.</li>
                                     </ul>
                                 </div>
@@ -174,7 +182,7 @@
                                     <ul class="mb-0">
                                         <li><strong>Olovka</strong> otvara polje na toj ćeliji. Tekst se čuva čim izađete iz polja ili pritisnete Enter. Escape vraća prethodni tekst. <code>Otkaži</code> zatvara unos bez čuvanja.</li>
                                         <li><strong>Stoperica</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
-                                        <li>Ako je izmena broj na jediničnoj ceni već izabrane ponude, predmer se preračuna: FI na tu jediničnu, ukupno iz količine predmera.</li>
+                                        <li>Ako je izmena na jediničnoj ceni već izabrane ponude, predmer se preračuna odmah: prvo zbir sirovih jediničnih, zatim FI (ako se FI rada i materijala razlikuje, svaka ponuda dobije svoj FI, pa se ti iznosi saberu). Ukupno reda je ta jedinična puta količina. Otvori se pregled šta je ušlo u zbir. Excel formule i rekapitulacija i dalje čekaju <strong>Obradi formule</strong>.</li>
                                         <li>Dupli klik na tu brojčanu izmenu bira nju kao cenu, umesto iznosa iz fajla ponude.</li>
                                     </ul>
                                 </div>
@@ -192,7 +200,7 @@
                                     <p class="mb-2">Blok <strong>Ručni unos cena (bez Excela)</strong> otvara prozor za ponudu koja nema Excel, ili za dopunu.</p>
                                     <ul class="mb-0">
                                         <li>Količina je iz predmera. Unesite jediničnu. Ukupno u prozoru se popuni samo (jedinična × količina).</li>
-                                        <li>Ako je ta ponuda već izabrana na poziciji, predmer odmah uzme novu jediničnu i obračuna FI i ukupno.</li>
+                                        <li>Ako je ta ponuda već izabrana na poziciji, predmer odmah uzme novu jediničnu, sabere izabrane jedinične, doda FI i upiše ukupno. Excel veze čekaju <strong>Obradi formule</strong>.</li>
                                         <li>Plus na početku reda ubacuje naknadnu poziciju odmah ispod tog reda. Unos ima iste kolone kao taj predmer.</li>
                                     </ul>
                                 </div>
@@ -233,7 +241,7 @@
                                         <li>Oko pored fajla ili ponude sakriva tu kolonu u tabeli. Izbor se pamti za vas.</li>
                                         <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
-                                        <li><strong>Učitaj rekapitulaciju</strong> samo prikaže sheet. <strong>Obradi formule</strong> računa Excel veze i rekap. <strong>FI lista po sheetovima</strong> je uporedna lista spremnih sheetova i nije Excel prolaz. Posle promene cena ili spremnosti, listu pokrenite ponovo. Vreme poslednje liste stoji uz dugme.</li>
+                                        <li><strong>Učitaj rekapitulaciju</strong> samo prikaže sheet. <strong>Obradi formule</strong> je prolaz Excel veza i rekapitulacije. Izmena jedinične u ponudi taj prolaz ne pokreće: ona odmah menja samo tu poziciju. <strong>FI lista po sheetovima</strong> je uporedna lista spremnih sheetova i nije Excel prolaz. Posle promene cena ili spremnosti, listu pokrenite ponovo. Vreme poslednje liste stoji uz dugme.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>
@@ -252,7 +260,7 @@
                                         <li><strong>Sheetovi ponuda</strong> — po sheetu dugme spremnosti i komentar. Značka gore broji koliko je sheetova spremno.</li>
                                         <li><strong>Dodaj ponudu u ovu obradu</strong> — dokumenti sa liste upita koji još nisu u poređenju. Izabrane cene ostaju.</li>
                                         <li><strong>Dodaj ponudu za ručnu kalkulaciju</strong> — dok izlazna nije objavljena. Prozor: oznaka, partner (opciono), tip Rad / Materijal / Rad i materijal. Kolona u gridu nosi bedž <em>Ručna kalkulacija</em>. Opis, jedinica i količina dolaze iz predmera tog sheeta; jedinična je prazna.</li>
-                                        <li>Na jediničnoj ceni ponude <strong>olovka</strong> čuva tekst odmah. Broj posle poslednjeg znaka = je jedinična cena. <strong>Digitron</strong> je na kolonama ponude: brojevi, + − × ÷, <strong>zagrade ( )</strong>, zarez. <code>=</code> izračuna izraz, npr. <code>(120+30)×1,1=165</code>. <code>Sačuvaj izraz</code> čuva celu formulu. Ukupno je jedinična puta količina. Na jediničnoj predmera olovka otvara FI i iznos, ne digitron.</li>
+                                        <li>Na jediničnoj ceni ponude <strong>olovka</strong> čuva tekst odmah. Broj posle poslednjeg znaka = je jedinična cena. <strong>Digitron</strong> je na kolonama ponude i na jediničnoj predmera: brojevi, + − × ÷, <strong>zagrade ( )</strong>, zarez. <code>=</code> izračuna izraz, npr. <code>(120+30)×1,1=165</code>. <code>Sačuvaj izraz</code> čuva celu formulu. Ako je cena ponude izabrana, predmer te pozicije se odmah preračuna (zbir, FI, ukupno) i otvori se pregled. Digitron na predmeru upisuje broj posle = kao jediničnu te ćelije, ukupno je ta cena puta količina, i otvara isti pregled. Excel formule i rekapitulacija kreću tek na <strong>Obradi formule</strong>. Olovka na jediničnoj predmera i dalje otvara FI i iznos; i to čuvanje preračuna samo tu poziciju, bez Excel prolaza.</li>
                                         <li>Na kartici ponude može se ostaviti komentar ekipe.</li>
                                     </ul>
                                 </div>

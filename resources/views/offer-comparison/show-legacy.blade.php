@@ -624,11 +624,19 @@
         vertical-align: middle;
     }
     .oc-fi-badge.oc-fi-split {
-        white-space: normal;
-        max-width: 22rem;
+        white-space: nowrap;
+        max-width: none;
         text-align: left;
-        font-weight: 600;
-        vertical-align: top;
+        font-weight: 700;
+        vertical-align: middle;
+    }
+    button.oc-fi-badge {
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+    }
+    button.oc-fi-badge:hover {
+        filter: brightness(0.95);
     }
     td .js-oc-cell-fi-edit {
         opacity: 1 !important;
@@ -1301,7 +1309,7 @@
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
-                    <div class="small text-muted mt-1">Excel veze i rekap</div>
+                    <div class="small text-muted mt-1">Excel veze i rekapitulacija. Ne na svaku izmenu cene.</div>
                 </div>
                 <div>
                     <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
@@ -2401,6 +2409,21 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
                 <button type="button" class="btn btn-dark" id="oc-digitron-save">Sačuvaj izraz</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ocPriceRecalcModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Preračunavam izabrane jedinične cene iz ponuda za ovu poziciju</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body" id="oc-recalc-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-dark" data-bs-dismiss="modal">Zatvori</button>
             </div>
         </div>
     </div>
@@ -4079,6 +4102,29 @@ document.addEventListener('click', function (e) {
         return Number.isFinite(n) ? n : NaN;
     }
 
+    function amountAfterEquals(text) {
+        const raw = String(text || '').trim();
+        if (raw === '') return NaN;
+        const eq = raw.lastIndexOf('=');
+        return parseAmountText(eq >= 0 ? raw.slice(eq + 1) : raw);
+    }
+
+    function paintBidUnitAmount(tr, bidId, amount, ukupno) {
+        if (!tr || bidId === '' || bidId == null || !Number.isFinite(amount)) return;
+        const id = String(bidId);
+        const jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"] .js-oc-unit-amount')
+            || tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"] .js-oc-pick-value');
+        if (jcEl) jcEl.textContent = fmtPrice(amount);
+        let uk = Number(ukupno);
+        if (!Number.isFinite(uk)) {
+            const kolTd = tr.querySelector('td[data-bid-kind="kolicina"][data-bid-col="' + id + '"]');
+            const qty = kolTd ? parseAmountText(kolTd.getAttribute('data-oc-qty') || '') : NaN;
+            if (Number.isFinite(qty)) uk = Math.round(amount * qty * 10000) / 10000;
+        }
+        const ukEl = tr.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + id + '"] .js-oc-bid-ukupno');
+        if (ukEl && Number.isFinite(uk)) ukEl.textContent = fmtPrice(uk);
+    }
+
     function readFiSplit(tr) {
         if (!tr) return null;
         const raw = tr.getAttribute('data-fi-split') || '';
@@ -4482,6 +4528,17 @@ document.addEventListener('click', function (e) {
                     if (composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                         tr.setAttribute('data-composed-cena', String(composed.cena));
                     }
+                    if (jcBid && data.recalculated) {
+                        if (composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                            const cenaText = fmtPrice(composed.cena);
+                            tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
+                                el.textContent = cenaText;
+                            });
+                        }
+                        if (typeof window.ocOpenPriceRecalc === 'function') {
+                            window.ocOpenPriceRecalc(tr, data);
+                        }
+                    }
                 }
                 if (typeof window.ocSetFaliMaterijal === 'function'
                     && ('fali_materijal' in data || 'fali_izvodjenje' in data || 'fali_kolicina' in data)) {
@@ -4500,17 +4557,20 @@ document.addEventListener('click', function (e) {
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
-        if (data && data.rucna) {
+        if (jcBid) {
             const tr = host.closest('tr');
-            const bidId = String(data.rucna_bid_id || '');
-            if (tr && bidId !== '') {
-                const jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + bidId + '"] .js-oc-pick-value');
-                const ukEl = tr.querySelector('td[data-bid-kind="ukupno"][data-bid-col="' + bidId + '"] .js-oc-bid-ukupno');
-                const jcText = (data.rucna_cena === null || data.rucna_cena === undefined || data.rucna_cena === '') ? '—' : fmtPrice(data.rucna_cena);
-                const ukText = (data.rucna_ukupno === null || data.rucna_ukupno === undefined || data.rucna_ukupno === '') ? '—' : fmtPrice(data.rucna_ukupno);
-                if (jcEl) jcEl.textContent = jcText;
-                if (ukEl) ukEl.textContent = ukText;
-            }
+            const serverAmount = (data && data.rucna_cena !== null && data.rucna_cena !== undefined && data.rucna_cena !== '')
+                ? Number(data.rucna_cena)
+                : ((data && data.offer_cena !== null && data.offer_cena !== undefined && data.offer_cena !== '')
+                    ? Number(data.offer_cena)
+                    : NaN);
+            const amount = Number.isFinite(serverAmount) ? serverAmount : amountAfterEquals(saved);
+            const serverUk = (data && data.rucna_ukupno !== null && data.rucna_ukupno !== undefined && data.rucna_ukupno !== '')
+                ? Number(data.rucna_ukupno)
+                : ((data && data.offer_ukupno !== null && data.offer_ukupno !== undefined && data.offer_ukupno !== '')
+                    ? Number(data.offer_ukupno)
+                    : NaN);
+            paintBidUnitAmount(tr, jcBid[1], amount, Number.isFinite(serverUk) ? serverUk : NaN);
         }
         if (data && data.predmer && !predmerPricesHidden()) {
             const tr = host.closest('tr');
@@ -4523,7 +4583,26 @@ document.addEventListener('click', function (e) {
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
                 const unitNow = (jc !== null && jc !== undefined && jc !== '') ? Number(jc) : NaN;
+                const uk = data.predmer_ukupno;
+                if (uk !== null && uk !== undefined && uk !== '') {
+                    const ukText = fmtPrice(uk);
+                    tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                        el.textContent = ukText;
+                    });
+                    tr.setAttribute('data-composed-ukupno', String(uk));
+                    tr.setAttribute('data-ukupno-marza', String(uk));
+                }
+                if (jc !== null && jc !== undefined && jc !== '') {
+                    tr.setAttribute('data-composed-cena', String(jc));
+                }
                 recalcSameRow(tr, unitNow);
+                if (data.predmer_entry && jc !== null && jc !== undefined && jc !== '') {
+                    tr.removeAttribute('data-fi-split');
+                    tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
+                    if (typeof window.ocOpenPriceRecalc === 'function') {
+                        window.ocOpenPriceRecalc(tr, data);
+                    }
+                }
                 if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
             }
         }
@@ -6047,13 +6126,14 @@ document.addEventListener('click', function (e) {
             return 'FI ' + label + '%';
         }
 
-        function splitPartLine(role, part) {
-            const unit = Number(part && part.unit);
-            const out = Number(part && part.out);
-            const fi = fiBadgeText(part && part.fi).replace(/^FI\s+/, '');
-            let text = role + ' · ' + (part && part.label ? part.label : '') + ' · ' + (Number.isFinite(unit) ? fmtPrice(unit) : '—') + ' · FI ' + fi;
-            if (Number.isFinite(out)) text += ' → ' + fmtPrice(out);
-            return text;
+        function fiShort(n) {
+            const t = fiBadgeText(n);
+            return t ? t.replace(/^FI\s+/, '') : '—';
+        }
+
+        function splitComboText(split) {
+            if (!split || !split.rad || !split.mat) return '';
+            return 'Rad ' + fiShort(split.rad.fi) + ' + Mat ' + fiShort(split.mat.fi);
         }
 
         function paintFiBadges(tr, margin) {
@@ -6082,31 +6162,19 @@ document.addEventListener('click', function (e) {
             }
             if ((!split && !text) || !selectedIds.length || hidePredmer) return;
 
+            const combo = splitComboText(split);
             const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
-            if (predmerCena && predmerCena.parentElement) {
-                const badge = document.createElement('span');
-                badge.className = 'oc-fi-badge js-oc-fi-badge' + (split ? ' oc-fi-split' : '') + (canAdjustFi ? ' js-oc-fi-edit' : '');
-                if (canAdjustFi) {
+            if (predmerCena && predmerCena.parentElement && (combo || text)) {
+                const badge = document.createElement(combo ? 'button' : 'span');
+                if (combo) badge.type = 'button';
+                badge.className = 'oc-fi-badge js-oc-fi-badge' + (combo ? ' oc-fi-split js-oc-fi-combo' : '') + (!combo && canAdjustFi ? ' js-oc-fi-edit' : '');
+                badge.textContent = combo || text;
+                badge.title = combo
+                    ? 'Klik za obračun izabranih cena'
+                    : (canAdjustFi ? 'Izmena FI % ili jedinične cene' : 'FI dodat pri izboru / pečatu');
+                if (!combo && canAdjustFi) {
                     badge.setAttribute('role', 'button');
                     badge.tabIndex = 0;
-                }
-                if (split) {
-                    const radLine = splitPartLine('Rad', split.rad);
-                    const matLine = splitPartLine('Materijal', split.mat);
-                    badge.title = radLine + ' | ' + matLine;
-                    const radEl = document.createElement('span');
-                    radEl.className = 'd-block';
-                    radEl.textContent = radLine;
-                    const matEl = document.createElement('span');
-                    matEl.className = 'd-block';
-                    matEl.textContent = matLine;
-                    badge.appendChild(radEl);
-                    badge.appendChild(matEl);
-                } else {
-                    badge.title = canAdjustFi
-                        ? 'Izmena FI % ili jedinične cene'
-                        : 'FI dodat pri izboru / pečatu';
-                    badge.textContent = text;
                 }
                 if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
                 else predmerCena.parentElement.appendChild(badge);
@@ -6138,6 +6206,152 @@ document.addEventListener('click', function (e) {
             });
         }
         window.ocPaintFiBadges = paintFiBadges;
+
+        function readFiSplit(tr) {
+            if (!tr) return null;
+            const raw = tr.getAttribute('data-fi-split') || '';
+            if (!raw) return null;
+            try {
+                const data = JSON.parse(raw);
+                if (!data || !data.rad || !data.mat) return null;
+                const radFi = Number(data.rad.fi);
+                const matFi = Number(data.mat.fi);
+                if (!Number.isFinite(radFi) || !Number.isFinite(matFi)) return null;
+                if (Math.abs(radFi - matFi) < 0.0001) return null;
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function moneyText(n) {
+            const v = Number(n);
+            return Number.isFinite(v) ? fmt(v) : '—';
+        }
+
+        function bidHeading(id) {
+            if (!id) return '';
+            const th = document.querySelector('#cmp-table th[data-bid-id="' + id + '"]');
+            if (!th) return '';
+            return String(th.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        }
+
+        function appendRecalcRow(tbody, role, label, unit, fi, out) {
+            const tr = document.createElement('tr');
+            [role, label || '', moneyText(unit), fiShort(fi), moneyText(out)].forEach(function (value, index) {
+                const td = document.createElement('td');
+                if (index >= 2) td.className = 'text-end';
+                td.textContent = value;
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        }
+
+        function openPriceRecalc(tr, data) {
+            const modalEl = document.getElementById('ocPriceRecalcModal');
+            const body = document.getElementById('oc-recalc-body');
+            if (!modalEl || !body || !tr) return;
+            const direct = !!(data && data.predmer_entry);
+            const split = direct
+                ? null
+                : ((data && data.fi_split && data.fi_split.rad && data.fi_split.mat)
+                    ? data.fi_split
+                    : readFiSplit(tr));
+            const composed = (data && data.composed) || {};
+            const title = modalEl.querySelector('.modal-title');
+            if (title) {
+                title.textContent = direct
+                    ? 'Preračunavam jediničnu cenu predmera za ovu poziciju'
+                    : 'Preračunavam izabrane jedinične cene iz ponuda za ovu poziciju';
+            }
+            body.replaceChildren();
+            const table = document.createElement('table');
+            table.className = 'table table-sm mb-3';
+            const thead = document.createElement('thead');
+            const head = document.createElement('tr');
+            ['Uloga', 'Ponuda', 'JC pre FI', 'FI', 'Posle FI'].forEach(function (label, index) {
+                const th = document.createElement('th');
+                if (index >= 2) th.className = 'text-end';
+                th.textContent = label;
+                head.appendChild(th);
+            });
+            thead.appendChild(head);
+            table.appendChild(thead);
+            const tbody = document.createElement('tbody');
+            const lines = data && Array.isArray(data.recalc_lines) ? data.recalc_lines : [];
+            if (direct && !lines.length) {
+                const entered = data.predmer_cena != null && data.predmer_cena !== ''
+                    ? data.predmer_cena
+                    : composed.cena;
+                appendRecalcRow(tbody, 'Predmer', 'Unos u ćeliju', entered, null, entered);
+            } else if (lines.length) {
+                lines.forEach(function (row) {
+                    appendRecalcRow(tbody, row.role || '', row.label, row.unit, row.fi, row.out);
+                });
+            } else if (split && split.rad && split.mat) {
+                appendRecalcRow(tbody, 'Rad', split.rad.label, split.rad.unit, split.rad.fi, split.rad.out);
+                appendRecalcRow(tbody, 'Materijal', split.mat.label, split.mat.unit, split.mat.fi, split.mat.out);
+            } else {
+                const bidId = composed.source_bid_id
+                    || tr.getAttribute('data-selected-bid')
+                    || tr.getAttribute('data-selected-rad')
+                    || tr.getAttribute('data-selected-mat')
+                    || '';
+                let role = 'Cela';
+                if (bidId && String(bidId) === String(tr.getAttribute('data-selected-rad') || '')) role = 'Rad';
+                if (bidId && String(bidId) === String(tr.getAttribute('data-selected-mat') || '')) role = 'Materijal';
+                const raw = data && (data.rucna_cena != null && data.rucna_cena !== ''
+                    ? data.rucna_cena
+                    : data.offer_cena);
+                const unit = (raw != null && raw !== '') ? raw : tr.getAttribute('data-offer-unit');
+                const fi = composed.margin_percent != null ? composed.margin_percent : tr.getAttribute('data-applied-fi');
+                const out = composed.cena != null && composed.cena !== ''
+                    ? composed.cena
+                    : tr.getAttribute('data-composed-cena');
+                appendRecalcRow(tbody, role, bidHeading(bidId), unit, fi, out);
+            }
+            table.appendChild(tbody);
+            body.appendChild(table);
+            const unit = (direct && data.predmer_cena != null && data.predmer_cena !== '')
+                ? data.predmer_cena
+                : (composed.cena != null && composed.cena !== ''
+                    ? composed.cena
+                    : tr.getAttribute('data-composed-cena'));
+            const uk = (direct && data.predmer_ukupno != null && data.predmer_ukupno !== '')
+                ? data.predmer_ukupno
+                : (composed.ukupno != null && composed.ukupno !== ''
+                    ? composed.ukupno
+                    : tr.getAttribute('data-composed-ukupno'));
+            const unitP = document.createElement('p');
+            unitP.className = 'mb-1';
+            unitP.innerHTML = '<strong>Jedinična predmera:</strong> ';
+            unitP.appendChild(document.createTextNode(moneyText(unit)));
+            const ukP = document.createElement('p');
+            ukP.className = 'mb-1';
+            ukP.innerHTML = '<strong>Ukupno reda:</strong> ';
+            ukP.appendChild(document.createTextNode(moneyText(uk)));
+            const note = document.createElement('p');
+            note.className = 'small text-muted mb-0';
+            note.innerHTML = 'Excel veze i rekapitulacija čekaju dugme <strong>Obradi formule</strong>.';
+            body.appendChild(unitP);
+            body.appendChild(ukP);
+            body.appendChild(note);
+            if (!window.bootstrap || !window.bootstrap.Modal) return;
+            const waitFor = ['ocDigitronModal', 'ocPredmerFiModal'];
+            for (let i = 0; i < waitFor.length; i++) {
+                const other = document.getElementById(waitFor[i]);
+                const otherModal = other ? window.bootstrap.Modal.getInstance(other) : null;
+                if (other && otherModal && other.classList.contains('show')) {
+                    other.addEventListener('hidden.bs.modal', function once() {
+                        other.removeEventListener('hidden.bs.modal', once);
+                        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    });
+                    return;
+                }
+            }
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+        window.ocOpenPriceRecalc = openPriceRecalc;
 
         function parseIdList(raw) {
             if (Array.isArray(raw)) {
@@ -6812,6 +7026,15 @@ document.addEventListener('click', function (e) {
             outInput.addEventListener('input', function () { syncFrom('out'); });
 
             gridRoot.addEventListener('click', function (e) {
+                const combo = e.target.closest('.js-oc-fi-combo');
+                if (combo && gridRoot.contains(combo)) {
+                    const row = combo.closest('tr.js-cmp-row');
+                    if (!row) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof window.ocOpenPriceRecalc === 'function') window.ocOpenPriceRecalc(row, null);
+                    return;
+                }
                 const trigger = e.target.closest('.js-oc-fi-edit, .js-oc-cell-fi-edit');
                 if (!trigger || !gridRoot.contains(trigger)) return;
                 const tr = trigger.closest('tr.js-cmp-row');
@@ -6914,14 +7137,33 @@ document.addEventListener('click', function (e) {
                     }
                     // Faza 1: predmer FI/JC. Faza 2: Excel — odvojeno.
                     flashAutosave('Predmer: FI / JC sačuvano');
-                    if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-                        window.ocScheduleFormulaRefresh({
-                            soft: true,
-                            label: 'Formule…',
-                            row: activeTr
-                        });
+                    if (data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
+                        window.ocNoteFormulaPending(activeTr);
                     }
                     if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
+                    const recalcPayload = {
+                        predmer_entry: true,
+                        predmer_cena: data.composed && data.composed.cena != null ? data.composed.cena : null,
+                        predmer_ukupno: data.composed && data.composed.ukupno != null ? data.composed.ukupno : null,
+                        composed: data.composed || {},
+                        recalc_lines: [{
+                            role: 'Predmer',
+                            label: 'Unos',
+                            unit: data.unit_amount,
+                            fi: data.margin_percent,
+                            out: data.composed && data.composed.cena != null ? data.composed.cena : null
+                        }]
+                    };
+                    if (modalEl && modalEl.classList.contains('show')) {
+                        modalEl.addEventListener('hidden.bs.modal', function once() {
+                            modalEl.removeEventListener('hidden.bs.modal', once);
+                            if (typeof window.ocOpenPriceRecalc === 'function') {
+                                window.ocOpenPriceRecalc(activeTr, recalcPayload);
+                            }
+                        });
+                    } else if (typeof window.ocOpenPriceRecalc === 'function') {
+                        window.ocOpenPriceRecalc(activeTr, recalcPayload);
+                    }
                     window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
                 }).catch(function () {
                     saveBtn.disabled = false;
@@ -6932,7 +7174,7 @@ document.addEventListener('click', function (e) {
 
         gridRoot.addEventListener('dblclick', function (e) {
             if (gridRoot.classList.contains('oc-stamp-mode')) return;
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .js-oc-fi-edit, .js-oc-cell-fi-edit, .js-oc-bid-type-badge, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .js-oc-fi-edit, .js-oc-fi-combo, .js-oc-cell-fi-edit, .js-oc-bid-type-badge, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {
                 e.preventDefault();

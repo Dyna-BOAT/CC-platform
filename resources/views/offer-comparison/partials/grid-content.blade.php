@@ -1155,7 +1155,10 @@
                                 $rowUkupnoMarza = (string) $marginedTotal;
                             }
                             $predmerFiBadgeHtml = '';
-                            if ($showFiOnPredmer) {
+                            $directPredmerPrice = is_array($predmerJcIzmena)
+                                && ($predmerJcIzmena['source'] ?? '') === 'objedinjeno'
+                                && ! isset($predmerJcIzmena['margin_percent']);
+                            if ($showFiOnPredmer && ! $directPredmerPrice) {
                                 $fiClick = ! empty($canOpenFiForm) ? ' role="button" tabindex="0"' : '';
                                 $fiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canOpenFiForm) ? ' js-oc-fi-edit' : '');
                                 if (is_array($fiSplitClient)) {
@@ -1166,21 +1169,10 @@
                                             ? (string) (int) round($n)
                                             : rtrim(rtrim(number_format($n, 2, ',', ''), '0'), ',');
                                     };
-                                    $splitLine = function (string $role, array $part) use ($fmtPrice, $fiPct): string {
-                                        $unit = $part['unit'] ?? null;
-                                        $out = $part['out'] ?? null;
-                                        $text = $role.' · '.($part['label'] ?? '').' · '.($unit !== null ? $fmtPrice($unit) : '—').' · FI '.$fiPct($part['fi'] ?? 0).'%';
-                                        if ($out !== null) {
-                                            $text .= ' → '.$fmtPrice($out);
-                                        }
-
-                                        return $text;
-                                    };
-                                    $radLine = $splitLine('Rad', is_array($fiSplitClient['rad'] ?? null) ? $fiSplitClient['rad'] : []);
-                                    $matLine = $splitLine('Materijal', is_array($fiSplitClient['mat'] ?? null) ? $fiSplitClient['mat'] : []);
-                                    $predmerFiBadgeHtml = '<span class="'.$fiClass.' oc-fi-split"'.$fiClick.' title="'.e($radLine.' | '.$matLine).'">'
-                                        .'<span class="d-block">'.e($radLine).'</span>'
-                                        .'<span class="d-block">'.e($matLine).'</span></span>';
+                                    $radFi = $fiPct(is_array($fiSplitClient['rad'] ?? null) ? ($fiSplitClient['rad']['fi'] ?? 0) : 0);
+                                    $matFi = $fiPct(is_array($fiSplitClient['mat'] ?? null) ? ($fiSplitClient['mat']['fi'] ?? 0) : 0);
+                                    $predmerFiBadgeHtml = '<button type="button" class="oc-fi-badge js-oc-fi-badge oc-fi-split js-oc-fi-combo" title="Klik za obračun izabranih cena">'
+                                        .'Rad '.e($radFi).'% + Mat '.e($matFi).'%</button>';
                                 } else {
                                     $fiTitle = ! empty($canOpenFiForm) ? 'Izmena FI % ili jedinične cene' : 'FI dodat pri izboru / pečatu';
                                     $predmerFiBadgeHtml = '<span class="'.$fiClass.'"'.$fiClick.' title="'.e($fiTitle).'">FI '.e((string) $fiBadgeLabel).'%</span>';
@@ -1323,7 +1315,7 @@
                                     @if(! empty($blankPriceColumn))
                                         @continue
                                     @endif
-                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer) ? 'oc-cell-has-izmena' : '' }}"
+                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
                                         @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
                                         @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
@@ -1335,8 +1327,9 @@
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
                                             'fiEdit' => $isCenaCell && $canOpenFiForm,
-                                            'showOriginalAndIzmena' => $showDualPredmer,
-                                            'valueReplacesCell' => $isSifraCell,
+                                            'digitron' => $isCenaCell,
+                                            'showOriginalAndIzmena' => $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice)),
+                                            'valueReplacesCell' => $isSifraCell || ($isCenaCell && ! empty($directPredmerPrice)),
                                             'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),
                                         ])
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
@@ -1474,7 +1467,7 @@
                                 }
                             @endphp
                             @if(empty($predmerOnly))
-                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }} {{ $pCenaNote !== '' ? 'oc-cell-has-izmena' : '' }}"
+                            <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }} {{ ($pCenaNote !== '' && empty($directPredmerPrice)) ? 'oc-cell-has-izmena' : '' }}"
                                 data-oc-col="p-5"
                                 data-bid-id="">
                                 @include('offer-comparison.partials.cell-note', [
@@ -1483,7 +1476,9 @@
                                     'note' => $rowNotes['p:cena'] ?? null,
                                     'canWrite' => $canWriteCell,
                                     'fiEdit' => $canOpenFiForm,
-                                    'showOriginalAndIzmena' => true,
+                                    'digitron' => true,
+                                    'showOriginalAndIzmena' => empty($directPredmerPrice),
+                                    'valueReplacesCell' => ! empty($directPredmerPrice),
                                     'forceSingleLine' => true,
                                 ])
                                 <span class="oc-cell-original-label">Original</span>

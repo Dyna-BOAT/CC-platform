@@ -54,7 +54,11 @@
                                         if ($bidQtyForTotal === null || $bidQtyForTotal === '') {
                                             $bidQtyForTotal = $row['predmer_kolicina'] ?? null;
                                         }
-                                        $bidJcForTotal = \App\Support\LocalizedNumber::parse(is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null);
+                                        $jcNoteForTotal = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
+                                        $bidJcForTotal = \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteForTotal) ? (string) $jcNoteForTotal : null);
+                                        if ($bidJcForTotal === null) {
+                                            $bidJcForTotal = \App\Support\LocalizedNumber::parse($jcNoteForTotal);
+                                        }
                                         if ($bidJcForTotal === null && ($v['cena'] ?? null) !== null && ($v['cena'] ?? '') !== '') {
                                             $bidJcForTotal = (float) $v['cena'];
                                         }
@@ -162,17 +166,18 @@
                                         @elseif($kind === 'cena')
                                             @php
                                                 $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
-                                                $jcNotePrice = $bid->isRucnaKalkulacija()
-                                                    ? \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null)
-                                                    : \App\Support\LocalizedNumber::parse($jcNoteRaw);
+                                                $jcNotePrice = \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null);
+                                                if ($jcNotePrice === null) {
+                                                    $jcNotePrice = \App\Support\LocalizedNumber::parse($jcNoteRaw);
+                                                }
                                                 $jcPickable = $inPredmer && ($canPick || $jcNotePrice !== null);
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
                                                 @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $bidCellType }}"
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif>
-                                                <span class="{{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
-                                                    {{ $fmtPrice($v['cena'] ?? null) }}
+                                                <span class="js-oc-unit-amount {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
+                                                    {{ $fmtPrice($jcNotePrice ?? ($v['cena'] ?? null)) }}
                                                 </span>
                                                 @if($picked && ! empty($fiBadgeLabel) && empty($hidePredmerPrices))
                                                     @php

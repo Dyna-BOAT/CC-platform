@@ -64,8 +64,8 @@
                     title="{{ $predmerJcFiPopup ? 'Izmena JC ili FI % (popup)' : 'Izmena ćelije' }}">
                 <i class="bi bi-pencil" aria-hidden="true"></i>
             </button>
-            {{-- Na predmeru: olovčica (+ satić). Na JC predmera olovčica otvara FI/JC popup. Digitron/% samo na ponudama. --}}
-            @if(! $isPredmerCellTools && ($digitron ?? false))
+            {{-- Olovka na JC predmera otvara FI. Digitron je i na toj ćeliji: broj posle = je jedinična predmera. --}}
+            @if(! empty($digitron) && ! $isQtyOrJmCell)
                 <button type="button" class="btn btn-link btn-sm p-0 text-secondary js-oc-digitron" title="Digitron — formula jedinične cene">
                     <i class="bi bi-calculator"></i>
                 </button>

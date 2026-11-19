@@ -6,6 +6,7 @@ use App\Models\OfferComparison;
 use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonLineValue;
 use App\Support\LocalizedNumber;
+use App\Support\ManualCalcPrice;
 use App\Support\OfferBidQuantity;
 use Illuminate\Support\Collection;
 
@@ -265,6 +266,11 @@ class OfferComparisonComposer
         if (! is_array($picks) || ! in_array($bidId, array_map('intval', $picks), true)) {
             return null;
         }
+        $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
+        $fromNote = ManualCalcPrice::fromText(is_scalar($note) ? (string) $note : null);
+        if ($fromNote !== null) {
+            return $fromNote;
+        }
         $amounts = $this->comparison->meta['jc_izmena_amount'][(string) $line->id] ?? null;
         if (is_array($amounts)) {
             foreach ($picks as $slot => $pickedBid) {
@@ -273,9 +279,8 @@ class OfferComparisonComposer
                 }
             }
         }
-        $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
 
-        return LocalizedNumber::parse($note);
+        return LocalizedNumber::parse(is_scalar($note) ? (string) $note : null);
     }
 
     /**
