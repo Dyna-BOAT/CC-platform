@@ -1319,11 +1319,26 @@
                             <i class="bi bi-percent"></i> FI lista po sheetovima
                         </button>
                     </form>
+                    @php
+                        $listChangedRaw = $comparison->meta['list_fi_changed_at'] ?? null;
+                        $listCalcRaw = $comparison->meta['list_fi_recap_calculated_at'] ?? null;
+                        $listChangedAt = is_string($listChangedRaw) && $listChangedRaw !== '' ? \Illuminate\Support\Carbon::parse($listChangedRaw) : null;
+                        $listCalcAt = is_string($listCalcRaw) && $listCalcRaw !== '' ? \Illuminate\Support\Carbon::parse($listCalcRaw) : null;
+                        $listSavedSheets = $comparison->meta['list_fi_recap']['sheets'] ?? null;
+                        $listHasRecap = is_array($listSavedSheets) && $listSavedSheets !== [];
+                        $listNeedsRefresh = ! $listHasRecap || ($listChangedAt && (! $listCalcAt || $listChangedAt->gt($listCalcAt)));
+                    @endphp
                     <div class="small text-muted mt-1">
-                        @if($comparison->meta['list_fi_recap_calculated_at'] ?? false)
-                            Lista: {{ \Illuminate\Support\Carbon::parse($comparison->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }}
+                        @if($listChangedAt)
+                            Poslednja izmena {{ $listChangedAt->format('d.m.Y H:i') }}.
+                        @endif
+                        @if($listNeedsRefresh)
+                            {{ (! $listChangedAt && ! $listHasRecap) ? 'Još nije osveženo.' : 'Potreban je refresh.' }}
                         @else
-                            Nije Excel prolaz
+                            @if($listCalcAt)
+                                Obračun {{ $listCalcAt->format('d.m.Y H:i') }}.
+                            @endif
+                            Ažurno.
                         @endif
                     </div>
                 </div>

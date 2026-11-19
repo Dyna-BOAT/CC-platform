@@ -169,7 +169,6 @@ class OfferComparisonController extends Controller
         $canDeleteTenderComparisons = $canDeleteVariant && $tender !== null;
         $canManagePredmerSource = (bool) $canDeleteVariant && Schema::hasTable('offer_comparison_settings');
         $predmerSource = OfferComparisonSource::mode();
-        $listFiRecaps = $this->listFiRecapsForComparisons($comparisons->getCollection());
 
         return view('offer-comparison.index', compact(
             'comparisons',
@@ -187,7 +186,6 @@ class OfferComparisonController extends Controller
             'canDeleteTenderComparisons',
             'canManagePredmerSource',
             'predmerSource',
-            'listFiRecaps',
             'scopedList'
         ));
     }
@@ -2335,6 +2333,14 @@ class OfferComparisonController extends Controller
             $keepOriginal = true;
         }
 
+        $affectsListRecap = $isQtyEdit || $predmer !== [];
+        if (! $affectsListRecap && preg_match('/^b:(\d+):jc$/', $cellKey, $offerStamp)) {
+            $affectsListRecap = $this->selectedSlotForBid($line, (int) $offerStamp[1], $comparison) !== null;
+        }
+        if ($affectsListRecap) {
+            $this->markListFiChanged($comparison);
+        }
+
         return response()->json(array_merge([
             'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : '',
             'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
@@ -2445,6 +2451,9 @@ class OfferComparisonController extends Controller
             'ponuda' => $bid->displayLabel(),
             'mesto' => 'celija_cena',
         ]);
+        if ($isPicked) {
+            $this->markListFiChanged($comparison);
+        }
 
         return response()->json([
             'type' => $type,
@@ -2825,6 +2834,7 @@ class OfferComparisonController extends Controller
             'marza' => (string) $margin,
             'broj' => (string) count($stavke),
         ]);
+        $this->markListFiChanged($comparison);
 
         return response()->json([
             'ok' => true,
@@ -2974,6 +2984,7 @@ class OfferComparisonController extends Controller
         $pecatIstorija[] = $stampEvent;
         $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
         $comparison->update(['meta' => $meta]);
+        $this->markListFiChanged($comparison);
 
         $this->logPrep($comparison, 'predmer_fi', $lineText, [
             'file' => $line->source_file,
@@ -5508,6 +5519,7 @@ class OfferComparisonController extends Controller
         $fillStats = $this->fillStats($comparison->fresh(['lines']));
         $workerName = Auth::user()?->name;
         $selectedNow = $this->selectedValueBreakdown($composed, $comparison);
+        $this->markListFiChanged($comparison);
 
         return response()->json([
             'success' => true,
@@ -5607,6 +5619,8 @@ class OfferComparisonController extends Controller
         }
 
         $comparison->refresh();
+        $this->markListFiChanged($comparison);
+        $comparison->refresh();
         $cacheAt = $comparison->meta['excel_formula_value_cache']['at'] ?? $calculatedAt;
         $hasFormulaGrids = $this->comparisonHasFormulaGrids($comparison);
         // Rekap je u obračunu ako postoje formula gridovi (ceo workbook) ili smo dobili rekap ćelije.
@@ -5629,7 +5643,7 @@ class OfferComparisonController extends Controller
         ]);
     }
 
-    public function calculateListFiRecap(OfferComparison $comparison)
+    public function calculateListFiRecap(Request $request, OfferComparison $comparison)
     {
         $this->ensureTables();
         $this->abortUnlessCanEditObrada($comparison);
@@ -5637,18 +5651,28 @@ class OfferComparisonController extends Controller
 
         $recap = $this->listFiRecapsForComparisons(collect([$comparison]))[(int) $comparison->id]
             ?? ['sheets' => []];
+        $comparison->refresh();
         $comparison->load('sheetStatuses');
         $readySheetRecap = $this->confirmedSheetsRecap(
             $comparison,
             app(OfferComparisonComposer::class)
         );
         $calculatedAt = now()->toIso8601String();
-        $meta = $comparison->meta ?? [];
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $meta['list_fi_recap'] = $recap;
         $meta['ready_sheet_recap'] = $readySheetRecap;
         $meta['list_fi_recap_calculated_at'] = $calculatedAt;
         $comparison->meta = $meta;
         $comparison->save();
+
+        if ($request->boolean('return_list')) {
+            return redirect()
+                ->route('offer-comparison.index', array_filter([
+                    'tender_id' => $comparison->tender_id,
+                    'project_id' => $request->integer('project_id') ?: null,
+                ]))
+                ->with('success', 'Uporedna rekapitulacija je osvežena.');
+        }
 
         return redirect()
             ->route('offer-comparison.show', $comparison)
@@ -6863,6 +6887,10 @@ class OfferComparisonController extends Controller
         if ($noted !== null) {
             return $noted;
         }
+        $fromCache = $this->cachedFormulaQuantity($comparison, $line);
+        if ($fromCache !== null) {
+            return $fromCache;
+        }
         $fromGrid = $this->saneQuantity($this->gridNumberAt(
             $comparison,
             $line,
@@ -6908,6 +6936,36 @@ class OfferComparisonController extends Controller
         }
 
         return null;
+    }
+
+    private function cachedFormulaQuantity(OfferComparison $comparison, OfferComparisonLine $line): ?float
+    {
+        $qtyIndex = $this->predmerColumnIndex($comparison, $line, 'kolicina');
+        if ($qtyIndex === null) {
+            return null;
+        }
+        $cache = $comparison->meta['excel_formula_value_cache']['by_match_key'][(string) $line->match_key] ?? null;
+        if (! is_array($cache)) {
+            return null;
+        }
+        $raw = $cache[$qtyIndex] ?? $cache[(string) $qtyIndex] ?? null;
+        if (! is_numeric($raw)) {
+            return null;
+        }
+
+        return $this->saneQuantity((float) $raw);
+    }
+
+    private function markListFiChanged(OfferComparison $comparison): void
+    {
+        $fresh = $comparison->fresh();
+        if (! $fresh) {
+            return;
+        }
+        $meta = is_array($fresh->meta) ? $fresh->meta : [];
+        $meta['list_fi_changed_at'] = now()->toIso8601String();
+        $fresh->update(['meta' => $meta]);
+        $comparison->setAttribute('meta', $fresh->meta);
     }
 
     /**
@@ -6989,7 +7047,10 @@ class OfferComparisonController extends Controller
     private function attachListGridRows(OfferComparison $comparison): void
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        if (is_array($meta['excel_grid_rows'] ?? null) && $meta['excel_grid_rows'] !== []) {
+        $hasRows = is_array($meta['excel_grid_rows'] ?? null) && $meta['excel_grid_rows'] !== [];
+        $hasCache = is_array($meta['excel_formula_value_cache']['by_match_key'] ?? null)
+            && $meta['excel_formula_value_cache']['by_match_key'] !== [];
+        if ($hasRows && $hasCache) {
             return;
         }
         $store = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
@@ -6997,21 +7058,35 @@ class OfferComparisonController extends Controller
             return;
         }
         $rows = [];
+        $cacheRows = [];
         $blobs = \App\Models\OfferComparisonSheetBlob::query()
             ->where('offer_comparison_id', $comparison->id)
             ->get(['payload']);
         foreach ($blobs as $blob) {
             $payload = is_array($blob->payload) ? $blob->payload : [];
-            foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $matchKey => $row) {
-                $rows[(string) $matchKey] = $row;
+            if (! $hasRows) {
+                foreach (is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [] as $matchKey => $row) {
+                    $rows[(string) $matchKey] = $row;
+                }
+            }
+            if (! $hasCache) {
+                foreach (is_array($payload['formula_cache_rows'] ?? null) ? $payload['formula_cache_rows'] : [] as $matchKey => $values) {
+                    $cacheRows[(string) $matchKey] = $values;
+                }
             }
         }
-        if ($rows === []) {
-            return;
+        if (! $hasRows && $rows !== []) {
+            $meta['excel_grid_rows'] = $rows;
         }
-        $meta['excel_grid_rows'] = $rows;
-        $comparison->meta = $meta;
-        $comparison->syncOriginalAttribute('meta');
+        if (! $hasCache && $cacheRows !== []) {
+            $cache = is_array($meta['excel_formula_value_cache'] ?? null) ? $meta['excel_formula_value_cache'] : [];
+            $cache['by_match_key'] = $cacheRows;
+            $meta['excel_formula_value_cache'] = $cache;
+        }
+        if ((! $hasRows && $rows !== []) || (! $hasCache && $cacheRows !== [])) {
+            $comparison->meta = $meta;
+            $comparison->syncOriginalAttribute('meta');
+        }
     }
 
     private function listFiRecapsForComparisons($comparisons): array

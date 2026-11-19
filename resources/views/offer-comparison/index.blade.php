@@ -203,17 +203,42 @@
                     @forelse($comparisons as $c)
                         @php
                             $savedRecap = is_array($c->meta['list_fi_recap'] ?? null) ? $c->meta['list_fi_recap'] : null;
-                            $liveRecap = ($listFiRecaps ?? [])[(int) $c->id] ?? null;
-                            $fiRecap = (is_array($liveRecap) && ($liveRecap['sheets'] ?? []) !== [])
-                                ? $liveRecap
-                                : ((is_array($savedRecap) && ($savedRecap['sheets'] ?? []) !== []) ? $savedRecap : null);
-                            $fiRecapIsLive = $fiRecap !== null && $fiRecap === $liveRecap;
+                            $fiRecap = (is_array($savedRecap) && ($savedRecap['sheets'] ?? []) !== []) ? $savedRecap : null;
                             $fmtMoney = fn ($n) => number_format((float) $n, 2, ',', '.');
+                            $listChangedRaw = $c->meta['list_fi_changed_at'] ?? null;
+                            $listCalcRaw = $c->meta['list_fi_recap_calculated_at'] ?? null;
+                            $listChangedAt = is_string($listChangedRaw) && $listChangedRaw !== '' ? \Illuminate\Support\Carbon::parse($listChangedRaw) : null;
+                            $listCalcAt = is_string($listCalcRaw) && $listCalcRaw !== '' ? \Illuminate\Support\Carbon::parse($listCalcRaw) : null;
+                            $listNeedsRefresh = $fiRecap === null || ($listChangedAt && (! $listCalcAt || $listChangedAt->gt($listCalcAt)));
+                            $canRefreshList = ($canCopyComparison[(int) $c->id] ?? false) && ! $c->izlaznaPublished();
                         @endphp
                         <tr class="{{ $c->izlaznaInProgress() ? 'table-warning' : '' }}">
                             <td>{{ $c->id }}</td>
                             <td>
                                 <div>{{ $c->title }}</div>
+                                <div class="small text-muted mt-1">
+                                    @if($listChangedAt)
+                                        Poslednja izmena {{ $listChangedAt->format('d.m.Y H:i') }}.
+                                    @endif
+                                    @if($listNeedsRefresh)
+                                        {{ (! $listChangedAt && $fiRecap === null) ? 'Još nije osveženo.' : 'Potreban je refresh.' }}
+                                    @else
+                                        @if($listCalcAt)
+                                            Obračun {{ $listCalcAt->format('d.m.Y H:i') }}.
+                                        @endif
+                                        Ažurno.
+                                    @endif
+                                </div>
+                                @if($canRefreshList)
+                                    <form method="POST" action="{{ route('offer-comparison.recap.calculate', $c) }}" class="mt-1 mb-0">
+                                        @csrf
+                                        <input type="hidden" name="return_list" value="1">
+                                        @if(request('project_id'))
+                                            <input type="hidden" name="project_id" value="{{ request('project_id') }}">
+                                        @endif
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Osveži</button>
+                                    </form>
+                                @endif
                                 @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
                                     <button type="button"
                                             class="btn btn-link btn-sm p-0 mt-1 oc-list-fi-toggle"
@@ -222,11 +247,6 @@
                                             aria-expanded="true"
                                             aria-controls="oc-list-fi-{{ $c->id }}">
                                         <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
-                                        @if(! ($fiRecapIsLive ?? false) && ($c->meta['list_fi_recap_calculated_at'] ?? false))
-                                            <span class="text-muted">
-                                                (obračun {{ \Illuminate\Support\Carbon::parse($c->meta['list_fi_recap_calculated_at'])->format('d.m.Y H:i') }})
-                                            </span>
-                                        @endif
                                     </button>
                                 @endif
                             </td>
