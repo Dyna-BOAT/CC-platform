@@ -1166,7 +1166,11 @@
                                     : rtrim(rtrim(number_format($directMargin, 2, ',', ''), '0'), ',');
                             }
                             if ($directMarginLabel !== null && empty($hidePredmerPrices)) {
-                                $predmerFiBadgeHtml = '<span class="oc-fi-badge js-oc-fi-badge" title="FI iz TEP 0">FI '.e($directMarginLabel).'%</span>';
+                                $fiForBadge = (float) $predmerJcIzmena['margin_percent'];
+                                $directClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
+                                $directClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
+                                $directTitle = ! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0';
+                                $predmerFiBadgeHtml = '<span class="'.$directClass.'"'.$directClick.' title="'.e($directTitle).'">FI '.e($directMarginLabel).'%</span>';
                             } elseif ($showFiOnPredmer && ! $directWithoutFi) {
                                 $fiClick = ! empty($canOpenFiForm) ? ' role="button" tabindex="0"' : '';
                                 $fiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canOpenFiForm) ? ' js-oc-fi-edit' : '');
@@ -1214,7 +1218,7 @@
                             data-applied-fi="{{ $fiForBadge !== null ? $fiForBadge : '' }}"
                             @if(is_array($fiSplitClient ?? null)) data-fi-split="@json($fiSplitClient)" @endif
                             data-offer-unit="{{ $offerUnitRaw !== null ? $offerUnitRaw : '' }}"
-                            data-composed-cena="{{ ($writeSelectedToPredmer && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
+                            data-composed-cena="{{ ((($writeSelectedToPredmer ?? false) || ($directMarginLabel ?? null) !== null) && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
                             data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
                             data-ukupno-marza="{{ !empty($hidePredmerPrices) ? '' : $rowUkupnoMarza }}">
                             @if($useExcelGrid)

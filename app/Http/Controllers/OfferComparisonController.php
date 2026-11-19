@@ -2882,12 +2882,14 @@ class OfferComparisonController extends Controller
         $line->loadMissing('values');
         $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
         $selectedIds = \App\Support\OfferPriceSlots::allBidIds($slots);
-        if ($selectedIds === []) {
+        $directEntry = $this->lineHasDirectPredmerPrice($comparison, $line);
+        if ($selectedIds === [] && ! $directEntry && ($data['unit_amount'] ?? null) === null) {
             return response()->json(['message' => 'Prvo izaberi jediničnu cenu ponude za ovu poziciju.'], 422);
         }
 
-        // Više ponuda (R+M ili multi u istoj ulozi): objedinjena JC/FI na liniji, ne na jednom bidu.
-        $isLineOverride = count($selectedIds) > 1
+        // Više ponuda (R+M ili multi u istoj ulozi), ili direktan unos u predmer: objedinjena JC/FI na liniji.
+        $isLineOverride = $selectedIds === []
+            || count($selectedIds) > 1
             || ($slots[\App\Support\OfferPriceSlots::SLOT_PUNA] === []
                 && $slots[\App\Support\OfferPriceSlots::SLOT_RAD] !== []
                 && $slots[\App\Support\OfferPriceSlots::SLOT_MATERIJAL] !== []);

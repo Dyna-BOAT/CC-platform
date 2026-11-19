@@ -4620,11 +4620,22 @@ document.addEventListener('click', function (e) {
                         const directLabel = Math.abs(directN - Math.round(directN)) < 0.0001
                             ? String(Math.round(directN))
                             : String(directN).replace('.', ',');
+                        const canAdjust = document.getElementById('oc-cmp-scroll')
+                            && document.getElementById('oc-cmp-scroll').getAttribute('data-can-adjust-fi') === '1';
                         const badge = document.createElement('span');
-                        badge.className = 'oc-fi-badge js-oc-fi-badge';
-                        badge.title = 'FI iz TEP 0';
+                        badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjust ? ' js-oc-fi-edit' : '');
+                        badge.title = canAdjust ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0';
                         badge.textContent = 'FI ' + directLabel + '%';
+                        if (canAdjust) {
+                            badge.setAttribute('role', 'button');
+                            badge.tabIndex = 0;
+                        }
                         ownCena.insertAdjacentElement('afterend', badge);
+                        tr.setAttribute('data-applied-fi', String(directN));
+                        const preFi = data.recalc_lines && data.recalc_lines[0] ? data.recalc_lines[0].unit : null;
+                        if (preFi !== null && preFi !== undefined && preFi !== '') {
+                            tr.setAttribute('data-offer-unit', String(preFi));
+                        }
                     }
                     if (typeof window.ocOpenPriceRecalc === 'function') {
                         window.ocOpenPriceRecalc(tr, data);
@@ -6187,7 +6198,7 @@ document.addEventListener('click', function (e) {
                     if (text) tr.setAttribute('data-applied-fi', String(fallback));
                 }
             }
-            if ((!split && !text) || !selectedIds.length || hidePredmer) return;
+            if (hidePredmer || (!split && !text)) return;
 
             const combo = splitComboText(split);
             const predmerCena = tr.querySelector('[data-oc-predmer-kind="cena"]');
@@ -6206,6 +6217,7 @@ document.addEventListener('click', function (e) {
                 if (predmerCena.nextSibling) predmerCena.parentElement.insertBefore(badge, predmerCena.nextSibling);
                 else predmerCena.parentElement.appendChild(badge);
             }
+            if (!selectedIds.length) return;
 
             // FI i pored JC svake izabrane ponude (samo prikaz; izmena ostaje na predmeru).
             selectedIds.forEach(function (bidId) {
@@ -7156,6 +7168,23 @@ document.addEventListener('click', function (e) {
                         }
                         syncPredmerFromComposed(activeTr, data.composed);
                         activeTr.removeAttribute('data-fi-split');
+                        const pickedOffer = activeTr.getAttribute('data-selected-bid')
+                            || activeTr.getAttribute('data-selected-rad')
+                            || activeTr.getAttribute('data-selected-mat');
+                        if (!pickedOffer && data.composed.cena != null && data.composed.cena !== '') {
+                            const cenaEl = activeTr.querySelector('[data-oc-predmer-kind="cena"]');
+                            if (cenaEl) {
+                                const cenaText = fmt(data.composed.cena);
+                                cenaEl.textContent = cenaText;
+                                cenaEl.setAttribute('data-oc-original', cenaText);
+                            }
+                            if (data.composed.ukupno != null && data.composed.ukupno !== '') {
+                                const ukText = fmt(data.composed.ukupno);
+                                activeTr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                                    el.textContent = ukText;
+                                });
+                            }
+                        }
                         paintFiBadges(activeTr, data.margin_percent);
                     }
                     if (Array.isArray(data.formula_cells) && data.formula_cells.length
