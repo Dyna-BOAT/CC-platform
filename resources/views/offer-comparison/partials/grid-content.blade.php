@@ -1330,6 +1330,17 @@
                                         );
                                         $dualPriceOrOther = $cellNoteTextDual !== '' && ! $isSifraCell;
                                         $showDualPredmer = ! $isSifraCell && ($isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell));
+                                        $cenaIzmenaVisible = $isCenaCell && $cellNoteTextDual !== '' && $showDualPredmer && empty($directPredmerPrice);
+                                        $cenaFiHtml = ($isCenaCell && empty($hidePredmerPrices)) ? ($predmerFiBadgeHtml ?? '') : '';
+                                        if ($cenaFiHtml === '' && $cenaIzmenaVisible && ! empty($marginDefined)) {
+                                            $noteFi = (float) ($marginPercent ?? 0);
+                                            $noteFiLabel = abs($noteFi - round($noteFi)) < 0.0001
+                                                ? (string) (int) round($noteFi)
+                                                : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ',');
+                                            $noteFiClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
+                                            $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
+                                            $cenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e(! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0').'">FI '.e($noteFiLabel).'%</span>';
+                                        }
                                     @endphp
                                     @if(! empty($blankPriceColumn))
                                         @continue
@@ -1345,8 +1356,9 @@
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
-                                            'fiEdit' => $isCenaCell && ($canOpenFiForm || (($directFiPercent ?? null) !== null && ! empty($canAdjustSelectedFi))),
+                                            'fiEdit' => $isCenaCell && ($canOpenFiForm || $cenaFiHtml !== ''),
                                             'digitron' => $isCenaCell,
+                                            'fiBadgeHtml' => $cenaIzmenaVisible ? $cenaFiHtml : '',
                                             'showOriginalAndIzmena' => $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice)),
                                             'valueReplacesCell' => $isSifraCell || ($isCenaCell && ! empty($directPredmerPrice)),
                                             'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),
@@ -1385,7 +1397,7 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  @if($excelAddr !== '' && empty($blankPriceColumn)) title="{{ $excelAddr }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn)){!! $predmerFiBadgeHtml !!}@endif
+                                                  @if($excelAddr !== '' && empty($blankPriceColumn)) title="{{ $excelAddr }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
                                         @else
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value"
@@ -1489,13 +1501,27 @@
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }} {{ ($pCenaNote !== '' && empty($directPredmerPrice)) ? 'oc-cell-has-izmena' : '' }}"
                                 data-oc-col="p-5"
                                 data-bid-id="">
+                                @php
+                                    $pCenaIzmenaVisible = $pCenaNote !== '' && empty($directPredmerPrice);
+                                    $pCenaFiHtml = $predmerFiBadgeHtml ?? '';
+                                    if ($pCenaFiHtml === '' && $pCenaIzmenaVisible && empty($hidePredmerPrices) && ! empty($marginDefined)) {
+                                        $noteFi = (float) ($marginPercent ?? 0);
+                                        $noteFiLabel = abs($noteFi - round($noteFi)) < 0.0001
+                                            ? (string) (int) round($noteFi)
+                                            : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ',');
+                                        $noteFiClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
+                                        $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
+                                        $pCenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e(! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0').'">FI '.e($noteFiLabel).'%</span>';
+                                    }
+                                @endphp
                                 @include('offer-comparison.partials.cell-note', [
                                     'matchKey' => $pMatch,
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
                                     'canWrite' => $canWriteCell,
-                                    'fiEdit' => $canOpenFiForm || (($directFiPercent ?? null) !== null && ! empty($canAdjustSelectedFi)),
+                                    'fiEdit' => $canOpenFiForm || $pCenaFiHtml !== '',
                                     'digitron' => true,
+                                    'fiBadgeHtml' => $pCenaIzmenaVisible ? $pCenaFiHtml : '',
                                     'showOriginalAndIzmena' => empty($directPredmerPrice),
                                     'valueReplacesCell' => ! empty($directPredmerPrice),
                                     'forceSingleLine' => true,
@@ -1503,7 +1529,7 @@
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value js-oc-pick-value"
                                       data-oc-predmer-kind="cena"
-                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>{!! $predmerFiBadgeHtml !!}
+                                      data-oc-original="{{ $origCena }}">{{ $dispCena }}</span>@if(empty($pCenaIzmenaVisible)){!! $pCenaFiHtml !!}@endif
                             </td>
                             <td class="js-oc-pick oc-pick-predmer {{ $predmerPicked ? 'oc-picked-predmer' : '' }}"
                                 data-oc-col="p-6"

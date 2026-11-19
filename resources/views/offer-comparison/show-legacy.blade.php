@@ -4308,6 +4308,8 @@ document.addEventListener('click', function (e) {
             note.appendChild(textEl);
         }
         textEl.textContent = saved;
+        const oldFi = note.querySelector('.js-oc-fi-badge');
+        if (oldFi) oldFi.remove();
         let label = note.querySelector('.oc-cell-izmena-label');
         if (dual && saved !== '') {
             note.classList.add('oc-cell-izmena-value');
@@ -4615,13 +4617,22 @@ document.addEventListener('click', function (e) {
                     tr.removeAttribute('data-fi-split');
                     tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
                     const directMargin = data.composed && data.composed.margin_percent;
-                    const directN = directMargin === null || directMargin === undefined || directMargin === '' ? NaN : Number(directMargin);
-                    if (ownCena && ownCena.parentElement && Number.isFinite(directN)) {
+                    let directN = directMargin === null || directMargin === undefined || directMargin === '' ? NaN : Number(directMargin);
+                    const gridEl = document.getElementById('oc-cmp-scroll');
+                    if (!Number.isFinite(directN) && gridEl) {
+                        const tep = gridEl.getAttribute('data-margin-percent');
+                        directN = tep === null || tep === '' ? NaN : Number(tep);
+                    }
+                    const noteBox = host.querySelector('.js-oc-cell-note');
+                    const noteVisible = noteBox && !noteBox.classList.contains('d-none');
+                    const fiAnchor = noteVisible
+                        ? noteBox.querySelector('.js-oc-cell-note-text')
+                        : ownCena;
+                    if (fiAnchor && fiAnchor.parentElement && Number.isFinite(directN)) {
                         const directLabel = Math.abs(directN - Math.round(directN)) < 0.0001
                             ? String(Math.round(directN))
                             : String(directN).replace('.', ',');
-                        const canAdjust = document.getElementById('oc-cmp-scroll')
-                            && document.getElementById('oc-cmp-scroll').getAttribute('data-can-adjust-fi') === '1';
+                        const canAdjust = gridEl && gridEl.getAttribute('data-can-adjust-fi') === '1';
                         const badge = document.createElement('span');
                         badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjust ? ' js-oc-fi-edit' : '');
                         badge.title = canAdjust ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0';
@@ -4630,7 +4641,7 @@ document.addEventListener('click', function (e) {
                             badge.setAttribute('role', 'button');
                             badge.tabIndex = 0;
                         }
-                        ownCena.insertAdjacentElement('afterend', badge);
+                        fiAnchor.insertAdjacentElement('afterend', badge);
                         tr.setAttribute('data-applied-fi', String(directN));
                         const preFi = data.recalc_lines && data.recalc_lines[0] ? data.recalc_lines[0].unit : null;
                         if (preFi !== null && preFi !== undefined && preFi !== '') {
