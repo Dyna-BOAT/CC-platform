@@ -6968,6 +6968,22 @@ class OfferComparisonController extends Controller
         $comparison->setAttribute('meta', $fresh->meta);
     }
 
+    private function lineHasDirectPredmerPrice(OfferComparison $comparison, OfferComparisonLine $line): bool
+    {
+        $izmena = $comparison->meta['predmer_jc_izmena'][(string) $line->id] ?? null;
+
+        return is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena']);
+    }
+
+    private function savedTep0Margin(OfferComparison $comparison): ?float
+    {
+        if (! $this->marginIsDefined($comparison)) {
+            return null;
+        }
+
+        return $this->marginPercent($comparison);
+    }
+
     /**
      * Izlazna bez FI i sa FI za jednu poziciju, istim redom kao ćelija na predmeru.
      *
@@ -6986,15 +7002,23 @@ class OfferComparisonController extends Controller
             : null;
         // Direktan unos u jediničnu predmera zamenjuje zbir ponuda, i kad rad i materijal imaju različit FI.
         if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
-            $fiUnit = (float) $izmena['cena'];
-            $fi = round($qty * $fiUnit, 4);
-            $margin = isset($izmena['margin_percent']) && is_numeric($izmena['margin_percent'])
-                ? (float) $izmena['margin_percent']
-                : $this->appliedMarginPercent($comparison, $line);
+            $entered = (float) $izmena['cena'];
             if (isset($izmena['unit']) && is_numeric($izmena['unit'])) {
                 $base = round($qty * (float) $izmena['unit'], 4);
+                $fi = round($qty * $entered, 4);
+                $margin = isset($izmena['margin_percent']) && is_numeric($izmena['margin_percent'])
+                    ? (float) $izmena['margin_percent']
+                    : $this->savedTep0Margin($comparison);
             } else {
-                $base = $fi;
+                // Digitron: upis je cena bez FI. Sa FI ide sačuvani TEP 0.
+                $base = round($qty * $entered, 4);
+                $margin = $this->savedTep0Margin($comparison);
+                if ($margin === null) {
+                    $fi = $base;
+                } else {
+                    $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
+                    $fi = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $base;
+                }
             }
 
             return [
@@ -7101,8 +7125,8 @@ class OfferComparisonController extends Controller
             $this->attachListGridRows($comparison);
             $selected = $comparison->lines
                 ->filter(fn ($line) => $line->in_predmer
-                    && $line->hasChosenPrice()
-                    && $comparison->lineCountsForObrada($line))
+                    && $comparison->lineCountsForObrada($line)
+                    && ($line->hasChosenPrice() || $this->lineHasDirectPredmerPrice($comparison, $line)))
                 ->values();
             if ($selected->isEmpty()) {
                 continue;
@@ -7129,12 +7153,13 @@ class OfferComparisonController extends Controller
             $fiTotal = 0.0;
             $allMarginEntries = [];
             foreach ($composed['lines'] ?? [] as $composedLine) {
-                if (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
-                    continue;
-                }
                 $lineId = (int) ($composedLine['line_id'] ?? 0);
                 $line = $linesById->get($lineId);
                 if (! $line) {
+                    continue;
+                }
+                $directPredmer = $this->lineHasDirectPredmerPrice($comparison, $line);
+                if (! $directPredmer && (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '')) {
                     continue;
                 }
                 $amounts = $this->listIzlaznaAmounts($comparison, $line, $composedLine);
@@ -7311,7 +7336,7 @@ class OfferComparisonController extends Controller
     {
         $fmt = function (?float $margin): string {
             if ($margin === null) {
-                return 'bez FI';
+                return 'nije unesen';
             }
 
             return rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',').'%';
@@ -7354,7 +7379,7 @@ class OfferComparisonController extends Controller
             $labelParts[] = $fmt((float) $pct);
         }
         if ($hasNone) {
-            $labelParts[] = 'bez FI';
+            $labelParts[] = 'nije unesen';
         }
         $tipLimited = array_slice($tipParts, 0, 12);
         if (count($tipParts) > 12) {

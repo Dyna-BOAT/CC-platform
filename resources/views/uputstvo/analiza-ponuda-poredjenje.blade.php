@@ -60,7 +60,7 @@
                                 <div class="accordion-body">
                                     <p>Polje <strong>FI % (TEP 0)</strong> samo prikazuje procenat sa tendera. Ovde se ne kuca.</p>
                                     <ul class="mb-0">
-                                        <li>Dok piše <em>Nije uneta</em>, cena u predmeru se ne može izabrati.</li>
+                                        <li>Dok piše <em>nije unesen</em>, cena u predmeru se ne može izabrati.</li>
                                         <li>Link <code>Izmena na TEP 0</code> vodi na listu tendera, gde se procenat unosi.</li>
                                         <li>FI ide samo na jediničnu cenu. Ukupno je ta jedinična pomnožena količinom iz predmera.</li>
                                         <li>Pored je format broja posle FI. Izmena se čuva odmah.</li>
@@ -242,6 +242,7 @@
                                         <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
                                         <li><strong>Učitaj rekapitulaciju</strong> samo prikaže sheet. <strong>Obradi formule</strong> je prolaz Excel veza i rekapitulacije. Izmena jedinične u ponudi taj prolaz ne pokreće: ona odmah menja samo tu poziciju. <strong>FI lista po sheetovima</strong> i <strong>Osveži</strong> na listi analiza rade isti uporedni zbir i nisu Excel prolaz. Lista drži poslednji sačuvani zbir. Uz njega piše vreme poslednje izmene i da li je potreban refresh.</li>
+<li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Upis je cena bez FI. Sa FI ide procenat sačuvan na TEP 0.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>

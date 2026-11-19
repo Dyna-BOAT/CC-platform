@@ -950,7 +950,7 @@
                         @if($marginDefined ?? false)
                             <span class="form-control form-control-sm bg-light" style="width:6.5rem;" title="Dodaje se na izabranu cenu pri upisu u predmer">{{ (int) round((float) ($marginPercent ?? 0)) }}</span>
                         @else
-                            <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="Bez FI nije moguć izbor cene u predmer">Nije uneta</span>
+                            <span class="form-control form-control-sm bg-warning-subtle text-danger" style="width:auto;min-width:6.5rem;" title="FI nije unesen. Izbor cene u predmeru čeka TEP 0.">nije unesen</span>
                         @endif
                         @if($comparison->tender_id)
                             <a href="{{ route('tenders.index') }}" class="small" title="Otvori listu tendera i unesi FI % u TEP 0">Izmena na TEP 0</a>
