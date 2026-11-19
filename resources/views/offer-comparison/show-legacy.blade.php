@@ -4630,17 +4630,22 @@ document.addEventListener('click', function (e) {
                         directN = tep === null || tep === '' ? NaN : Number(tep);
                     }
                     const noteBox = host.querySelector('.js-oc-cell-note');
+                    if (noteBox) {
+                        noteBox.classList.remove('d-none');
+                        noteBox.classList.add('oc-cell-izmena-value');
+                    }
                     const noteVisible = noteBox && !noteBox.classList.contains('d-none');
                     const fiAnchor = noteVisible ? noteBox : ownCena;
-                    if (fiAnchor && fiAnchor.parentElement && Number.isFinite(directN)) {
-                        const directLabel = Math.abs(directN - Math.round(directN)) < 0.0001
-                            ? String(Math.round(directN))
-                            : String(directN).replace('.', ',');
-                        const canAdjust = gridEl && gridEl.getAttribute('data-can-adjust-fi') === '1';
+                    const fiLabel = data.fi_label ? String(data.fi_label) : '';
+                    const badgeText = fiLabel === 'nije unesen'
+                        ? 'nije unesen'
+                        : (fiLabel !== '' ? ('FI ' + fiLabel + '%') : (Number.isFinite(directN) ? ('FI ' + (Math.abs(directN - Math.round(directN)) < 0.0001 ? String(Math.round(directN)) : String(directN).replace('.', ',')) + '%') : ''));
+                    if (fiAnchor && fiAnchor.parentElement && badgeText !== '') {
+                        const canAdjust = gridEl && gridEl.getAttribute('data-can-adjust-fi') === '1' && fiLabel !== 'nije unesen';
                         const badge = document.createElement('span');
                         badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjust ? ' js-oc-fi-edit' : '');
-                        badge.title = canAdjust ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0';
-                        badge.textContent = 'FI ' + directLabel + '%';
+                        badge.title = canAdjust ? 'Izmena FI % ili jedinične cene' : (fiLabel === 'nije unesen' ? 'FI nije unesen' : 'FI iz TEP 0');
+                        badge.textContent = badgeText;
                         if (canAdjust) {
                             badge.setAttribute('role', 'button');
                             badge.tabIndex = 0;
@@ -4761,6 +4766,15 @@ document.addEventListener('click', function (e) {
         host.setAttribute('data-oc-note-saving', '1');
         const matchKey = tools.getAttribute('data-match-key') || '';
         const cellKey = tools.getAttribute('data-cell-key') || '';
+        const kindEl = host.querySelector('[data-oc-predmer-kind]');
+        let predmerKind = kindEl ? (kindEl.getAttribute('data-oc-predmer-kind') || '') : '';
+        if (predmerKind === '' && /^g:\d+$/.test(cellKey)) {
+            const col = cellKey.slice(2);
+            const th = document.querySelector('[data-oc-predmer-col="' + col + '"]');
+            const formula = th ? (th.getAttribute('data-oc-formula') || '') : '';
+            const field = th ? (th.getAttribute('data-oc-field') || '') : '';
+            predmerKind = formula === 'cena' || field === 'cena' ? 'cena' : '';
+        }
         if (!matchKey || !cellKey) {
             host.removeAttribute('data-oc-note-saving');
             alert('Ćelija nema ključ za čuvanje.');
@@ -4777,7 +4791,8 @@ document.addEventListener('click', function (e) {
             body: JSON.stringify({
                 match_key: matchKey,
                 cell_key: cellKey,
-                text: text
+                text: text,
+                predmer_kind: predmerKind
             })
         }).then(function (res) {
             return res.json().then(function (data) { return { ok: res.ok, data: data }; }).catch(function () { return { ok: false, data: {} }; });

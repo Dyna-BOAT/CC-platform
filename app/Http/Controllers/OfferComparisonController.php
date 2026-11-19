@@ -1980,6 +1980,7 @@ class OfferComparisonController extends Controller
             'match_key' => 'required|string|max:191',
             'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
             'text' => 'nullable|string|max:2000',
+            'predmer_kind' => 'nullable|string|in:cena,ukupno,kolicina,jm',
         ]);
 
         $matchKey = trim($data['match_key']);
@@ -2115,7 +2116,13 @@ class OfferComparisonController extends Controller
             }
         }
         try {
-            $predmer = $this->syncPredmerUnitPrice($comparison, $line, $cellKey, $text);
+            $predmer = $this->syncPredmerUnitPrice(
+                $comparison,
+                $line,
+                $cellKey,
+                $text,
+                ($data['predmer_kind'] ?? '') === 'cena'
+            );
         } catch (\Throwable $e) {
             report($e);
             $predmer = [];
@@ -2129,6 +2136,11 @@ class OfferComparisonController extends Controller
 
         $keepOriginal = $jmKolRole !== null
             || $this->cellNoteKeepsOriginalDisplay($comparison, $line, $cellKey);
+        $pricedNote = $text !== '' && is_string($predmer['display_text'] ?? null) && $predmer['display_text'] !== '';
+        if ($pricedNote) {
+            // Izmena ostaje vidljiva, a u njoj je jedinična već sa FI.
+            $keepOriginal = true;
+        }
 
         $editedGrid = false;
         $predmerGridIndex = null;
@@ -2155,7 +2167,7 @@ class OfferComparisonController extends Controller
                     $comparison->fresh(),
                     $matchKey,
                     (int) $predmerGridIndex,
-                    $text,
+                    $pricedNote ? (string) $predmer['display_text'] : $text,
                     $keepOriginal
                 );
             } catch (\Throwable $e) {
@@ -2331,6 +2343,13 @@ class OfferComparisonController extends Controller
         }
         if ($isPredmerCenaNote && $predmer === []) {
             $keepOriginal = true;
+        }
+        if ($pricedNote) {
+            $keepOriginal = true;
+            $this->writeCellNoteDisplay($comparison, $matchKey, $cellKey, (string) $predmer['display_text']);
+            if (is_array($saved)) {
+                $saved['text'] = (string) $predmer['display_text'];
+            }
         }
 
         $affectsListRecap = $isQtyEdit || $predmer !== [];
@@ -3462,9 +3481,9 @@ class OfferComparisonController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function syncPredmerUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text): array
+    private function syncPredmerUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text, bool $force = false): array
     {
-        if (! $this->isPredmerUnitPriceCell($comparison, $line, $cellKey)) {
+        if (! $force && ! $this->isPredmerUnitPriceCell($comparison, $line, $cellKey)) {
             return [];
         }
 
@@ -3505,11 +3524,21 @@ class OfferComparisonController extends Controller
             ];
         }
 
+        $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $fiLabel = 'nije unesen';
+        if ($margin !== null) {
+            $fiLabel = abs($margin - round($margin)) < 0.0001
+                ? (string) (int) round($margin)
+                : rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',');
+        }
+
         return [
             'predmer' => true,
             'predmer_entry' => true,
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
+            'display_text' => $cena !== null ? \App\Support\OfferPriceFormat::format($cena, $format) : '',
+            'fi_label' => $entered !== null ? $fiLabel : '',
             'fi_split' => null,
             'recalc_lines' => $recalcLines,
             'composed' => [
@@ -3518,6 +3547,27 @@ class OfferComparisonController extends Controller
                 'margin_percent' => $margin,
             ],
         ];
+    }
+
+    private function writeCellNoteDisplay(OfferComparison $comparison, string $matchKey, string $cellKey, string $text): void
+    {
+        $fresh = $comparison->fresh();
+        if (! $fresh) {
+            return;
+        }
+        $meta = is_array($fresh->meta) ? $fresh->meta : [];
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        $note = is_array($rowNotes[$cellKey] ?? null) ? $rowNotes[$cellKey] : null;
+        if (! is_array($note)) {
+            return;
+        }
+        $note['text'] = $text;
+        $rowNotes[$cellKey] = $note;
+        $notes[$matchKey] = $rowNotes;
+        $meta['cell_notes'] = $notes;
+        $fresh->update(['meta' => $meta]);
+        $comparison->setAttribute('meta', $fresh->meta);
     }
 
     private function storePredmerColumnEdit(

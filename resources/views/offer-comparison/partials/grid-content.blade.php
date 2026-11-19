@@ -1330,16 +1330,21 @@
                                         );
                                         $dualPriceOrOther = $cellNoteTextDual !== '' && ! $isSifraCell;
                                         $showDualPredmer = ! $isSifraCell && ($isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell));
-                                        $cenaIzmenaVisible = $isCenaCell && $cellNoteTextDual !== '' && $showDualPredmer && empty($directPredmerPrice);
+                                        $cenaIzmenaVisible = $isCenaCell && $cellNoteTextDual !== '' && $showDualPredmer;
                                         $cenaFiHtml = ($isCenaCell && empty($hidePredmerPrices)) ? ($predmerFiBadgeHtml ?? '') : '';
-                                        if ($cenaFiHtml === '' && $cenaIzmenaVisible && ! empty($marginDefined)) {
-                                            $noteFi = (float) ($marginPercent ?? 0);
-                                            $noteFiLabel = abs($noteFi - round($noteFi)) < 0.0001
-                                                ? (string) (int) round($noteFi)
-                                                : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ',');
-                                            $noteFiClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
-                                            $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
-                                            $cenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e(! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0').'">FI '.e($noteFiLabel).'%</span>';
+                                        if ($cenaFiHtml === '' && $cenaIzmenaVisible && empty($hidePredmerPrices)) {
+                                            $noteFiKnown = ! empty($marginDefined);
+                                            $noteFi = $noteFiKnown ? (float) ($marginPercent ?? 0) : null;
+                                            $noteFiLabel = $noteFi === null
+                                                ? 'nije unesen'
+                                                : (abs($noteFi - round($noteFi)) < 0.0001
+                                                    ? (string) (int) round($noteFi)
+                                                    : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ','));
+                                            $noteFiClick = ($noteFiKnown && ! empty($canAdjustSelectedFi)) ? ' role="button" tabindex="0"' : '';
+                                            $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(($noteFiKnown && ! empty($canAdjustSelectedFi)) ? ' js-oc-fi-edit' : '');
+                                            $noteFiTitle = ! $noteFiKnown ? 'FI nije unesen' : (! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0');
+                                            $noteFiText = $noteFiKnown ? ('FI '.$noteFiLabel.'%') : 'nije unesen';
+                                            $cenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e($noteFiTitle).'">'.e($noteFiText).'</span>';
                                         }
                                     @endphp
                                     @if(! empty($blankPriceColumn))
@@ -1359,8 +1364,8 @@
                                             'fiEdit' => $isCenaCell && ($canOpenFiForm || $cenaFiHtml !== ''),
                                             'digitron' => $isCenaCell,
                                             'fiBadgeHtml' => $cenaIzmenaVisible ? $cenaFiHtml : '',
-                                            'showOriginalAndIzmena' => $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice)),
-                                            'valueReplacesCell' => $isSifraCell || ($isCenaCell && ! empty($directPredmerPrice)),
+                                            'showOriginalAndIzmena' => $showDualPredmer,
+                                            'valueReplacesCell' => $isSifraCell,
                                             'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),
                                         ])
                                         @foreach(($row['grid_images'][(string) $cellIndex] ?? $row['grid_images'][$cellIndex] ?? []) as $gridImage)
@@ -1502,16 +1507,21 @@
                                 data-oc-col="p-5"
                                 data-bid-id="">
                                 @php
-                                    $pCenaIzmenaVisible = $pCenaNote !== '' && empty($directPredmerPrice);
+                                    $pCenaIzmenaVisible = $pCenaNote !== '';
                                     $pCenaFiHtml = $predmerFiBadgeHtml ?? '';
-                                    if ($pCenaFiHtml === '' && $pCenaIzmenaVisible && empty($hidePredmerPrices) && ! empty($marginDefined)) {
-                                        $noteFi = (float) ($marginPercent ?? 0);
-                                        $noteFiLabel = abs($noteFi - round($noteFi)) < 0.0001
-                                            ? (string) (int) round($noteFi)
-                                            : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ',');
-                                        $noteFiClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
-                                        $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
-                                        $pCenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e(! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0').'">FI '.e($noteFiLabel).'%</span>';
+                                    if ($pCenaFiHtml === '' && $pCenaIzmenaVisible && empty($hidePredmerPrices)) {
+                                        $noteFiKnown = ! empty($marginDefined);
+                                        $noteFi = $noteFiKnown ? (float) ($marginPercent ?? 0) : null;
+                                        $noteFiLabel = $noteFi === null
+                                            ? 'nije unesen'
+                                            : (abs($noteFi - round($noteFi)) < 0.0001
+                                                ? (string) (int) round($noteFi)
+                                                : rtrim(rtrim(number_format($noteFi, 2, ',', ''), '0'), ','));
+                                        $noteFiClick = ($noteFiKnown && ! empty($canAdjustSelectedFi)) ? ' role="button" tabindex="0"' : '';
+                                        $noteFiClass = 'oc-fi-badge js-oc-fi-badge'.(($noteFiKnown && ! empty($canAdjustSelectedFi)) ? ' js-oc-fi-edit' : '');
+                                        $noteFiTitle = ! $noteFiKnown ? 'FI nije unesen' : (! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0');
+                                        $noteFiText = $noteFiKnown ? ('FI '.$noteFiLabel.'%') : 'nije unesen';
+                                        $pCenaFiHtml = '<span class="'.$noteFiClass.'"'.$noteFiClick.' title="'.e($noteFiTitle).'">'.e($noteFiText).'</span>';
                                     }
                                 @endphp
                                 @include('offer-comparison.partials.cell-note', [
@@ -1522,8 +1532,8 @@
                                     'fiEdit' => $canOpenFiForm || $pCenaFiHtml !== '',
                                     'digitron' => true,
                                     'fiBadgeHtml' => $pCenaIzmenaVisible ? $pCenaFiHtml : '',
-                                    'showOriginalAndIzmena' => empty($directPredmerPrice),
-                                    'valueReplacesCell' => ! empty($directPredmerPrice),
+                                    'showOriginalAndIzmena' => true,
+                                    'valueReplacesCell' => false,
                                     'forceSingleLine' => true,
                                 ])
                                 <span class="oc-cell-original-label">Original</span>
