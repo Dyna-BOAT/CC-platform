@@ -4614,6 +4614,18 @@ document.addEventListener('click', function (e) {
                 if (data.predmer_entry && jc !== null && jc !== undefined && jc !== '') {
                     tr.removeAttribute('data-fi-split');
                     tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) { el.remove(); });
+                    const directMargin = data.composed && data.composed.margin_percent;
+                    const directN = directMargin === null || directMargin === undefined || directMargin === '' ? NaN : Number(directMargin);
+                    if (ownCena && ownCena.parentElement && Number.isFinite(directN)) {
+                        const directLabel = Math.abs(directN - Math.round(directN)) < 0.0001
+                            ? String(Math.round(directN))
+                            : String(directN).replace('.', ',');
+                        const badge = document.createElement('span');
+                        badge.className = 'oc-fi-badge js-oc-fi-badge';
+                        badge.title = 'FI iz TEP 0';
+                        badge.textContent = 'FI ' + directLabel + '%';
+                        ownCena.insertAdjacentElement('afterend', badge);
+                    }
                     if (typeof window.ocOpenPriceRecalc === 'function') {
                         window.ocOpenPriceRecalc(tr, data);
                     }

@@ -1158,7 +1158,16 @@
                             $directPredmerPrice = is_array($predmerJcIzmena)
                                 && ($predmerJcIzmena['source'] ?? '') === 'objedinjeno';
                             $directWithoutFi = $directPredmerPrice && ! isset($predmerJcIzmena['margin_percent']);
-                            if ($showFiOnPredmer && ! $directWithoutFi) {
+                            $directMarginLabel = null;
+                            if ($directPredmerPrice && isset($predmerJcIzmena['margin_percent']) && is_numeric($predmerJcIzmena['margin_percent'])) {
+                                $directMargin = (float) $predmerJcIzmena['margin_percent'];
+                                $directMarginLabel = abs($directMargin - round($directMargin)) < 0.0001
+                                    ? (string) (int) round($directMargin)
+                                    : rtrim(rtrim(number_format($directMargin, 2, ',', ''), '0'), ',');
+                            }
+                            if ($directMarginLabel !== null && empty($hidePredmerPrices)) {
+                                $predmerFiBadgeHtml = '<span class="oc-fi-badge js-oc-fi-badge" title="FI iz TEP 0">FI '.e($directMarginLabel).'%</span>';
+                            } elseif ($showFiOnPredmer && ! $directWithoutFi) {
                                 $fiClick = ! empty($canOpenFiForm) ? ' role="button" tabindex="0"' : '';
                                 $fiClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canOpenFiForm) ? ' js-oc-fi-edit' : '');
                                 if (is_array($fiSplitClient)) {
