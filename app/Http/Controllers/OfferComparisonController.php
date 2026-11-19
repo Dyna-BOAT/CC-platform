@@ -7043,10 +7043,15 @@ class OfferComparisonController extends Controller
                 $fi = round($qty * $entered, 4);
                 $margin = $storedMargin;
             } else {
-                // Stari direktan unos nema sačuvan FI. Ne dodaje se naknadno.
+                // Direktan unos bez posebno sačuvanog procenta i dalje nosi FI iz TEP 0.
                 $base = round($qty * $entered, 4);
-                $margin = $storedMargin;
-                $fi = $base;
+                $margin = $storedMargin ?? $this->savedTep0Margin($comparison);
+                if ($margin === null) {
+                    $fi = $base;
+                } else {
+                    $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
+                    $fi = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $base;
+                }
             }
 
             return [

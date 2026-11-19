@@ -1158,15 +1158,20 @@
                             $directPredmerPrice = is_array($predmerJcIzmena)
                                 && ($predmerJcIzmena['source'] ?? '') === 'objedinjeno';
                             $directWithoutFi = $directPredmerPrice && ! isset($predmerJcIzmena['margin_percent']);
-                            $directMarginLabel = null;
-                            if ($directPredmerPrice && isset($predmerJcIzmena['margin_percent']) && is_numeric($predmerJcIzmena['margin_percent'])) {
-                                $directMargin = (float) $predmerJcIzmena['margin_percent'];
-                                $directMarginLabel = abs($directMargin - round($directMargin)) < 0.0001
-                                    ? (string) (int) round($directMargin)
-                                    : rtrim(rtrim(number_format($directMargin, 2, ',', ''), '0'), ',');
+                            $directFiPercent = null;
+                            if ($directPredmerPrice && empty($hidePredmerPrices)) {
+                                if (isset($predmerJcIzmena['margin_percent']) && is_numeric($predmerJcIzmena['margin_percent'])) {
+                                    $directFiPercent = (float) $predmerJcIzmena['margin_percent'];
+                                } elseif (! empty($marginDefined)) {
+                                    $directFiPercent = (float) ($marginPercent ?? 0);
+                                }
                             }
-                            if ($directMarginLabel !== null && empty($hidePredmerPrices)) {
-                                $fiForBadge = (float) $predmerJcIzmena['margin_percent'];
+                            $directMarginLabel = null;
+                            if ($directFiPercent !== null) {
+                                $directMarginLabel = abs($directFiPercent - round($directFiPercent)) < 0.0001
+                                    ? (string) (int) round($directFiPercent)
+                                    : rtrim(rtrim(number_format($directFiPercent, 2, ',', ''), '0'), ',');
+                                $fiForBadge = $directFiPercent;
                                 $directClick = ! empty($canAdjustSelectedFi) ? ' role="button" tabindex="0"' : '';
                                 $directClass = 'oc-fi-badge js-oc-fi-badge'.(! empty($canAdjustSelectedFi) ? ' js-oc-fi-edit' : '');
                                 $directTitle = ! empty($canAdjustSelectedFi) ? 'Izmena FI % ili jedinične cene' : 'FI iz TEP 0';
@@ -1216,6 +1221,7 @@
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
                             data-applied-fi="{{ $fiForBadge !== null ? $fiForBadge : '' }}"
+                            data-direct-fi="{{ ($directPredmerPrice ?? false) && ($directFiPercent ?? null) !== null ? $directFiPercent : '' }}"
                             @if(is_array($fiSplitClient ?? null)) data-fi-split="@json($fiSplitClient)" @endif
                             data-offer-unit="{{ $offerUnitRaw !== null ? $offerUnitRaw : '' }}"
                             data-composed-cena="{{ ((($writeSelectedToPredmer ?? false) || ($directMarginLabel ?? null) !== null) && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
@@ -1339,7 +1345,7 @@
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
-                                            'fiEdit' => $isCenaCell && $canOpenFiForm,
+                                            'fiEdit' => $isCenaCell && ($canOpenFiForm || (($directFiPercent ?? null) !== null && ! empty($canAdjustSelectedFi))),
                                             'digitron' => $isCenaCell,
                                             'showOriginalAndIzmena' => $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice)),
                                             'valueReplacesCell' => $isSifraCell || ($isCenaCell && ! empty($directPredmerPrice)),
@@ -1488,7 +1494,7 @@
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
                                     'canWrite' => $canWriteCell,
-                                    'fiEdit' => $canOpenFiForm,
+                                    'fiEdit' => $canOpenFiForm || (($directFiPercent ?? null) !== null && ! empty($canAdjustSelectedFi)),
                                     'digitron' => true,
                                     'showOriginalAndIzmena' => empty($directPredmerPrice),
                                     'valueReplacesCell' => ! empty($directPredmerPrice),

@@ -6547,6 +6547,13 @@ document.addEventListener('click', function (e) {
             });
         }
         window.ocRestoreSelectedUnitPrices = restoreSelectedUnitPrices;
+        document.querySelectorAll('tr.js-cmp-row[data-direct-fi]').forEach(function (tr) {
+            const fi = tr.getAttribute('data-direct-fi');
+            if (fi === null || fi === '') return;
+            const cena = tr.querySelector('[data-oc-predmer-kind="cena"]');
+            if (!cena || cena.parentElement.querySelector('.js-oc-fi-badge')) return;
+            paintFiBadges(tr, Number(fi));
+        });
 
         let formulaRefreshTimer = null;
         let formulaRefreshSeq = 0;
