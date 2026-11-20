@@ -29,6 +29,7 @@
                         Redosled za tačan obračun: <strong>1. Obradi formule</strong> računa samo sheet koji je otvoren. Za drugi sheet otvori ga i klikni ponovo.
                         <strong>2. Učitaj rekapitulaciju</strong> ne računa, samo otvara Excel sheet da se zbirovi pročitaju.
                         <strong>3. FI lista po sheetovima</strong> i <strong>Osveži</strong> snimaju uporedni zbir po sheetu, bez FI i sa FI. Lista se menja tek tim klikom.
+                        U međuzbirovima broj pored naziva grupe je broj različitih pozicija u tom zbiru. Vidi se od dve. Bez broja je tačno jedna pozicija. Broj ukupnog reda nije zbir brojeva podgrupa.
                         FI na jediničnoj predmera, kad je jednom unesen, ponovo se menja olovkom ili klikom na procenat.
                     </div>
 
@@ -244,7 +245,8 @@
                                         <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
                                         <li>Redosled: <strong>1. Obradi formule</strong> računa formule sheeta koji je otvoren i u zbir stavlja poslednju unetu vrednost. Drugi sheet ostaje na svom poslednjem obračunu dok ga ne otvoriš i ne klikneš ponovo. <strong>2. Učitaj rekapitulaciju</strong> ne računa, otvara sheet rekapitulacije da se zbirovi pročitaju. <strong>3. FI lista po sheetovima</strong> snima uporedni zbir po sheetu, bez FI i sa FI. <strong>Osveži</strong> na listi analiza radi isti treći korak. Lista drži poslednji snimak dok se treći korak ne klikne.</li>
-<li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Unos je cena bez FI. Sa FI je sačuvani TEP 0. Ako FI nije sačuvan, piše <em>nije unesen</em>. Kad je FI jednom unesen na jediničnoj predmera, olovka i procenat ponovo otvaraju izmenu.</li>
+                                        <li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Unos je cena bez FI. Sa FI je sačuvani TEP 0. Ako FI nije sačuvan, piše <em>nije unesen</em>. Kad je FI jednom unesen na jediničnoj predmera, olovka i procenat ponovo otvaraju izmenu.</li>
+                                        <li>U tabeli <strong>Međuzbirovi i podgrupe ispod predmera</strong> broj pored naziva grupe je broj različitih pozicija koje su ušle u taj zbir. Isti broj se vidi tek kad ih ima dve ili više. Kad broja nema, u grupi je tačno jedna pozicija: iznos je ta pozicija, a šifra se na redu ne ispisuje. Broj pored ukupnog reda nije zbir brojeva podgrupa, jer ista pozicija ulazi i u svoju grupu i u red koji je sabira.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
                                 </div>

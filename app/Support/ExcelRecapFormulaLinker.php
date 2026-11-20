@@ -44,6 +44,9 @@ class ExcelRecapFormulaLinker
 
     private string $formulaSheet = '';
 
+    /** @var array<string, string> sheetKey => title, rekap sheetovi koje ovaj prolaz sme da računa */
+    private array $formulaScopeSheets = [];
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -62,6 +65,7 @@ class ExcelRecapFormulaLinker
         $this->cachedFormulaNumbers = [];
         $this->visibleCellNumbers = [];
         $this->calcSheets = [];
+        $this->formulaScopeSheets = [];
         $this->chosenPriceCache = null;
         $this->gridMode = $this->hasFormulaGrid($comparison);
         // Price picks live on predmer lines; a recap-only view still needs those overlays
@@ -551,12 +555,21 @@ class ExcelRecapFormulaLinker
                 $ukupno = $ukupnoNote;
             }
             // Kao kod JC: nova količina / JC odmah ulazi u JC×kol proizvod (osim eksplicitne izmene ukupno).
+            $inObrada = $directPredmer
+                || $cena !== null
+                || $ukupnoNote !== null
+                || ($line instanceof OfferComparisonLine && ((int) ($line->selected_bid_id ?? 0) > 0
+                    || (int) ($line->selected_rad_bid_id ?? 0) > 0
+                    || (int) ($line->selected_materijal_bid_id ?? 0) > 0));
             if ($ukupnoNote === null && $cena !== null && $kolicina !== null) {
                 $ukupno = round($cena * $kolicina, 4);
-            } elseif ($ukupno === null && $line instanceof OfferComparisonLine
+            } elseif ($inObrada && $ukupno === null && $line instanceof OfferComparisonLine
                 && $line->predmer_ukupno !== null && $line->predmer_ukupno !== ''
                 && abs((float) $line->predmer_ukupno) >= 0.0000001) {
                 $ukupno = (float) $line->predmer_ukupno;
+            } elseif (! $inObrada && $ukupno === null && $this->productUkupnoFormula($formulas, $columns['ukupno'])) {
+                // Red van obračuna ne nosi stari uvezeni ukupno u SUM.
+                $ukupno = 0.0;
             }
             $prepared[] = [
                 'match_key' => $matchKey,
@@ -1003,6 +1016,9 @@ class ExcelRecapFormulaLinker
             }
         }
         $this->forgetCachedDependents($formulaIndex, $overrides);
+        if ($this->formulaSheet !== '') {
+            $this->trackRecapSheetsReading($formulaIndex, $this->formulaSheet);
+        }
         $this->applyCachedFormulaValues($spreadsheet, $sheets);
         $this->calcSheets = $sheets;
         $this->pinCrossSheetReferences($spreadsheet, $sheets);
@@ -1017,11 +1033,19 @@ class ExcelRecapFormulaLinker
         $out = [];
         try {
             $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $only);
-            // Drugi prolaz samo ako veza koja se računa ide na drugi sheet.
-            if ($this->formulaIndexHasCrossSheet($formulaIndex, $only)) {
+            // Drugi prolaz samo za formule koje pokazuju na drugi sheet i za zbirove koji ih čitaju.
+            $crossOnly = $this->crossSheetPassOnly($formulaIndex, $only);
+            if ($crossOnly !== []) {
                 $this->pinCrossSheetReferences($spreadsheet, $sheets);
                 Calculation::getInstance($spreadsheet)->clearCalculationCache();
-                $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $only);
+                $again = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $crossOnly);
+                foreach ($again as $key => $values) {
+                    if (! is_array($values)) {
+                        continue;
+                    }
+                    $prior = is_array($out[$key] ?? null) ? $out[$key] : [];
+                    $out[$key] = array_replace($prior, $values);
+                }
             }
         } catch (\Throwable $e) {
             $this->rememberError($e->getMessage());
@@ -1084,11 +1108,159 @@ class ExcelRecapFormulaLinker
                 }
             }
         }
+        $this->appendRecapFormulasReadingSheet($formulaIndex, $sheet, $only);
         if ($only === []) {
             $this->rememberError('Sheet „'.$sheet.'” nema Excel formula u ovom prolazu.');
         }
 
         return $only;
+    }
+
+    /**
+     * Rekapitulacija koja čita otvoreni sheet, i njen ukupno koji te redove sabira.
+     *
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  array<string, array<int, array<int, true>>>  $only
+     */
+    private function appendRecapFormulasReadingSheet(array $formulaIndex, string $sheet, array &$only): void
+    {
+        $links = new ExcelFormulaLinks;
+        $seeds = [];
+        foreach ($formulaIndex as $title => $byRow) {
+            if (! $this->isRecapSheetTitle((string) $title) || ! is_array($byRow)) {
+                continue;
+            }
+            foreach ($byRow as $row => $formulas) {
+                if (! is_array($formulas)) {
+                    continue;
+                }
+                foreach ($formulas as $index => $formula) {
+                    if (! is_string($formula) || ! $this->formulaReadsSheet($links, $formula, (string) $title, $sheet)) {
+                        continue;
+                    }
+                    $only[(string) $title][(int) $row][(int) $index] = true;
+                    $this->rememberFormulaSeed($seeds, (string) $title, (int) $row, (int) $index);
+                }
+            }
+        }
+        if ($seeds === []) {
+            return;
+        }
+        $guard = 0;
+        do {
+            $added = false;
+            $guard++;
+            foreach ($formulaIndex as $title => $byRow) {
+                if (! $this->isRecapSheetTitle((string) $title) || ! is_array($byRow)) {
+                    continue;
+                }
+                if (! isset($this->formulaScopeSheets[$this->sheetKey((string) $title)])) {
+                    continue;
+                }
+                foreach ($byRow as $row => $formulas) {
+                    if (! is_array($formulas)) {
+                        continue;
+                    }
+                    foreach ($formulas as $index => $formula) {
+                        if (isset($only[(string) $title][(int) $row][(int) $index])) {
+                            continue;
+                        }
+                        if (! is_string($formula) || ! str_starts_with(ltrim($formula), '=')) {
+                            continue;
+                        }
+                        foreach ($links->precedents($formula, (string) $title) as $ref) {
+                            if (! $this->rangeHitsActive($ref, $seeds)) {
+                                continue;
+                            }
+                            $only[(string) $title][(int) $row][(int) $index] = true;
+                            $this->rememberFormulaSeed($seeds, (string) $title, (int) $row, (int) $index);
+                            $added = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        } while ($added && $guard < 30);
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     */
+    private function trackRecapSheetsReading(array $formulaIndex, string $sheet): void
+    {
+        $links = new ExcelFormulaLinks;
+        foreach ($formulaIndex as $title => $byRow) {
+            if (! $this->isRecapSheetTitle((string) $title) || ! is_array($byRow)) {
+                continue;
+            }
+            foreach ($byRow as $formulas) {
+                if (! is_array($formulas)) {
+                    continue;
+                }
+                foreach ($formulas as $formula) {
+                    if (! is_string($formula) || ! $this->formulaReadsSheet($links, $formula, (string) $title, $sheet)) {
+                        continue;
+                    }
+                    $this->formulaScopeSheets[$this->sheetKey((string) $title)] = (string) $title;
+                    break 2;
+                }
+            }
+        }
+    }
+
+    private function isRecapSheetTitle(string $title): bool
+    {
+        return preg_match('/rekapitulac/iu', $this->sheetTitle($title)) === 1;
+    }
+
+    private function formulaReadsSheet(ExcelFormulaLinks $links, string $formula, string $homeSheet, string $targetSheet): bool
+    {
+        $wanted = $this->sheetKey($targetSheet);
+        if ($wanted === '' || ! str_contains($formula, '!')) {
+            return false;
+        }
+        foreach ($links->precedents($formula, $homeSheet) as $ref) {
+            if ($this->sheetKey((string) ($ref['sheet'] ?? '')) === $wanted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, array{sheet: string, col: int, row: int}>  $seeds
+     */
+    private function rememberFormulaSeed(array &$seeds, string $sheet, int $row, int $index): void
+    {
+        $this->formulaScopeSheets[$this->sheetKey($sheet)] = $sheet;
+        try {
+            $coord = strtoupper(Coordinate::stringFromColumnIndex($index + 1).$row);
+        } catch (\Throwable) {
+            return;
+        }
+        $seeds[$this->sheetKey($sheet).'|'.$coord] = [
+            'sheet' => $sheet,
+            'col' => $index,
+            'row' => $row,
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $formulas
+     */
+    private function productUkupnoFormula(array $formulas, mixed $ukupnoIndex): bool
+    {
+        if ($ukupnoIndex === null || $ukupnoIndex === '') {
+            return false;
+        }
+        $formula = $formulas[(int) $ukupnoIndex] ?? $formulas[(string) $ukupnoIndex] ?? '';
+        $formula = is_string($formula) ? ltrim($formula) : '';
+        if (! str_starts_with($formula, '=') || ! str_contains($formula, '*')) {
+            return false;
+        }
+
+        return preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) !== 1 && ! str_contains($formula, '!');
     }
 
     public function setFormulaOrigins(array $origins): void
@@ -1113,11 +1285,18 @@ class ExcelRecapFormulaLinker
     }
 
     /**
+     * Formule sa vezom na drugi sheet, plus formule ovog sheeta koje taj rezultat čitaju.
+     * =F109*E109 ostaje na prvom prolazu.
+     *
      * @param  array<string, array<int, array<int, string>>>  $formulaIndex
-     * @param  array<string, array<int, array<int, true>>>|null  $only
+     * @param  array<string, array<int, array<int, true>>>|null  $limit
+     * @return array<string, array<int, array<int, true>>>
      */
-    private function formulaIndexHasCrossSheet(array $formulaIndex, ?array $only = null): bool
+    private function crossSheetPassOnly(array $formulaIndex, ?array $limit): array
     {
+        $links = new ExcelFormulaLinks;
+        $only = [];
+        $seeds = [];
         foreach ($formulaIndex as $sheet => $byRow) {
             if (! is_array($byRow)) {
                 continue;
@@ -1127,17 +1306,130 @@ class ExcelRecapFormulaLinker
                     continue;
                 }
                 foreach ($formulas as $index => $formula) {
-                    if ($only !== null && ! isset($only[$sheet][(int) $row][(int) $index])) {
+                    if ($limit !== null && ! isset($limit[$sheet][(int) $row][(int) $index])) {
                         continue;
                     }
-                    if (is_string($formula) && str_contains($formula, '!')) {
-                        return true;
+                    if (! is_string($formula) || ! str_contains($formula, '!')) {
+                        continue;
+                    }
+                    $only[$sheet][(int) $row][(int) $index] = true;
+                    try {
+                        $coord = strtoupper(Coordinate::stringFromColumnIndex(((int) $index) + 1).((int) $row));
+                    } catch (\Throwable) {
+                        continue;
+                    }
+                    $seeds[$this->sheetKey((string) $sheet).'|'.$coord] = [
+                        'sheet' => (string) $sheet,
+                        'col' => (int) $index,
+                        'row' => (int) $row,
+                    ];
+                }
+            }
+        }
+        if ($only === []) {
+            return [];
+        }
+        $guard = 0;
+        do {
+            $added = false;
+            $guard++;
+            foreach ($formulaIndex as $sheet => $byRow) {
+                if (! is_array($byRow)) {
+                    continue;
+                }
+                foreach ($byRow as $row => $formulas) {
+                    if (! is_array($formulas)) {
+                        continue;
+                    }
+                    foreach ($formulas as $index => $formula) {
+                        if (isset($only[$sheet][(int) $row][(int) $index])) {
+                            continue;
+                        }
+                        if ($limit !== null && ! isset($limit[$sheet][(int) $row][(int) $index])) {
+                            continue;
+                        }
+                        if (! is_string($formula) || ! str_starts_with(ltrim($formula), '=')) {
+                            continue;
+                        }
+                        foreach ($links->precedents($formula, (string) $sheet) as $ref) {
+                            if (! $this->rangeHitsActive($ref, $seeds)) {
+                                continue;
+                            }
+                            $only[$sheet][(int) $row][(int) $index] = true;
+                            try {
+                                $coord = strtoupper(Coordinate::stringFromColumnIndex(((int) $index) + 1).((int) $row));
+                            } catch (\Throwable) {
+                                break;
+                            }
+                            $seeds[$this->sheetKey((string) $sheet).'|'.$coord] = [
+                                'sheet' => (string) $sheet,
+                                'col' => (int) $index,
+                                'row' => (int) $row,
+                            ];
+                            $added = true;
+                            break;
+                        }
                     }
                 }
+            }
+        } while ($added && $guard < 30);
+
+        return $only;
+    }
+
+    private function sheetInFormulaScope(string $sheet): bool
+    {
+        if ($this->formulaSheet === '') {
+            return true;
+        }
+        $key = $this->sheetKey($sheet);
+        if ($key === $this->sheetKey($this->formulaSheet)) {
+            return true;
+        }
+
+        return isset($this->formulaScopeSheets[$key]);
+    }
+
+    /**
+     * @param  array<string, array<int, array<int, true>>>  $only
+     */
+    private function onlyTouchesSheet(array $only, string $title): bool
+    {
+        $wanted = $this->sheetKey($title);
+        foreach ($only as $sheet => $rows) {
+            if ($this->sheetKey((string) $sheet) === $wanted) {
+                return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Jedan prolaz kroz ćelije: kolone koje zaista imaju formulu, po redu.
+     *
+     * @return array<int, array<int, true>>
+     */
+    private function formulaColumnsOnSheet(Worksheet $worksheet): array
+    {
+        $byRow = [];
+        foreach ($worksheet->getCellCollection()->getCoordinates() as $coord) {
+            try {
+                $cell = $worksheet->getCell((string) $coord);
+                if (! $cell->isFormula()) {
+                    continue;
+                }
+                [$column, $row] = Coordinate::indexesFromString((string) $coord);
+            } catch (\Throwable) {
+                continue;
+            }
+            if ($row < 1 || $column < 1) {
+                continue;
+            }
+            $byRow[$row][$column - 1] = true;
+        }
+
+        return $byRow;
     }
 
     /**
@@ -1576,6 +1868,9 @@ class ExcelRecapFormulaLinker
         for ($pass = 0; $pass < 2; $pass++) {
             $applied = 0;
             foreach ($this->cachedFormulaNumbers as $sheet => $cells) {
+                if (! $this->sheetInFormulaScope((string) $sheet)) {
+                    continue;
+                }
                 $worksheet = $this->worksheetForTitle($sheets, (string) $sheet);
                 if (! $worksheet instanceof Worksheet || ! is_array($cells)) {
                     continue;
@@ -2370,8 +2665,8 @@ class ExcelRecapFormulaLinker
             }
         }
         $pattern = '/^=\s*(?:\'((?:[^\']|\'\')*)\'|([^!]+))!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)\s*$/iu';
-        foreach ($sheets as $worksheet) {
-            if (! $worksheet instanceof Worksheet) {
+        foreach ($sheets as $title => $worksheet) {
+            if (! $worksheet instanceof Worksheet || ! $this->sheetInFormulaScope((string) $title)) {
                 continue;
             }
             foreach ($worksheet->getCellCollection()->getCoordinates() as $coord) {
@@ -3101,6 +3396,16 @@ class ExcelRecapFormulaLinker
             }
             break;
         }
+        $formulaColumns = [];
+        foreach ($sheets as $title => $worksheet) {
+            if (! $worksheet instanceof Worksheet || ! $this->sheetInFormulaScope((string) $title)) {
+                continue;
+            }
+            if ($only !== null && ! $this->onlyTouchesSheet($only, (string) $title)) {
+                continue;
+            }
+            $formulaColumns[$this->sheetKey((string) $title)] = $this->formulaColumnsOnSheet($worksheet);
+        }
         $out = [];
         $seenRows = [];
         foreach ($rows as $row) {
@@ -3122,6 +3427,7 @@ class ExcelRecapFormulaLinker
                 $merged = array_intersect_key($merged, $only[$sheetName][$excelRow]);
             }
             $row['formulas'] = $merged;
+            $row['formula_columns'] = $formulaColumns[$this->sheetKey($sheetName)][$excelRow] ?? [];
             $values = $this->calculatedFormulas($worksheet, $row);
             $this->rememberSheetFormula((string) $row['sheet'], $excelRow, $values);
             if ($row['match_key'] !== '' && $values !== []) {
@@ -3150,6 +3456,7 @@ class ExcelRecapFormulaLinker
                     'sheet' => $sheet,
                     'excel_row' => (int) $excelRow,
                     'formulas' => $formulas,
+                    'formula_columns' => $formulaColumns[$this->sheetKey((string) $sheet)][(int) $excelRow] ?? [],
                     'cells' => [],
                     'cena' => null,
                     'cena_index' => null,
@@ -3173,28 +3480,17 @@ class ExcelRecapFormulaLinker
         $cenaIndex = $sheetRow['cena_index'];
         $ukupnoIndex = $sheetRow['ukupno_index'] ?? null;
         $excelRow = (int) ($sheetRow['excel_row'] ?? 0);
-        $last = -1;
-        foreach ($sheetRow['cells'] as $index => $value) {
-            $last = max($last, (int) $index);
-        }
         $formulas = is_array($sheetRow['formulas'] ?? null) ? $sheetRow['formulas'] : [];
-        foreach ($formulas as $index => $formula) {
-            $last = max($last, (int) $index);
-        }
         $indexes = [];
-        for ($index = 0; $index <= $last; $index++) {
-            $indexes[$index] = true;
+        foreach ($formulas as $index => $formula) {
+            $formula = is_string($formula) ? ltrim($formula) : '';
+            if (str_starts_with($formula, '=')) {
+                $indexes[(int) $index] = true;
+            }
         }
-        if ($excelRow > 0) {
-            foreach ($worksheet->getCellCollection()->getCoordinates() as $coord) {
-                try {
-                    [$column, $row] = Coordinate::indexesFromString((string) $coord);
-                } catch (\Throwable) {
-                    continue;
-                }
-                if ($row === $excelRow) {
-                    $indexes[$column - 1] = true;
-                }
+        foreach (is_array($sheetRow['formula_columns'] ?? null) ? $sheetRow['formula_columns'] : [] as $index => $on) {
+            if ($on) {
+                $indexes[(int) $index] = true;
             }
         }
         if ($indexes === [] || $excelRow < 1) {

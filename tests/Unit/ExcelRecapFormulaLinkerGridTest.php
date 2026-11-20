@@ -200,6 +200,17 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $linker = new ExcelRecapFormulaLinker;
         $linker->setFormulaSheet('Pozicije');
         $comparison = $this->comparisonWithStaleGrid();
+        $meta = $comparison->meta;
+        $meta['excel_formula_grids']['predmer.xlsx||Rekapitulacija']['cells']['A6'] = [
+            'i' => 0, 'r' => 6, 'f' => '=SUM(A5:A5)', 't' => '200',
+        ];
+        $meta['excel_formula_grids']['predmer.xlsx||Ostalo'] = [
+            'sheet' => 'Ostalo',
+            'cells' => [
+                'A1' => ['i' => 0, 'r' => 1, 'f' => '=1+1', 't' => '0'],
+            ],
+        ];
+        $comparison->meta = $meta;
         $rows = [[
             'match_key' => 'pos-1',
             'sheet' => 'Pozicije',
@@ -219,7 +230,10 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $calculated = $this->call($linker, 'calculateFromGrids', [$comparison, $rows]);
 
         $this->assertEqualsWithDelta(500.0, (float) $calculated['pos-1'][2], 0.001);
-        $this->assertArrayNotHasKey('Rekapitulacija', $linker->sheetFormulaValues());
+        $sheets = $linker->sheetFormulaValues();
+        $this->assertEqualsWithDelta(500.0, (float) ($sheets['Rekapitulacija'][5][0] ?? 0), 0.001);
+        $this->assertEqualsWithDelta(500.0, (float) ($sheets['Rekapitulacija'][6][0] ?? 0), 0.001);
+        $this->assertArrayNotHasKey('Ostalo', $sheets);
     }
 
     public function test_sum_formula_on_ukupno_is_not_treated_as_plain_product(): void
