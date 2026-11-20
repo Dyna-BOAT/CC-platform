@@ -8,6 +8,11 @@ use Spatie\Permission\Models\Role;
 
 class TenderDepartmentRoles
 {
+    /** Ista prava rukovodioca kao „Rukovodilac elektro instalacija na gradilištu”. */
+    public const ELEKTRO_COORDINATOR_ROLES = [
+        'Koordinator radova za elektro',
+    ];
+
     public static function normalize(string $name): string
     {
         $map = [
@@ -23,7 +28,7 @@ class TenderDepartmentRoles
 
     public static function isRukovodilac(?User $user): bool
     {
-        return self::matches($user, fn (string $name) => str_starts_with($name, 'rukovodilac'));
+        return self::matches($user, fn (string $name) => str_starts_with($name, 'rukovodilac') || self::isElektroCoordinatorName($name));
     }
 
     public static function isDirector(?User $user): bool
@@ -48,7 +53,7 @@ class TenderDepartmentRoles
      */
     public static function rukovodioci(): Collection
     {
-        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac'));
+        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac') || self::isElektroCoordinatorName($name));
     }
 
     /**
@@ -58,7 +63,18 @@ class TenderDepartmentRoles
      */
     public static function departmentHeads(): Collection
     {
-        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac') || str_contains($name, 'direktor'));
+        return self::usersWithRoles(fn (string $name) => str_starts_with($name, 'rukovodilac') || str_contains($name, 'direktor') || self::isElektroCoordinatorName($name));
+    }
+
+    private static function isElektroCoordinatorName(string $normalizedName): bool
+    {
+        foreach (self::ELEKTRO_COORDINATOR_ROLES as $role) {
+            if ($normalizedName === self::normalize($role)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

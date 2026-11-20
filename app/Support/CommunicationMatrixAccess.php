@@ -23,6 +23,7 @@ class CommunicationMatrixAccess
         'Rukovodilac nabavke',
         'Rukovodilac sektora za MEP',
         'Rukovodilac sektora MEP',
+        'Koordinator radova za elektro',
     ];
 
     /** Mapiranje uloge rukovodioca sektora na sektor tendera/projekta. */

@@ -183,6 +183,7 @@
                                         $formula = '='.$formula;
                                     }
                                     $text = is_scalar($cell['t'] ?? null) ? (string) $cell['t'] : '';
+                                    $originalEntered = trim($text);
                                     $gridIndex = isset($cell['i']) ? (int) $cell['i'] : (int) $cellIndex;
                                     $address = is_string($cell['a'] ?? null) ? $cell['a'] : '';
                                     if ($address === '' && $excelRow > 0) {
@@ -259,7 +260,8 @@
                                             ? (string) (int) round($offerFi)
                                             : rtrim(rtrim(number_format($offerFi, 2, ',', ''), '0'), ',');
                                     }
-                                    $canEditPredmerCell = $canWriteOffer && ! $formulaCellsOnly && $lineId > 0 && is_array($offer);
+                                    $hasOriginalValue = $originalEntered !== '' && $formula === '';
+                                    $canEditPredmerCell = $canWriteOffer && ! $formulaCellsOnly && $lineId > 0 && (is_array($offer) || $hasOriginalValue);
                                     $predmerMatchKey = is_array($offer) ? trim((string) ($offer['match_key'] ?? '')) : '';
                                     if ($predmerMatchKey === '' && $lineId > 0) {
                                         $predmerMatchKey = 'line:'.$lineId;
@@ -365,7 +367,8 @@
                                         if ($insertIsUnit && is_array($insertOffer) && is_string($insertOffer['cena_fill'] ?? null) && $insertOffer['cena_fill'] !== '') {
                                             $insertText = $insertOffer['cena_fill'];
                                         }
-                                        $insertCanEdit = $canWriteOffer && ! $formulaCellsOnly && $insertLineId > 0 && is_array($insertOffer);
+                                        $insertHasOriginal = trim($insertOriginal) !== '';
+                                        $insertCanEdit = $canWriteOffer && ! $formulaCellsOnly && $insertLineId > 0 && (is_array($insertOffer) || $insertHasOriginal);
                                         $insertMatchKey = is_array($insertOffer) ? trim((string) ($insertOffer['match_key'] ?? '')) : '';
                                         if ($insertMatchKey === '' && $insertLineId > 0) {
                                             $insertMatchKey = 'line:'.$insertLineId;

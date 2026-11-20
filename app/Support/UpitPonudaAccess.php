@@ -57,6 +57,7 @@ class UpitPonudaAccess
         'Menadzer za upravljanje otpadom i zastitu zivotne sredine',
         'Rukovodilac elektro instalacija na gradilištu',
         'Rukovodilac elektro instalacija na gradilistu',
+        'Koordinator radova za elektro',
         'Rukovodilac projektnog biroa',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
