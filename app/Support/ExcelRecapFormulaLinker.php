@@ -501,7 +501,7 @@ class ExcelRecapFormulaLinker
                 && isset($izmena[(string) $lineId]['cena'])
                 && is_numeric($izmena[(string) $lineId]['cena']);
             if (! $directPredmer && $line instanceof OfferComparisonLine) {
-                $notedUnit = $this->selectedOfferUnit($line, $rowNotes);
+                $notedUnit = $this->selectedOfferUnit($comparison, $line, $rowNotes);
                 if ($notedUnit !== null) {
                     $factor = $this->lineMarginFactor($line, $pecat, $izborFi, $this->marginFactor($comparison)) ?? 1.0;
                     $cena = round($notedUnit * $factor, 4);
@@ -600,16 +600,10 @@ class ExcelRecapFormulaLinker
      *
      * @param  array<string, mixed>  $rowNotes
      */
-    private function selectedOfferUnit(?OfferComparisonLine $line, array $rowNotes): ?float
+    private function selectedOfferUnit(OfferComparison $comparison, OfferComparisonLine $line, array $rowNotes): ?float
     {
-        if (! $line instanceof OfferComparisonLine) {
-            return null;
-        }
-        $bidIds = array_values(array_unique(array_filter([
-            (int) ($line->selected_bid_id ?? 0),
-            (int) ($line->selected_rad_bid_id ?? 0),
-            (int) ($line->selected_materijal_bid_id ?? 0),
-        ])));
+        $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        $bidIds = array_values(array_unique(array_merge($slots['puna'], $slots['rad'], $slots['materijal'])));
         $sum = 0.0;
         $found = false;
         foreach ($bidIds as $bidId) {

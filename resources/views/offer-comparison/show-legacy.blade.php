@@ -1341,7 +1341,7 @@
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
-                    <div class="small text-muted mt-1">Izmena jedinične cene računa formule tog reda. Ostale čekaju ovde.</div>
+                    <div class="small text-muted mt-1">Svaka izmena računa vezane formule i rekapitulaciju. Ovde je cela sveska.</div>
                     <div class="small mt-1" id="oc-formula-run" hidden></div>
                 </div>
                 <div>
@@ -4753,11 +4753,9 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Izmena jedinične cene odmah računa formule tog reda. Ostale čekaju „Obradi formule”.
-        if (data && data.formula_pending && (data.first_izmena || isCenaHost) && typeof window.ocScheduleFormulaRefresh === 'function') {
+        // Svaka izmena računa vezane formule, uključujući zbir i rekapitulaciju.
+        if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
             window.ocScheduleFormulaRefresh({ host: host, label: 'Formule…' });
-        } else if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
-            window.ocNoteFormulaPending(host);
         }
     }
 
@@ -7135,7 +7133,7 @@ document.addEventListener('click', function (e) {
                     || '';
                 const tep0Fi = gridRoot.getAttribute('data-margin-percent') || '0';
                 // FI default = TEP 0; ako linija već ima sačuvan FI, prikaži njega.
-                let fi = tr.getAttribute('data-applied-fi') || '';
+                let fi = tr.getAttribute('data-applied-fi') || tr.getAttribute('data-direct-fi') || '';
                 if (fi === '') fi = tep0Fi;
                 const marginN = Number(String(fi).replace(',', '.'));
                 const unitN = resolveUnitAmount(tr, marginN);

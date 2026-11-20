@@ -159,8 +159,11 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $linker = new ExcelRecapFormulaLinker;
         $line = new OfferComparisonLine;
         $line->selected_bid_id = 2;
+        $comparison = new OfferComparison;
+        $comparison->meta = [];
 
         $unit = $this->call($linker, 'selectedOfferUnit', [
+            $comparison,
             $line,
             ['b:2:jc' => ['text' => '10']],
         ]);

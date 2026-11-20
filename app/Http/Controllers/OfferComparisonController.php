@@ -2328,7 +2328,12 @@ class OfferComparisonController extends Controller
             || $predmer !== []
             || (bool) preg_match('/^(g:\d+|p:(cena|kolicina|kol|jm|ukupno))$/', $cellKey);
         $isOfferUnitEdit = (bool) preg_match('/^b:\d+:jc$/', $cellKey);
-        $needsFormula = $isPredmerGridEdit || $recalc !== [] || $qtyRecalc !== [] || $isOfferUnitEdit;
+        // Svaka izmena ćelije ide u vezane formule. Rekapitulacija čita poslednju vrednost.
+        $needsFormula = $isPredmerGridEdit
+            || $recalc !== []
+            || $qtyRecalc !== []
+            || $isOfferUnitEdit
+            || (bool) preg_match('/^(g:\d+|p:[a-z]+|b:\d+:[a-z0-9]+)$/', $cellKey);
         $hasFormulaGrids = $needsFormula && $this->comparisonHasFormulaGrids($comparison);
 
         $formulaCells = $qtyFormulaCells;

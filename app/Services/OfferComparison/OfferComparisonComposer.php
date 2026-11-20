@@ -8,6 +8,7 @@ use App\Models\OfferComparisonLineValue;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
 use App\Support\OfferBidQuantity;
+use App\Support\OfferPriceSlots;
 use Illuminate\Support\Collection;
 
 /**
@@ -263,7 +264,12 @@ class OfferComparisonComposer
             return null;
         }
         $picks = $this->comparison->meta['jc_izmena_pick'][(string) $line->id] ?? null;
-        if (! is_array($picks) || ! in_array($bidId, array_map('intval', $picks), true)) {
+        $picked = is_array($picks) && in_array($bidId, array_map('intval', $picks), true);
+        if (! $picked) {
+            $slots = OfferPriceSlots::forLine($this->comparison, $line);
+            $picked = in_array($bidId, array_merge($slots['puna'], $slots['rad'], $slots['materijal']), true);
+        }
+        if (! $picked) {
             return null;
         }
         $note = $this->comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
