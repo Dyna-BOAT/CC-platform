@@ -441,6 +441,11 @@
         color: #868e96 !important;
         font-style: italic;
     }
+    #oc-run-formulas.is-busy .bi-arrow-repeat {
+        display: inline-block;
+        animation: oc-formula-spin 0.8s linear infinite;
+    }
+    @keyframes oc-formula-spin { to { transform: rotate(360deg); } }
     .js-oc-sheet-block.oc-sheet-hidden {
         display: none !important;
         content-visibility: hidden;
@@ -1336,6 +1341,7 @@
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
                     <div class="small text-muted mt-1">Prva izmena reda računa formule. Sledeće čekaju ovde.</div>
+                    <div class="small mt-1" id="oc-formula-run" hidden></div>
                 </div>
                 <div>
                     <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
@@ -6854,22 +6860,53 @@ document.addEventListener('click', function (e) {
             }
         };
         const runFormulasBtn = document.getElementById('oc-run-formulas');
+        const formulaRunLine = document.getElementById('oc-formula-run');
+        let formulaRunTimer = null;
+        let formulaRunStarted = 0;
+        function formulaElapsed() {
+            const s = Math.max(0, Math.floor((Date.now() - formulaRunStarted) / 1000));
+            return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        }
+        function paintFormulaRun(state) {
+            if (!formulaRunLine) return;
+            formulaRunLine.hidden = false;
+            if (state === 'busy') {
+                formulaRunLine.className = 'small mt-1 text-primary';
+                formulaRunLine.textContent = 'Obrađujem Excel formule… ' + formulaElapsed();
+                return;
+            }
+            if (state === 'ok') {
+                formulaRunLine.className = 'small mt-1 text-success fw-semibold';
+                formulaRunLine.textContent = 'Gotovo za ' + formulaElapsed() + '. Excel formule su obrađene.';
+                return;
+            }
+            formulaRunLine.className = 'small mt-1 text-danger fw-semibold';
+            formulaRunLine.textContent = 'Obrada nije uspela posle ' + formulaElapsed() + '.';
+        }
         if (runFormulasBtn) {
             runFormulasBtn.addEventListener('click', function () {
                 if (runFormulasBtn.getAttribute('data-oc-busy') === '1') return;
                 runFormulasBtn.setAttribute('data-oc-busy', '1');
                 runFormulasBtn.disabled = true;
+                runFormulasBtn.classList.add('is-busy');
+                formulaRunStarted = Date.now();
+                if (formulaRunTimer) clearInterval(formulaRunTimer);
+                paintFormulaRun('busy');
+                formulaRunTimer = setInterval(function () { paintFormulaRun('busy'); }, 1000);
                 scheduleFormulaRefresh({ label: 'Formule…' }).then(function (ok) {
                     if (ok) {
                         formulaEditPending = 0;
                         paintFormulaButton('Formule gotove. Excel veze i rekapitulacija su u ovom prolazu.');
-                        setTimeout(function () {
-                            if (formulaEditPending === 0) paintFormulaButton();
-                        }, 4000);
                     }
+                    paintFormulaRun(ok ? 'ok' : 'fail');
+                }).catch(function () {
+                    paintFormulaRun('fail');
                 }).finally(function () {
+                    if (formulaRunTimer) clearInterval(formulaRunTimer);
+                    formulaRunTimer = null;
                     runFormulasBtn.removeAttribute('data-oc-busy');
                     runFormulasBtn.disabled = false;
+                    runFormulasBtn.classList.remove('is-busy');
                 });
             });
         }
