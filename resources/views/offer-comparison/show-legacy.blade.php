@@ -1315,9 +1315,16 @@
         <div class="mb-3 d-flex flex-wrap align-items-start gap-3">
             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                 <div>
-                    <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
-                        Dodaj ponudu za ručnu kalkulaciju
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            id="oc-run-formulas"
+                            title="1. Računa celu Excel svesku: jedinične, ukupno, zbirne ćelije i rekapitulaciju sheeta.">
+                        <i class="bi bi-arrow-repeat"></i>
+                        1. Obradi formule
+                        <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
+                    <div class="small text-muted mt-1" style="max-width:16rem;">Računa celu Excel svesku. U zbir ulazi poslednja uneta vrednost.</div>
+                    <div class="small mt-1" id="oc-formula-run" hidden></div>
                 </div>
             @endif
             <div>
@@ -1325,31 +1332,19 @@
                         class="btn btn-sm btn-outline-dark"
                         id="oc-load-recap"
                         data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
-                        title="Prikaže Excel sheet rekapitulacije. Ne računa formule.">
+                        title="2. Ne računa. Otvara Excel sheet rekapitulacije posle Obradi formule.">
                     <i class="bi bi-table"></i>
-                    <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju' }}</span>
+                    <span data-oc-recap-label>{{ !empty($includeRecapSheets) ? '2. Osveži rekapitulaciju' : '2. Učitaj rekapitulaciju' }}</span>
                 </button>
-                <div class="small text-muted mt-1">Prikaže Excel sheet</div>
+                <div class="small text-muted mt-1" style="max-width:16rem;">Ne računa. Otvara sheet rekapitulacije da se pročitaju zbirovi.</div>
             </div>
             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                <div>
-                    <button type="button"
-                            class="btn btn-sm btn-outline-secondary"
-                            id="oc-run-formulas"
-                            title="Računa sve Excel formule, uključujući zbirne.">
-                        <i class="bi bi-arrow-repeat"></i>
-                        Obradi formule
-                        <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
-                    </button>
-                    <div class="small text-muted mt-1">Svaka izmena računa vezane formule i rekapitulaciju. Ovde je cela sveska.</div>
-                    <div class="small mt-1" id="oc-formula-run" hidden></div>
-                </div>
                 <div>
                     <form method="POST" action="{{ route('offer-comparison.recap.calculate', $comparison) }}" class="mb-0">
                         @csrf
                         <button type="submit" class="btn btn-sm btn-outline-primary"
-                                title="Uporedna FI lista po sheetovima. Nije Excel prolaz.">
-                            <i class="bi bi-percent"></i> FI lista po sheetovima
+                                title="3. Snima uporedni zbir po sheetu, bez FI i sa FI. Nije Excel prolaz.">
+                            <i class="bi bi-percent"></i> 3. FI lista po sheetovima
                         </button>
                     </form>
                     @php
@@ -1361,7 +1356,8 @@
                         $listHasRecap = is_array($listSavedSheets) && $listSavedSheets !== [];
                         $listNeedsRefresh = ! $listHasRecap || ($listChangedAt && (! $listCalcAt || $listChangedAt->gt($listCalcAt)));
                     @endphp
-                    <div class="small text-muted mt-1">
+                    <div class="small text-muted mt-1" style="max-width:16rem;">
+                        Snima uporedni zbir po sheetu, bez FI i sa FI. Lista se menja ovim klikom.
                         @if($listChangedAt)
                             Poslednja izmena {{ $listChangedAt->format('d.m.Y H:i') }}.
                         @endif
@@ -1374,6 +1370,11 @@
                             Ažurno.
                         @endif
                     </div>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-sm oc-btn-rucna" data-bs-toggle="modal" data-bs-target="#ocManualBidModal">
+                        Dodaj ponudu za ručnu kalkulaciju
+                    </button>
                 </div>
             @endif
         </div>
@@ -2245,8 +2246,7 @@
             <div class="collapse mt-1" id="oc-grid-help">
                 Olovka na predmeru čuva izmenu odmah. Original ostaje, izmena je ispod. Na jediničnoj olovka otvara FI i iznos. Na ostalim kolonama otvara polje u ćeliji.
                 Količina ili jedinična odmah računa ukupno reda (JC × količina; rad i materijal razdvojeni: zbir × količina).
-                Excel veze ne idu posle svake olovke. Žuta traka iznad filtera kaže koliko izmena čeka „Obradi formule”.
-                „Učitaj rekapitulaciju” samo prikaže sheet. „FI lista po sheetovima” nije Excel prolaz.
+                Svaka izmena računa vezane formule. Redosled za tačan obračun: 1. Obradi formule, 2. Učitaj rekapitulaciju, 3. FI lista po sheetovima.
                 Pečat: klik, Shift opseg, Ctrl pojedinačno, pa Potvrdi. Zeleni okvir je izbor, crni je već pečatirano.
                 Pretraga je Ctrl+F, F3 i Shift+F3. Strelice skroluju tabelu. Plus na broju reda ubacuje naknadnu poziciju.
             </div>
@@ -3843,7 +3843,7 @@ document.addEventListener('click', function (e) {
         if (!loadRecapBtn) return;
         loadRecapBtn.setAttribute('data-include-recap', includeRecap ? '1' : '0');
         const label = loadRecapBtn.querySelector('[data-oc-recap-label]');
-        if (label) label.textContent = includeRecap ? 'Osveži rekapitulaciju' : 'Učitaj rekapitulaciju';
+        if (label) label.textContent = includeRecap ? '2. Osveži rekapitulaciju' : '2. Učitaj rekapitulaciju';
     }
 
     function setPagingUi(data) {

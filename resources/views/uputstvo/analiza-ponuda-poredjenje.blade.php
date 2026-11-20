@@ -26,8 +26,9 @@
                         Izabrana jedinična je uneta izmena, inače cena iz ponude. Rad i materijal se saberu, pa ide FI.
                         Ako se procenti razlikuju, svaka ponuda ima svoj FI. Direktan unos u predmer je cena bez FI i zamenjuje zbir ponuda.
                         Svaka izmena ponovo računa vezane Excel formule, zbirne ćelije i rekapitulaciju sheeta. U njih ulazi poslednja uneta vrednost.
-                        <strong>Obradi formule</strong> računa celu svesku.
-                        <strong>FI lista po sheetovima</strong> i <strong>Osveži</strong> snimaju uporedni zbir iz tih poslednjih vrednosti.
+                        Redosled za tačan obračun: <strong>1. Obradi formule</strong> računa celu svesku.
+                        <strong>2. Učitaj rekapitulaciju</strong> ne računa, samo otvara Excel sheet da se zbirovi pročitaju.
+                        <strong>3. FI lista po sheetovima</strong> i <strong>Osveži</strong> snimaju uporedni zbir po sheetu, bez FI i sa FI. Lista se menja tek tim klikom.
                         FI na jediničnoj predmera, kad je jednom unesen, ponovo se menja olovkom ili klikom na procenat.
                     </div>
 
@@ -242,7 +243,7 @@
                                         <li>Oko pored fajla ili ponude sakriva tu kolonu u tabeli. Izbor se pamti za vas.</li>
                                         <li><strong>Rekapitulacija spremnih sheetova</strong> prikazuje sačuvan obračun za predmer sheetove označene kao spremne, sa popunjenošću i vrednošću. Zbir je količina izabrane kolone puta jedinična sa FI. U podnožju je ukupno svih tih sheetova.</li>
                                         <li>Otvaranje analize prikazuje sačuvanu rekapitulaciju i ne obračunava ponovo sve spremne sheetove. Ako obračun još ne postoji, prikazuje se obaveštenje.</li>
-                                        <li><strong>Učitaj rekapitulaciju</strong> samo prikaže sheet. Svaka izmena računa vezane formule i rekapitulaciju sheeta. <strong>Obradi formule</strong> računa celu svesku. <strong>FI lista po sheetovima</strong> i <strong>Osveži</strong> snimaju uporedni zbir iz poslednjih vrednosti. Lista na ekranu drži poslednji snimak dok se jedno od ta dva dugmeta ne klikne.</li>
+                                        <li>Redosled: <strong>1. Obradi formule</strong> računa celu Excel svesku i u zbir stavlja poslednju unetu vrednost. <strong>2. Učitaj rekapitulaciju</strong> ne računa, otvara sheet rekapitulacije da se ti zbirovi pročitaju. <strong>3. FI lista po sheetovima</strong> snima uporedni zbir po sheetu, bez FI i sa FI. <strong>Osveži</strong> na listi analiza radi isti treći korak. Lista drži poslednji snimak dok se treći korak ne klikne.</li>
 <li>Jedinična upisana direktno u predmer ulazi u taj zbir i kad ponuda nije izabrana. Unos je cena bez FI. Sa FI je sačuvani TEP 0. Ako FI nije sačuvan, piše <em>nije unesen</em>. Kad je FI jednom unesen na jediničnoj predmera, olovka i procenat ponovo otvaraju izmenu.</li>
                                         <li><code>Čitaj komentare</code> otvara nalaze AI analize dokumentacije, ako je odrađena.</li>
                                     </ul>
