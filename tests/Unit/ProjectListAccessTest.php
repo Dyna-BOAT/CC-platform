@@ -22,6 +22,7 @@ class ProjectListAccessTest extends TestCase
             'Koordinator radova na gradilistu opremanje',
             'Koordinator radova za HVAC',
             'Koordinator radova za ViK',
+            'Koordinator radova za elektro',
         ];
 
         foreach ($matrixOnly as $role) {

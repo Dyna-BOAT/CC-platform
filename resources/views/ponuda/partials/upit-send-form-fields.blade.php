@@ -117,7 +117,7 @@
             <label class="form-label fw-semibold">Pristup tenderskoj dokumentaciji</label>
             @if(count($tenderDocAccessRecipients) > 0)
                 <div class="form-text mb-2">
-                    Pri slanju upita, dokumenta na Drive-u (linkovi u poruci i prilozi) automatski dobijaju pristup sledećim članovima tima na projektu <strong>{{ $project->name }}</strong>:
+                    Pri slanju upita, dokumenta na Drive-u dobijaju pristup samo članovi tenderskog tima i rukovodioci na projektu <strong>{{ $project->name }}</strong>. Koordinator radova nema pristup.
                 </div>
                 <ul class="list-group list-group-flush border rounded mb-0">
                     @foreach($tenderDocAccessRecipients as $person)
@@ -134,7 +134,7 @@
                 </ul>
             @else
                 <div class="alert alert-warning small mb-0">
-                    Na matrici komunikacije projekta <strong>{{ $project->name }}</strong> nema referenata tehničke pripreme ni rukovodilaca projekta (menadžer/koordinator). Dodajte ih u tim za komunikaciju da bi dobili pristup dokumentaciji.
+                    Niko od članova tenderskog tima ni rukovodilaca na projektu <strong>{{ $project->name }}</strong> ne dobija pristup. Koordinator radova i ostali van tenderskog tima ostaju bez dokumentacije.
                 </div>
             @endif
         </div>

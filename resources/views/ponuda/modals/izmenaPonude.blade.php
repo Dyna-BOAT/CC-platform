@@ -1,4 +1,7 @@
 @foreach($ponude as $ponuda)
+@if(!empty($maskForeignOffers) && ! $ponuda->userCanManageDocuments(auth()->user()))
+    @continue
+@endif
 @php
     $editTip = $ponuda->radimaterijal ? 'radimaterijal' : ($ponuda->materijal ? 'materijal' : 'rad');
     $editShowRadovi = in_array($editTip, ['rad', 'radimaterijal'], true);

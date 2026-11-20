@@ -26,6 +26,7 @@ class ProjectListAccess
         'Koordinator radova na gradilistu opremanje',
         'Koordinator radova za HVAC',
         'Koordinator radova za ViK',
+        'Koordinator radova za elektro',
         'Menadžer gradilišne dokumentacije',
         'Menadzer gradilisne dokumentacije',
         'Menadzer projekta',

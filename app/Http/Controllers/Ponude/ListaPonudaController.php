@@ -35,6 +35,7 @@ use App\Support\TenderTeamAccess;
 use App\Support\UpitObradaAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UpitTenderDocumentationAccess;
+use App\Support\WorksSiteRoles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
@@ -93,7 +94,12 @@ class ListaPonudaController extends Controller
             ->paginate(10)
             ->appends($request->except('page'));
         $project = $tender?->project;
-        if ($restrictedOfferView) {
+        $maskForeignOffers = $restrictedOfferView && WorksSiteRoles::limitsOfferView($request->user());
+        $ownsOfferOnTender = $maskForeignOffers && ListaPonuda::query()
+            ->where('tender_id', $tenderId)
+            ->where('user_id', $request->user()->id)
+            ->exists();
+        if ($restrictedOfferView && ! $ownsOfferOnTender) {
             return view('ponuda.lista-restricted', compact('ponude', 'tender', 'project'));
         }
 
@@ -122,7 +128,7 @@ class ListaPonudaController extends Controller
             ])
             ->count();
 
-        return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview', 'failedEmailCount'));
+        return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview', 'failedEmailCount', 'maskForeignOffers'));
     }
 
     public function gmailReplies(ListaPonuda $ponuda, GmailUpitReplyService $replies)
@@ -1897,6 +1903,13 @@ class ListaPonudaController extends Controller
         }
         $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
+        if (WorksSiteRoles::limitsOfferView(auth()->user())) {
+            $marked = WorksSiteRoles::markedIndex($tenderId);
+            $existingDocs = $existingDocs
+                ->filter(fn (TenderDocument $doc) => WorksSiteRoles::isMarked($doc->path, $doc->file_id, $marked))
+                ->values();
+            $tender->setRelation('documents', $existingDocs);
+        }
         $tenderDocAccessRecipients = UpitTenderDocumentationAccess::recipientsForProject($project);
 
         $tenderPrefix = 'Tenderi/' . ($tender->name ?? '');
@@ -2215,6 +2228,12 @@ class ListaPonudaController extends Controller
 
         // Email body dolazi kao HTML iz CKEditora (sadrzi <a>, <br>, ...).
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
+        if (WorksSiteRoles::limitsOfferView(Auth::user())) {
+            $marked = WorksSiteRoles::markedIndex((int) $tenderId);
+            $docs = $docs
+                ->filter(fn (TenderDocument $doc) => WorksSiteRoles::isMarked($doc->path, $doc->file_id, $marked))
+                ->values();
+        }
         $emailBodyOriginal = (string) $request->email_body;
         $emailBody = $emailBodyOriginal;
 
@@ -2483,6 +2502,9 @@ class ListaPonudaController extends Controller
             $tenderRoot = $storage->getOrCreateTenderFolder((string) ($tender->name ?? ('Tender'.$tender->id)));
             $fullPath = $path === '' ? $tenderRoot : trim($tenderRoot.'/'.$path, '/');
             $contents = collect($storage->listContentsReliable($fullPath, false) ?? []);
+            $marked = WorksSiteRoles::limitsOfferView(Auth::user())
+                ? WorksSiteRoles::markedIndex((int) $tender->id)
+                : null;
 
             return response()->json([
                 'dirs' => $contents->filter(fn ($item) => $item->type() === 'dir')
@@ -2498,6 +2520,17 @@ class ListaPonudaController extends Controller
                         ];
                     })->values()->all(),
                 'files' => $contents->filter(fn ($item) => $item->type() === 'file')
+                    ->filter(function ($file) use ($marked) {
+                        if ($marked === null) {
+                            return true;
+                        }
+
+                        return WorksSiteRoles::isMarked(
+                            $file->path(),
+                            $file->extraMetadata()['id'] ?? null,
+                            $marked
+                        );
+                    })
                     ->map(function ($file) use ($tenderRoot) {
                         $filePath = $file->path();
                         $id = $file->extraMetadata()['id'] ?? null;

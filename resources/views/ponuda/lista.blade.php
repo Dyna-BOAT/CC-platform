@@ -259,8 +259,9 @@
                 <td>
                     @php
                         $canManagePonuda = auth()->check() && $ponuda->userCanManageDocuments(auth()->user());
+                        $revealOffer = empty($maskForeignOffers) || $canManagePonuda;
                     @endphp
-                    @if($ponuda->documents && $ponuda->documents->count())
+                    @if($revealOffer && $ponuda->documents && $ponuda->documents->count())
                     <button class="btn btn-outline-dark btn-sm"
                         data-bs-toggle="modal"
                         data-bs-target="#finalnaPonudaModal"
@@ -271,11 +272,15 @@
                         data-documents='@json($ponuda->documents)'>
                         Vidi dokumente
                     </button>
+                    @elseif($ponuda->documents && $ponuda->documents->count())
+                    <span class="badge bg-primary">Postoji</span>
+                    <span class="small text-muted">{{ $ponuda->documents->count() }} dokument(a)</span>
                     @else
                     Nema dokumenata
                     @endif
                 </td>
                 <td>
+                    @if($revealOffer)
                     <a href="#" class="btn btn-outline-dark btn-sm js-upload-ponuda-btn" data-bs-toggle="modal" data-bs-target="#uploadModal"
                        data-id="{{ $ponuda->id }}"
                        data-project-id="{{ $ponuda->project_id ?? ($project->id ?? '') }}"
@@ -318,6 +323,7 @@
                             @csrf
                             <button type="submit" class="btn btn-outline-danger btn-sm">Obriši</button>
                         </form>
+                    @endif
                     @endif
                 </td>
             </tr>

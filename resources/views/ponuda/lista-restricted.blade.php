@@ -22,7 +22,7 @@
     </div>
 
     <div class="alert alert-info py-2">
-        Dostupan je samo pregled evidencije. Dokumenti ponuda, saglasnosti, cene i finansijski podaci nisu dostupni.
+        Tuđe ponude su samo evidencija, bez cena i dokumenata. Ponudu koju ste sami poslali i obrađujete vidite u celosti.
     </div>
 
     <div class="table-responsive border rounded">
@@ -47,6 +47,9 @@
                                 || !empty($document->saglasnost_filename)
                         );
                     @endphp
+                    @php
+                        $ownOffer = \App\Support\WorksSiteRoles::seesOwnOfferDetails(auth()->user(), $ponuda);
+                    @endphp
                     <tr>
                         <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? '—' }}</td>
                         <td>{{ optional($ponuda->created_at)->format('d.m.Y') ?? '—' }}</td>
@@ -57,9 +60,22 @@
                             @endforeach
                         </td>
                         <td>
+                            @if($ownOffer && $ponuda->vrednost_radova)
+                                <div class="small">{{ number_format((float) $ponuda->vrednost_radova, 2, ',', '.') }} {{ $ponuda->valuta_placanja }}</div>
+                            @endif
                             @if($documents->isNotEmpty())
+                                @if($ownOffer)
+                                    @foreach($documents as $document)
+                                        @if($document->google_file_id)
+                                            <a href="https://drive.google.com/file/d/{{ $document->google_file_id }}/view" target="_blank" rel="noopener">{{ $document->filename }}</a><br>
+                                        @else
+                                            <span>{{ $document->filename }}</span><br>
+                                        @endif
+                                    @endforeach
+                                @else
                                 <span class="badge bg-primary">Postoji</span>
                                 <span class="small text-muted">{{ $documents->count() }} dokument(a)</span>
+                                @endif
                             @else
                                 <span class="badge bg-secondary">Nije evidentirana</span>
                             @endif

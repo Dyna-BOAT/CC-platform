@@ -12,7 +12,7 @@
     </div>
 
     <div class="alert alert-info py-2">
-        Dokumenti ponuda i saglasnosti, cene i finansijski podaci nisu dostupni u ovom pregledu.
+        Tuđe ponude su samo evidencija, bez cena i dokumenata. Ponudu koju ste sami poslali i obrađujete vidite u celosti.
     </div>
 
     <div class="card border-0 shadow-sm">
@@ -42,12 +42,28 @@
                             $hasConsent = !empty($document->saglasnost_google_file_id)
                                 || !empty($document->saglasnost_filename);
                         @endphp
+                        @php
+                            $ownOffer = \App\Support\WorksSiteRoles::seesOwnOfferDetails(auth()->user(), $document->ponuda);
+                        @endphp
                         <tr>
                             <td>{{ $project?->name ?? '—' }}</td>
                             <td>{{ $tender?->name ?? '—' }}</td>
                             <td>{{ $partner?->naziv ?? $document->poslovni_partner_name ?? '—' }}</td>
                             <td>{{ optional($document->created_at)->format('d.m.Y') ?? '—' }}</td>
-                            <td><span class="badge bg-primary">Postoji</span></td>
+                            <td>
+                                @if($ownOffer)
+                                    @if($document->ponuda?->vrednost_radova)
+                                        <div class="small">{{ number_format((float) $document->ponuda->vrednost_radova, 2, ',', '.') }} {{ $document->ponuda->valuta_placanja }}</div>
+                                    @endif
+                                    @if($document->google_file_id)
+                                        <a href="https://drive.google.com/file/d/{{ $document->google_file_id }}/view" target="_blank" rel="noopener">{{ $document->filename ?: 'Dokument' }}</a>
+                                    @else
+                                        <span>{{ $document->filename ?: 'Postoji' }}</span>
+                                    @endif
+                                @else
+                                    <span class="badge bg-primary">Postoji</span>
+                                @endif
+                            </td>
                             <td>
                                 <span class="badge {{ $hasConsent ? 'bg-success' : 'bg-secondary' }}">
                                     {{ $hasConsent ? 'Postoji' : 'Nema' }}

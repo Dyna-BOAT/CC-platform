@@ -28,6 +28,7 @@ use App\Models\TenderDokumentComment;
 use App\Models\TenderIzvodjenjeDokument;
 use App\Support\TenderIzvodjenjeDocs;
 use App\Support\TenderTeamAccess;
+use App\Support\WorksSiteRoles;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -1484,6 +1485,14 @@ class TenderController extends Controller
                         : null,
                 ];
             })->values()->toArray() ?? [];
+
+        if (WorksSiteRoles::limitsOfferView(auth()->user())) {
+            $marked = WorksSiteRoles::markedIndex((int) $tender->id);
+            $documents = array_values(array_filter(
+                $documents,
+                fn (array $document) => WorksSiteRoles::isMarked($document['path'] ?? null, $document['file_id'] ?? null, $marked)
+            ));
+        }
 
         $canManageDocs = $this->canManageTenderDocsAndOffers(auth()->user(), $tender);
         $canCommentDocs = TenderTeamAccess::canReviewIncomingDocumentation(auth()->user(), $tender);

@@ -10,8 +10,10 @@ use App\Support\PaidMaterialsAccess;
 use App\Support\PodizvodjacKontaktDirectoryAccess;
 use App\Support\ProjectAccess;
 use App\Support\ProjectDeadlinesAccess;
+use App\Support\ProjectListAccess;
 use App\Support\UpitPonudaAccess;
 use App\Support\UserRoleAccess;
+use App\Support\WorksSiteRoles;
 
 class RoleAwareMenuService
 {
@@ -46,7 +48,7 @@ class RoleAwareMenuService
 
     private function projectAndTenderItems(User $user): array
     {
-        if (! $this->isBroad($user)) {
+        if (! $this->isBroad($user) && ! UserRoleAccess::hasRolePrefix($user, 'koordinator')) {
             return [];
         }
 
@@ -54,7 +56,7 @@ class RoleAwareMenuService
             $this->link('projects', 'dashboard.project_list', 'bi-buildings', route('projects.index'), 'projects.*'),
             $this->link('tenders', 'dashboard.tender_list', 'bi-folder2-open', route('tenders.index'), 'tenders.*'),
         ];
-        if (ProjectDeadlinesAccess::canViewDirectorCalendar($user)) {
+        if (ProjectDeadlinesAccess::canViewDirectorCalendar($user) && ProjectListAccess::seesAllProjectsOnList($user)) {
             array_unshift($items, $this->link('director_deadlines', 'Rokovi projekata', 'bi-calendar-event', route('director.deadlines'), 'director.deadlines', true));
         }
 
@@ -119,7 +121,7 @@ class RoleAwareMenuService
 
     private function meetingItems(User $user): array
     {
-        if (! $this->isBroad($user)) {
+        if (! $this->isBroad($user) && ! $this->isAnyCoordinator($user)) {
             return [];
         }
 
@@ -307,7 +309,7 @@ class RoleAwareMenuService
 
     private function isBroad(User $user): bool
     {
-        return $this->hasAny($user, array_merge(
+        return WorksSiteRoles::matches($user) || $this->hasAny($user, array_merge(
             $this->adminRoles(), UserRoleAccess::DIRECTOR_ROLES, $this->technicalPreparationRoles(),
             $this->procurementRoles(), $this->legalRoles(), $this->projectBureauRoles(),
             $this->mepRoles(), $this->siteRoles(), $this->coordinatorRoles(),
@@ -317,7 +319,7 @@ class RoleAwareMenuService
 
     private function canSeeProcurement(User $user): bool
     {
-        return $this->hasAny($user, array_merge(
+        return WorksSiteRoles::matches($user) || $this->hasAny($user, array_merge(
             $this->adminRoles(), UserRoleAccess::DIRECTOR_ROLES, $this->technicalPreparationRoles(),
             $this->procurementRoles(), $this->projectBureauRoles(), $this->coordinatorRoles(),
             $this->researchRoles(), $this->siteRoles()
@@ -326,6 +328,10 @@ class RoleAwareMenuService
 
     private function canSeePartners(User $user): bool
     {
+        if ($this->isAnyCoordinator($user) || WorksSiteRoles::matches($user)) {
+            return true;
+        }
+
         return $this->hasAny($user, array_merge(
             $this->adminRoles(), UserRoleAccess::DIRECTOR_ROLES, $this->technicalPreparationRoles(),
             $this->procurementRoles(), $this->legalRoles(), $this->projectBureauRoles(),
@@ -342,6 +348,11 @@ class RoleAwareMenuService
     private function canSeeProjectProcurementPlan(User $user): bool
     {
         return $this->canSeeProcurement($user);
+    }
+
+    private function isAnyCoordinator(User $user): bool
+    {
+        return UserRoleAccess::hasRolePrefix($user, 'koordinator');
     }
 
     private function adminRoles(): array { return ['admin', 'superadmin']; }

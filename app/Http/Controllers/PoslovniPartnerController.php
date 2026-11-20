@@ -40,6 +40,11 @@ class PoslovniPartnerController extends Controller
             return false;
         }
 
+        if (\App\Support\UserRoleAccess::hasRolePrefix($u, 'koordinator')
+            || \App\Support\WorksSiteRoles::matches($u)) {
+            return true;
+        }
+
         return $u->hasAnyRole(array_merge([
             'admin',
             'superadmin',

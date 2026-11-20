@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CommunicationPlan;
 use App\Models\Project;
+use App\Models\User;
 
 class UpitTenderDocumentationAccess
 {
@@ -23,7 +24,20 @@ class UpitTenderDocumentationAccess
     ];
 
     /**
-     * Članovi tima na projektu koji dobijaju pristup tenderskoj dokumentaciji pri slanju upita.
+     * Pristup tenderskoj dokumentaciji pri slanju upita.
+     * Koordinator radova nema pristup. Ostali ga imaju samo ako su u tenderskom timu, osim rukovodioca.
+     */
+    public static function grantsOnSend(bool $inTenderTeam, bool $isRukovodilac, bool $isKoordinatorRadova): bool
+    {
+        if ($isKoordinatorRadova) {
+            return false;
+        }
+
+        return $inTenderTeam || $isRukovodilac;
+    }
+
+    /**
+     * Članovi koji dobijaju pristup tenderskoj dokumentaciji pri slanju upita.
      *
      * @return list<array{name: string, email: string, position: string, user_id: int|null}>
      */
@@ -38,11 +52,37 @@ class UpitTenderDocumentationAccess
             array_merge(self::TP_REFERENT_POSITIONS, self::PROJECT_LEAD_POSITIONS)
         );
 
+        $tenderId = (int) ($project->tender_id ?? 0);
         $rows = CommunicationPlan::query()
-            ->where('project_id', $project->id)
             ->where('inactive', false)
+            ->where(function ($query) use ($project, $tenderId) {
+                $query->where('project_id', $project->id);
+                if ($tenderId > 0) {
+                    $query->orWhere('tender_id', $tenderId);
+                }
+            })
             ->with('user')
             ->get();
+
+        $teamUserIds = [];
+        $teamEmails = [];
+        if ($tenderId > 0) {
+            foreach ($rows as $teamRow) {
+                if ((int) ($teamRow->tender_id ?? 0) !== $tenderId) {
+                    continue;
+                }
+                if ($teamRow->user_id) {
+                    $teamUserIds[(int) $teamRow->user_id] = true;
+                }
+                $teamEmail = mb_strtolower(trim((string) ($teamRow->email ?? '')));
+                if ($teamEmail === '' && $teamRow->user) {
+                    $teamEmail = mb_strtolower(trim((string) ($teamRow->user->email ?? '')));
+                }
+                if ($teamEmail !== '') {
+                    $teamEmails[$teamEmail] = true;
+                }
+            }
+        }
 
         $seen = [];
         $out = [];
@@ -56,8 +96,8 @@ class UpitTenderDocumentationAccess
                 $user->hasAnyRole(self::TP_REFERENT_POSITIONS)
                 || $user->hasAnyRole(self::PROJECT_LEAD_POSITIONS)
             );
-
-            if (! $matchesPosition && ! $matchesUserRole) {
+            $isRukovodilac = self::personIsRukovodilac($user, (string) ($row->position ?? ''));
+            if (! $matchesPosition && ! $matchesUserRole && ! $isRukovodilac) {
                 continue;
             }
 
@@ -69,11 +109,21 @@ class UpitTenderDocumentationAccess
                 continue;
             }
 
-            $key = mb_strtolower($email);
-            if (isset($seen[$key])) {
+            $emailKey = mb_strtolower($email);
+            $inTenderTeam = ($user && isset($teamUserIds[(int) $user->id]))
+                || isset($teamEmails[$emailKey]);
+            if (! self::grantsOnSend(
+                $inTenderTeam,
+                $isRukovodilac,
+                self::personIsKoordinatorRadova($user, (string) ($row->position ?? ''))
+            )) {
                 continue;
             }
-            $seen[$key] = true;
+
+            if (isset($seen[$emailKey])) {
+                continue;
+            }
+            $seen[$emailKey] = true;
 
             $name = trim((string) ($row->name ?? ''));
             if ($name === '' && $user) {
@@ -91,6 +141,50 @@ class UpitTenderDocumentationAccess
         usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 
         return $out;
+    }
+
+    private static function personIsKoordinatorRadova(?User $user, string $position): bool
+    {
+        if (self::textIsKoordinatorRadova($position)) {
+            return true;
+        }
+        if (! $user) {
+            return false;
+        }
+        foreach ($user->getRoleNames() as $name) {
+            if (self::textIsKoordinatorRadova((string) $name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function personIsRukovodilac(?User $user, string $position): bool
+    {
+        if (self::textIsRukovodilac($position)) {
+            return true;
+        }
+        if (! $user) {
+            return false;
+        }
+        foreach ($user->getRoleNames() as $name) {
+            if (self::textIsRukovodilac((string) $name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function textIsKoordinatorRadova(string $value): bool
+    {
+        return str_contains(TenderDepartmentRoles::normalize($value), 'koordinator radova');
+    }
+
+    private static function textIsRukovodilac(string $value): bool
+    {
+        return str_starts_with(TenderDepartmentRoles::normalize($value), 'rukovodilac');
     }
 
     /**
