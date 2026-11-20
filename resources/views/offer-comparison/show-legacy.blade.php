@@ -1340,7 +1340,7 @@
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
-                    <div class="small text-muted mt-1">Prva izmena reda računa formule. Sledeće čekaju ovde.</div>
+                    <div class="small text-muted mt-1">Izmena jedinične cene računa formule tog reda. Ostale čekaju ovde.</div>
                     <div class="small mt-1" id="oc-formula-run" hidden></div>
                 </div>
                 <div>
@@ -4752,8 +4752,8 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Prva izmena ćelije odmah računa formule tog reda. Sledeća čeka „Obradi formule”.
-        if (data && data.formula_pending && data.first_izmena && typeof window.ocScheduleFormulaRefresh === 'function') {
+        // Izmena jedinične cene odmah računa formule tog reda. Ostale čekaju „Obradi formule”.
+        if (data && data.formula_pending && (data.first_izmena || isCenaHost) && typeof window.ocScheduleFormulaRefresh === 'function') {
             window.ocScheduleFormulaRefresh({ host: host, label: 'Formule…' });
         } else if (data && data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
             window.ocNoteFormulaPending(host);
@@ -7301,10 +7301,9 @@ document.addEventListener('click', function (e) {
                         && typeof window.ocPaintFormulaCells === 'function') {
                         window.ocPaintFormulaCells(data.formula_cells);
                     }
-                    // Faza 1: predmer FI/JC. Faza 2: Excel — odvojeno.
                     flashAutosave('Predmer: FI / JC sačuvano');
-                    if (data.formula_pending && typeof window.ocNoteFormulaPending === 'function') {
-                        window.ocNoteFormulaPending(activeTr);
+                    if (data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
+                        window.ocScheduleFormulaRefresh({ row: activeTr, label: 'Formule…' });
                     }
                     if (typeof window.ocRecountFileFill === 'function') window.ocRecountFileFill();
                     const recalcPayload = {
