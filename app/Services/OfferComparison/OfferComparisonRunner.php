@@ -32,6 +32,16 @@ class OfferComparisonRunner
     /** @var array{label: string, by_sheet: array<string, int>} */
     private array $opisColumnChoice = ['label' => '', 'by_sheet' => []];
 
+    /** @var array<string, bool>|null */
+    private ?array $lineColumnFlags = null;
+
+    /** @var array<string, bool>|null */
+    private ?array $valueColumnFlags = null;
+
+    private const LINE_INSERT_CHUNK = 400;
+
+    private const VALUE_INSERT_CHUNK = 400;
+
     public function __construct(
         private readonly PredmerExcelReader $reader,
         private readonly PredmerRowNormalizer $normalizer,
@@ -427,9 +437,10 @@ class OfferComparisonRunner
                 ]);
             }
 
+            $matchProgressTotal = max($progressTotal, $progressDone);
             $this->reportProgress($comparison, [
                 'done' => $progressDone,
-                'total' => max($progressTotal, $progressDone),
+                'total' => $matchProgressTotal,
                 'phase' => 'upparivanje',
                 'current' => null,
                 'message' => 'Uparivanje pozicija i upis u bazu…',
@@ -488,6 +499,14 @@ class OfferComparisonRunner
                 'bids' => $bidSheetsByFile,
             ];
 
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $matchProgressTotal,
+                'phase' => 'upparivanje',
+                'current' => null,
+                'message' => 'Upis sheet podataka…',
+            ]);
+
             if ($incrementalBlobs) {
                 if ($manualGridRows !== []) {
                     $blobStore->upsertSheets(
@@ -535,170 +554,35 @@ class OfferComparisonRunner
                 }
             }
 
-            DB::transaction(function () use ($comparison, $predmerItems, $bids, $bidItems, $manualSnapshots, $manualLineSnapshots, $selectionByKey, $predmerSheetTargets) {
-                $comparison->lines()->each(function (OfferComparisonLine $line) {
-                    $line->values()->delete();
-                });
-                $comparison->lines()->delete();
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $matchProgressTotal,
+                'phase' => 'upparivanje',
+                'current' => null,
+                'message' => 'Brišem stare linije i upisujem pozicije…',
+            ]);
 
-                $linesByKey = [];
-                $sort = 0;
+            $lineTotal = $this->persistMatchedLines(
+                $comparison,
+                $predmerItems,
+                $bids,
+                $bidItems,
+                $manualSnapshots,
+                $manualLineSnapshots,
+                $selectionByKey,
+                $predmerSheetTargets,
+                $progressDone,
+                $matchProgressTotal
+            );
 
-                foreach ($predmerItems as $item) {
-                    $key = $item['match_key'];
-                    if (isset($linesByKey[$key])) {
-                        continue;
-                    }
-                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $item, true, $sort++, $key));
-                    $linesByKey[$key] = $line;
-                }
-
-                foreach ($manualLineSnapshots as $snap) {
-                    $key = (string) $snap['match_key'];
-                    if (isset($linesByKey[$key])) {
-                        continue;
-                    }
-                    $afterKey = (string) ($snap['after_match_key'] ?? '');
-                    $anchor = $afterKey !== '' ? ($linesByKey[$afterKey] ?? null) : null;
-                    $sortOrder = $anchor instanceof OfferComparisonLine
-                        ? $this->openSortSlotAfter($anchor, $linesByKey)
-                        : $sort++;
-                    $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $snap, true, $sortOrder, $key));
-                    $linesByKey[$key] = $line;
-                    foreach ($bids as $bid) {
-                        $bidId = (int) $bid->id;
-                        $val = $snap['values'][$bidId] ?? null;
-                        OfferComparisonLineValue::updateOrCreate(
-                            [
-                                'offer_comparison_line_id' => $line->id,
-                                'offer_comparison_bid_id' => $bid->id,
-                            ],
-                            $val ?? [
-                                'status' => OfferComparisonLineValue::STATUS_MISSING,
-                                'kolicina' => null,
-                                'cena' => null,
-                                'ukupno' => null,
-                                'opis' => null,
-                            ]
-                        );
-                    }
-                }
-
-                $predmerAliases = $this->predmerKeyAliases($linesByKey);
-                $predmerOpisIndex = $this->predmerOpisIndex($linesByKey);
-                $pairedScope = [];
-
-                foreach ($bids as $bid) {
-                    $usedKeys = [];
-                    $sheetPairs = is_array($bid->meta['sheet_pairs'] ?? null) ? $bid->meta['sheet_pairs'] : [];
-                    foreach ($bidItems[$bid->id] ?? [] as $item) {
-                        $offerSheet = trim((string) ($item['source_sheet'] ?? ''));
-                        $pairLabel = $offerSheet !== '' ? trim((string) ($sheetPairs[$offerSheet] ?? '')) : '';
-                        $matchLines = $linesByKey;
-                        $matchAliases = $predmerAliases;
-                        $matchOpis = $predmerOpisIndex;
-                        if ($pairLabel !== '' && isset($predmerSheetTargets[$pairLabel])) {
-                            if (! isset($pairedScope[$pairLabel])) {
-                                $scoped = [];
-                                foreach ($linesByKey as $lineKey => $line) {
-                                    if ($line->in_predmer && $this->lineMatchesSheetTarget($line, $predmerSheetTargets[$pairLabel])) {
-                                        $scoped[$lineKey] = $line;
-                                    }
-                                }
-                                $pairedScope[$pairLabel] = [
-                                    'lines' => $scoped,
-                                    'aliases' => $this->predmerKeyAliases($scoped),
-                                    'opis' => $this->predmerOpisIndex($scoped),
-                                ];
-                            }
-                            $matchLines = $pairedScope[$pairLabel]['lines'];
-                            $matchAliases = $pairedScope[$pairLabel]['aliases'];
-                            $matchOpis = $pairedScope[$pairLabel]['opis'];
-                        }
-                        $key = $this->resolveItemMatchKey($item, $matchLines, $usedKeys, $matchAliases, $matchOpis);
-                        $usedKeys[$key] = true;
-
-                        if (! isset($linesByKey[$key])) {
-                            $line = OfferComparisonLine::create($this->lineAttributes($comparison->id, $item, false, $sort++, $key));
-                            $linesByKey[$key] = $line;
-                        }
-
-                        $line = $linesByKey[$key];
-                        $status = $line->in_predmer
-                            ? $this->classifyChanged($line, $item)
-                            : OfferComparisonLineValue::STATUS_ADDED;
-
-                        OfferComparisonLineValue::updateOrCreate(
-                            [
-                                'offer_comparison_line_id' => $line->id,
-                                'offer_comparison_bid_id' => $bid->id,
-                            ],
-                            $this->valueAttributes($status, $item)
-                        );
-                    }
-
-                    $snapForBid = $manualSnapshots[(int) $bid->id] ?? [];
-
-                    foreach ($linesByKey as $key => $line) {
-                        if (! $line->in_predmer) {
-                            continue;
-                        }
-                        if (isset($usedKeys[$key])) {
-                            continue;
-                        }
-                        // Ručne predmer pozicije već imaju vrednosti iz snapshota
-                        if (str_starts_with((string) $key, 'manual:')) {
-                            continue;
-                        }
-                        if (isset($snapForBid[(string) $key])) {
-                            OfferComparisonLineValue::updateOrCreate(
-                                [
-                                    'offer_comparison_line_id' => $line->id,
-                                    'offer_comparison_bid_id' => $bid->id,
-                                ],
-                                $snapForBid[(string) $key]
-                            );
-                            continue;
-                        }
-                        OfferComparisonLineValue::updateOrCreate(
-                            [
-                                'offer_comparison_line_id' => $line->id,
-                                'offer_comparison_bid_id' => $bid->id,
-                            ],
-                            [
-                                'status' => OfferComparisonLineValue::STATUS_MISSING,
-                                'kolicina' => null,
-                                'cena' => null,
-                                'ukupno' => null,
-                                'opis' => null,
-                            ]
-                        );
-                    }
-                }
-
-                if ($selectionByKey !== []) {
-                    $validBidIds = $bids->pluck('id')->map(fn ($id) => (int) $id)->all();
-                    foreach ($linesByKey as $key => $line) {
-                        $snap = $selectionByKey[(string) $key] ?? null;
-                        if (is_int($snap)) {
-                            $snap = ['selected_bid_id' => $snap];
-                        }
-                        if (! is_array($snap)) {
-                            continue;
-                        }
-                        $update = [];
-                        foreach (['selected_bid_id', 'selected_rad_bid_id', 'selected_materijal_bid_id'] as $col) {
-                            $id = isset($snap[$col]) ? (int) $snap[$col] : 0;
-                            if ($id > 0 && in_array($id, $validBidIds, true) && Schema::hasColumn('offer_comparison_lines', $col)) {
-                                $update[$col] = $id;
-                            }
-                        }
-                        if ($update !== []) {
-                            $line->update($update);
-                        }
-                    }
-                }
-            });
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $matchProgressTotal,
+                'phase' => 'formule',
+                'current' => null,
+                'message' => 'Pripremam formule za grid…',
+            ]);
+            $this->refreshSharedFormulas($comparison, allowHeavy: true);
 
             $comparison->update([
                 'status' => 'ready',
@@ -707,8 +591,10 @@ class OfferComparisonRunner
                     'predmer_rows' => count($predmerItems),
                     'bid_rows' => collect($bidItems)->map(fn ($rows) => count($rows))->all(),
                     'match_mode' => 'opis_sifra_rb',
-                    'line_total' => (int) $comparison->lines()->count(),
+                    'line_total' => $lineTotal,
                     'finished_at' => now()->toIso8601String(),
+                    'recap_full_reread' => 1,
+                    'shared_formulas_expanded' => 1,
                 ]),
             ]);
             $this->reportProgress($comparison, [
@@ -1171,6 +1057,498 @@ class OfferComparisonRunner
     }
 
     /**
+     * Bulk brisanje + batch insert linija/vrednosti (umesto N+1 create/updateOrCreate).
+     *
+     * @param  list<array<string, mixed>>  $predmerItems
+     * @param  \Illuminate\Support\Collection<int, OfferComparisonBid>  $bids
+     * @param  array<int, list<array<string, mixed>>>  $bidItems
+     * @param  array<int, array<string, array<string, mixed>>>  $manualSnapshots
+     * @param  list<array<string, mixed>>  $manualLineSnapshots
+     * @param  array<string, mixed>  $selectionByKey
+     * @param  array<string, array{file: string, sheet: string}>  $predmerSheetTargets
+     */
+    private function persistMatchedLines(
+        OfferComparison $comparison,
+        array $predmerItems,
+        $bids,
+        array $bidItems,
+        array $manualSnapshots,
+        array $manualLineSnapshots,
+        array $selectionByKey,
+        array $predmerSheetTargets,
+        int $progressDone,
+        int $progressTotal,
+    ): int {
+        $comparisonId = (int) $comparison->id;
+        $now = now();
+        $lineCols = $this->lineColumns();
+        $valueCols = $this->valueColumns();
+
+        return (int) DB::transaction(function () use (
+            $comparison,
+            $comparisonId,
+            $predmerItems,
+            $bids,
+            $bidItems,
+            $manualSnapshots,
+            $manualLineSnapshots,
+            $selectionByKey,
+            $predmerSheetTargets,
+            $progressDone,
+            $progressTotal,
+            $now,
+            $lineCols,
+            $valueCols
+        ) {
+            $this->bulkDeleteComparisonLines($comparisonId);
+
+            $pendingLineRows = [];
+            $linesByKey = [];
+            $sort = 0;
+
+            foreach ($predmerItems as $item) {
+                $key = (string) ($item['match_key'] ?? '');
+                if ($key === '' || isset($linesByKey[$key])) {
+                    continue;
+                }
+                $attrs = $this->lineAttributes($comparisonId, $item, true, $sort++, $key);
+                $pendingLineRows[$key] = $attrs;
+                $linesByKey[$key] = $this->lineStubFromAttributes($attrs);
+            }
+
+            foreach ($manualLineSnapshots as $snap) {
+                $key = (string) ($snap['match_key'] ?? '');
+                if ($key === '' || isset($linesByKey[$key])) {
+                    continue;
+                }
+                $afterKey = (string) ($snap['after_match_key'] ?? '');
+                $anchor = $afterKey !== '' ? ($linesByKey[$afterKey] ?? null) : null;
+                if ($anchor instanceof OfferComparisonLine) {
+                    $sortOrder = $this->bumpSortAfterInMemory((int) $anchor->sort_order, $pendingLineRows, $linesByKey);
+                } else {
+                    $sortOrder = $sort++;
+                }
+                $attrs = $this->lineAttributes($comparisonId, $snap, true, $sortOrder, $key);
+                $pendingLineRows[$key] = $attrs;
+                $linesByKey[$key] = $this->lineStubFromAttributes($attrs);
+            }
+
+            $this->insertLineRows(array_values($pendingLineRows), $now);
+            $linesByKey = $this->reloadLinesByKey($comparisonId);
+            $pendingLineRows = [];
+
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $progressTotal,
+                'phase' => 'upparivanje',
+                'current' => null,
+                'message' => 'Uparujem ponude sa predmerom…',
+            ]);
+
+            $predmerAliases = $this->predmerKeyAliases($linesByKey);
+            $predmerOpisIndex = $this->predmerOpisIndex($linesByKey);
+            $pairedScope = [];
+            $valueRows = [];
+            $valueSeen = [];
+
+            $missingValue = [
+                'status' => OfferComparisonLineValue::STATUS_MISSING,
+                'kolicina' => null,
+                'cena' => null,
+                'ukupno' => null,
+                'opis' => null,
+            ];
+            if ($valueCols['isporuka']) {
+                $missingValue['isporuka'] = null;
+            }
+            if ($valueCols['excel_headers']) {
+                $missingValue['excel_headers'] = null;
+            }
+            if ($valueCols['excel_cells']) {
+                $missingValue['excel_cells'] = null;
+            }
+
+            foreach ($manualLineSnapshots as $snap) {
+                $key = (string) ($snap['match_key'] ?? '');
+                $line = $linesByKey[$key] ?? null;
+                if (! $line instanceof OfferComparisonLine) {
+                    continue;
+                }
+                foreach ($bids as $bid) {
+                    $bidId = (int) $bid->id;
+                    $val = $snap['values'][$bidId] ?? null;
+                    $this->queueValueRow(
+                        $valueRows,
+                        $valueSeen,
+                        (int) $line->id,
+                        $bidId,
+                        is_array($val) ? $val : $missingValue,
+                        $now
+                    );
+                }
+            }
+
+            foreach ($bids as $bid) {
+                $usedKeys = [];
+                $sheetPairs = is_array($bid->meta['sheet_pairs'] ?? null) ? $bid->meta['sheet_pairs'] : [];
+                foreach ($bidItems[$bid->id] ?? [] as $item) {
+                    $offerSheet = trim((string) ($item['source_sheet'] ?? ''));
+                    $pairLabel = $offerSheet !== '' ? trim((string) ($sheetPairs[$offerSheet] ?? '')) : '';
+                    $matchLines = $linesByKey;
+                    $matchAliases = $predmerAliases;
+                    $matchOpis = $predmerOpisIndex;
+                    if ($pairLabel !== '' && isset($predmerSheetTargets[$pairLabel])) {
+                        if (! isset($pairedScope[$pairLabel])) {
+                            $scoped = [];
+                            foreach ($linesByKey as $lineKey => $line) {
+                                if ($line->in_predmer && $this->lineMatchesSheetTarget($line, $predmerSheetTargets[$pairLabel])) {
+                                    $scoped[$lineKey] = $line;
+                                }
+                            }
+                            $pairedScope[$pairLabel] = [
+                                'lines' => $scoped,
+                                'aliases' => $this->predmerKeyAliases($scoped),
+                                'opis' => $this->predmerOpisIndex($scoped),
+                            ];
+                        }
+                        $matchLines = $pairedScope[$pairLabel]['lines'];
+                        $matchAliases = $pairedScope[$pairLabel]['aliases'];
+                        $matchOpis = $pairedScope[$pairLabel]['opis'];
+                    }
+                    $key = $this->resolveItemMatchKey($item, $matchLines, $usedKeys, $matchAliases, $matchOpis);
+                    $usedKeys[$key] = true;
+
+                    if (! isset($linesByKey[$key])) {
+                        $attrs = $this->lineAttributes($comparisonId, $item, false, $sort++, $key);
+                        $pendingLineRows[$key] = $attrs;
+                        $linesByKey[$key] = $this->lineStubFromAttributes($attrs);
+                    }
+
+                    $line = $linesByKey[$key];
+                    $status = $line->in_predmer
+                        ? $this->classifyChanged($line, $item)
+                        : OfferComparisonLineValue::STATUS_ADDED;
+
+                    // Novi bid-only redovi još nemaju id — upis posle inserta.
+                    if ((int) ($line->id ?? 0) > 0) {
+                        $this->queueValueRow(
+                            $valueRows,
+                            $valueSeen,
+                            (int) $line->id,
+                            (int) $bid->id,
+                            $this->valueAttributes($status, $item),
+                            $now
+                        );
+                    } else {
+                        $this->queueValueRowByKey(
+                            $valueRows,
+                            $valueSeen,
+                            $key,
+                            (int) $bid->id,
+                            $this->valueAttributes($status, $item),
+                            $now
+                        );
+                    }
+                }
+
+                $snapForBid = $manualSnapshots[(int) $bid->id] ?? [];
+
+                foreach ($linesByKey as $key => $line) {
+                    if (! $line->in_predmer) {
+                        continue;
+                    }
+                    if (isset($usedKeys[$key])) {
+                        continue;
+                    }
+                    if (str_starts_with((string) $key, 'manual:')) {
+                        continue;
+                    }
+                    $payload = isset($snapForBid[(string) $key]) && is_array($snapForBid[(string) $key])
+                        ? $snapForBid[(string) $key]
+                        : $missingValue;
+                    if ((int) ($line->id ?? 0) > 0) {
+                        $this->queueValueRow(
+                            $valueRows,
+                            $valueSeen,
+                            (int) $line->id,
+                            (int) $bid->id,
+                            $payload,
+                            $now
+                        );
+                    }
+                }
+            }
+
+            if ($pendingLineRows !== []) {
+                $this->insertLineRows(array_values($pendingLineRows), $now);
+                $fresh = $this->reloadLinesByKey($comparisonId);
+                foreach ($pendingLineRows as $key => $_) {
+                    if (isset($fresh[$key])) {
+                        $linesByKey[$key] = $fresh[$key];
+                    }
+                }
+                // Resolve deferred values that used match_key instead of line id.
+                foreach ($valueRows as $i => $row) {
+                    if (! isset($row['_match_key'])) {
+                        continue;
+                    }
+                    $mk = (string) $row['_match_key'];
+                    unset($valueRows[$i]['_match_key']);
+                    $line = $linesByKey[$mk] ?? null;
+                    if (! $line instanceof OfferComparisonLine || (int) $line->id <= 0) {
+                        unset($valueRows[$i]);
+                        continue;
+                    }
+                    $valueRows[$i]['offer_comparison_line_id'] = (int) $line->id;
+                    $seenKey = ((int) $line->id).':'.((int) $row['offer_comparison_bid_id']);
+                    $valueSeen[$seenKey] = true;
+                }
+                $valueRows = array_values($valueRows);
+            }
+
+            $this->reportProgress($comparison, [
+                'done' => $progressDone,
+                'total' => $progressTotal,
+                'phase' => 'upparivanje',
+                'current' => null,
+                'message' => 'Upisujem vrednosti ponuda…',
+            ]);
+
+            $this->insertValueRows($valueRows);
+
+            if ($selectionByKey !== []) {
+                $validBidIds = $bids->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $hasSelected = $lineCols['selected_bid_id'];
+                $hasRad = $lineCols['selected_rad_bid_id'];
+                $hasMat = $lineCols['selected_materijal_bid_id'];
+                foreach ($linesByKey as $key => $line) {
+                    $snap = $selectionByKey[(string) $key] ?? null;
+                    if (is_int($snap)) {
+                        $snap = ['selected_bid_id' => $snap];
+                    }
+                    if (! is_array($snap) || (int) ($line->id ?? 0) <= 0) {
+                        continue;
+                    }
+                    $update = [];
+                    if ($hasSelected) {
+                        $id = isset($snap['selected_bid_id']) ? (int) $snap['selected_bid_id'] : 0;
+                        if ($id > 0 && in_array($id, $validBidIds, true)) {
+                            $update['selected_bid_id'] = $id;
+                        }
+                    }
+                    if ($hasRad) {
+                        $id = isset($snap['selected_rad_bid_id']) ? (int) $snap['selected_rad_bid_id'] : 0;
+                        if ($id > 0 && in_array($id, $validBidIds, true)) {
+                            $update['selected_rad_bid_id'] = $id;
+                        }
+                    }
+                    if ($hasMat) {
+                        $id = isset($snap['selected_materijal_bid_id']) ? (int) $snap['selected_materijal_bid_id'] : 0;
+                        if ($id > 0 && in_array($id, $validBidIds, true)) {
+                            $update['selected_materijal_bid_id'] = $id;
+                        }
+                    }
+                    if ($update !== []) {
+                        OfferComparisonLine::query()->whereKey((int) $line->id)->update($update);
+                    }
+                }
+            }
+
+            return count($linesByKey);
+        });
+    }
+
+    private function bulkDeleteComparisonLines(int $comparisonId): void
+    {
+        OfferComparisonLineValue::query()
+            ->whereIn('offer_comparison_line_id', function ($q) use ($comparisonId) {
+                $q->select('id')
+                    ->from('offer_comparison_lines')
+                    ->where('offer_comparison_id', $comparisonId);
+            })
+            ->delete();
+
+        OfferComparisonLine::query()
+            ->where('offer_comparison_id', $comparisonId)
+            ->delete();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function insertLineRows(array $rows, $now): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        foreach (array_chunk($rows, self::LINE_INSERT_CHUNK) as $chunk) {
+            $payload = [];
+            foreach ($chunk as $row) {
+                $row['in_predmer'] = ! empty($row['in_predmer']) ? 1 : 0;
+                $row['created_at'] = $now;
+                $row['updated_at'] = $now;
+                $payload[] = $row;
+            }
+            OfferComparisonLine::query()->insert($payload);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function insertValueRows(array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        foreach (array_chunk($rows, self::VALUE_INSERT_CHUNK) as $chunk) {
+            $payload = [];
+            foreach ($chunk as $row) {
+                unset($row['_match_key']);
+                if (array_key_exists('excel_headers', $row) && is_array($row['excel_headers'])) {
+                    $row['excel_headers'] = json_encode($row['excel_headers'], JSON_UNESCAPED_UNICODE);
+                }
+                if (array_key_exists('excel_cells', $row) && is_array($row['excel_cells'])) {
+                    $row['excel_cells'] = json_encode($row['excel_cells'], JSON_UNESCAPED_UNICODE);
+                }
+                $payload[] = $row;
+            }
+            OfferComparisonLineValue::query()->insert($payload);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $valueRows
+     * @param  array<string, true>  $valueSeen
+     * @param  array<string, mixed>  $attrs
+     */
+    private function queueValueRow(array &$valueRows, array &$valueSeen, int $lineId, int $bidId, array $attrs, $now): void
+    {
+        if ($lineId <= 0 || $bidId <= 0) {
+            return;
+        }
+        $seenKey = $lineId.':'.$bidId;
+        if (isset($valueSeen[$seenKey])) {
+            return;
+        }
+        $valueSeen[$seenKey] = true;
+        $row = array_merge($attrs, [
+            'offer_comparison_line_id' => $lineId,
+            'offer_comparison_bid_id' => $bidId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $valueRows[] = $row;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $valueRows
+     * @param  array<string, true>  $valueSeen
+     * @param  array<string, mixed>  $attrs
+     */
+    private function queueValueRowByKey(array &$valueRows, array &$valueSeen, string $matchKey, int $bidId, array $attrs, $now): void
+    {
+        if ($matchKey === '' || $bidId <= 0) {
+            return;
+        }
+        $seenKey = 'k:'.$matchKey.':'.$bidId;
+        if (isset($valueSeen[$seenKey])) {
+            return;
+        }
+        $valueSeen[$seenKey] = true;
+        $valueRows[] = array_merge($attrs, [
+            'offer_comparison_line_id' => 0,
+            'offer_comparison_bid_id' => $bidId,
+            'created_at' => $now,
+            'updated_at' => $now,
+            '_match_key' => $matchKey,
+        ]);
+    }
+
+    /**
+     * @return array<string, OfferComparisonLine>
+     */
+    private function reloadLinesByKey(int $comparisonId): array
+    {
+        $out = [];
+        OfferComparisonLine::query()
+            ->where('offer_comparison_id', $comparisonId)
+            ->orderBy('id')
+            ->get()
+            ->each(function (OfferComparisonLine $line) use (&$out) {
+                $out[(string) $line->match_key] = $line;
+            });
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attrs
+     */
+    private function lineStubFromAttributes(array $attrs): OfferComparisonLine
+    {
+        $line = new OfferComparisonLine($attrs);
+        $line->id = 0;
+        $line->exists = false;
+
+        return $line;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $pendingLineRows
+     * @param  array<string, OfferComparisonLine>  $linesByKey
+     */
+    private function bumpSortAfterInMemory(int $afterSort, array &$pendingLineRows, array &$linesByKey): int
+    {
+        foreach ($pendingLineRows as $key => $row) {
+            if ((int) ($row['sort_order'] ?? 0) > $afterSort) {
+                $newSort = (int) $row['sort_order'] + 2;
+                $pendingLineRows[$key]['sort_order'] = $newSort;
+                if (isset($linesByKey[$key])) {
+                    $linesByKey[$key]->sort_order = $newSort;
+                }
+            }
+        }
+
+        return $afterSort + 1;
+    }
+
+    /**
+     * @return array{predmer_isporuka: bool, source_sheet: bool, source_file: bool, selected_bid_id: bool, selected_rad_bid_id: bool, selected_materijal_bid_id: bool}
+     */
+    private function lineColumns(): array
+    {
+        if ($this->lineColumnFlags !== null) {
+            return $this->lineColumnFlags;
+        }
+
+        return $this->lineColumnFlags = [
+            'predmer_isporuka' => Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka'),
+            'source_sheet' => Schema::hasColumn('offer_comparison_lines', 'source_sheet'),
+            'source_file' => Schema::hasColumn('offer_comparison_lines', 'source_file'),
+            'selected_bid_id' => Schema::hasColumn('offer_comparison_lines', 'selected_bid_id'),
+            'selected_rad_bid_id' => Schema::hasColumn('offer_comparison_lines', 'selected_rad_bid_id'),
+            'selected_materijal_bid_id' => Schema::hasColumn('offer_comparison_lines', 'selected_materijal_bid_id'),
+        ];
+    }
+
+    /**
+     * @return array{isporuka: bool, excel_headers: bool, excel_cells: bool}
+     */
+    private function valueColumns(): array
+    {
+        if ($this->valueColumnFlags !== null) {
+            return $this->valueColumnFlags;
+        }
+
+        return $this->valueColumnFlags = [
+            'isporuka' => Schema::hasColumn('offer_comparison_line_values', 'isporuka'),
+            'excel_headers' => Schema::hasColumn('offer_comparison_line_values', 'excel_headers'),
+            'excel_cells' => Schema::hasColumn('offer_comparison_line_values', 'excel_cells'),
+        ];
+    }
+
+    /**
      * @param  array{match_key?: string, sifra?: ?string, redni_broj?: ?string, opis?: ?string, jm?: ?string, kolicina?: ?float, cena?: ?float, ukupno?: ?float, isporuka?: ?string}  $item
      * @return array<string, mixed>
      */
@@ -1178,6 +1556,7 @@ class OfferComparisonRunner
     {
         $opis = isset($item['opis']) ? (string) $item['opis'] : null;
         $jm = $this->fitUnit(isset($item['jm']) ? (string) $item['jm'] : null, $opis);
+        $cols = $this->lineColumns();
         $payload = [
             'offer_comparison_id' => $comparisonId,
             'match_key' => $this->clipText($matchKey, 191) ?? $matchKey,
@@ -1191,17 +1570,17 @@ class OfferComparisonRunner
             'in_predmer' => $inPredmer,
             'sort_order' => $sort,
         ];
-        if (Schema::hasColumn('offer_comparison_lines', 'predmer_isporuka')) {
+        if ($cols['predmer_isporuka']) {
             $payload['predmer_isporuka'] = $inPredmer
                 ? $this->clipText(isset($item['isporuka']) ? (string) $item['isporuka'] : null, 255)
                 : null;
         }
-        if (Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
+        if ($cols['source_sheet']) {
             $payload['source_sheet'] = $inPredmer
                 ? $this->clipText(isset($item['source_sheet']) ? (string) $item['source_sheet'] : null, 191)
                 : null;
         }
-        if (Schema::hasColumn('offer_comparison_lines', 'source_file')) {
+        if ($cols['source_file']) {
             $payload['source_file'] = $inPredmer
                 ? $this->clipText(isset($item['source_file']) ? (string) $item['source_file'] : null, 255)
                 : null;
@@ -1329,6 +1708,7 @@ class OfferComparisonRunner
      */
     private function valueAttributes(string $status, array $item): array
     {
+        $cols = $this->valueColumns();
         $payload = [
             'status' => $status,
             'kolicina' => $item['kolicina'] ?? null,
@@ -1336,13 +1716,13 @@ class OfferComparisonRunner
             'ukupno' => $item['ukupno'] ?? null,
             'opis' => $item['opis'] ?? null,
         ];
-        if (Schema::hasColumn('offer_comparison_line_values', 'isporuka')) {
+        if ($cols['isporuka']) {
             $payload['isporuka'] = $this->clipText(isset($item['isporuka']) ? (string) $item['isporuka'] : null, 255);
         }
-        if (Schema::hasColumn('offer_comparison_line_values', 'excel_headers')) {
+        if ($cols['excel_headers']) {
             $payload['excel_headers'] = is_array($item['grid_headers'] ?? null) ? array_values($item['grid_headers']) : null;
         }
-        if (Schema::hasColumn('offer_comparison_line_values', 'excel_cells')) {
+        if ($cols['excel_cells']) {
             $payload['excel_cells'] = is_array($item['grid_values'] ?? null) ? array_values($item['grid_values']) : null;
         }
 
@@ -1655,15 +2035,18 @@ class OfferComparisonRunner
     /**
      * Ponovo čita predmer i upisuje deljene formule na ceo opseg.
      * Izbor cena, pečat i redovi poređenja ostaju.
+     *
+     * @param  bool  $allowHeavy  true samo tokom pozadine obrade; HTTP show nikad ne sme da re-parsira Excel
      */
-    public function refreshSharedFormulas(OfferComparison $comparison): void
+    public function refreshSharedFormulas(OfferComparison $comparison, bool $allowHeavy = false): void
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         if (! empty($meta['recap_full_reread'])) {
             return;
         }
-        if ($this->recapMarkedSheetTitles($comparison) === []) {
+        if (! $allowHeavy || $this->recapMarkedSheetTitles($comparison) === []) {
             $meta['recap_full_reread'] = 1;
+            $meta['shared_formulas_expanded'] = 1;
             $comparison->update(['meta' => $meta]);
 
             return;
@@ -1733,6 +2116,12 @@ class OfferComparisonRunner
             $blobStore->writeMeta($comparison, $meta);
         } catch (\Throwable $e) {
             Log::warning('Deljene formule nisu osvežene: '.$e->getMessage());
+            // Ne blokiraj svaki show: označi gotovo i bez uspešnog re-parse-a.
+            $fresh = $comparison->fresh();
+            $meta = is_array($fresh?->meta) ? $fresh->meta : $meta;
+            $meta['shared_formulas_expanded'] = 1;
+            $meta['recap_full_reread'] = 1;
+            $comparison->update(['meta' => $meta]);
         } finally {
             foreach ($temp as $path) {
                 if (is_file($path)) {

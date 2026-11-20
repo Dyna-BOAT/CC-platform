@@ -1241,8 +1241,8 @@ class OfferComparisonController extends Controller
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
 
-        // Expand shared formulas once (no-op when already flagged).
-        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison);
+        // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
+        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison, allowHeavy: false);
 
         $with = [
             'tender:id,name,tep0_marza_percent',
