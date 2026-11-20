@@ -302,7 +302,7 @@
                                     <span class="js-oc-cell-value {{ $isUnitPrice ? 'js-oc-pick-value' : '' }}"
                                           data-oc-original="{{ $isUnitPrice ? $unitOriginal : $cellOriginal }}"
                                           @if($predmerKind) data-oc-predmer-kind="{{ $predmerKind }}" @endif
-                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>@if($offerFiLabel !== null)<span class="oc-fi-badge js-oc-fi-badge {{ $canOpenFiOnCell ? 'js-oc-fi-edit' : '' }}" @if($canOpenFiOnCell) role="button" tabindex="0" title="Izmena FI % ili jedinične cene" @else title="FI dodat pri izboru cene" @endif>FI {{ $offerFiLabel }}%</span>@endif
+                                          @if($hover !== '') title="{{ $hover }}" @endif>{{ $text }}</span>
                                     @if($formulaCellsOnly && $hover !== '' && ($formula !== '' || preg_match('/^-?\d+(?:[.,]\d+)?$/', str_replace(["\xc2\xa0", ' '], '', trim($text))) === 1))
                                         <div class="oc-xl-formula">{{ $hover }}</div>
                                     @endif

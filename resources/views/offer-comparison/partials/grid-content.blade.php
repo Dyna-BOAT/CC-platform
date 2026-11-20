@@ -375,6 +375,7 @@
                 }
                 $bidColumns = $block['bid_columns'] ?? \App\Support\PredmerHeaderColumns::legacyBidColumns();
                 $bidColCount = max(1, count($bidColumns));
+                $nultaColumns = \App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, true);
                 $blockCenaIndexes = array_map('intval', $block['cena_indexes'] ?? []);
                 $blockFormulaCena = ($block['cena_index'] ?? null) !== null && ($block['cena_index'] ?? '') !== '' ? (int) $block['cena_index'] : null;
                 $blockFormulaKol = ($block['kolicina_index'] ?? null) !== null && ($block['kolicina_index'] ?? '') !== '' ? (int) $block['kolicina_index'] : null;
@@ -827,6 +828,8 @@
                         @endforeach
                         @endif
                         @if(! empty($showPositionTracking))
+                        <th rowspan="2" class="text-center" data-oc-nulta-col="fi">FI</th>
+                        <th colspan="{{ max(1, count($nultaColumns)) }}" class="text-center">Nulta kalkulacija</th>
                         @foreach($bids as $bid)
                             @php
                                 $bidColumnsForBid = \App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, $bid->isRucnaKalkulacija());
@@ -885,6 +888,9 @@
                         <th></th>
                         @endunless
                         @if(! empty($showPositionTracking))
+                        @foreach($nultaColumns as $nultaCol)
+                            <th data-oc-nulta-col="{{ $nultaCol['kind'] ?? 'other' }}">{{ $nultaCol['label'] }}</th>
+                        @endforeach
                         @foreach($bids as $bid)
                             @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, $bid->isRucnaKalkulacija()) as $bidCol)
                                 <th data-bid-col="{{ $bid->id }}">{{ $bidCol['label'] }}</th>
@@ -906,6 +912,7 @@
                                 $layoutCells = is_array($row['layout_cells'] ?? null) ? $row['layout_cells'] : [];
                                 $exceptionSpan = $useExcelGrid ? count($excelHeaders) : 8;
                                 if (! empty($showPositionTracking)) {
+                                    $exceptionSpan += 1 + count($nultaColumns);
                                     foreach ($bids as $exceptionBid) {
                                         $exceptionSpan += count(\App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, $exceptionBid->isRucnaKalkulacija()));
                                     }
@@ -1050,8 +1057,8 @@
                             $composedCenaRaw = is_array($composedRow) && ($composedRow['cena'] ?? null) !== null && ($composedRow['cena'] ?? '') !== ''
                                 ? (float) $composedRow['cena']
                                 : null;
-                            $writeSelectedToPredmer = $hasOfferSelection && $appliedFi !== null;
-                            $showFiOnPredmer = $hasOfferSelection && $fiBadgeLabel !== null && empty($hidePredmerPrices);
+                            $writeSelectedToPredmer = false;
+                            $showFiOnPredmer = false;
                             $canOpenFiForm = ! empty($canAdjustSelectedFi) && $hasOfferSelection && empty($hidePredmerPrices);
                             $formulaQty = null;
                             $formulaQtyCells = is_array($row['grid_cells'] ?? null) ? $row['grid_cells'] : [];
@@ -1154,6 +1161,18 @@
                                     $offerUnitRaw = (float) $predmerJcIzmena['unit'];
                                 }
                             }
+                            if ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) {
+                                $nultaPercentNow = \App\Support\NultaKalkulacija::percent($comparison, (int) $lineId);
+                                $marginedUnit = \App\Support\OfferPriceFormat::round(
+                                    \App\Support\NultaKalkulacija::withFi($composedCenaRaw, $nultaPercentNow),
+                                    $priceFormat
+                                );
+                                $marginedTotal = ($marginedUnit !== null && $formulaQty !== null)
+                                    ? round($formulaQty * (float) $marginedUnit, 4)
+                                    : null;
+                                $writeSelectedToPredmer = true;
+                                $offerUnitRaw = $composedCenaRaw;
+                            }
                             $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
                             $rowUkupnoMarza = '';
@@ -1226,9 +1245,10 @@
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
-                            data-applied-fi="{{ $fiForBadge !== null ? $fiForBadge : '' }}"
+                            data-applied-fi="{{ ($nultaRowFi = \App\Support\NultaKalkulacija::percent($comparison, (int) $lineId)) !== null ? $nultaRowFi : '' }}"
                             data-direct-fi="{{ ($directPredmerPrice ?? false) && ($directFiPercent ?? null) !== null ? $directFiPercent : '' }}"
                             @if(is_array($fiSplitClient ?? null)) data-fi-split="@json($fiSplitClient)" @endif
+                            data-nulta-cena="{{ ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) ? $composedCenaRaw : '' }}"
                             data-offer-unit="{{ $offerUnitRaw !== null ? $offerUnitRaw : '' }}"
                             data-composed-cena="{{ ((($writeSelectedToPredmer ?? false) || ($directMarginLabel ?? null) !== null) && $marginedUnit !== null && empty($hidePredmerPrices)) ? $marginedUnit : '' }}"
                             data-composed-ukupno="{{ ($writeSelectedToPredmer && $marginedTotal !== null && empty($hidePredmerPrices)) ? $marginedTotal : '' }}"
@@ -1624,6 +1644,43 @@
                                 <span class="oc-cell-original-label">Original</span>
                                 <span class="js-oc-cell-value" data-oc-original="{{ $pIspOrig !== '' ? $pIspOrig : '—' }}">{{ $pIspOrig !== '' ? $pIspOrig : '—' }}</span>
                             </td>
+                            @endif
+                            @if(! empty($showPositionTracking))
+                                @php
+                                    $nultaPercent = \App\Support\NultaKalkulacija::percent($comparison, (int) $lineId);
+                                    $nultaRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) ? $composedCenaRaw : null;
+                                    $nultaUkupno = ($nultaRaw !== null && $formulaQty !== null) ? round($nultaRaw * $formulaQty, 4) : null;
+                                    $nultaFiText = $nultaPercent === null
+                                        ? 'nije unesen'
+                                        : ('FI '.(abs($nultaPercent - round($nultaPercent)) < 0.0001
+                                            ? (string) (int) round($nultaPercent)
+                                            : rtrim(rtrim(number_format($nultaPercent, 2, ',', ''), '0'), ',')).'%');
+                                @endphp
+                                <td data-oc-nulta="fi" class="text-nowrap">
+                                    @if($nultaPercent === null)
+                                        <span class="text-muted @if(! empty($canAdjustSelectedFi)) js-oc-fi-edit @endif" @if(! empty($canAdjustSelectedFi)) role="button" tabindex="0" title="Unesi FI % na nultu jediničnu" @endif>nije unesen</span>
+                                    @else
+                                        <span class="oc-fi-badge js-oc-fi-badge @if(! empty($canAdjustSelectedFi)) js-oc-fi-edit @endif"
+                                              @if(! empty($canAdjustSelectedFi)) role="button" tabindex="0" @endif
+                                              title="FI na nultu jediničnu">{{ $nultaFiText }}</span>
+                                    @endif
+                                </td>
+                                @foreach($nultaColumns as $nultaCol)
+                                    @php $nultaKind = $nultaCol['kind'] ?? 'other'; @endphp
+                                    <td data-oc-nulta="{{ $nultaKind }}" @if($nultaKind === 'cena') class="js-oc-nulta-jc" @endif>
+                                        @if($nultaKind === 'cena')
+                                            <span class="js-oc-nulta-value">{{ $nultaRaw !== null ? $fmtPrice($nultaRaw) : '—' }}</span>
+                                        @elseif($nultaKind === 'ukupno')
+                                            <span class="js-oc-nulta-ukupno">{{ $nultaUkupno !== null ? $fmtPrice($nultaUkupno) : '—' }}</span>
+                                        @elseif($nultaKind === 'kolicina')
+                                            {{ $formulaQty !== null ? $fmt($formulaQty) : '—' }}
+                                        @elseif($nultaKind === 'jm')
+                                            {{ $row['jm'] ?? '—' }}
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                @endforeach
                             @endif
                             @include('offer-comparison.partials.bid-cells', ['appliedFi' => $appliedFi, 'fiBadgeLabel' => $fiBadgeLabel])
                         </tr>

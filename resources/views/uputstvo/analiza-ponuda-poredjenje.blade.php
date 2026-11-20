@@ -23,8 +23,7 @@
                     </p>
                     <div class="alert alert-warning">
                         <strong>Obračun.</strong>
-                        Izabrana jedinična je uneta izmena, inače cena iz ponude. Rad i materijal se saberu, pa ide FI.
-                        Ako se procenti razlikuju, svaka ponuda ima svoj FI. Direktan unos u predmer je cena bez FI i zamenjuje zbir ponuda.
+                        Izabrana jedinična ide u nultu kalkulaciju bez FI. Jedan FI, iz kolone ispred nulte, dodaje se na tu nultu jediničnu. FI se ne čuva na ponudi.
                         Svaka izmena ponovo računa vezane Excel formule, zbirne ćelije i rekapitulaciju sheeta. U njih ulazi poslednja uneta vrednost.
                         Redosled za tačan obračun: <strong>1. Obradi formule</strong> računa samo sheet koji je otvoren. Za drugi sheet otvori ga i klikni ponovo.
                         <strong>2. Učitaj rekapitulaciju</strong> ne računa, samo otvara Excel sheet da se zbirovi pročitaju.
@@ -87,7 +86,8 @@
                                         <li><strong>Formula obračuna</strong> — tri kolone predmera tendera u gridu:
                                             jedinična (npr. PRICE / CENA), količina (npr. QUANTITY / KOLIČINA) i cena ukupno.
                                             U zaglavlju te kolone dobijaju iste oznake.</li>
-                                        <li>Jedinična u predmeru prima izabranu cenu sa FI. Količina se samo čita. Cena ukupno u predmeru je njihov proizvod.</li>
+                                        <li>Ispred ponuda uvek stoje kolona <strong>FI</strong> i kolone <strong>nulte kalkulacije</strong> (isti skup kao ručna kalkulacija, bez opisa). U nultu jediničnu ide sirovi izbor. FI se dodaje samo na tu nultu jediničnu. Podrazumevani procenat je TEP 0. Ako nije unesen, piše <em>nije unesen</em>, a nulta i dalje prima sirovu cenu.</li>
+                                        <li>Sa FI je nulta jedinična puta (1 + FI/100). Taj obračun se upisuje u jediničnu i ukupno predmera, i odatle ulazi u formule, rekapitulaciju, FI listu i izlaznu. Ako procenat nije sačuvan, u predmer ulazi sirova nulta jedinična.</li>
                                         <li>Ista kolona ukupno kod ponude ostaje iznos iz fajla ponude. Obračun sa FI ne ide tamo.</li>
                                         <li><strong>Sheetovi rekapitulacije</strong> — čekirajte kolone zbira na sheetu koji je rekapitulacija, ne pozicija.</li>
                                         <li>Svaka izmena u ovom bloku se čuva odmah i osveži tabelu.</li>
@@ -166,8 +166,8 @@
                                         <li>Dupli klik na jediničnu cenu ponude bira tu ponudu za poziciju. Drugi dupli klik na istu je skida.</li>
                                         <li>Dupli klik na cenu predmera zadržava cenu investitora.</li>
                                         <li>Tip ponude određuje slot: puna ponuda, samo rad ili samo materijal. Rad i materijal mogu biti dve različite ponude.</li>
-                                        <li>Bez unetog FI izbor ponude ne prolazi.</li>
-                                        <li>Posle izbora, <strong>jedinična i ukupno</strong> u predmeru se odmah upišu: zbir izabranih jediničnih, pa FI. Isti prolaz računa vezane Excel formule i rekapitulaciju sheeta.</li>
+                                        <li>Izbor ne traži unet FI. Ponuda se pamti samo kao izabrana. FI se ne čuva na ponudi.</li>
+                                        <li>Izabrana jedinična, ili zbir izabranih, upisuje se u <strong>nultu kalkulaciju</strong> bez FI. Ukupno nulte je taj zbir puta količina predmera.</li>
                                         <li>Izbor se čuva odmah. Dugme <code>Sačuvaj verziju</code> pravi snimak, ne čeka se za sam izbor.</li>
                                     </ul>
                                 </div>

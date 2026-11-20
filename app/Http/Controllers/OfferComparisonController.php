@@ -2717,42 +2717,9 @@ class OfferComparisonController extends Controller
 
         $comparison->refresh();
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        $pecatLinije = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
         foreach ($predmerLines as $predmerLine) {
-            $pecatLinije[(string) $predmerLine['line_id']] = [
-                'bid_id' => (int) $bid->id,
-                'margin_percent' => $margin,
-                'cena' => $predmerLine['cena'],
-                'ukupno' => $predmerLine['ukupno'],
-            ];
+            $meta = \App\Support\NultaKalkulacija::remember($meta, (int) $predmerLine['line_id'], $margin);
         }
-        $meta['pecat_linije'] = $pecatLinije;
-        $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
-        $tepForSlots = $this->marginIsDefined($comparison) ? $this->marginPercent($comparison) : null;
-        foreach ($predmerLines as $predmerLine) {
-            $id = (string) $predmerLine['line_id'];
-            $freshLine = $lines->get((int) $predmerLine['line_id']);
-            $prev = is_array($izborFi[$id] ?? null) ? $izborFi[$id] : [];
-            $slots = [];
-            if ($freshLine instanceof OfferComparisonLine) {
-                $slots = PredmerFiSplit::recordStamp(
-                    $prev,
-                    isset($predmerLine['slot']) ? (string) $predmerLine['slot'] : null,
-                    (int) $bid->id,
-                    $margin,
-                    (int) ($freshLine->selected_rad_bid_id ?? 0),
-                    (int) ($freshLine->selected_materijal_bid_id ?? 0),
-                    $tepForSlots
-                );
-            }
-            $izborFi[$id] = [
-                'margin_percent' => $margin,
-                'at' => now()->toIso8601String(),
-                'source' => 'pecat',
-                'slots' => $slots,
-            ];
-        }
-        $meta['izbor_fi'] = $izborFi;
         $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
         foreach ($predmerLines as $predmerLine) {
             unset($predmerJcIzmena[(string) $predmerLine['line_id']]);
@@ -2770,13 +2737,6 @@ class OfferComparisonController extends Controller
         $pecatIstorija[] = $stampEvent;
         $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
         $comparison->update(['meta' => $meta]);
-        foreach ($predmerGridPrices as $price) {
-            $price['line']->update([
-                'predmer_cena' => $price['cena'],
-                'predmer_ukupno' => $price['ukupno'],
-            ]);
-        }
-        $this->writePredmerGridPrices($comparison, $predmerGridPrices);
 
         // Paint predmer with summed JC when both rad and materijal are selected.
         $freshComparison = $comparison->fresh(['tender', 'bids']);
@@ -2941,50 +2901,13 @@ class OfferComparisonController extends Controller
         }
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $qty = $this->quantityForTotal($comparison, $line, null);
-        $priced = StampPrice::apply($unit, $margin, $qty, $format);
-
-        if (! $isLineOverride && $slot !== null) {
-            $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, true, $unit);
-            $comparison->refresh();
-        }
+        $priced = [
+            'cena' => \App\Support\NultaKalkulacija::withFi($unit, $margin),
+            'ukupno' => ($qty !== null) ? round($qty * (float) \App\Support\NultaKalkulacija::withFi($unit, $margin), 4) : null,
+        ];
 
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
-        $pecatLinije = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
-        $pecatLinije[(string) $line->id] = [
-            'bid_id' => $isLineOverride ? 0 : $bidId,
-            'margin_percent' => $margin,
-            'cena' => $priced['cena'],
-            'ukupno' => $priced['ukupno'],
-            'at' => now()->toIso8601String(),
-            'source' => $isLineOverride ? 'predmer_fi_objedinjeno' : 'predmer_fi',
-            'unit' => $unit,
-            'objedinjeno' => $isLineOverride,
-        ];
-        $meta['pecat_linije'] = $pecatLinije;
-
-        $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
-        $izborFi[(string) $line->id] = [
-            'margin_percent' => $margin,
-            'at' => now()->toIso8601String(),
-            'source' => $isLineOverride ? 'predmer_fi_objedinjeno' : 'predmer_fi',
-            'slots' => [],
-        ];
-        $meta['izbor_fi'] = $izborFi;
-
-        $predmerJcIzmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
-        if ($isLineOverride) {
-            // Objedinjena izlazna JC na predmeru (R+M / multi) — ne dira pojedinačne ponude.
-            $predmerJcIzmena[(string) $line->id] = [
-                'cena' => $priced['cena'],
-                'ukupno' => $priced['ukupno'],
-                'unit' => $unit,
-                'margin_percent' => $margin,
-                'source' => 'objedinjeno',
-            ];
-        } else {
-            unset($predmerJcIzmena[(string) $line->id]);
-        }
-        $meta['predmer_jc_izmena'] = $predmerJcIzmena;
+        $meta = \App\Support\NultaKalkulacija::remember($meta, (int) $line->id, $margin);
 
         $sifra = trim((string) ($line->sifra ?: ($line->redni_broj ? 'rb '.$line->redni_broj : 'pozicija')));
         $lineText = $sifra.': '.OfferPriceFormat::format($unit, $format)
@@ -3021,10 +2944,12 @@ class OfferComparisonController extends Controller
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
         if (is_array($composedLine)) {
-            $composedLine['cena'] = $priced['cena'];
-            $composedLine['ukupno'] = $priced['ukupno'];
+            $raw = isset($composedLine['cena']) && is_numeric($composedLine['cena']) ? (float) $composedLine['cena'] : $unit;
+            $composedLine['nulta_cena'] = $raw;
+            $composedLine['nulta_ukupno'] = ($qty !== null) ? round($raw * $qty, 4) : null;
+            $composedLine['nulta_sa_fi'] = $priced['cena'];
+            $composedLine['nulta_fi'] = $margin;
             $composedLine['margin_percent'] = $margin;
-            $composedLine['source_bid_id'] = $bidId > 0 ? $bidId : ($composedLine['source_bid_id'] ?? null);
         }
 
         return response()->json([
@@ -4127,22 +4052,11 @@ class OfferComparisonController extends Controller
         }
 
         $izmenaPick = $this->storeJcIzmenaPick($comparison, $line, $bidId, $slot, $amount !== null, $amount);
-        $pecatPriced = $amount !== null
-            ? $this->refreshPecatSnapshotForLine($comparison->fresh(), $line->fresh(), $amount)
-            : null;
         try {
             $composedLine = $this->pricedLineForPredmer($comparison->fresh(['tender', 'bids']), $line->fresh());
         } catch (\Throwable $e) {
             report($e);
             $composedLine = $this->fallbackPricedLine($comparison, $line, $bidId, $amount);
-        }
-        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
-        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
-            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
-        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
-            $composedLine['cena'] = $pecatPriced['cena'];
-            $composedLine['ukupno'] = $pecatPriced['ukupno'];
-            $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
         }
 
         $freshLine = $line->fresh();
@@ -4228,35 +4142,19 @@ class OfferComparisonController extends Controller
         $sourceBidId = is_array($composedLine) && ! empty($composedLine['source_bid_id'])
             ? (int) $composedLine['source_bid_id']
             : null;
-        $lineMargin = $this->appliedMarginPercent($comparison, $line);
-        $fiSplit = $this->fiSplitPayload($comparison, $line);
-        if ($fiSplit !== null && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null)) {
-            $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-            $cena = OfferPriceFormat::round(
-                (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0),
-                $format
-            );
-            $qty = $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null);
-            $ukupno = $qty !== null ? round($qty * (float) $cena, 4) : $ukupno;
-            $margin = $lineMargin ?? 0.0;
-        } else {
-            $priced = $this->totalFromMarginedUnit(
-                $comparison,
-                $rawCena,
-                $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null),
-                $sourceBidId !== null,
-                $lineMargin
-            );
-            $cena = $priced['cena'];
-            $ukupno = $priced['ukupno'];
-            $margin = $priced['margin_percent'];
-        }
+        $lineMargin = $sourceBidId !== null ? $this->appliedMarginPercent($comparison, $line) : null;
+        $qty = $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null);
+        $nultaUk = ($rawCena !== null && $qty !== null) ? round($rawCena * $qty, 4) : null;
 
         return [
             'source_bid_id' => $sourceBidId,
-            'cena' => $cena,
-            'ukupno' => $ukupno,
-            'margin_percent' => $margin,
+            'cena' => $rawCena,
+            'ukupno' => $nultaUk,
+            'nulta_cena' => $rawCena,
+            'nulta_ukupno' => $nultaUk,
+            'nulta_sa_fi' => \App\Support\NultaKalkulacija::withFi($rawCena, $lineMargin),
+            'nulta_fi' => $lineMargin,
+            'margin_percent' => $lineMargin,
         ];
     }
 
@@ -4312,33 +4210,7 @@ class OfferComparisonController extends Controller
      */
     private function appliedMarginPercent(OfferComparison $comparison, OfferComparisonLine $line): ?float
     {
-        $lineId = (string) $line->id;
-        $pecat = is_array($comparison->meta['pecat_linije'][$lineId] ?? null)
-            ? $comparison->meta['pecat_linije'][$lineId]
-            : null;
-        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
-        $selected = array_values(array_filter([
-            (int) ($line->selected_bid_id ?? 0),
-            (int) ($line->selected_rad_bid_id ?? 0),
-            (int) ($line->selected_materijal_bid_id ?? 0),
-        ]));
-        $objedinjeno = ! empty($pecat['objedinjeno']) || (($pecat['source'] ?? '') === 'predmer_fi_objedinjeno');
-        if ($selected !== [] && isset($pecat['margin_percent'])
-            && ($objedinjeno || ($pecatBid > 0 && in_array($pecatBid, $selected, true)))) {
-            return round((float) $pecat['margin_percent'], 4);
-        }
-        $izbor = is_array($comparison->meta['izbor_fi'][$lineId] ?? null)
-            ? $comparison->meta['izbor_fi'][$lineId]
-            : null;
-        if ($selected !== [] && isset($izbor['margin_percent'])) {
-            return round((float) $izbor['margin_percent'], 4);
-        }
-        // Default: FI sa TEP 0.
-        if ($selected !== [] && $this->marginIsDefined($comparison)) {
-            return $this->marginPercent($comparison);
-        }
-
-        return null;
+        return \App\Support\NultaKalkulacija::percent($comparison, (int) $line->id);
     }
 
     private function rememberIzborFi(
@@ -5409,9 +5281,6 @@ class OfferComparisonController extends Controller
             if (! $line->in_predmer) {
                 return response()->json(['message' => 'Cena se ne može dodati jer pozicija nije uparena sa predmerom.'], 422);
             }
-            if (! $this->marginIsDefined($comparison)) {
-                return response()->json(['message' => 'FI nije unet. Unesi FI % u TEP 0 na tenderu, pa ponovo izaberi cenu.'], 422);
-            }
             $bid = $comparison->bids()->whereKey($bidId)->first();
             if (! $bid) {
                 return response()->json(['message' => 'Ponuda nije deo ovog poređenja.'], 422);
@@ -5452,27 +5321,7 @@ class OfferComparisonController extends Controller
             ($request->boolean('use_izmena') && $bidId !== null) ? $parsedIzmena : null
         );
         $line->refresh();
-        // Novi izbor cena → skini objedinjenu JC/FI izmenu sa predmera (ponovo važi zbir R/M).
         $this->clearObjedinjenaPredmerFi($comparison, $line);
-        $stillSelected = (int) ($line->selected_bid_id ?? 0) > 0
-            || (int) ($line->selected_rad_bid_id ?? 0) > 0
-            || (int) ($line->selected_materijal_bid_id ?? 0) > 0;
-        if (! $stillSelected) {
-            $this->rememberIzborFi($comparison, $line, null);
-        } elseif ($bidId !== null) {
-            // Default FI pri izboru = TEP 0, samo za ulogu koja se bira.
-            $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison), (string) $slot, $bidId);
-        } else {
-            $this->rememberIzborFi($comparison, $line, $this->marginPercent($comparison));
-        }
-        $unitForPecat = $parsedIzmena;
-        if ($unitForPecat === null && $bidId !== null && isset($value) && $value && $value->cena !== null && $value->cena !== '') {
-            $unitForPecat = (float) $value->cena;
-        }
-        $pecatPriced = null;
-        if ($stillSelected && $bidId !== null && $unitForPecat !== null) {
-            $pecatPriced = $this->refreshPecatSnapshotForLine($comparison->fresh(), $line->fresh(), $unitForPecat);
-        }
         $this->logPrep($comparison, 'izbor_cene', $bid
             ? 'Izabrana '.($bid->displayLabel())
             : 'Vraćena cena predmera', [
@@ -5488,41 +5337,18 @@ class OfferComparisonController extends Controller
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
         $margin = $this->appliedMarginPercent($comparison, $line);
-        if (is_array($composedLine) && ! empty($composedLine['source_bid_id']) && $margin !== null) {
-            $rawUnit = ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== ''
+        if (is_array($composedLine)) {
+            $rawUnit = ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '' && ! empty($composedLine['source_bid_id'])
                 ? (float) $composedLine['cena']
                 : null;
-            $priced = $this->totalFromMarginedUnit(
-                $comparison,
-                $rawUnit,
-                $this->quantityForTotal($comparison, $line, $composedLine),
-                true,
-                $margin
-            );
-            $composedLine['cena'] = $priced['cena'];
-            $composedLine['ukupno'] = $priced['ukupno'];
-            $composedLine['margin_percent'] = $priced['margin_percent'];
+            $qtyNow = $this->quantityForTotal($comparison, $line, $composedLine);
+            $composedLine['nulta_cena'] = $rawUnit;
+            $composedLine['nulta_ukupno'] = ($rawUnit !== null && $qtyNow !== null) ? round($rawUnit * $qtyNow, 4) : null;
+            $composedLine['nulta_sa_fi'] = \App\Support\NultaKalkulacija::withFi($rawUnit, $margin);
+            $composedLine['nulta_fi'] = $margin;
+            $composedLine['margin_percent'] = $margin;
         }
-        $fiSplit = $this->fiSplitPayload($comparison, $line);
-        if ($fiSplit !== null && is_array($composedLine)
-            && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null)) {
-            $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-            $splitCena = OfferPriceFormat::round(
-                (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0),
-                $format
-            );
-            $splitQty = $this->quantityForTotal($comparison, $line, $composedLine);
-            $composedLine['cena'] = $splitCena;
-            $composedLine['ukupno'] = $splitQty !== null ? round($splitQty * (float) $splitCena, 4) : null;
-        }
-        // Pečat jedne ponude ne sme da pregazi zbir rad + materijal.
-        $splitBoth = (int) ($line->selected_rad_bid_id ?? 0) > 0
-            && (int) ($line->selected_materijal_bid_id ?? 0) > 0;
-        if (! $splitBoth && is_array($pecatPriced) && is_array($composedLine)) {
-            $composedLine['cena'] = $pecatPriced['cena'];
-            $composedLine['ukupno'] = $pecatPriced['ukupno'];
-            $composedLine['margin_percent'] = $pecatPriced['margin_percent'];
-        }
+        $fiSplit = null;
         $coverage = $line->priceCoverage(
             $comparison->bids,
             $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
@@ -7015,59 +6841,6 @@ class OfferComparisonController extends Controller
         if ($qty === null) {
             return null;
         }
-        $lineId = (string) $line->id;
-        $izmena = is_array($comparison->meta['predmer_jc_izmena'][$lineId] ?? null)
-            ? $comparison->meta['predmer_jc_izmena'][$lineId]
-            : null;
-        // Direktan unos u jediničnu predmera zamenjuje zbir ponuda, i kad rad i materijal imaju različit FI.
-        if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
-            $entered = (float) $izmena['cena'];
-            $storedMargin = isset($izmena['margin_percent']) && is_numeric($izmena['margin_percent'])
-                ? (float) $izmena['margin_percent']
-                : null;
-            if (isset($izmena['unit']) && is_numeric($izmena['unit'])) {
-                $base = round($qty * (float) $izmena['unit'], 4);
-                $fi = round($qty * $entered, 4);
-                $margin = $storedMargin;
-            } else {
-                // Direktan unos bez posebno sačuvanog procenta i dalje nosi FI iz TEP 0.
-                $base = round($qty * $entered, 4);
-                $margin = $storedMargin ?? $this->savedTep0Margin($comparison);
-                if ($margin === null) {
-                    $fi = $base;
-                } else {
-                    $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
-                    $fi = $priced['ukupno'] !== null ? (float) $priced['ukupno'] : $base;
-                }
-            }
-
-            return [
-                'base' => $base,
-                'fi' => $fi,
-                'parts' => [['role' => '', 'margin' => $margin]],
-            ];
-        }
-        $fiSplit = $this->fiSplitPayload($comparison, $line);
-        $splitLive = $fiSplit !== null
-            && (($fiSplit['rad']['out'] ?? null) !== null || ($fiSplit['mat']['out'] ?? null) !== null);
-        if ($splitLive) {
-            $raw = (float) ($fiSplit['rad']['unit'] ?? 0) + (float) ($fiSplit['mat']['unit'] ?? 0);
-            $fiUnit = (float) ($fiSplit['rad']['out'] ?? 0) + (float) ($fiSplit['mat']['out'] ?? 0);
-            $parts = [];
-            if (isset($fiSplit['rad']['fi'])) {
-                $parts[] = ['role' => 'rad', 'margin' => (float) $fiSplit['rad']['fi']];
-            }
-            if (isset($fiSplit['mat']['fi'])) {
-                $parts[] = ['role' => 'mat', 'margin' => (float) $fiSplit['mat']['fi']];
-            }
-
-            return [
-                'base' => round($qty * $raw, 4),
-                'fi' => round($qty * $fiUnit, 4),
-                'parts' => $parts,
-            ];
-        }
-
         if (! isset($composedLine['cena']) || ! is_numeric($composedLine['cena'])) {
             return null;
         }
@@ -7146,7 +6919,7 @@ class OfferComparisonController extends Controller
             $selected = $comparison->lines
                 ->filter(fn ($line) => $line->in_predmer
                     && $comparison->lineCountsForObrada($line)
-                    && ($line->hasChosenPrice() || $this->lineHasDirectPredmerPrice($comparison, $line)))
+                    && $line->hasChosenPrice())
                 ->values();
             if ($selected->isEmpty()) {
                 continue;
@@ -7178,8 +6951,7 @@ class OfferComparisonController extends Controller
                 if (! $line) {
                     continue;
                 }
-                $directPredmer = $this->lineHasDirectPredmerPrice($comparison, $line);
-                if (! $directPredmer && (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '')) {
+                if (empty($composedLine['source_bid_id']) || ($composedLine['cena'] ?? null) === null || $composedLine['cena'] === '') {
                     continue;
                 }
                 $amounts = $this->listIzlaznaAmounts($comparison, $line, $composedLine);

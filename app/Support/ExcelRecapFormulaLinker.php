@@ -529,26 +529,8 @@ class ExcelRecapFormulaLinker
             );
             $cena = is_array($overlay) && isset($overlay['cena']) && is_numeric($overlay['cena']) ? (float) $overlay['cena'] : null;
             $ukupno = is_array($overlay) && isset($overlay['ukupno']) && is_numeric($overlay['ukupno']) ? (float) $overlay['ukupno'] : null;
-            // Uneta izmena izabrane ponude je broj koji formula čita, ne stari predmer.
-            $directPredmer = is_array($izmena[(string) $lineId] ?? null)
-                && isset($izmena[(string) $lineId]['cena'])
-                && is_numeric($izmena[(string) $lineId]['cena']);
-            if (! $directPredmer && $line instanceof OfferComparisonLine) {
-                $notedUnit = $this->selectedOfferUnit($comparison, $line, $rowNotes);
-                if ($notedUnit !== null) {
-                    $factor = $this->lineMarginFactor($line, $pecat, $izborFi, $this->marginFactor($comparison)) ?? 1.0;
-                    $cena = round($notedUnit * $factor, 4);
-                    $ukupno = null;
-                }
-            }
-            // Unos u ćeliju predmera važi i kad nijedna ponuda nije izabrana.
-            if ($cena === null) {
-                $fromPredmerCell = $this->amountFromNotes($rowNotes, $columns['cena'], ['p:cena']);
-                if ($fromPredmerCell !== null) {
-                    $cena = $fromPredmerCell;
-                    $ukupno = null;
-                }
-            }
+            // Izlazna jedinična je nulta sa FI. Direktan unos u predmer je ne zamenjuje.
+            $directPredmer = false;
             // Ručna izmena ukupno (note) ima prednost nad starim overlayjem.
             $ukupnoNote = $this->amountFromNotes($rowNotes, $columns['ukupno'], ['p:ukupno']);
             if ($ukupnoNote !== null) {
@@ -682,40 +664,8 @@ class ExcelRecapFormulaLinker
      */
     private function priceOverlay(?OfferComparisonLine $line, ?array $pecat, ?array $izmena, ?array $chosen): ?array
     {
-        if (is_array($izmena) && isset($izmena['cena']) && is_numeric($izmena['cena'])) {
-            return $izmena;
-        }
-        $radId = $line instanceof OfferComparisonLine ? (int) ($line->selected_rad_bid_id ?? 0) : 0;
-        $matId = $line instanceof OfferComparisonLine ? (int) ($line->selected_materijal_bid_id ?? 0) : 0;
-        // Rad + materijal: jedinična je zbir obe ponude (composer/chosen), ne samo pečat jedne.
-        $splitBoth = $radId > 0 && $matId > 0;
-        $pecatBid = (int) ($pecat['bid_id'] ?? 0);
-        $selected = $line instanceof OfferComparisonLine
-            ? array_filter([
-                (int) ($line->selected_bid_id ?? 0),
-                $radId,
-                $matId,
-            ])
-            : [];
-        if (! $splitBoth
-            && is_array($pecat)
-            && isset($pecat['cena'])
-            && is_numeric($pecat['cena'])
-            && $pecatBid > 0
-            && in_array($pecatBid, $selected, true)
-        ) {
-            return $pecat;
-        }
         if (is_array($chosen) && isset($chosen['cena']) && is_numeric($chosen['cena'])) {
             return $chosen;
-        }
-        if (is_array($pecat)
-            && isset($pecat['cena'])
-            && is_numeric($pecat['cena'])
-            && $pecatBid > 0
-            && in_array($pecatBid, $selected, true)
-        ) {
-            return $pecat;
         }
 
         return null;
@@ -755,7 +705,8 @@ class ExcelRecapFormulaLinker
             }
             $lineId = (int) ($row['line_id'] ?? 0);
             $line = $linesById->get($lineId);
-            $factor = $this->lineMarginFactor($line, $pecatLinije, $izborFi, $defaultFactor);
+            $percent = \App\Support\NultaKalkulacija::percent($comparison, $lineId);
+            $factor = \App\Support\NultaKalkulacija::factor($percent);
             if ($factor === null) {
                 continue;
             }

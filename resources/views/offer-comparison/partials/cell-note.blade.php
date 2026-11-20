@@ -44,6 +44,9 @@
     if ($fiShown === '') {
         $fiShown = trim((string) ($fiInline ?? ''));
     }
+    if (str_starts_with($cellKeyStr, 'b:')) {
+        $fiShown = '';
+    }
     if ($fiShown !== '' && $fiShown !== 'nije unesen') {
         $fiShown = str_starts_with($fiShown, 'FI') ? $fiShown : ('FI '.$fiShown.'%');
     }
