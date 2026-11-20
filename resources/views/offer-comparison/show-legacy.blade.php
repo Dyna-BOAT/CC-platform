@@ -77,6 +77,7 @@
 <style>
     .oc-cell-ok { background: #ffffff; }
     .oc-xl-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.68rem; line-height: 1.2; color: #0f5132; white-space: normal; word-break: break-all; }
+    td.oc-sum-mark { box-shadow: inset 0 0 0 2px #0b5ed7; background-color: #d6e6ff !important; }
     .oc-recap { border-collapse: collapse; background: #fff; }
     .oc-recap td, .oc-recap th { border: 1px solid #d9d9d9; padding: 2px 6px; vertical-align: bottom; white-space: nowrap; font-size: 0.82rem; }
     .oc-recap th { font-size: 0.68rem; color: #6c757d; text-align: center; font-weight: 600; background: #f8f9fa; }
@@ -8318,6 +8319,68 @@ document.addEventListener('click', function (e) {
         setTimeout(updateScrollBtns, 300);
         setTimeout(updateScrollBtns, 1000);
     }
+})();
+</script>
+<script>
+(function () {
+    var marked = [];
+    var current = null;
+    function colIndex(letters) {
+        var n = 0;
+        var s = String(letters || '').toUpperCase();
+        for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+        return n;
+    }
+    function rangesOf(text) {
+        var out = [];
+        var re = /([A-Z]{1,3})\s*(\d+)\s*(?::\s*([A-Z]{1,3})\s*(\d+))?/gi;
+        var m;
+        while ((m = re.exec(String(text || '')))) {
+            var c1 = colIndex(m[1]);
+            var r1 = parseInt(m[2], 10);
+            var c2 = m[3] ? colIndex(m[3]) : c1;
+            var r2 = m[4] ? parseInt(m[4], 10) : r1;
+            if (!c1 || !r1 || !c2 || !r2) continue;
+            out.push({ c1: Math.min(c1, c2), c2: Math.max(c1, c2), r1: Math.min(r1, r2), r2: Math.max(r1, r2) });
+        }
+        return out;
+    }
+    function clearMarks() {
+        marked.forEach(function (el) { el.classList.remove('oc-sum-mark'); });
+        marked = [];
+        current = null;
+    }
+    document.addEventListener('mouseover', function (event) {
+        var td = event.target.closest ? event.target.closest('td[data-oc-sum]') : null;
+        if (!td || td === current) return;
+        clearMarks();
+        current = td;
+        var raw = String(td.getAttribute('data-oc-sum') || '').replace(/"[^"]*"/g, '').replace(/(?:'[^']+'|[A-Za-z0-9_ ]+)!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?/gi, '');
+        var ranges = rangesOf(raw);
+        var block = td.closest('.js-oc-sheet-block') || td.closest('table') || document;
+        block.querySelectorAll('td[data-oc-addr]').forEach(function (el) {
+            if (el === td) return;
+            var addr = /^([A-Z]{1,3})(\d+)$/i.exec(String(el.getAttribute('data-oc-addr') || ''));
+            if (!addr) return;
+            var c = colIndex(addr[1]);
+            var r = parseInt(addr[2], 10);
+            for (var i = 0; i < ranges.length; i++) {
+                var range = ranges[i];
+                if (c >= range.c1 && c <= range.c2 && r >= range.r1 && r <= range.r2) {
+                    el.classList.add('oc-sum-mark');
+                    marked.push(el);
+                    break;
+                }
+            }
+        });
+    });
+    document.addEventListener('mouseout', function (event) {
+        var td = event.target.closest ? event.target.closest('td[data-oc-sum]') : null;
+        if (!td || td !== current) return;
+        var next = event.relatedTarget;
+        if (next && td.contains(next)) return;
+        clearMarks();
+    });
 })();
 </script>
 @endpush

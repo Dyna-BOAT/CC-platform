@@ -240,6 +240,7 @@
                                     if ($formula !== '') {
                                         $hover = trim($address.' — '.$formula);
                                     }
+                                    $sumMark = preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) === 1 ? $formula : '';
                                     $isUnitPrice = ! $formulaCellsOnly && $formula === '' && ! $isTotalColumn && $offerCenaIndex !== null && $gridIndex === $offerCenaIndex;
                                     $isKolCell = ! $formulaCellsOnly && $offerKolIndex !== null && $gridIndex === $offerKolIndex;
                                     $unitOriginal = $text;
@@ -277,6 +278,7 @@
                                     data-oc-col="g-{{ $gridIndex }}"
                                     @if($hover !== '') title="{{ $hover }}" @endif
                                     @if($address !== '') data-oc-addr="{{ $address }}" @endif
+                                    @if($sumMark !== '') data-oc-sum="{{ $sumMark }}" @endif
                                     @if((int) ($cell['rs'] ?? 1) > 1 && empty($recapRow['inserts'])) rowspan="{{ (int) $cell['rs'] }}" @endif
                                     @if((int) ($cell['cs'] ?? 1) > 1) colspan="{{ (int) $cell['cs'] }}" @endif
                                     @if($ocRecapCss($style) !== '') style="{{ $ocRecapCss($style) }}" @endif

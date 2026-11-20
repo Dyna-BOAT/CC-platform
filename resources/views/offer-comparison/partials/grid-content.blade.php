@@ -944,14 +944,20 @@
                                                                 $layoutAddr = '';
                                                             }
                                                         }
+                                                        $layoutTitle = $layoutAddr;
+                                                        if ($layoutFormula !== '') {
+                                                            $layoutTitle = trim(($layoutAddr !== '' ? $layoutAddr.' — ' : '').$layoutFormula);
+                                                        }
                                                     @endphp
                                                     <td data-oc-col="g-{{ $layoutIndex }}"
-                                                        @if($layoutAddr !== '') title="{{ $layoutAddr }}" data-oc-addr="{{ $layoutAddr }}" @endif
+                                                        @if($layoutTitle !== '') title="{{ $layoutTitle }}" @endif
+                                                        @if($layoutAddr !== '') data-oc-addr="{{ $layoutAddr }}" @endif
+                                                        @if($layoutIsSum) data-oc-sum="{{ $layoutFormula }}" @endif
                                                         @if((int) ($layoutCell['cs'] ?? 1) > 1) colspan="{{ (int) $layoutCell['cs'] }}" @endif
                                                         @if((int) ($layoutCell['rs'] ?? 1) > 1) rowspan="{{ (int) $layoutCell['rs'] }}" @endif>
-                                                        <span class="js-oc-cell-value" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutText }}</span>
+                                                        <span class="js-oc-cell-value" @if($layoutTitle !== '') title="{{ $layoutTitle }}" @endif>{{ $layoutText }}</span>
                                                         @if($layoutFormula !== '')
-                                                            <div class="oc-xl-formula" @if($layoutAddr !== '') title="{{ $layoutAddr }}" @endif>{{ $layoutFormula }}</div>
+                                                            <div class="oc-xl-formula" @if($layoutTitle !== '') title="{{ $layoutTitle }}" @endif>{{ $layoutFormula }}</div>
                                                         @endif
                                                     </td>
                                                 @endforeach
@@ -1311,6 +1317,11 @@
                                                 $excelAddr = '';
                                             }
                                         }
+                                        $formulaTitle = $excelAddr;
+                                        if ($formulaText !== '') {
+                                            $formulaTitle = trim(($excelAddr !== '' ? $excelAddr.' — ' : '').$formulaText);
+                                        }
+                                        $formulaIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $formulaText) === 1;
                                         if (! \App\Support\PredmerSifra::isSpacedCode($gridCell) && ! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
                                             $linkedPrice = $fmtPrice($recapFormulaNumber);
                                             $displayPrice = $linkedPrice;
@@ -1379,7 +1390,9 @@
                                     @endif
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
-                                        @if($excelAddr !== '') title="{{ $excelAddr }}" data-oc-addr="{{ $excelAddr }}" @endif
+                                        @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif
+                                        @if($excelAddr !== '') data-oc-addr="{{ $excelAddr }}" @endif
+                                        @if($formulaIsSum) data-oc-sum="{{ $formulaText }}" @endif
                                         @if(isset($pinIndexes[(int) $cellIndex])) data-oc-pin="g-{{ (int) $cellIndex }}" @endif
                                         @if($isSifraCell) data-oc-field="sifra" @endif
                                         @if($isPriceCell) data-bid-id="" @endif>
@@ -1420,7 +1433,7 @@
                                         @if($isSifraCell)
                                             <span class="js-oc-cell-value fw-semibold"
                                                   data-oc-original="{{ $gridCell }}"
-                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>{{ $cellNoteTextDual !== '' ? $cellNoteTextDual : ($gridCell !== '' ? $gridCell : '—') }}</span>
+                                                  @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif>{{ $cellNoteTextDual !== '' ? $cellNoteTextDual : ($gridCell !== '' ? $gridCell : '—') }}</span>
                                             @if($cellNoteTextDual !== '' && $cellNoteTextDual !== $gridCell)
                                                 <div class="text-muted small js-oc-sifra-bilo">Bilo: {{ $gridCell !== '' ? $gridCell : '—' }}</div>
                                             @endif
@@ -1431,16 +1444,16 @@
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  @if($excelAddr !== '' && empty($blankPriceColumn)) title="{{ $excelAddr }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
+                                                  @if($formulaTitle !== '' && empty($blankPriceColumn)) title="{{ $formulaTitle }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
                                         @else
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value"
-                                                  @if($excelAddr !== '') title="{{ $excelAddr }}" @endif
+                                                  @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif
                                                   @if($predmerKind) data-oc-predmer-kind="{{ $predmerKind }}" @endif
-                                                  data-oc-original="{{ $gridCell !== '' ? $gridCell : '' }}">{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($excelAddr !== '') title="{{ $excelAddr }}" @endif>—</span>@endif
+                                                  data-oc-original="{{ $gridCell !== '' ? $gridCell : '' }}">{{ $gridCell !== '' ? $gridCell : '' }}</span>@if($gridCell === '')<span class="text-muted" @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif>—</span>@endif
                                         @endif
                                         @if($formulaText !== '' && (empty($hidePredmerPrices) || ! $isPriceCell))
-                                            <div class="oc-xl-formula" title="{{ $excelAddr !== '' ? $excelAddr : 'Formula iz Excela' }}">{{ $formulaText }}</div>
+                                            <div class="oc-xl-formula" title="{{ $formulaTitle !== '' ? $formulaTitle : 'Formula iz Excela' }}">{{ $formulaText }}</div>
                                         @endif
                                     </td>
                                 @endforeach
