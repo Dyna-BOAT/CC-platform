@@ -4669,16 +4669,13 @@ document.addEventListener('click', function (e) {
                     const badgeText = fiLabel === 'nije unesen'
                         ? 'nije unesen'
                         : (fiLabel !== '' ? ('FI ' + fiLabel + '%') : (Number.isFinite(directN) ? ('FI ' + (Math.abs(directN - Math.round(directN)) < 0.0001 ? String(Math.round(directN)) : String(directN).replace('.', ',')) + '%') : ''));
-                    if (fiAnchor && fiAnchor.parentElement && badgeText !== '') {
-                        const canAdjust = gridEl && gridEl.getAttribute('data-can-adjust-fi') === '1' && fiLabel !== 'nije unesen';
+                    if (fiAnchor && fiAnchor.parentElement && badgeText !== '' && fiLabel !== 'nije unesen') {
                         const badge = document.createElement('span');
-                        badge.className = 'oc-fi-badge js-oc-fi-badge' + (canAdjust ? ' js-oc-fi-edit' : '');
-                        badge.title = canAdjust ? 'Izmena FI % ili jedinične cene' : (fiLabel === 'nije unesen' ? 'FI nije unesen' : 'FI iz TEP 0');
+                        badge.className = 'oc-fi-badge js-oc-fi-badge js-oc-fi-edit';
+                        badge.title = 'Izmena FI % ili jedinične cene';
                         badge.textContent = badgeText;
-                        if (canAdjust) {
-                            badge.setAttribute('role', 'button');
-                            badge.tabIndex = 0;
-                        }
+                        badge.setAttribute('role', 'button');
+                        badge.tabIndex = 0;
                         fiAnchor.insertAdjacentElement('afterend', badge);
                         tr.setAttribute('data-applied-fi', String(directN));
                         const preFi = data.recalc_lines && data.recalc_lines[0] ? data.recalc_lines[0].unit : null;
@@ -6273,14 +6270,15 @@ document.addEventListener('click', function (e) {
                 ? (predmerCena.closest('td') || tr).querySelector('.js-oc-cell-note:not(.d-none) .js-oc-cell-note-text')
                 : null;
             if ((izmenaText || (predmerCena && predmerCena.parentElement)) && (combo || text)) {
+                const onIzmena = !!izmenaText;
                 const badge = document.createElement(combo ? 'button' : 'span');
                 if (combo) badge.type = 'button';
-                badge.className = 'oc-fi-badge js-oc-fi-badge' + (combo ? ' oc-fi-split js-oc-fi-combo' : '') + (!combo && canAdjustFi ? ' js-oc-fi-edit' : '');
+                badge.className = 'oc-fi-badge js-oc-fi-badge' + (combo ? ' oc-fi-split js-oc-fi-combo' : '') + ((!combo && (canAdjustFi || onIzmena)) ? ' js-oc-fi-edit' : '');
                 badge.textContent = combo || text;
                 badge.title = combo
                     ? 'Klik za obračun izabranih cena'
-                    : (canAdjustFi ? 'Izmena FI % ili jedinične cene' : 'FI dodat pri izboru / pečatu');
-                if (!combo && canAdjustFi) {
+                    : 'Izmena FI % ili jedinične cene';
+                if (!combo && (canAdjustFi || onIzmena)) {
                     badge.setAttribute('role', 'button');
                     badge.tabIndex = 0;
                 }
@@ -7028,7 +7026,7 @@ document.addEventListener('click', function (e) {
         });
 
         (function bindPredmerFiEdit() {
-            if (!gridRoot || gridRoot.getAttribute('data-can-adjust-fi') !== '1') return;
+            if (!gridRoot) return;
             const modalEl = document.getElementById('ocPredmerFiModal');
             const unitInput = document.getElementById('oc-predmer-fi-unit');
             const marginInput = document.getElementById('oc-predmer-fi-margin');
