@@ -537,6 +537,14 @@ class ExcelRecapFormulaLinker
                     $ukupno = null;
                 }
             }
+            // Unos u ćeliju predmera važi i kad nijedna ponuda nije izabrana.
+            if ($cena === null) {
+                $fromPredmerCell = $this->amountFromNotes($rowNotes, $columns['cena'], ['p:cena']);
+                if ($fromPredmerCell !== null) {
+                    $cena = $fromPredmerCell;
+                    $ukupno = null;
+                }
+            }
             // Ručna izmena ukupno (note) ima prednost nad starim overlayjem.
             $ukupnoNote = $this->amountFromNotes($rowNotes, $columns['ukupno'], ['p:ukupno']);
             if ($ukupnoNote !== null) {

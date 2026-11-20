@@ -124,7 +124,7 @@
     @endif
     <div class="js-oc-cell-note oc-cell-note {{ $showDualValues ? 'oc-cell-izmena-value' : '' }} {{ $isJcPick ? 'js-oc-izmena-pick' : '' }} {{ ($izmenaActive ?? false) ? 'oc-izmena-picked' : '' }} {{ $showNoteText ? '' : 'd-none' }}"
          @if($isJcPick) data-bid-id="{{ (int) $pickBidId }}" @endif
-         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span>@if($showNoteText && $fiShown !== '')@if(! empty($fiClickable) && $fiShown !== 'nije unesen')<button type="button" class="oc-fi-on-izmena js-oc-fi-edit" title="Izmena FI %">{{ $fiShown }}</button>@else<span class="oc-fi-on-izmena">{{ $fiShown }}</span>@endif@endif</div>
+         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span>@if($showNoteText && $fiShown !== '' && $fiShown !== 'nije unesen')<span class="oc-fi-badge js-oc-fi-badge{{ ! empty($fiClickable) ? ' js-oc-fi-edit' : '' }}" @if(! empty($fiClickable)) role="button" tabindex="0" @endif title="Izmena FI % ili jedinične cene">{{ $fiShown }}</span>@endif</div>
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
             @if($isSingleLineEdit)

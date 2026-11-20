@@ -4680,16 +4680,6 @@ document.addEventListener('click', function (e) {
                             badge.tabIndex = 0;
                         }
                         fiAnchor.insertAdjacentElement('afterend', badge);
-                        if (noteBox && badgeText !== '') {
-                            let shown = noteBox.querySelector('.oc-fi-on-izmena');
-                            if (!shown) {
-                                shown = document.createElement('span');
-                                shown.className = 'oc-fi-on-izmena';
-                                const after = noteBox.querySelector('.js-oc-cell-note-text') || noteBox;
-                                after.insertAdjacentElement('afterend', shown);
-                            }
-                            shown.textContent = badgeText;
-                        }
                         tr.setAttribute('data-applied-fi', String(directN));
                         const preFi = data.recalc_lines && data.recalc_lines[0] ? data.recalc_lines[0].unit : null;
                         if (preFi !== null && preFi !== undefined && preFi !== '') {
@@ -5424,11 +5414,20 @@ document.addEventListener('click', function (e) {
             || !!(qtyJmKind && qtyJmKind.closest('td') === host)
             || host.getAttribute('data-bid-kind') === 'kolicina'
             || host.getAttribute('data-bid-kind') === 'jm';
-        if (pencil && !isQtyJmPencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
+        const pencilRow = host.closest('tr.js-cmp-row');
+        const rowHasOffer = !!(pencilRow && (
+            pencilRow.getAttribute('data-selected-bid')
+            || pencilRow.getAttribute('data-selected-rad')
+            || pencilRow.getAttribute('data-selected-mat')
+            || pencilRow.getAttribute('data-selected-bids')
+            || pencilRow.getAttribute('data-selected-rads')
+            || pencilRow.getAttribute('data-selected-mats')
+        ));
+        // Bez izabrane ponude olovka upisuje vrednost ćelije predmera. FI popup ostaje kad ponuda jeste izabrana.
+        if (pencil && rowHasOffer && !isQtyJmPencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
             || (toolsForPencil && toolsForPencil.getAttribute('data-oc-fi-popup') === '1'))) {
-            const tr = host.closest('tr.js-cmp-row');
-            if (tr && typeof window.ocOpenPredmerFi === 'function') {
-                window.ocOpenPredmerFi(tr);
+            if (pencilRow && typeof window.ocOpenPredmerFi === 'function') {
+                window.ocOpenPredmerFi(pencilRow);
                 return;
             }
         }

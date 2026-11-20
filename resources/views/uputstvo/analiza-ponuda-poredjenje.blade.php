@@ -184,7 +184,7 @@
                                     <ul class="mb-0">
                                         <li><strong>Olovka</strong> otvara polje na toj ćeliji. Tekst se čuva čim izađete iz polja ili pritisnete Enter. Escape vraća prethodni tekst. <code>Otkaži</code> zatvara unos bez čuvanja.</li>
                                         <li><strong>Stoperica</strong> otvara prozor <em>Istorija izmena</em> za tu ćeliju. Svaki upis olovkom ili digitronom ostaje: ko, kada i tekst. Najnovija izmena je prva. Brisanje je red <em>Obrisano</em>.</li>
-                                        <li>Svaka izmena ćelije ponovo računa formule koje je čitaju, zbir tog reda i rekapitulaciju sheeta. U njih ulazi poslednja uneta vrednost. Ako je izmena na jediničnoj već izabrane ponude, predmer se preračuna: zbir sirovih jediničnih, zatim FI (ako se FI rada i materijala razlikuje, svaka ponuda dobije svoj FI). Ukupno reda je ta jedinična puta količina.</li>
+                                        <li>Ćelija predmera može da se izmeni i kad nijedna ponuda nije izabrana. Ta uneta vrednost ulazi u formule. Svaka izmena ćelije ponovo računa formule koje je čitaju, zbir tog reda i rekapitulaciju sheeta. U njih ulazi poslednja uneta vrednost. Ako je izmena na jediničnoj već izabrane ponude, predmer se preračuna: zbir sirovih jediničnih, zatim FI (ako se FI rada i materijala razlikuje, svaka ponuda dobije svoj FI). Ukupno reda je ta jedinična puta količina.</li>
                                         <li>Dupli klik na tu brojčanu izmenu bira nju kao cenu, umesto iznosa iz fajla ponude.</li>
                                     </ul>
                                 </div>
