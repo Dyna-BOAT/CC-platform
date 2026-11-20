@@ -36,6 +36,13 @@
         || ! empty($showOriginalAndIzmena)
     );
     $showNoteText = ! $valueReplacesCell && $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
+    $fiShown = is_array($note ?? null) ? trim((string) ($note['fi_label'] ?? '')) : '';
+    if ($fiShown === '') {
+        $fiShown = trim((string) ($fiInline ?? ''));
+    }
+    if ($fiShown !== '' && $fiShown !== 'nije unesen') {
+        $fiShown = str_starts_with($fiShown, 'FI') ? $fiShown : ('FI '.$fiShown.'%');
+    }
 @endphp
 @php
     $typeLabels = ['rad' => 'R', 'materijal' => 'M', 'radimaterijal' => 'RM'];
@@ -113,7 +120,7 @@
     @endif
     <div class="js-oc-cell-note oc-cell-note {{ $showDualValues ? 'oc-cell-izmena-value' : '' }} {{ $isJcPick ? 'js-oc-izmena-pick' : '' }} {{ ($izmenaActive ?? false) ? 'oc-izmena-picked' : '' }} {{ $showNoteText ? '' : 'd-none' }}"
          @if($isJcPick) data-bid-id="{{ (int) $pickBidId }}" @endif
-         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span>@if($showNoteText && ! empty($fiBadgeHtml)){!! $fiBadgeHtml !!}@endif</div>
+         @if($noteTitle !== '') title="{{ $noteTitle }}" @endif>@if($showDualValues && $noteText !== '')<span class="oc-cell-izmena-label">Izmena</span>@endif<span class="js-oc-cell-note-text">{{ $noteText }}</span>@if($showNoteText && $fiShown !== '')@if(! empty($fiClickable) && $fiShown !== 'nije unesen')<button type="button" class="oc-fi-on-izmena js-oc-fi-edit" title="Izmena FI %">{{ $fiShown }}</button>@else<span class="oc-fi-on-izmena">{{ $fiShown }}</span>@endif@endif</div>
     @if($canWrite ?? false)
         <div class="js-oc-cell-editor d-none">
             @if($isSingleLineEdit)

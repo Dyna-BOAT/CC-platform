@@ -1331,6 +1331,33 @@
                                         $dualPriceOrOther = $cellNoteTextDual !== '' && ! $isSifraCell;
                                         $showDualPredmer = ! $isSifraCell && ($isKolicinaCell || $isJmCell || $isCenaCell || (! $isPriceCell));
                                         $cenaIzmenaVisible = $isCenaCell && $cellNoteTextDual !== '' && $showDualPredmer;
+                                        $fiInline = '';
+                                        $noteAmount = $cellNoteTextDual !== '' ? \App\Support\LocalizedNumber::parse($cellNoteTextDual) : null;
+                                        $noteMatchesDirect = false;
+                                        if ($noteAmount !== null && is_array($predmerJcIzmena ?? null)) {
+                                            foreach (['cena', 'unit'] as $directKey) {
+                                                if (isset($predmerJcIzmena[$directKey]) && is_numeric($predmerJcIzmena[$directKey])
+                                                    && abs($noteAmount - (float) $predmerJcIzmena[$directKey]) < 0.05) {
+                                                    $noteMatchesDirect = true;
+                                                }
+                                            }
+                                        }
+                                        $directFiCell = $isCenaCell || $noteMatchesDirect;
+                                        if ($cellNoteTextDual !== '' && empty($hidePredmerPrices) && $directFiCell) {
+                                            $inlinePct = null;
+                                            if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['margin_percent']) && is_numeric($predmerJcIzmena['margin_percent'])) {
+                                                $inlinePct = (float) $predmerJcIzmena['margin_percent'];
+                                            } elseif (! empty($marginDefined)) {
+                                                $inlinePct = (float) ($marginPercent ?? 0);
+                                            }
+                                            if ($inlinePct !== null) {
+                                                $fiInline = abs($inlinePct - round($inlinePct)) < 0.0001
+                                                    ? (string) (int) round($inlinePct)
+                                                    : rtrim(rtrim(number_format($inlinePct, 2, ',', ''), '0'), ',');
+                                            } else {
+                                                $fiInline = 'nije unesen';
+                                            }
+                                        }
                                         $cenaFiHtml = ($isCenaCell && empty($hidePredmerPrices)) ? ($predmerFiBadgeHtml ?? '') : '';
                                         if ($cenaFiHtml === '' && $cenaIzmenaVisible && empty($hidePredmerPrices)) {
                                             $noteFiKnown = ! empty($marginDefined);
@@ -1361,8 +1388,10 @@
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
-                                            'fiEdit' => $isCenaCell && ($canOpenFiForm || $cenaFiHtml !== ''),
+                                            'fiEdit' => ! empty($canAdjustSelectedFi) && ($isCenaCell || $noteMatchesDirect || $fiInline !== ''),
+                                            'fiClickable' => ! empty($canAdjustSelectedFi),
                                             'digitron' => $isCenaCell,
+                                            'fiInline' => $fiInline,
                                             'fiBadgeHtml' => $cenaIzmenaVisible ? $cenaFiHtml : '',
                                             'showOriginalAndIzmena' => $showDualPredmer,
                                             'valueReplacesCell' => $isSifraCell,
@@ -1508,6 +1537,22 @@
                                 data-bid-id="">
                                 @php
                                     $pCenaIzmenaVisible = $pCenaNote !== '';
+                                    $pFiInline = '';
+                                    if ($pCenaNote !== '' && empty($hidePredmerPrices)) {
+                                        if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['margin_percent']) && is_numeric($predmerJcIzmena['margin_percent'])) {
+                                            $pPct = (float) $predmerJcIzmena['margin_percent'];
+                                            $pFiInline = abs($pPct - round($pPct)) < 0.0001
+                                                ? (string) (int) round($pPct)
+                                                : rtrim(rtrim(number_format($pPct, 2, ',', ''), '0'), ',');
+                                        } elseif (! empty($marginDefined)) {
+                                            $pPct = (float) ($marginPercent ?? 0);
+                                            $pFiInline = abs($pPct - round($pPct)) < 0.0001
+                                                ? (string) (int) round($pPct)
+                                                : rtrim(rtrim(number_format($pPct, 2, ',', ''), '0'), ',');
+                                        } else {
+                                            $pFiInline = 'nije unesen';
+                                        }
+                                    }
                                     $pCenaFiHtml = $predmerFiBadgeHtml ?? '';
                                     if ($pCenaFiHtml === '' && $pCenaIzmenaVisible && empty($hidePredmerPrices)) {
                                         $noteFiKnown = ! empty($marginDefined);
@@ -1529,8 +1574,10 @@
                                     'cellKey' => 'p:cena',
                                     'note' => $rowNotes['p:cena'] ?? null,
                                     'canWrite' => $canWriteCell,
-                                    'fiEdit' => $canOpenFiForm || $pCenaFiHtml !== '',
+                                    'fiEdit' => ! empty($canAdjustSelectedFi),
+                                    'fiClickable' => ! empty($canAdjustSelectedFi),
                                     'digitron' => true,
+                                    'fiInline' => $pFiInline,
                                     'fiBadgeHtml' => $pCenaIzmenaVisible ? $pCenaFiHtml : '',
                                     'showOriginalAndIzmena' => true,
                                     'valueReplacesCell' => false,

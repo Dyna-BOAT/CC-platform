@@ -2346,7 +2346,13 @@ class OfferComparisonController extends Controller
         }
         if ($pricedNote) {
             $keepOriginal = true;
-            $this->writeCellNoteDisplay($comparison, $matchKey, $cellKey, (string) $predmer['display_text']);
+            $this->writeCellNoteDisplay(
+                $comparison,
+                $matchKey,
+                $cellKey,
+                (string) $predmer['display_text'],
+                (string) ($predmer['fi_label'] ?? '')
+            );
             if (is_array($saved)) {
                 $saved['text'] = (string) $predmer['display_text'];
             }
@@ -3549,7 +3555,7 @@ class OfferComparisonController extends Controller
         ];
     }
 
-    private function writeCellNoteDisplay(OfferComparison $comparison, string $matchKey, string $cellKey, string $text): void
+    private function writeCellNoteDisplay(OfferComparison $comparison, string $matchKey, string $cellKey, string $text, string $fiLabel = ''): void
     {
         $fresh = $comparison->fresh();
         if (! $fresh) {
@@ -3563,6 +3569,11 @@ class OfferComparisonController extends Controller
             return;
         }
         $note['text'] = $text;
+        if ($fiLabel !== '') {
+            $note['fi_label'] = $fiLabel;
+        } else {
+            unset($note['fi_label']);
+        }
         $rowNotes[$cellKey] = $note;
         $notes[$matchKey] = $rowNotes;
         $meta['cell_notes'] = $notes;

@@ -368,6 +368,22 @@
         color: #ffd400;
         border-color: #13243a;
     }
+    .oc-fi-on-izmena {
+        display: inline-block;
+        margin-left: 0.35rem;
+        padding: 0 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: #13243a;
+        background: #ffd400;
+        border: 1px solid #13243a;
+        vertical-align: baseline;
+    }
+    button.oc-fi-on-izmena {
+        cursor: pointer;
+        font-family: inherit;
+    }
     .oc-cell-note.oc-cell-izmena-value .oc-cell-izmena-label {
         color: #997404;
         font-weight: 500;
@@ -4656,6 +4672,16 @@ document.addEventListener('click', function (e) {
                             badge.tabIndex = 0;
                         }
                         fiAnchor.insertAdjacentElement('afterend', badge);
+                        if (noteBox && badgeText !== '') {
+                            let shown = noteBox.querySelector('.oc-fi-on-izmena');
+                            if (!shown) {
+                                shown = document.createElement('span');
+                                shown.className = 'oc-fi-on-izmena';
+                                const after = noteBox.querySelector('.js-oc-cell-note-text') || noteBox;
+                                after.insertAdjacentElement('afterend', shown);
+                            }
+                            shown.textContent = badgeText;
+                        }
                         tr.setAttribute('data-applied-fi', String(directN));
                         const preFi = data.recalc_lines && data.recalc_lines[0] ? data.recalc_lines[0].unit : null;
                         if (preFi !== null && preFi !== undefined && preFi !== '') {
