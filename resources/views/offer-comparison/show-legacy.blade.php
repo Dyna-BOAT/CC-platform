@@ -1335,7 +1335,7 @@
                     <button type="button"
                             class="btn btn-sm btn-outline-secondary"
                             id="oc-run-formulas"
-                            title="Formule izmenjenog reda i ćelije povezane pri uvozu. Bez čekajućih izmena prolazi ceo workbook.">
+                            title="Računa sve Excel formule, uključujući zbirne.">
                         <i class="bi bi-arrow-repeat"></i>
                         Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
@@ -3790,7 +3790,8 @@ window.ocPaintFormulaCells = function (list) {
                 && value.getAttribute('data-oc-predmer-kind') === 'cena') {
                 return;
             }
-            if (next === 0 && previous !== null && Math.abs(previous) >= 0.0000001) return;
+            if (next === 0 && previous !== null && Math.abs(previous) >= 0.0000001
+                && value.getAttribute('data-oc-predmer-kind') === 'cena') return;
             value.textContent = cell.formatted;
         };
         if (cell.addr) {
@@ -6778,7 +6779,7 @@ document.addEventListener('click', function (e) {
                             'X-CSRF-TOKEN': csrf,
                             'X-Requested-With': 'XMLHttpRequest'
                         },
-                        body: JSON.stringify({ origins: formulaOrigins.slice() })
+                        body: JSON.stringify({ origins: options.full ? [] : formulaOrigins.slice() })
                     }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
                         .then(function (result) {
                             if (seq !== formulaRefreshSeq) {
@@ -6893,7 +6894,7 @@ document.addEventListener('click', function (e) {
                 if (formulaRunTimer) clearInterval(formulaRunTimer);
                 paintFormulaRun('busy');
                 formulaRunTimer = setInterval(function () { paintFormulaRun('busy'); }, 1000);
-                scheduleFormulaRefresh({ label: 'Formule…' }).then(function (ok) {
+                scheduleFormulaRefresh({ label: 'Formule…', full: true }).then(function (ok) {
                     if (ok) {
                         formulaEditPending = 0;
                         paintFormulaButton('Formule gotove. Excel veze i rekapitulacija su u ovom prolazu.');

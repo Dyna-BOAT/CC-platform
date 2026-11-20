@@ -363,7 +363,7 @@
                                         </a>
                                     @endif
                                     @if($draftRows->count() < 2)
-                                        <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap">
+                                        <a href="{{ route('offer-comparison.show', $c) }}" class="btn btn-outline-primary btn-sm text-nowrap" target="_blank" rel="noopener">
                                             <i class="bi bi-box-arrow-up-right"></i> Otvori
                                         </a>
                                     @endif

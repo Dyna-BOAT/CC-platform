@@ -66,8 +66,10 @@ class ExcelFormulaLinks
                     } catch (\Throwable) {
                         continue;
                     }
-                    $refs = is_array($storedLinks[$coord] ?? null)
-                        ? $this->normalizeStored($storedLinks[$coord], $sheet)
+                    $stored = is_array($storedLinks[$coord] ?? null) ? $storedLinks[$coord] : null;
+                    // Zbir (SUM) uvek čitamo iz same formule, da opseg koji pokriva izmenu uđe u prolaz.
+                    $refs = (is_array($stored) && preg_match('/\bSUM(?:IF)?\s*\(/i', $formula) !== 1)
+                        ? $this->normalizeStored($stored, $sheet)
                         : $this->precedents($formula, $sheet);
                     $formulas[] = [
                         'sheet' => $sheet,
