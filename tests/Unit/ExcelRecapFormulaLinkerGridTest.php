@@ -195,6 +195,33 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $this->assertSame(4, $columns['kolicina']);
     }
 
+    public function test_formula_button_sheet_skips_other_sheets(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $linker->setFormulaSheet('Pozicije');
+        $comparison = $this->comparisonWithStaleGrid();
+        $rows = [[
+            'match_key' => 'pos-1',
+            'sheet' => 'Pozicije',
+            'excel_row' => 2,
+            'cells' => ['5', '100', '500'],
+            'raw' => [5, 100, 500],
+            'column_roles' => [],
+            'formulas' => ['', '', '=A2*B2'],
+            'cena_index' => 1,
+            'kolicina_index' => 0,
+            'ukupno_index' => 2,
+            'cena' => 100.0,
+            'kolicina' => 5.0,
+            'ukupno' => 500.0,
+        ]];
+
+        $calculated = $this->call($linker, 'calculateFromGrids', [$comparison, $rows]);
+
+        $this->assertEqualsWithDelta(500.0, (float) $calculated['pos-1'][2], 0.001);
+        $this->assertArrayNotHasKey('Rekapitulacija', $linker->sheetFormulaValues());
+    }
+
     public function test_sum_formula_on_ukupno_is_not_treated_as_plain_product(): void
     {
         $linker = new ExcelRecapFormulaLinker;

@@ -332,7 +332,7 @@
                         <tr><td><strong>Jedinična cena</strong></td><td>Kolona predmera na koju ide FI. Prvo kolone koje liče na cenu, zatim ostale.</td></tr>
                         <tr><td><strong>Količina</strong> i <strong>Cena ukupno</strong></td><td>U bloku <em>Formula obračuna i uparivanje</em>, pored opisa i jedinične. Izmena količine ili jedinične odmah računa ukupno reda: jedinična puta količina. Ako su rad i materijal razdvojeni i oba izabrana, ukupno je zbir jediničnih puta količina. Isto važi za predmer, ponudu i verziju.</td></tr>
                         <tr><td><strong>Sheetovi rekapitulacije</strong></td><td>Kućice kolona zbira na sheetu koji je rekapitulacija.</td></tr>
-                        <tr><td><strong>Formula obračuna</strong></td><td>Opis, jedinična, količina i cena ukupno. Jedinična u predmeru prima zbir izabranih jediničnih, pa FI. Ukupno reda je taj iznos puta količina, odmah. Svaka izmena računa vezane Excel formule i rekapitulaciju sheeta. <strong>Obradi formule</strong> računa celu svesku. Svaka izmena u Postavci se čuva odmah.</td></tr>
+                        <tr><td><strong>Formula obračuna</strong></td><td>Opis, jedinična, količina i cena ukupno. Jedinična u predmeru prima zbir izabranih jediničnih, pa FI. Ukupno reda je taj iznos puta količina, odmah. Svaka izmena računa vezane Excel formule i rekapitulaciju sheeta. <strong>Obradi formule</strong> računa samo otvoreni sheet. Svaka izmena u Postavci se čuva odmah.</td></tr>
                     </tbody>
                 </table>
                 <h3>Postavke — namena sheeta i kolona</h3>
@@ -364,7 +364,7 @@
                         <tr><td>Pečat pored naziva ponude</td><td>Poseban izbor, nije zelena selekcija za kopiranje. Klik na pečat označava jedinične cene te ponude tamnim okvirom. Traka iznad tabele broji ih i ima <strong>Potvrdi pečat</strong> i <strong>Otkaži</strong>. Dok pečat traje, <strong>Selektuj ćelije</strong> je neaktivno. <strong>FI % za pečat</strong> u prozoru računa izlaznu jediničnu: jedinična puta (1 + FI / 100). Ako nijedna jedinična nije označena, u prozoru stoji <em>Sve jedinične ove ponude</em>.</td></tr>
                         <tr><td>Ikona clipboard u zaglavlju kolone</td><td>Van režima kopiranja: cela kolona svih redova.</td></tr>
                         <tr><td>Dupli klik na jediničnu cenu ponude</td><td>Bira tu ponudu za poziciju. Drugi dupli klik na istu je skida. Tip ponude određuje slot (puna, samo rad, samo materijal). Rad i materijal mogu biti dve ponude. Bez FI izbor ne prolazi. Jedinična i ukupno u predmeru se upišu odmah (zbir, pa FI). Vezane formule i rekapitulacija sheeta krenu u istom prolazu.</td></tr>
-                        <tr><td><strong>1. Obradi formule</strong></td><td>Prvi korak. Računa celu Excel svesku: jedinične, ukupno, zbirne ćelije i rekapitulaciju sheeta. U zbir ulazi poslednja uneta vrednost. Svaka izmena već računa formule koje je čitaju. Ovo dugme pokriva ostatak sveske.</td></tr>
+                        <tr><td><strong>1. Obradi formule</strong></td><td>Prvi korak. Računa formule samo na sheetu koji je otvoren: jedinične, ukupno i zbirne ćelije tog sheeta. U zbir ulazi poslednja uneta vrednost. Drugi sheet ostaje na poslednjem obračunu dok ga ne otvoriš i ne klikneš ponovo. Svaka izmena već računa formule koje je čitaju.</td></tr>
                         <tr><td><strong>2. Učitaj rekapitulaciju</strong></td><td>Drugi korak. Ne računa. Otvara Excel sheet rekapitulacije da se pročitaju zbirovi posle prvog dugmeta.</td></tr>
                         <tr><td><strong>3. FI lista po sheetovima</strong></td><td>Treći korak. Snima uporedni zbir po sheetu, bez FI i sa FI, iz poslednjih jediničnih, količina i FI. Nije Excel prolaz. Lista na ekranu drži poslednji snimak dok se ovo dugme, ili Osveži na listi analiza, ne klikne.</td></tr>
                         <tr><td>Dupli klik na cenu predmera</td><td>Zadržava cenu investitora.</td></tr>
@@ -394,7 +394,7 @@
                     <li>Kućica <strong>Uračunato</strong> ako fajl ulazi u izlaznu ponudu.</li>
                     <li>Kućica <strong>Odobrena</strong>, izbor ko odobrava, pa na dnu kartice <strong>Sačuvaj odobrenu ponudu</strong>.</li>
                     <li><strong>Obrada</strong> vezuje Excel stavke tog fajla na šifarnik.</li>
-                    <li><strong>Poređenje Excel</strong> bira cene po poziciji. Svaka izmena računa vezane formule i rekapitulaciju sheeta. <strong>Obradi formule</strong> računa celu svesku. <strong>Sačuvaj verziju</strong>, zatim <strong>Objavi</strong> kad je dokument gotov.</li>
+                    <li><strong>Poređenje Excel</strong> bira cene po poziciji. Svaka izmena računa vezane formule i rekapitulaciju sheeta. <strong>Obradi formule</strong> računa samo otvoreni sheet. <strong>Sačuvaj verziju</strong>, zatim <strong>Objavi</strong> kad je dokument gotov.</li>
                 </ol>
             </section>
         </div>

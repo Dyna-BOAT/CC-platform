@@ -1318,12 +1318,12 @@
                     <button type="button"
                             class="btn btn-sm btn-outline-secondary"
                             id="oc-run-formulas"
-                            title="1. Računa celu Excel svesku: jedinične, ukupno, zbirne ćelije i rekapitulaciju sheeta.">
+                            title="1. Računa Excel formule samo na sheetu koji je otvoren.">
                         <i class="bi bi-arrow-repeat"></i>
                         1. Obradi formule
                         <span class="badge text-bg-dark ms-1 d-none" id="oc-formula-pending-count">0</span>
                     </button>
-                    <div class="small text-muted mt-1" style="max-width:16rem;">Računa celu Excel svesku. U zbir ulazi poslednja uneta vrednost.</div>
+                    <div class="small text-muted mt-1" style="max-width:16rem;">Računa formule otvorenog sheeta. Drugi sheet otvori i klikni ponovo.</div>
                     <div class="small mt-1" id="oc-formula-run" hidden></div>
                 </div>
             @endif
@@ -2246,7 +2246,7 @@
             <div class="collapse mt-1" id="oc-grid-help">
                 Olovka na predmeru čuva izmenu odmah. Original ostaje, izmena je ispod. Na jediničnoj olovka otvara FI i iznos. Na ostalim kolonama otvara polje u ćeliji.
                 Količina ili jedinična odmah računa ukupno reda (JC × količina; rad i materijal razdvojeni: zbir × količina).
-                Svaka izmena računa vezane formule. Redosled za tačan obračun: 1. Obradi formule, 2. Učitaj rekapitulaciju, 3. FI lista po sheetovima.
+                Svaka izmena računa vezane formule. 1. Obradi formule računa samo otvoreni sheet. 2. Učitaj rekapitulaciju. 3. FI lista po sheetovima.
                 Pečat: klik, Shift opseg, Ctrl pojedinačno, pa Potvrdi. Zeleni okvir je izbor, crni je već pečatirano.
                 Pretraga je Ctrl+F, F3 i Shift+F3. Strelice skroluju tabelu. Plus na broju reda ubacuje naknadnu poziciju.
             </div>
@@ -6778,7 +6778,10 @@ document.addEventListener('click', function (e) {
                             'X-CSRF-TOKEN': csrf,
                             'X-Requested-With': 'XMLHttpRequest'
                         },
-                        body: JSON.stringify({ origins: options.full ? [] : formulaOrigins.slice() })
+                        body: JSON.stringify({
+                            origins: options.full ? [] : formulaOrigins.slice(),
+                            sheet: options.sheet ? String(options.sheet) : ''
+                        })
                     }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
                         .then(function (result) {
                             if (seq !== formulaRefreshSeq) {
@@ -6827,8 +6830,8 @@ document.addEventListener('click', function (e) {
                 btn.classList.toggle('btn-outline-primary', n > 0 && n < 10);
                 btn.classList.toggle('btn-outline-secondary', n < 1);
                 btn.title = n < 1
-                    ? 'Bez čekajućih izmena prolazi ceo workbook.'
-                    : ('Čeka ' + n + ' izmena. Klik računa formule tih redova i ćelije povezane pri uvozu.');
+                    ? 'Računa formule sheeta koji je otvoren.'
+                    : ('Čeka ' + n + ' izmena. Klik računa formule otvorenog sheeta.');
             }
             if (!bar) return;
             if (doneText) {
@@ -6859,6 +6862,22 @@ document.addEventListener('click', function (e) {
                     : ('Izmena sačuvana · formule čekaju (' + formulaEditPending + ')');
             }
         };
+        function activeFormulaSheet() {
+            const view = document.getElementById('oc-sheet-view');
+            const key = view ? String(view.value || '') : '';
+            if (key && window.CSS && CSS.escape) {
+                const match = document.querySelector('.js-oc-sheet-block[data-oc-sheet-key="' + CSS.escape(key) + '"]');
+                if (match) return match.getAttribute('data-sheet') || '';
+            }
+            const blocks = document.querySelectorAll('.js-oc-sheet-block');
+            for (let i = 0; i < blocks.length; i++) {
+                if (blocks[i].classList.contains('oc-sheet-hidden')) continue;
+                if (blocks[i].getAttribute('data-oc-keep-sheet') === '1' && blocks.length > 1) continue;
+                const name = blocks[i].getAttribute('data-sheet') || '';
+                if (name) return name;
+            }
+            return '';
+        }
         const runFormulasBtn = document.getElementById('oc-run-formulas');
         const formulaRunLine = document.getElementById('oc-formula-run');
         let formulaRunTimer = null;
@@ -6877,7 +6896,7 @@ document.addEventListener('click', function (e) {
             }
             if (state === 'ok') {
                 formulaRunLine.className = 'small mt-1 text-success fw-semibold';
-                formulaRunLine.textContent = 'Gotovo za ' + formulaElapsed() + '. Excel formule su obrađene.';
+                formulaRunLine.textContent = 'Gotovo za ' + formulaElapsed() + '. Formule ovog sheeta su obrađene.';
                 return;
             }
             formulaRunLine.className = 'small mt-1 text-danger fw-semibold';
@@ -6893,10 +6912,10 @@ document.addEventListener('click', function (e) {
                 if (formulaRunTimer) clearInterval(formulaRunTimer);
                 paintFormulaRun('busy');
                 formulaRunTimer = setInterval(function () { paintFormulaRun('busy'); }, 1000);
-                scheduleFormulaRefresh({ label: 'Formule…', full: true }).then(function (ok) {
+                scheduleFormulaRefresh({ label: 'Formule…', full: true, sheet: activeFormulaSheet() }).then(function (ok) {
                     if (ok) {
                         formulaEditPending = 0;
-                        paintFormulaButton('Formule gotove. Excel veze i rekapitulacija su u ovom prolazu.');
+                        paintFormulaButton('Formule ovog sheeta su gotove. Drugi sheet otvori i klikni ponovo.');
                     }
                     paintFormulaRun(ok ? 'ok' : 'fail');
                 }).catch(function () {

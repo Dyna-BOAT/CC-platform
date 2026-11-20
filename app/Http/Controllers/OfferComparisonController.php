@@ -2630,7 +2630,6 @@ class OfferComparisonController extends Controller
         $predmerLines = [];
         $predmerGridPrices = [];
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
-        $cellHistory = [];
         $withoutUnit = 0;
         $restamped = 0;
 
@@ -2671,13 +2670,6 @@ class OfferComparisonController extends Controller
                 'line' => $line,
                 'cena' => $priced['cena'],
                 'ukupno' => $priced['ukupno'],
-            ];
-            $cellHistory[] = [
-                'line' => $line,
-                'cena' => $this->stampAmountHistory('izlazna jedinična', $priced['cena'], $previousPriced['cena'] ?? null, $format),
-                'ukupno' => $priced['ukupno'] !== null
-                    ? $this->stampAmountHistory('izlazno ukupno', $priced['ukupno'], $previousPriced['ukupno'] ?? null, $format)
-                    : null,
             ];
             $sifra = trim((string) ($line->sifra ?: $line->redni_broj ?: ''));
             $opis = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $line->opis)) ?? '');
@@ -2777,12 +2769,6 @@ class OfferComparisonController extends Controller
         $pecatIstorija = is_array($meta['pecat_istorija'] ?? null) ? array_values($meta['pecat_istorija']) : [];
         $pecatIstorija[] = $stampEvent;
         $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
-        $meta['cell_notes'] = $this->stampCellNotes(
-            $comparison,
-            is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [],
-            $cellHistory,
-            $margin
-        );
         $comparison->update(['meta' => $meta]);
         foreach ($predmerGridPrices as $price) {
             $price['line']->update([
@@ -3161,76 +3147,6 @@ class OfferComparisonController extends Controller
         $text = is_array($notes) ? ($notes[(string) $line->match_key]['b:'.$bid->id.':jc']['text'] ?? null) : null;
 
         return ManualCalcPrice::fromText(is_scalar($text) ? (string) $text : null);
-    }
-
-    private function stampAmountHistory(string $label, float $amount, ?float $previous, string $format): string
-    {
-        $text = $label.' '.OfferPriceFormat::format($amount, $format);
-        if ($previous !== null) {
-            $text .= ' (prethodno '.OfferPriceFormat::format($previous, $format).')';
-        }
-
-        return $text;
-    }
-
-    /**
-     * @param  array<string, mixed>  $notes
-     * @param  list<array{line: OfferComparisonLine, cena: string, ukupno: ?string}>  $entries
-     * @return array<string, mixed>
-     */
-    private function stampCellNotes(OfferComparison $comparison, array $notes, array $entries, float $margin): array
-    {
-        $percent = rtrim(rtrim(number_format($margin, 4, ',', ''), '0'), ',');
-        $name = (string) (Auth::user()?->name ?: 'Korisnik');
-        $at = now()->format('d.m.Y H:i');
-        $userId = (int) Auth::id();
-
-        foreach ($entries as $entry) {
-            $line = $entry['line'];
-            $matchKey = (string) $line->match_key;
-            $row = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
-            foreach ($this->outgoingPriceCellKeys($comparison, $line) as $kind => $cellKey) {
-                $piece = $kind === 'ukupno' ? ($entry['ukupno'] ?? null) : $entry['cena'];
-                if (! is_string($piece) || $piece === '') {
-                    continue;
-                }
-                $saved = CellNoteHistory::apply(
-                    is_array($row[$cellKey] ?? null) ? $row[$cellKey] : null,
-                    'Pečat '.$percent.'%: '.$piece,
-                    $userId,
-                    $name,
-                    $at
-                );
-                if (is_array($saved)) {
-                    $row[$cellKey] = $saved;
-                }
-            }
-            if ($row !== []) {
-                $notes[$matchKey] = $row;
-            }
-        }
-
-        return $notes;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function outgoingPriceCellKeys(OfferComparison $comparison, OfferComparisonLine $line): array
-    {
-        $sheetKey = trim((string) ($line->source_file ?? '')).'||'.trim((string) ($line->source_sheet ?? ''));
-        $choice = is_array($comparison->meta['value_columns'][$sheetKey] ?? null)
-            ? $comparison->meta['value_columns'][$sheetKey]
-            : [];
-        $keys = [];
-        if (isset($choice['cena']) && $choice['cena'] !== '' && $choice['cena'] !== null) {
-            $keys['cena'] = 'g:'.(int) $choice['cena'];
-        }
-        if (isset($choice['ukupno']) && $choice['ukupno'] !== '' && $choice['ukupno'] !== null) {
-            $keys['ukupno'] = 'g:'.(int) $choice['ukupno'];
-        }
-
-        return $keys !== [] ? $keys : ['cena' => 'p:cena', 'ukupno' => 'p:ukupno'];
     }
 
     /**
@@ -5680,8 +5596,12 @@ class OfferComparisonController extends Controller
         if (is_array($origins) && $origins !== []) {
             $linker->setFormulaOrigins($origins);
         }
+        $sheet = trim((string) $request->input('sheet', ''));
+        if ($sheet !== '' && (! is_array($origins) || $origins === [])) {
+            $linker->setFormulaSheet($sheet);
+        }
         try {
-            // Bez adrese izmene: ceo workbook. Sa adresom: formule tog reda i povezane ćelije.
+            // Bez adrese i bez sheeta: ceo workbook. Sheet: samo taj sheet. Adresa: vezane ćelije.
             $formulaCells = $linker->responseCells($comparison->fresh(), []);
             $errors = $linker->errors();
         } catch (\Throwable $e) {

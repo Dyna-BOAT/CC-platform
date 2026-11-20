@@ -1331,6 +1331,9 @@
                                     @php
                                         $cellNoteForDual = $rowNotes['g:'.$cellIndex] ?? null;
                                         $cellNoteTextDual = is_array($cellNoteForDual) ? trim((string) ($cellNoteForDual['text'] ?? '')) : '';
+                                        if (preg_match('/^Pečat\s+[\d,.]+\s*%:\s*izlazn/u', $cellNoteTextDual) === 1) {
+                                            $cellNoteTextDual = '';
+                                        }
                                         // Šifra: upisana vrednost je ono što se vidi. Original ostaje sitno, kao „Bilo”.
                                         $isSifraCell = $headerField === 'sifra' || (
                                             (int) $cellIndex === 0
@@ -1520,6 +1523,9 @@
                                     ? $fmtPrice($calcPredmerUkupno)
                                     : ($row['predmer_ukupno'] === null || $row['predmer_ukupno'] === '' ? '—' : $fmtPrice($row['predmer_ukupno']));
                                 $pCenaNote = is_array($rowNotes['p:cena'] ?? null) ? trim((string) ($rowNotes['p:cena']['text'] ?? '')) : '';
+                                if (preg_match('/^Pečat\s+[\d,.]+\s*%:\s*izlazn/u', $pCenaNote) === 1) {
+                                    $pCenaNote = '';
+                                }
                                 $dispCena = ($writeSelectedToPredmer && $composedCena !== null) ? $composedCena : $origCena;
                                 $dispUkupno = ($writeSelectedToPredmer && $composedUkupno !== null) ? $composedUkupno : $origUkupno;
                                 if (is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {

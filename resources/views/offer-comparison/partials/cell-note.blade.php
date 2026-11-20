@@ -1,5 +1,9 @@
 @php
     $noteText = is_array($note ?? null) ? trim((string) ($note['text'] ?? '')) : '';
+    // Pečat ne piše rečenicu na ćeliju. FI ostaje podvučeni bedž koji otvara popup.
+    if (preg_match('/^Pečat\s+[\d,.]+\s*%:\s*izlazn/u', $noteText) === 1) {
+        $noteText = '';
+    }
     $noteBy = is_array($note ?? null) ? trim((string) ($note['name'] ?? '')) : '';
     $noteAt = is_array($note ?? null) ? trim((string) ($note['at'] ?? '')) : '';
     $hasHistory = is_array($note ?? null) && (

@@ -42,6 +42,8 @@ class ExcelRecapFormulaLinker
     /** @var list<array{sheet?: string, addr?: string}> */
     private array $formulaOrigins = [];
 
+    private string $formulaSheet = '';
+
     private string $writingSheet = '';
 
     private bool $gridMode = false;
@@ -423,9 +425,36 @@ class ExcelRecapFormulaLinker
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         $blobStore->hydrateAll($fresh);
         $meta = is_array($fresh->meta) ? $fresh->meta : [];
+        $byKey = $calculated;
+        $bySheet = $this->sheetFormulaValues;
+        // Prolaz jednog sheeta ne sme da obriše sačuvane formule ostalih sheetova.
+        if ($this->formulaSheet !== '') {
+            $previous = is_array($meta['excel_formula_value_cache'] ?? null) ? $meta['excel_formula_value_cache'] : [];
+            $byKey = is_array($previous['by_match_key'] ?? null) ? $previous['by_match_key'] : [];
+            $bySheet = is_array($previous['by_sheet'] ?? null) ? $previous['by_sheet'] : [];
+            foreach ($calculated as $key => $values) {
+                if (! is_array($values)) {
+                    $byKey[$key] = $values;
+
+                    continue;
+                }
+                $prior = is_array($byKey[$key] ?? null) ? $byKey[$key] : [];
+                $byKey[$key] = array_replace($prior, $values);
+            }
+            foreach ($this->sheetFormulaValues as $sheet => $rows) {
+                if (! is_array($rows)) {
+                    continue;
+                }
+                foreach ($rows as $row => $cols) {
+                    $prior = is_array($bySheet[$sheet][$row] ?? null) ? $bySheet[$sheet][$row] : [];
+                    $bySheet[$sheet][$row] = is_array($cols) ? array_replace($prior, $cols) : $cols;
+                }
+            }
+            $this->sheetFormulaValues = $bySheet;
+        }
         $meta['excel_formula_value_cache'] = [
-            'by_match_key' => $calculated,
-            'by_sheet' => $this->sheetFormulaValues,
+            'by_match_key' => $byKey,
+            'by_sheet' => $bySheet,
             'errors' => $this->errors,
             'at' => now()->toIso8601String(),
         ];
@@ -970,9 +999,13 @@ class ExcelRecapFormulaLinker
         $this->calcSheets = $sheets;
         $this->pinCrossSheetReferences($spreadsheet, $sheets);
 
-        $only = $this->formulaOrigins === []
-            ? null
-            : (new ExcelFormulaLinks)->closure($stored, $formulaIndex, $this->formulaOrigins);
+        if ($this->formulaOrigins !== []) {
+            $only = (new ExcelFormulaLinks)->closure($stored, $formulaIndex, $this->formulaOrigins);
+        } elseif ($this->formulaSheet !== '') {
+            $only = $this->onlyFormulasOnSheet($formulaIndex, $this->formulaSheet);
+        } else {
+            $only = null;
+        }
         $out = [];
         try {
             $out = $this->evaluateStoredFormulas($sheets, $formulaIndex, $rows, $only);
@@ -990,6 +1023,10 @@ class ExcelRecapFormulaLinker
 
         // Overlay ukupno mora ući u paint (ćelija više nije formula posle force-apply).
         foreach ($rows as $row) {
+            if ($this->formulaSheet !== ''
+                && $this->sheetKey((string) ($row['sheet'] ?? '')) !== $this->sheetKey($this->formulaSheet)) {
+                continue;
+            }
             $matchKey = (string) ($row['match_key'] ?? '');
             $ukupnoIndex = $row['ukupno_index'] ?? null;
             $ukupno = $row['ukupno'] ?? null;
@@ -1008,6 +1045,44 @@ class ExcelRecapFormulaLinker
     /**
      * @param  list<array{sheet?: string, addr?: string}>  $origins
      */
+    public function setFormulaSheet(string $sheet): void
+    {
+        $this->formulaSheet = $this->sheetTitle($sheet);
+    }
+
+    /**
+     * Sve formule jednog sheeta. Ostali sheetovi se ne računaju u ovom prolazu.
+     *
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @return array<string, array<int, array<int, true>>>
+     */
+    private function onlyFormulasOnSheet(array $formulaIndex, string $sheet): array
+    {
+        $wanted = $this->sheetKey($sheet);
+        $only = [];
+        foreach ($formulaIndex as $title => $byRow) {
+            if ($wanted === '' || $this->sheetKey((string) $title) !== $wanted || ! is_array($byRow)) {
+                continue;
+            }
+            foreach ($byRow as $row => $formulas) {
+                if (! is_array($formulas)) {
+                    continue;
+                }
+                foreach ($formulas as $index => $formula) {
+                    if (! is_string($formula) || ! str_starts_with(ltrim($formula), '=')) {
+                        continue;
+                    }
+                    $only[(string) $title][(int) $row][(int) $index] = true;
+                }
+            }
+        }
+        if ($only === []) {
+            $this->rememberError('Sheet „'.$sheet.'” nema Excel formula u ovom prolazu.');
+        }
+
+        return $only;
+    }
+
     public function setFormulaOrigins(array $origins): void
     {
         $this->formulaOrigins = [];
