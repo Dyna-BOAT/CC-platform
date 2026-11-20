@@ -441,6 +441,7 @@ class ExcelRecapFormulaLinker
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $pecat = is_array($meta['pecat_linije'] ?? null) ? $meta['pecat_linije'] : [];
+        $izborFi = is_array($meta['izbor_fi'] ?? null) ? $meta['izbor_fi'] : [];
         $izmena = is_array($meta['predmer_jc_izmena'] ?? null) ? $meta['predmer_jc_izmena'] : [];
         $chosen = $this->chosenPrices($comparison);
         $storedRows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
@@ -495,6 +496,18 @@ class ExcelRecapFormulaLinker
             );
             $cena = is_array($overlay) && isset($overlay['cena']) && is_numeric($overlay['cena']) ? (float) $overlay['cena'] : null;
             $ukupno = is_array($overlay) && isset($overlay['ukupno']) && is_numeric($overlay['ukupno']) ? (float) $overlay['ukupno'] : null;
+            // Uneta izmena izabrane ponude je broj koji formula čita, ne stari predmer.
+            $directPredmer = is_array($izmena[(string) $lineId] ?? null)
+                && isset($izmena[(string) $lineId]['cena'])
+                && is_numeric($izmena[(string) $lineId]['cena']);
+            if (! $directPredmer && $line instanceof OfferComparisonLine) {
+                $notedUnit = $this->selectedOfferUnit($line, $rowNotes);
+                if ($notedUnit !== null) {
+                    $factor = $this->lineMarginFactor($line, $pecat, $izborFi, $this->marginFactor($comparison)) ?? 1.0;
+                    $cena = round($notedUnit * $factor, 4);
+                    $ukupno = null;
+                }
+            }
             // Ručna izmena ukupno (note) ima prednost nad starim overlayjem.
             $ukupnoNote = $this->amountFromNotes($rowNotes, $columns['ukupno'], ['p:ukupno']);
             if ($ukupnoNote !== null) {
@@ -504,7 +517,8 @@ class ExcelRecapFormulaLinker
             if ($ukupnoNote === null && $cena !== null && $kolicina !== null) {
                 $ukupno = round($cena * $kolicina, 4);
             } elseif ($ukupno === null && $line instanceof OfferComparisonLine
-                && $line->predmer_ukupno !== null && $line->predmer_ukupno !== '') {
+                && $line->predmer_ukupno !== null && $line->predmer_ukupno !== ''
+                && abs((float) $line->predmer_ukupno) >= 0.0000001) {
                 $ukupno = (float) $line->predmer_ukupno;
             }
             $prepared[] = [
@@ -579,6 +593,39 @@ class ExcelRecapFormulaLinker
         }
 
         return null;
+    }
+
+    /**
+     * Jedinična uneta na izabranoj ponudi. Taj broj ulazi u ćeliju koju formula množi i sabira.
+     *
+     * @param  array<string, mixed>  $rowNotes
+     */
+    private function selectedOfferUnit(?OfferComparisonLine $line, array $rowNotes): ?float
+    {
+        if (! $line instanceof OfferComparisonLine) {
+            return null;
+        }
+        $bidIds = array_values(array_unique(array_filter([
+            (int) ($line->selected_bid_id ?? 0),
+            (int) ($line->selected_rad_bid_id ?? 0),
+            (int) ($line->selected_materijal_bid_id ?? 0),
+        ])));
+        $sum = 0.0;
+        $found = false;
+        foreach ($bidIds as $bidId) {
+            $text = trim((string) ($rowNotes['b:'.$bidId.':jc']['text'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $parsed = ManualCalcPrice::fromText($text);
+            if ($parsed === null) {
+                continue;
+            }
+            $sum += (float) $parsed;
+            $found = true;
+        }
+
+        return $found ? $sum : null;
     }
 
     /**
@@ -915,6 +962,7 @@ class ExcelRecapFormulaLinker
         $this->rememberMissingSheets($formulaIndex, $names, $sheets);
         $this->writeDefinedNames($spreadsheet, $sheets, $names);
         // Ne pinuj stari keš preko svežih overlay vrednosti (JC/kol/ukupno).
+        // Ni preko zbira koji te ćelije sabira: inače G110 ostane na starom iznosu.
         foreach ($overrides as $sheetName => $coords) {
             if (! is_array($coords)) {
                 continue;
@@ -923,6 +971,7 @@ class ExcelRecapFormulaLinker
                 unset($this->cachedFormulaNumbers[(string) $sheetName][(string) $coord]);
             }
         }
+        $this->forgetCachedDependents($formulaIndex, $overrides);
         $this->applyCachedFormulaValues($spreadsheet, $sheets);
         $this->calcSheets = $sheets;
         $this->pinCrossSheetReferences($spreadsheet, $sheets);
@@ -1339,6 +1388,104 @@ class ExcelRecapFormulaLinker
                 }
             }
         }
+    }
+
+    /**
+     * Stari prikaz zbira ne sme da preživi kad je uneta nova vrednost u opsegu.
+     *
+     * @param  array<string, array<int, array<int, string>>>  $formulaIndex
+     * @param  array<string, array<string, float>>  $overrides
+     */
+    private function forgetCachedDependents(array $formulaIndex, array $overrides): void
+    {
+        $active = [];
+        foreach ($overrides as $sheet => $coords) {
+            if (! is_array($coords)) {
+                continue;
+            }
+            foreach (array_keys($coords) as $coord) {
+                try {
+                    [$column, $row] = Coordinate::indexesFromString((string) $coord);
+                } catch (\Throwable) {
+                    continue;
+                }
+                $active[$this->sheetKey((string) $sheet).'|'.strtoupper((string) $coord)] = [
+                    'sheet' => (string) $sheet,
+                    'col' => $column - 1,
+                    'row' => $row,
+                ];
+            }
+        }
+        if ($active === []) {
+            return;
+        }
+        $links = new ExcelFormulaLinks;
+        $guard = 0;
+        do {
+            $added = false;
+            $guard++;
+            foreach ($formulaIndex as $sheet => $byRow) {
+                if (! is_array($byRow)) {
+                    continue;
+                }
+                foreach ($byRow as $row => $byCol) {
+                    if (! is_array($byCol)) {
+                        continue;
+                    }
+                    foreach ($byCol as $col => $formula) {
+                        if (! is_string($formula) || ! str_starts_with(ltrim($formula), '=')) {
+                            continue;
+                        }
+                        try {
+                            $coord = strtoupper(Coordinate::stringFromColumnIndex(((int) $col) + 1).((int) $row));
+                        } catch (\Throwable) {
+                            continue;
+                        }
+                        $key = $this->sheetKey((string) $sheet).'|'.$coord;
+                        if (isset($active[$key])) {
+                            unset($this->cachedFormulaNumbers[(string) $sheet][$coord]);
+                            continue;
+                        }
+                        foreach ($links->precedents($formula, (string) $sheet) as $ref) {
+                            if (! $this->rangeHitsActive($ref, $active)) {
+                                continue;
+                            }
+                            unset($this->cachedFormulaNumbers[(string) $sheet][$coord]);
+                            $active[$key] = [
+                                'sheet' => (string) $sheet,
+                                'col' => (int) $col,
+                                'row' => (int) $row,
+                            ];
+                            $added = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        } while ($added && $guard < 30);
+    }
+
+    /**
+     * @param  array{sheet: string, c1: int, r1: int, c2: int, r2: int}  $ref
+     * @param  array<string, array{sheet: string, col: int, row: int}>  $active
+     */
+    private function rangeHitsActive(array $ref, array $active): bool
+    {
+        foreach ($active as $cell) {
+            if ($this->sheetKey($cell['sheet']) !== $this->sheetKey((string) ($ref['sheet'] ?? ''))) {
+                continue;
+            }
+            if ($cell['col'] < (int) $ref['c1'] || $cell['col'] > (int) $ref['c2']) {
+                continue;
+            }
+            if ($cell['row'] < (int) $ref['r1'] || $cell['row'] > (int) $ref['r2']) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -3140,6 +3287,19 @@ class ExcelRecapFormulaLinker
         $cena = $this->columnIndex($choice, 'cena', $grid['cena_index'] ?? null, $headers, 'cena');
         $ukupno = $this->columnIndex($choice, 'ukupno', $grid['ukupno_index'] ?? null, $headers, 'ukupno');
         $kolicina = $this->columnIndex($choice, 'kolicina', null, $headers, 'kolicina');
+        // Uvoz ponekad obe cene zalepi na kolonu ukupno. Formula množi „jed. cena”, ne zbir.
+        if ($cena !== null && $ukupno !== null && (int) $cena === (int) $ukupno) {
+            foreach ($headers as $index => $header) {
+                if ((int) $index === (int) $ukupno) {
+                    continue;
+                }
+                $headerKind = PredmerHeaderColumns::kind(PredmerHeaderColumns::scalarLabel($header));
+                if (in_array($headerKind, ['cena', 'cena_rad', 'cena_materijal'], true)) {
+                    $cena = (int) $index;
+                    break;
+                }
+            }
+        }
 
         return ['cena' => $cena, 'ukupno' => $ukupno, 'kolicina' => $kolicina];
     }

@@ -114,6 +114,84 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $this->assertEqualsWithDelta(502.0, $recap, 0.001);
     }
 
+    public function test_same_sheet_sum_uses_entered_unit_instead_of_stale_total(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $comparison = new OfferComparison;
+        $comparison->meta = [
+            'excel_formula_grids' => [
+                'f||Arh' => [
+                    'sheet' => 'Arh',
+                    'cells' => [
+                        'E109' => ['i' => 4, 'r' => 109, 'ty' => 'n', 'v' => 7.16, 't' => '7.16'],
+                        'G109' => ['i' => 6, 'r' => 109, 'f' => '=F109*E109', 't' => '0,00', 'v' => 0],
+                        'G110' => ['i' => 6, 'r' => 110, 'f' => '=SUM(G106:G109)', 't' => '200,00', 'v' => 200],
+                    ],
+                ],
+            ],
+            'excel_defined_names' => [],
+        ];
+        $rows = [[
+            'match_key' => 'pos',
+            'sheet' => 'Arh',
+            'excel_row' => 109,
+            'cells' => ['', '', '', 'm2', '7.16', '', '0'],
+            'raw' => [],
+            'column_roles' => [],
+            'formulas' => ['', '', '', '', '', '', '=F109*E109'],
+            'cena_index' => 5,
+            'kolicina_index' => 4,
+            'ukupno_index' => 6,
+            'cena' => 10.0,
+            'kolicina' => 7.16,
+            'ukupno' => 71.6,
+        ]];
+
+        $this->call($linker, 'calculateFromGrids', [$comparison, $rows]);
+
+        $sum = (float) ($linker->sheetFormulaValues()['Arh'][110][6] ?? 0);
+        $this->assertEqualsWithDelta(71.6, $sum, 0.01);
+        $this->assertNotEqualsWithDelta(200.0, $sum, 0.01);
+    }
+
+    public function test_selected_offer_note_is_the_unit_that_enters_the_formula(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $line = new OfferComparisonLine;
+        $line->selected_bid_id = 2;
+
+        $unit = $this->call($linker, 'selectedOfferUnit', [
+            $line,
+            ['b:2:jc' => ['text' => '10']],
+        ]);
+
+        $this->assertSame(10.0, $unit);
+    }
+
+    public function test_unit_price_column_is_not_the_total_column(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $comparison = new OfferComparison;
+        $comparison->meta = [
+            'excel_grids' => [
+                'f||Arh' => [
+                    'file' => 'f',
+                    'sheet' => 'Arh',
+                    'headers' => ['Kolona 1', 'Pozicija', 'OPIS', 'jed. mer.', 'količina', 'jed. Cena', 'ukupna cena'],
+                    'cena_index' => 6,
+                    'ukupno_index' => 6,
+                ],
+            ],
+            'value_columns' => [],
+        ];
+
+        $columns = $this->call($linker, 'priceColumns', [$comparison, 'f', 'Arh']);
+
+        $this->assertSame(5, $columns['cena']);
+        $this->assertSame(6, $columns['ukupno']);
+        $this->assertSame(4, $columns['kolicina']);
+    }
+
     public function test_sum_formula_on_ukupno_is_not_treated_as_plain_product(): void
     {
         $linker = new ExcelRecapFormulaLinker;
