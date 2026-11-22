@@ -74,15 +74,26 @@ class OfferComparisonSheetBlobStore
         }
 
         $now = now();
+        $existingByKey = [];
+        OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->get(['id', 'source_file', 'source_sheet', 'payload'])
+            ->each(function (OfferComparisonSheetBlob $blob) use (&$existingByKey) {
+                $existingByKey[OfferComparisonSheetBlob::packKey(
+                    (string) $blob->source_file,
+                    (string) $blob->source_sheet
+                )] = $blob;
+            });
+
+        $inserts = [];
         foreach ($byKey as $key => $payload) {
             [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
-            $existing = OfferComparisonSheetBlob::query()
-                ->where('offer_comparison_id', $comparison->id)
-                ->where('source_file', mb_substr($file, 0, 191))
-                ->where('source_sheet', mb_substr($sheet, 0, 191))
-                ->first();
+            $file = mb_substr($file, 0, 191);
+            $sheet = mb_substr($sheet, 0, 191);
+            $packKey = OfferComparisonSheetBlob::packKey($file, $sheet);
+            $existing = $existingByKey[$packKey] ?? $existingByKey[(string) $key] ?? null;
 
-            if ($existing) {
+            if ($existing instanceof OfferComparisonSheetBlob) {
                 $old = is_array($existing->payload) ? $existing->payload : [];
                 $merged = array_replace($old, $payload);
                 if (is_array($old['grid_rows'] ?? null) || is_array($payload['grid_rows'] ?? null)) {
@@ -97,20 +108,26 @@ class OfferComparisonSheetBlobStore
                         is_array($payload['formula_cache_rows'] ?? null) ? $payload['formula_cache_rows'] : []
                     );
                 }
-                $existing->update([
-                    'payload' => $merged,
+                OfferComparisonSheetBlob::query()->whereKey($existing->id)->update([
+                    'payload' => json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
                     'updated_at' => $now,
                 ]);
 
                 continue;
             }
 
-            OfferComparisonSheetBlob::query()->create([
+            $inserts[] = [
                 'offer_comparison_id' => $comparison->id,
-                'source_file' => mb_substr($file, 0, 191),
-                'source_sheet' => mb_substr($sheet, 0, 191),
-                'payload' => $payload,
-            ]);
+                'source_file' => $file,
+                'source_sheet' => $sheet,
+                'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        foreach (array_chunk($inserts, 50) as $chunk) {
+            OfferComparisonSheetBlob::query()->insert($chunk);
         }
     }
 

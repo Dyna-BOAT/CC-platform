@@ -575,15 +575,9 @@ class OfferComparisonRunner
                 $matchProgressTotal
             );
 
-            $this->reportProgress($comparison, [
-                'done' => $progressDone,
-                'total' => $matchProgressTotal,
-                'phase' => 'formule',
-                'current' => null,
-                'message' => 'Pripremam formule za grid…',
-            ]);
-            $this->refreshSharedFormulas($comparison, allowHeavy: true);
-
+            // Ne re-parsira Excel ovde: formule/sheet gridovi su već upisani u blob tokom
+            // flushPredmerDocumentBatch. Drugi prolaz (refreshSharedFormulas allowHeavy)
+            // je udvostručavao vreme obrade nove analize.
             $comparison->update([
                 'status' => 'ready',
                 'error_message' => null,
