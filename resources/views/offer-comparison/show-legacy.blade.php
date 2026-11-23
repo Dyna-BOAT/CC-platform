@@ -4118,11 +4118,16 @@ document.addEventListener('click', function (e) {
         return parseAmountText(eq >= 0 ? raw.slice(eq + 1) : raw);
     }
 
-    function paintBidUnitAmount(tr, bidId, amount, ukupno) {
+    function paintBidUnitAmount(tr, bidId, amount, ukupno, jcRole) {
         if (!tr || bidId === '' || bidId == null || !Number.isFinite(amount)) return;
         const id = String(bidId);
-        const jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"] .js-oc-unit-amount')
-            || tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"] .js-oc-pick-value');
+        const role = jcRole || 'cena';
+        // Samo ciljana JC kolona te ponude — ne prepisuj druge JC kolone istog bida.
+        let jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"][data-oc-jc-role="' + role + '"] .js-oc-unit-amount');
+        if (!jcEl && role === 'cena') {
+            jcEl = tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"]:not([data-oc-jc-role]) .js-oc-unit-amount')
+                || tr.querySelector('td[data-bid-kind="cena"][data-bid-col="' + id + '"][data-oc-jc-role="cena"] .js-oc-unit-amount');
+        }
         if (jcEl) jcEl.textContent = fmtPrice(amount);
         let uk = Number(ukupno);
         if (!Number.isFinite(uk)) {
@@ -4576,8 +4581,12 @@ document.addEventListener('click', function (e) {
                     }
                     if (!hasNulta && jcBid && data.recalculated && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                         const cenaText = fmtPrice(composed.cena);
+                        const targetRole = composed.jc_role || 'cena';
                         tr.querySelectorAll('[data-oc-predmer-kind="cena"]').forEach(function (el) {
-                            el.textContent = cenaText;
+                            const role = el.getAttribute('data-oc-jc-role') || 'cena';
+                            if (role === targetRole || (targetRole === 'cena' && role === 'cena')) {
+                                el.textContent = cenaText;
+                            }
                         });
                     }
                     if (jcBid && data.recalculated && typeof window.ocOpenPriceRecalc === 'function') {
@@ -6540,15 +6549,19 @@ document.addEventListener('click', function (e) {
                     saFi = Number.isFinite(fiNow) ? Number(raw) * (1 + fiNow / 100) : Number(raw);
                 }
                 const qtyNow = parseAmountText(tr.getAttribute('data-oc-kolicina') || '');
+                const targetRoleNulta = (composed && composed.jc_role) ? composed.jc_role : 'cena';
                 tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                     const kind = el.getAttribute('data-oc-predmer-kind');
+                    const jcRole = el.getAttribute('data-oc-jc-role') || (kind === 'cena' ? 'cena' : '');
                     const original = el.getAttribute('data-oc-original');
                     if (!pickedOffer || !Number.isFinite(saFi)) {
                         el.textContent = original !== null && original !== '' ? original : '—';
                         return;
                     }
                     if (kind === 'cena') {
-                        el.textContent = fmt(saFi);
+                        const writeThis = jcRole === targetRoleNulta
+                            || (targetRoleNulta === 'cena' && (jcRole === 'cena' || jcRole === ''));
+                        if (writeThis) el.textContent = fmt(saFi);
                         return;
                     }
                     const ukSa = Number.isFinite(qtyNow) ? saFi * qtyNow : saFi;
@@ -6564,12 +6577,19 @@ document.addEventListener('click', function (e) {
             }
             tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="ukupno"]').forEach((el) => {
                 const kind = el.getAttribute('data-oc-predmer-kind');
+                const jcRole = el.getAttribute('data-oc-jc-role') || (kind === 'cena' ? 'cena' : '');
                 const original = el.getAttribute('data-oc-original');
                 const td = el.closest('td');
                 // Ako ćelija ima izmenu (original + izmena), ne zamenjuj original izabranom cenom.
                 const hasIzmena = !!(td && td.classList.contains('oc-cell-has-izmena'));
                 let text = original !== null ? original : '—';
-                if (!hasIzmena && pickedOffer && kind === 'cena' && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
+                // Više JC kolona: izbor upisuje samo u ulogu koja odgovara (cena / rad / mat), ne u sve.
+                const targetRole = composed.jc_role || 'cena';
+                const writeThisCena = kind === 'cena' && (
+                    jcRole === targetRole
+                    || (targetRole === 'cena' && (jcRole === 'cena' || jcRole === ''))
+                );
+                if (!hasIzmena && pickedOffer && writeThisCena && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                     text = fmt(composed.cena);
                 } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                     text = fmt(composed.ukupno);
@@ -7367,7 +7387,7 @@ document.addEventListener('click', function (e) {
             if (!izmenaEl && noteEl && /[0-9]/.test(noteEl.textContent || '')) {
                 const tools = noteEl.parentElement && noteEl.parentElement.querySelector('.js-oc-cell-tools');
                 const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
-                if (/^b:\d+:jc$/.test(cellKey)) izmenaEl = noteEl;
+                if (/^b:\d+:jc(?:_rad|_mat)?$/.test(cellKey)) izmenaEl = noteEl;
             }
             if (!izmenaEl && e.target.closest('.js-oc-cell-editor, .js-oc-cell-note')) return;
             // Izbor ponude samo na jediničnoj ceni (ili izmeni JC); predmer cena/ukupno i dalje za deselekciju.
@@ -7395,6 +7415,9 @@ document.addEventListener('click', function (e) {
             const tip = clickedBid !== ''
                 ? (cell.getAttribute('data-bid-type') || bidTipMap[clickedBid] || 'radimaterijal')
                 : '';
+            const jcRole = clickedBid !== ''
+                ? (cell.getAttribute('data-oc-jc-role') || 'cena')
+                : '';
             const useIzmena = !!izmenaEl;
 
             let bidId = null;
@@ -7402,11 +7425,11 @@ document.addEventListener('click', function (e) {
             if (clickedBid === '') {
                 if (!currentCombinedIds.length && !currentRadIds.length && !currentMatIds.length) return;
                 slot = 'all';
-            } else if (tip === 'rad') {
+            } else if (jcRole === 'cena_rad' || tip === 'rad') {
                 slot = 'rad';
                 // Multi-select: uvek šaljemo bid — server radi toggle.
                 bidId = parseInt(clickedBid, 10);
-            } else if (tip === 'materijal') {
+            } else if (jcRole === 'cena_materijal' || tip === 'materijal') {
                 slot = 'materijal';
                 bidId = parseInt(clickedBid, 10);
             } else {
@@ -7432,6 +7455,7 @@ document.addEventListener('click', function (e) {
                 body: JSON.stringify({
                     bid_id: bidId,
                     slot: slot,
+                    jc_role: jcRole || null,
                     use_izmena: useIzmena && bidId !== null,
                     izmena_text: (useIzmena && izmenaEl) ? (izmenaEl.textContent || '').trim() : null
                 })
@@ -7455,11 +7479,14 @@ document.addEventListener('click', function (e) {
                         rad: data.izmena_rad,
                         materijal: data.izmena_materijal
                     });
-                    syncPredmerFromComposed(tr, data.composed || {
+                    const composedPick = Object.assign({}, data.composed || {
                         source_bid_id: data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id || null,
                         cena: null,
                         ukupno: null
+                    }, {
+                        jc_role: jcRole || (slot === 'rad' ? 'cena_rad' : (slot === 'materijal' ? 'cena_materijal' : 'cena'))
                     });
+                    syncPredmerFromComposed(tr, composedPick);
                     const pickedNow = (Array.isArray(data.selected_bid_ids) && data.selected_bid_ids.length)
                         || (Array.isArray(data.selected_rad_bid_ids) && data.selected_rad_bid_ids.length)
                         || (Array.isArray(data.selected_materijal_bid_ids) && data.selected_materijal_bid_ids.length)

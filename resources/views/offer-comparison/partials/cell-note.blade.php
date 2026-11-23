@@ -23,7 +23,7 @@
         $noteTitle = '';
     }
     $cellKeyStr = (string) ($cellKey ?? '');
-    $isPriceNote = (bool) preg_match('/^(g:\d+|p:cena|b:\d+:jc)$/', $cellKeyStr)
+    $isPriceNote = (bool) preg_match('/^(g:\d+|p:cena|b:\d+:jc(?:_rad|_mat)?)$/', $cellKeyStr)
         && ! empty($digitron);
     // JC/cena: note je sama cena (pick). Ostale ćelije: original + izmena.
     $isJmQtyNote = (bool) preg_match('/^(g:\d+|p:(kolicina|jm|opis|sifra|isporuka|kol|status)|b:\d+:(kol|jm|opis|isp|uk|c\d+))$/', $cellKeyStr);

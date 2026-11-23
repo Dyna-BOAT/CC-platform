@@ -2106,7 +2106,7 @@ class OfferComparisonController extends Controller
             $rucna = [];
         }
         // Ponuda (ne-ručna): izmena JC → ukupno te ponude = JC × kol ponude.
-        if ($rucna === [] && preg_match('/^b:(\d+):jc$/', $cellKey, $offerJcMatch)) {
+        if ($rucna === [] && preg_match('/^b:(\d+):jc(?:_rad|_mat)?$/', $cellKey, $offerJcMatch)) {
             try {
                 $offerBidId = (int) $offerJcMatch[1];
                 $cena = $text === '' ? null : (ManualCalcPrice::fromText($text) ?? LocalizedNumber::parse($text));
@@ -2362,7 +2362,7 @@ class OfferComparisonController extends Controller
             || $jmKolRole !== null
             || $predmer !== []
             || (bool) preg_match('/^(g:\d+|p:(cena|kolicina|kol|jm|ukupno))$/', $cellKey);
-        $isOfferUnitEdit = (bool) preg_match('/^b:\d+:jc$/', $cellKey);
+        $isOfferUnitEdit = (bool) preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey);
         // Svaka izmena ćelije ide u vezane formule. Rekapitulacija čita poslednju vrednost.
         $needsFormula = $isPredmerGridEdit
             || $recalc !== []
@@ -2378,7 +2378,7 @@ class OfferComparisonController extends Controller
         // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
         $isPredmerCenaNote = $cellKey === 'p:cena'
             || ($predmerGridIndex !== null && $this->predmerColumnIndex($comparison, $line, 'cena') === (int) $predmerGridIndex);
-        if (($predmer !== [] && ! $isPredmerCenaNote) || $rucna !== [] || preg_match('/^b:\d+:jc$/', $cellKey)) {
+        if (($predmer !== [] && ! $isPredmerCenaNote) || $rucna !== [] || preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey)) {
             $keepOriginal = false;
         }
         if ($isPredmerCenaNote && $predmer === []) {
@@ -2399,7 +2399,7 @@ class OfferComparisonController extends Controller
         }
 
         $affectsListRecap = $isQtyEdit || $predmer !== [];
-        if (! $affectsListRecap && preg_match('/^b:(\d+):jc$/', $cellKey, $offerStamp)) {
+        if (! $affectsListRecap && preg_match('/^b:(\d+):jc(?:_rad|_mat)?$/', $cellKey, $offerStamp)) {
             $affectsListRecap = $this->selectedSlotForBid($line, (int) $offerStamp[1], $comparison) !== null;
         }
         if ($affectsListRecap) {
@@ -3290,7 +3290,7 @@ class OfferComparisonController extends Controller
      */
     private function syncRucnaKalkulacijaPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text): array
     {
-        if (! preg_match('/^b:(\d+):jc$/', $cellKey, $match)) {
+        if (! preg_match('/^b:(\d+):jc(?:_rad|_mat)?$/', $cellKey, $match)) {
             return [];
         }
         $bidId = (int) $match[1];
@@ -3949,15 +3949,21 @@ class OfferComparisonController extends Controller
                 && $parts !== null
                 && ($radIndex !== null || $matIndex !== null);
 
+            // write_roles: samo te kolone (npr. izbor jedne JC u ponudi). Null = sve aktivne.
+            $writeRoles = is_array($price['write_roles'] ?? null) ? $price['write_roles'] : null;
+            $allowRole = static function (string $role) use ($writeRoles): bool {
+                return $writeRoles === null || in_array($role, $writeRoles, true);
+            };
             if ($canSplitWrite) {
-                if ($radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
+                if ($allowRole('cena_rad') && $radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
                     $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
                 }
-                if ($matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
+                if ($allowRole('cena_materijal') && $matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
                     $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
                 }
                 // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir.
-                if ($cenaIndex !== null
+                if ($allowRole('cena')
+                    && $cenaIndex !== null
                     && array_key_exists($cenaIndex, $cells)
                     && $cenaIndex !== $radIndex
                     && $cenaIndex !== $matIndex
@@ -4067,7 +4073,7 @@ class OfferComparisonController extends Controller
      */
     private function recalcSelectedPriceAfterNote(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text): array
     {
-        if (! preg_match('/^b:(\d+):jc$/', $cellKey, $match)) {
+        if (! preg_match('/^b:(\d+):jc(?:_rad|_mat)?$/', $cellKey, $match)) {
             return [];
         }
         $bidId = (int) $match[1];
@@ -6432,10 +6438,25 @@ class OfferComparisonController extends Controller
         $line->refresh();
     }
 
-    private function jcIzmenaAmount(OfferComparison $comparison, OfferComparisonLine $line, int $bidId): ?float
+    private function jcIzmenaAmount(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, ?string $jcRole = null): ?float
     {
-        $note = $comparison->meta['cell_notes'][$line->match_key]['b:'.$bidId.':jc']['text'] ?? null;
-        $text = is_scalar($note) ? (string) $note : null;
+        $notes = is_array($comparison->meta['cell_notes'][$line->match_key] ?? null)
+            ? $comparison->meta['cell_notes'][$line->match_key]
+            : [];
+        $suffixes = match ($jcRole) {
+            'cena_rad' => ['jc_rad', 'jc'],
+            'cena_materijal' => ['jc_mat', 'jc'],
+            'cena' => ['jc'],
+            default => ['jc', 'jc_rad', 'jc_mat'],
+        };
+        $text = null;
+        foreach ($suffixes as $suffix) {
+            $raw = $notes['b:'.$bidId.':'.$suffix]['text'] ?? null;
+            if (is_scalar($raw) && trim((string) $raw) !== '') {
+                $text = (string) $raw;
+                break;
+            }
+        }
         $fromExpr = ManualCalcPrice::fromText($text);
         $bid = $comparison->relationLoaded('bids')
             ? $comparison->bids->firstWhere('id', $bidId)
@@ -7629,7 +7650,7 @@ class OfferComparisonController extends Controller
         OfferComparisonLine $line,
         string $cellKey
     ): bool {
-        if (preg_match('/^b:\d+:jc$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno', 'p:sifra'], true)) {
+        if (preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey) || in_array($cellKey, ['p:cena', 'p:ukupno', 'p:sifra'], true)) {
             return false;
         }
         if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {

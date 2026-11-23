@@ -1312,9 +1312,21 @@
                                         );
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
                                         $blankPriceColumn = ! empty($predmerOnly) && $isPriceCell;
+                                        $jcRole = null;
+                                        if ($isCenaCell) {
+                                            if ($headerKind === 'cena_rad' || ($blockFormulaCenaRad !== null && (int) $cellIndex === (int) $blockFormulaCenaRad)) {
+                                                $jcRole = 'cena_rad';
+                                            } elseif ($headerKind === 'cena_materijal' || ($blockFormulaCenaMat !== null && (int) $cellIndex === (int) $blockFormulaCenaMat)) {
+                                                $jcRole = 'cena_materijal';
+                                            } else {
+                                                $jcRole = 'cena';
+                                            }
+                                        }
                                         $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null)));
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
+                                        // Izbor se upisuje samo u odgovarajuću JC kolonu (ne u sve JC odjednom).
+                                        $writeThisJc = $writeSelectedToPredmer && $jcRole === 'cena' && $composedCena !== null;
                                         if (! empty($blankPriceColumn)) {
                                             $originalPrice = '';
                                             $displayPrice = '';
@@ -1323,7 +1335,7 @@
                                         } elseif (! empty($hidePredmerPrices) && $isPriceCell) {
                                             $originalPrice = '—';
                                             $displayPrice = '—';
-                                        } elseif ($writeSelectedToPredmer && $predmerKind === 'cena' && $composedCena !== null) {
+                                        } elseif ($writeThisJc) {
                                             $displayPrice = $composedCena;
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'ukupno' && $composedUkupno !== null) {
                                             $displayPrice = $composedUkupno;
@@ -1346,10 +1358,8 @@
                                             in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
                                             || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
                                         );
-                                        $keepSelectedPrice = $writeSelectedToPredmer && (
-                                            ($isCenaCell && $composedCena !== null)
-                                            || ($isUkupnoCell && $composedUkupno !== null)
-                                        );
+                                        $keepSelectedPrice = ($writeThisJc ?? false)
+                                            || ($writeSelectedToPredmer && $isUkupnoCell && $composedUkupno !== null);
                                         $excelAddr = '';
                                         $excelRowNo = (int) ($row['excel_row'] ?? 0);
                                         if ($useExcelGrid && $excelRowNo > 0) {
@@ -1488,6 +1498,7 @@
                                             @endunless
                                             <span class="js-oc-cell-value js-oc-pick-value"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
+                                                  @if($jcRole) data-oc-jc-role="{{ $jcRole }}" @endif
                                                   data-oc-original="{{ $originalPrice }}"
                                                   @if($formulaTitle !== '' && empty($blankPriceColumn)) title="{{ $formulaTitle }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
                                         @else

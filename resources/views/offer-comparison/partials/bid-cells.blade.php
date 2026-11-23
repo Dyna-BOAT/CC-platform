@@ -90,7 +90,10 @@
                                             $gridCellSuffix = match ($kind) {
                                                 'opis' => 'opis',
                                                 'kolicina' => 'kol',
-                                                'cena', 'cena_rad', 'cena_materijal' => 'jc',
+                                                // Odvojene JC kolone → odvojeni note/digitron; ne mešaju se.
+                                                'cena' => 'jc',
+                                                'cena_rad' => 'jc_rad',
+                                                'cena_materijal' => 'jc_mat',
                                                 'ukupno' => 'uk',
                                                 'isporuka' => 'isp',
                                                 'jm' => 'jm',
@@ -165,7 +168,12 @@
                                             </td>
                                         @elseif(in_array($kind, ['cena', 'cena_rad', 'cena_materijal'], true))
                                             @php
-                                                $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
+                                                $jcNoteKey = 'b:'.$bid->id.':'.$gridCellSuffix;
+                                                $jcNoteRaw = is_array($rowNotes[$jcNoteKey] ?? null) ? ($rowNotes[$jcNoteKey]['text'] ?? null) : null;
+                                                // Fallback na stari zajednički jc note samo za glavnu JC kolonu.
+                                                if (($jcNoteRaw === null || $jcNoteRaw === '') && $kind === 'cena') {
+                                                    $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
+                                                }
                                                 $jcNotePrice = \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null);
                                                 if ($jcNotePrice === null) {
                                                     $jcNotePrice = \App\Support\LocalizedNumber::parse($jcNoteRaw);
@@ -180,13 +188,24 @@
                                                     : ($kind === 'cena_materijal'
                                                         ? ($pickedMat ? 'oc-picked-mat' : '')
                                                         : $pickedClass);
+                                                // Vrednost samo te kolone (Excel / izmena) — ne deli se sa drugim JC kolonama iste ponude.
+                                                if ($jcNotePrice !== null) {
+                                                    $jcShow = $fmtPrice($jcNotePrice);
+                                                } elseif ($hasOfferGridCell) {
+                                                    $jcShow = $offerGridText !== '' ? $offerGridText : '—';
+                                                } elseif ($kind === 'cena') {
+                                                    $jcShow = $fmtPrice($v['cena'] ?? null);
+                                                } else {
+                                                    $jcShow = '—';
+                                                }
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $jcPickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
                                                 @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $jcColumnType }}"
+                                                data-oc-jc-role="{{ $kind }}" data-oc-predmer-col="{{ $predmerGridIndex }}"
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif>
-                                                <span class="js-oc-unit-amount {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
-                                                    {{ $fmtPrice($jcNotePrice ?? ($v['cena'] ?? null)) }}
+                                                <span class="js-oc-unit-amount {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) && $kind === 'cena' ? 'text-danger fw-semibold' : '' }}">
+                                                    {{ $jcShow }}
                                                 </span>
                                                 @if($picked && ! empty($fiBadgeLabel) && empty($hidePredmerPrices))
                                                     @php
@@ -213,8 +232,8 @@
                                                 @endif
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,
-                                                    'cellKey' => 'b:'.$bid->id.':jc',
-                                                    'note' => $rowNotes['b:'.$bid->id.':jc'] ?? null,
+                                                    'cellKey' => $jcNoteKey,
+                                                    'note' => $rowNotes[$jcNoteKey] ?? null,
                                                     'canWrite' => $canWriteCell,
                                                     'pickBidId' => $inPredmer ? $bid->id : null,
                                                     'editBidType' => $inPredmer,
