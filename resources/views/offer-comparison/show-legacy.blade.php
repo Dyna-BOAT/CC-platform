@@ -3245,7 +3245,11 @@
     function paintStampBar() {
         if (!stampBarLabel) return;
         const n = stampMarkCount();
-        stampBarLabel.textContent = 'Pečat za ' + (stampLabel || 'ponudu') + ' · ' + n + ' ' + stampCountWord(n);
+        let text = 'Pečat za ' + (stampLabel || 'ponudu') + ' · ' + n + ' ' + stampCountWord(n);
+        if (typeof window.ocGridHasMoreRows === 'function' && window.ocGridHasMoreRows()) {
+            text += ' · skroluj za još redova (sheet nije ceo učitan)';
+        }
+        stampBarLabel.textContent = text;
     }
 
     let stampAnchor = null;
@@ -3402,11 +3406,8 @@
             copyBtn.title = 'Prvo otkaži pečat.';
         }
         paintStampBar();
-        if (typeof window.ocEnsureAllGridRows === 'function') {
-            try {
-                await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
-            } catch (err) { /* keep going with what is loaded */ }
-        }
+        // Ne učitavaj ceo sheet ovde — rows_all + Excel HTML zakuca browser.
+        // Selekcija radi na učitanim redovima; skrol dopunjuje. „Sve jedinične“ učitava ostatak.
         if (session !== stampSession || !grid.classList.contains('oc-stamp-mode')) return;
         markStampTargets();
         if (stampBar) stampBar.classList.remove('d-none');
@@ -3484,7 +3485,8 @@
     async function openStampReview(useAll) {
         const session = stampSession;
         if (titleEl) titleEl.textContent = stampLabel || 'ponuda';
-        if (typeof window.ocEnsureAllGridRows === 'function') {
+        // Pun load samo za „Sve jedinične“. Selektovani pečat koristi već učitane redove.
+        if (useAll && typeof window.ocEnsureAllGridRows === 'function' && window.ocGridHasMoreRows && window.ocGridHasMoreRows()) {
             try {
                 await window.ocEnsureAllGridRows('Učitavam redove za pečat…');
             } catch (err) { /* ignore */ }
@@ -3978,14 +3980,14 @@ document.addEventListener('click', function (e) {
     }
 
     /**
-     * Filters only see loaded DOM rows. Before a non-"all" filter, pull the rest once.
-     * @returns {Promise<boolean>} true if a full reload ran
+     * Filters / „sve pečat“ vide samo učitane DOM redove.
+     * Učitava ostatak u chunkovima (append) — ne rows_all (to zakuca Excel HTML).
+     * @returns {Promise<boolean>} true if more rows were loaded
      */
     async function ensureAllGridRows(reason) {
-        if (!hasMore || loadingMore) return false;
+        if (!hasMore) return false;
         const value = sheetView.value || currentSheet || initialSheet;
         if (!value) return false;
-        loadingMore = true;
         sheetView.disabled = true;
         grid.setAttribute('aria-busy', 'true');
         if (loading) {
@@ -3993,34 +3995,48 @@ document.addEventListener('click', function (e) {
             if (label) label.textContent = reason || 'Učitavam sve redove…';
             loading.hidden = false;
         }
-        if (sentinel) sentinel.textContent = reason || 'Učitavam sve redove za filter…';
-        const url = new URL(window.location.href);
-        url.searchParams.set('prikaz', '1');
-        url.searchParams.delete('sheets[]');
-        url.searchParams.append('sheets[]', value);
-        url.searchParams.set('grid_fragment', '1');
-        url.searchParams.set('rows_all', '1');
-        url.searchParams.delete('rows_append');
-        url.searchParams.delete('rows_offset');
-        url.searchParams.delete('rows_limit');
-        if (includeRecap) url.searchParams.set('include_recap', '1');
-        else url.searchParams.delete('include_recap');
+        let loadedAny = false;
         try {
-            await fetchGrid(url, { append: false });
-            hasMore = false;
-            rowsOffset = rowsTotal;
-            grid.setAttribute('data-has-more', '0');
-            grid.setAttribute('data-rows-offset', String(rowsTotal));
-            if (sentinel) {
+            // Sačekaj trenutni scroll-load ako je u toku.
+            let wait = 0;
+            while (loadingMore && wait < 120) {
+                await new Promise(function (r) { setTimeout(r, 250); });
+                wait += 1;
+            }
+            let guard = 0;
+            while (hasMore && guard < 200) {
+                guard += 1;
+                if (sentinel) {
+                    sentinel.classList.remove('d-none');
+                    sentinel.textContent = (reason || 'Učitavam redove…')
+                        + ' (' + Math.min(rowsOffset, rowsTotal) + ' / ' + rowsTotal + ')';
+                }
+                if (loading) {
+                    const label = loading.querySelector('.fw-semibold');
+                    if (label) {
+                        label.textContent = (reason || 'Učitavam sve redove…')
+                            + ' (' + Math.min(rowsOffset, rowsTotal) + ' / ' + rowsTotal + ')';
+                    }
+                }
+                const before = rowsOffset;
+                await loadMoreRows();
+                loadedAny = true;
+                if (rowsOffset <= before && hasMore) {
+                    // Nema napretka — prekini da ne loop-uje zauvek.
+                    break;
+                }
+                // Dah browseru da iscrta chunk pre sledećeg.
+                await new Promise(function (r) { setTimeout(r, 0); });
+            }
+            if (!hasMore && sentinel) {
                 sentinel.classList.add('d-none');
                 sentinel.textContent = '';
             }
-            return true;
+            return loadedAny;
         } catch (error) {
-            window.alert('Nije moguće učitati sve redove za filter. ' + (error && error.message ? error.message : ''));
-            return false;
+            window.alert('Nije moguće učitati sve redove. ' + (error && error.message ? error.message : ''));
+            return loadedAny;
         } finally {
-            loadingMore = false;
             sheetView.disabled = false;
             grid.removeAttribute('aria-busy');
             if (loading) {

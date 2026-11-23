@@ -90,7 +90,7 @@
                                             $gridCellSuffix = match ($kind) {
                                                 'opis' => 'opis',
                                                 'kolicina' => 'kol',
-                                                'cena' => 'jc',
+                                                'cena', 'cena_rad', 'cena_materijal' => 'jc',
                                                 'ukupno' => 'uk',
                                                 'isporuka' => 'isp',
                                                 'jm' => 'jm',
@@ -163,7 +163,7 @@
                                                     </div>
                                                 @endif
                                             </td>
-                                        @elseif($kind === 'cena')
+                                        @elseif(in_array($kind, ['cena', 'cena_rad', 'cena_materijal'], true))
                                             @php
                                                 $jcNoteRaw = is_array($rowNotes['b:'.$bid->id.':jc'] ?? null) ? ($rowNotes['b:'.$bid->id.':jc']['text'] ?? null) : null;
                                                 $jcNotePrice = \App\Support\ManualCalcPrice::fromText(is_scalar($jcNoteRaw) ? (string) $jcNoteRaw : null);
@@ -171,10 +171,19 @@
                                                     $jcNotePrice = \App\Support\LocalizedNumber::parse($jcNoteRaw);
                                                 }
                                                 $jcPickable = $inPredmer && ($canPick || $jcNotePrice !== null);
+                                                // Slot po kolonama: JC mat → materijal, JC rad → rad, „rada i materijala“ → tip ponude.
+                                                $jcColumnType = $kind === 'cena_rad'
+                                                    ? 'rad'
+                                                    : ($kind === 'cena_materijal' ? 'materijal' : $bidCellType);
+                                                $jcPickedClass = $kind === 'cena_rad'
+                                                    ? ($pickedRad ? 'oc-picked-rad' : '')
+                                                    : ($kind === 'cena_materijal'
+                                                        ? ($pickedMat ? 'oc-picked-mat' : '')
+                                                        : $pickedClass);
                                             @endphp
-                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $pickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
+                                            <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $jcPickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
                                                 @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
-                                                data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $bidCellType }}"
+                                                data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $jcColumnType }}"
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif>
                                                 <span class="js-oc-unit-amount {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) ? 'text-danger fw-semibold' : '' }}">
                                                     {{ $fmtPrice($jcNotePrice ?? ($v['cena'] ?? null)) }}
@@ -194,8 +203,13 @@
                                                                 ? (string) (int) round((float) $offerFiNow)
                                                                 : rtrim(rtrim(number_format((float) $offerFiNow, 2, ',', ''), '0'), ',');
                                                         }
+                                                        $showOfferFiOnThisJc = $kind === 'cena'
+                                                            || ($kind === 'cena_rad' && $pickedRad)
+                                                            || ($kind === 'cena_materijal' && $pickedMat);
                                                     @endphp
+                                                    @if($showOfferFiOnThisJc)
                                                     <span class="oc-fi-badge js-oc-fi-badge js-oc-offer-fi-badge" title="FI primenjen pri izboru">FI {{ $offerFiLabel }}%</span>
+                                                    @endif
                                                 @endif
                                                 @include('offer-comparison.partials.cell-note', [
                                                     'matchKey' => $matchKey,
@@ -204,10 +218,10 @@
                                                     'canWrite' => $canWriteCell,
                                                     'pickBidId' => $inPredmer ? $bid->id : null,
                                                     'editBidType' => $inPredmer,
-                                                    'bidType' => $bidCellType,
+                                                    'bidType' => $jcColumnType,
                                                     'defaultBidType' => $bidDefaultType,
                                                     'rucna' => $bid->isRucnaKalkulacija(),
-                                                    'digitron' => $bid->isRucnaKalkulacija(),
+                                                    'digitron' => true,
                                                     'izmenaActive' => $inPredmer && (
                                                         (int) ($izmenaPicks['puna'] ?? 0) === (int) $bid->id
                                                         || (int) ($izmenaPicks['rad'] ?? 0) === (int) $bid->id
@@ -226,7 +240,13 @@
                                                       title="{{ $bidHover }}">
                                                     {{ $gridCellOverride !== '' ? $gridCellOverride : ($hasOfferGridCell ? ($offerGridText !== '' ? $offerGridText : '—') : $fmtPrice($bid->isRucnaKalkulacija() && $bidUkupnoCalc !== null ? $bidUkupnoCalc : ($v['ukupno'] ?? null))) }}
                                                 </span>
-                                                @include('offer-comparison.partials.cell-note', ['matchKey' => $matchKey, 'cellKey' => 'b:'.$bid->id.':uk', 'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null, 'canWrite' => $canWriteCell])
+                                                @include('offer-comparison.partials.cell-note', [
+                                                    'matchKey' => $matchKey,
+                                                    'cellKey' => 'b:'.$bid->id.':uk',
+                                                    'note' => $rowNotes['b:'.$bid->id.':uk'] ?? null,
+                                                    'canWrite' => $canWriteCell,
+                                                    'digitron' => true,
+                                                ])
                                             </td>
                                         @elseif($kind === 'isporuka')
                                             <td class="{{ $v['css'] }} {{ ! empty($v['isporuka_diff']) ? 'text-danger' : '' }} {{ $unmatchedClass }} {{ $gridCellClass }} oc-tip"
