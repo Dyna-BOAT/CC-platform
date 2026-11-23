@@ -63,10 +63,10 @@ class OfferComparisonController extends Controller
     private const GRID_FULL_LOAD_MAX = 1000;
 
     /** Stricter cap when the active sheet has a visual Excel copy (sheet_grid). */
-    private const GRID_FULL_LOAD_MAX_EXCEL_COPY = 200;
+    private const GRID_FULL_LOAD_MAX_EXCEL_COPY = 1000;
 
     /** Chunk size only when the sheet is larger than GRID_FULL_LOAD_MAX. */
-    private const GRID_PAGE_SIZE = 200;
+    private const GRID_PAGE_SIZE = 50;
 
     public function index(Request $request)
     {
@@ -1209,6 +1209,8 @@ class OfferComparisonController extends Controller
         }
 
         $gridFragment = $request->boolean('grid_fragment');
+        // Prvi ulaz: brzi shell (bez Excel hydrate / grid HTML). Tabela se dopuni AJAX-om.
+        $deferGrid = ! $gridFragment && ! $request->boolean('embed_grid');
 
         // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
         if ($gridFragment && $request->input('prikaz') === '1') {
@@ -1242,14 +1244,16 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // One Excel snapshot load for the active sheet(s). Same DB blobs for Blade + Inertia.
         $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
         $includeRecapSheets = $pickIsRecap || $request->boolean('include_recap');
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
-        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
 
-        // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
-        app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison, allowHeavy: false);
+        if (! $deferGrid) {
+            // One Excel snapshot load for the active sheet(s). Same DB blobs for Blade + Inertia.
+            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
+            // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
+            app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison, allowHeavy: false);
+        }
 
         $with = [
             'tender:id,name,tep0_marza_percent',
@@ -1276,7 +1280,7 @@ class OfferComparisonController extends Controller
         $gridRowsAll = $request->boolean('rows_all');
 
         $linesTotal = $pick['sheets'] === [] ? 0 : $this->countLinesForPick($comparison, $pick);
-        $excelRowsTotal = $this->excelCopyRowCountForPick($comparison, $pick);
+        $excelRowsTotal = $deferGrid ? 0 : $this->excelCopyRowCountForPick($comparison, $pick);
         $gridRowsTotal = max($linesTotal, $excelRowsTotal);
         // Excel visual copy: page much earlier — full HTML for ~800 styled rows freezes the browser.
         $fullLoadMax = $excelRowsTotal > 0
@@ -1284,7 +1288,11 @@ class OfferComparisonController extends Controller
             : self::GRID_FULL_LOAD_MAX;
 
         // Whole sheet only when small enough; else first page + scroll.
-        if ($gridRowsAll || ($gridRowsTotal <= $fullLoadMax && ! $rowsAppend)) {
+        if ($deferGrid) {
+            $gridRowsOffset = 0;
+            $gridRowsLimit = self::GRID_PAGE_SIZE;
+            $gridHasMore = $gridRowsTotal > $gridRowsLimit;
+        } elseif ($gridRowsAll || ($gridRowsTotal <= $fullLoadMax && ! $rowsAppend)) {
             $gridRowsOffset = 0;
             $gridRowsLimit = 0;
             $gridHasMore = false;
@@ -1297,65 +1305,106 @@ class OfferComparisonController extends Controller
             $gridHasMore = ($gridRowsOffset + $gridRowsLimit) < $gridRowsTotal;
         }
 
-        // Fill stats over the whole pick (no bid values) — page lines load separately.
-        if ($pick['sheets'] !== []) {
-            $statsLines = $this->linesQueryForPick($comparison, $pick)
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get([
-                    'id',
-                    'offer_comparison_id',
-                    'in_predmer',
-                    'source_file',
-                    'source_sheet',
-                    'jm',
-                    'predmer_kolicina',
-                    'selected_bid_id',
-                    'selected_rad_bid_id',
-                    'selected_materijal_bid_id',
-                ]);
-            $comparison->setRelation('lines', $statsLines);
-        } else {
+        if ($deferGrid) {
+            // Shell: samo izabrane cene za sidebar ukupno — bez walk-a svih linija / Excel blobova.
+            $selectedLines = $pick['sheets'] === []
+                ? collect()
+                : $this->linesQueryForPick($comparison, $pick)
+                    ->with('values')
+                    ->where(function ($q) {
+                        $q->whereNotNull('selected_bid_id')
+                            ->orWhereNotNull('selected_rad_bid_id')
+                            ->orWhereNotNull('selected_materijal_bid_id');
+                    })
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+            $comparison->setRelation('lines', $selectedLines);
+            $selectedComposed = $composer->compose($comparison);
+            $selectedCount = (int) ($selectedComposed['selected_count'] ?? $selectedLines->count());
+            $fillStatsEarly = [
+                'total' => $linesTotal,
+                'filled' => $selectedCount,
+                'percent' => $linesTotal > 0 ? (int) round(100 * $selectedCount / $linesTotal) : 0,
+                'popunjeno' => [],
+                'bid_counts' => [],
+            ];
+            $selectedValueEarly = $this->selectedValueBreakdown($selectedComposed, $comparison);
             $comparison->setRelation('lines', collect());
-        }
-        $fillStatsEarly = $gridFragment ? null : $this->fillStats($comparison);
+            $diff = [
+                'rows' => [],
+                'counts' => [
+                    'total' => $linesTotal,
+                    'matched' => $selectedCount,
+                ],
+                'missing_materijal_count' => 0,
+                'formula_errors' => [],
+            ];
+            $formulaErrors = [];
+            $composed = is_array($selectedComposed)
+                ? $selectedComposed
+                : ['lines' => [], 'total' => 0, 'selected_count' => 0];
+        } else {
+            // Fill stats over the whole pick (no bid values) — page lines load separately.
+            if ($pick['sheets'] !== []) {
+                $statsLines = $this->linesQueryForPick($comparison, $pick)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get([
+                        'id',
+                        'offer_comparison_id',
+                        'in_predmer',
+                        'source_file',
+                        'source_sheet',
+                        'jm',
+                        'predmer_kolicina',
+                        'selected_bid_id',
+                        'selected_rad_bid_id',
+                        'selected_materijal_bid_id',
+                    ]);
+                $comparison->setRelation('lines', $statsLines);
+            } else {
+                $comparison->setRelation('lines', collect());
+            }
+            $fillStatsEarly = $gridFragment ? null : $this->fillStats($comparison);
 
-        // Selected totals: only lines with a chosen price (usually much smaller than the sheet).
-        $selectedLines = $pick['sheets'] === []
-            ? collect()
-            : $this->linesQueryForPick($comparison, $pick)
-                ->with('values')
-                ->where(function ($q) {
-                    $q->whereNotNull('selected_bid_id')
-                        ->orWhereNotNull('selected_rad_bid_id')
-                        ->orWhereNotNull('selected_materijal_bid_id');
-                })
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get();
-        $comparison->setRelation('lines', $selectedLines);
-        $selectedComposed = $composer->compose($comparison);
-        $selectedValueEarly = $gridFragment ? null : $this->selectedValueBreakdown($selectedComposed, $comparison);
+            // Selected totals: only lines with a chosen price (usually much smaller than the sheet).
+            $selectedLines = $pick['sheets'] === []
+                ? collect()
+                : $this->linesQueryForPick($comparison, $pick)
+                    ->with('values')
+                    ->where(function ($q) {
+                        $q->whereNotNull('selected_bid_id')
+                            ->orWhereNotNull('selected_rad_bid_id')
+                            ->orWhereNotNull('selected_materijal_bid_id');
+                    })
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+            $comparison->setRelation('lines', $selectedLines);
+            $selectedComposed = $composer->compose($comparison);
+            $selectedValueEarly = $gridFragment ? null : $this->selectedValueBreakdown($selectedComposed, $comparison);
 
-        // Visible page for Diff / Blade.
-        $pageLines = $pick['sheets'] === []
-            ? collect()
-            : $this->linesForPick($comparison, $pick, $gridRowsOffset, $gridRowsLimit > 0 ? $gridRowsLimit : null);
-        $comparison->setRelation('lines', $pageLines);
+            // Visible page for Diff / Blade.
+            $pageLines = $pick['sheets'] === []
+                ? collect()
+                : $this->linesForPick($comparison, $pick, $gridRowsOffset, $gridRowsLimit > 0 ? $gridRowsLimit : null);
+            $comparison->setRelation('lines', $pageLines);
 
-        // Drop other files' Excel blobs from in-memory meta before Diff/Blade work.
-        // Sibling sheets of the same file stay only when recap / cross-sheet paint is needed.
-        $this->slimMetaForSheetPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
-        // Cell history stays in DB; grid only needs current text + has_history flag.
-        $this->stripCellNoteHistoriesInMeta($comparison);
+            // Drop other files' Excel blobs from in-memory meta before Diff/Blade work.
+            // Sibling sheets of the same file stay only when recap / cross-sheet paint is needed.
+            $this->slimMetaForSheetPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
+            // Cell history stays in DB; grid only needs current text + has_history flag.
+            $this->stripCellNoteHistoriesInMeta($comparison);
 
-        $diff = $diffPresenter->present($comparison);
-        $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
-        $composed = $composer->compose($comparison);
-        // Prefer full-sheet selected totals on the main show; page compose stays for the grid.
-        if (is_array($selectedComposed) && isset($selectedComposed['total'])) {
-            $composed['total'] = $selectedComposed['total'];
-            $composed['selected_count'] = $selectedComposed['selected_count'] ?? ($fillStatsEarly['filled'] ?? 0);
+            $diff = $diffPresenter->present($comparison);
+            $formulaErrors = is_array($diff['formula_errors'] ?? null) ? $diff['formula_errors'] : [];
+            $composed = $composer->compose($comparison);
+            // Prefer full-sheet selected totals on the main show; page compose stays for the grid.
+            if (is_array($selectedComposed) && isset($selectedComposed['total'])) {
+                $composed['total'] = $selectedComposed['total'];
+                $composed['selected_count'] = $selectedComposed['selected_count'] ?? ($fillStatsEarly['filled'] ?? 0);
+            }
         }
         $canEditObrada = $this->canEditObrada($comparison);
         $comparison->loadMissing('tender');
@@ -1367,9 +1416,9 @@ class OfferComparisonController extends Controller
         }
         $izlaznaLocked = $comparison->izlaznaPublished();
         $canAdjustSelectedFi = $canEditObrada && ! $izlaznaLocked && $this->canAdjustSelectedPredmerFi();
-        $cellNotes = $this->cellNotes($comparison);
+        $cellNotes = $deferGrid ? [] : $this->cellNotes($comparison);
         // Fragment: meta only (no activity table scan on every sheet change).
-        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison, metaOnly: $gridFragment), true);
+        $stampedBidIds = array_fill_keys($this->stampedBidIds($comparison, metaOnly: $gridFragment || $deferGrid), true);
         $hidePredmerPrices = $this->hidePredmerPrices($comparison);
         $showPositionTracking = $canEditObrada;
         if ($predmerOnly) {
@@ -1473,8 +1522,11 @@ class OfferComparisonController extends Controller
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
         $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        $valueColumnSheets = $this->valueColumnSheets($comparison);
-        $priceColumnPicker = $this->priceColumnPicker($comparison);
+        // Column pickers decode every sheet blob — skip on first paint; modal can reload settings later.
+        $valueColumnSheets = $deferGrid ? [] : $this->valueColumnSheets($comparison);
+        $priceColumnPicker = $deferGrid
+            ? ['unique_headers' => [], 'recap_sheets' => []]
+            : $this->priceColumnPicker($comparison);
         $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
         $readySheetRecap = $hasSavedReadySheetRecap
             ? $comparison->meta['ready_sheet_recap']
@@ -1538,7 +1590,8 @@ class OfferComparisonController extends Controller
             'hidePredmerPrices',
             'predmerOnly',
             'formulaErrors',
-            'showPositionTracking'
+            'showPositionTracking',
+            'deferGrid'
         ));
     }
 

@@ -2201,7 +2201,7 @@
             <button type="button" class="btn btn-sm btn-light" id="oc-stamp-review">Potvrdi pečat</button>
         </div>
         <div class="oc-table-scroll-wrap">
-            <div id="oc-grid-loading" class="oc-grid-loading" role="status" aria-live="polite" hidden>
+            <div id="oc-grid-loading" class="oc-grid-loading" role="status" aria-live="polite" @if(empty($deferGrid)) hidden @endif>
                 <div class="oc-loading-card">
                     <div class="oc-loading-spinner" aria-hidden="true"></div>
                     <div class="fw-semibold">Učitavanje sheeta…</div>
@@ -2224,6 +2224,7 @@
                  data-predmer-fi-url="{{ route('offer-comparison.predmer-fi', [$comparison, 'LINE_ID']) }}"
                  data-can-adjust-fi="{{ !empty($canAdjustSelectedFi) ? '1' : '0' }}"
                  data-include-recap="{{ !empty($includeRecapSheets) ? '1' : '0' }}"
+                 data-oc-defer-grid="{{ !empty($deferGrid) ? '1' : '0' }}"
                  data-rows-offset="{{ (int) ($gridRowsOffset ?? 0) }}"
                  data-rows-limit="{{ (int) (($gridRowsLimit ?? 0) ?: (($gridRowsTotal ?? 0) ?: 200)) }}"
                  data-rows-total="{{ (int) ($gridRowsTotal ?? 0) }}"
@@ -2233,7 +2234,13 @@
                  data-margin-percent="{{ (float) ($marginPercent ?? 0) }}"
                  data-price-format="{{ $priceFormat }}"
                  data-hide-predmer-prices="{{ !empty($hidePredmerPrices) ? '1' : '0' }}">
-                @include('offer-comparison.partials.grid-content')
+                @if(!empty($deferGrid))
+                    <div class="p-5 text-center text-muted" id="oc-grid-deferred-placeholder">
+                        Pripremam tabelu…
+                    </div>
+                @else
+                    @include('offer-comparison.partials.grid-content')
+                @endif
             </div>
             <div id="oc-rows-sentinel" class="small text-muted text-center py-2 {{ empty($gridHasMore) ? 'd-none' : '' }}" aria-live="polite">
                 Skroluj za još redova…
@@ -4087,6 +4094,17 @@ document.addEventListener('click', function (e) {
     if (hasMore) {
         rowsOffset = Number(grid.getAttribute('data-rows-limit') || 200) || 200;
         grid.setAttribute('data-rows-offset', String(rowsOffset));
+    }
+
+    // Brzi shell: stranica je već tu — grid se dopuni AJAX fragmentom (prvih N redova).
+    if (grid.getAttribute('data-oc-defer-grid') === '1') {
+        const value = sheetView.value || initialSheet;
+        grid.removeAttribute('data-oc-defer-grid');
+        if (value) {
+            loadSheet(value, false);
+        } else if (loading) {
+            loading.hidden = true;
+        }
     }
 })();
 (function () {

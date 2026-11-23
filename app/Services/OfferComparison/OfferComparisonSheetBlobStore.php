@@ -399,19 +399,32 @@ class OfferComparisonSheetBlobStore
             }
         }
 
-        $query = OfferComparisonSheetBlob::query()->where('offer_comparison_id', $comparison->id);
+        // Prvo samo indeks (bez payload) — inače se za 200-redovni sheet
+        // iz DB vuče ceo fajl sa svim sheetovima i otvaranje traje minut.
+        $indexQuery = OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->select(['id', 'source_file', 'source_sheet']);
         if ($files !== []) {
-            $query->whereIn('source_file', array_keys($files));
+            $indexQuery->whereIn('source_file', array_keys($files));
         }
-        $blobs = $query->get();
+        $index = $indexQuery->get();
         if (! $keepSiblingSheets && $sheets !== []) {
-            $blobs = $blobs->filter(function (OfferComparisonSheetBlob $blob) use ($sheets) {
+            $index = $index->filter(function (OfferComparisonSheetBlob $blob) use ($sheets) {
                 $name = trim((string) $blob->source_sheet);
                 $short = ExcelSheetCopy::shortSheet($name);
 
                 return isset($sheets[$name]) || ($short !== '' && isset($sheets[$short]));
             })->values();
         }
+        $ids = $index->pluck('id')->filter()->values()->all();
+        if ($ids === []) {
+            $this->applyBlobsToMeta($comparison, collect());
+
+            return;
+        }
+        $blobs = OfferComparisonSheetBlob::query()
+            ->whereIn('id', $ids)
+            ->get();
 
         $this->applyBlobsToMeta($comparison, $blobs);
     }
