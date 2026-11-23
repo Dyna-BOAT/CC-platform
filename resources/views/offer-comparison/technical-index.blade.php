@@ -45,7 +45,7 @@
                             </span>
                         </td>
                         <td class="text-end">
-                            <a href="{{ route('offer-comparison.show', $comparison) }}" class="btn btn-sm btn-primary">
+                            <a href="{{ route('offer-comparison.show', ['comparison' => $comparison, 'prikaz' => '1']) }}" class="btn btn-sm btn-primary" target="_blank" rel="noopener">
                                 Otvori analizu
                             </a>
                         </td>

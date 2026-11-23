@@ -714,7 +714,8 @@
         text-decoration: none;
     }
 </style>
-<div id="oc-page-loading" class="oc-loading-overlay" role="status" aria-live="polite">
+{{-- Overlay kreće sakriven: inače belo „Učitavanje…“ stoji dok browser ne parsira ceo teški grid. --}}
+<div id="oc-page-loading" class="oc-loading-overlay is-hidden" role="status" aria-live="polite" aria-hidden="true">
     <div class="oc-loading-card">
         <div class="oc-loading-spinner" aria-hidden="true"></div>
         <div class="fw-semibold" data-oc-loading-message>Učitavanje stranice…</div>
@@ -2697,19 +2698,18 @@
 
     window.ocShowPageLoading = showPageLoading;
     window.ocHidePageLoading = hidePageLoading;
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', hidePageLoading, { once: true });
-    } else {
+    // Uvek sakrij na ulazu — sadržaj (zaglavlje) treba da se vidi odmah, ne čeka ceo grid.
+    hidePageLoading();
+    window.addEventListener('pageshow', function () {
         hidePageLoading();
-    }
-    window.addEventListener('pageshow', function (event) {
-        if (event.persisted) hidePageLoading();
     });
 
     document.addEventListener('click', function (event) {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = event.target.closest('a[href]');
         if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        // Novi tab: ne belimo ovu stranicu.
+        if (link.target && link.target !== '_self') return;
         const destination = new URL(link.href, window.location.href);
         if (destination.origin !== window.location.origin) return;
         if (destination.pathname === window.location.pathname
