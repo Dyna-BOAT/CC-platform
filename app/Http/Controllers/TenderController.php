@@ -213,6 +213,10 @@ class TenderController extends Controller
             return true;
         }
 
+        if (TenderTeamAccess::requiresDocumentationTeamForTenderAccess($u)) {
+            return $this->userInTenderCommunicationMatrix($tender, $u);
+        }
+
         if (TenderSektori::userIsRspTp($u)) {
             return $this->rspTpCanViewTender($tender, $u);
         }
@@ -273,6 +277,11 @@ class TenderController extends Controller
         if (!$u) return false;
         if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_EDIT_ROLES))
             || TenderProcessAccess::canManageProcess($u)) {
+            // Referent TP sme da menja samo tender na kome je u timu / koji je kreirao.
+            if (TenderTeamAccess::requiresDocumentationTeamForTenderAccess($u)) {
+                return $this->canViewTender($tender);
+            }
+
             return true;
         }
 
@@ -374,7 +383,9 @@ class TenderController extends Controller
             $query->where(function ($q) use ($user, $openTeamTenderId) {
                 $q->where('created_by', $user->id);
                 $q->orWhere(function ($sub) use ($user) {
-                    if (TenderSektori::userIsRspTp($user)) {
+                    if (TenderTeamAccess::requiresDocumentationTeamForTenderAccess($user)) {
+                        $this->applyMatrixOnlyVisibilityScope($sub, $user);
+                    } elseif (TenderSektori::userIsRspTp($user)) {
                         $this->applyRspTpSectorOrMatrixScope($sub, $user);
                     } else {
                         $this->applyMatrixOnlyVisibilityScope($sub, $user);

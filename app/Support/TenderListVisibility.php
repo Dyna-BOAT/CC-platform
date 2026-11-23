@@ -41,7 +41,10 @@ class TenderListVisibility
         $query->where(function (Builder $q) use ($user) {
             $q->where('created_by', $user->id);
             $q->orWhere(function (Builder $sub) use ($user) {
-                if (TenderSektori::userIsRspTp($user)) {
+                // Referent TP: samo tim za dokumentaciju — ne sektor rukovodioca TP.
+                if (TenderTeamAccess::requiresDocumentationTeamForTenderAccess($user)) {
+                    self::applyMatrixOnlyScope($sub, $user);
+                } elseif (TenderSektori::userIsRspTp($user)) {
                     self::applyRspTpScope($sub, $user);
                 } else {
                     self::applyMatrixOnlyScope($sub, $user);
@@ -62,6 +65,10 @@ class TenderListVisibility
 
         if ((int) ($tender->created_by ?? 0) === (int) $user->id) {
             return true;
+        }
+
+        if (TenderTeamAccess::requiresDocumentationTeamForTenderAccess($user)) {
+            return TenderTeamAccess::userInTenderTeam($user, $tender);
         }
 
         if (TenderSektori::userIsRspTp($user)) {

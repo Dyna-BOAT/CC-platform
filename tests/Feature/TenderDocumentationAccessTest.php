@@ -120,6 +120,21 @@ class TenderDocumentationAccessTest extends TestCase
         $this->assertFalse(WorksSiteRoles::matches($this->userWithRoles(['Koordinator projekta'])));
     }
 
+    public function test_tp_referent_needs_documentation_team_for_tender_access(): void
+    {
+        $referent = $this->userWithRoles(['Referent tehnicke pripreme']);
+        $referent->id = 42;
+
+        $this->assertTrue(TenderTeamAccess::requiresDocumentationTeamForTenderAccess($referent));
+
+        $own = new \App\Models\Tender(['created_by' => 42]);
+        $this->assertTrue(TenderTeamAccess::canAccessAssignedTender($referent, $own));
+        $this->assertTrue(TenderTeamAccess::canManageDocsAndOffersUi($referent, $own));
+
+        $rukovodilac = $this->userWithRoles(['Rukovodilac službe tehnicke pripreme']);
+        $this->assertFalse(TenderTeamAccess::requiresDocumentationTeamForTenderAccess($rukovodilac));
+    }
+
     /**
      * @param  list<string>  $assignedRoles
      */

@@ -20,6 +20,11 @@ class TenderTeamAccess
         'Rukovodilac radova na gradilistu',
     ];
 
+    public const TECHNICAL_PREPARATION_REFERENT_ROLES = [
+        'Referent tehnicke pripreme',
+        'Referent tehničke pripreme',
+    ];
+
     private const COMMERCIAL_ROLES = [
         'admin', 'superadmin',
         'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
@@ -30,12 +35,56 @@ class TenderTeamAccess
         'Pravnik', 'Rukovodilac pravne službe', 'Rukovodilac pravne sluzbe',
     ];
 
+    private const GLOBAL_TENDER_VIEW_ROLES = [
+        'admin', 'superadmin',
+        'Direktor', 'direktor',
+        'Izvrsni direktor', 'Izvršni direktor',
+        'Operativni direktor',
+    ];
+
     public static function hasCommercialRole(?User $user): bool
     {
         return $user !== null && $user->hasAnyRole(array_merge(
             TechnicalDirectorRoles::NAMES,
             self::COMMERCIAL_ROLES,
         ));
+    }
+
+    public static function isTechnicalPreparationReferent(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(self::TECHNICAL_PREPARATION_REFERENT_ROLES);
+    }
+
+    /**
+     * Referent TP vidi / radi samo tender na kome je u timu za dokumentaciju
+     * (ili koji je sam kreirao) — ne ceo sektor i ne sve tendere.
+     */
+    public static function requiresDocumentationTeamForTenderAccess(?User $user): bool
+    {
+        if (! self::isTechnicalPreparationReferent($user)) {
+            return false;
+        }
+
+        if (TenderSektori::userIsRspTp($user)
+            || TechnicalDirectorRoles::matches($user)
+            || $user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static function canAccessAssignedTender(?User $user, Tender $tender): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ((int) ($tender->created_by ?? 0) === (int) $user->id) {
+            return true;
+        }
+
+        return self::userInTenderTeam($user, $tender);
     }
 
     public static function isDocumentationRestrictedUser(?User $user): bool
@@ -89,6 +138,10 @@ class TenderTeamAccess
             return true;
         }
 
+        if (self::requiresDocumentationTeamForTenderAccess($user)) {
+            return self::canAccessAssignedTender($user, $tender);
+        }
+
         return $user->hasAnyRole([
             'admin', 'superadmin',
             'Direktor', 'Izvrsni direktor', 'Tehnicki direktor', 'Operativni',
@@ -121,6 +174,10 @@ class TenderTeamAccess
 
         if (self::hasTeamFullAccess($user, $tender)) {
             return true;
+        }
+
+        if (self::requiresDocumentationTeamForTenderAccess($user)) {
+            return self::canAccessAssignedTender($user, $tender);
         }
 
         return self::hasCommercialRole($user);
@@ -181,6 +238,10 @@ class TenderTeamAccess
 
         if (self::hasTeamFullAccess($user, $tender)) {
             return true;
+        }
+
+        if (self::requiresDocumentationTeamForTenderAccess($user)) {
+            return self::canAccessAssignedTender($user, $tender);
         }
 
         return $user->hasAnyRole([

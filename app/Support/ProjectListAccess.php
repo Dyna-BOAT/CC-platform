@@ -30,6 +30,8 @@ class ProjectListAccess
         'Menadžer gradilišne dokumentacije',
         'Menadzer gradilisne dokumentacije',
         'Menadzer projekta',
+        'Referent tehnicke pripreme',
+        'Referent tehničke pripreme',
     ];
 
     /**
@@ -45,8 +47,6 @@ class ProjectListAccess
                 'Rukovodilac sluzbe tehnicke pripreme',
                 'Rukovodilac službe tehničke pripreme',
                 'Rukovodilac sluzbe tehničke pripreme',
-                'Referent tehnicke pripreme',
-                'Referent tehničke pripreme',
                 'Rukovodilac službe nabavke',
                 'Rukovodilac sluzbe nabavke',
                 'Menadžer službe nabavke',
