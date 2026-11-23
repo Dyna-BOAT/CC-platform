@@ -14,9 +14,9 @@
     $noteTitle = trim($noteBy.($noteAt !== '' ? ' · '.$noteAt : ''));
     $izmenaCena = null;
     if (($pickBidId ?? null) && $noteText !== '') {
-        $izmenaCena = ($rucna ?? false)
-            ? \App\Support\ManualCalcPrice::fromText($noteText)
-            : \App\Support\LocalizedNumber::parse($noteText);
+        // Digitron / izraz (=) i običan broj — i za Excel i za ručnu ponudu.
+        $izmenaCena = \App\Support\ManualCalcPrice::fromText($noteText)
+            ?? \App\Support\LocalizedNumber::parse($noteText);
     }
     $isJcPick = $izmenaCena !== null;
     if ($isJcPick) {
@@ -32,7 +32,7 @@
         || (! empty($forceMultiline));
     $isSingleLineEdit = ! $isOpisEdit && (
         ! empty($forceSingleLine)
-        || (bool) preg_match('/^(g:\d+|p:[a-z]+|b:\d+:(kol|jm|jc|uk|isp|c\d+))$/', $cellKeyStr)
+        || (bool) preg_match('/^(g:\d+|p:[a-z]+|b:\d+:(kol|jm|jc(?:_rad|_mat)?|uk|isp|c\d+))$/', $cellKeyStr)
     );
     $valueReplacesCell = ! empty($valueReplacesCell);
     $showDualValues = ! $valueReplacesCell && (

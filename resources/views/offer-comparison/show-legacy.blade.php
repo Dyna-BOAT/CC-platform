@@ -4425,7 +4425,10 @@ document.addEventListener('click', function (e) {
         if (editor) editor.classList.add('d-none');
         const tools = host.querySelector('.js-oc-cell-tools');
         const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
-        const jcBid = cellKey.match(/^b:(\d+):jc$/);
+        const jcBid = cellKey.match(/^b:(\d+):jc(?:_rad|_mat)?$/);
+        const jcRole = jcBid
+            ? (cellKey.indexOf(':jc_rad') >= 0 ? 'cena_rad' : (cellKey.indexOf(':jc_mat') >= 0 ? 'cena_materijal' : 'cena'))
+            : '';
         const priceLike = (data && data.rucna)
             ? (data.rucna_cena !== null && data.rucna_cena !== undefined && data.rucna_cena !== '')
             : !!(jcBid && saved !== '' && /[0-9]/.test(saved));
@@ -4436,6 +4439,17 @@ document.addEventListener('click', function (e) {
             note.classList.remove('d-none');
             host.classList.add('js-oc-pick');
             if (!host.getAttribute('data-bid-id')) host.setAttribute('data-bid-id', jcBid[1]);
+            // Prikaži izmenu i u iznosu te JC kolone (ne diraj druge JC kolone iste ponude).
+            const unitEl = host.querySelector('.js-oc-unit-amount, .js-oc-pick-value');
+            const parsedUnit = (data && data.rucna && data.rucna_cena != null)
+                ? Number(data.rucna_cena)
+                : amountAfterEquals(saved);
+            if (unitEl && Number.isFinite(parsedUnit)) {
+                unitEl.textContent = fmtPrice(parsedUnit);
+            } else if (unitEl && saved !== '') {
+                unitEl.textContent = saved;
+            }
+            if (jcRole) host.setAttribute('data-oc-jc-role', jcRole);
         } else {
             note.removeAttribute('data-bid-id');
             note.classList.remove('oc-izmena-picked');
@@ -5284,7 +5298,7 @@ document.addEventListener('click', function (e) {
             const tools = host ? host.querySelector('.js-oc-cell-tools') : null;
             const cellKey = tools ? (tools.getAttribute('data-cell-key') || '') : '';
             const matchKey = tools ? (tools.getAttribute('data-match-key') || '') : '';
-            const bidMatch = cellKey.match(/^b:(\d+):jc$/);
+            const bidMatch = cellKey.match(/^b:(\d+):jc(?:_rad|_mat)?$/);
             const line = host ? host.closest('.js-cmp-row') : null;
             const lineId = line ? line.getAttribute('data-line-id') : '';
             if (!cellTypeUrl || !bidMatch || !matchKey || !lineId) {
