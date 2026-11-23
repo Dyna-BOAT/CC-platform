@@ -174,7 +174,17 @@ class OfferComparisonRunner
             $excelGridRows = [];
             $excelRecapTables = [];
 
-            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets);
+            $fileProgress = function (string $message) use ($comparison, $progressTotal, $file1Label): void {
+                $this->reportProgress($comparison, [
+                    'done' => 0,
+                    'total' => $progressTotal,
+                    'phase' => 'predmer',
+                    'current' => $file1Label,
+                    'message' => $message,
+                ]);
+            };
+            $predmerItems = $this->parseOfferItems($predmerPath, $predmerSheets, $file1Label, $originalGridSheets, $fileProgress);
+            $fileProgress('Upisujem predmer u bazu (sheet podaci)…');
             $this->flushPredmerDocumentBatch(
                 $comparison,
                 $blobStore,
@@ -229,7 +239,17 @@ class OfferComparisonRunner
                     'sheets' => $labeledSheets,
                 ];
                 // Dodatni fajlovi: svi sheet-ovi (filter važi samo za prvi)
-                $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets);
+                $extraProgress = function (string $message) use ($comparison, $progressDone, $progressTotal, $extraFileLabel): void {
+                    $this->reportProgress($comparison, [
+                        'done' => $progressDone,
+                        'total' => $progressTotal,
+                        'phase' => 'predmer',
+                        'current' => $extraFileLabel,
+                        'message' => $message,
+                    ]);
+                };
+                $extraItems = $this->parseOfferItems($extraPath, null, $extraFileLabel, $originalGridSheets, $extraProgress);
+                $extraProgress('Upisujem predmer u bazu: '.$extraFileLabel);
                 // Uvek flush sheet gridova ovog dokumenta; u linije idu samo novi match_key-evi.
                 $this->flushPredmerDocumentBatch(
                     $comparison,
@@ -812,15 +832,20 @@ class OfferComparisonRunner
      * Excel ili PDF ponuda/predmer.
      *
      * @param  list<string>|null  $onlySheets
+     * @param  list<string>  $originalGridSheets
+     * @param  (callable(string): void)|null  $onProgress
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    /**
-     * @param  list<string>  $originalGridSheets
-     */
-    public function parseOfferItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null, array $originalGridSheets = []): array
-    {
+    public function parseOfferItems(
+        string $path,
+        ?array $onlySheets = null,
+        ?string $sourceFile = null,
+        array $originalGridSheets = [],
+        ?callable $onProgress = null
+    ): array {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: '');
         if ($ext === 'pdf') {
+            $onProgress && $onProgress('Čitam PDF…');
             $items = $this->pdfParser->parse($path);
             foreach ($items as $i => $item) {
                 $items[$i]['isporuka'] = $item['isporuka']
@@ -834,7 +859,7 @@ class OfferComparisonRunner
             return $items;
         }
 
-        return $this->parseExcelItems($path, $onlySheets, $sourceFile, $originalGridSheets);
+        return $this->parseExcelItems($path, $onlySheets, $sourceFile, $originalGridSheets, $onProgress);
     }
 
     /**
@@ -863,14 +888,18 @@ class OfferComparisonRunner
 
     /**
      * @param  list<string>|null  $onlySheets
+     * @param  list<string>  $originalGridSheets
+     * @param  (callable(string): void)|null  $onProgress
      * @return list<array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, source_sheet?: ?string, source_file?: ?string}>
      */
-    /**
-     * @param  list<string>  $originalGridSheets
-     */
-    public function parseExcelItems(string $path, ?array $onlySheets = null, ?string $sourceFile = null, array $originalGridSheets = []): array
-    {
-        $rawRows = $this->reader->readFile($path, $onlySheets, $originalGridSheets);
+    public function parseExcelItems(
+        string $path,
+        ?array $onlySheets = null,
+        ?string $sourceFile = null,
+        array $originalGridSheets = [],
+        ?callable $onProgress = null
+    ): array {
+        $rawRows = $this->reader->readFile($path, $onlySheets, $originalGridSheets, $onProgress);
         $out = [];
         $pendingRecap = null;
         $pendingSheetGrid = null;

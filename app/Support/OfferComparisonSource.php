@@ -14,17 +14,22 @@ class OfferComparisonSource
 
     public static function localOnly(): bool
     {
-        return self::mode() === self::LOCAL;
+        // Privremeno isključeno: lokalni izbor predmera usporava obradu/UX.
+        // return self::mode() === self::LOCAL;
+        return false;
     }
 
     public static function mode(): string
     {
-        $stored = self::stored();
-        if ($stored !== null) {
-            return $stored;
-        }
+        // Privremeno uvek Drive (tenderska dokumentacija).
+        return self::DRIVE;
 
-        return config('services.offer_comparison.local_only') ? self::LOCAL : self::DRIVE;
+        // $stored = self::stored();
+        // if ($stored !== null) {
+        //     return $stored;
+        // }
+        //
+        // return config('services.offer_comparison.local_only') ? self::LOCAL : self::DRIVE;
     }
 
     public static function save(string $mode): void

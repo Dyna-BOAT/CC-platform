@@ -212,11 +212,31 @@ class PredmerHeaderColumns
             return 'ukupno';
         }
 
+        // JM pre cene: „jedinica” sadrži „jedinic”, što bi inače pogrešno dalo cena.
+        if (
+            $slug === 'jm'
+            || str_contains($slug, 'jedinica')
+            || str_contains($name, 'j.m')
+            || $name === 'j.m.'
+        ) {
+            return 'jm';
+        }
+
+        if (
+            str_contains($slug, 'isporuka')
+            || str_contains($slug, 'rok')
+            || str_contains($name, 'isporuk')
+        ) {
+            return 'isporuka';
+        }
+
+        // „jediničn*” (jedinična), ne „jedinic” — da ne pokupi „jedinica mere”.
         $looksLikePrice = str_contains($slug, 'cena')
             || str_contains($slug, 'price')
             || str_contains($slug, 'jc')
-            || str_contains($name, 'jedinič')
-            || str_contains($name, 'jedinic');
+            || str_contains($name, 'jediničn')
+            || str_contains($name, 'jedinicn')
+            || str_contains($slug, 'jedinicn');
         if ($looksLikePrice) {
             $isRad = str_contains($slug, 'rad')
                 || str_contains($name, 'izvođen')
@@ -232,23 +252,6 @@ class PredmerHeaderColumns
             }
 
             return 'cena';
-        }
-
-        if (
-            str_contains($slug, 'isporuka')
-            || str_contains($slug, 'rok')
-            || str_contains($name, 'isporuk')
-        ) {
-            return 'isporuka';
-        }
-
-        if (
-            $slug === 'jm'
-            || str_contains($slug, 'jedinica')
-            || str_contains($name, 'j.m')
-            || $name === 'j.m.'
-        ) {
-            return 'jm';
         }
 
         return 'other';

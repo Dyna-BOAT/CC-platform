@@ -18,22 +18,26 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class PredmerExcelReader
 {
+    /** @var array<int|string, array<string, mixed>> */
+    private array $cellStyleByXf = [];
+
     /**
      * @param  list<string>|null  $onlySheets  null = svi sheet-ovi
+     * @param  list<string>  $originalGridSheets  zadržano zbog poziva; ceo sheet se kopira uvek
+     * @param  (callable(string): void)|null  $onProgress
      * @return list<array{sheet: string, row_number: int, cells: array<string, mixed>}>
      */
-    /**
-     * @param  list<string>  $originalGridSheets  zadržano zbog poziva; ceo sheet se kopira uvek
-     */
-    public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = []): array
+    public function readFile(string $path, ?array $onlySheets = null, array $originalGridSheets = [], ?callable $onProgress = null): array
     {
         if (str_ends_with(strtolower($path), '.csv')) {
             return $this->readCsv($path);
         }
         $out = [];
+        $onProgress && $onProgress('Čitam mape formula iz Excela…');
         $formulaPack = ExcelSheetFormulaMap::read($path);
         $formulaMaps = $formulaPack['formulas'];
         $cachedMaps = $formulaPack['cached'];
+        $onProgress && $onProgress('Učitavam Excel u memoriju…');
         $reader = IOFactory::createReaderForFile($path);
         if (method_exists($reader, 'setReadEmptyCells')) {
             $reader->setReadEmptyCells(false);
@@ -44,16 +48,22 @@ class PredmerExcelReader
         $definedNames = $this->definedNames($path, $ss);
         $definedNamesAttached = false;
         $orphanGrids = [];
+        $onProgress && $onProgress('Čitam slike iz Excela…');
         $inCellImages = $this->inCellImagesBySheet($path);
         // Kopija liste — posle svakog sheet-a disconnectCells (parent=null).
         $sheets = $ss->getAllSheets();
+        $sheetTotal = count($sheets);
+        $sheetOrdinal = 0;
         foreach ($sheets as $sheetIndex => $sheet) {
+            $sheetOrdinal++;
             $title = (string) $sheet->getTitle();
+            $this->cellStyleByXf = [];
             // Sheets outside the selected set still contribute formula grids so
             // rekapitulacija cross-sheet formulas can recalculate later.
             // Skip full toArray() (evaluates every formula) — formulaGrid reads
             // cells + formula/cached maps directly.
             if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
+                $onProgress && $onProgress('Formule (van izbora) '.$sheetOrdinal.'/'.$sheetTotal.': '.$title);
                 $formulaByCell = $formulaMaps[trim($title)] ?? [];
                 $cachedByCell = $cachedMaps[trim($title)] ?? [];
                 $formulaGrid = $this->formulaGrid($sheet, [], $formulaByCell, $cachedByCell);
@@ -65,6 +75,7 @@ class PredmerExcelReader
 
                 continue;
             }
+            $onProgress && $onProgress('Sheet '.$sheetOrdinal.'/'.$sheetTotal.': '.$title.' — vrednosti…');
             $formulaByCell = $formulaMaps[trim($title)] ?? [];
             $cachedByCell = $cachedMaps[trim($title)] ?? [];
             // Never evaluate formulas on import — only Excel cached <v> values.
@@ -80,6 +91,7 @@ class PredmerExcelReader
                     $this->usedWidth($sheet, 1, max(1, count($rows))),
                     $this->formulaWidth($formulaByCell, 1, max(1, count($rows)))
                 );
+                $onProgress && $onProgress('Sheet '.$sheetOrdinal.'/'.$sheetTotal.': '.$title.' — prikaz…');
                 $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $width, $formulaByCell, $cachedByCell) : null;
                 $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell, $cachedByCell);
                 if ($sheetGrid !== null || ($formulaGrid['cells'] ?? []) !== []) {
@@ -126,6 +138,7 @@ class PredmerExcelReader
             if ($recapAt !== null) {
                 $recapWidth = max($gridCount, $this->usedWidth($sheet, $recapAt + 1, count($rows)));
                 $recapWidth = max($recapWidth, $this->formulaWidth($formulaByCell, $recapAt + 1, count($rows)));
+                $onProgress && $onProgress('Sheet '.$sheetOrdinal.'/'.$sheetTotal.': '.$title.' — rekapitulacija…');
                 $recapTable = $this->recapTable($sheet, $rows, $recapAt, $recapWidth, $formulaByCell, $cachedByCell);
             }
             $formulaGrid = $this->formulaGrid($sheet, $rows, $formulaByCell, $cachedByCell);
@@ -135,6 +148,7 @@ class PredmerExcelReader
                 $this->usedWidth($sheet, 1, count($rows)),
                 $this->formulaWidth($formulaByCell, 1, count($rows))
             );
+            $onProgress && $onProgress('Sheet '.$sheetOrdinal.'/'.$sheetTotal.': '.$title.' — prikaz grida…');
             $sheetGrid = $rows !== [] ? $this->recapTable($sheet, $rows, 0, $sheetWidth, $formulaByCell, $cachedByCell) : null;
             $sheetGridAttached = false;
             $recapAttached = false;
@@ -145,6 +159,7 @@ class PredmerExcelReader
                 $this->formulaWidth($formulaByCell, 1, count($rows))
             );
             $layoutWidth = $sheetUsedWidth;
+            $onProgress && $onProgress('Sheet '.$sheetOrdinal.'/'.$sheetTotal.': '.$title.' — redovi…');
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
                 $row = $rows[$i] ?? [];
                 $isRecap = $recapAt !== null && $i >= $recapAt;
@@ -1782,10 +1797,25 @@ class PredmerExcelReader
      */
     private function cellStyle(Worksheet $sheet, int $column, int $row): array
     {
+        $xfKey = null;
+        try {
+            $xfKey = $sheet->getCell([$column, $row])->getXfIndex();
+        } catch (\Throwable) {
+            $xfKey = null;
+        }
+        if ($xfKey !== null && array_key_exists($xfKey, $this->cellStyleByXf)) {
+            return $this->cellStyleByXf[$xfKey];
+        }
+
         try {
             $style = $sheet->getStyle([$column, $row]);
         } catch (\Throwable) {
-            return [];
+            $empty = [];
+            if ($xfKey !== null) {
+                $this->cellStyleByXf[$xfKey] = $empty;
+            }
+
+            return $empty;
         }
         $out = [];
         $font = $style->getFont();
@@ -1834,6 +1864,10 @@ class PredmerExcelReader
         $format = (string) $style->getNumberFormat()->getFormatCode();
         if ($format !== '' && $format !== 'General' && $format !== '@') {
             $out['nf'] = $format;
+        }
+
+        if ($xfKey !== null) {
+            $this->cellStyleByXf[$xfKey] = $out;
         }
 
         return $out;

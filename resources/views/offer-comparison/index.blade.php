@@ -68,6 +68,7 @@
     }
     </script>
 
+    {{-- Privremeno sakriveno: lokalni izvor predmera (Samo sa računara) usporava obradu.
     @if($canManagePredmerSource ?? false)
         <div class="card mb-4">
             <div class="card-body">
@@ -90,6 +91,7 @@
             </div>
         </div>
     @endif
+    --}}
 
     <div class="card mb-4">
         <div class="card-body">

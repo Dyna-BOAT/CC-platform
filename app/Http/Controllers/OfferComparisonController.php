@@ -56,7 +56,14 @@ use Illuminate\Support\Facades\Storage;
 class OfferComparisonController extends Controller
 {
     /** Load the whole sheet unless it exceeds this many rows. */
+    /**
+     * Above this, first paint is paged (infinite scroll).
+     * Styled Excel-copy HTML is huge (~10–20KB/row) — 1000 full rows ≈ multi‑MB and multi‑minute browser parse.
+     */
     private const GRID_FULL_LOAD_MAX = 1000;
+
+    /** Stricter cap when the active sheet has a visual Excel copy (sheet_grid). */
+    private const GRID_FULL_LOAD_MAX_EXCEL_COPY = 200;
 
     /** Chunk size only when the sheet is larger than GRID_FULL_LOAD_MAX. */
     private const GRID_PAGE_SIZE = 200;
@@ -1271,9 +1278,13 @@ class OfferComparisonController extends Controller
         $linesTotal = $pick['sheets'] === [] ? 0 : $this->countLinesForPick($comparison, $pick);
         $excelRowsTotal = $this->excelCopyRowCountForPick($comparison, $pick);
         $gridRowsTotal = max($linesTotal, $excelRowsTotal);
+        // Excel visual copy: page much earlier — full HTML for ~800 styled rows freezes the browser.
+        $fullLoadMax = $excelRowsTotal > 0
+            ? self::GRID_FULL_LOAD_MAX_EXCEL_COPY
+            : self::GRID_FULL_LOAD_MAX;
 
-        // Whole sheet by default. Infinite scroll only for huge sheets (1000+ rows).
-        if ($gridRowsAll || ($gridRowsTotal <= self::GRID_FULL_LOAD_MAX && ! $rowsAppend)) {
+        // Whole sheet only when small enough; else first page + scroll.
+        if ($gridRowsAll || ($gridRowsTotal <= $fullLoadMax && ! $rowsAppend)) {
             $gridRowsOffset = 0;
             $gridRowsLimit = 0;
             $gridHasMore = false;
@@ -1394,7 +1405,8 @@ class OfferComparisonController extends Controller
                 'gridRowsOffset',
                 'gridRowsLimit',
                 'gridRowsTotal',
-                'gridHasMore'
+                'gridHasMore',
+                'fullLoadMax'
             ))->render();
 
             return response()->json([
@@ -1492,6 +1504,7 @@ class OfferComparisonController extends Controller
             'gridRowsLimit',
             'gridRowsTotal',
             'gridHasMore',
+            'fullLoadMax',
             'marginDefined',
             'marginPercent',
             'priceFormat',
@@ -1634,13 +1647,34 @@ class OfferComparisonController extends Controller
             $formulaUk = $this->headerIndexByLabel($headers, (string) ($data['formula_ukupno'] ?? ''));
             $dualModeForSheet = trim((string) ($data['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
             $picked = is_array($sheetExplicit[(string) $key] ?? null) ? $sheetExplicit[(string) $key] : [];
+            $jmGuess = $this->guessHeaderIndex($headers, 'jm');
+            $cenaGuess = $this->guessHeaderIndex($headers, 'cena');
+            $cenaRadGuess = $formulaJcRad ?? $this->guessHeaderIndex($headers, 'cena_rad');
+            $cenaMatGuess = $formulaJcMat ?? $this->guessHeaderIndex($headers, 'cena_materijal');
+            $cenaResolved = $picked['cena'] ?? $formulaJc ?? ($cenaIndexes[0] ?? $cenaGuess);
+            // Nikad ne tretiraj JM kao kolonu jedinične cene.
+            if ($cenaResolved !== null && $jmGuess !== null && (int) $cenaResolved === (int) $jmGuess) {
+                $cenaResolved = $cenaGuess !== null && (int) $cenaGuess !== (int) $jmGuess
+                    ? $cenaGuess
+                    : null;
+            }
+            $cenaIndexes = array_values(array_filter(
+                $cenaIndexes,
+                static fn ($idx) => $jmGuess === null || (int) $idx !== (int) $jmGuess
+            ));
+            foreach ([$cenaRadGuess, $cenaMatGuess, $cenaResolved] as $priceIdx) {
+                if ($priceIdx !== null && ($jmGuess === null || (int) $priceIdx !== (int) $jmGuess)) {
+                    $cenaIndexes[] = (int) $priceIdx;
+                }
+            }
+            $cenaIndexes = array_values(array_unique($cenaIndexes));
             $stored[(string) $key] = [
                 'opis' => $formulaOpis ?? $this->guessHeaderIndex($headers, 'opis'),
-                'jm' => $picked['jm'] ?? null,
+                'jm' => $picked['jm'] ?? $jmGuess,
                 'kolicina' => $picked['kolicina'] ?? $formulaKol ?? $this->guessHeaderIndex($headers, 'kolicina'),
-                'cena' => $picked['cena'] ?? $formulaJc ?? ($cenaIndexes[0] ?? $this->guessHeaderIndex($headers, 'cena')),
-                'cena_rad' => $picked['cena_rad'] ?? ($dualModeForSheet === 'split' ? $formulaJcRad : null),
-                'cena_materijal' => $picked['cena_materijal'] ?? ($dualModeForSheet === 'split' ? $formulaJcMat : null),
+                'cena' => $cenaResolved,
+                'cena_rad' => $picked['cena_rad'] ?? $cenaRadGuess,
+                'cena_materijal' => $picked['cena_materijal'] ?? $cenaMatGuess,
                 'cena_indexes' => $cenaIndexes,
                 'ukupno' => $picked['ukupno'] ?? $formulaUk ?? $this->guessHeaderIndex($headers, 'ukupno'),
                 'explicit' => array_keys($picked),
@@ -1694,11 +1728,12 @@ class OfferComparisonController extends Controller
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => $message,
+                'message' => $message.($rematched ? ' Osveži stranicu da vidiš novo uparivanje.' : ' Osveži stranicu da vidiš izmene na gridu.'),
                 'value_columns' => $stored,
                 'price_column_headers' => $meta['price_column_headers'],
                 'opis_rematched' => $rematched,
-                'reload' => $rematched,
+                // Ne forsiraj reload — korisnik osvežava kad želi da vidi grid.
+                'reload' => false,
             ]);
         }
 
@@ -8212,12 +8247,22 @@ class OfferComparisonController extends Controller
         if ($this->headerLooksLikeQuantity($label)) {
             return false;
         }
+        // Jedinica mere nije cena („jedinica” sadrži „jedinic”).
+        if (
+            $slug === 'jm'
+            || str_contains($slug, 'jedinica')
+            || str_contains($name, 'j.m')
+            || $name === 'j.m.'
+        ) {
+            return false;
+        }
 
         return str_contains($slug, 'cena')
             || str_contains($slug, 'price')
             || str_contains($slug, 'jc')
-            || str_contains($name, 'jedinič')
-            || str_contains($name, 'jedinic');
+            || str_contains($name, 'jediničn')
+            || str_contains($name, 'jedinicn')
+            || str_contains($slug, 'jedinicn');
     }
 
     private function headerLooksLikeQuantity(string $label): bool
