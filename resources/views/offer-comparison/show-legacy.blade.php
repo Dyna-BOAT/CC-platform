@@ -4725,27 +4725,33 @@ document.addEventListener('click', function (e) {
             if (tr) {
                 const predmerRole = String(data.predmer_role || '');
                 const isSplitJc = predmerRole === 'cena_rad' || predmerRole === 'cena_materijal';
+                const sumCombined = !!data.predmer_sum_combined;
                 const jc = data.predmer_cena;
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
                 const ownCena = host.querySelector('[data-oc-predmer-kind="cena"], [data-oc-jc-role]');
-                // Rad/materijal: ne pregazi original objedinjenom cenom — izmena je u napomeni.
+                // Rad/materijal: ne pregazi original — izmena je u napomeni.
+                // Zbir u „rada i materijala” samo kad postoje obe kolone (rad + materijal).
                 if (isSplitJc) {
                     if (ownCena) {
                         const orig = ownCena.getAttribute('data-oc-original') || '';
                         if (orig !== '') ownCena.textContent = orig;
                     }
                     host.classList.add('oc-cell-has-izmena');
-                    const combinedEl = tr.querySelector('[data-oc-jc-role="cena"]');
-                    if (combinedEl && jc !== null && jc !== undefined && jc !== '') {
-                        combinedEl.textContent = jcText;
+                    if (sumCombined) {
+                        const combinedEl = tr.querySelector('[data-oc-jc-role="cena"]');
+                        if (combinedEl && jc !== null && jc !== undefined && jc !== '') {
+                            combinedEl.textContent = jcText;
+                        }
                     }
                 } else if (ownCena) {
                     ownCena.textContent = jcText;
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
-                const unitNow = (jc !== null && jc !== undefined && jc !== '') ? Number(jc) : NaN;
+                const unitNow = (!isSplitJc || sumCombined) && jc !== null && jc !== undefined && jc !== ''
+                    ? Number(jc)
+                    : NaN;
                 const uk = data.predmer_ukupno;
-                if (uk !== null && uk !== undefined && uk !== '') {
+                if ((!isSplitJc || sumCombined) && uk !== null && uk !== undefined && uk !== '') {
                     const ukText = fmtPrice(uk);
                     tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                         el.textContent = ukText;
@@ -4753,10 +4759,12 @@ document.addEventListener('click', function (e) {
                     tr.setAttribute('data-composed-ukupno', String(uk));
                     tr.setAttribute('data-ukupno-marza', String(uk));
                 }
-                if (jc !== null && jc !== undefined && jc !== '') {
+                if ((!isSplitJc || sumCombined) && jc !== null && jc !== undefined && jc !== '') {
                     tr.setAttribute('data-composed-cena', String(jc));
                 }
-                recalcSameRow(tr, unitNow);
+                if (!isSplitJc || sumCombined) {
+                    recalcSameRow(tr, unitNow);
+                }
                 if (data.predmer_entry && (isSplitJc
                     ? (data.predmer_part_cena !== null && data.predmer_part_cena !== undefined && data.predmer_part_cena !== '')
                     : (jc !== null && jc !== undefined && jc !== ''))) {

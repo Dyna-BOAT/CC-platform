@@ -3503,8 +3503,8 @@ class OfferComparisonController extends Controller
                 : rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',');
         }
 
-        // Kolona rada / materijala: izmena ostaje u napomeni (original u gridu),
-        // a zbir ide u kolonu „rada i materijala” + ukupno.
+        // Kolona rada ili materijala: izmena ostaje u napomeni (original u gridu).
+        // Sabiranje u „rada i materijala” samo kad postoje OBE kolone (rad + materijal).
         if ($role === 'cena_rad' || $role === 'cena_materijal') {
             $partCena = $entered;
             if ($entered !== null && $margin !== null) {
@@ -3512,24 +3512,30 @@ class OfferComparisonController extends Controller
                 $partCena = $priced['cena'];
             }
             $otherRole = $role === 'cena_rad' ? 'cena_materijal' : 'cena_rad';
-            $otherPart = $this->predmerPartUnitFromGridOrNote($comparison, $line, $otherRole);
+            $hasBothSplitCols = $this->predmerColumnIndex($comparison, $line, 'cena_rad') !== null
+                && $this->predmerColumnIndex($comparison, $line, 'cena_materijal') !== null;
+
             $combined = null;
-            if ($partCena !== null || $otherPart !== null) {
-                $combined = (float) ($partCena ?? 0) + (float) ($otherPart ?? 0);
+            $ukupno = null;
+            if ($hasBothSplitCols) {
+                $otherPart = $this->predmerPartUnitFromGridOrNote($comparison, $line, $otherRole);
+                if ($partCena !== null || $otherPart !== null) {
+                    $combined = (float) ($partCena ?? 0) + (float) ($otherPart ?? 0);
+                }
+                $ukupno = ($combined !== null && $qty !== null) ? round($combined * $qty, 4) : null;
+                $line->update([
+                    'predmer_cena' => $combined,
+                    'predmer_ukupno' => $ukupno,
+                ]);
+                // Ne diraj rad/mat grid ćeliju — original ostaje za dual prikaz.
+                $this->writePredmerGridPrices($comparison, [[
+                    'line' => $line,
+                    'cena' => $combined,
+                    'ukupno' => $ukupno,
+                    'clear_cena' => $combined === null,
+                    'write_roles' => ['cena'],
+                ]]);
             }
-            $ukupno = ($combined !== null && $qty !== null) ? round($combined * $qty, 4) : null;
-            $line->update([
-                'predmer_cena' => $combined,
-                'predmer_ukupno' => $ukupno,
-            ]);
-            // Ne diraj rad/mat grid ćeliju — original ostaje za dual prikaz.
-            $this->writePredmerGridPrices($comparison, [[
-                'line' => $line,
-                'cena' => $combined,
-                'ukupno' => $ukupno,
-                'clear_cena' => $combined === null,
-                'write_roles' => ['cena'],
-            ]]);
 
             $recalcLines = [];
             if ($entered !== null && $margin !== null) {
@@ -3546,6 +3552,7 @@ class OfferComparisonController extends Controller
                 'predmer' => true,
                 'predmer_entry' => true,
                 'predmer_role' => $role,
+                'predmer_sum_combined' => $hasBothSplitCols,
                 'predmer_cena' => $combined,
                 'predmer_ukupno' => $ukupno,
                 'predmer_part_cena' => $partCena,
