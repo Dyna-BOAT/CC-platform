@@ -2147,18 +2147,8 @@ class OfferComparisonController extends Controller
             (string) (Auth::user()?->name ?: 'Korisnik'),
             now()->format('d.m.Y H:i')
         );
-        if ($savedNote === null) {
-            unset($rowNotes[$cellKey]);
-        } else {
-            $rowNotes[$cellKey] = $savedNote;
-        }
-        if ($rowNotes === []) {
-            unset($notes[$matchKey]);
-        } else {
-            $notes[$matchKey] = $rowNotes;
-        }
-        $meta['cell_notes'] = $notes;
-        $comparison->update(['meta' => $meta]);
+        // Light meta only — bez hydrateAll, da se napomena sigurno upiše u bazu.
+        $this->persistLightCellNote($comparison, $matchKey, $cellKey, $savedNote);
         $this->logPrep($comparison, $text === '' ? 'celija_obrisana' : 'celija_izmena', $text !== '' ? $text : $previous, [
             'file' => $line->source_file,
             'sheet' => $line->source_sheet,
@@ -2166,7 +2156,65 @@ class OfferComparisonController extends Controller
             'mesto' => $this->cellPlaceLabel($cellKey),
         ]);
 
+        $requestedJcRole = (string) ($data['jc_role'] ?? '');
+        $requestedKind = (string) ($data['predmer_kind'] ?? '');
+        $detectedRole = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
+        // Zaglavlje rad/materijal ima prednost nad pogrešnim klijentskim kind=cena.
+        if (in_array($detectedRole, ['cena_rad', 'cena_materijal'], true)) {
+            $hintRole = $detectedRole;
+        } elseif (in_array($requestedJcRole, ['cena_rad', 'cena_materijal'], true)) {
+            $hintRole = $requestedJcRole;
+        } elseif (in_array($requestedKind, ['cena_rad', 'cena_materijal'], true)) {
+            $hintRole = $requestedKind;
+        } elseif (in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)) {
+            $hintRole = $requestedJcRole;
+        } elseif (in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true)) {
+            $hintRole = $requestedKind;
+        } else {
+            $hintRole = $detectedRole;
+        }
+        // Brzi put: JC rad/materijal — samo napomena + ćelija u blobu, bez teškog sync-a.
+        if (in_array($hintRole, ['cena_rad', 'cena_materijal'], true) && preg_match('/^g:(\d+)$/', $cellKey, $partMatch)) {
+            $partIndex = (int) $partMatch[1];
+            $entered = $text === '' ? null : (ManualCalcPrice::fromText($text) ?? LocalizedNumber::parse($text));
+            $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+            $display = $entered !== null ? \App\Support\OfferPriceFormat::format($entered, $format) : $text;
+            if ($display !== '') {
+                $this->persistLightCellNote($comparison, $matchKey, $cellKey, is_array($savedNote) ? array_merge($savedNote, ['text' => $display]) : $savedNote);
+                $this->persistPartPriceInSheetBlob($comparison, $line, $partIndex, $display, $entered);
+            } elseif ($text === '') {
+                $this->persistPartPriceInSheetBlob($comparison, $line, $partIndex, '', null);
+            }
+            $saved = is_array($comparison->meta['cell_notes'][$matchKey][$cellKey] ?? null)
+                ? $comparison->meta['cell_notes'][$matchKey][$cellKey]
+                : $savedNote;
+
+            return response()->json([
+                'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : $display,
+                'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
+                'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
+                'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
+                'formula_cells' => [],
+                'calc_phases' => ['predmer' => true, 'excel_formulas' => false],
+                'formula_pending' => false,
+                'keep_original' => false,
+                'predmer' => true,
+                'predmer_entry' => true,
+                'predmer_role' => $hintRole,
+                'predmer_sum_combined' => false,
+                'predmer_cena' => null,
+                'predmer_ukupno' => null,
+                'predmer_part_cena' => $entered,
+                'display_text' => $display,
+                'fi_label' => '',
+                'composed' => ['cena' => null, 'ukupno' => null, 'margin_percent' => null],
+            ]);
+        }
+
         $jmKolRole = $this->jmOrQtyCellRole($comparison, $line, $cellKey);
+        $rowNotes = is_array($comparison->meta['cell_notes'][$matchKey] ?? null)
+            ? $comparison->meta['cell_notes'][$matchKey]
+            : [];
         $mirroredNotes = [];
         $offerRecalc = [];
         // Bez uzajamnog kopiranja: izmena količine/JM važi samo za tu ćeliju (ponuda ili predmer).
@@ -2251,21 +2299,15 @@ class OfferComparisonController extends Controller
             }
         }
         try {
-            $requestedJcRole = (string) ($data['jc_role'] ?? '');
-            $requestedKind = (string) ($data['predmer_kind'] ?? '');
-            // Force sync samo za JC kolone (uklj. rad/materijal), ne za svaku ćeliju sa kind=cena.
-            $forcePredmerSync = in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)
+            $forcePredmerSync = in_array((string) ($hintRole ?? ''), ['cena', 'cena_rad', 'cena_materijal'], true)
                 || in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true);
-            $hintRole = in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)
-                ? $requestedJcRole
-                : (in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true) ? $requestedKind : null);
             $predmer = $this->syncPredmerUnitPrice(
                 $comparison,
                 $line,
                 $cellKey,
                 $text,
                 $forcePredmerSync,
-                $hintRole
+                is_string($hintRole) ? $hintRole : null
             );
         } catch (\Throwable $e) {
             report($e);
@@ -3684,6 +3726,108 @@ class OfferComparisonController extends Controller
                 'margin_percent' => $margin,
             ],
         ];
+    }
+
+    /**
+     * Upis cell_notes u light meta (bez teških Excel ključeva) — pouzdano u bazu.
+     *
+     * @param  array<string, mixed>|null  $savedNote
+     */
+    private function persistLightCellNote(
+        OfferComparison $comparison,
+        string $matchKey,
+        string $cellKey,
+        ?array $savedNote
+    ): void {
+        $comparison->refresh();
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if ($blobStore->tableReady()) {
+            $meta = $blobStore->stripHeavy($meta);
+            $meta['sheet_blobs'] = 1;
+        }
+        $notes = is_array($meta['cell_notes'] ?? null) ? $meta['cell_notes'] : [];
+        $rowNotes = is_array($notes[$matchKey] ?? null) ? $notes[$matchKey] : [];
+        if ($savedNote === null) {
+            unset($rowNotes[$cellKey]);
+        } else {
+            $rowNotes[$cellKey] = $savedNote;
+        }
+        if ($rowNotes === []) {
+            unset($notes[$matchKey]);
+        } else {
+            $notes[$matchKey] = $rowNotes;
+        }
+        $meta['cell_notes'] = $notes;
+        $comparison->update(['meta' => $meta]);
+        $comparison->setAttribute('meta', $meta);
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    /**
+     * Upis vrednosti u jednu ćeliju sheet bloba (bez hydrateAll cele sveske).
+     */
+    private function persistPartPriceInSheetBlob(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        int $columnIndex,
+        string $formatted,
+        ?float $numeric
+    ): void {
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (! $blobStore->tableReady()) {
+            $comparison->refresh();
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+            $rows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
+            $row = is_array($rows[(string) $line->match_key] ?? null) ? $rows[(string) $line->match_key] : null;
+            if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
+                return;
+            }
+            $cells = array_values($row['cells']);
+            if (! array_key_exists($columnIndex, $cells)) {
+                return;
+            }
+            $cells[$columnIndex] = $formatted;
+            $row['cells'] = $cells;
+            $rows[(string) $line->match_key] = $row;
+            $meta['excel_grid_rows'] = $rows;
+            $comparison->update(['meta' => $meta]);
+
+            return;
+        }
+
+        $file = trim((string) ($line->source_file ?? ''));
+        $sheet = trim((string) ($line->source_sheet ?? ''));
+        $blob = \App\Models\OfferComparisonSheetBlob::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->where('source_file', $file)
+            ->where('source_sheet', $sheet)
+            ->first();
+        if (! $blob) {
+            return;
+        }
+        $payload = is_array($blob->payload) ? $blob->payload : [];
+        $mk = (string) $line->match_key;
+        $rows = is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : [];
+        $row = is_array($rows[$mk] ?? null) ? $rows[$mk] : null;
+        if (! is_array($row) || ! is_array($row['cells'] ?? null)) {
+            return;
+        }
+        $cells = array_values($row['cells']);
+        if (! array_key_exists($columnIndex, $cells)) {
+            return;
+        }
+        $cells[$columnIndex] = $formatted;
+        $row['cells'] = $cells;
+        if (is_array($row['raw'] ?? null)) {
+            $raw = array_values($row['raw']);
+            $raw[$columnIndex] = $numeric;
+            $row['raw'] = $raw;
+        }
+        $rows[$mk] = $row;
+        $payload['grid_rows'] = $rows;
+        $blob->payload = $payload;
+        $blob->save();
     }
 
     /**

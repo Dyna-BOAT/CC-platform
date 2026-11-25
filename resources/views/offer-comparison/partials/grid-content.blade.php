@@ -1458,6 +1458,7 @@
                                     @endif
                                     <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! (($jcRole === 'cena' || $jcRole === null) && $isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
+                                        @if($jcRole) data-oc-jc-role="{{ $jcRole }}" @endif
                                         @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif
                                         @if($excelAddr !== '') data-oc-addr="{{ $excelAddr }}" @endif
                                         @if($formulaIsSum) data-oc-sum="{{ $formulaText }}" @endif

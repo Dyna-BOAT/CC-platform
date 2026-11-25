@@ -4930,6 +4930,13 @@ document.addEventListener('click', function (e) {
         const unchanged = text === previous || (previous === '' && openedWith !== '' && text === openedWith);
         if (!options.force && unchanged) {
             if (options.close) editor.classList.add('d-none');
+            const hintSkip = document.getElementById('oc-autosave-hint');
+            if (hintSkip && text !== '') {
+                const prevSkip = hintSkip.textContent;
+                hintSkip.textContent = 'Nema izmene za čuvanje';
+                hintSkip.classList.add('text-muted');
+                setTimeout(function () { hintSkip.textContent = prevSkip || 'Čuva se odmah'; }, 1600);
+            }
             return Promise.resolve(true);
         }
         if (host.getAttribute('data-oc-note-saving') === '1') {
@@ -5593,8 +5600,19 @@ document.addEventListener('click', function (e) {
             || pencilRow.getAttribute('data-selected-rads')
             || pencilRow.getAttribute('data-selected-mats')
         ));
-        // FI popup samo za objedinjenu JC (rada i materijala). Rad/materijal = inline izmena ćelije.
-        const hostJcRole = (host.querySelector('[data-oc-jc-role]') || host).getAttribute('data-oc-jc-role') || '';
+        // FI popup samo za objedinjenu JC. Rad/materijal = uvek inline (upis u bazu preko cell-note).
+        let hostJcRole = (host.querySelector('[data-oc-jc-role]') || host).getAttribute('data-oc-jc-role') || '';
+        if (hostJcRole === '' && /^g:\d+$/.test(pencilCellKey)) {
+            const th = document.querySelector('th[data-oc-predmer-col="' + pencilCellKey.slice(2) + '"]');
+            hostJcRole = th ? (th.getAttribute('data-oc-jc-role') || '') : '';
+            if (hostJcRole === '' && th) {
+                const hdr = String(th.getAttribute('data-oc-header') || th.textContent || '').toLowerCase();
+                const hasMat = hdr.indexOf('materij') >= 0;
+                const hasRad = hdr.indexOf('rad') >= 0 || hdr.indexOf('izvođ') >= 0 || hdr.indexOf('izvod') >= 0;
+                if (hasMat && !hasRad) hostJcRole = 'cena_materijal';
+                else if (hasRad && !hasMat) hostJcRole = 'cena_rad';
+            }
+        }
         const isSplitJcHost = hostJcRole === 'cena_rad' || hostJcRole === 'cena_materijal';
         if (pencil && rowHasOffer && !isQtyJmPencil && !isSplitJcHost && (pencil.classList.contains('js-oc-predmer-jc-edit')
             || (toolsForPencil && toolsForPencil.getAttribute('data-oc-fi-popup') === '1'))) {
