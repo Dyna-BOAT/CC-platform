@@ -6,6 +6,10 @@ window.initRadoviAutocomplete = function () {
     let selectedVrste = [];
     let selectedPozicije = [];
 
+    function notifyUpitKategorijeChanged() {
+        $(document).trigger('upit:kategorije-changed');
+    }
+
     const grupaInput = $('#grupaRadovaSearch');
     const grupaResults = $('#grupaRadovaResults');
     const selectedGrupeContainer = $('#selectedGrupe');
@@ -89,23 +93,7 @@ grupaResults.on('click', 'li', function(){
     pozicijaHiddenWrapper.empty();
 
     grupaResults.empty();
-});
-
-// Brisanje grupe
-selectedGrupeContainer.on('click', '.btn-close', function(){
-    selectedGrupa = null;
-    selectedGrupeContainer.empty();  // uklanja i tag sa hidden inputom
-
-    // disable vrsta i pozicija
-    vrstaInput.prop('disabled', true).val('');
-    vrstaResults.empty();
-    selectedVrste = [];
-    vrstaHiddenWrapper.empty();
-
-    pozicijaInput.prop('disabled', true).val('');
-    pozicijaResults.empty();
-    selectedPozicije = [];
-    pozicijaHiddenWrapper.empty();
+    notifyUpitKategorijeChanged();
 });
 
     selectedGrupeContainer.on('click', '.btn-close', function(){
@@ -122,6 +110,7 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         pozicijaResults.empty();
         selectedPozicije = [];
         pozicijaHiddenWrapper.empty();
+        notifyUpitKategorijeChanged();
     });
 
     // ===== Vrsta radova =====
@@ -166,6 +155,7 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         pozicijaResults.empty();
         selectedPozicije = [];
         pozicijaHiddenWrapper.empty();
+        notifyUpitKategorijeChanged();
     });
 
     selectedVrsteContainer.on('click', '.btn-close', function(){
@@ -179,6 +169,7 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
             selectedPozicije = [];
             pozicijaHiddenWrapper.empty();
         }
+        notifyUpitKategorijeChanged();
     });
 
     // ===== Pozicija radova =====
@@ -236,12 +227,14 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
 
         pozicijaInput.val('');
         pozicijaResults.empty();
+        notifyUpitKategorijeChanged();
     });
 
     selectedPozicijeContainer.on('click', '.btn-close', function(){
         $(this).parent().remove();
         let input = $(this).siblings('input[type=hidden]').val();
         selectedPozicije = selectedPozicije.filter(p=>p.id!=input);
+        notifyUpitKategorijeChanged();
     });
 
     function escHtml(s) {
@@ -330,6 +323,7 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
                         }
                         katInput.val(item.label || '');
                         katResults.empty();
+                        notifyUpitKategorijeChanged();
                     });
                     katResults.append(li);
                 });
@@ -341,6 +335,10 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
             katResults.empty();
         }
     });
+
+    if (selectedGrupa || selectedVrste.length || selectedPozicije.length) {
+        notifyUpitKategorijeChanged();
+    }
 
 };
 

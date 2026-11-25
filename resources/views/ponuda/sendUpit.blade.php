@@ -365,7 +365,7 @@ window.initSendUpitForm = function () {
     });
 
     function addPartnerTag(partner){
-        if(selectedPartners.find(p => p.id === partner.id)) return;
+        if(selectedPartners.find(p => String(p.id) === String(partner.id))) return;
         selectedPartners.push(partner);
 
         const container = document.createElement('div');
@@ -630,11 +630,137 @@ window.initSendUpitForm = function () {
         });
     }
 
+    window.addUpitPartnerFromSuggestion = addPartnerTag;
+
     // Prefill partnera / primalaca pri ponovnom slanju
     const resendPartners = Array.isArray(window.resendPartnersPrefill) ? window.resendPartnersPrefill : [];
     resendPartners.forEach(function (partner) {
         if (partner && partner.id) addPartnerTag(partner);
     });
+};
+
+window.initPredlozeniPartneri = function () {
+    const emptyEl = document.getElementById('predlozeniPartneriEmpty');
+    const loadingEl = document.getElementById('predlozeniPartneriLoading');
+    const listEl = document.getElementById('predlozeniPartneriList');
+    const addSafeBtn = document.getElementById('predlozeniPartneriAddSafe');
+    if (!emptyEl || !loadingEl || !listEl) {
+        return;
+    }
+
+    let timer = null;
+    let latest = [];
+
+    function readCategoryParams() {
+        const params = new URLSearchParams();
+        const grupa = document.querySelector('input[name="grupa_radova_id"]');
+        if (grupa && grupa.value) {
+            params.set('grupa_radova_id', grupa.value);
+        }
+        document.querySelectorAll('input[name="vrste_radova_id[]"]').forEach(function (el) {
+            if (el.value) params.append('vrste_radova_id[]', el.value);
+        });
+        document.querySelectorAll('input[name="pozicije_radova_id[]"]').forEach(function (el) {
+            if (el.value) params.append('pozicije_radova_id[]', el.value);
+        });
+        return params;
+    }
+
+    function setState(mode, message) {
+        emptyEl.classList.toggle('d-none', mode !== 'empty');
+        loadingEl.classList.toggle('d-none', mode !== 'loading');
+        listEl.classList.toggle('d-none', mode !== 'list');
+        if (mode === 'empty') {
+            emptyEl.textContent = message || 'Izaberite grupu ili vrstu radova da vidite predlog.';
+        }
+        if (addSafeBtn) {
+            addSafeBtn.classList.toggle('d-none', mode !== 'list');
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;');
+    }
+
+    function render(rows) {
+        latest = Array.isArray(rows) ? rows : [];
+        listEl.innerHTML = '';
+        if (!latest.length) {
+            setState('empty', 'Nema partnera za izabrane kategorije.');
+            return;
+        }
+
+        latest.forEach(function (partner) {
+            const item = document.createElement('div');
+            item.className = 'list-group-item';
+
+            const reasons = Array.isArray(partner.reasons) ? partner.reasons.join(' · ') : '';
+            const email = partner.email || (Array.isArray(partner.emails) && partner.emails[0]) || '';
+            const warn = partner.recently_contacted
+                ? '<span class="badge text-bg-warning ms-1">Skorašnji kontakt</span>'
+                : '';
+
+            item.innerHTML =
+                '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">' +
+                    '<div>' +
+                        '<div class="fw-semibold">' + escapeHtml(partner.naziv) +
+                            ' <span class="badge text-bg-light border">' + escapeHtml(partner.score) + '</span>' +
+                            warn +
+                        '</div>' +
+                        '<div class="small text-muted">' + escapeHtml(reasons) + '</div>' +
+                        (email ? '<div class="small">' + escapeHtml(email) + '</div>' : '') +
+                    '</div>' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary js-predlozeni-add">Dodaj</button>' +
+                '</div>';
+
+            item.querySelector('.js-predlozeni-add')?.addEventListener('click', function () {
+                if (typeof window.addUpitPartnerFromSuggestion === 'function') {
+                    window.addUpitPartnerFromSuggestion(partner);
+                }
+            });
+            listEl.appendChild(item);
+        });
+
+        setState('list');
+    }
+
+    function loadSuggestions() {
+        const params = readCategoryParams();
+        if (![...params.keys()].length) {
+            latest = [];
+            listEl.innerHTML = '';
+            setState('empty');
+            return;
+        }
+
+        setState('loading');
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            fetch(@json(route('partners.suggestions')) + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' },
+            })
+                .then(function (res) { return res.ok ? res.json() : { data: [] }; })
+                .then(function (payload) { render(payload.data || []); })
+                .catch(function () { setState('empty', 'Predlog trenutno nije dostupan.'); });
+        }, 250);
+    }
+
+    if (addSafeBtn) {
+        addSafeBtn.addEventListener('click', function () {
+            latest.filter(function (p) { return !p.recently_contacted; }).forEach(function (partner) {
+                if (typeof window.addUpitPartnerFromSuggestion === 'function') {
+                    window.addUpitPartnerFromSuggestion(partner);
+                }
+            });
+        });
+    }
+
+    $(document).off('upit:kategorije-changed.predlozeni').on('upit:kategorije-changed.predlozeni', loadSuggestions);
+    loadSuggestions();
 };
 
 window.initUpitDriveFolderPicker = function () {
@@ -860,8 +986,11 @@ window.initUpitFormPage = function () {
     if (typeof window.initRadoviAutocomplete === 'function' && document.querySelector('#grupaRadovaSearch')) {
         window.initRadoviAutocomplete();
     }
-    if (document.querySelector('#email_body')) {
+    if (document.querySelector('#email_body') || document.querySelector('#poslovniPartnerSearch')) {
         window.initSendUpitForm();
+    }
+    if (typeof window.initPredlozeniPartneri === 'function') {
+        window.initPredlozeniPartneri();
     }
     if (typeof window.initUpitDriveFolderPicker === 'function') {
         window.initUpitDriveFolderPicker();

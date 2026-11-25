@@ -933,6 +933,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
     Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
+    Route::get('/partners/suggestions', [PoslovniPartneriController::class, 'suggestions'])->name('partners.suggestions');
 
     Route::post('/file-link', [FileController::class, 'getGoogleLink']);
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PoslovniPartner;
 use App\Models\SubcontractorList;
 use App\Services\Partners\PartnerContactSearch;
+use App\Services\Ponude\PredlozeniPartneriService;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -48,5 +49,19 @@ class PoslovniPartneriController extends Controller
     public function search(Request $request, PartnerContactSearch $search)
     {
         return response()->json($search->forMail((string) $request->input('q', ''), 5));
+    }
+
+    public function suggestions(Request $request, PredlozeniPartneriService $service)
+    {
+        $grupaId = $request->filled('grupa_radova_id')
+            ? (int) $request->input('grupa_radova_id')
+            : null;
+        $vrstaIds = (array) $request->input('vrste_radova_id', []);
+        $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
+        $limit = (int) $request->input('limit', PredlozeniPartneriService::LIMIT_DEFAULT);
+
+        return response()->json([
+            'data' => $service->suggest($grupaId, $vrstaIds, $pozicijaIds, $limit),
+        ]);
     }
 }

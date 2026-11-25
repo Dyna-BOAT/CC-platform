@@ -26,6 +26,20 @@
             'prefillMaterijali' => $prefillMaterijali ?? [],
         ])
 
+        <div class="col-12" id="predlozeniPartneriBlock">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <label class="form-label fw-semibold mb-0">Predloženi partneri</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="predlozeniPartneriAddSafe">
+                    Dodaj sve bez skorašnjeg kontakta
+                </button>
+            </div>
+            <div id="predlozeniPartneriEmpty" class="form-text">
+                Izaberite grupu ili vrstu radova da vidite predlog.
+            </div>
+            <div id="predlozeniPartneriLoading" class="form-text d-none">Učitavanje predloga…</div>
+            <div id="predlozeniPartneriList" class="list-group d-none"></div>
+        </div>
+
         <div class="col-md-12 position-relative">
             <label for="poslovniPartnerSearch">Pretrazi poslovnog partnera</label>
             <input type="text" name="poslovni_partner_search" id="poslovniPartnerSearch" class="form-control" autocomplete="off">
