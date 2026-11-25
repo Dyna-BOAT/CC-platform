@@ -488,9 +488,18 @@ class PlanUgovaranjaController extends Controller
                 ->first();
         }
 
+        $izlaznaBoq = app(\App\Services\Predmer\IzlaznaPonudaBoqResolver::class)->resolve($project);
+        $docCheckService = app(\App\Services\PlanUgovaranja\PlanUgovaranjaDocCheckService::class);
+        $docCheckPassedByPlan = [];
+        foreach ($planUgovaranja as $p) {
+            $docCheckPassedByPlan[$p->id] = $docCheckService->allRequiredPassed($p);
+        }
+
         return view('plan.ugovaranja.karticni_prikaz', compact(
             'planUgovaranja',
             'project',
+            'izlaznaBoq',
+            'docCheckPassedByPlan',
             'maxVerzija',
             'odobrenaPonuda',
             'versions',
@@ -1010,30 +1019,35 @@ class PlanUgovaranjaController extends Controller
 
             $googleAuthController = new GoogleAuthController();
 
-            // Upload predloga ugovaranja
+            // Upload predloga ugovaranja — samo posle prolaska čekiranja parametara
             $predlogFile = $request->file("items.$index.predlog_ugovaranja");
             if ($predlogFile instanceof \Illuminate\Http\UploadedFile) {
-                $fileName = $predlogFile->getClientOriginalName();
-
-                $predlog = $googleAuthController->upload(
-                    Project::find($projectId),
-                    new Request(),
-                    $predlogFile,
-                    $fileName,
-                    null,
-                    '1.0 Administracija/1.04 Ugovori/Podizvođači/Predlog ugovora'
-                );
-
-                // Čuvaj Google Drive file ID umesto imena fajla
-                if (is_array($predlog)) {
-                    $predlogId = $predlog['id'] ?? null;
-                } elseif (is_object($predlog)) {
-                    $predlogId = $predlog->id ?? null;
+                $docCheckService = app(\App\Services\PlanUgovaranja\PlanUgovaranjaDocCheckService::class);
+                if (! $docCheckService->allRequiredPassed($plan)) {
+                    $warnings[] = 'Stavka #'.$plan->id.': upload predloga ugovora blokiran — potvrdite čekiranje parametara.';
                 } else {
-                    $predlogId = $predlog;
-                }
+                    $fileName = $predlogFile->getClientOriginalName();
 
-                $plan->update(['predlog_ugovaranja' => $predlogId]);
+                    $predlog = $googleAuthController->upload(
+                        Project::find($projectId),
+                        new Request(),
+                        $predlogFile,
+                        $fileName,
+                        null,
+                        '1.0 Administracija/1.04 Ugovori/Podizvođači/Predlog ugovora'
+                    );
+
+                    // Čuvaj Google Drive file ID umesto imena fajla
+                    if (is_array($predlog)) {
+                        $predlogId = $predlog['id'] ?? null;
+                    } elseif (is_object($predlog)) {
+                        $predlogId = $predlog->id ?? null;
+                    } else {
+                        $predlogId = $predlog;
+                    }
+
+                    $plan->update(['predlog_ugovaranja' => $predlogId]);
+                }
             }
 
             // Upload ugovora podizvodjaca - SAMO ZA RUKOVODIOCA PRAVNE SLUŽBE

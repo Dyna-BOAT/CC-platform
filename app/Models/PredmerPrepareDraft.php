@@ -21,6 +21,7 @@ class PredmerPrepareDraft extends Model
         'confirmed_by',
         'lista_ponuda_id',
         'ponuda_dokument_id',
+        'tender_ponuda_id',
         'payload',
     ];
 
@@ -46,6 +47,11 @@ class PredmerPrepareDraft extends Model
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    public function tenderPonuda(): BelongsTo
+    {
+        return $this->belongsTo(TenderPonuda::class, 'tender_ponuda_id');
     }
 
     public function sources(): HasMany

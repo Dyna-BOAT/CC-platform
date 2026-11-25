@@ -38,6 +38,8 @@ use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\PanelDocumentController;
 use App\Http\Controllers\PlanNabavkaController;
 use App\Http\Controllers\PlanUgovaranjaController;
+use App\Http\Controllers\PlanUgovaranjaDocCheckController;
+use App\Http\Controllers\ProjectIzlaznaBoqController;
 use App\Http\Controllers\Ponude\ListaPonudaController;
 use App\Http\Controllers\Ponude\PretragaPonudaController;
 use App\Http\Controllers\PoslovniPartnerController;
@@ -380,6 +382,10 @@ Route::get('/uputstvo/plan-ugovaranja', function () {
     return view('uputstvo.plan-ugovaranja');
 })->middleware(['auth'])->name('uputstvo.plan-ugovaranja');
 
+Route::get('/uputstvo/realizacija-predmer-analiza-ugovor', function () {
+    return view('uputstvo.realizacija-predmer-analiza-ugovor');
+})->middleware(['auth'])->name('uputstvo.realizacija-predmer-analiza-ugovor');
+
 Route::get('/uputstvo/pracenje-kolicina-gantt', function () {
     return view('uputstvo.pracenje-kolicina-gantt');
 })->middleware(['auth'])->name('uputstvo.pracenje-kolicina-gantt');
@@ -587,6 +593,18 @@ Route::middleware('auth')->group(function () {
         ->name('user-photos.prilog');
 
     Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
+
+    // Čekiranje parametara pre predloga ugovora
+    Route::get('/plan-ugovaranja-projekta/{project}/plan/{plan}/doc-check', [PlanUgovaranjaDocCheckController::class, 'show'])
+        ->name('plan-ugovaranja.doc-check.show');
+    Route::post('/plan-ugovaranja-projekta/{project}/plan/{plan}/doc-check', [PlanUgovaranjaDocCheckController::class, 'confirm'])
+        ->name('plan-ugovaranja.doc-check.confirm');
+
+    // Uvoz predmera/predračuna iz prihvaćene izlazne ponude
+    Route::get('/projekat/{project}/izlazna-boq', [ProjectIzlaznaBoqController::class, 'status'])
+        ->name('project.izlazna-boq.status');
+    Route::post('/projekat/{project}/izlazna-boq/import', [ProjectIzlaznaBoqController::class, 'import'])
+        ->name('project.izlazna-boq.import');
 
     // Plan Ugovaranja Timeline History
     Route::get('/plan-ugovaranja/{plan}/timeline-history', [PlanUgovaranjaController::class, 'timelineHistory'])->name('plan-ugovaranja.timeline-history');

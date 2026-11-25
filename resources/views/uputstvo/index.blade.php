@@ -19,6 +19,7 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.analiza-ponuda-poredjenje') }}" class="text-primary">Analiza ponuda — poređenje Excela (funkcija po funkcija)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.tender-evidencija') }}" class="text-primary">Evidencija i upravljanje listom tendera</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.realizacija-predmer-analiza-ugovor') }}" class="text-primary">Predmer, analiza ponuda i predlog na saglasnost</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pracenje-kolicina-gantt') }}" class="text-primary">Praćenje količina po odobrenoj ponudi (Gantt)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.izlazni-racuni') }}" class="text-primary">Izlazni računi (korak po korak)</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.pravljenje-fakture') }}" class="text-primary">Pravljenje fakture (izlazne i ulazne situacije)</a></li>

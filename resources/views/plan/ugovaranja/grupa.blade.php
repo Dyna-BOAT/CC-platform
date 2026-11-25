@@ -41,6 +41,7 @@
             </select>
         </td>
         <td>
+            @php $docCheckOk = ($docCheckPassedByPlan[$item->id] ?? false); @endphp
             <small>Predlog ugovaranja</small><br />
             @if($item->predlog_ugovaranja)
             <a href="https://drive.google.com/file/d/{{ $item->predlog_ugovaranja }}/view" 
@@ -51,10 +52,25 @@
             @else
             <span class="text-muted">Nema predloga</span>
             @endif
+            <div class="mt-1">
+                <button type="button"
+                    class="btn btn-sm {{ $docCheckOk ? 'btn-outline-success' : 'btn-outline-warning' }} js-doc-check-open"
+                    data-plan-id="{{ $item->id }}"
+                    data-project-id="{{ $project->id }}"
+                    data-bs-toggle="modal"
+                    data-bs-target="#docCheckModal">
+                    {{ $docCheckOk ? 'Parametri OK' : 'Čekiranje parametara' }}
+                </button>
+            </div>
             <input type="file" name="items[{{ $index }}][predlog_ugovaranja]"
                 data-bs-toggle="tooltip"
-                title="Zamenite postojeći"
-                class="form-control form-control-sm mt-2">
+                title="{{ $docCheckOk ? 'Zamenite postojeći' : 'Prvo potvrdite čekiranje parametara' }}"
+                class="form-control form-control-sm mt-2 js-predlog-upload"
+                data-plan-id="{{ $item->id }}"
+                @disabled(! $docCheckOk)>
+            @unless($docCheckOk)
+                <div class="small text-warning mt-1">Upload otključan posle potvrde čekiranja parametara.</div>
+            @endunless
         </td>
     </tr>
 

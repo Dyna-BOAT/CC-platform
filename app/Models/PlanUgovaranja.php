@@ -29,6 +29,8 @@ class PlanUgovaranja extends Model
         'kooperant',
         'poslovni_partner_id',
         'predlog_ugovaranja',
+        'doc_check_confirmed_at',
+        'doc_check_confirmed_by',
 
         'vrsta_obracuna',
         'dopunska_ponuda',
@@ -69,6 +71,7 @@ class PlanUgovaranja extends Model
         'kolicina' => 'decimal:3',
         'odobrena_lista_ponuda_id' => 'integer',
         'dopunska_ponuda' => 'boolean',
+        'doc_check_confirmed_at' => 'datetime',
         // document presence is kept on UgovorPodizvodjac; no casts here
     ];
 
@@ -129,6 +132,16 @@ class PlanUgovaranja extends Model
     public function project()
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function docChecks()
+    {
+        return $this->hasMany(PlanUgovaranjaDocCheck::class, 'plan_ugovaranja_id');
+    }
+
+    public function docCheckConfirmer()
+    {
+        return $this->belongsTo(User::class, 'doc_check_confirmed_by');
     }
 
     public function popuniAktivnosti()

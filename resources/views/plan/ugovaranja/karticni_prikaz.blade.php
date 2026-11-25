@@ -85,9 +85,66 @@
 
     @include('plan.ugovaranja.filteri')
 
+    @php
+        $izlaznaBoq = $izlaznaBoq ?? null;
+        $hasIzlaznaPonuda = !empty($izlaznaBoq['ponuda']);
+        $hasIzlaznaFiles = ($izlaznaBoq['predmer']['exists'] ?? false)
+            || ($izlaznaBoq['predracun']['exists'] ?? false)
+            || ($izlaznaBoq['zip']['exists'] ?? false);
+    @endphp
+    <div class="mb-3 p-3 border rounded bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>Predmer / predračun iz izlazne ponude</strong>
+                <div class="small text-muted">
+                    @if($hasIzlaznaPonuda)
+                        Prihvaćena izlazna v{{ $izlaznaBoq['ponuda']->verzija_br ?? '?' }}
+                        @if($hasIzlaznaFiles)
+                            · fajlovi dostupni
+                        @else
+                            · fajlovi nisu na disku (proverite Drive/ZIP)
+                        @endif
+                    @else
+                        Nema prihvaćene izlazne tenderske ponude za ovaj projekat.
+                    @endif
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <form method="POST" action="{{ route('project.izlazna-boq.import', $project) }}" class="d-inline">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-primary"
+                        @disabled(! $hasIzlaznaPonuda || ! $hasIzlaznaFiles)
+                        onclick="return confirm('Uvesti predmer/predračun iz prihvaćene izlazne ponude u projekat?');">
+                        Uvezi iz izlazne
+                    </button>
+                </form>
+                @if($project->tender_id)
+                    <a href="{{ route('offer-comparison.create', ['project_id' => $project->id, 'tender_id' => $project->tender_id, 'predmer_projekat' => 1]) }}"
+                       class="btn btn-sm btn-outline-dark">
+                        Analiza ponuda
+                    </a>
+                @else
+                    <a href="{{ route('offer-comparison.create', ['project_id' => $project->id]) }}"
+                       class="btn btn-sm btn-outline-dark">
+                        Analiza ponuda
+                    </a>
+                @endif
+                <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-sm btn-outline-secondary">
+                    Priprema predmera
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div style="overflow:hidden">
         @if(session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if(session('warning'))
+            <div class="alert alert-warning" style="white-space: pre-line;">{{ session('warning') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
         @endif
 
         <form id="planMainForm" method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
@@ -116,6 +173,10 @@
                     <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-warning btn-outline-dark ml-2" target="_blank" 
                        data-bs-toggle="tooltip" title="Uputstvo za Plan Ugovaranja">
                         📖 Uputstvo
+                    </a>
+                    <a href="{{ route('uputstvo.realizacija-predmer-analiza-ugovor') }}" class="btn btn-sm btn-outline-dark ml-2" target="_blank"
+                       data-bs-toggle="tooltip" title="Predmer, analiza ponuda i predlog na saglasnost">
+                        📖 Predmer, analiza ponuda i predlog na saglasnost
                     </a>
                 </div>
 
@@ -512,6 +573,37 @@
     });
 </script>
 
+{{-- Čekiranje parametara pred predlog ugovora --}}
+<div class="modal fade" id="docCheckModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Čekiranje parametara pred predlog ugovora</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="docCheckPrefill" class="small text-muted mb-3"></div>
+                <div id="docCheckLoading" class="text-muted">Učitavam…</div>
+                <div id="docCheckError" class="alert alert-danger d-none"></div>
+                <table class="table table-sm align-middle d-none" id="docCheckTable">
+                    <thead>
+                        <tr>
+                            <th>Parametar</th>
+                            <th style="width:150px;">Status</th>
+                            <th>Napomena</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                <button type="button" class="btn btn-primary" id="docCheckConfirmBtn">Potvrdi čekiranje</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
     .brake { margin-top: 10px; }
     #templateRow { border: 2px solid #000; }
@@ -704,6 +796,140 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', check);
   setTimeout(check,100);
 });
+
+(function () {
+    let currentPlanId = null;
+    let currentProjectId = null;
+    const modalEl = document.getElementById('docCheckModal');
+    if (!modalEl) return;
+
+    const tbody = modalEl.querySelector('#docCheckTable tbody');
+    const table = modalEl.querySelector('#docCheckTable');
+    const loading = modalEl.querySelector('#docCheckLoading');
+    const errBox = modalEl.querySelector('#docCheckError');
+    const prefill = modalEl.querySelector('#docCheckPrefill');
+    const confirmBtn = document.getElementById('docCheckConfirmBtn');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content
+        || document.querySelector('#planMainForm input[name="_token"]')?.value;
+
+    function statusLabel(s) {
+        if (s === 'ok') return 'OK';
+        if (s === 'ne_vazhi') return 'Ne važi';
+        return 'Nedostaje';
+    }
+
+    function renderChecks(data) {
+        const checks = data.checks || [];
+        tbody.innerHTML = '';
+        checks.forEach(function (c) {
+            const tr = document.createElement('tr');
+            const req = c.required ? ' <span class="text-danger">*</span>' : '';
+            const hint = c.hint ? '<div class="small text-muted">' + c.hint + '</div>' : '';
+            tr.innerHTML =
+                '<td><strong>' + c.label + '</strong>' + req + hint + '</td>' +
+                '<td><select class="form-select form-select-sm js-dc-status" data-key="' + c.key + '">' +
+                    '<option value="ok"' + (c.status === 'ok' ? ' selected' : '') + '>OK</option>' +
+                    '<option value="nedostaje"' + (c.status === 'nedostaje' ? ' selected' : '') + '>Nedostaje</option>' +
+                    '<option value="ne_vazhi"' + (c.status === 'ne_vazhi' ? ' selected' : '') + '>Ne važi</option>' +
+                '</select></td>' +
+                '<td><input type="text" class="form-control form-control-sm js-dc-note" data-key="' + c.key + '" ' +
+                    'value="' + (c.note ? String(c.note).replace(/"/g, '&quot;') : '') + '" ' +
+                    'placeholder="Obavezno ako je Ne važi"></td>';
+            tbody.appendChild(tr);
+        });
+        table.classList.remove('d-none');
+        loading.classList.add('d-none');
+        const p = data.prefill || {};
+        const bits = [];
+        if (p.partner) bits.push('<strong>Partner:</strong> ' + p.partner + (p.pib ? ' (PIB ' + p.pib + ')' : ''));
+        if (p.vrednost != null) bits.push('<strong>Vrednost:</strong> ' + p.vrednost + (p.valuta ? ' ' + p.valuta : ''));
+        if (p.grupa) bits.push('<strong>Grupa:</strong> ' + p.grupa);
+        if (p.predmet) bits.push('<strong>Predmet:</strong> ' + p.predmet);
+        let head = bits.length ? ('<div class="mb-2">' + bits.join(' · ') + '</div>') : '';
+        if (data.passed) {
+            head += '<span class="text-success">Čekiranje parametara je već potvrđeno' +
+                (data.confirmed_at ? ' (' + data.confirmed_at + ')' : '') + ').</span>';
+        } else {
+            head += 'Sistem je unapred označio ispunjene parametre. Možete da promenite status pre potvrde.';
+        }
+        prefill.innerHTML = head;
+    }
+
+    document.querySelectorAll('.js-doc-check-open').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            currentPlanId = btn.getAttribute('data-plan-id');
+            currentProjectId = btn.getAttribute('data-project-id');
+            table.classList.add('d-none');
+            loading.classList.remove('d-none');
+            errBox.classList.add('d-none');
+            prefill.innerHTML = '';
+            tbody.innerHTML = '';
+
+            // Prefill sažetak sa reda
+            const row = btn.closest('tr');
+            if (row) {
+                const kooperant = row.getAttribute('data-kooperant') || '';
+                prefill.textContent = 'Stavka #' + currentPlanId + (kooperant ? ' · ' + kooperant : '');
+            }
+
+            fetch('/plan-ugovaranja-projekta/' + currentProjectId + '/plan/' + currentPlanId + '/doc-check', {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.json(); }).then(renderChecks).catch(function (e) {
+                loading.classList.add('d-none');
+                errBox.textContent = 'Greška pri učitavanju čekiranja parametara.';
+                errBox.classList.remove('d-none');
+            });
+        });
+    });
+
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', function () {
+            if (!currentPlanId || !currentProjectId) return;
+            const checks = [];
+            modalEl.querySelectorAll('.js-dc-status').forEach(function (sel) {
+                const key = sel.getAttribute('data-key');
+                const note = modalEl.querySelector('.js-dc-note[data-key="' + key + '"]')?.value || '';
+                checks.push({ key: key, status: sel.value, note: note });
+            });
+            confirmBtn.disabled = true;
+            fetch('/plan-ugovaranja-projekta/' + currentProjectId + '/plan/' + currentPlanId + '/doc-check', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ checks: checks })
+            }).then(async function (r) {
+                const data = await r.json().catch(function () { return {}; });
+                if (!r.ok) {
+                    throw new Error(data.message || data.error || ('HTTP ' + r.status));
+                }
+                if (data.passed) {
+                    document.querySelectorAll('.js-predlog-upload[data-plan-id="' + currentPlanId + '"]').forEach(function (inp) {
+                        inp.disabled = false;
+                        inp.title = 'Zamenite postojeći';
+                    });
+                    document.querySelectorAll('.js-doc-check-open[data-plan-id="' + currentPlanId + '"]').forEach(function (b) {
+                        b.classList.remove('btn-outline-warning');
+                        b.classList.add('btn-outline-success');
+                        b.textContent = 'Parametri OK';
+                    });
+                }
+                renderChecks(data);
+                if (data.passed) {
+                    setTimeout(function () { window.location.reload(); }, 600);
+                }
+            }).catch(function (e) {
+                errBox.textContent = e.message || 'Greška pri potvrdi.';
+                errBox.classList.remove('d-none');
+            }).finally(function () {
+                confirmBtn.disabled = false;
+            });
+        });
+    }
+})();
 </script>
 
 @include('includes.scripts.komitentSearch')

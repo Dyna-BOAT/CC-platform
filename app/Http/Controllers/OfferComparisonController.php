@@ -545,6 +545,7 @@ class OfferComparisonController extends Controller
         $baselineBidLocalIndex = null;
         $fromTenderDocs = false;
         $tenderPredmerDocs = [];
+        $projectLocalPredmerPath = null;
 
         $bidRows = [];
         $seenFids = [];
@@ -655,7 +656,24 @@ class OfferComparisonController extends Controller
         ))));
 
         if (! $predmerFileId && ! $hasPredmerUpload) {
-            if ($hasTender && $request->boolean('predmer_projekat')) {
+            // Faza 2: prefer uvezeni projektni BOQ (iz izlazne) nad Drive finalnom verzijom
+            if ($request->boolean('predmer_projekat') && ! empty($data['project_id'])) {
+                $projectForBoq = Project::query()->find($data['project_id']);
+                if ($projectForBoq) {
+                    $localBoqFiles = app(\App\Services\Predmer\PredmerLocalUploadService::class)
+                        ->listFiles($projectForBoq);
+                    $excelBoq = collect($localBoqFiles)->first(
+                        static fn (array $f) => in_array($f['extension'] ?? '', ['xlsx', 'xls', 'xlsm', 'csv'], true)
+                            && is_file($f['local_path'] ?? '')
+                    );
+                    if (is_array($excelBoq)) {
+                        $projectLocalPredmerPath = $excelBoq['local_path'];
+                        $predmerNameFromOffer = $excelBoq['name'] ?? 'Predmer projekta';
+                    }
+                }
+            }
+
+            if (! $projectLocalPredmerPath && $hasTender && $request->boolean('predmer_projekat')) {
                 $tenderForPredmer = Tender::find($data['tender_id']);
                 $pack = $tenderForPredmer ? $this->finalVersionDocuments($tenderForPredmer) : ['files' => []];
                 $wanted = array_flip($selectedFinalIds);
@@ -666,7 +684,7 @@ class OfferComparisonController extends Controller
                 if ($tenderPredmerDocs === []) {
                     return back()->withInput()->with(
                         'error',
-                        'Izaberi bar jedan dokument iz finalne verzije tendera.'
+                        'Izaberi bar jedan dokument iz finalne verzije tendera (ili uvezi predmer u projekat).'
                     );
                 }
                 $fromTenderDocs = true;
@@ -674,7 +692,7 @@ class OfferComparisonController extends Controller
                 $predmerUrlFromOffer = $tenderPredmerDocs[0]['url'];
                 $predmerNameFromOffer = $tenderPredmerDocs[0]['name']
                     .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
-            } elseif ($hasTender) {
+            } elseif (! $projectLocalPredmerPath && $hasTender) {
                 $tenderForPredmer = Tender::find($data['tender_id']);
                 $availableTenderPredmerDocs = $tenderForPredmer
                     ? $this->predmerFilesFromTenderDokumentacija($tenderForPredmer)
@@ -701,7 +719,7 @@ class OfferComparisonController extends Controller
                 $predmerUrlFromOffer = $tenderPredmerDocs[0]['url'];
                 $predmerNameFromOffer = $tenderPredmerDocs[0]['name']
                     .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
-            } else {
+            } elseif (! $projectLocalPredmerPath) {
 
             if (! $continueWithoutPredmer) {
                 return back()->withInput()->with('error', 'Dodaj predmer ili potvrdi nastavak sa priloženim ponudama.');
@@ -813,14 +831,18 @@ class OfferComparisonController extends Controller
                 'grupa_radova_id' => $grupaId,
                 'grupa_radova_label' => $grupaLabel,
                 'baseline_from_offer' => $baselineFromOffer ?: null,
+                'realization_analysis' => $request->boolean('predmer_projekat') ?: null,
+                'predmer_source' => $projectLocalPredmerPath ? 'project_izlazna_boq' : null,
                 'predmer_sheets' => $this->normalizeSheetList($data['predmer_sheets'] ?? null),
                 'predmer_extra_file_ids' => $predmerExtraFileIds !== [] ? $predmerExtraFileIds : null,
                 'predmer_drive_docs' => $predmerDriveDocs !== [] ? $predmerDriveDocs : null,
                 'predmer_file_names' => $hasPredmerUpload
                     ? array_values(array_map(static fn ($u) => $u->getClientOriginalName(), $predmerUploads))
-                    : ($fromTenderDocs
-                        ? array_values(array_map(static fn (array $doc) => (string) $doc['name'], $tenderPredmerDocs))
-                        : null),
+                    : ($projectLocalPredmerPath
+                        ? [basename((string) $projectLocalPredmerPath)]
+                        : ($fromTenderDocs
+                            ? array_values(array_map(static fn (array $doc) => (string) $doc['name'], $tenderPredmerDocs))
+                            : null)),
                 'predmer_upload_count' => $hasPredmerUpload ? count($predmerUploads) : null,
             ]),
         ]);
@@ -836,6 +858,16 @@ class OfferComparisonController extends Controller
                 if (count($paths) > 1) {
                     $localPaths['predmer_extra'] = array_slice($paths, 1);
                 }
+            } elseif ($projectLocalPredmerPath) {
+                $tmpDir = storage_path('app/offer_comparison_tmp');
+                if (! is_dir($tmpDir)) {
+                    @mkdir($tmpDir, 0775, true);
+                }
+                $tmp = $tmpDir.'/'.uniqid('project_boq_', true).'_'.basename($projectLocalPredmerPath);
+                if (! @copy($projectLocalPredmerPath, $tmp)) {
+                    throw new \RuntimeException('Neuspelo kopiranje projektnog predmera u privremeni folder.');
+                }
+                $localPaths['predmer'] = $tmp;
             } elseif ($baselineBidLocalIndex !== null) {
                 $localPaths['predmer'] = $runner->storeUploadedTemp(
                     $request->file('bids.'.$baselineBidLocalIndex.'.file')
