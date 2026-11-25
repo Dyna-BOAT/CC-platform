@@ -4462,7 +4462,13 @@ document.addEventListener('click', function (e) {
             if (editor && editor.parentNode) editor.parentNode.insertBefore(note, editor);
             else host.appendChild(note);
         }
-        const saved = String((data && data.text) || '').trim();
+        const savedRaw = String((data && data.text) || '').trim();
+        const displayOverride = (data && data.display_text != null && String(data.display_text).trim() !== '')
+            ? String(data.display_text).trim()
+            : ((data && data.predmer_part_cena != null && data.predmer_part_cena !== '')
+                ? fmtPrice(data.predmer_part_cena)
+                : '');
+        const saved = displayOverride !== '' ? displayOverride : savedRaw;
         const hostJcRole = (function () {
             const el = host.querySelector('[data-oc-jc-role]');
             return (el && el.getAttribute('data-oc-jc-role'))
@@ -4470,15 +4476,16 @@ document.addEventListener('click', function (e) {
                 || String((data && data.predmer_role) || '');
         })();
         const keepOriginal = !!(data && data.keep_original);
-        paintCellNoteText(note, saved, keepOriginal);
+        paintCellNoteText(note, savedRaw !== '' ? savedRaw : saved, keepOriginal);
         if (!keepOriginal && !note.querySelector('.js-oc-cell-note-text')) {
-            note.textContent = saved;
+            note.textContent = savedRaw !== '' ? savedRaw : saved;
         }
-        const gridValue = host.querySelector('.js-oc-bid-grid-value, .js-oc-cell-value[data-oc-original]');
+        const gridValue = host.querySelector('.js-oc-bid-grid-value, .js-oc-cell-value[data-oc-original], .js-oc-pick-value');
         const cellTd = host.closest('td') || host;
         const sifraCell = cellTd.getAttribute('data-oc-field') === 'sifra';
         if (gridValue && (!keepOriginal || sifraCell)) {
             gridValue.textContent = saved !== '' ? saved : (gridValue.getAttribute('data-oc-original') || '');
+            if (saved !== '') gridValue.setAttribute('data-oc-original', saved);
             cellTd.classList.remove('oc-cell-has-izmena');
         } else if (gridValue && keepOriginal) {
             gridValue.textContent = gridValue.getAttribute('data-oc-original') || gridValue.textContent || '';
@@ -5311,11 +5318,38 @@ document.addEventListener('click', function (e) {
             if (digitronInput) digitronInput.value = saved;
             const editor = digitronHost.querySelector('.js-oc-cell-editor');
             const input = editor ? editor.querySelector('.js-oc-cell-input') : null;
-            if (input) input.value = saved;
-            saveCellNote(digitronHost, { force: true, close: true }).then(function (ok) {
-                if (!ok || !digitronModalEl || !window.bootstrap) return;
+            if (input) {
+                input.value = saved;
+                input.setAttribute('data-oc-original', saved);
+            }
+            // Uvek prosledi text — bez oslanjanja na editor / zaglavljeno „saving”.
+            digitronHost.removeAttribute('data-oc-note-saving');
+            digitronShowError('');
+            digitronSave.disabled = true;
+            saveCellNote(digitronHost, { force: true, close: true, text: saved }).then(function (ok) {
+                digitronSave.disabled = false;
+                if (!ok) {
+                    digitronShowError('Izmena nije sačuvana. Probaj ponovo.');
+                    return;
+                }
+                // Forsiraj vidljiv broj u ćeliji (posle =).
+                const shown = amountAfterEquals(saved);
+                const valEl = digitronHost.querySelector('.js-oc-cell-value, .js-oc-pick-value');
+                if (valEl && Number.isFinite(shown)) {
+                    const painted = fmtPrice(shown);
+                    valEl.textContent = painted;
+                    valEl.setAttribute('data-oc-original', painted);
+                } else if (valEl && saved !== '') {
+                    valEl.textContent = saved;
+                    valEl.setAttribute('data-oc-original', saved);
+                }
+                digitronHost.classList.remove('oc-cell-has-izmena');
+                if (!digitronModalEl || !window.bootstrap) return;
                 const modal = window.bootstrap.Modal.getInstance(digitronModalEl);
                 if (modal) modal.hide();
+            }).catch(function () {
+                digitronSave.disabled = false;
+                digitronShowError('Greška pri čuvanju.');
             });
         });
     }
@@ -6745,6 +6779,13 @@ document.addEventListener('click', function (e) {
                         return;
                     }
                     if (kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal') {
+                        // Ne diraj ručno unetu JC materijala/rada.
+                        if (jcRole === 'cena_rad' || jcRole === 'cena_materijal') {
+                            const n = el.closest('td') && el.closest('td').querySelector('.js-oc-cell-note-text');
+                            if (n && String(n.textContent || '').trim() !== '') return;
+                            const cur = String(el.getAttribute('data-oc-original') || el.textContent || '').trim();
+                            if (cur !== '' && cur !== '—') return;
+                        }
                         const writeThis = jcRole === targetRoleNulta
                             || (targetRoleNulta === 'cena' && (jcRole === 'cena' || jcRole === ''));
                         if (writeThis) el.textContent = fmt(saFi);
@@ -6772,7 +6813,10 @@ document.addEventListener('click', function (e) {
                 // Više JC kolona: izbor upisuje samo u ulogu koja odgovara (cena / rad / mat), ne u sve.
                 const targetRole = composed.jc_role || 'cena';
                 const isJcKind = kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal';
-                const writeThisCena = isJcKind && (
+                const noteEl = td ? td.querySelector('.js-oc-cell-note-text') : null;
+                const hasPartNote = !!(noteEl && String(noteEl.textContent || '').trim() !== '');
+                // Ručni upis u rad/materijal ima prednost nad pečatom/izborom ponude.
+                const writeThisCena = isJcKind && !(hasPartNote && (jcRole === 'cena_rad' || jcRole === 'cena_materijal')) && (
                     jcRole === targetRole
                     || (targetRole === 'cena' && (jcRole === 'cena' || jcRole === ''))
                 );

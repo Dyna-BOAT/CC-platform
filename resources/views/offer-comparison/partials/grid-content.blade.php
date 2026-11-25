@@ -1517,7 +1517,11 @@
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   @if($jcRole) data-oc-jc-role="{{ $jcRole }}" @endif
                                                   data-oc-original="{{ $originalPrice }}"
-                                                  @if($formulaTitle !== '' && empty($blankPriceColumn)) title="{{ $formulaTitle }}" @endif>{{ ! empty($blankPriceColumn) ? '' : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
+                                                  @if($formulaTitle !== '' && empty($blankPriceColumn)) title="{{ $formulaTitle }}" @endif>{{ ! empty($blankPriceColumn) ? '' : (
+                                                      ($jcRole === 'cena_materijal' || $jcRole === 'cena_rad') && $cellNoteTextDual !== ''
+                                                          ? $cellNoteTextDual
+                                                          : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice)
+                                                  ) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
                                         @else
                                             <span class="oc-cell-original-label">Original</span>
                                             <span class="js-oc-cell-value"
