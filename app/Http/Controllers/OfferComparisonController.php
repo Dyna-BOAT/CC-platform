@@ -1566,10 +1566,15 @@ class OfferComparisonController extends Controller
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
         $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        // Postavke kolona (po sheetu) moraju biti dostupne i na brzom shell-u —
-        // inače se za „Aktivno u obradi” sheet ne vidi mapiranje JC / količina / ukupno.
-        $valueColumnSheets = $this->valueColumnSheets($comparison);
-        $priceColumnPicker = $this->priceColumnPicker($comparison);
+        // Postavke kolona: na shell-u samo aktivni sheet (headeri), inače svi — bez punih Excel redova.
+        $valueColumnSheets = $this->valueColumnSheets(
+            $comparison,
+            $deferGrid ? ($pick['sheets'] ?? null) : null
+        );
+        $priceColumnPicker = $this->priceColumnPicker(
+            $comparison,
+            $deferGrid ? ($pick['sheets'] ?? null) : null
+        );
         $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
         $readySheetRecap = $hasSavedReadySheetRecap
             ? $comparison->meta['ready_sheet_recap']
@@ -8144,9 +8149,14 @@ class OfferComparisonController extends Controller
     /**
      * @return list<array{key: string, file: string, sheet: string, headers: list<mixed>, kolicina: ?int, cena: ?int, ukupno: ?int}>
      */
-    private function valueColumnSheets(OfferComparison $comparison): array
+    /**
+     * @param  list<array{file?: string, sheet?: string}>|null  $onlySheets
+     * @return list<array<string, mixed>>
+     */
+    private function valueColumnSheets(OfferComparison $comparison, ?array $onlySheets = null): array
     {
-        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)
+            ->excelGridsOnly($comparison, $onlySheets);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $sheets = [];
         foreach ($grids as $key => $grid) {
@@ -8160,13 +8170,26 @@ class OfferComparisonController extends Controller
             $choice = is_array($saved[$key] ?? null) ? $saved[$key] : [];
             $explicit = is_array($choice['explicit'] ?? null) ? $choice['explicit'] : [];
             $flatHeaders = array_map(fn ($header) => $this->scalarHeaderLabel($header), $headers);
+            $file = (string) ($grid['file'] ?? '');
+            $sheet = (string) ($grid['sheet'] ?? '');
+            if ($file === '' || $sheet === '') {
+                if (str_contains((string) $key, '||')) {
+                    [$fileFromKey, $sheetFromKey] = \App\Models\OfferComparisonSheetBlob::unpackKey((string) $key);
+                    $file = $file !== '' ? $file : $fileFromKey;
+                    $sheet = $sheet !== '' ? $sheet : $sheetFromKey;
+                } elseif (str_contains((string) $key, "\t")) {
+                    [$fileFromKey, $sheetFromKey] = array_pad(explode("\t", (string) $key, 2), 2, '');
+                    $file = $file !== '' ? $file : rawurldecode($fileFromKey);
+                    $sheet = $sheet !== '' ? $sheet : rawurldecode($sheetFromKey);
+                }
+            }
             $sheetRow = [
                 'key' => (string) $key,
-                'file' => (string) ($grid['file'] ?? ''),
-                'sheet' => (string) ($grid['sheet'] ?? ''),
+                'file' => $file,
+                'sheet' => $sheet,
                 'headers' => $flatHeaders,
                 'explicit' => $explicit,
-                'is_recap' => \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet((string) ($grid['sheet'] ?? '')),
+                'is_recap' => \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet),
             ];
             foreach (['opis', 'jm', 'kolicina', 'cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
                 $sheetRow[$role.'_guess'] = $this->guessHeaderIndex($flatHeaders, $role);
@@ -8181,14 +8204,16 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * @param  list<array{file?: string, sheet?: string}>|null  $onlySheets
      * @return array{
      *   unique_headers: list<array{label: string, is_price: bool, checked: bool}>,
      *   recap_sheets: list<array{key: string, file: string, sheet: string, headers: list<array{index: int, label: string, checked: bool}}>
      * }
      */
-    private function priceColumnPicker(OfferComparison $comparison): array
+    private function priceColumnPicker(OfferComparison $comparison, ?array $onlySheets = null): array
     {
-        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
+        $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)
+            ->excelGridsOnly($comparison, $onlySheets);
         $saved = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $savedHeaders = is_array($comparison->meta['price_column_headers'] ?? null)
             ? $comparison->meta['price_column_headers']

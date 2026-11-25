@@ -442,36 +442,110 @@ class OfferComparisonSheetBlobStore
     }
 
     /**
-     * Lightweight: excel_grid headers for every sheet (no grid_rows). For column pickers.
+     * Lightweight: headers for column pickers (Postavke).
+     * Keeps only file/sheet/headers — never the full 800+ row grids.
      *
-     * @return array<string, array<string, mixed>>
+     * @param  list<array{file?: string, sheet?: string}>|null  $onlySheets  null = all sheets
+     * @return array<string, array{file: string, sheet: string, headers: list<mixed>}>
      */
-    public function excelGridsOnly(OfferComparison $comparison): array
+    public function excelGridsOnly(OfferComparison $comparison, ?array $onlySheets = null): array
     {
         if (! $this->tableReady()) {
-            return is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+            return $this->headerMapsFromMeta($comparison);
         }
         $this->migrateLegacyIfNeeded($comparison);
+
+        $wanted = null;
+        if (is_array($onlySheets) && $onlySheets !== []) {
+            $wanted = [];
+            foreach ($onlySheets as $row) {
+                $file = trim((string) ($row['file'] ?? ''));
+                $sheet = trim((string) ($row['sheet'] ?? ''));
+                $wanted[OfferComparisonSheetBlob::packKey($file, $sheet)] = true;
+                if ($file !== '') {
+                    $wanted['file:'.$file] = true;
+                }
+            }
+        }
+
         $out = [];
-        $blobs = OfferComparisonSheetBlob::query()
+        $query = OfferComparisonSheetBlob::query()
             ->where('offer_comparison_id', $comparison->id)
-            ->get(['source_file', 'source_sheet', 'payload']);
-        foreach ($blobs as $blob) {
-            $payload = is_array($blob->payload) ? $blob->payload : [];
-            if (! isset($payload['excel_grid']) || ! is_array($payload['excel_grid'])) {
+            ->select(['source_file', 'source_sheet', 'payload']);
+        if ($wanted !== null) {
+            $files = [];
+            foreach ($onlySheets ?? [] as $row) {
+                $file = trim((string) ($row['file'] ?? ''));
+                if ($file !== '') {
+                    $files[$file] = true;
+                }
+            }
+            if ($files !== []) {
+                $query->whereIn('source_file', array_keys($files));
+            }
+        }
+
+        foreach ($query->cursor() as $blob) {
+            $file = (string) $blob->source_file;
+            $sheet = (string) $blob->source_sheet;
+            $key = OfferComparisonSheetBlob::packKey($file, $sheet);
+            if ($wanted !== null && ! isset($wanted[$key]) && ! isset($wanted['file:'.$file])) {
                 continue;
             }
-            $key = OfferComparisonSheetBlob::packKey(
-                (string) $blob->source_file,
-                (string) $blob->source_sheet
-            );
-            $out[$key] = $payload['excel_grid'];
+            $payload = is_array($blob->payload) ? $blob->payload : [];
+            $headers = [];
+            if (isset($payload['excel_grid']) && is_array($payload['excel_grid'])) {
+                $headers = array_values($payload['excel_grid']['headers'] ?? []);
+            }
+            if ($headers === [] && isset($payload['sheet_grid']) && is_array($payload['sheet_grid'])) {
+                $headers = array_values($payload['sheet_grid']['headers'] ?? []);
+            }
+            // Free payload ASAP — blobs can be multi‑MB with Excel copy rows.
+            unset($payload, $blob->payload);
+            if ($headers === []) {
+                continue;
+            }
+            $out[$key] = [
+                'file' => $file,
+                'sheet' => $sheet,
+                'headers' => $headers,
+            ];
         }
         if ($out !== []) {
             return $out;
         }
 
-        return is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
+        return $this->headerMapsFromMeta($comparison);
+    }
+
+    /**
+     * @return array<string, array{file: string, sheet: string, headers: list<mixed>}>
+     */
+    private function headerMapsFromMeta(OfferComparison $comparison): array
+    {
+        $out = [];
+        foreach (['excel_grids', 'excel_sheet_grids'] as $metaKey) {
+            $grids = is_array($comparison->meta[$metaKey] ?? null) ? $comparison->meta[$metaKey] : [];
+            foreach ($grids as $key => $grid) {
+                if (! is_array($grid)) {
+                    continue;
+                }
+                $headers = array_values($grid['headers'] ?? []);
+                if ($headers === []) {
+                    continue;
+                }
+                $out[(string) $key] = [
+                    'file' => (string) ($grid['file'] ?? ''),
+                    'sheet' => (string) ($grid['sheet'] ?? ''),
+                    'headers' => $headers,
+                ];
+            }
+            if ($out !== []) {
+                return $out;
+            }
+        }
+
+        return [];
     }
 
     /**

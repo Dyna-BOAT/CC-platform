@@ -1016,8 +1016,14 @@
                 $priceLikeHeaders = $priceHeaders->where('is_price', true)->values();
                 $otherHeaders = $priceHeaders->where('is_price', false)->values();
                 $recapSheets = $pricePicker['recap_sheets'] ?? [];
+                $sheetColRowsEarly = collect($valueColumnSheets ?? [])->filter(function ($sheet) {
+                    return empty($sheet['is_recap']);
+                })->values();
+                $hasColumnSettings = $priceHeaders->isNotEmpty()
+                    || $recapSheets !== []
+                    || $sheetColRowsEarly->isNotEmpty();
             @endphp
-            @if($priceHeaders->isNotEmpty() || $recapSheets !== [])
+            @if($hasColumnSettings)
                 <form method="POST" action="{{ route('offer-comparison.value-columns', $comparison) }}"
                       class="border-top mt-3 pt-3 js-oc-value-columns"
                       data-autosave="1">
@@ -1026,7 +1032,7 @@
                         <div class="small fw-semibold mb-0">Kolone predmera: opis (uparivanje), cena (FI) i formula obračuna.</div>
                         <span class="small text-muted js-oc-value-columns-hint">Čuva se odmah</span>
                     </div>
-                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Opis pozicije i jedinična cena se biraju iz padajućih listi. Sheetovi rekapitulacije su ispod, po sheetu. Izmena se čuva odmah.</p>
+                    <p class="small text-muted mb-2">Isti nazivi kolona se prikazuju jednom. Opis pozicije i jedinična cena se biraju iz padajućih listi. Mapiranje po sheetu (aktivni u obradi) je ispod. Izmena se čuva odmah.</p>
 
                     @if($priceHeaders->isNotEmpty())
                         @php
@@ -1247,9 +1253,7 @@
                         </p>
                     </div>
                     @php
-                        $sheetColRows = collect($valueColumnSheets ?? [])->filter(function ($sheet) {
-                            return empty($sheet['is_recap']);
-                        })->values();
+                        $sheetColRows = $sheetColRowsEarly;
                         $sheetColFields = [
                             'jm' => 'Jedinica mere',
                             'kolicina' => 'Količina',
@@ -1275,10 +1279,19 @@
                             @foreach($sheetColRows as $sheetIndex => $sheetCol)
                                 @php
                                     $sheetLabel = (($sheetCol['file'] ?? '') !== '' ? $sheetCol['file'].' · ' : '').(($sheetCol['sheet'] ?? '') !== '' ? $sheetCol['sheet'] : 'Sheet');
-                                    $isActiveSheet = $activeSheetKey !== '' && (string) ($sheetCol['key'] ?? '') === $activeSheetKey;
+                                    $activeFile = '';
+                                    $activeSheetName = '';
+                                    if ($activeSheetKey !== '' && str_contains($activeSheetKey, "\t")) {
+                                        [$af, $as] = array_pad(explode("\t", $activeSheetKey, 2), 2, '');
+                                        $activeFile = rawurldecode($af);
+                                        $activeSheetName = rawurldecode($as);
+                                    }
+                                    $isActiveSheet = $activeFile !== '' && $activeSheetName !== ''
+                                        && mb_strtolower(trim((string) ($sheetCol['file'] ?? ''))) === mb_strtolower(trim($activeFile))
+                                        && mb_strtolower(trim((string) ($sheetCol['sheet'] ?? ''))) === mb_strtolower(trim($activeSheetName));
                                     if (! $isActiveSheet && $activeSheetLabel !== '') {
                                         $isActiveSheet = str_contains(mb_strtolower($activeSheetLabel), mb_strtolower((string) ($sheetCol['sheet'] ?? '')))
-                                            && str_contains(mb_strtolower($activeSheetLabel), mb_strtolower((string) ($sheetCol['file'] ?? '')));
+                                            && ($sheetCol['file'] === '' || str_contains(mb_strtolower($activeSheetLabel), mb_strtolower((string) ($sheetCol['file'] ?? ''))));
                                     }
                                     $missing = [];
                                     foreach (['jm', 'kolicina', 'ukupno', 'cena'] as $need) {
@@ -1326,6 +1339,13 @@
                     @endif
 
                 </form>
+            @else
+                <div class="border-top mt-3 pt-3">
+                    <div class="alert alert-warning small mb-0">
+                        Postavke kolona trenutno nemaju zaglavlja sheeta.
+                        Sačekaj da se sheet učita, pa osveži stranicu — ili klikni ponovo na sheet u obradi.
+                    </div>
+                </div>
             @endif
             </div>
             </div>
