@@ -820,7 +820,17 @@
                                 @if(! empty($predmerOnly) && in_array($headerField, ['cena', 'ukupno'], true))
                                     @continue
                                 @endif
-                                <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
+                                @php
+                                    $thJcRole = null;
+                                    if ($headerKindForRole === 'cena_rad' || ($blockFormulaCenaRad !== null && (int) $headerIndex === (int) $blockFormulaCenaRad)) {
+                                        $thJcRole = 'cena_rad';
+                                    } elseif ($headerKindForRole === 'cena_materijal' || ($blockFormulaCenaMat !== null && (int) $headerIndex === (int) $blockFormulaCenaMat)) {
+                                        $thJcRole = 'cena_materijal';
+                                    } elseif ($headerKindForRole === 'cena' || ($blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena)) {
+                                        $thJcRole = 'cena';
+                                    }
+                                @endphp
+                                <th rowspan="2" @if(isset($pinIndexes[(int) $headerIndex])) class="oc-pin oc-pin-{{ $pinIndexes[(int) $headerIndex] }}" data-oc-pin="g-{{ (int) $headerIndex }}" @endif data-oc-predmer-col="{{ (int) $headerIndex }}" data-oc-header="{{ $headerText }}" data-oc-field="{{ $headerField }}" @if($thJcRole) data-oc-jc-role="{{ $thJcRole }}" @endif @if($headerField === 'kolicina' && $blockFormulaKol !== null && (int) $headerIndex === (int) $blockFormulaKol) data-oc-formula="kolicina" @elseif($headerField === 'cena' && $blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) data-oc-formula="cena" @elseif($headerField === 'ukupno' && $blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) data-oc-formula="ukupno" @endif @if(! empty($block['header_height_px'])) style="height: {{ (int) $block['header_height_px'] }}px;" @endif>
                                     <span class="d-inline-flex align-items-start gap-1">
                                         <span>
                                             {{ is_scalar($headerLabel) ? $headerLabel : '' }}
@@ -1322,7 +1332,8 @@
                                                 $jcRole = 'cena';
                                             }
                                         }
-                                        $predmerKind = $isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null)));
+                                        // Razdvoji rad/materijal od objedinjene JC — JS inače pregazi sve „cena” ćelije.
+                                        $predmerKind = $jcRole ?: ($isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null))));
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
                                         // Izbor se upisuje samo u odgovarajuću JC kolonu (ne u sve JC odjednom).

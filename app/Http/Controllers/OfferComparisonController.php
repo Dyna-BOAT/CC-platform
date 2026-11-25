@@ -2256,12 +2256,16 @@ class OfferComparisonController extends Controller
             // Force sync samo za JC kolone (uklj. rad/materijal), ne za svaku ćeliju sa kind=cena.
             $forcePredmerSync = in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)
                 || in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true);
+            $hintRole = in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)
+                ? $requestedJcRole
+                : (in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true) ? $requestedKind : null);
             $predmer = $this->syncPredmerUnitPrice(
                 $comparison,
                 $line,
                 $cellKey,
                 $text,
-                $forcePredmerSync
+                $forcePredmerSync,
+                $hintRole
             );
         } catch (\Throwable $e) {
             report($e);
@@ -2481,8 +2485,14 @@ class OfferComparisonController extends Controller
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
         // Predmer JC (p:cena / g:N cena|rad|materijal): original ostaje vidljiv + izmena ispod.
-        $predmerJcRole = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
-        $isPredmerCenaNote = $predmerJcRole !== null;
+        $predmerJcRole = (string) ($predmer['predmer_role'] ?? '');
+        if ($predmerJcRole === '') {
+            $predmerJcRole = (string) ($this->predmerJcRoleForCell($comparison, $line, $cellKey) ?? '');
+        }
+        if ($predmerJcRole === '' && in_array((string) ($data['jc_role'] ?? ''), ['cena', 'cena_rad', 'cena_materijal'], true)) {
+            $predmerJcRole = (string) $data['jc_role'];
+        }
+        $isPredmerCenaNote = in_array($predmerJcRole, ['cena', 'cena_rad', 'cena_materijal'], true);
         $isSplitJcNote = in_array($predmerJcRole, ['cena_rad', 'cena_materijal'], true);
         if (($predmer !== [] && ! $isPredmerCenaNote) || $rucna !== [] || preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey)) {
             $keepOriginal = false;
@@ -3478,9 +3488,24 @@ class OfferComparisonController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function syncPredmerUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text, bool $force = false): array
-    {
-        $role = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
+    private function syncPredmerUnitPrice(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $cellKey,
+        string $text,
+        bool $force = false,
+        ?string $roleHint = null
+    ): array {
+        $detected = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
+        // Klijentov jc_role / predmer_kind ima prednost kad je rad ili materijal (sprečava mapiranje na objedinjenu JC).
+        $role = null;
+        if (in_array($roleHint, ['cena_rad', 'cena_materijal'], true)) {
+            $role = $roleHint;
+        } elseif ($detected !== null) {
+            $role = $detected;
+        } elseif (in_array($roleHint, ['cena', 'cena_rad', 'cena_materijal'], true)) {
+            $role = $roleHint;
+        }
         if (! $force && $role === null && ! $this->isPredmerUnitPriceCell($comparison, $line, $cellKey)) {
             return [];
         }
@@ -3488,7 +3513,7 @@ class OfferComparisonController extends Controller
             $role = 'cena';
         }
 
-        $entered = $text === '' ? null : ManualCalcPrice::fromText($text);
+        $entered = $text === '' ? null : (ManualCalcPrice::fromText($text) ?? LocalizedNumber::parse($text));
         if ($text !== '' && $entered === null) {
             return [];
         }
@@ -3629,17 +3654,21 @@ class OfferComparisonController extends Controller
             return null;
         }
         $index = (int) $match[1];
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $label = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
+        $kind = $label !== '' ? \App\Support\PredmerHeaderColumns::kind($label) : '';
+        // Zaglavlje rad/materijal ima prednost nad Postavkama koje su greškom mapirale „cena” na tu kolonu.
+        if (in_array($kind, ['cena_rad', 'cena_materijal'], true)) {
+            return $kind;
+        }
         foreach (['cena_rad', 'cena_materijal', 'cena'] as $role) {
             if ($this->predmerColumnIndex($comparison, $line, $role) === $index) {
                 return $role;
             }
         }
-        $grid = $this->excelGridForLine($comparison, $line);
-        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
-        $label = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
-        $kind = $label !== '' ? \App\Support\PredmerHeaderColumns::kind($label) : '';
 
-        return in_array($kind, ['cena', 'cena_rad', 'cena_materijal'], true) ? $kind : null;
+        return $kind === 'cena' ? 'cena' : null;
     }
 
     private function predmerPartUnitFromGridOrNote(OfferComparison $comparison, OfferComparisonLine $line, string $role): ?float
