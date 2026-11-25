@@ -58,14 +58,14 @@ class OfferComparisonController extends Controller
     /** Load the whole sheet unless it exceeds this many rows. */
     /**
      * Above this, first paint is paged (infinite scroll).
-     * Styled Excel-copy HTML is huge (~10–20KB/row) — 1000 full rows ≈ multi‑MB and multi‑minute browser parse.
+     * Styled Excel-copy HTML is huge (~10–20KB/row) — even ~800 rows ≈ multi‑MB and multi‑minute parse.
      */
-    private const GRID_FULL_LOAD_MAX = 1000;
+    private const GRID_FULL_LOAD_MAX = 120;
 
     /** Stricter cap when the active sheet has a visual Excel copy (sheet_grid). */
-    private const GRID_FULL_LOAD_MAX_EXCEL_COPY = 1000;
+    private const GRID_FULL_LOAD_MAX_EXCEL_COPY = 80;
 
-    /** Chunk size only when the sheet is larger than GRID_FULL_LOAD_MAX. */
+    /** First AJAX chunk / scroll page size. */
     private const GRID_PAGE_SIZE = 50;
 
     public function index(Request $request)
@@ -1320,10 +1320,21 @@ class OfferComparisonController extends Controller
             : self::GRID_FULL_LOAD_MAX;
 
         // Whole sheet only when small enough; else first page + scroll.
+        // AJAX sheet open (grid_fragment) always pages above PAGE_SIZE — loading 800+ rows
+        // in one JSON response routinely takes 1–3 minutes (HTML + Excel copy).
         if ($deferGrid) {
             $gridRowsOffset = 0;
             $gridRowsLimit = self::GRID_PAGE_SIZE;
             $gridHasMore = $gridRowsTotal > $gridRowsLimit;
+        } elseif ($gridFragment && ! $rowsAppend && ! $gridRowsAll) {
+            $gridRowsOffset = 0;
+            if ($gridRowsTotal > 0 && $gridRowsTotal <= self::GRID_PAGE_SIZE) {
+                $gridRowsLimit = 0;
+                $gridHasMore = false;
+            } else {
+                $gridRowsLimit = self::GRID_PAGE_SIZE;
+                $gridHasMore = $gridRowsTotal > $gridRowsLimit;
+            }
         } elseif ($gridRowsAll || ($gridRowsTotal <= $fullLoadMax && ! $rowsAppend)) {
             $gridRowsOffset = 0;
             $gridRowsLimit = 0;
@@ -1378,7 +1389,8 @@ class OfferComparisonController extends Controller
                 : ['lines' => [], 'total' => 0, 'selected_count' => 0];
         } else {
             // Fill stats over the whole pick (no bid values) — page lines load separately.
-            if ($pick['sheets'] !== []) {
+            // Skip on AJAX fragment: only need selected totals + visible page.
+            if (! $gridFragment && $pick['sheets'] !== []) {
                 $statsLines = $this->linesQueryForPick($comparison, $pick)
                     ->orderBy('sort_order')
                     ->orderBy('id')

@@ -3872,13 +3872,27 @@ document.addEventListener('click', function (e) {
 
     async function fetchGrid(url, opts) {
         opts = opts || {};
-        const response = await fetch(url.toString(), {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin'
-        });
+        const controller = new AbortController();
+        const timeoutMs = opts.timeoutMs || 90000;
+        const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+        let response;
+        try {
+            response = await fetch(url.toString(), {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin',
+                signal: controller.signal
+            });
+        } catch (err) {
+            clearTimeout(timer);
+            if (err && err.name === 'AbortError') {
+                throw new Error('Učitavanje je predugo trajalo (preko ' + Math.round(timeoutMs / 1000) + 's). Pokušajte ponovo — sheet se učitava u delovima.');
+            }
+            throw err;
+        }
+        clearTimeout(timer);
         if (!response.ok) {
             throw new Error('Server je vratio status ' + response.status + '.');
         }
@@ -3941,12 +3955,19 @@ document.addEventListener('click', function (e) {
         sheetView.setAttribute('aria-busy', 'true');
         grid.setAttribute('aria-busy', 'true');
         if (loadRecapBtn) loadRecapBtn.disabled = true;
-        if (loading) loading.hidden = false;
+        if (loading) {
+            const label = loading.querySelector('.fw-semibold');
+            if (label) label.textContent = 'Učitavanje sheeta (prvih redova)…';
+            loading.hidden = false;
+        }
         try {
-            await fetchGrid(url, { append: false });
+            const data = await fetchGrid(url, { append: false, timeoutMs: 90000 });
             if (updateHistory) {
                 url.searchParams.delete('grid_fragment');
                 window.history.pushState({ gridSheet: value, includeRecap: wantRecap }, '', url.toString());
+            }
+            if (data && data.has_more && loading) {
+                // First chunk done — hide spinner; sentinel invites scroll for the rest.
             }
         } catch (error) {
             sheetView.value = currentSheet;
@@ -3956,7 +3977,11 @@ document.addEventListener('click', function (e) {
             sheetView.removeAttribute('aria-busy');
             grid.removeAttribute('aria-busy');
             if (loadRecapBtn) loadRecapBtn.disabled = false;
-            if (loading) loading.hidden = true;
+            if (loading) {
+                const label = loading.querySelector('.fw-semibold');
+                if (label) label.textContent = 'Učitavanje sheeta…';
+                loading.hidden = true;
+            }
         }
     }
 
