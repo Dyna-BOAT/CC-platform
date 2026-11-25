@@ -4723,10 +4723,23 @@ document.addEventListener('click', function (e) {
         if (data && data.predmer && !predmerPricesHidden()) {
             const tr = host.closest('tr');
             if (tr) {
+                const predmerRole = String(data.predmer_role || '');
+                const isSplitJc = predmerRole === 'cena_rad' || predmerRole === 'cena_materijal';
                 const jc = data.predmer_cena;
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
-                const ownCena = host.querySelector('[data-oc-predmer-kind="cena"]');
-                if (ownCena) {
+                const ownCena = host.querySelector('[data-oc-predmer-kind="cena"], [data-oc-jc-role]');
+                // Rad/materijal: ne pregazi original objedinjenom cenom — izmena je u napomeni.
+                if (isSplitJc) {
+                    if (ownCena) {
+                        const orig = ownCena.getAttribute('data-oc-original') || '';
+                        if (orig !== '') ownCena.textContent = orig;
+                    }
+                    host.classList.add('oc-cell-has-izmena');
+                    const combinedEl = tr.querySelector('[data-oc-jc-role="cena"]');
+                    if (combinedEl && jc !== null && jc !== undefined && jc !== '') {
+                        combinedEl.textContent = jcText;
+                    }
+                } else if (ownCena) {
                     ownCena.textContent = jcText;
                     ownCena.setAttribute('data-oc-original', jcText);
                 }
@@ -4744,7 +4757,9 @@ document.addEventListener('click', function (e) {
                     tr.setAttribute('data-composed-cena', String(jc));
                 }
                 recalcSameRow(tr, unitNow);
-                if (data.predmer_entry && jc !== null && jc !== undefined && jc !== '') {
+                if (data.predmer_entry && (isSplitJc
+                    ? (data.predmer_part_cena !== null && data.predmer_part_cena !== undefined && data.predmer_part_cena !== '')
+                    : (jc !== null && jc !== undefined && jc !== ''))) {
                     tr.removeAttribute('data-fi-split');
                     tr.querySelectorAll('.js-oc-fi-badge').forEach(function (el) {
                         if (el.closest('[data-oc-nulta="fi"]')) return;
@@ -4785,7 +4800,7 @@ document.addEventListener('click', function (e) {
                             tr.setAttribute('data-offer-unit', String(preFi));
                         }
                     }
-                    if (typeof window.ocOpenPriceRecalc === 'function') {
+                    if (typeof window.ocOpenPriceRecalc === 'function' && !isSplitJc) {
                         window.ocOpenPriceRecalc(tr, data);
                     }
                 }
@@ -4894,12 +4909,24 @@ document.addEventListener('click', function (e) {
         const cellKey = tools.getAttribute('data-cell-key') || '';
         const kindEl = host.querySelector('[data-oc-predmer-kind]');
         let predmerKind = kindEl ? (kindEl.getAttribute('data-oc-predmer-kind') || '') : '';
+        const jcRoleEl = host.querySelector('[data-oc-jc-role]');
+        let jcRole = jcRoleEl ? (jcRoleEl.getAttribute('data-oc-jc-role') || '') : '';
+        if (jcRole === '' && host.getAttribute('data-oc-jc-role')) {
+            jcRole = host.getAttribute('data-oc-jc-role') || '';
+        }
         if (predmerKind === '' && /^g:\d+$/.test(cellKey)) {
             const col = cellKey.slice(2);
             const th = document.querySelector('[data-oc-predmer-col="' + col + '"]');
             const formula = th ? (th.getAttribute('data-oc-formula') || '') : '';
             const field = th ? (th.getAttribute('data-oc-field') || '') : '';
             predmerKind = formula === 'cena' || field === 'cena' ? 'cena' : '';
+            if (jcRole === '' && th) {
+                const thRole = th.getAttribute('data-oc-jc-role') || th.getAttribute('data-oc-field') || '';
+                if (thRole === 'cena' || thRole === 'cena_rad' || thRole === 'cena_materijal') jcRole = thRole;
+            }
+        }
+        if (jcRole === 'cena_rad' || jcRole === 'cena_materijal') {
+            predmerKind = jcRole;
         }
         if (!matchKey || !cellKey) {
             host.removeAttribute('data-oc-note-saving');
@@ -4918,7 +4945,8 @@ document.addEventListener('click', function (e) {
                 match_key: matchKey,
                 cell_key: cellKey,
                 text: text,
-                predmer_kind: predmerKind
+                predmer_kind: predmerKind,
+                jc_role: jcRole
             })
         }).then(function (res) {
             return res.json().then(function (data) { return { ok: res.ok, data: data }; }).catch(function () { return { ok: false, data: {} }; });
@@ -5522,8 +5550,10 @@ document.addEventListener('click', function (e) {
             || pencilRow.getAttribute('data-selected-rads')
             || pencilRow.getAttribute('data-selected-mats')
         ));
-        // Bez izabrane ponude olovka upisuje vrednost ćelije predmera. FI popup ostaje kad ponuda jeste izabrana.
-        if (pencil && rowHasOffer && !isQtyJmPencil && (pencil.classList.contains('js-oc-predmer-jc-edit')
+        // FI popup samo za objedinjenu JC (rada i materijala). Rad/materijal = inline izmena ćelije.
+        const hostJcRole = (host.querySelector('[data-oc-jc-role]') || host).getAttribute('data-oc-jc-role') || '';
+        const isSplitJcHost = hostJcRole === 'cena_rad' || hostJcRole === 'cena_materijal';
+        if (pencil && rowHasOffer && !isQtyJmPencil && !isSplitJcHost && (pencil.classList.contains('js-oc-predmer-jc-edit')
             || (toolsForPencil && toolsForPencil.getAttribute('data-oc-fi-popup') === '1'))) {
             if (pencilRow && typeof window.ocOpenPredmerFi === 'function') {
                 window.ocOpenPredmerFi(pencilRow);

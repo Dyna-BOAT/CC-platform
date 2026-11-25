@@ -1445,7 +1445,7 @@
                                     @if(! empty($blankPriceColumn))
                                         @continue
                                     @endif
-                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! ($isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
+                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! (($jcRole === 'cena' || $jcRole === null) && $isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
                                         @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif
                                         @if($excelAddr !== '') data-oc-addr="{{ $excelAddr }}" @endif
@@ -1458,11 +1458,14 @@
                                             'cellKey' => 'g:'.$cellIndex,
                                             'note' => $rowNotes['g:'.$cellIndex] ?? null,
                                             'canWrite' => $canWriteCell,
-                                            'fiEdit' => ! empty($canAdjustSelectedFi) && ($isCenaCell || $noteMatchesDirect || $fiInline !== ''),
+                                            // FI popup samo na objedinjenoj JC; rad/materijal = inline upis.
+                                            'fiEdit' => ! empty($canAdjustSelectedFi) && (
+                                                (($jcRole === null || $jcRole === 'cena') && ($isCenaCell || $noteMatchesDirect || $fiInline !== ''))
+                                            ),
                                             'fiClickable' => ! empty($canAdjustSelectedFi),
                                             'digitron' => $isCenaCell,
-                                            'fiInline' => $fiInline,
-                                            'fiBadgeHtml' => $cenaIzmenaVisible ? $cenaFiHtml : '',
+                                            'fiInline' => ($jcRole === 'cena_rad' || $jcRole === 'cena_materijal') ? '' : $fiInline,
+                                            'fiBadgeHtml' => ($jcRole === 'cena_rad' || $jcRole === 'cena_materijal') ? '' : ($cenaIzmenaVisible ? $cenaFiHtml : ''),
                                             'showOriginalAndIzmena' => $showDualPredmer,
                                             'valueReplacesCell' => $isSifraCell,
                                             'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),

@@ -2114,7 +2114,8 @@ class OfferComparisonController extends Controller
             'match_key' => 'required|string|max:191',
             'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
             'text' => 'nullable|string|max:2000',
-            'predmer_kind' => 'nullable|string|in:cena,ukupno,kolicina,jm',
+            'predmer_kind' => 'nullable|string|in:cena,ukupno,kolicina,jm,cena_rad,cena_materijal',
+            'jc_role' => 'nullable|string|in:cena,cena_rad,cena_materijal',
         ]);
 
         $matchKey = trim($data['match_key']);
@@ -2250,12 +2251,17 @@ class OfferComparisonController extends Controller
             }
         }
         try {
+            $requestedJcRole = (string) ($data['jc_role'] ?? '');
+            $requestedKind = (string) ($data['predmer_kind'] ?? '');
+            // Force sync samo za JC kolone (uklj. rad/materijal), ne za svaku ćeliju sa kind=cena.
+            $forcePredmerSync = in_array($requestedJcRole, ['cena', 'cena_rad', 'cena_materijal'], true)
+                || in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true);
             $predmer = $this->syncPredmerUnitPrice(
                 $comparison,
                 $line,
                 $cellKey,
                 $text,
-                ($data['predmer_kind'] ?? '') === 'cena'
+                $forcePredmerSync
             );
         } catch (\Throwable $e) {
             report($e);
@@ -2474,13 +2480,18 @@ class OfferComparisonController extends Controller
         $formulaPending = $hasFormulaGrids;
 
         // JC ponude / digitron: izmena zamenjuje prikaz.
-        // Predmer JC (p:cena / g:N cena): original ostaje vidljiv + izmena ispod.
-        $isPredmerCenaNote = $cellKey === 'p:cena'
-            || ($predmerGridIndex !== null && $this->predmerColumnIndex($comparison, $line, 'cena') === (int) $predmerGridIndex);
+        // Predmer JC (p:cena / g:N cena|rad|materijal): original ostaje vidljiv + izmena ispod.
+        $predmerJcRole = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
+        $isPredmerCenaNote = $predmerJcRole !== null;
+        $isSplitJcNote = in_array($predmerJcRole, ['cena_rad', 'cena_materijal'], true);
         if (($predmer !== [] && ! $isPredmerCenaNote) || $rucna !== [] || preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey)) {
             $keepOriginal = false;
         }
         if ($isPredmerCenaNote && $predmer === []) {
+            $keepOriginal = true;
+        }
+        // Rad/materijal: uvek dual (original + izmena), bez zamene glavne vrednosti.
+        if ($isSplitJcNote) {
             $keepOriginal = true;
         }
         if ($pricedNote) {
@@ -3469,8 +3480,12 @@ class OfferComparisonController extends Controller
      */
     private function syncPredmerUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey, string $text, bool $force = false): array
     {
-        if (! $force && ! $this->isPredmerUnitPriceCell($comparison, $line, $cellKey)) {
+        $role = $this->predmerJcRoleForCell($comparison, $line, $cellKey);
+        if (! $force && $role === null && ! $this->isPredmerUnitPriceCell($comparison, $line, $cellKey)) {
             return [];
+        }
+        if ($role === null) {
+            $role = 'cena';
         }
 
         $entered = $text === '' ? null : ManualCalcPrice::fromText($text);
@@ -3480,6 +3495,72 @@ class OfferComparisonController extends Controller
 
         $qty = $this->predmerQuantity($comparison, $line);
         $margin = $entered !== null ? $this->savedTep0Margin($comparison) : null;
+        $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
+        $fiLabel = 'nije unesen';
+        if ($margin !== null) {
+            $fiLabel = abs($margin - round($margin)) < 0.0001
+                ? (string) (int) round($margin)
+                : rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',');
+        }
+
+        // Kolona rada / materijala: izmena ostaje u napomeni (original u gridu),
+        // a zbir ide u kolonu „rada i materijala” + ukupno.
+        if ($role === 'cena_rad' || $role === 'cena_materijal') {
+            $partCena = $entered;
+            if ($entered !== null && $margin !== null) {
+                $priced = $this->totalFromMarginedUnit($comparison, $entered, $qty, true, $margin);
+                $partCena = $priced['cena'];
+            }
+            $otherRole = $role === 'cena_rad' ? 'cena_materijal' : 'cena_rad';
+            $otherPart = $this->predmerPartUnitFromGridOrNote($comparison, $line, $otherRole);
+            $combined = null;
+            if ($partCena !== null || $otherPart !== null) {
+                $combined = (float) ($partCena ?? 0) + (float) ($otherPart ?? 0);
+            }
+            $ukupno = ($combined !== null && $qty !== null) ? round($combined * $qty, 4) : null;
+            $line->update([
+                'predmer_cena' => $combined,
+                'predmer_ukupno' => $ukupno,
+            ]);
+            // Ne diraj rad/mat grid ćeliju — original ostaje za dual prikaz.
+            $this->writePredmerGridPrices($comparison, [[
+                'line' => $line,
+                'cena' => $combined,
+                'ukupno' => $ukupno,
+                'clear_cena' => $combined === null,
+                'write_roles' => ['cena'],
+            ]]);
+
+            $recalcLines = [];
+            if ($entered !== null && $margin !== null) {
+                $recalcLines[] = [
+                    'role' => $role === 'cena_rad' ? 'JC rad' : 'JC materijal',
+                    'label' => 'Unos u ćeliju',
+                    'unit' => $entered,
+                    'fi' => $margin,
+                    'out' => $partCena,
+                ];
+            }
+
+            return [
+                'predmer' => true,
+                'predmer_entry' => true,
+                'predmer_role' => $role,
+                'predmer_cena' => $combined,
+                'predmer_ukupno' => $ukupno,
+                'predmer_part_cena' => $partCena,
+                'display_text' => $partCena !== null ? \App\Support\OfferPriceFormat::format($partCena, $format) : '',
+                'fi_label' => $entered !== null ? $fiLabel : '',
+                'fi_split' => null,
+                'recalc_lines' => $recalcLines,
+                'composed' => [
+                    'cena' => $combined,
+                    'ukupno' => $ukupno,
+                    'margin_percent' => $margin,
+                ],
+            ];
+        }
+
         $cena = $entered;
         $ukupno = ($entered !== null && $qty !== null) ? round($entered * $qty, 4) : null;
         if ($entered !== null && $margin !== null) {
@@ -3496,6 +3577,7 @@ class OfferComparisonController extends Controller
             'cena' => $cena,
             'ukupno' => $ukupno,
             'clear_cena' => $cena === null,
+            'write_roles' => ['cena'],
         ]]);
         $this->storePredmerColumnEdit($comparison, $line, $cena, $ukupno, $entered, $margin);
 
@@ -3510,17 +3592,10 @@ class OfferComparisonController extends Controller
             ];
         }
 
-        $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
-        $fiLabel = 'nije unesen';
-        if ($margin !== null) {
-            $fiLabel = abs($margin - round($margin)) < 0.0001
-                ? (string) (int) round($margin)
-                : rtrim(rtrim(number_format($margin, 2, ',', ''), '0'), ',');
-        }
-
         return [
             'predmer' => true,
             'predmer_entry' => true,
+            'predmer_role' => 'cena',
             'predmer_cena' => $cena,
             'predmer_ukupno' => $ukupno,
             'display_text' => $cena !== null ? \App\Support\OfferPriceFormat::format($cena, $format) : '',
@@ -3533,6 +3608,51 @@ class OfferComparisonController extends Controller
                 'margin_percent' => $margin,
             ],
         ];
+    }
+
+    /**
+     * @return 'cena'|'cena_rad'|'cena_materijal'|null
+     */
+    private function predmerJcRoleForCell(OfferComparison $comparison, OfferComparisonLine $line, string $cellKey): ?string
+    {
+        if ($cellKey === 'p:cena') {
+            return 'cena';
+        }
+        if (! preg_match('/^g:(\d+)$/', $cellKey, $match)) {
+            return null;
+        }
+        $index = (int) $match[1];
+        foreach (['cena_rad', 'cena_materijal', 'cena'] as $role) {
+            if ($this->predmerColumnIndex($comparison, $line, $role) === $index) {
+                return $role;
+            }
+        }
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $label = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
+        $kind = $label !== '' ? \App\Support\PredmerHeaderColumns::kind($label) : '';
+
+        return in_array($kind, ['cena', 'cena_rad', 'cena_materijal'], true) ? $kind : null;
+    }
+
+    private function predmerPartUnitFromGridOrNote(OfferComparison $comparison, OfferComparisonLine $line, string $role): ?float
+    {
+        $index = $this->predmerColumnIndex($comparison, $line, $role);
+        if ($index === null) {
+            return null;
+        }
+        $rowNotes = is_array($comparison->meta['cell_notes'][(string) $line->match_key] ?? null)
+            ? $comparison->meta['cell_notes'][(string) $line->match_key]
+            : [];
+        $noteText = trim((string) ($rowNotes['g:'.$index]['text'] ?? ''));
+        if ($noteText !== '') {
+            $fromNote = ManualCalcPrice::fromText($noteText) ?? LocalizedNumber::parse($noteText);
+            if ($fromNote !== null) {
+                return (float) $fromNote;
+            }
+        }
+
+        return $this->gridNumberAt($comparison, $line, $index);
     }
 
     private function writeCellNoteDisplay(OfferComparison $comparison, string $matchKey, string $cellKey, string $text, string $fiLabel = ''): void
@@ -7754,6 +7874,11 @@ class OfferComparisonController extends Controller
         }
         if (preg_match('/^g:(\d+)$/', $cellKey, $match)) {
             $index = (int) $match[1];
+            // Rad / materijal: original + izmena (kao JM/količina).
+            if ($this->predmerColumnIndex($comparison, $line, 'cena_rad') === $index
+                || $this->predmerColumnIndex($comparison, $line, 'cena_materijal') === $index) {
+                return true;
+            }
             if ($this->predmerColumnIndex($comparison, $line, 'cena') === $index
                 || $this->predmerColumnIndex($comparison, $line, 'ukupno') === $index) {
                 return false;
@@ -7763,6 +7888,9 @@ class OfferComparisonController extends Controller
             $headerLabel = \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index] ?? '');
             $kind = \App\Support\PredmerHeaderColumns::kind($headerLabel);
             $field = \App\Support\PredmerHeaderColumns::field($headerLabel);
+            if (in_array($kind, ['cena_rad', 'cena_materijal'], true)) {
+                return true;
+            }
             $isCodeColumn = $field === 'sifra' || (
                 $index === 0
                 && $headerLabel !== ''
