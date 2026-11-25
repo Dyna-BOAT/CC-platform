@@ -1253,18 +1253,33 @@
                         $sheetColFields = [
                             'jm' => 'Jedinica mere',
                             'kolicina' => 'Količina',
-                            'ukupno' => 'Cena ukupno',
-                            'cena' => 'Jedinična cena',
-                            'cena_rad' => 'Jedinična cena rada',
+                            'cena' => 'Jedinična cena rada i materijala',
                             'cena_materijal' => 'Jedinična cena materijala',
+                            'cena_rad' => 'Jedinična cena rada',
+                            'ukupno' => 'Ukupna cena',
                         ];
+                        $activeSheetKey = (string) ($sheetFilterSelected ?? '');
+                        $activeSheetLabel = trim((string) ($gridPickLabel ?? ''));
                     @endphp
                     @if($sheetColRows->isNotEmpty())
-                        <div class="border rounded p-2 mt-2">
-                            <div class="small fw-semibold mb-1">Po sheetu — potvrda kolona</div>
-                            <p class="small text-muted mb-2">Iznad je jedan izbor za sve sheetove, po nazivu zaglavlja. Ovde, za sheet čija jedinica mere, količina, ukupno ili jedinična nisu prepoznati, izaberi kolonu. Prazno znači automatski. Jedinična rada i jedinična materijala su varijanta kad predmer ima dve cene: ukupno je njihov zbir puta količina.</p>
+                        <div class="border rounded p-2 mt-2 border-primary">
+                            <div class="small fw-semibold mb-1">Kolone za sheet u obradi</div>
+                            <p class="small text-muted mb-2">
+                                Mapiranje važi <strong>po sheetu</strong>.
+                                @if($activeSheetLabel !== '')
+                                    Trenutno aktivno: <strong>{{ $activeSheetLabel }}</strong> —
+                                @endif
+                                ovde izaberi koja Excel kolona je JC rada i materijala, a koja je samo materijal (i JM / količina / ukupno).
+                                Prazno = automatski po nazivu zaglavlja.
+                            </p>
                             @foreach($sheetColRows as $sheetIndex => $sheetCol)
                                 @php
+                                    $sheetLabel = (($sheetCol['file'] ?? '') !== '' ? $sheetCol['file'].' · ' : '').(($sheetCol['sheet'] ?? '') !== '' ? $sheetCol['sheet'] : 'Sheet');
+                                    $isActiveSheet = $activeSheetKey !== '' && (string) ($sheetCol['key'] ?? '') === $activeSheetKey;
+                                    if (! $isActiveSheet && $activeSheetLabel !== '') {
+                                        $isActiveSheet = str_contains(mb_strtolower($activeSheetLabel), mb_strtolower((string) ($sheetCol['sheet'] ?? '')))
+                                            && str_contains(mb_strtolower($activeSheetLabel), mb_strtolower((string) ($sheetCol['file'] ?? '')));
+                                    }
                                     $missing = [];
                                     foreach (['jm', 'kolicina', 'ukupno', 'cena'] as $need) {
                                         $known = in_array($need, $sheetCol['explicit'] ?? [], true) || ($sheetCol[$need.'_guess'] ?? null) !== null;
@@ -1273,9 +1288,12 @@
                                         }
                                     }
                                 @endphp
-                                <details class="mb-2" @if($missing !== []) open @endif>
+                                <details class="mb-2 {{ $isActiveSheet ? 'border border-success rounded p-2' : '' }}" @if($isActiveSheet || $missing !== []) open @endif>
                                     <summary class="small">
-                                        {{ ($sheetCol['file'] ?? '') !== '' ? $sheetCol['file'].' · ' : '' }}{{ ($sheetCol['sheet'] ?? '') !== '' ? $sheetCol['sheet'] : 'Sheet' }}
+                                        @if($isActiveSheet)
+                                            <span class="badge text-bg-success me-1">Aktivno u obradi</span>
+                                        @endif
+                                        {{ $sheetLabel }}
                                         @if($missing !== [])
                                             <span class="badge text-bg-warning">nije prepoznato: {{ implode(', ', $missing) }}</span>
                                         @else
@@ -1292,7 +1310,7 @@
                                             @endphp
                                             <label class="small mb-0">
                                                 {{ $fieldLabel }}
-                                                <select name="sheet_cols[{{ $sheetIndex }}][{{ $field }}]" class="form-select form-select-sm mt-1" style="min-width:12rem;"
+                                                <select name="sheet_cols[{{ $sheetIndex }}][{{ $field }}]" class="form-select form-select-sm mt-1" style="min-width:14rem;"
                                                         @if(! ($canEditObrada ?? false) || ($izlaznaLocked ?? false)) disabled @endif>
                                                     <option value="">{{ $guessLabel !== '' ? 'Automatski ('.$guessLabel.')' : 'Nije prepoznato — izaberi' }}</option>
                                                     @foreach($sheetCol['headers'] as $headerIndex => $headerLabel)

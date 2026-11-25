@@ -1566,11 +1566,10 @@ class OfferComparisonController extends Controller
         $canDownloadIzlaznaAnytime = $this->canDownloadIzlaznaAnytime($comparison);
         $gridPickLabel = $this->gridPickLabel($pick, $comparison);
         $gridPreviewCount = $comparison->lines->count();
-        // Column pickers decode every sheet blob — skip on first paint; modal can reload settings later.
-        $valueColumnSheets = $deferGrid ? [] : $this->valueColumnSheets($comparison);
-        $priceColumnPicker = $deferGrid
-            ? ['unique_headers' => [], 'recap_sheets' => []]
-            : $this->priceColumnPicker($comparison);
+        // Postavke kolona (po sheetu) moraju biti dostupne i na brzom shell-u —
+        // inače se za „Aktivno u obradi” sheet ne vidi mapiranje JC / količina / ukupno.
+        $valueColumnSheets = $this->valueColumnSheets($comparison);
+        $priceColumnPicker = $this->priceColumnPicker($comparison);
         $hasSavedReadySheetRecap = is_array($comparison->meta['ready_sheet_recap'] ?? null);
         $readySheetRecap = $hasSavedReadySheetRecap
             ? $comparison->meta['ready_sheet_recap']
@@ -1787,16 +1786,14 @@ class OfferComparisonController extends Controller
             $data['price_headers'] ?? []
         ), static fn ($label) => $label !== '')));
         // Standard: jedna JC kolona (merge). Split samo kad korisnik eksplicitno izabere.
+        // Mapiranja JC rad / JC materijal se uvek čuvaju (Postavke), da bi se znalo koja je
+        // „Jedinična cena rada i materijala” a koja je samo materijal — i u merge režimu.
         $dualMode = trim((string) ($data['dual_jc_mode'] ?? '')) === 'split' ? 'split' : 'merge';
         $meta['price_formula'] = [
             'opis' => $this->scalarHeaderLabel((string) ($data['formula_opis'] ?? '')),
             'jedinicna' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna'] ?? '')),
-            'jedinicna_rad' => $dualMode === 'split'
-                ? $this->scalarHeaderLabel((string) ($data['formula_jedinicna_rad'] ?? ''))
-                : '',
-            'jedinicna_materijal' => $dualMode === 'split'
-                ? $this->scalarHeaderLabel((string) ($data['formula_jedinicna_materijal'] ?? ''))
-                : '',
+            'jedinicna_rad' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna_rad'] ?? '')),
+            'jedinicna_materijal' => $this->scalarHeaderLabel((string) ($data['formula_jedinicna_materijal'] ?? '')),
             'dual_jc_mode' => $dualMode,
             'kolicina' => $this->scalarHeaderLabel((string) ($data['formula_kolicina'] ?? '')),
             'ukupno' => $this->scalarHeaderLabel((string) ($data['formula_ukupno'] ?? '')),

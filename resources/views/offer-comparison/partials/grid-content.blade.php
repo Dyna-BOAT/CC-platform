@@ -1340,8 +1340,10 @@
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'ukupno' && $composedUkupno !== null) {
                                             $displayPrice = $composedUkupno;
                                         }
+                                        // Objedinjena JC izmena ide samo u kolonu „rada i materijala” (jcRole=cena),
+                                        // ne prepisuje kolonu „materijala” / „rada” — inače se ne vidi uneta vrednost tamo.
                                         if (empty($hidePredmerPrices) && is_array($predmerJcIzmena ?? null) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
-                                            if ($predmerKind === 'cena') {
+                                            if ($jcRole === 'cena') {
                                                 $displayPrice = $fmtPrice((float) $predmerJcIzmena['cena']);
                                             } elseif ($predmerKind === 'ukupno' && isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])) {
                                                 $displayPrice = $fmtPrice((float) $predmerJcIzmena['ukupno']);
