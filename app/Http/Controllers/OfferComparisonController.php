@@ -2278,12 +2278,25 @@ class OfferComparisonController extends Controller
             $recalc = [];
         }
 
+        $earlyJcRole = (string) ($predmer['predmer_role'] ?? '');
+        if ($earlyJcRole === '') {
+            $earlyJcRole = (string) ($this->predmerJcRoleForCell($comparison, $line, $cellKey) ?? '');
+        }
+        if ($earlyJcRole === '' && in_array((string) ($data['jc_role'] ?? ''), ['cena', 'cena_rad', 'cena_materijal'], true)) {
+            $earlyJcRole = (string) $data['jc_role'];
+        }
+        $earlySplitJc = in_array($earlyJcRole, ['cena_rad', 'cena_materijal'], true);
+
         $keepOriginal = $jmKolRole !== null
             || $this->cellNoteKeepsOriginalDisplay($comparison, $line, $cellKey);
         $pricedNote = $text !== '' && is_string($predmer['display_text'] ?? null) && $predmer['display_text'] !== '';
-        if ($pricedNote) {
-            // Izmena ostaje vidljiva, a u njoj je jedinična već sa FI.
+        if ($pricedNote && ! $earlySplitJc) {
+            // Objedinjena JC: izmena ostaje vidljiva ispod originala (sa FI).
             $keepOriginal = true;
+        }
+        // Rad/materijal: upiši broj u grid ćeliju da se vidi posle osvežavanja.
+        if ($earlySplitJc) {
+            $keepOriginal = false;
         }
 
         $editedGrid = false;
@@ -2500,11 +2513,23 @@ class OfferComparisonController extends Controller
         if ($isPredmerCenaNote && $predmer === []) {
             $keepOriginal = true;
         }
-        // Rad/materijal: uvek dual (original + izmena), bez zamene glavne vrednosti.
+        // Rad/materijal: vrednost ide u ćeliju (vidljiva) + napomena za istoriju.
+        // Ne sakrivaj izmenu iza „keep original” duala koji se često pregazi JS-om.
         if ($isSplitJcNote) {
-            $keepOriginal = true;
-        }
-        if ($pricedNote) {
+            $keepOriginal = false;
+            if ($pricedNote && is_string($predmer['display_text'] ?? null) && $predmer['display_text'] !== '') {
+                $this->writeCellNoteDisplay(
+                    $comparison,
+                    $matchKey,
+                    $cellKey,
+                    (string) $predmer['display_text'],
+                    (string) ($predmer['fi_label'] ?? '')
+                );
+                if (is_array($saved)) {
+                    $saved['text'] = (string) $predmer['display_text'];
+                }
+            }
+        } elseif ($pricedNote) {
             $keepOriginal = true;
             $this->writeCellNoteDisplay(
                 $comparison,
@@ -2736,7 +2761,15 @@ class OfferComparisonController extends Controller
 
         $matchKey = trim($data['match_key']);
         $cellKey = $data['cell_key'];
-        $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        $line = null;
+        if (preg_match('/^line:(\d+)$/', $matchKey, $lineKeyMatch)) {
+            $line = $comparison->lines()->whereKey((int) $lineKeyMatch[1])->first();
+            if ($line) {
+                $matchKey = (string) $line->match_key;
+            }
+        } else {
+            $line = $comparison->lines()->where('match_key', $matchKey)->first();
+        }
         abort_unless($line, 422, 'Pozicija nije deo ovog poređenja.');
         if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
             $this->authorizeTechnicalOnlyComparison($request, $comparison);
@@ -3552,7 +3585,6 @@ class OfferComparisonController extends Controller
                     'predmer_cena' => $combined,
                     'predmer_ukupno' => $ukupno,
                 ]);
-                // Ne diraj rad/mat grid ćeliju — original ostaje za dual prikaz.
                 $this->writePredmerGridPrices($comparison, [[
                     'line' => $line,
                     'cena' => $combined,
@@ -3560,6 +3592,18 @@ class OfferComparisonController extends Controller
                     'clear_cena' => $combined === null,
                     'write_roles' => ['cena'],
                 ]]);
+            } else {
+                // Samo rad ili samo materijal: upiši u tu kolonu (bez sabiranja u „rada i materijala”).
+                $partWrite = [
+                    'line' => $line,
+                    'write_roles' => [$role],
+                ];
+                if ($role === 'cena_rad') {
+                    $partWrite['cena_rad'] = $partCena;
+                } else {
+                    $partWrite['cena_materijal'] = $partCena;
+                }
+                $this->writePredmerGridPrices($comparison, [$partWrite]);
             }
 
             $recalcLines = [];
@@ -4199,16 +4243,21 @@ class OfferComparisonController extends Controller
             $sheetChoice = $this->valueColumnChoice($comparison, $line);
             $sheetExplicit = is_array($sheetChoice) && is_array($sheetChoice['explicit'] ?? null) ? $sheetChoice['explicit'] : [];
             $sheetSplit = in_array('cena_rad', $sheetExplicit, true) && in_array('cena_materijal', $sheetExplicit, true);
-            $canSplitWrite = $touchCena
-                && ($dualMode === 'split' || $sheetSplit)
-                && $parts !== null
-                && ($radIndex !== null || $matIndex !== null);
-
             // write_roles: samo te kolone (npr. izbor jedne JC u ponudi). Null = sve aktivne.
             $writeRoles = is_array($price['write_roles'] ?? null) ? $price['write_roles'] : null;
             $allowRole = static function (string $role) use ($writeRoles): bool {
                 return $writeRoles === null || in_array($role, $writeRoles, true);
             };
+            // Dozvoli upis u rad/mat i kad nema obe kolone (npr. samo JC materijala).
+            $explicitPartWrite = is_array($writeRoles)
+                && (
+                    (in_array('cena_rad', $writeRoles, true) && $radIndex !== null)
+                    || (in_array('cena_materijal', $writeRoles, true) && $matIndex !== null)
+                );
+            $canSplitWrite = $touchCena
+                && $parts !== null
+                && ($radIndex !== null || $matIndex !== null)
+                && ($dualMode === 'split' || $sheetSplit || $explicitPartWrite);
             if ($canSplitWrite) {
                 if ($allowRole('cena_rad') && $radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
                     $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
@@ -4216,8 +4265,9 @@ class OfferComparisonController extends Controller
                 if ($allowRole('cena_materijal') && $matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
                     $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
                 }
-                // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir.
+                // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir — samo kad nije eksplicitni upis samo rad/mat.
                 if ($allowRole('cena')
+                    && ! $explicitPartWrite
                     && $cenaIndex !== null
                     && array_key_exists($cenaIndex, $cells)
                     && $cenaIndex !== $radIndex
