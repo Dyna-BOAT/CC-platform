@@ -1,0 +1,32 @@
+---
+description: UI/UX pravila za analizu ponuda (pečat modal, grid, chart) — ne lomiti pri izmenama
+globs: resources/views/offer-comparison/**/*.{blade.php,js},app/Http/Controllers/OfferComparisonController.php,app/Services/OfferComparison/**/*.php
+alwaysApply: false
+---
+
+# Offer comparison — UI ponašanje (ne gubiti pri refaktoru)
+
+Pri izmeni grida / pečata / exporta / liste dokumenata **zadrži** ova pravila. Ako menjaš flow, ažuriraj i ovo pravilo.
+
+## Pečat modal (`#ocStampModal` / stamp save u `show-legacy.blade.php`)
+
+1. Posle uspešnog pečata prikaži poruku tipa „X cena je preimenovano / cene su preimenovane”.
+2. Modal se **uvek** zatvara ~**1,5 s** posle te poruke.
+3. Zatvaranje **ne sme** da čeka Excel formule, paint, ili network refresh. Paint/formule rade u pozadini (timeout ~8 s max za formule).
+4. Jedinična cena za pečat: UI čita prikazanu JC (uključujući Excel ćeliju). Backend `stampUnitPrice` koristi izmenu → `value.cena` → Excel ćelije; request šalje i `units` mapu kao fallback.
+5. Pečat ne upisuje jediničnu u kolonu **ukupno**. Ukupno = JC sa FI × količina.
+6. Posle pečata: soft formula refresh (ne rewrite cele tabele), pa ponovo `paintStampedPredmer` da formule ne vrate originalnu JC.
+
+## Dodaj ponudu u ovu obradu
+
+1. `availableListaDocs` se **puni** sa `listaDocsNotYetInComparison` (ne ostavljati prazan `collect()` „radi performansi”).
+2. Filter samo po **Drive file id**, ne po celoj `lista_ponuda_id` (novi dokument na istoj stavci mora da se pojavi).
+3. Dugme **Osveži** AJAX-om ponovo učitava dostupne dokumente bez reload cele strane.
+
+## Bulk insert line values
+
+Pri `OfferComparisonLineValue::insert` svi redovi u chunk-u moraju imati **isti skup kolona**; `excel_headers` / `excel_cells` JSON-encode; skalari za `kolicina`/`cena`/`isporuka` (nikad PHP array) — inače MySQL 1136.
+
+## Chart (lista analiza)
+
+Ćirilica/latinica + tipfeleri + rubni brojevi `01`≡`1`; tokeni tipa spoljašnje≠unutrašnje; naslov grupe u latinici; Ukloni / Prebaci; modal fullscreen.
