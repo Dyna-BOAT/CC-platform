@@ -347,17 +347,23 @@ class OfferComparisonRunner
                     continue;
                 }
                 $valuesByBid = [];
+                $valueCols = $this->valueColumns();
                 foreach ($existingLine->values as $ev) {
-                    $valuesByBid[(int) $ev->offer_comparison_bid_id] = [
+                    $snapVal = [
                         'status' => $ev->status,
                         'kolicina' => $ev->kolicina,
                         'cena' => $ev->cena,
                         'ukupno' => $ev->ukupno,
                         'opis' => $ev->opis,
                         'isporuka' => $ev->isporuka ?? null,
-                        'excel_headers' => $ev->excel_headers,
-                        'excel_cells' => $ev->excel_cells,
                     ];
+                    if ($valueCols['excel_headers']) {
+                        $snapVal['excel_headers'] = $ev->excel_headers;
+                    }
+                    if ($valueCols['excel_cells']) {
+                        $snapVal['excel_cells'] = $ev->excel_cells;
+                    }
+                    $valuesByBid[(int) $ev->offer_comparison_bid_id] = $snapVal;
                 }
                 $manualKey = (string) $existingLine->match_key;
                 $manualLineSnapshots[] = [
@@ -1424,17 +1430,68 @@ class OfferComparisonRunner
         if ($rows === []) {
             return;
         }
+        $cols = $this->valueColumns();
+        // Isti skup kolona u svakom redu — inače bulk INSERT puca (1136 column count mismatch).
+        $baseKeys = [
+            'offer_comparison_line_id',
+            'offer_comparison_bid_id',
+            'status',
+            'kolicina',
+            'cena',
+            'ukupno',
+            'opis',
+            'created_at',
+            'updated_at',
+        ];
+        if ($cols['isporuka']) {
+            $baseKeys[] = 'isporuka';
+        }
+        if ($cols['excel_headers']) {
+            $baseKeys[] = 'excel_headers';
+        }
+        if ($cols['excel_cells']) {
+            $baseKeys[] = 'excel_cells';
+        }
+
         foreach (array_chunk($rows, self::VALUE_INSERT_CHUNK) as $chunk) {
             $payload = [];
             foreach ($chunk as $row) {
                 unset($row['_match_key']);
-                if (array_key_exists('excel_headers', $row) && is_array($row['excel_headers'])) {
-                    $row['excel_headers'] = json_encode($row['excel_headers'], JSON_UNESCAPED_UNICODE);
+                $normalized = [];
+                foreach ($baseKeys as $key) {
+                    $value = $row[$key] ?? null;
+                    if ($key === 'excel_headers' || $key === 'excel_cells') {
+                        if (is_array($value)) {
+                            $value = json_encode(array_values($value), JSON_UNESCAPED_UNICODE);
+                        } elseif ($value !== null && ! is_string($value)) {
+                            $value = null;
+                        }
+                    } elseif ($key === 'kolicina' || $key === 'cena' || $key === 'ukupno') {
+                        if (is_array($value)) {
+                            $value = null;
+                        } elseif ($value !== null && is_numeric($value)) {
+                            $value = (float) $value;
+                        } elseif ($value !== null && $value !== '') {
+                            $value = null;
+                        } else {
+                            $value = null;
+                        }
+                    } elseif ($key === 'isporuka') {
+                        if (is_array($value)) {
+                            $value = null;
+                        } elseif ($value !== null) {
+                            $value = $this->clipText((string) $value, 255);
+                        }
+                    } elseif ($key === 'opis' || $key === 'status') {
+                        if (is_array($value)) {
+                            $value = null;
+                        } elseif ($value !== null) {
+                            $value = (string) $value;
+                        }
+                    }
+                    $normalized[$key] = $value;
                 }
-                if (array_key_exists('excel_cells', $row) && is_array($row['excel_cells'])) {
-                    $row['excel_cells'] = json_encode($row['excel_cells'], JSON_UNESCAPED_UNICODE);
-                }
-                $payload[] = $row;
+                $payload[] = $normalized;
             }
             OfferComparisonLineValue::query()->insert($payload);
         }
