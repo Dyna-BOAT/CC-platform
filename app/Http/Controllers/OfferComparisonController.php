@@ -2112,7 +2112,8 @@ class OfferComparisonController extends Controller
 
         $data = $request->validate([
             'match_key' => 'required|string|max:191',
-            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
+            // jc_rad / jc_mat moraju proći (underscore); inače alert „Format polja cell key…” iako je g:N već sačuvan.
+            'cell_key' => ['required', 'string', 'regex:/^(g:\\d{1,4}|p:[a-z]{2,12}|b:\\d{1,10}:(c\\d{1,3}|[a-z][a-z0-9_]{1,15}))$/'],
             'text' => 'nullable|string|max:2000',
             'predmer_kind' => 'nullable|string|in:cena,ukupno,kolicina,jm,cena_rad,cena_materijal',
             'jc_role' => 'nullable|string|in:cena,cena_rad,cena_materijal',
@@ -2804,7 +2805,7 @@ class OfferComparisonController extends Controller
 
         $data = $request->validate([
             'match_key' => 'required|string|max:191',
-            'cell_key' => ['required', 'string', 'regex:/^(g:\d{1,4}|p:[a-z]{2,12}|b:\d{1,10}:(c\d{1,3}|[a-z]{2,12}))$/'],
+            'cell_key' => ['required', 'string', 'regex:/^(g:\\d{1,4}|p:[a-z]{2,12}|b:\\d{1,10}:(c\\d{1,3}|[a-z][a-z0-9_]{1,15}))$/'],
         ]);
 
         $matchKey = trim($data['match_key']);
@@ -2864,8 +2865,8 @@ class OfferComparisonController extends Controller
         $slot = $this->slotForBidCellType($bid->tipAngazovanja());
         $comparison->loadMissing('bids');
         $predmerLines = [];
-        $predmerGridPrices = [];
         $previousPecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+        $pecatLinijeNext = $previousPecat;
         $withoutUnit = 0;
         $restamped = 0;
 
@@ -2896,16 +2897,34 @@ class OfferComparisonController extends Controller
                 ?? $bid->tipAngazovanja();
             $lineSlot = $this->slotForBidCellType(is_string($cellType) ? $cellType : null);
             $this->assignPriceSlot($comparison, $line, (int) $bid->id, $lineSlot);
+            $line->refresh();
+            $gridWrite = $this->gridPriceWriteForSelectedLine(
+                $comparison,
+                $line,
+                $priced['cena'],
+                $priced['ukupno'],
+                $lineSlot,
+                $priced['cena']
+            );
             $predmerLines[] = [
                 'line_id' => (int) $line->id,
-                'cena' => $priced['cena'],
-                'ukupno' => $priced['ukupno'],
+                'cena' => $gridWrite['cena'] ?? $priced['cena'],
+                'ukupno' => $gridWrite['ukupno'] ?? $priced['ukupno'],
+                'cena_rad' => $gridWrite['cena_rad'] ?? null,
+                'cena_materijal' => $gridWrite['cena_materijal'] ?? null,
                 'slot' => $lineSlot,
             ];
-            $predmerGridPrices[] = [
-                'line' => $line,
-                'cena' => $priced['cena'],
-                'ukupno' => $priced['ukupno'],
+            $pecatLinijeNext[(string) $line->id] = [
+                'bid_id' => (int) $bid->id,
+                'margin_percent' => $margin,
+                'unit' => $unit,
+                'cena' => $gridWrite['cena'] ?? $priced['cena'],
+                'ukupno' => $gridWrite['ukupno'] ?? $priced['ukupno'],
+                'cena_rad' => $gridWrite['cena_rad'] ?? null,
+                'cena_materijal' => $gridWrite['cena_materijal'] ?? null,
+                'slot' => $lineSlot,
+                'at' => now()->toIso8601String(),
+                'source' => 'pecat',
             ];
             $sifra = trim((string) ($line->sifra ?: $line->redni_broj ?: ''));
             $opis = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $line->opis)) ?? '');
@@ -2961,6 +2980,7 @@ class OfferComparisonController extends Controller
             unset($predmerJcIzmena[(string) $predmerLine['line_id']]);
         }
         $meta['predmer_jc_izmena'] = $predmerJcIzmena;
+        $meta['pecat_linije'] = $pecatLinijeNext;
         $stampAt = now()->format('d.m.Y H:i');
         $stampEvent = [
             'at' => $stampAt,
@@ -2974,55 +2994,40 @@ class OfferComparisonController extends Controller
         $meta['pecat_istorija'] = array_slice($pecatIstorija, -30);
         $comparison->update(['meta' => $meta]);
 
-        // Paint predmer with summed JC when both rad and materijal are selected.
+        // Sve JC kolone predmera (rad / materijal / objedinjeno) + ukupno — ne samo ukupno.
         $freshComparison = $comparison->fresh(['tender', 'bids']);
-        $splitRewrite = [];
+        $finalWrites = [];
         foreach ($predmerLines as $i => $predmerLine) {
             $freshLine = $lines->get((int) $predmerLine['line_id'])?->fresh();
             if (! $freshLine) {
                 continue;
             }
-            $splitBoth = (int) ($freshLine->selected_rad_bid_id ?? 0) > 0
-                && (int) ($freshLine->selected_materijal_bid_id ?? 0) > 0;
-            if (! $splitBoth) {
-                continue;
-            }
-            try {
-                $composed = $this->pricedLineForPredmer($freshComparison, $freshLine);
-            } catch (\Throwable $e) {
-                report($e);
-                continue;
-            }
-            if (($composed['cena'] ?? null) === null) {
-                continue;
-            }
-            $parts = $this->dualJcPartsForLine($freshComparison, $freshLine, $composed['cena']);
+            $write = $this->gridPriceWriteForSelectedLine(
+                $freshComparison,
+                $freshLine,
+                $predmerLine['cena'] ?? null,
+                $predmerLine['ukupno'] ?? null,
+                $predmerLine['slot'] ?? null,
+                $predmerLine['cena'] ?? null
+            );
             $fiSplit = $this->fiSplitPayload($freshComparison, $freshLine);
-            $cenaOut = $composed['cena'];
-            $ukupnoOut = $composed['ukupno'];
-            if ($fiSplit !== null && $parts['combined'] !== null) {
-                $cenaOut = $parts['combined'];
-                $qtyNow = $this->predmerQuantity($freshComparison, $freshLine);
-                $ukupnoOut = $qtyNow !== null ? round($qtyNow * (float) $cenaOut, 4) : $ukupnoOut;
-            }
+            $cenaOut = $write['cena'] ?? $predmerLine['cena'] ?? null;
+            $ukupnoOut = $write['ukupno'] ?? $predmerLine['ukupno'] ?? null;
             $predmerLines[$i]['cena'] = $cenaOut;
             $predmerLines[$i]['ukupno'] = $ukupnoOut;
-            $predmerLines[$i]['combined'] = true;
+            $predmerLines[$i]['cena_rad'] = $write['cena_rad'] ?? null;
+            $predmerLines[$i]['cena_materijal'] = $write['cena_materijal'] ?? null;
             $predmerLines[$i]['fi_split'] = $fiSplit;
-            $freshLine->update([
-                'predmer_cena' => $cenaOut,
-                'predmer_ukupno' => $ukupnoOut,
-            ]);
-            $splitRewrite[] = [
-                'line' => $freshLine,
-                'cena' => $cenaOut,
-                'ukupno' => $ukupnoOut,
-                'cena_rad' => $parts['cena_rad'],
-                'cena_materijal' => $parts['cena_materijal'],
-            ];
+            if ($cenaOut !== null || $ukupnoOut !== null) {
+                $freshLine->update([
+                    'predmer_cena' => $cenaOut,
+                    'predmer_ukupno' => $ukupnoOut,
+                ]);
+            }
+            $finalWrites[] = $write;
         }
-        if ($splitRewrite !== []) {
-            $this->writePredmerGridPrices($freshComparison, $splitRewrite);
+        if ($finalWrites !== []) {
+            $this->writePredmerGridPrices($freshComparison, $finalWrites);
         }
 
         $full = $summary."\n".implode("\n", $linesText);
@@ -4377,6 +4382,104 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Payload za upis svih aktivnih JC kolona predmera (rad / materijal / objedinjeno) + ukupno.
+     *
+     * @return array{
+     *     line: OfferComparisonLine,
+     *     cena?: ?float,
+     *     ukupno?: ?float,
+     *     cena_rad?: ?float,
+     *     cena_materijal?: ?float,
+     *     write_roles?: list<string>
+     * }
+     */
+    private function gridPriceWriteForSelectedLine(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        ?float $fallbackCena,
+        ?float $fallbackUkupno,
+        ?string $preferredSlot = null,
+        ?float $stampedPartCena = null
+    ): array {
+        $line->refresh();
+        $radId = (int) ($line->selected_rad_bid_id ?? 0);
+        $matId = (int) ($line->selected_materijal_bid_id ?? 0);
+        $fullId = (int) ($line->selected_bid_id ?? 0);
+        $hasRadCol = $this->predmerColumnIndex($comparison, $line, 'cena_rad') !== null;
+        $hasMatCol = $this->predmerColumnIndex($comparison, $line, 'cena_materijal') !== null;
+        $hasCombinedCol = $this->predmerColumnIndex($comparison, $line, 'cena') !== null;
+        $qty = $this->predmerQuantity($comparison, $line);
+
+        $write = [
+            'line' => $line,
+            'ukupno' => $fallbackUkupno,
+        ];
+        $roles = [];
+
+        if ($radId > 0 || $matId > 0) {
+            $parts = $this->dualJcPartsForLine($comparison, $line, $fallbackCena);
+            // Pečat upravo ove uloge: koristi pečatiranu izlaznu za taj deo.
+            if ($stampedPartCena !== null) {
+                if ($preferredSlot === 'rad' && $radId > 0) {
+                    $parts['cena_rad'] = $stampedPartCena;
+                } elseif ($preferredSlot === 'materijal' && $matId > 0) {
+                    $parts['cena_materijal'] = $stampedPartCena;
+                }
+                if (($parts['cena_rad'] ?? null) !== null || ($parts['cena_materijal'] ?? null) !== null) {
+                    $parts['combined'] = (float) ($parts['cena_rad'] ?? 0) + (float) ($parts['cena_materijal'] ?? 0);
+                }
+            }
+
+            if ($hasRadCol && ($parts['cena_rad'] ?? null) !== null && $radId > 0) {
+                $write['cena_rad'] = $parts['cena_rad'];
+                $roles[] = 'cena_rad';
+            }
+            if ($hasMatCol && ($parts['cena_materijal'] ?? null) !== null && $matId > 0) {
+                $write['cena_materijal'] = $parts['cena_materijal'];
+                $roles[] = 'cena_materijal';
+            }
+
+            $combined = $parts['combined'] ?? $fallbackCena;
+            $bothSelected = $radId > 0 && $matId > 0;
+            if ($hasCombinedCol && $combined !== null && ($bothSelected || (! $hasRadCol && ! $hasMatCol) || $fullId > 0)) {
+                $write['cena'] = $combined;
+                $roles[] = 'cena';
+            } elseif ($hasCombinedCol && ! $hasRadCol && ! $hasMatCol && $fallbackCena !== null) {
+                $write['cena'] = $fallbackCena;
+                $roles[] = 'cena';
+            } elseif ($hasCombinedCol && $radId > 0 && ! $hasRadCol && ($parts['cena_rad'] ?? null) !== null) {
+                // Nema kolone rada — izabrani rad ide u objedinjenu JC.
+                $write['cena'] = $parts['cena_rad'];
+                $roles[] = 'cena';
+            } elseif ($hasCombinedCol && $matId > 0 && ! $hasMatCol && ($parts['cena_materijal'] ?? null) !== null) {
+                $write['cena'] = $parts['cena_materijal'];
+                $roles[] = 'cena';
+            }
+
+            $unitForTotal = $write['cena'] ?? ($bothSelected ? $combined : ($write['cena_rad'] ?? $write['cena_materijal'] ?? $fallbackCena));
+            if ($unitForTotal !== null && $qty !== null) {
+                $write['ukupno'] = round((float) $unitForTotal * $qty, 4);
+            }
+            if ($roles !== []) {
+                $write['write_roles'] = $roles;
+            }
+
+            return $write;
+        }
+
+        // Objedinjena / RM selekcija — upiši glavnu JC (+ ukupno).
+        if ($fallbackCena !== null) {
+            $write['cena'] = $fallbackCena;
+            $roles[] = 'cena';
+        }
+        if ($roles !== []) {
+            $write['write_roles'] = $roles;
+        }
+
+        return $write;
+    }
+
+    /**
      * @param  list<array{line: OfferComparisonLine, cena: ?float, ukupno: ?float, cena_rad?: ?float, cena_materijal?: ?float}>  $prices
      */
     private function writePredmerGridPrices(OfferComparison $comparison, array $prices): void
@@ -4446,6 +4549,8 @@ class OfferComparisonController extends Controller
                     (in_array('cena_rad', $writeRoles, true) && $radIndex !== null)
                     || (in_array('cena_materijal', $writeRoles, true) && $matIndex !== null)
                 );
+            // Samo rad/mat bez 'cena' u write_roles → ne diraj objedinjenu JC.
+            $onlyPartWrite = $explicitPartWrite && ! in_array('cena', $writeRoles ?? [], true);
             $canSplitWrite = $touchCena
                 && $parts !== null
                 && ($radIndex !== null || $matIndex !== null)
@@ -4457,9 +4562,9 @@ class OfferComparisonController extends Controller
                 if ($allowRole('cena_materijal') && $matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
                     $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
                 }
-                // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir — samo kad nije eksplicitni upis samo rad/mat.
+                // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir — osim eksplicitnog upisa samo rad/mat.
                 if ($allowRole('cena')
-                    && ! $explicitPartWrite
+                    && ! $onlyPartWrite
                     && $cenaIndex !== null
                     && array_key_exists($cenaIndex, $cells)
                     && $cenaIndex !== $radIndex
@@ -5900,6 +6005,45 @@ class OfferComparisonController extends Controller
         $selectedNow = $this->selectedValueBreakdown($composed, $comparison);
         $this->markListFiChanged($comparison);
 
+        $line->refresh();
+        $fiSplit = $this->fiSplitPayload($comparison->fresh(['bids.partner']), $line);
+        $saFi = is_array($composedLine) ? ($composedLine['nulta_sa_fi'] ?? $composedLine['cena'] ?? null) : null;
+        $ukSaFi = null;
+        if ($saFi !== null) {
+            $qtyPick = $this->quantityForTotal($comparison, $line, is_array($composedLine) ? $composedLine : null);
+            $ukSaFi = $qtyPick !== null ? round((float) $saFi * $qtyPick, 4) : (is_array($composedLine) ? ($composedLine['ukupno'] ?? null) : null);
+        }
+        $gridParts = null;
+        if ($bidId !== null || ($coverage['rad'] ?? null) || ($coverage['materijal'] ?? null) || ($coverage['combined'] ?? null)) {
+            $gridParts = $this->gridPriceWriteForSelectedLine(
+                $comparison,
+                $line,
+                $saFi !== null ? (float) $saFi : null,
+                $ukSaFi !== null ? (float) $ukSaFi : null,
+                is_string($slot) ? $slot : null,
+                null
+            );
+            try {
+                $this->writePredmerGridPrices($comparison->fresh(['bids']), [$gridParts]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+            if (is_array($composedLine)) {
+                $composedLine['cena_rad'] = $gridParts['cena_rad'] ?? null;
+                $composedLine['cena_materijal'] = $gridParts['cena_materijal'] ?? null;
+                if (array_key_exists('cena', $gridParts) && $gridParts['cena'] !== null) {
+                    $composedLine['nulta_sa_fi'] = $gridParts['cena'];
+                    $composedLine['cena'] = $composedLine['cena'] ?? $gridParts['cena'];
+                }
+                if (array_key_exists('ukupno', $gridParts)) {
+                    $composedLine['ukupno'] = $gridParts['ukupno'];
+                }
+            }
+        } elseif ($bidId === null) {
+            // Skidanje izbora — ne briši ručno unete JC, samo ostavi grid/formule.
+            $fiSplit = null;
+        }
+
         return response()->json([
             'success' => true,
             'line_id' => (int) $line->id,
@@ -5928,6 +6072,8 @@ class OfferComparisonController extends Controller
             'line_total' => $fillStats['total'],
             'composed' => $composedLine,
             'fi_split' => $fiSplit,
+            'cena_rad' => is_array($gridParts) ? ($gridParts['cena_rad'] ?? null) : null,
+            'cena_materijal' => is_array($gridParts) ? ($gridParts['cena_materijal'] ?? null) : null,
             'selected_total' => $selectedNow['total'],
             'selected_by_file' => $selectedNow['by_file'],
             'izlazna_zip_ready' => $comparison->lines->isNotEmpty()

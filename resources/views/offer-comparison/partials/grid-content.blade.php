@@ -1336,8 +1336,71 @@
                                         $predmerKind = $jcRole ?: ($isCenaCell ? 'cena' : ($isUkupnoCell ? 'ukupno' : ($isKolicinaCell ? 'kolicina' : ($isJmCell ? 'jm' : null))));
                                         $originalPrice = $gridCell !== '' ? $gridCell : '—';
                                         $displayPrice = $originalPrice;
-                                        // Izbor se upisuje samo u odgovarajuću JC kolonu (ne u sve JC odjednom).
-                                        $writeThisJc = $writeSelectedToPredmer && $jcRole === 'cena' && $composedCena !== null;
+                                        // Izbor/pečat: sve JC kolone (rad / materijal / objedinjeno), ne samo ukupno.
+                                        $splitRadOut = is_array($fiSplitClient ?? null) && isset($fiSplitClient['rad']['out']) && is_numeric($fiSplitClient['rad']['out'])
+                                            ? (float) $fiSplitClient['rad']['out']
+                                            : null;
+                                        $splitMatOut = is_array($fiSplitClient ?? null) && isset($fiSplitClient['mat']['out']) && is_numeric($fiSplitClient['mat']['out'])
+                                            ? (float) $fiSplitClient['mat']['out']
+                                            : null;
+                                        // Isti FI na R+M: differingMargins je null — ipak izračunaj delove za prikaz kolona.
+                                        if ($splitRadOut === null && $splitMatOut === null
+                                            && (int) ($selectedRad ?? 0) > 0 && (int) ($selectedMat ?? 0) > 0
+                                            && $writeSelectedToPredmer) {
+                                            $sameFiMargins = \App\Support\PredmerFiSplit::margins(
+                                                is_array($comparison->meta) ? $comparison->meta : [],
+                                                (int) $lineId,
+                                                (int) $selectedRad,
+                                                (int) $selectedMat,
+                                                ($marginDefined ?? false) ? (float) ($marginPercent ?? 0) : null
+                                            );
+                                            if (is_array($sameFiMargins)) {
+                                                $jcAmountsSame = is_array($comparison->meta['jc_izmena_amount'][(string) $lineId] ?? null)
+                                                    ? $comparison->meta['jc_izmena_amount'][(string) $lineId]
+                                                    : [];
+                                                $rawSame = function (int $bidId, string $slotKey) use ($row, $jcAmountsSame, $izmenaPicks): ?float {
+                                                    if ((int) ($izmenaPicks[$slotKey] ?? 0) === $bidId && isset($jcAmountsSame[$slotKey]) && is_numeric($jcAmountsSame[$slotKey])) {
+                                                        return (float) $jcAmountsSame[$slotKey];
+                                                    }
+                                                    $cell = $row['bids'][$bidId]['cena'] ?? ($row['bids'][(string) $bidId]['cena'] ?? null);
+
+                                                    return is_numeric($cell) ? (float) $cell : null;
+                                                };
+                                                $radUnitSame = $rawSame((int) $selectedRad, 'rad');
+                                                $matUnitSame = $rawSame((int) $selectedMat, 'materijal');
+                                                $fiR = (float) $sameFiMargins['rad'];
+                                                $fiM = (float) $sameFiMargins['materijal'];
+                                                $splitRadOut = $radUnitSame !== null
+                                                    ? \App\Support\OfferPriceFormat::round($radUnitSame * (1 + ($fiR / 100)), $priceFormat)
+                                                    : null;
+                                                $splitMatOut = $matUnitSame !== null
+                                                    ? \App\Support\OfferPriceFormat::round($matUnitSame * (1 + ($fiM / 100)), $priceFormat)
+                                                    : null;
+                                            }
+                                        }
+                                        $jcDisplay = null;
+                                        $writeThisJc = false;
+                                        if ($writeSelectedToPredmer && $isCenaCell) {
+                                            if ($jcRole === 'cena_rad' && $splitRadOut !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $fmtPrice($splitRadOut);
+                                            } elseif ($jcRole === 'cena_materijal' && $splitMatOut !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $fmtPrice($splitMatOut);
+                                            } elseif ($jcRole === 'cena_rad' && (int) ($selectedRad ?? 0) > 0 && (int) ($selectedMat ?? 0) <= 0 && $composedCena !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $composedCena;
+                                            } elseif ($jcRole === 'cena_materijal' && (int) ($selectedMat ?? 0) > 0 && (int) ($selectedRad ?? 0) <= 0 && $composedCena !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $composedCena;
+                                            } elseif ($jcRole === 'cena' && $splitRadOut !== null && $splitMatOut !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $fmtPrice((float) $splitRadOut + (float) $splitMatOut);
+                                            } elseif ($jcRole === 'cena' && $composedCena !== null) {
+                                                $writeThisJc = true;
+                                                $jcDisplay = $composedCena;
+                                            }
+                                        }
                                         if (! empty($blankPriceColumn)) {
                                             $originalPrice = '';
                                             $displayPrice = '';
@@ -1346,8 +1409,8 @@
                                         } elseif (! empty($hidePredmerPrices) && $isPriceCell) {
                                             $originalPrice = '—';
                                             $displayPrice = '—';
-                                        } elseif ($writeThisJc) {
-                                            $displayPrice = $composedCena;
+                                        } elseif ($writeThisJc && $jcDisplay !== null) {
+                                            $displayPrice = $jcDisplay;
                                         } elseif ($writeSelectedToPredmer && $predmerKind === 'ukupno' && $composedUkupno !== null) {
                                             $displayPrice = $composedUkupno;
                                         }
