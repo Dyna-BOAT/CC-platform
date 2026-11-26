@@ -925,7 +925,7 @@
                         @endforeach
                         @foreach($bids as $bid)
                             @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($bidColumns, $bid->isRucnaKalkulacija()) as $bidCol)
-                                <th data-bid-col="{{ $bid->id }}">{{ $bidCol['label'] }}</th>
+                                <th data-bid-col="{{ $bid->id }}" data-bid-kind="{{ $bidCol['kind'] ?? 'other' }}" data-oc-header="{{ $bidCol['label'] ?? '' }}">{{ $bidCol['label'] }}</th>
                             @endforeach
                         @endforeach
                         @endif

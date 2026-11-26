@@ -3302,17 +3302,29 @@ class OfferComparisonController extends Controller
 
     private function stampUnitPrice(OfferComparison $comparison, OfferComparisonLine $line, OfferComparisonBid $bid): ?float
     {
-        $value = $line->valueForBid((int) $bid->id);
+        $bidId = (int) $bid->id;
+        // Izmena (digitron/olovka) ima prednost nad originalom iz Excela — inače pečat modal „ne vidi” unetu JC.
+        $fromIzmena = $this->jcIzmenaAmount($comparison, $line, $bidId);
+        if ($fromIzmena !== null) {
+            return $fromIzmena;
+        }
+        $amountRow = is_array($comparison->meta['jc_izmena_amount'][(string) $line->id] ?? null)
+            ? $comparison->meta['jc_izmena_amount'][(string) $line->id]
+            : [];
+        $picks = is_array($comparison->meta['jc_izmena_pick'][(string) $line->id] ?? null)
+            ? $comparison->meta['jc_izmena_pick'][(string) $line->id]
+            : [];
+        foreach (['puna', 'rad', 'materijal'] as $slot) {
+            if ((int) ($picks[$slot] ?? 0) === $bidId && isset($amountRow[$slot]) && is_numeric($amountRow[$slot])) {
+                return (float) $amountRow[$slot];
+            }
+        }
+        $value = $line->valueForBid($bidId);
         if ($value && $value->cena !== null && $value->cena !== '') {
             return (float) $value->cena;
         }
-        if (! $bid->isRucnaKalkulacija()) {
-            return null;
-        }
-        $notes = is_array($comparison->meta) ? ($comparison->meta['cell_notes'] ?? null) : null;
-        $text = is_array($notes) ? ($notes[(string) $line->match_key]['b:'.$bid->id.':jc']['text'] ?? null) : null;
 
-        return ManualCalcPrice::fromText(is_scalar($text) ? (string) $text : null);
+        return null;
     }
 
     /**
