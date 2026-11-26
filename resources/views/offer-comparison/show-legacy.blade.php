@@ -3916,7 +3916,9 @@
             const saved = out.data || {};
             stampSaved = true;
             stampConfirmed = true;
-            showNote(okEl, saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.'));
+            const okMessage = saved.message || ('Preimenovano ' + (saved.count || 0) + ' cena.');
+            showNote(okEl, okMessage);
+            const okShownAt = Date.now();
             if (saved.istorija) {
                 pecatHistory.unshift(saved.istorija);
                 window.ocPecatHistory = pecatHistory;
@@ -3986,6 +3988,11 @@
                         window.ocRecalcRowUkupnoFromQty(tr, qtyN, unit, true);
                     });
                 });
+            }
+            // Poruka „X cena je preimenovano” ostaje ~1,5 s pre zatvaranja.
+            const closeDelay = Math.max(0, 1500 - (Date.now() - okShownAt));
+            if (closeDelay > 0) {
+                await new Promise(function (resolve) { setTimeout(resolve, closeDelay); });
             }
             endStampMode();
             if (window.bootstrap) {
@@ -5180,9 +5187,14 @@ document.addEventListener('click', function (e) {
             && typeof window.ocFlashAutosave === 'function') {
             window.ocFlashAutosave('Predmer ažuriran');
         }
-        // Svaka izmena računa vezane formule, uključujući zbir i rekapitulaciju.
+        // Izmena u kolonama predmera → Excel formule istog reda (+ zavisne / rekap).
         if (data && data.formula_pending && typeof window.ocScheduleFormulaRefresh === 'function') {
-            window.ocScheduleFormulaRefresh({ host: host, label: 'Formule…' });
+            const rowTr = host && host.closest ? host.closest('tr.js-cmp-row') : null;
+            window.ocScheduleFormulaRefresh({
+                host: host,
+                row: rowTr,
+                label: 'Formule…'
+            });
         }
     }
 
@@ -5381,6 +5393,14 @@ document.addEventListener('click', function (e) {
                     hint.classList.add('text-muted');
                     hint.classList.remove('text-success', 'text-danger');
                 }, 1600);
+            }
+            // Ako applySavedCellNote nije radio (parse fail), i dalje pokreni formule istog reda.
+            if (result.parseFailed && typeof window.ocScheduleFormulaRefresh === 'function') {
+                window.ocScheduleFormulaRefresh({
+                    host: host,
+                    row: host.closest('tr.js-cmp-row'),
+                    label: 'Formule…'
+                });
             }
             return true;
         }).catch(function (err) {
@@ -7450,8 +7470,17 @@ document.addEventListener('click', function (e) {
             if (!tr) return;
             const block = tr.closest('.js-oc-sheet-block');
             const sheet = block ? (block.getAttribute('data-sheet') || '') : '';
+            // Sve adrese u redu: linker onda izvršava Excel formule istog reda (+ zavisne).
             tr.querySelectorAll('[data-oc-addr]').forEach(function (el) {
                 rememberFormulaOrigin(sheet, el.getAttribute('data-oc-addr'));
+            });
+            // Formule bez data-oc-addr na value span-u — uzmi sa td / formula markera.
+            tr.querySelectorAll('td[data-oc-addr], td[data-oc-sum], .oc-xl-formula').forEach(function (el) {
+                const addr = el.getAttribute('data-oc-addr')
+                    || (el.closest && el.closest('[data-oc-addr]')
+                        ? el.closest('[data-oc-addr]').getAttribute('data-oc-addr')
+                        : '');
+                if (addr) rememberFormulaOrigin(sheet, addr);
             });
         }
         function originFromHost(host) {
@@ -7459,12 +7488,12 @@ document.addEventListener('click', function (e) {
             const marked = host.matches && host.matches('[data-oc-addr]')
                 ? host
                 : host.querySelector('[data-oc-addr]');
-            const tr = host.closest ? host.closest('tr') : null;
+            const tr = host.closest ? host.closest('tr.js-cmp-row') : null;
             if (marked) {
                 const block = host.closest('.js-oc-sheet-block');
                 rememberFormulaOrigin(block ? (block.getAttribute('data-sheet') || '') : '', marked.getAttribute('data-oc-addr'));
-                return;
             }
+            // Uvek ceo red — pravilo: izmena predmera obrađuje Excel formule u tom redu.
             originsFromRow(tr);
         }
         function scheduleFormulaRefresh(opts) {
