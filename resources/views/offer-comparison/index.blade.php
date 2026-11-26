@@ -674,6 +674,20 @@
         'Ч': 'c', 'Џ': 'dz', 'Ш': 's'
     };
 
+    // Prikaz sa dijakriticima (ć, č, š, ž, đ…) — ne za match.
+    const CYR_TO_LAT_DISPLAY = {
+        'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'ђ': 'đ', 'е': 'e', 'ж': 'ž', 'з': 'z',
+        'и': 'i', 'ј': 'j', 'к': 'k', 'л': 'l', 'љ': 'lj', 'м': 'm', 'н': 'n', 'њ': 'nj', 'о': 'o',
+        'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'ћ': 'ć', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'c',
+        'ч': 'č', 'џ': 'dž', 'ш': 'š',
+        'А': 'A', 'Б': 'B', 'В': 'V', 'Г': 'G', 'Д': 'D', 'Ђ': 'Đ', 'Е': 'E', 'Ж': 'Ž', 'З': 'Z',
+        'И': 'I', 'Ј': 'J', 'К': 'K', 'Л': 'L', 'Љ': 'Lj', 'М': 'M', 'Н': 'N', 'Њ': 'Nj', 'О': 'O',
+        'П': 'P', 'Р': 'R', 'С': 'S', 'Т': 'T', 'Ћ': 'Ć', 'У': 'U', 'Ф': 'F', 'Х': 'H', 'Ц': 'C',
+        'Ч': 'Č', 'Џ': 'Dž', 'Ш': 'Š'
+    };
+
+    const CYR_RE = /[а-яђјљњћџ]/i;
+
     function fmtMoney(n) {
         return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
     }
@@ -694,6 +708,71 @@
         } catch (e) { /* ignore */ }
         out = out.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
         return out;
+    }
+
+    /** Skida rubne brojeve tipa "01 …" / "… 1" radi poređenja istog poglavlja. */
+    function stripEdgeNums(folded) {
+        return String(folded || '')
+            .replace(/^\d+\s+/, '')
+            .replace(/\s+\d+$/, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function edgeNums(folded) {
+        const s = String(folded || '');
+        const lead = (s.match(/^(\d+)\s+/) || [])[1];
+        const trail = (s.match(/\s+(\d+)$/) || [])[1];
+        return {
+            lead: lead != null ? Number(lead) : null,
+            trail: trail != null ? Number(trail) : null
+        };
+    }
+
+    function matchCore(label) {
+        const folded = foldLabel(label);
+        return stripEdgeNums(folded) || folded;
+    }
+
+    function toLatinDisplay(label) {
+        const s = String(label || '');
+        if (!CYR_RE.test(s)) return s;
+        let out = '';
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (!Object.prototype.hasOwnProperty.call(CYR_TO_LAT_DISPLAY, ch)) {
+                out += ch;
+                continue;
+            }
+            let mapped = CYR_TO_LAT_DISPLAY[ch];
+            if (mapped.length > 1 && ch === ch.toUpperCase()) {
+                const next = s[i + 1];
+                const nextUpper = next && /[А-ЯЂЈЉЊЋЏ]/.test(next);
+                if (!next || nextUpper || /\s/.test(next)) {
+                    mapped = mapped.toUpperCase();
+                }
+            }
+            out += mapped;
+        }
+        return out;
+    }
+
+    /** Za naslov grupe: prvo postojeći latinični član, inače transliteracija. */
+    function pickLatinGroupLabel(members, fallback) {
+        let best = null;
+        (members || []).forEach(function (m) {
+            const lab = String(m.label || '').trim();
+            if (!lab || CYR_RE.test(lab)) return;
+            if (!best) {
+                best = lab;
+                return;
+            }
+            // Preferiraj verziju sa vodećim rednim brojem (npr. "01 …").
+            const bestLead = /^\d+/.test(best);
+            const labLead = /^\d+/.test(lab);
+            if (!bestLead && labLead) best = lab;
+        });
+        return toLatinDisplay(best || fallback || 'Grupa');
     }
 
     function levenshtein(a, b) {
@@ -733,8 +812,24 @@
         const fb = foldLabel(b);
         if (fa === '' || fb === '') return false;
         if (fa === fb) return true;
-        const sim = similarity(fa, fb);
-        const maxLen = Math.max(fa.length, fb.length);
+
+        // "01 Pripremni radovi" ≡ "ПРИПРЕМНИ РАДОВИ 1" — isti tekst, rubni broj 01≡1
+        const na = edgeNums(fa);
+        const nb = edgeNums(fb);
+        const numsA = [na.lead, na.trail].filter(function (x) { return x != null; });
+        const numsB = [nb.lead, nb.trail].filter(function (x) { return x != null; });
+        if (numsA.length && numsB.length) {
+            const overlap = numsA.some(function (n) { return numsB.indexOf(n) >= 0; });
+            // Različiti brojevi poglavlja (Grupa 1 vs Grupa 2) → ne spajaj
+            if (!overlap) return false;
+        }
+
+        const ca = stripEdgeNums(fa) || fa;
+        const cb = stripEdgeNums(fb) || fb;
+        if (ca === cb) return true;
+
+        const sim = similarity(ca, cb);
+        const maxLen = Math.max(ca.length, cb.length);
         // Kraći nazivi: strožije; duži: dozvoli tipfeler (~1–2 znaka).
         if (maxLen <= 5) return sim >= 0.9;
         if (maxLen <= 12) return sim >= 0.82;
@@ -750,9 +845,10 @@
             const label = String(row.label || 'Grupa').trim() || 'Grupa';
             const sheet = String(row.sheet || '').trim();
             if (mode === 'by-sheet') {
+                const latin = toLatinDisplay(label);
                 clusters.push({
-                    key: sheet + ' · ' + label,
-                    label: sheet !== '' ? (sheet + ' · ' + label) : label,
+                    key: sheet + ' · ' + latin,
+                    label: sheet !== '' ? (sheet + ' · ' + latin) : latin,
                     members: [row],
                     base: Number(row.base) || 0,
                     fi: Number(row.fi) || 0
@@ -761,22 +857,30 @@
             }
             let found = null;
             for (let i = 0; i < clusters.length; i++) {
-                if (labelsMatch(clusters[i].label, label)) {
+                if (labelsMatch(clusters[i]._rawLabel || clusters[i].label, label)) {
                     found = clusters[i];
                     break;
                 }
             }
             if (!found) {
-                found = { key: foldLabel(label) || label, label: label, members: [], base: 0, fi: 0 };
+                found = {
+                    key: matchCore(label) || label,
+                    _rawLabel: label,
+                    label: label,
+                    members: [],
+                    base: 0,
+                    fi: 0
+                };
                 clusters.push(found);
             }
             found.members.push(row);
             found.base += Number(row.base) || 0;
             found.fi += Number(row.fi) || 0;
-            // Prefer latin display if cluster started on cyrillic of same fold.
-            if (/[а-яђјљњћџ]/i.test(found.label) && ! /[а-яђјљњћџ]/i.test(label)) {
-                found.label = label;
-            }
+        });
+        clusters.forEach(function (c) {
+            if (mode === 'by-sheet') return;
+            c.label = pickLatinGroupLabel(c.members, c._rawLabel || c.label);
+            delete c._rawLabel;
         });
         clusters.sort(function (a, b) {
             return (b.fi || b.base) - (a.fi || a.base);
