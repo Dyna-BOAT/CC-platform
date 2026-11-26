@@ -1434,29 +1434,6 @@
                                             in_array($headerField, ['sifra', 'opis', 'jm', 'isporuka'], true)
                                             || (! $isPriceCell && ! $isKolicinaCell && \App\Support\PredmerSifra::isCellCode($gridCell))
                                         );
-                                        $keepSelectedPrice = ($writeThisJc ?? false)
-                                            || ($writeSelectedToPredmer && $isUkupnoCell && $composedUkupno !== null);
-                                        $excelAddr = '';
-                                        $excelRowNo = (int) ($row['excel_row'] ?? 0);
-                                        if ($useExcelGrid && $excelRowNo > 0) {
-                                            try {
-                                                $excelAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(((int) $cellIndex) + 1).$excelRowNo;
-                                            } catch (\Throwable) {
-                                                $excelAddr = '';
-                                            }
-                                        }
-                                        $formulaTitle = $excelAddr;
-                                        if ($formulaText !== '') {
-                                            $formulaTitle = trim(($excelAddr !== '' ? $excelAddr.' — ' : '').$formulaText);
-                                        }
-                                        $formulaIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $formulaText) === 1;
-                                        if (! \App\Support\PredmerSifra::isSpacedCode($gridCell) && ! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
-                                            $linkedPrice = $fmtPrice($recapFormulaNumber);
-                                            $displayPrice = $linkedPrice;
-                                            $gridCell = $linkedPrice;
-                                        }
-                                    @endphp
-                                    @php
                                         $cellNoteForDual = $rowNotes['g:'.$cellIndex] ?? null;
                                         $cellNoteTextDual = is_array($cellNoteForDual) ? trim((string) ($cellNoteForDual['text'] ?? '')) : '';
                                         if (preg_match('/^Pečat\s+[\d,.]+\s*%:\s*izlazn/u', $cellNoteTextDual) === 1) {
@@ -1480,6 +1457,39 @@
                                                     $cellNoteTextDual = $partText;
                                                 }
                                             }
+                                        }
+                                        $isSplitJcCol = ($jcRole === 'cena_materijal' || $jcRole === 'cena_rad');
+                                        $splitPrimaryPrice = null;
+                                        if ($isSplitJcCol) {
+                                            if ($cellNoteTextDual !== '') {
+                                                $splitPrimaryPrice = $cellNoteTextDual;
+                                            } elseif ($writeThisJc && $jcDisplay !== null) {
+                                                $splitPrimaryPrice = $jcDisplay;
+                                            } elseif ($displayPrice !== '' && $displayPrice !== '—') {
+                                                $splitPrimaryPrice = $displayPrice;
+                                            }
+                                        }
+                                        $keepSelectedPrice = ($writeThisJc ?? false)
+                                            || ($isSplitJcCol && $splitPrimaryPrice !== null)
+                                            || ($writeSelectedToPredmer && $isUkupnoCell && $composedUkupno !== null);
+                                        $excelAddr = '';
+                                        $excelRowNo = (int) ($row['excel_row'] ?? 0);
+                                        if ($useExcelGrid && $excelRowNo > 0) {
+                                            try {
+                                                $excelAddr = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(((int) $cellIndex) + 1).$excelRowNo;
+                                            } catch (\Throwable) {
+                                                $excelAddr = '';
+                                            }
+                                        }
+                                        $formulaTitle = $excelAddr;
+                                        if ($formulaText !== '') {
+                                            $formulaTitle = trim(($excelAddr !== '' ? $excelAddr.' — ' : '').$formulaText);
+                                        }
+                                        $formulaIsSum = preg_match('/\bSUM(?:IF)?\s*\(/i', $formulaText) === 1;
+                                        if (! \App\Support\PredmerSifra::isSpacedCode($gridCell) && ! $keepImportedFormat && ! $keepSelectedPrice && $recapFormulaNumber !== null && empty($hidePredmerPrices) && ($formulaText !== '' || $isUkupnoCell)) {
+                                            $linkedPrice = $fmtPrice($recapFormulaNumber);
+                                            $displayPrice = $linkedPrice;
+                                            $gridCell = $linkedPrice;
                                         }
                                         // Šifra: upisana vrednost je ono što se vidi. Original ostaje sitno, kao „Bilo”.
                                         $isSifraCell = $headerField === 'sifra' || (
@@ -1538,7 +1548,28 @@
                                     @if(! empty($blankPriceColumn))
                                         @continue
                                     @endif
-                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ ($dualPriceOrOther && $showDualPredmer && ! (($jcRole === 'cena' || $jcRole === null) && $isCenaCell && ! empty($directPredmerPrice))) ? 'oc-cell-has-izmena' : '' }}"
+                                    @php
+                                        // Osveži primarni broj posle eventualnog formula paint-a.
+                                        if (! empty($isSplitJcCol)) {
+                                            if ($cellNoteTextDual !== '') {
+                                                $splitPrimaryPrice = $cellNoteTextDual;
+                                            } elseif ($writeThisJc && $jcDisplay !== null) {
+                                                $splitPrimaryPrice = $jcDisplay;
+                                            } elseif ($displayPrice !== '' && $displayPrice !== '—') {
+                                                $splitPrimaryPrice = $displayPrice;
+                                            }
+                                        }
+                                        $splitShowOriginal = ! empty($isSplitJcCol)
+                                            && $splitPrimaryPrice !== null
+                                            && $originalPrice !== ''
+                                            && $originalPrice !== '—'
+                                            && $originalPrice !== $splitPrimaryPrice;
+                                        // Ne koristi oc-cell-has-izmena na rad/mat — precrtava primarni broj.
+                                        $tdHasIzmena = $dualPriceOrOther && $showDualPredmer
+                                            && empty($isSplitJcCol)
+                                            && ! (($jcRole === 'cena' || $jcRole === null) && $isCenaCell && ! empty($directPredmerPrice));
+                                    @endphp
+                                    <td class="{{ isset($pinIndexes[(int) $cellIndex]) ? 'oc-pin oc-pin-'.$pinIndexes[(int) $cellIndex] : '' }} {{ $isPriceCell ? 'js-oc-pick oc-pick-predmer '.($predmerPicked ? 'oc-picked-predmer' : '') : '' }} {{ $tdHasIzmena ? 'oc-cell-has-izmena' : '' }}"
                                         data-oc-col="g-{{ $cellIndex }}"
                                         @if($jcRole) data-oc-jc-role="{{ $jcRole }}" @endif
                                         @if($formulaTitle !== '') title="{{ $formulaTitle }}" @endif
@@ -1560,7 +1591,9 @@
                                             'digitron' => $isCenaCell,
                                             'fiInline' => ($jcRole === 'cena_rad' || $jcRole === 'cena_materijal') ? '' : $fiInline,
                                             'fiBadgeHtml' => ($jcRole === 'cena_rad' || $jcRole === 'cena_materijal') ? '' : ($cenaIzmenaVisible ? $cenaFiHtml : ''),
-                                            'showOriginalAndIzmena' => $showDualPredmer,
+                                            // Rad/mat: broj je u value span-u; bez dual precrtavanja i bez duplog note teksta.
+                                            'showOriginalAndIzmena' => $showDualPredmer && ! $isSplitJcCol,
+                                            'suppressNoteText' => $isSplitJcCol,
                                             'valueReplacesCell' => $isSifraCell,
                                             'forceSingleLine' => ($isKolicinaCell || $isJmCell || $isCenaCell || $isSifraCell),
                                         ])
@@ -1593,15 +1626,20 @@
                                             @endif
                                         @elseif($isPriceCell)
                                             @unless(! empty($blankPriceColumn))
-                                            <span class="oc-cell-original-label">Original</span>
+                                                @if(! empty($splitShowOriginal))
+                                                    <span class="oc-cell-original-label" style="display:block">Original</span>
+                                                    <span class="text-muted small text-decoration-line-through d-block">{{ $originalPrice }}</span>
+                                                @elseif(empty($isSplitJcCol))
+                                                    <span class="oc-cell-original-label">Original</span>
+                                                @endif
                                             @endunless
-                                            <span class="js-oc-cell-value js-oc-pick-value"
+                                            <span class="js-oc-cell-value js-oc-pick-value fw-semibold"
                                                   data-oc-predmer-kind="{{ $predmerKind }}"
                                                   @if($jcRole) data-oc-jc-role="{{ $jcRole }}" @endif
                                                   data-oc-original="{{ $originalPrice }}"
                                                   @if($formulaTitle !== '' && empty($blankPriceColumn)) title="{{ $formulaTitle }}" @endif>{{ ! empty($blankPriceColumn) ? '' : (
-                                                      ($jcRole === 'cena_materijal' || $jcRole === 'cena_rad') && $cellNoteTextDual !== ''
-                                                          ? $cellNoteTextDual
+                                                      ! empty($isSplitJcCol) && $splitPrimaryPrice !== null
+                                                          ? $splitPrimaryPrice
                                                           : ($isCenaCell && $cellNoteTextDual !== '' ? $originalPrice : $displayPrice)
                                                   ) }}</span>@if($predmerKind === 'cena' && empty($blankPriceColumn) && empty($cenaIzmenaVisible)){!! $cenaFiHtml !!}@endif
                                         @else

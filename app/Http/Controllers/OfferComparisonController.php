@@ -4551,10 +4551,12 @@ class OfferComparisonController extends Controller
                 );
             // Samo rad/mat bez 'cena' u write_roles → ne diraj objedinjenu JC.
             $onlyPartWrite = $explicitPartWrite && ! in_array('cena', $writeRoles ?? [], true);
+            // Merge mode + postojeća kolona rad/mat: ipak upiši kad payload eksplicitno nosi te ključeve.
+            $explicitKeyedPart = array_key_exists('cena_rad', $price) || array_key_exists('cena_materijal', $price);
             $canSplitWrite = $touchCena
                 && $parts !== null
                 && ($radIndex !== null || $matIndex !== null)
-                && ($dualMode === 'split' || $sheetSplit || $explicitPartWrite);
+                && ($dualMode === 'split' || $sheetSplit || $explicitPartWrite || $explicitKeyedPart);
             if ($canSplitWrite) {
                 if ($allowRole('cena_rad') && $radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
                     $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
@@ -5980,23 +5982,49 @@ class OfferComparisonController extends Controller
         $composed = $composer->compose($comparison);
         $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
         $margin = $this->appliedMarginPercent($comparison, $line);
+        $coverage = $line->priceCoverage(
+            $comparison->bids,
+            $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
+            $comparison
+        );
         if (is_array($composedLine)) {
-            $rawUnit = ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== '' && ! empty($composedLine['source_bid_id'])
+            // Izbor na redu ima prednost — composer ponekad vrati source_bid_id=null i UI onda ne crta JC.
+            $fallbackBid = (int) ($coverage['combined'] ?? $coverage['rad'] ?? $coverage['materijal'] ?? 0);
+            if (empty($composedLine['source_bid_id']) && $fallbackBid > 0) {
+                $composedLine['source_bid_id'] = $fallbackBid;
+            }
+            if (empty($composedLine['source_bid_ids']) && $fallbackBid > 0) {
+                $composedLine['source_bid_ids'] = array_values(array_filter(array_unique(array_merge(
+                    is_array($coverage['combined_ids'] ?? null) ? $coverage['combined_ids'] : [],
+                    is_array($coverage['rad_ids'] ?? null) ? $coverage['rad_ids'] : [],
+                    is_array($coverage['materijal_ids'] ?? null) ? $coverage['materijal_ids'] : [],
+                    [$fallbackBid]
+                ))));
+            }
+            $rawUnit = ($composedLine['cena'] ?? null) !== null && $composedLine['cena'] !== ''
                 ? (float) $composedLine['cena']
                 : null;
+            // Ako composer nije našao cenu a bid je izabran — uzmi JC sa ponude.
+            if ($rawUnit === null && $fallbackBid > 0) {
+                $bidModel = $comparison->bids->firstWhere('id', $fallbackBid);
+                if ($bidModel) {
+                    $rawUnit = $this->stampUnitPrice($comparison, $line, $bidModel);
+                    if ($rawUnit !== null) {
+                        $composedLine['cena'] = $rawUnit;
+                    }
+                }
+            }
             $qtyNow = $this->quantityForTotal($comparison, $line, $composedLine);
             $composedLine['nulta_cena'] = $rawUnit;
             $composedLine['nulta_ukupno'] = ($rawUnit !== null && $qtyNow !== null) ? round($rawUnit * $qtyNow, 4) : null;
             $composedLine['nulta_sa_fi'] = \App\Support\NultaKalkulacija::withFi($rawUnit, $margin);
             $composedLine['nulta_fi'] = $margin;
             $composedLine['margin_percent'] = $margin;
+            if (($composedLine['ukupno'] ?? null) === null && $composedLine['nulta_sa_fi'] !== null && $qtyNow !== null) {
+                $composedLine['ukupno'] = round((float) $composedLine['nulta_sa_fi'] * $qtyNow, 4);
+            }
         }
         $fiSplit = null;
-        $coverage = $line->priceCoverage(
-            $comparison->bids,
-            $comparison->sheetIsMaterialOnly($line->source_file, $line->source_sheet),
-            $comparison
-        );
         $gaps = $this->priceGapRows($comparison);
         $missingMaterijalCount = count($gaps);
 

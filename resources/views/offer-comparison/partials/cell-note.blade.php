@@ -39,7 +39,10 @@
         (! $isJcPick && ! $isPriceNote && ($isJmQtyNote || $noteText !== ''))
         || ! empty($showOriginalAndIzmena)
     );
-    $showNoteText = ! $valueReplacesCell && $noteText !== '' && ($isJcPick || $showDualValues || $isPriceNote);
+    $showNoteText = ! $valueReplacesCell
+        && empty($suppressNoteText)
+        && $noteText !== ''
+        && ($isJcPick || $showDualValues || $isPriceNote);
     $fiShown = is_array($note ?? null) ? trim((string) ($note['fi_label'] ?? '')) : '';
     if ($fiShown === '') {
         $fiShown = trim((string) ($fiInline ?? ''));

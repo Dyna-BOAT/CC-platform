@@ -3151,7 +3151,9 @@
                 const matVal = row.cena_materijal;
                 const hasRad = radVal !== null && radVal !== undefined && radVal !== '';
                 const hasMat = matVal !== null && matVal !== undefined && matVal !== '';
-                tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="cena_rad"], [data-oc-predmer-kind="cena_materijal"], [data-oc-jc-role]').forEach(function (el) {
+                // Samo .js-oc-cell-value — NE td[data-oc-jc-role] (textContent na td briše span/alatke).
+                tr.querySelectorAll('.js-oc-cell-value[data-oc-predmer-kind="cena"], .js-oc-cell-value[data-oc-predmer-kind="cena_rad"], .js-oc-cell-value[data-oc-predmer-kind="cena_materijal"], .js-oc-cell-value[data-oc-jc-role]').forEach(function (el) {
+                    if (el.closest && el.closest('[data-oc-nulta]')) return;
                     const role = el.getAttribute('data-oc-jc-role') || el.getAttribute('data-oc-predmer-kind') || '';
                     let val = null;
                     if (role === 'cena_rad') {
@@ -3164,16 +3166,18 @@
                         else return;
                     } else if (role === 'cena' || role === '') {
                         if (row.cena === null || row.cena === undefined || row.cena === '') return;
-                        // Kad postoje rad+mat delovi, objedinjena dobija zbir (row.cena).
                         val = row.cena;
                     } else {
                         return;
                     }
                     el.textContent = fmtMoney(val);
                     el.setAttribute('data-oc-original', fmtMoney(val));
+                    el.classList.add('fw-semibold');
+                    const td = el.closest('td');
+                    if (td) td.classList.remove('oc-cell-has-izmena');
                 });
                 if (row.ukupno !== null && row.ukupno !== undefined) {
-                    tr.querySelectorAll('[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                    tr.querySelectorAll('.js-oc-cell-value[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                         el.textContent = fmtMoney(row.ukupno);
                         el.setAttribute('data-oc-original', fmtMoney(row.ukupno));
                     });
@@ -4722,11 +4726,12 @@ document.addEventListener('click', function (e) {
                     if (!hasNulta && jcBid && data.recalculated && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
                         const cenaText = fmtPrice(composed.cena);
                         const targetRole = composed.jc_role || 'cena';
-                        tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="cena_rad"], [data-oc-predmer-kind="cena_materijal"], [data-oc-jc-role]').forEach(function (el) {
+                        tr.querySelectorAll('.js-oc-cell-value[data-oc-predmer-kind="cena"], .js-oc-cell-value[data-oc-predmer-kind="cena_rad"], .js-oc-cell-value[data-oc-predmer-kind="cena_materijal"], .js-oc-cell-value[data-oc-jc-role]').forEach(function (el) {
                             const role = el.getAttribute('data-oc-jc-role') || el.getAttribute('data-oc-predmer-kind') || 'cena';
                             if (role === 'ukupno' || role === 'kolicina' || role === 'jm') return;
-                            if (role === targetRole || (targetRole === 'cena' && role === 'cena')) {
+                            if (role === targetRole || (targetRole === 'cena' && (role === 'cena' || role === ''))) {
                                 el.textContent = cenaText;
+                                el.setAttribute('data-oc-original', cenaText);
                             }
                         });
                     }
@@ -4775,16 +4780,20 @@ document.addEventListener('click', function (e) {
                 const jc = data.predmer_cena;
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
                 const ownCena = host.querySelector('[data-oc-predmer-kind="cena"], [data-oc-jc-role]');
-                // Rad/materijal: prikaži uneti broj u ćeliji (bez sabiranja u objedinjenu JC).
+                // Rad/materijal: primarni broj u ćeliji (bez precrtavanja / dual layout).
                 if (isSplitJc) {
                     const part = data.predmer_part_cena;
                     const partText = (part !== null && part !== undefined && part !== '')
                         ? fmtPrice(part)
-                        : String((data && data.text) || '').trim();
+                        : String((data && (data.display_text || data.text)) || '').trim();
                     if (ownCena && partText !== '') {
                         ownCena.textContent = partText;
-                        ownCena.setAttribute('data-oc-original', partText);
+                        ownCena.classList.add('fw-semibold');
+                        const cellTdSplit = ownCena.closest('td');
+                        if (cellTdSplit) cellTdSplit.classList.remove('oc-cell-has-izmena');
                     }
+                    const noteHide = host.querySelector('.js-oc-cell-note');
+                    if (noteHide) noteHide.classList.add('d-none');
                     if (sumCombined) {
                         const combinedEl = tr.querySelector('[data-oc-jc-role="cena"]');
                         if (combinedEl && jc !== null && jc !== undefined && jc !== '') {
@@ -6783,15 +6792,28 @@ document.addEventListener('click', function (e) {
 
         function syncPredmerFromComposed(tr, composed) {
             if (gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1') return;
-            const pickedOffer = !!(composed && composed.source_bid_id);
-            if (pickedOffer && composed.cena !== null && composed.cena !== undefined && composed.cena !== '') {
-                tr.setAttribute('data-composed-cena', String(composed.cena));
-            } else {
+            // Izbor može biti na redu (data-selected-*) i kad composer vrati source_bid_id=null.
+            const rowPicked = !!(tr.getAttribute('data-selected-bid')
+                || tr.getAttribute('data-selected-rad')
+                || tr.getAttribute('data-selected-mat')
+                || tr.getAttribute('data-selected-bids')
+                || tr.getAttribute('data-selected-rads')
+                || tr.getAttribute('data-selected-mats'));
+            const composedBid = composed && (composed.source_bid_id
+                || (Array.isArray(composed.source_bid_ids) && composed.source_bid_ids[0])
+                || null);
+            const pickedOffer = !!(composedBid || rowPicked);
+            const unitOut = (composed && composed.nulta_sa_fi != null && composed.nulta_sa_fi !== '')
+                ? composed.nulta_sa_fi
+                : (composed && composed.cena != null && composed.cena !== '' ? composed.cena : null);
+            if (pickedOffer && unitOut !== null && unitOut !== undefined && unitOut !== '') {
+                tr.setAttribute('data-composed-cena', String(unitOut));
+            } else if (!pickedOffer) {
                 tr.setAttribute('data-composed-cena', '');
             }
-            if (pickedOffer && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+            if (pickedOffer && composed && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                 tr.setAttribute('data-composed-ukupno', String(composed.ukupno));
-            } else {
+            } else if (!pickedOffer) {
                 tr.setAttribute('data-composed-ukupno', '');
             }
             const nultaJc = tr.querySelector('[data-oc-nulta="cena"] .js-oc-nulta-value');
@@ -6799,7 +6821,7 @@ document.addEventListener('click', function (e) {
             if (nultaJc || nultaUk) {
                 const raw = (composed && composed.nulta_cena !== undefined && composed.nulta_cena !== null && composed.nulta_cena !== '')
                     ? composed.nulta_cena
-                    : (pickedOffer ? composed.cena : null);
+                    : (pickedOffer && composed ? composed.cena : null);
                 const rawUk = (composed && composed.nulta_ukupno !== undefined && composed.nulta_ukupno !== null && composed.nulta_ukupno !== '')
                     ? composed.nulta_ukupno
                     : null;
@@ -6812,12 +6834,15 @@ document.addEventListener('click', function (e) {
                 }
                 if (pickedOffer && raw !== null && raw !== undefined && raw !== '') {
                     tr.setAttribute('data-nulta-cena', String(raw));
-                } else {
+                } else if (!pickedOffer) {
                     tr.setAttribute('data-nulta-cena', '');
                 }
                 let saFi = (composed && composed.nulta_sa_fi !== undefined && composed.nulta_sa_fi !== null && composed.nulta_sa_fi !== '')
                     ? Number(composed.nulta_sa_fi)
                     : NaN;
+                if (!Number.isFinite(saFi) && unitOut !== null && unitOut !== undefined && unitOut !== '') {
+                    saFi = Number(unitOut);
+                }
                 if (!Number.isFinite(saFi) && raw !== null && raw !== undefined && raw !== '') {
                     const fiNow = (composed && composed.nulta_fi !== undefined && composed.nulta_fi !== null && composed.nulta_fi !== '')
                         ? Number(composed.nulta_fi)
@@ -6826,29 +6851,45 @@ document.addEventListener('click', function (e) {
                 }
                 const qtyNow = parseAmountText(tr.getAttribute('data-oc-kolicina') || '');
                 const targetRoleNulta = (composed && composed.jc_role) ? composed.jc_role : 'cena';
-                tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="cena_rad"], [data-oc-predmer-kind="cena_materijal"], [data-oc-predmer-kind="ukupno"]').forEach(function (el) {
+                const partRadN = composed && composed.cena_rad != null && composed.cena_rad !== '' ? Number(composed.cena_rad) : NaN;
+                const partMatN = composed && composed.cena_materijal != null && composed.cena_materijal !== '' ? Number(composed.cena_materijal) : NaN;
+                tr.querySelectorAll('.js-oc-cell-value[data-oc-predmer-kind="cena"], .js-oc-cell-value[data-oc-predmer-kind="cena_rad"], .js-oc-cell-value[data-oc-predmer-kind="cena_materijal"], .js-oc-cell-value[data-oc-predmer-kind="ukupno"]').forEach(function (el) {
                     const kind = el.getAttribute('data-oc-predmer-kind');
                     const jcRole = el.getAttribute('data-oc-jc-role') || ((kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal') ? kind : '');
                     const original = el.getAttribute('data-oc-original');
                     if (!pickedOffer || !Number.isFinite(saFi)) {
-                        el.textContent = original !== null && original !== '' ? original : '—';
+                        if (!pickedOffer) el.textContent = original !== null && original !== '' ? original : '—';
                         return;
                     }
                     if (kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal') {
-                        // Ne diraj ručno unetu JC materijala/rada.
                         if (jcRole === 'cena_rad' || jcRole === 'cena_materijal') {
                             const n = el.closest('td') && el.closest('td').querySelector('.js-oc-cell-note-text');
                             if (n && String(n.textContent || '').trim() !== '') return;
-                            const cur = String(el.getAttribute('data-oc-original') || el.textContent || '').trim();
-                            if (cur !== '' && cur !== '—') return;
                         }
-                        const writeThis = jcRole === targetRoleNulta
-                            || (targetRoleNulta === 'cena' && (jcRole === 'cena' || jcRole === ''));
-                        if (writeThis) el.textContent = fmt(saFi);
+                        let paint = null;
+                        if (jcRole === 'cena_rad' && Number.isFinite(partRadN)) paint = partRadN;
+                        else if (jcRole === 'cena_materijal' && Number.isFinite(partMatN)) paint = partMatN;
+                        else if (jcRole === 'cena_rad' && targetRoleNulta === 'cena_rad') paint = saFi;
+                        else if (jcRole === 'cena_materijal' && targetRoleNulta === 'cena_materijal') paint = saFi;
+                        else if (jcRole === 'cena' || jcRole === '') {
+                            if (Number.isFinite(partRadN) || Number.isFinite(partMatN)) {
+                                paint = (Number.isFinite(partRadN) ? partRadN : 0) + (Number.isFinite(partMatN) ? partMatN : 0);
+                            } else if (targetRoleNulta === 'cena' || targetRoleNulta === '') {
+                                paint = saFi;
+                            }
+                        }
+                        if (paint !== null && Number.isFinite(paint)) {
+                            el.textContent = fmt(paint);
+                            el.setAttribute('data-oc-original', fmt(paint));
+                            el.classList.add('fw-semibold');
+                            const td = el.closest('td');
+                            if (td) td.classList.remove('oc-cell-has-izmena');
+                        }
                         return;
                     }
                     const ukSa = Number.isFinite(qtyNow) ? saFi * qtyNow : saFi;
                     el.textContent = fmt(ukSa);
+                    el.setAttribute('data-oc-original', fmt(ukSa));
                 });
                 if (pickedOffer && Number.isFinite(saFi)) {
                     tr.setAttribute('data-composed-cena', String(saFi));
@@ -6870,8 +6911,9 @@ document.addEventListener('click', function (e) {
             const partMat = composed.cena_materijal != null && composed.cena_materijal !== '' ? Number(composed.cena_materijal) : splitMat;
             const hasPartRad = Number.isFinite(partRad);
             const hasPartMat = Number.isFinite(partMat);
-            const targetRole = composed.jc_role || 'cena';
-            tr.querySelectorAll('[data-oc-predmer-kind="cena"], [data-oc-predmer-kind="cena_rad"], [data-oc-predmer-kind="cena_materijal"], [data-oc-predmer-kind="ukupno"]').forEach((el) => {
+            const targetRole = (composed && composed.jc_role) || 'cena';
+            const unitNum = unitOut != null && unitOut !== '' ? Number(unitOut) : NaN;
+            tr.querySelectorAll('.js-oc-cell-value[data-oc-predmer-kind="cena"], .js-oc-cell-value[data-oc-predmer-kind="cena_rad"], .js-oc-cell-value[data-oc-predmer-kind="cena_materijal"], .js-oc-cell-value[data-oc-predmer-kind="ukupno"]').forEach((el) => {
                 const kind = el.getAttribute('data-oc-predmer-kind');
                 const jcRole = el.getAttribute('data-oc-jc-role') || ((kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal') ? kind : '');
                 const original = el.getAttribute('data-oc-original');
@@ -6882,9 +6924,12 @@ document.addEventListener('click', function (e) {
                 const isJcKind = kind === 'cena' || kind === 'cena_rad' || kind === 'cena_materijal';
                 const noteEl = td ? td.querySelector('.js-oc-cell-note-text') : null;
                 const hasPartNote = !!(noteEl && String(noteEl.textContent || '').trim() !== '');
-                // Ručni upis u rad/materijal ima prednost nad pečatom/izborom ponude.
+                // Ručni upis u rad/materijal: prikaži note/part kao primarni broj (ne ostavljaj precrtan original).
                 if (hasPartNote && (jcRole === 'cena_rad' || jcRole === 'cena_materijal')) {
-                    el.textContent = text === '' || text === null ? '—' : String(text);
+                    const notePrimary = String(noteEl.textContent || '').trim();
+                    el.textContent = notePrimary !== '' ? notePrimary : (text === '' || text === null ? '—' : String(text));
+                    el.classList.add('fw-semibold');
+                    if (td) td.classList.remove('oc-cell-has-izmena');
                     return;
                 }
                 let writeVal = null;
@@ -6893,36 +6938,40 @@ document.addEventListener('click', function (e) {
                         writeVal = partRad;
                     } else if (jcRole === 'cena_materijal' && hasPartMat) {
                         writeVal = partMat;
-                    } else if (jcRole === 'cena_rad' && targetRole === 'cena_rad' && composed.cena != null && composed.cena !== '') {
-                        writeVal = Number(composed.cena);
-                    } else if (jcRole === 'cena_materijal' && targetRole === 'cena_materijal' && composed.cena != null && composed.cena !== '') {
-                        writeVal = Number(composed.cena);
+                    } else if (jcRole === 'cena_rad' && targetRole === 'cena_rad' && Number.isFinite(unitNum)) {
+                        writeVal = unitNum;
+                    } else if (jcRole === 'cena_materijal' && targetRole === 'cena_materijal' && Number.isFinite(unitNum)) {
+                        writeVal = unitNum;
                     } else if ((jcRole === 'cena' || jcRole === '') && (hasPartRad || hasPartMat)) {
                         writeVal = (hasPartRad ? partRad : 0) + (hasPartMat ? partMat : 0);
-                    } else if ((jcRole === 'cena' || jcRole === '') && (targetRole === 'cena' || targetRole === '') && composed.cena != null && composed.cena !== '') {
-                        writeVal = Number(composed.cena);
+                    } else if ((jcRole === 'cena' || jcRole === '') && (targetRole === 'cena' || targetRole === '') && Number.isFinite(unitNum)) {
+                        writeVal = unitNum;
                     }
                 }
                 if (writeVal !== null && Number.isFinite(writeVal)) {
                     text = fmt(writeVal);
-                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
+                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && composed && composed.ukupno !== null && composed.ukupno !== undefined && composed.ukupno !== '') {
                     text = fmt(composed.ukupno);
-                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && (composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
-                    const kolEl = tr.querySelector('[data-oc-predmer-kind="kolicina"]');
+                } else if (!hasIzmena && pickedOffer && kind === 'ukupno' && (!composed || composed.ukupno === null || composed.ukupno === undefined || composed.ukupno === '')) {
+                    const kolEl = tr.querySelector('.js-oc-cell-value[data-oc-predmer-kind="kolicina"]');
                     let kolN = NaN;
                     if (kolEl) {
                         let raw = String(kolEl.textContent || '').replace(/\u00a0/g, '').replace(/\s/g, '');
                         if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
                         kolN = Number(raw);
                     }
-                    const unit = Number(String(composed.cena ?? '').replace(/\s/g, '').replace(',', '.'));
-                    if (Number.isFinite(unit) && Number.isFinite(kolN)) {
-                        text = fmt(unit * kolN);
+                    if (Number.isFinite(unitNum) && Number.isFinite(kolN)) {
+                        text = fmt(unitNum * kolN);
                     }
                 } else if (hasIzmena && original !== null && original !== '') {
                     text = original;
                 }
                 el.textContent = text === '' || text === null ? '—' : String(text);
+                if (writeVal !== null && Number.isFinite(writeVal)) {
+                    el.setAttribute('data-oc-original', String(text));
+                    el.classList.add('fw-semibold');
+                    if (td) td.classList.remove('oc-cell-has-izmena');
+                }
             });
         }
 
@@ -7793,14 +7842,25 @@ document.addEventListener('click', function (e) {
                         rad: data.izmena_rad,
                         materijal: data.izmena_materijal
                     });
+                    const pickBid = data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id
+                        || (Array.isArray(data.selected_bid_ids) && data.selected_bid_ids[0])
+                        || (Array.isArray(data.selected_rad_bid_ids) && data.selected_rad_bid_ids[0])
+                        || (Array.isArray(data.selected_materijal_bid_ids) && data.selected_materijal_bid_ids[0])
+                        || null;
                     const composedPick = Object.assign({}, data.composed || {
-                        source_bid_id: data.selected_bid_id || data.selected_rad_bid_id || data.selected_materijal_bid_id || null,
                         cena: null,
                         ukupno: null
                     }, {
+                        // Composer često vrati source_bid_id=null iako je red izabran — forsiraј ID iz selekcije.
+                        source_bid_id: (data.composed && data.composed.source_bid_id) || pickBid,
+                        source_bid_ids: (data.composed && data.composed.source_bid_ids)
+                            || [pickBid].filter(Boolean),
                         jc_role: jcRole || (slot === 'rad' ? 'cena_rad' : (slot === 'materijal' ? 'cena_materijal' : 'cena')),
                         cena_rad: data.cena_rad != null ? data.cena_rad : (data.composed && data.composed.cena_rad),
-                        cena_materijal: data.cena_materijal != null ? data.cena_materijal : (data.composed && data.composed.cena_materijal)
+                        cena_materijal: data.cena_materijal != null ? data.cena_materijal : (data.composed && data.composed.cena_materijal),
+                        nulta_sa_fi: data.composed && data.composed.nulta_sa_fi != null
+                            ? data.composed.nulta_sa_fi
+                            : (data.composed && data.composed.cena != null ? data.composed.cena : null)
                     });
                     syncPredmerFromComposed(tr, composedPick);
                     const pickedNow = (Array.isArray(data.selected_bid_ids) && data.selected_bid_ids.length)
