@@ -93,11 +93,16 @@
     @endif
     --}}
 
+    @php
+        $ocIsAdmin = (bool) ($canDeleteVariant ?? false)
+            || (auth()->user() && method_exists(auth()->user(), 'hasAnyRole') && auth()->user()->hasAnyRole(['admin', 'superadmin']));
+        $ocOnTender = (bool) $tender;
+    @endphp
     <div class="card mb-4">
         <div class="card-body">
             <h5 class="fw-semibold mb-3">Novo poređenje</h5>
             <form method="GET" action="{{ route('offer-comparison.create') }}" class="row g-3 align-items-end" id="oc-hub-form">
-                <div class="col-md-5">
+                <div class="{{ $ocOnTender ? 'col-md-10' : 'col-md-5' }}">
                     <label class="form-label">Tender <span class="text-muted fw-normal">(opciono)</span></label>
                     <select name="tender_id" id="oc-hub-tender" class="form-select">
                         <option value="">— bez tendera —</option>
@@ -108,6 +113,7 @@
                         @endforeach
                     </select>
                 </div>
+                @unless($ocOnTender)
                 <div class="col-md-5">
                     <label class="form-label">Projekat <span class="text-muted fw-normal">(opciono)</span></label>
                     <select name="project_id" id="oc-hub-project" class="form-select">
@@ -121,31 +127,58 @@
                         @endforeach
                     </select>
                 </div>
+                @endunless
                 <div class="col-md-2 d-grid gap-2">
                     <button type="submit" class="btn btn-primary">Nastavi</button>
                 </div>
             </form>
-            <div class="d-flex flex-wrap gap-2 mt-3">
-                <a href="{{ route('offer-comparison.create') }}" class="btn btn-outline-primary btn-sm">
-                    Novo poređenje bez tendera / projekta
-                </a>
-            </div>
-            <div class="small text-muted mt-2">
-                Bez konteksta: na sledećem koraku ručno okači predmer i ponude (Excel/PDF).
-                Sa tenderom/projektom: možeš i učitati dokumente sa liste upita.
-            </div>
-            @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
-            <div class="card border-primary mt-3 mb-0">
-                <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div>
-                        <div class="fw-semibold">Priprema predmera za plan izvođenja</div>
-                        <div class="small text-muted">Pregled, upload i predlog dinamike za projekat {{ $project->name }}</div>
+            @if($ocOnTender)
+                @if($ocIsAdmin)
+                    <div class="rounded border mt-3 p-2" style="background:#fff8e1;border-color:#f0e0a0 !important;">
+                        <a href="{{ route('offer-comparison.create') }}" class="btn btn-outline-primary btn-sm">
+                            Novo poređenje bez tendera / projekta
+                        </a>
+                        <div class="small text-muted mt-1 mb-0">
+                            Samo admin. Bez konteksta: na sledećem koraku ručno okači predmer i ponude (Excel/PDF).
+                        </div>
                     </div>
-                    <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-eye"></i> Otvori pripremu predmera
+                    @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
+                        <div class="rounded border mt-3 p-2" style="background:#fff8e1;border-color:#f0e0a0 !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <div class="fw-semibold">Priprema predmera za plan izvođenja</div>
+                                    <div class="small text-muted">Pregled, upload i predlog dinamike za projekat {{ $project->name }}</div>
+                                </div>
+                                <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-eye"></i> Otvori pripremu predmera
+                                </a>
+                            </div>
+                        </div>
+                    @endif
+                @endif
+            @else
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a href="{{ route('offer-comparison.create') }}" class="btn btn-outline-primary btn-sm">
+                        Novo poređenje bez tendera / projekta
                     </a>
                 </div>
-            </div>
+                <div class="small text-muted mt-2">
+                    Bez konteksta: na sledećem koraku ručno okači predmer i ponude (Excel/PDF).
+                    Sa tenderom/projektom: možeš i učitati dokumente sa liste upita.
+                </div>
+                @if($project && \App\Support\UserRoleAccess::canPreparePredmer(auth()->user()))
+                <div class="card border-primary mt-3 mb-0">
+                    <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div>
+                            <div class="fw-semibold">Priprema predmera za plan izvođenja</div>
+                            <div class="small text-muted">Pregled, upload i predlog dinamike za projekat {{ $project->name }}</div>
+                        </div>
+                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-eye"></i> Otvori pripremu predmera
+                        </a>
+                    </div>
+                </div>
+                @endif
             @endif
         </div>
     </div>
