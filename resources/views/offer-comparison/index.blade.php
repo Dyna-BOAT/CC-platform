@@ -542,7 +542,7 @@
                                                                             <th>Sheet</th>
                                                                             <th class="text-end">Nulta cena</th>
                                                                             <th class="text-end">Sa FI</th>
-                                                                            <th class="text-end"></th>
+                                                                            <th class="text-end text-nowrap" style="min-width:10rem;"></th>
                                                                         </tr>
                                                                     </thead>
                                                                     <tbody class="js-oc-fi-chart-detail-body"></tbody>
@@ -807,6 +807,37 @@
         return longer === 0 ? 1 : 1 - (dist / longer);
     }
 
+    // Zajedničke reči koje ne smeju da „zakrpe” razliku (spoljašnje ≠ unutrašnje).
+    const LABEL_STOP = {
+        ukupno: 1, suma: 1, total: 1, grupa: 1, radova: 1, radovi: 1, rad: 1,
+        i: 1, sa: 1, za: 1, od: 1, na: 1, po: 1, the: 1, and: 1
+    };
+
+    function contentTokens(core) {
+        return String(core || '').split(/\s+/).filter(function (t) {
+            return t.length >= 3 && !LABEL_STOP[t];
+        });
+    }
+
+    function tokenMatch(t, u) {
+        if (t === u) return true;
+        if (t.length >= 5 && u.length >= 5 && (t.indexOf(u) >= 0 || u.indexOf(t) >= 0)) return true;
+        return similarity(t, u) >= 0.84;
+    }
+
+    /** false = sigurno različiti pojmovi; null = nema dovoljno tokena. */
+    function tokensAlign(ca, cb) {
+        const ta = contentTokens(ca);
+        const tb = contentTokens(cb);
+        if (!ta.length || !tb.length) return null;
+        function covered(from, to) {
+            return from.every(function (t) {
+                return to.some(function (u) { return tokenMatch(t, u); });
+            });
+        }
+        return covered(ta, tb) && covered(tb, ta);
+    }
+
     function labelsMatch(a, b) {
         const fa = foldLabel(a);
         const fb = foldLabel(b);
@@ -828,6 +859,9 @@
         const cb = stripEdgeNums(fb) || fb;
         if (ca === cb) return true;
 
+        // UKUPNO SPOLJAŠNJE… ≠ UKUPNO UNUTRAŠNJE… — isti prefiks, različit pojam
+        if (tokensAlign(ca, cb) === false) return false;
+
         const sim = similarity(ca, cb);
         const maxLen = Math.max(ca.length, cb.length);
         // Kraći nazivi: strožije; duži: dozvoli tipfeler (~1–2 znaka).
@@ -836,11 +870,36 @@
         return sim >= 0.78;
     }
 
-    function buildClusters(rows, mode, excluded) {
+    function buildClusters(rows, mode, excluded, assignments) {
         const active = rows.filter(function (row) {
             return !excluded.has(String(row.id));
         });
+        const assignMap = assignments || new Map();
         const clusters = [];
+
+        function findByKey(key) {
+            for (let i = 0; i < clusters.length; i++) {
+                if (clusters[i].key === key) return clusters[i];
+            }
+            return null;
+        }
+
+        function ensureCluster(key, rawLabel) {
+            let found = findByKey(key);
+            if (!found) {
+                found = {
+                    key: key,
+                    _rawLabel: rawLabel,
+                    label: rawLabel,
+                    members: [],
+                    base: 0,
+                    fi: 0
+                };
+                clusters.push(found);
+            }
+            return found;
+        }
+
         active.forEach(function (row) {
             const label = String(row.label || 'Grupa').trim() || 'Grupa';
             const sheet = String(row.sheet || '').trim();
@@ -855,23 +914,21 @@
                 });
                 return;
             }
+
+            const forced = assignMap.get(String(row.id));
             let found = null;
-            for (let i = 0; i < clusters.length; i++) {
-                if (labelsMatch(clusters[i]._rawLabel || clusters[i].label, label)) {
-                    found = clusters[i];
-                    break;
+            if (forced && forced.key) {
+                found = ensureCluster(forced.key, forced.label || label);
+            } else {
+                for (let i = 0; i < clusters.length; i++) {
+                    if (labelsMatch(clusters[i]._rawLabel || clusters[i].label, label)) {
+                        found = clusters[i];
+                        break;
+                    }
                 }
-            }
-            if (!found) {
-                found = {
-                    key: matchCore(label) || label,
-                    _rawLabel: label,
-                    label: label,
-                    members: [],
-                    base: 0,
-                    fi: 0
-                };
-                clusters.push(found);
+                if (!found) {
+                    found = ensureCluster(matchCore(label) || label, label);
+                }
             }
             found.members.push(row);
             found.base += Number(row.base) || 0;
@@ -879,7 +936,18 @@
         });
         clusters.forEach(function (c) {
             if (mode === 'by-sheet') return;
-            c.label = pickLatinGroupLabel(c.members, c._rawLabel || c.label);
+            // Ručno dodeljena grupa: zadrži zadati latinični naziv ako nema boljeg člana.
+            const forcedLabel = (assignMap.size && c.members.some(function (m) {
+                const a = assignMap.get(String(m.id));
+                return a && a.key === c.key && a.label;
+            })) ? (function () {
+                for (let i = 0; i < c.members.length; i++) {
+                    const a = assignMap.get(String(c.members[i].id));
+                    if (a && a.key === c.key && a.label) return a.label;
+                }
+                return null;
+            })() : null;
+            c.label = pickLatinGroupLabel(c.members, forcedLabel || c._rawLabel || c.label);
             delete c._rawLabel;
         });
         clusters.sort(function (a, b) {
@@ -915,12 +983,127 @@
         let chart = null;
         let mode = 'merged';
         const excluded = new Set();
+        const assignments = new Map();
         let clusters = [];
         let openKey = '';
 
         function hideDetail() {
             openKey = '';
             if (detail) detail.classList.add('d-none');
+        }
+
+        function renderMemberActions(tdAct, member, cluster) {
+            tdAct.replaceChildren();
+            tdAct.className = 'text-end';
+            const wrap = document.createElement('div');
+            wrap.className = 'd-inline-flex flex-wrap gap-1 justify-content-end';
+
+            const btnRemove = document.createElement('button');
+            btnRemove.type = 'button';
+            btnRemove.className = 'btn btn-outline-danger btn-sm';
+            btnRemove.textContent = 'Ukloni';
+            btnRemove.title = 'Ukloni ovaj naziv iz zbira';
+            btnRemove.addEventListener('click', function () {
+                excluded.add(String(member.id));
+                assignments.delete(String(member.id));
+                draw();
+            });
+
+            const btnMove = document.createElement('button');
+            btnMove.type = 'button';
+            btnMove.className = 'btn btn-outline-primary btn-sm';
+            btnMove.textContent = 'Prebaci';
+            btnMove.title = 'Prebaci u drugu grupu ili kreiraj novu';
+            btnMove.addEventListener('click', function () {
+                openMoveUi(tdAct, member, cluster);
+            });
+
+            wrap.appendChild(btnRemove);
+            wrap.appendChild(btnMove);
+            tdAct.appendChild(wrap);
+        }
+
+        function openMoveUi(tdAct, member, fromCluster) {
+            tdAct.replaceChildren();
+            const box = document.createElement('div');
+            box.className = 'd-flex flex-column gap-1 text-start';
+            box.style.minWidth = '12rem';
+
+            const sel = document.createElement('select');
+            sel.className = 'form-select form-select-sm';
+            const ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = 'Izaberi grupu…';
+            sel.appendChild(ph);
+            clusters.forEach(function (c) {
+                if (c.key === fromCluster.key) return;
+                const o = document.createElement('option');
+                o.value = c.key;
+                o.textContent = c.label + (c.members.length > 1 ? ' (' + c.members.length + ')' : '');
+                o.setAttribute('data-label', c.label);
+                sel.appendChild(o);
+            });
+            const oNew = document.createElement('option');
+            oNew.value = '__new__';
+            oNew.textContent = '＋ Kreiraj novu…';
+            sel.appendChild(oNew);
+
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.className = 'form-control form-control-sm d-none';
+            nameInput.placeholder = 'Naziv nove grupe (latinica)';
+            nameInput.value = toLatinDisplay(member.label);
+
+            sel.addEventListener('change', function () {
+                const isNew = sel.value === '__new__';
+                nameInput.classList.toggle('d-none', !isNew);
+                if (isNew) nameInput.focus();
+            });
+
+            const btns = document.createElement('div');
+            btns.className = 'd-flex gap-1 justify-content-end';
+            const ok = document.createElement('button');
+            ok.type = 'button';
+            ok.className = 'btn btn-primary btn-sm';
+            ok.textContent = 'Sačuvaj';
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-outline-secondary btn-sm';
+            cancel.textContent = 'Otkaži';
+            cancel.addEventListener('click', function () {
+                renderMemberActions(tdAct, member, fromCluster);
+            });
+            ok.addEventListener('click', function () {
+                let key = '';
+                let label = '';
+                if (sel.value === '__new__') {
+                    label = String(nameInput.value || '').trim();
+                    if (!label) {
+                        nameInput.classList.remove('d-none');
+                        nameInput.focus();
+                        return;
+                    }
+                    label = toLatinDisplay(label);
+                    key = 'manual:' + (matchCore(label) || label);
+                } else if (sel.value) {
+                    key = sel.value;
+                    const opt = sel.options[sel.selectedIndex];
+                    label = (opt && opt.getAttribute('data-label')) || (opt && opt.textContent) || key;
+                } else {
+                    sel.focus();
+                    return;
+                }
+                assignments.set(String(member.id), { key: key, label: label });
+                excluded.delete(String(member.id));
+                openKey = key;
+                draw();
+            });
+            btns.appendChild(cancel);
+            btns.appendChild(ok);
+            box.appendChild(sel);
+            box.appendChild(nameInput);
+            box.appendChild(btns);
+            tdAct.appendChild(box);
         }
 
         function showDetail(cluster) {
@@ -954,17 +1137,7 @@
                     tdFi.className = 'text-end text-nowrap';
                     tdFi.textContent = fmtMoney(member.fi);
                     const tdAct = document.createElement('td');
-                    tdAct.className = 'text-end';
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'btn btn-outline-danger btn-sm';
-                    btn.textContent = 'Ukloni';
-                    btn.title = 'Ukloni ovaj naziv iz zbira';
-                    btn.addEventListener('click', function () {
-                        excluded.add(String(member.id));
-                        draw();
-                    });
-                    tdAct.appendChild(btn);
+                    renderMemberActions(tdAct, member, cluster);
                     tr.appendChild(tdLabel);
                     tr.appendChild(tdSheet);
                     tr.appendChild(tdBase);
@@ -975,7 +1148,7 @@
         }
 
         function draw() {
-            clusters = buildClusters(rows, mode, excluded);
+            clusters = buildClusters(rows, mode, excluded, assignments);
             const series = {
                 labels: clusters.map(function (c) {
                     const n = c.members.length;
@@ -1042,7 +1215,7 @@
                                     if (cluster.members.length > 8) {
                                         lines.push('… +' + (cluster.members.length - 8) + ' još');
                                     }
-                                    lines.push('Klikni traku za listu i uklanjanje.');
+                                    lines.push('Klikni traku za listu, uklanjanje ili prebacivanje.');
                                     return lines;
                                 },
                                 label: function (ctx) {
@@ -1080,6 +1253,7 @@
         if (restoreBtn) {
             restoreBtn.addEventListener('click', function () {
                 excluded.clear();
+                assignments.clear();
                 draw();
             });
         }
