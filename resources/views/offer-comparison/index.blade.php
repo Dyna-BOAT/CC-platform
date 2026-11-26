@@ -440,7 +440,7 @@
                                                     <thead class="table-light">
                                                         <tr>
                                                             <th>Sheet</th>
-                                                            <th class="text-end">Izlazna (bez FI)</th>
+                                                            <th class="text-end">Nulta cena</th>
                                                             <th class="text-center text-nowrap" style="min-width:5rem;">FI %</th>
                                                             <th class="text-end">Sa FI</th>
                                                         </tr>
@@ -492,15 +492,44 @@
                                                     $fiRecap['sheets'],
                                                     fn ($sheetRecap) => ($sheetRecap['groups'] ?? []) !== []
                                                 ));
+                                                $groupChartRows = [];
+                                                foreach ($groupSheets as $sheetRecap) {
+                                                    foreach (($sheetRecap['groups'] ?? []) as $groupRecap) {
+                                                        $groupChartRows[] = [
+                                                            'sheet' => (string) ($sheetRecap['label'] ?? ''),
+                                                            'label' => (string) ($groupRecap['label'] ?? 'Grupa'),
+                                                            'base' => (float) ($groupRecap['base'] ?? 0),
+                                                            'fi' => (float) ($groupRecap['fi'] ?? 0),
+                                                        ];
+                                                    }
+                                                }
                                             @endphp
                                             @if($groupSheets !== [])
                                                 <div class="small fw-semibold text-secondary mt-3 mb-1">Međuzbirovi i podgrupe ispod predmera</div>
+                                                @if($groupChartRows !== [])
+                                                    <div class="oc-list-fi-chart border rounded bg-white p-2 mb-2"
+                                                         data-oc-group-chart="{{ $c->id }}"
+                                                         data-oc-groups='@json($groupChartRows)'>
+                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                                            <div class="small text-muted mb-0">
+                                                                Chart sabira iste nazive grupa radova (preko sheetova) — nulta cena i sa FI.
+                                                            </div>
+                                                            <div class="btn-group btn-group-sm" role="group" aria-label="Prikaz charta">
+                                                                <button type="button" class="btn btn-outline-secondary active js-oc-fi-chart-mode" data-mode="merged">Isti nazivi</button>
+                                                                <button type="button" class="btn btn-outline-secondary js-oc-fi-chart-mode" data-mode="by-sheet">Po sheetu</button>
+                                                            </div>
+                                                        </div>
+                                                        <div style="position:relative;height:min(22rem, 55vh);">
+                                                            <canvas id="oc-list-fi-chart-{{ $c->id }}" aria-label="Uporedna rekapitulacija grupa radova"></canvas>
+                                                        </div>
+                                                    </div>
+                                                @endif
                                                 <div class="table-responsive">
                                                     <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
                                                         <thead class="table-light">
                                                             <tr>
                                                                 <th>Grupa radova</th>
-                                                                <th class="text-end">Izlazna (bez FI)</th>
+                                                                <th class="text-end">Nulta cena</th>
                                                                 <th class="text-center text-nowrap" style="min-width:5rem;">FI %</th>
                                                                 <th class="text-end">Sa FI</th>
                                                             </tr>
@@ -580,13 +609,163 @@
 (function () {
     const tender = document.getElementById('oc-hub-tender');
     const project = document.getElementById('oc-hub-project');
-    if (!tender || !project) return;
-    tender.addEventListener('change', function () {
-        if (tender.value) project.value = '';
-    });
-    project.addEventListener('change', function () {
-        if (project.value) tender.value = '';
-    });
+    if (tender && project) {
+        tender.addEventListener('change', function () {
+            if (tender.value) project.value = '';
+        });
+        project.addEventListener('change', function () {
+            if (project.value) tender.value = '';
+        });
+    }
+})();
+
+(function () {
+    function ensureChartJs(done) {
+        if (typeof Chart !== 'undefined') {
+            done();
+            return;
+        }
+        const existing = document.querySelector('script[src*="chart.js"]');
+        if (existing) {
+            existing.addEventListener('load', done);
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+        s.onload = done;
+        document.head.appendChild(s);
+    }
+
+    function normGroupName(label) {
+        return String(label || '')
+            .replace(/\u00a0/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    function fmtMoney(n) {
+        return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
+    }
+
+    function buildSeries(rows, mode) {
+        const map = new Map();
+        rows.forEach(function (row) {
+            const label = String(row.label || 'Grupa').trim() || 'Grupa';
+            const sheet = String(row.sheet || '').trim();
+            const key = mode === 'by-sheet'
+                ? (sheet + ' · ' + label)
+                : normGroupName(label);
+            const display = mode === 'by-sheet'
+                ? (sheet !== '' ? (sheet + ' · ' + label) : label)
+                : label;
+            let hit = map.get(key);
+            if (!hit) {
+                hit = { label: display, base: 0, fi: 0 };
+                map.set(key, hit);
+            }
+            hit.base += Number(row.base) || 0;
+            hit.fi += Number(row.fi) || 0;
+        });
+        const items = Array.from(map.values()).sort(function (a, b) {
+            return (b.fi || b.base) - (a.fi || a.base);
+        });
+        return {
+            labels: items.map(function (i) { return i.label; }),
+            base: items.map(function (i) { return Math.round(i.base * 100) / 100; }),
+            fi: items.map(function (i) { return Math.round(i.fi * 100) / 100; })
+        };
+    }
+
+    function bootChart(root) {
+        const canvas = root.querySelector('canvas');
+        if (!canvas || typeof Chart === 'undefined') return;
+        let rows = [];
+        try {
+            rows = JSON.parse(root.getAttribute('data-oc-groups') || '[]');
+        } catch (e) {
+            rows = [];
+        }
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        let chart = null;
+        let mode = 'merged';
+
+        function draw() {
+            const series = buildSeries(rows, mode);
+            const cfg = {
+                type: 'bar',
+                data: {
+                    labels: series.labels,
+                    datasets: [
+                        {
+                            label: 'Nulta cena',
+                            data: series.base,
+                            backgroundColor: 'rgba(108, 117, 125, 0.75)',
+                            borderWidth: 0
+                        },
+                        {
+                            label: 'Sa FI',
+                            data: series.fi,
+                            backgroundColor: 'rgba(13, 110, 253, 0.8)',
+                            borderWidth: 0
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            ticks: {
+                                callback: function (v) { return fmtMoney(v); }
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                autoSkip: false,
+                                font: { size: 11 }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    return (ctx.dataset.label || '') + ': ' + fmtMoney(ctx.parsed.x);
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+            if (chart) {
+                chart.data = cfg.data;
+                chart.update();
+                return;
+            }
+            chart = new Chart(canvas, cfg);
+        }
+
+        root.querySelectorAll('.js-oc-fi-chart-mode').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                root.querySelectorAll('.js-oc-fi-chart-mode').forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                mode = btn.getAttribute('data-mode') || 'merged';
+                draw();
+            });
+        });
+
+        draw();
+    }
+
+    function bootAll() {
+        document.querySelectorAll('[data-oc-group-chart]').forEach(bootChart);
+    }
+
+    ensureChartJs(bootAll);
 })();
 </script>
 @endsection
