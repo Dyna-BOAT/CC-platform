@@ -2859,6 +2859,9 @@ class OfferComparisonController extends Controller
             'margin_percent' => 'required|numeric|min:-100|max:1000',
             'line_ids' => 'required|array|min:1|max:5000',
             'line_ids.*' => 'integer',
+            // Jedinične sa grida (Excel ćelija) — fallback kad value.cena nije popunjena.
+            'units' => 'nullable|array',
+            'units.*' => 'nullable|numeric',
         ]);
 
         $bid = $comparison->bids()->whereKey((int) $data['bid_id'])->first();
@@ -2867,6 +2870,13 @@ class OfferComparisonController extends Controller
 
         $lineIds = array_values(array_unique(array_map('intval', $data['line_ids'])));
         $lines = $comparison->lines()->whereIn('id', $lineIds)->with('values')->get()->keyBy('id');
+        $clientUnits = [];
+        foreach ($data['units'] ?? [] as $unitLineId => $unitAmount) {
+            if (! is_numeric($unitAmount)) {
+                continue;
+            }
+            $clientUnits[(int) $unitLineId] = (float) $unitAmount;
+        }
         $margin = round((float) $data['margin_percent'], 4);
         $format = OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
         $stavke = [];
@@ -2893,6 +2903,12 @@ class OfferComparisonController extends Controller
                 $restamped++;
             }
             $unit = $this->stampUnitPrice($comparison, $line, $bid);
+            if ($unit === null && array_key_exists((int) $line->id, $clientUnits)) {
+                $clientUnit = $clientUnits[(int) $line->id];
+                if (is_finite($clientUnit) && $clientUnit >= 0) {
+                    $unit = $clientUnit;
+                }
+            }
             if ($unit === null) {
                 $withoutUnit++;
                 continue;
@@ -3332,6 +3348,51 @@ class OfferComparisonController extends Controller
         $value = $line->valueForBid($bidId);
         if ($value && $value->cena !== null && $value->cena !== '') {
             return (float) $value->cena;
+        }
+
+        // Isto što grid prikazuje: jedinična iz Excel ćelije kad value.cena nije uparena.
+        return $this->stampUnitFromExcelCells($comparison, $line, $value);
+    }
+
+    private function stampUnitFromExcelCells(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        ?\App\Models\OfferComparisonLineValue $value
+    ): ?float {
+        if (! $value) {
+            return null;
+        }
+        $headers = is_array($value->excel_headers) ? array_values($value->excel_headers) : [];
+        $cells = is_array($value->excel_cells) ? array_values($value->excel_cells) : [];
+        if ($headers === [] || $cells === []) {
+            return null;
+        }
+
+        $indexes = [];
+        foreach ($headers as $index => $header) {
+            $kind = \App\Support\PredmerHeaderColumns::kind(is_scalar($header) ? (string) $header : '');
+            if (\App\Support\PredmerHeaderColumns::isUnitPriceKind($kind)) {
+                $indexes[] = (int) $index;
+            }
+        }
+        $predmerCenaIdx = $this->predmerColumnIndex($comparison, $line, 'cena');
+        if ($predmerCenaIdx !== null) {
+            $indexes[] = (int) $predmerCenaIdx;
+        }
+        $indexes = array_values(array_unique($indexes));
+
+        foreach ($indexes as $index) {
+            if (! array_key_exists($index, $cells)) {
+                continue;
+            }
+            $text = \App\Support\PredmerHeaderColumns::scalarLabel($cells[$index]);
+            $parsed = LocalizedNumber::parse($text);
+            if ($parsed === null) {
+                $parsed = ManualCalcPrice::fromText($text);
+            }
+            if ($parsed !== null && is_finite($parsed)) {
+                return (float) $parsed;
+            }
         }
 
         return null;

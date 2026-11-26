@@ -3919,11 +3919,20 @@
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-CSRF-TOKEN': csrf ? (csrf.getAttribute('content') || '') : ''
             },
-            body: JSON.stringify({
-                bid_id: Number(stampBidId),
-                margin_percent: margin,
-                line_ids: stampRows.map(function (row) { return Number(row.lineId); })
-            })
+            body: JSON.stringify((function () {
+                const units = {};
+                stampRows.forEach(function (row) {
+                    const unit = stampPrimaryUnit(row);
+                    if (unit === null || unit === undefined) return;
+                    units[String(row.lineId)] = Number(unit);
+                });
+                return {
+                    bid_id: Number(stampBidId),
+                    margin_percent: margin,
+                    line_ids: stampRows.map(function (row) { return Number(row.lineId); }),
+                    units: units
+                };
+            })())
         }).then(function (res) {
             return res.json().then(function (data) { return { ok: res.ok, data: data }; });
         }).then(async function (out) {
