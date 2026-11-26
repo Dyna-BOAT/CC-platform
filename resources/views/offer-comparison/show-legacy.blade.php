@@ -2522,14 +2522,14 @@
 </div>
 
 <div class="modal fade" id="ocStampModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Pečat — <span id="oc-stamp-title">ponuda</span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-2">Pregled označenih jediničnih (klik / Ctrl / Shift). FI % obračunava izlaznu jediničnu: JC ponude × (1 + FI / 100), pa ukupno × količina.</p>
+                <p class="small text-muted mb-2">Pregled označenih jediničnih (klik / Ctrl / Shift). FI % obračunava izlaznu jediničnu: JC ponude × (1 + FI / 100).</p>
                 <div id="oc-stamp-all" class="border rounded p-2 mb-2 d-none">
                     <p class="small mb-2">Nijedna jedinična nije označena.</p>
                     <button type="button" class="btn btn-sm btn-outline-dark" id="oc-stamp-all-btn">Sve jedinične ove ponude</button>
@@ -2550,7 +2550,6 @@
                                 <th>Opis</th>
                                 <th class="text-end">Jedinična ponude</th>
                                 <th class="text-end">Izlazna jedinična</th>
-                                <th class="text-end">Izlazno ukupno</th>
                             </tr>
                         </thead>
                         <tbody id="oc-stamp-rows"></tbody>
@@ -3343,6 +3342,50 @@
         return null;
     }
 
+    function stampShortOpis(text, maxLen) {
+        const limit = maxLen || 72;
+        let t = String(text || '').replace(/\s+/g, ' ').trim();
+        if (t === '' || t === '—' || t === '-' || t.toLowerCase() === 'isto') return '';
+        if (t.length <= limit) return t;
+        return t.slice(0, Math.max(1, limit - 1)).trimEnd() + '…';
+    }
+
+    function stampRowOpis(tr) {
+        if (!tr) return { short: '', full: '' };
+        let full = String(tr.getAttribute('data-oc-opis') || '').replace(/\s+/g, ' ').trim();
+        if (full === '') {
+            const fieldTd = tr.querySelector('td[data-oc-field="opis"] .js-oc-cell-value, td[data-oc-field="opis"]');
+            if (fieldTd) full = String(fieldTd.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+        if (full === '') {
+            const opisTh = grid.querySelector('thead th[data-oc-field="opis"]');
+            const col = opisTh ? opisTh.getAttribute('data-oc-predmer-col') : null;
+            if (col !== null && col !== '') {
+                const cell = tr.querySelector('td[data-oc-col="g-' + col + '"] .js-oc-cell-value, td[data-oc-col="g-' + col + '"]');
+                if (cell) full = String(cell.textContent || '').replace(/\s+/g, ' ').trim();
+            }
+        }
+        if (full === '' && stampBidId) {
+            const offerOpisTh = grid.querySelector('thead th[data-bid-col="' + stampBidId + '"][data-bid-kind="opis"]');
+            if (offerOpisTh) {
+                const ths = Array.from(offerOpisTh.parentElement.querySelectorAll('th'));
+                const idx = ths.indexOf(offerOpisTh);
+                if (idx >= 0) {
+                    const tds = tr.children;
+                    if (tds[idx]) {
+                        const raw = String(tds[idx].textContent || '').replace(/\s+/g, ' ').trim();
+                        if (raw && raw.toLowerCase() !== 'isto' && raw !== '—') full = raw;
+                    }
+                }
+            }
+        }
+        if (full === '') {
+            const pinOpis = tr.querySelector('td.oc-pin-opis .js-oc-cell-value, td[data-oc-pin="p-2"] .js-oc-cell-value');
+            if (pinOpis) full = String(pinOpis.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+        return { short: stampShortOpis(full, 72), full: full };
+    }
+
     function rowFromUnitCell(td, allowEmpty) {
         const tr = td.closest('tr.js-cmp-row');
         if (!tr || !rowIsOnScreen(tr)) return null;
@@ -3354,10 +3397,12 @@
         const role = td.getAttribute('data-oc-jc-role') || 'cena';
         const prices = {};
         prices[role] = cena;
+        const opisInfo = stampRowOpis(tr);
         return {
             lineId: lineId,
             sifra: tr.getAttribute('data-oc-sifra') || '',
-            opis: tr.getAttribute('data-oc-opis') || '',
+            opis: opisInfo.short,
+            opisFull: opisInfo.full,
             cena: cena,
             prices: prices,
             kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || ''),
@@ -3395,10 +3440,12 @@
             const role = td.getAttribute('data-oc-jc-role') || 'cena';
             let row = byLine.get(lineId);
             if (!row) {
+                const opisInfo = stampRowOpis(tr);
                 row = {
                     lineId: lineId,
                     sifra: tr.getAttribute('data-oc-sifra') || '',
-                    opis: tr.getAttribute('data-oc-opis') || '',
+                    opis: opisInfo.short,
+                    opisFull: opisInfo.full,
                     cena: null,
                     prices: {},
                     kolicina: parseAmount(tr.getAttribute('data-oc-kolicina') || ''),
@@ -3665,23 +3712,79 @@
         });
     }
 
+    function paintStampHead() {
+        if (!stampHead) return;
+        stampIdHeaders = stampIdentityHeaders();
+        stampJcCols = stampOfferJcColumns(stampBidId);
+        stampHead.replaceChildren();
+        const appendTh = function (label, endAlign) {
+            const th = document.createElement('th');
+            if (endAlign) th.className = 'text-end';
+            th.textContent = label;
+            stampHead.appendChild(th);
+        };
+        appendTh(stampIdHeaders.sifra || 'Šifra', false);
+        const opisTh = document.createElement('th');
+        opisTh.textContent = stampIdHeaders.opis || 'Opis';
+        opisTh.style.minWidth = '12rem';
+        opisTh.style.maxWidth = '18rem';
+        stampHead.appendChild(opisTh);
+        stampJcCols.forEach(function (col) {
+            appendTh(col.label, true);
+        });
+        stampJcCols.forEach(function (col) {
+            appendTh('Izlazna · ' + col.label, true);
+        });
+    }
+
     function paintRows() {
+        paintStampHead();
         rowsBody.replaceChildren();
         const margin = parseAmount(marginInput.value);
         const factor = margin === null ? null : (1 + margin / 100);
+        const jcCols = stampJcCols.length ? stampJcCols : [{ role: 'cena', label: 'Jedinična ponude' }];
         stampRows.forEach(function (row) {
             const tr = document.createElement('tr');
-            const margined = (row.cena !== null && factor !== null) ? Math.round(row.cena * factor * 100) / 100 : null;
-            const ukupno = (margined !== null && row.kolicina !== null) ? Math.round(margined * row.kolicina * 10000) / 10000 : null;
-            [row.sifra || '—', row.opis || '—', fmtMoney(row.cena), fmtMoney(margined), fmtMoney(ukupno)].forEach(function (text, index) {
+            const prices = row.prices || {};
+            const appendTd = function (text, endAlign, opts) {
                 const td = document.createElement('td');
-                if (index >= 2) td.className = 'text-end';
+                if (endAlign) td.className = 'text-end';
                 td.textContent = text;
+                if (opts && opts.title) td.title = opts.title;
+                if (opts && opts.minWidth) td.style.minWidth = opts.minWidth;
+                if (opts && opts.maxWidth) {
+                    td.style.maxWidth = opts.maxWidth;
+                    td.style.whiteSpace = 'normal';
+                    td.style.wordBreak = 'break-word';
+                }
                 tr.appendChild(td);
+            };
+            appendTd(row.sifra || '—', false);
+            const opisShort = row.opis || stampShortOpis(row.opisFull || '', 72) || '—';
+            const opisFull = row.opisFull || row.opis || '';
+            appendTd(opisShort, false, {
+                title: opisFull,
+                minWidth: '12rem',
+                maxWidth: '18rem'
+            });
+            jcCols.forEach(function (col) {
+                const unit = prices[col.role];
+                const value = (unit !== null && unit !== undefined)
+                    ? unit
+                    : (jcCols.length === 1 ? row.cena : null);
+                appendTd(fmtMoney(value), true);
+            });
+            jcCols.forEach(function (col) {
+                const unit = prices[col.role];
+                const value = (unit !== null && unit !== undefined)
+                    ? unit
+                    : (jcCols.length === 1 ? row.cena : null);
+                const margined = (value !== null && factor !== null) ? Math.round(value * factor * 100) / 100 : null;
+                appendTd(fmtMoney(margined), true);
             });
             rowsBody.appendChild(tr);
         });
-        const pricedCount = stampRows.filter(function (row) { return row.cena !== null; }).length;
+        const pricedCount = stampRows.filter(function (row) { return stampPrimaryUnit(row) !== null; }).length;
         saveBtn.disabled = pricedCount === 0 || margin === null;
         if (emptyEl) emptyEl.classList.toggle('d-none', pricedCount > 0);
     }
@@ -3697,6 +3800,8 @@
         }
         if (session !== stampSession || !grid.classList.contains('oc-stamp-mode')) return;
         markStampTargets();
+        stampIdHeaders = stampIdentityHeaders();
+        stampJcCols = stampOfferJcColumns(stampBidId);
         const pickedRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
         const restampedCount = pickedRows.filter(function (row) { return lineStampedForBid(row.lineId, stampBidId); }).length;
         stampRows = pickedRows;
@@ -3764,7 +3869,7 @@
     saveBtn.addEventListener('click', function () {
         const url = grid.getAttribute('data-stamp-url') || '';
         const margin = parseAmount(marginInput.value);
-        const pricedRows = stampRows.filter(function (row) { return row.cena !== null; });
+        const pricedRows = stampRows.filter(function (row) { return stampPrimaryUnit(row) !== null; });
         showNote(errorEl, '');
         showNote(okEl, '');
         if (pricedRows.length === 0) {
