@@ -519,54 +519,54 @@
                                                 @if($groupChartRows !== [])
                                                     <div class="modal fade" id="oc-fi-chart-modal-{{ $c->id }}" tabindex="-1"
                                                          aria-labelledby="oc-fi-chart-modal-label-{{ $c->id }}" aria-hidden="true">
-                                                        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                                                        <div class="modal-dialog modal-fullscreen">
                                                             <div class="modal-content">
-                                                                <div class="modal-header py-2">
-                                                                    <h5 class="modal-title fs-6" id="oc-fi-chart-modal-label-{{ $c->id }}">
+                                                                <div class="modal-header">
+                                                                    <h5 class="modal-title" id="oc-fi-chart-modal-label-{{ $c->id }}">
                                                                         Chart — uporedna rekapitulacija grupa
                                                                     </h5>
                                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                                                 </div>
-                                                                <div class="modal-body">
+                                                                <div class="modal-body oc-fi-chart-modal-body">
                                                                     <div class="oc-list-fi-chart"
                                                                          data-oc-group-chart="{{ $c->id }}"
                                                                          data-oc-groups='@json($groupChartRows)'>
-                                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                                                                            <div class="small text-muted mb-0" style="max-width:36rem;">
+                                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                                                                            <div class="text-muted mb-0" style="max-width:42rem;">
                                                                                 Sabira ćirilicu/latinicu i slične nazive. Klik na traku → lista, ukloni ili prebaci.
                                                                             </div>
                                                                             <div class="btn-group" role="group" aria-label="Prikaz charta">
-                                                                                <button type="button" class="btn btn-outline-secondary btn-sm active js-oc-fi-chart-mode" data-mode="merged">
+                                                                                <button type="button" class="btn btn-outline-secondary active js-oc-fi-chart-mode" data-mode="merged">
                                                                                     Slični nazivi
                                                                                 </button>
-                                                                                <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-mode" data-mode="by-sheet">
+                                                                                <button type="button" class="btn btn-outline-secondary js-oc-fi-chart-mode" data-mode="by-sheet">
                                                                                     Po sheetu
                                                                                 </button>
                                                                             </div>
                                                                         </div>
-                                                                        <div style="position:relative;height:min(28rem, 60vh);">
+                                                                        <div class="js-oc-fi-chart-canvas-wrap oc-fi-chart-canvas-wrap">
                                                                             <canvas id="oc-list-fi-chart-{{ $c->id }}" aria-label="Uporedna rekapitulacija grupa radova"></canvas>
                                                                         </div>
-                                                                        <div class="js-oc-fi-chart-detail border rounded mt-3 p-2 d-none" style="background:#f8f9fa;">
-                                                                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                                                                        <div class="js-oc-fi-chart-detail border rounded mt-3 p-3 d-none" style="background:#f8f9fa;">
+                                                                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
                                                                                 <div>
-                                                                                    <div class="small fw-semibold js-oc-fi-chart-detail-title">Grupa</div>
-                                                                                    <div class="small text-muted js-oc-fi-chart-detail-sum"></div>
+                                                                                    <div class="fw-semibold js-oc-fi-chart-detail-title">Grupa</div>
+                                                                                    <div class="text-muted js-oc-fi-chart-detail-sum"></div>
                                                                                 </div>
-                                                                                <div class="d-flex flex-wrap gap-1">
-                                                                                    <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-restore">Vrati sve u zbir</button>
-                                                                                    <button type="button" class="btn btn-outline-dark btn-sm js-oc-fi-chart-detail-close">Zatvori listu</button>
+                                                                                <div class="d-flex flex-wrap gap-2">
+                                                                                    <button type="button" class="btn btn-outline-secondary js-oc-fi-chart-restore">Vrati sve u zbir</button>
+                                                                                    <button type="button" class="btn btn-outline-dark js-oc-fi-chart-detail-close">Zatvori listu</button>
                                                                                 </div>
                                                                             </div>
                                                                             <div class="table-responsive">
-                                                                                <table class="table table-sm table-bordered mb-0 bg-white">
+                                                                                <table class="table table-bordered mb-0 bg-white oc-fi-chart-detail-table">
                                                                                     <thead class="table-light">
                                                                                         <tr>
                                                                                             <th>Naziv u zbiru</th>
                                                                                             <th>Sheet</th>
                                                                                             <th class="text-end">Nulta cena</th>
                                                                                             <th class="text-end">Sa FI</th>
-                                                                                            <th class="text-end text-nowrap" style="min-width:10rem;"></th>
+                                                                                            <th class="text-end text-nowrap" style="min-width:11rem;"></th>
                                                                                         </tr>
                                                                                     </thead>
                                                                                     <tbody class="js-oc-fi-chart-detail-body"></tbody>
@@ -659,6 +659,19 @@
 .oc-list-fi-toggle .bi-chevron-down { transition: transform .15s ease; }
 .oc-list-fi-toggle[aria-expanded="true"] .bi-chevron-down { transform: rotate(-180deg); }
 .oc-list-fi-table td[title] { cursor: help; }
+.oc-fi-chart-modal-body { padding: 1.25rem 1.5rem 1.75rem; }
+.oc-fi-chart-canvas-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 22rem;
+    height: calc(100vh - 12rem);
+}
+.oc-fi-chart-detail-table > :not(caption) > * > * {
+    padding: 0.9rem 1.1rem;
+    vertical-align: middle;
+    font-size: 1rem;
+}
+.oc-fi-chart-detail-table tbody tr:hover { background: #f1f3f5; }
 </style>
 <script>
 (function () {
@@ -1028,7 +1041,7 @@
 
             const btnRemove = document.createElement('button');
             btnRemove.type = 'button';
-            btnRemove.className = 'btn btn-outline-danger btn-sm';
+            btnRemove.className = 'btn btn-outline-danger';
             btnRemove.textContent = 'Ukloni';
             btnRemove.title = 'Ukloni ovaj naziv iz zbira';
             btnRemove.addEventListener('click', function () {
@@ -1039,7 +1052,7 @@
 
             const btnMove = document.createElement('button');
             btnMove.type = 'button';
-            btnMove.className = 'btn btn-outline-primary btn-sm';
+            btnMove.className = 'btn btn-outline-primary';
             btnMove.textContent = 'Prebaci';
             btnMove.title = 'Prebaci u drugu grupu ili kreiraj novu';
             btnMove.addEventListener('click', function () {
@@ -1185,6 +1198,13 @@
                 base: clusters.map(function (c) { return Math.round(c.base * 100) / 100; }),
                 fi: clusters.map(function (c) { return Math.round(c.fi * 100) / 100; })
             };
+            const chartWrap = root.querySelector('.js-oc-fi-chart-canvas-wrap') || canvas.parentElement;
+            if (chartWrap) {
+                const rowPx = 56;
+                const needed = Math.max(clusters.length, 1) * rowPx + 100;
+                const viewport = Math.max(320, Math.floor(window.innerHeight - 180));
+                chartWrap.style.height = Math.max(needed, Math.min(viewport, Math.max(needed, viewport * 0.85))) + 'px';
+            }
             const cfg = {
                 type: 'bar',
                 data: {
@@ -1194,13 +1214,17 @@
                             label: 'Nulta cena',
                             data: series.base,
                             backgroundColor: 'rgba(108, 117, 125, 0.75)',
-                            borderWidth: 0
+                            borderWidth: 0,
+                            categoryPercentage: 0.78,
+                            barPercentage: 0.92
                         },
                         {
                             label: 'Sa FI',
                             data: series.fi,
                             backgroundColor: 'rgba(13, 110, 253, 0.8)',
-                            borderWidth: 0
+                            borderWidth: 0,
+                            categoryPercentage: 0.78,
+                            barPercentage: 0.92
                         }
                     ]
                 },
@@ -1208,6 +1232,7 @@
                     indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
+                    layout: { padding: { top: 8, bottom: 8, left: 4, right: 12 } },
                     onClick: function (evt, elements) {
                         if (!elements || !elements.length) return;
                         const idx = elements[0].index;
@@ -1217,19 +1242,28 @@
                     scales: {
                         x: {
                             ticks: {
-                                callback: function (v) { return fmtMoney(v); }
+                                callback: function (v) { return fmtMoney(v); },
+                                font: { size: 13 }
                             }
                         },
                         y: {
                             ticks: {
                                 autoSkip: false,
-                                font: { size: 11 }
-                            }
+                                font: { size: 14 },
+                                padding: 10
+                            },
+                            grid: { drawTicks: true }
                         }
                     },
                     plugins: {
-                        legend: { position: 'bottom' },
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 18, font: { size: 13 }, boxWidth: 14, boxHeight: 14 }
+                        },
                         tooltip: {
+                            bodyFont: { size: 13 },
+                            titleFont: { size: 14 },
+                            padding: 12,
                             callbacks: {
                                 afterBody: function (items) {
                                     if (!items || !items.length) return [];
