@@ -786,7 +786,11 @@
                                 @php
                                     $headerKindForRole = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
                                     $headerRole = null;
-                                    if ($headerKindForRole === 'ukupno' || ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk)) {
+                                    if ($headerKindForRole === 'ukupno' || (
+                                        $blockFormulaUk !== null
+                                        && (int) $headerIndex === (int) $blockFormulaUk
+                                        && ! in_array($headerKindForRole, ['cena', 'cena_rad', 'cena_materijal', 'kolicina', 'jm', 'opis'], true)
+                                    )) {
                                         $headerRole = 'Cena ukupno';
                                     } elseif ($headerKindForRole === 'cena_rad' || ($blockFormulaCenaRad !== null && (int) $headerIndex === (int) $blockFormulaCenaRad)) {
                                         $headerRole = 'JC rad';
@@ -809,9 +813,11 @@
                                         $headerField = 'cena';
                                     } elseif ($blockFormulaCenaMat !== null && (int) $headerIndex === (int) $blockFormulaCenaMat) {
                                         $headerField = 'cena';
-                                    } elseif ($blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena) {
+                                    } elseif ($blockFormulaCena !== null && (int) $headerIndex === (int) $blockFormulaCena
+                                        && $headerKindForRole !== 'ukupno') {
                                         $headerField = 'cena';
-                                    } elseif ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk) {
+                                    } elseif ($blockFormulaUk !== null && (int) $headerIndex === (int) $blockFormulaUk
+                                        && ! in_array($headerKindForRole, ['cena', 'cena_rad', 'cena_materijal'], true)) {
                                         $headerField = 'ukupno';
                                     } elseif ($blockFormulaJm !== null && (int) $headerIndex === (int) $blockFormulaJm) {
                                         $headerField = 'jm';
@@ -1167,11 +1173,20 @@
                                     $offerUnitRaw = (float) ($fiSplitClient['rad']['unit'] ?? 0) + (float) ($fiSplitClient['mat']['unit'] ?? 0);
                                 }
                             }
-                            if ($fiSplitClient === null && $pecatNaIzboru && isset($pecatLinija['cena']) && is_numeric($pecatLinija['cena'])) {
+                            $pecatHasUnit = $pecatNaIzboru
+                                && isset($pecatLinija['cena'])
+                                && is_numeric($pecatLinija['cena']);
+                            if ($fiSplitClient === null && $pecatHasUnit) {
+                                // Pečat već nosi JC × (1+FI/100) — prikaži to, ne računaj ponovo preko nulte.
                                 $marginedUnit = (float) $pecatLinija['cena'];
                                 $marginedTotal = isset($pecatLinija['ukupno']) && is_numeric($pecatLinija['ukupno'])
                                     ? (float) $pecatLinija['ukupno']
                                     : $marginedTotal;
+                                $writeSelectedToPredmer = true;
+                                $showFiOnPredmer = $appliedFi !== null;
+                                if (isset($pecatLinija['unit']) && is_numeric($pecatLinija['unit'])) {
+                                    $offerUnitRaw = (float) $pecatLinija['unit'];
+                                }
                             }
                             $predmerJcIzmena = is_array($comparison->meta['predmer_jc_izmena'][(string) $lineId] ?? null)
                                 ? $comparison->meta['predmer_jc_izmena'][(string) $lineId]
@@ -1179,12 +1194,16 @@
                             if (! isset($offerUnitRaw)) {
                                 $offerUnitRaw = null;
                             }
-                            if ($fiSplitClient === null) {
+                            if ($fiSplitClient === null && $offerUnitRaw === null) {
                                 $offerUnitRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices))
                                     ? $composedCenaRaw
                                     : null;
                             }
-                            if ($fiSplitClient === null && is_array($predmerJcIzmena) && isset($predmerJcIzmena['cena']) && is_numeric($predmerJcIzmena['cena'])) {
+                            $hasPredmerJcIzmena = $fiSplitClient === null
+                                && is_array($predmerJcIzmena)
+                                && isset($predmerJcIzmena['cena'])
+                                && is_numeric($predmerJcIzmena['cena']);
+                            if ($hasPredmerJcIzmena) {
                                 $marginedUnit = (float) $predmerJcIzmena['cena'];
                                 $marginedTotal = isset($predmerJcIzmena['ukupno']) && is_numeric($predmerJcIzmena['ukupno'])
                                     ? (float) $predmerJcIzmena['ukupno']
@@ -1192,8 +1211,12 @@
                                 if (isset($predmerJcIzmena['unit']) && is_numeric($predmerJcIzmena['unit'])) {
                                     $offerUnitRaw = (float) $predmerJcIzmena['unit'];
                                 }
+                                $writeSelectedToPredmer = true;
+                                $showFiOnPredmer = isset($predmerJcIzmena['margin_percent']) || $appliedFi !== null;
                             }
-                            if ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) {
+                            // Izbor bez pečata/izmene: FI iz nulte / TEP 0 na sirovu JC.
+                            if ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)
+                                && ! $pecatHasUnit && ! $hasPredmerJcIzmena && $fiSplitClient === null) {
                                 $nultaPercentNow = \App\Support\NultaKalkulacija::percent($comparison, (int) $lineId);
                                 $marginedUnit = \App\Support\OfferPriceFormat::round(
                                     \App\Support\NultaKalkulacija::withFi($composedCenaRaw, $nultaPercentNow),
@@ -1203,7 +1226,16 @@
                                     ? round($formulaQty * (float) $marginedUnit, 4)
                                     : null;
                                 $writeSelectedToPredmer = true;
+                                $showFiOnPredmer = $nultaPercentNow !== null || $appliedFi !== null;
                                 $offerUnitRaw = $composedCenaRaw;
+                            } elseif ($hasOfferSelection && empty($hidePredmerPrices) && ($pecatHasUnit || $hasPredmerJcIzmena || $fiSplitClient !== null)) {
+                                $writeSelectedToPredmer = true;
+                                if ($appliedFi !== null) {
+                                    $showFiOnPredmer = true;
+                                }
+                                if ($offerUnitRaw === null && $composedCenaRaw !== null) {
+                                    $offerUnitRaw = $composedCenaRaw;
+                                }
                             }
                             $composedCena = $marginedUnit !== null ? $fmtPrice($marginedUnit) : null;
                             $composedUkupno = $marginedTotal !== null ? $fmtPrice($marginedTotal) : null;
@@ -1309,16 +1341,17 @@
                                         $formulaText = is_string($formulaRaw) && str_starts_with(ltrim($formulaRaw), '=') ? ltrim($formulaRaw) : '';
                                         $headerKind = \App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($headerLabel));
                                         $isUkupnoCell = $headerKind === 'ukupno'
-                                            || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk && ! in_array($headerKind, ['kolicina', 'cena', 'opis', 'jm'], true));
+                                            || ($blockFormulaUk !== null && (int) $cellIndex === (int) $blockFormulaUk
+                                                && ! in_array($headerKind, ['kolicina', 'cena', 'cena_rad', 'cena_materijal', 'opis', 'jm'], true));
                                         $isKolicinaCell = $headerKind === 'kolicina'
                                             || ($blockFormulaKol !== null && (int) $cellIndex === (int) $blockFormulaKol);
                                         $isJmCell = $headerKind === 'jm'
                                             || ($blockFormulaJm !== null && (int) $cellIndex === (int) $blockFormulaJm);
                                         $isCenaCell = ! $isUkupnoCell && ! $isKolicinaCell && ! $isJmCell && (
                                             in_array($headerKind, ['cena', 'cena_rad', 'cena_materijal'], true)
-                                            || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena)
-                                            || ($blockFormulaCenaRad !== null && (int) $cellIndex === (int) $blockFormulaCenaRad)
-                                            || ($blockFormulaCenaMat !== null && (int) $cellIndex === (int) $blockFormulaCenaMat)
+                                            || ($blockFormulaCena !== null && (int) $cellIndex === (int) $blockFormulaCena && $headerKind !== 'ukupno')
+                                            || ($blockFormulaCenaRad !== null && (int) $cellIndex === (int) $blockFormulaCenaRad && $headerKind !== 'ukupno')
+                                            || ($blockFormulaCenaMat !== null && (int) $cellIndex === (int) $blockFormulaCenaMat && $headerKind !== 'ukupno')
                                         );
                                         $isPriceCell = $isCenaCell || $isUkupnoCell;
                                         $blankPriceColumn = ! empty($predmerOnly) && $isPriceCell;
@@ -1343,6 +1376,13 @@
                                         $splitMatOut = is_array($fiSplitClient ?? null) && isset($fiSplitClient['mat']['out']) && is_numeric($fiSplitClient['mat']['out'])
                                             ? (float) $fiSplitClient['mat']['out']
                                             : null;
+                                        // Pečat: izlazne JC rad/mat sa koeficijentom.
+                                        if ($splitRadOut === null && is_array($pecatLinija ?? null) && isset($pecatLinija['cena_rad']) && is_numeric($pecatLinija['cena_rad'])) {
+                                            $splitRadOut = (float) $pecatLinija['cena_rad'];
+                                        }
+                                        if ($splitMatOut === null && is_array($pecatLinija ?? null) && isset($pecatLinija['cena_materijal']) && is_numeric($pecatLinija['cena_materijal'])) {
+                                            $splitMatOut = (float) $pecatLinija['cena_materijal'];
+                                        }
                                         // Isti FI na R+M: differingMargins je null — ipak izračunaj delove za prikaz kolona.
                                         if ($splitRadOut === null && $splitMatOut === null
                                             && (int) ($selectedRad ?? 0) > 0 && (int) ($selectedMat ?? 0) > 0

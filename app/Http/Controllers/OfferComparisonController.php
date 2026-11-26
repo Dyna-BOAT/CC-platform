@@ -4050,6 +4050,35 @@ class OfferComparisonController extends Controller
     {
         $grid = $this->excelGridForLine($comparison, $line);
         $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $accept = function (?int $index) use ($headers, $role): ?int {
+            if ($index === null) {
+                return null;
+            }
+            $i = (int) $index;
+            if ($i < 0 || $i >= count($headers)) {
+                return null;
+            }
+            $kind = \App\Support\PredmerHeaderColumns::kind(
+                \App\Support\PredmerHeaderColumns::scalarLabel($headers[$i] ?? '')
+            );
+            // JC nikad u kolonu ukupno/količina/JM; ukupno nikad u JC kolonu.
+            if (in_array($role, ['cena', 'cena_rad', 'cena_materijal'], true)
+                && in_array($kind, ['ukupno', 'kolicina', 'jm', 'opis', 'isporuka'], true)) {
+                return null;
+            }
+            if ($role === 'ukupno' && \App\Support\PredmerHeaderColumns::isUnitPriceKind($kind)) {
+                return null;
+            }
+            if ($role === 'cena_rad' && $kind === 'cena_materijal') {
+                return null;
+            }
+            if ($role === 'cena_materijal' && $kind === 'cena_rad') {
+                return null;
+            }
+
+            return $i;
+        };
+
         $choice = $this->valueColumnChoice($comparison, $line);
         $explicit = is_array($choice) && is_array($choice['explicit'] ?? null) ? $choice['explicit'] : [];
         $choiceKey = match ($role) {
@@ -4063,7 +4092,10 @@ class OfferComparisonController extends Controller
             && isset($choice[$choiceKey])
             && $choice[$choiceKey] !== ''
             && $choice[$choiceKey] !== null) {
-            return (int) $choice[$choiceKey];
+            $hit = $accept((int) $choice[$choiceKey]);
+            if ($hit !== null) {
+                return $hit;
+            }
         }
         $formula = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
         $formulaKey = match ($role) {
@@ -4079,19 +4111,31 @@ class OfferComparisonController extends Controller
             $wanted = $this->headerSlug($formulaLabel);
             foreach ($headers as $index => $header) {
                 if ($wanted !== '' && $this->headerSlug($header) === $wanted) {
-                    return (int) $index;
+                    $hit = $accept((int) $index);
+                    if ($hit !== null) {
+                        return $hit;
+                    }
                 }
             }
         }
 
         if (is_array($choice) && isset($choice[$choiceKey]) && $choice[$choiceKey] !== '' && $choice[$choiceKey] !== null) {
-            return (int) $choice[$choiceKey];
+            $hit = $accept((int) $choice[$choiceKey]);
+            if ($hit !== null) {
+                return $hit;
+            }
         }
         if ($role === 'cena' && is_array($grid) && isset($grid['cena_index']) && $grid['cena_index'] !== '' && $grid['cena_index'] !== null) {
-            return (int) $grid['cena_index'];
+            $hit = $accept((int) $grid['cena_index']);
+            if ($hit !== null) {
+                return $hit;
+            }
         }
         if ($role === 'ukupno' && is_array($grid) && isset($grid['ukupno_index']) && $grid['ukupno_index'] !== '' && $grid['ukupno_index'] !== null) {
-            return (int) $grid['ukupno_index'];
+            $hit = $accept((int) $grid['ukupno_index']);
+            if ($hit !== null) {
+                return $hit;
+            }
         }
 
         $kind = match ($role) {
@@ -4102,7 +4146,10 @@ class OfferComparisonController extends Controller
         };
         foreach ($headers as $index => $header) {
             if (\App\Support\PredmerHeaderColumns::kind(\App\Support\PredmerHeaderColumns::scalarLabel($header)) === $kind) {
-                return (int) $index;
+                $hit = $accept((int) $index);
+                if ($hit !== null) {
+                    return $hit;
+                }
             }
         }
 
@@ -4546,6 +4593,40 @@ class OfferComparisonController extends Controller
             $radIndex = $this->predmerColumnIndex($comparison, $line, 'cena_rad');
             $matIndex = $this->predmerColumnIndex($comparison, $line, 'cena_materijal');
             $cenaIndex = $this->predmerColumnIndex($comparison, $line, 'cena');
+            $ukupnoIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
+            $excelGrid = $this->excelGridForLine($comparison, $line);
+            $gridHeaders = is_array($row['headers'] ?? null)
+                ? array_values($row['headers'])
+                : (is_array($excelGrid['headers'] ?? null) ? array_values($excelGrid['headers']) : []);
+            $headerKindAt = static function (?int $index) use ($gridHeaders): string {
+                if ($index === null || ! array_key_exists($index, $gridHeaders)) {
+                    return 'other';
+                }
+
+                return \App\Support\PredmerHeaderColumns::kind(
+                    \App\Support\PredmerHeaderColumns::scalarLabel($gridHeaders[$index] ?? '')
+                );
+            };
+            // Sudar mapiranja: jedinična ne sme u kolonu ukupno (i obrnuto).
+            if ($cenaIndex !== null && $ukupnoIndex !== null && (int) $cenaIndex === (int) $ukupnoIndex) {
+                if ($headerKindAt($cenaIndex) === 'ukupno') {
+                    $cenaIndex = null;
+                } else {
+                    $ukupnoIndex = null;
+                }
+            }
+            if ($radIndex !== null && $ukupnoIndex !== null && (int) $radIndex === (int) $ukupnoIndex) {
+                $radIndex = $headerKindAt($radIndex) === 'ukupno' ? null : $radIndex;
+                if ($radIndex !== null) {
+                    $ukupnoIndex = null;
+                }
+            }
+            if ($matIndex !== null && $ukupnoIndex !== null && (int) $matIndex === (int) $ukupnoIndex) {
+                $matIndex = $headerKindAt($matIndex) === 'ukupno' ? null : $matIndex;
+                if ($matIndex !== null) {
+                    $ukupnoIndex = null;
+                }
+            }
             $writeCombined = $parts['combined'] ?? ($price['cena'] ?? null);
             $sheetChoice = $this->valueColumnChoice($comparison, $line);
             $sheetExplicit = is_array($sheetChoice) && is_array($sheetChoice['explicit'] ?? null) ? $sheetChoice['explicit'] : [];
@@ -4600,8 +4681,15 @@ class OfferComparisonController extends Controller
                 }
             }
 
-            $ukupnoIndex = $this->predmerColumnIndex($comparison, $line, 'ukupno');
-            if ($ukupnoIndex !== null && array_key_exists($ukupnoIndex, $cells) && array_key_exists('ukupno', $price)) {
+            if ($ukupnoIndex !== null
+                && array_key_exists($ukupnoIndex, $cells)
+                && array_key_exists('ukupno', $price)
+                && $ukupnoIndex !== $cenaIndex
+                && $ukupnoIndex !== $radIndex
+                && $ukupnoIndex !== $matIndex
+                && $headerKindAt($ukupnoIndex) !== 'cena'
+                && $headerKindAt($ukupnoIndex) !== 'cena_rad'
+                && $headerKindAt($ukupnoIndex) !== 'cena_materijal') {
                 $cells[$ukupnoIndex] = $price['ukupno'] === null ? '' : OfferPriceFormat::format($price['ukupno'], $format);
             }
             $row['cells'] = $cells;

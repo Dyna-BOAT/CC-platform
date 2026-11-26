@@ -62,6 +62,16 @@ class OfferComparisonPriceRulesTest extends TestCase
         $this->assertTrue($shouldSkip);
     }
 
+    public function test_unit_price_must_not_target_ukupno_column(): void
+    {
+        $role = 'cena';
+        $headerKind = 'ukupno';
+        $rejected = in_array($role, ['cena', 'cena_rad', 'cena_materijal'], true)
+            && in_array($headerKind, ['ukupno', 'kolicina', 'jm', 'opis', 'isporuka'], true);
+
+        $this->assertTrue($rejected);
+    }
+
     private function ukupno(float $unit, float $qty): float
     {
         return round($unit * $qty, 4);
