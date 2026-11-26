@@ -4908,8 +4908,20 @@ document.addEventListener('click', function (e) {
         const options = opts || {};
         const tools = host.querySelector('.js-oc-cell-tools');
         let note = host.querySelector('.js-oc-cell-note');
-        const editor = host.querySelector('.js-oc-cell-editor');
-        if (!tools || !editor || cellNoteUrl === '') {
+        let editor = host.querySelector('.js-oc-cell-editor');
+        if (!tools || cellNoteUrl === '') {
+            window.alert('Ćelija nema alatke za čuvanje (tools/url).');
+            return Promise.resolve(false);
+        }
+        // Digitron može da pošalje text bez otvorenog editora.
+        if (!editor && options.text !== undefined && options.text !== null) {
+            editor = document.createElement('div');
+            editor.className = 'js-oc-cell-editor d-none';
+            editor.innerHTML = '<input type="text" class="form-control form-control-sm js-oc-cell-input" value="">';
+            host.appendChild(editor);
+        }
+        if (!editor) {
+            window.alert('Ćelija nema editor — osveži stranicu i probaj ponovo.');
             return Promise.resolve(false);
         }
         if (!note) {
@@ -4946,11 +4958,20 @@ document.addEventListener('click', function (e) {
             }
             return Promise.resolve(true);
         }
-        if (host.getAttribute('data-oc-note-saving') === '1') {
+        if (host.getAttribute('data-oc-note-saving') === '1' && !options.force) {
             // Already saving from Enter/blur — keep editor closed.
             return Promise.resolve(true);
         }
         host.setAttribute('data-oc-note-saving', '1');
+        // Optimistički prikaz odmah — korisnik vidi broj i pre odgovora servera.
+        const optimistic = amountAfterEquals(text);
+        const paintEl = host.querySelector('.js-oc-cell-value, .js-oc-pick-value');
+        if (paintEl && text !== '') {
+            const painted = Number.isFinite(optimistic) ? fmtPrice(optimistic) : text;
+            paintEl.textContent = painted;
+            paintEl.setAttribute('data-oc-original', painted);
+            host.classList.remove('oc-cell-has-izmena');
+        }
         const matchKey = tools.getAttribute('data-match-key') || '';
         const cellKey = tools.getAttribute('data-cell-key') || '';
         const kindEl = host.querySelector('[data-oc-predmer-kind]');
@@ -5006,17 +5027,12 @@ document.addEventListener('click', function (e) {
         }).then(function (result) {
             if (!result.ok) {
                 const msg = (result.data && (result.data.message || (result.data.errors && JSON.stringify(result.data.errors)))) || 'Izmena nije sačuvana';
+                window.alert(msg);
                 const hint = document.getElementById('oc-autosave-hint');
                 if (hint) {
-                    const prev = hint.textContent;
                     hint.textContent = msg;
                     hint.classList.add('text-danger');
                     hint.classList.remove('text-muted', 'text-success');
-                    setTimeout(function () {
-                        hint.textContent = prev || 'Čuva se odmah';
-                        hint.classList.add('text-muted');
-                        hint.classList.remove('text-danger', 'text-success');
-                    }, 2200);
                 }
                 return false;
             }
@@ -5035,17 +5051,13 @@ document.addEventListener('click', function (e) {
                 }, 1600);
             }
             return true;
-        }).catch(function () {
-            // Timeout/mreža: note je često već upisan — bez alert popup-a.
+        }).catch(function (err) {
+            window.alert('Čuvanje nije uspelo (mreža/timeout). Probaj ponovo.');
             const hint = document.getElementById('oc-autosave-hint');
             if (hint) {
-                const prev = hint.textContent;
-                hint.textContent = 'Čuvam… ako ne vidiš izmenu, osveži';
-                hint.classList.add('text-muted');
-                hint.classList.remove('text-success', 'text-danger');
-                setTimeout(function () {
-                    hint.textContent = prev || 'Čuva se odmah';
-                }, 2200);
+                hint.textContent = 'Čuvanje nije uspelo';
+                hint.classList.add('text-danger');
+                hint.classList.remove('text-muted', 'text-success');
             }
             return false;
         }).finally(function () {

@@ -2173,27 +2173,33 @@ class OfferComparisonController extends Controller
         } else {
             $hintRole = $detectedRole;
         }
-        // Brzi put: JC rad/materijal — samo napomena + ćelija u blobu, bez teškog sync-a.
+        // Brzi put: JC rad/materijal — napomena + poseban meta ključ za prikaz + blob.
         if (in_array($hintRole, ['cena_rad', 'cena_materijal'], true) && preg_match('/^g:(\d+)$/', $cellKey, $partMatch)) {
             $partIndex = (int) $partMatch[1];
             $entered = $text === '' ? null : (ManualCalcPrice::fromText($text) ?? LocalizedNumber::parse($text));
             $format = \App\Support\OfferPriceFormat::normalize($comparison->meta['price_format'] ?? null);
             $display = $entered !== null ? \App\Support\OfferPriceFormat::format($entered, $format) : $text;
-            if ($display !== '') {
-                $this->persistLightCellNote($comparison, $matchKey, $cellKey, is_array($savedNote) ? array_merge($savedNote, ['text' => $display]) : $savedNote);
+            $noteForStore = $savedNote;
+            if ($display !== '' && is_array($savedNote)) {
+                $noteForStore = array_merge($savedNote, ['text' => $display]);
+            }
+            $this->persistLightCellNote($comparison, $matchKey, $cellKey, $noteForStore);
+            $this->persistPredmerPartIzmena($comparison, $line, $hintRole, $entered, $display);
+            try {
                 $this->persistPartPriceInSheetBlob($comparison, $line, $partIndex, $display, $entered);
-            } elseif ($text === '') {
-                $this->persistPartPriceInSheetBlob($comparison, $line, $partIndex, '', null);
+            } catch (\Throwable $e) {
+                report($e);
             }
             $saved = is_array($comparison->meta['cell_notes'][$matchKey][$cellKey] ?? null)
                 ? $comparison->meta['cell_notes'][$matchKey][$cellKey]
-                : $savedNote;
+                : $noteForStore;
 
             return response()->json([
-                'text' => is_array($saved) ? (string) ($saved['text'] ?? '') : $display,
+                'ok' => true,
+                'text' => $display !== '' ? $display : (is_array($saved) ? (string) ($saved['text'] ?? '') : ''),
                 'name' => is_array($saved) ? (string) ($saved['name'] ?? '') : '',
                 'at' => is_array($saved) ? (string) ($saved['at'] ?? '') : '',
-                'has_history' => CellNoteHistory::entries(is_array($saved) ? $saved : null) !== [],
+                'has_history' => true,
                 'formula_cells' => [],
                 'calc_phases' => ['predmer' => true, 'excel_formulas' => false],
                 'formula_pending' => false,
@@ -3759,6 +3765,48 @@ class OfferComparisonController extends Controller
             $notes[$matchKey] = $rowNotes;
         }
         $meta['cell_notes'] = $notes;
+        $comparison->update(['meta' => $meta]);
+        $comparison->setAttribute('meta', $meta);
+        $comparison->syncOriginalAttribute('meta');
+    }
+
+    /**
+     * Poseban light-meta upis JC rad/materijal — blade uvek čita ovo za prikaz.
+     */
+    private function persistPredmerPartIzmena(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $role,
+        ?float $cena,
+        string $displayText
+    ): void {
+        $comparison->refresh();
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if ($blobStore->tableReady()) {
+            $meta = $blobStore->stripHeavy($meta);
+            $meta['sheet_blobs'] = 1;
+        }
+        $map = is_array($meta['predmer_part_izmena'] ?? null) ? $meta['predmer_part_izmena'] : [];
+        $lineKey = (string) $line->id;
+        $row = is_array($map[$lineKey] ?? null) ? $map[$lineKey] : [];
+        if ($displayText === '' && $cena === null) {
+            unset($row[$role]);
+        } else {
+            $row[$role] = [
+                'cena' => $cena,
+                'text' => $displayText,
+                'at' => now()->format('d.m.Y H:i'),
+                'user_id' => (int) Auth::id(),
+                'name' => (string) (Auth::user()?->name ?: 'Korisnik'),
+            ];
+        }
+        if ($row === []) {
+            unset($map[$lineKey]);
+        } else {
+            $map[$lineKey] = $row;
+        }
+        $meta['predmer_part_izmena'] = $map;
         $comparison->update(['meta' => $meta]);
         $comparison->setAttribute('meta', $meta);
         $comparison->syncOriginalAttribute('meta');

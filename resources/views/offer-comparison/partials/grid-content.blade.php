@@ -1399,6 +1399,25 @@
                                         if (preg_match('/^Pečat\s+[\d,.]+\s*%:\s*izlazn/u', $cellNoteTextDual) === 1) {
                                             $cellNoteTextDual = '';
                                         }
+                                        // Ručni upis JC rad/materijal (light meta) — uvek ima prednost nad formulom/pečatom.
+                                        $partIzmenaMap = is_array($comparison->meta['predmer_part_izmena'][(string) $lineId] ?? null)
+                                            ? $comparison->meta['predmer_part_izmena'][(string) $lineId]
+                                            : [];
+                                        $partIzmena = ($jcRole && is_array($partIzmenaMap[$jcRole] ?? null))
+                                            ? $partIzmenaMap[$jcRole]
+                                            : null;
+                                        if (empty($hidePredmerPrices) && is_array($partIzmena)) {
+                                            $partText = trim((string) ($partIzmena['text'] ?? ''));
+                                            if ($partText === '' && isset($partIzmena['cena']) && is_numeric($partIzmena['cena'])) {
+                                                $partText = $fmtPrice((float) $partIzmena['cena']);
+                                            }
+                                            if ($partText !== '') {
+                                                $displayPrice = $partText;
+                                                if ($cellNoteTextDual === '') {
+                                                    $cellNoteTextDual = $partText;
+                                                }
+                                            }
+                                        }
                                         // Šifra: upisana vrednost je ono što se vidi. Original ostaje sitno, kao „Bilo”.
                                         $isSifraCell = $headerField === 'sifra' || (
                                             (int) $cellIndex === 0
