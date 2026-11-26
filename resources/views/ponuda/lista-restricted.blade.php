@@ -14,7 +14,7 @@
         <div class="d-flex gap-2">
             @if($showApprovalsLink ?? true)
                 <a href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}" class="btn btn-outline-dark btn-sm">
-                    Saglasnosti na ponude
+                    Status i odobrenja ponuda
                 </a>
             @endif
             <a href="{{ route('tenders.index') }}" class="btn btn-outline-secondary btn-sm">Nazad na tendere</a>

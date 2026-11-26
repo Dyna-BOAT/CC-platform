@@ -403,15 +403,38 @@
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">Analiza ponuda</h5>
+                    @php
+                        $analizaDocsOnly = \App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user());
+                    @endphp
                     <p class="card-text text-muted small flex-grow-1">
-                        {{ \App\Support\TenderTeamAccess::isDocumentationRestrictedUser(auth()->user())
+                        {{ $analizaDocsOnly
                             ? 'Evidencija postojanja ponuda i saglasnosti, bez pristupa dokumentima i cenama'
-                            : 'Saglasnosti na ponude po grupama radova i poređenje Excel-a' }}
+                            : 'Nova uporedna analiza (grid) — predmer i Excel ponude po grupama radova, kao na tenderu za izlaznu ponudu' }}
                     </p>
                     <div class="d-grid gap-2">
-                        <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
-                            Otvori analizu ponuda
-                        </a>
+                        @if($analizaDocsOnly)
+                            <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}" class="btn btn-outline-dark btn-sm">
+                                Otvori analizu ponuda
+                            </a>
+                        @else
+                            <a href="{{ route('offer-comparison.create', [
+                                    'tender_id' => $project->tender_id,
+                                    'project_id' => $project->id,
+                                    'predmer_projekat' => 1,
+                                ]) }}"
+                               class="btn btn-primary btn-sm"
+                               title="Uporedi Excel predmer sa pristiglim Excel ponudama">
+                                Nova uporedna analiza
+                            </a>
+                            <a href="{{ route('offer-comparison.index', ['tender_id' => $project->tender_id, 'project_id' => $project->id]) }}"
+                               class="btn btn-outline-dark btn-sm">
+                                Lista analiza
+                            </a>
+                            <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}"
+                               class="btn btn-outline-secondary btn-sm">
+                                Status i odobrenja ponuda
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -6443,6 +6443,134 @@ class OfferComparisonController extends Controller
         return $this->downloadMaskedIfNeeded($comparison, $path, $filename);
     }
 
+    /**
+     * Excel sa pečatiranim / izabranim cenama jedne ponude (partner).
+     */
+    public function exportBidPrices(
+        Request $request,
+        OfferComparison $comparison,
+        OfferComparisonComposer $composer,
+        OfferComparisonExcelWriter $writer
+    ) {
+        $this->ensureTables();
+
+        $data = $request->validate([
+            'bid_id' => 'required|integer',
+            'line_ids' => 'nullable|array|max:5000',
+            'line_ids.*' => 'integer',
+        ]);
+
+        $comparison->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
+        $bid = $comparison->bids->firstWhere('id', (int) $data['bid_id']);
+        abort_unless($bid, 422, 'Ponuda nije deo ovog poređenja.');
+
+        $bidId = (int) $bid->id;
+        $pecat = is_array($comparison->meta['pecat_linije'] ?? null) ? $comparison->meta['pecat_linije'] : [];
+        $allowed = $comparison->lines->pluck('id')->map(fn ($id) => (int) $id)->flip();
+
+        $requestedIds = [];
+        foreach ($data['line_ids'] ?? [] as $id) {
+            $id = (int) $id;
+            if ($id > 0 && $allowed->has($id) && ! in_array($id, $requestedIds, true)) {
+                $requestedIds[] = $id;
+            }
+        }
+        $candidateIds = $requestedIds !== []
+            ? $requestedIds
+            : $comparison->lines->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $matchedIds = [];
+        foreach ($candidateIds as $lineId) {
+            $line = $comparison->lines->firstWhere('id', $lineId);
+            if (! $line) {
+                continue;
+            }
+            $pecatRow = is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null;
+            if (is_array($pecatRow) && (int) ($pecatRow['bid_id'] ?? 0) === $bidId) {
+                $matchedIds[] = $lineId;
+                continue;
+            }
+            $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+            if (in_array($bidId, \App\Support\OfferPriceSlots::allBidIds($slots), true)) {
+                $matchedIds[] = $lineId;
+                continue;
+            }
+            if (
+                (int) ($line->selected_bid_id ?? 0) === $bidId
+                || (int) ($line->selected_rad_bid_id ?? 0) === $bidId
+                || (int) ($line->selected_materijal_bid_id ?? 0) === $bidId
+            ) {
+                $matchedIds[] = $lineId;
+            }
+        }
+
+        if ($matchedIds === []) {
+            return back()->with('error', 'Nema pečatiranih ni izabranih cena za ovu ponudu.');
+        }
+
+        $byId = collect($composer->compose($comparison)['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
+        $lines = [];
+        $total = 0.0;
+        $partnerLabel = $bid->displayLabel();
+
+        foreach ($matchedIds as $lineId) {
+            $composed = $byId->get($lineId);
+            $lineModel = $comparison->lines->firstWhere('id', $lineId);
+            if (! is_array($composed) && ! $lineModel) {
+                continue;
+            }
+            $row = is_array($composed) ? $composed : [
+                'line_id' => $lineId,
+                'redni_broj' => $lineModel->redni_broj,
+                'sifra' => $lineModel->sifra,
+                'opis' => $lineModel->opis,
+                'jm' => $lineModel->jm,
+                'kolicina' => $lineModel->predmer_kolicina,
+                'isporuka' => $lineModel->predmer_isporuka,
+            ];
+            $row['included'] = true;
+            $row['source'] = $partnerLabel;
+            $row['oznaka'] = '';
+
+            $pecatRow = is_array($pecat[(string) $lineId] ?? null) ? $pecat[(string) $lineId] : null;
+            if (is_array($pecatRow) && (int) ($pecatRow['bid_id'] ?? 0) === $bidId) {
+                $cena = isset($pecatRow['cena']) && is_numeric($pecatRow['cena']) ? (float) $pecatRow['cena'] : null;
+                $ukupno = isset($pecatRow['ukupno']) && is_numeric($pecatRow['ukupno']) ? (float) $pecatRow['ukupno'] : null;
+                $row['cena'] = $cena;
+                $row['ukupno'] = $ukupno;
+                $row['oznaka'] = 'pečat'
+                    .(isset($pecatRow['margin_percent']) ? ' FI '.(float) $pecatRow['margin_percent'].'%' : '');
+            } else {
+                $unit = $lineModel ? $this->stampUnitPrice($comparison, $lineModel, $bid) : null;
+                $qty = $lineModel ? $this->predmerQuantity($comparison, $lineModel) : (
+                    isset($row['kolicina']) && is_numeric($row['kolicina']) ? (float) $row['kolicina'] : null
+                );
+                $row['cena'] = $unit;
+                $row['ukupno'] = ($unit !== null && $qty !== null) ? round($unit * $qty, 4) : ($row['ukupno'] ?? null);
+                $row['oznaka'] = 'izbor';
+            }
+
+            if ($row['ukupno'] !== null && $row['ukupno'] !== '') {
+                $total += (float) $row['ukupno'];
+            }
+            $lines[] = $row;
+        }
+
+        if ($lines === []) {
+            return back()->with('error', 'Nema pečatiranih ni izabranih cena za ovu ponudu.');
+        }
+
+        $sheetTitle = 'Cene '.$partnerLabel;
+        $path = $writer->write($comparison, [
+            'lines' => $lines,
+            'total' => round($total, 2),
+        ], $sheetTitle);
+        $slug = \Illuminate\Support\Str::slug(mb_substr($partnerLabel, 0, 40)) ?: 'partner';
+        $filename = $this->exportFilename($comparison, 'cene-'.$slug);
+
+        return $this->downloadMaskedIfNeeded($comparison, $path, $filename);
+    }
+
     public function downloadStyledIzlazna(
         Request $request,
         OfferComparison $comparison,

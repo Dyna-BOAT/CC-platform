@@ -1,47 +1,53 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 
+@section('title', 'Lista upita — '.$tender->name.(!empty($project) ? ' · '.$project->name : ''))
+
 @section('content')
 
-<div class="container" style="overflow:hidden;">
-    <h3 class="mt-3" style="float:left">
-        Lista poslatih upita za ponudu - tender {{ $tender->name }}
-        @if(!empty($project))
-            - projekat {{ $project->name }}
-        @endif
-    </h3>
-    <div class="m-3" style="float: right;">
-        <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener" title="Uputstvo za praćenje ponuda">
-            <small>Uputstvo</small>
-        </a>
-        <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary" style="margin-left: 10px;">
-            <small>Nazad na tendere</small>
-        </a>
-        <a class="btn btn-sm btn-outline-dark" href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
-            <small>Saglasnosti na ponude</small>
-        </a>
-        @if($tender->projects?->first()?->planStavke?->isNotEmpty())
-        <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">
-            <small>Dodaj odobrenje</small>
-        </a>
-        @endif
-        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createPonudaModal">
-            <small>+ Dodaj ponudu na listu</small>
-        </button>
-        <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
-            <small>+ Novi upit</small>
-        </a>
-        @auth
-        <form method="POST" action="{{ route('lista-upita-ponuda.import-ulazne', $tender->id) }}" class="d-inline"
-              onsubmit="return confirm('Uvesti ponude podizvođača sa Drive foldera (1.10.2 Ulazne ponude) i sa plana ugovaranja koje još nisu na listi?');">
-            @csrf
-            <button type="submit" class="btn btn-sm btn-primary" title="Skenira Drive na svim projektima tendera">
-                <small><i class="bi bi-cloud-download"></i> Uvezi ulazne ponude</small>
+<div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mt-3 mb-3">
+        <div>
+            <h2 class="h3 fw-bold mb-1">Lista poslatih upita za ponudu</h2>
+            <p class="text-muted mb-0">
+                Tender: <strong>{{ $tender->name }}</strong>
+                @if(!empty($project))
+                    · Projekat: <strong>{{ $project->name }}</strong>
+                @endif
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+            <a href="{{ route('uputstvo.pracenje-ponuda') }}" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener" title="Uputstvo za praćenje ponuda">
+                Uputstvo
+            </a>
+            <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary">
+                Nazad na tendere
+            </a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
+                Status i odobrenja ponuda
+            </a>
+            @if($tender->projects?->first()?->planStavke?->isNotEmpty())
+            <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">
+                Dodaj odobrenje
+            </a>
+            @endif
+            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createPonudaModal">
+                + Dodaj ponudu na listu
             </button>
-        </form>
-        @endauth
+            <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
+                + Novi upit
+            </a>
+            @auth
+            <form method="POST" action="{{ route('lista-upita-ponuda.import-ulazne', $tender->id) }}" class="d-inline"
+                  onsubmit="return confirm('Uvesti ponude podizvođača sa Drive foldera (1.10.2 Ulazne ponude) i sa plana ugovaranja koje još nisu na listi?');">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-primary" title="Skenira Drive na svim projektima tendera">
+                    <i class="bi bi-cloud-download"></i> Uvezi ulazne ponude
+                </button>
+            </form>
+            @endauth
+        </div>
     </div>
-    <div class="clearfix"></div>
 
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>

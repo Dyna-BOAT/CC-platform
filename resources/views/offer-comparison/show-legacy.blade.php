@@ -1639,6 +1639,7 @@
                                 <th>Komentari</th>
                                 <th>Dodatni komentar</th>
                                 <th>Popunjeno</th>
+                                <th class="text-end">Export</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1717,11 +1718,24 @@
                                         @endif
                                     </td>
                                     <td class="js-oc-bid-percent" data-bid-id="{{ $bid->id }}">{{ $bidPercent }}%</td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-dark js-oc-export-bid-prices"
+                                                data-bid-id="{{ $bid->id }}"
+                                                title="Excel: pečatirane / izabrane cene ove ponude">
+                                            <i class="bi bi-file-earmark-excel"></i> Export Excel
+                                        </button>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                <form method="POST" action="{{ route('offer-comparison.export-bid-prices', $comparison) }}" id="oc-export-bid-prices-form" class="d-none">
+                    @csrf
+                    <input type="hidden" name="bid_id" id="oc-export-bid-id" value="">
+                    <div id="oc-export-bid-line-ids"></div>
+                </form>
             </div>
             </div>
         </div>
@@ -6688,17 +6702,21 @@ document.addEventListener('click', function (e) {
 
         const obradaBtn = document.getElementById('oc-download-obrada');
         const obradaForm = document.getElementById('oc-obrada-download-form');
+        function collectVisibleLineIds() {
+            const ids = [];
+            document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
+                if (tr.style.display === 'none') return;
+                const id = tr.getAttribute('data-line-id');
+                if (id) ids.push(id);
+            });
+            return ids;
+        }
         if (obradaBtn && obradaForm) {
             obradaBtn.addEventListener('click', () => {
                 const idsHost = document.getElementById('oc-obrada-line-ids');
                 if (!idsHost) return;
                 idsHost.innerHTML = '';
-                const ids = [];
-                document.querySelectorAll('#oc-cmp-scroll .js-cmp-row').forEach((tr) => {
-                    if (tr.style.display === 'none') return;
-                    const id = tr.getAttribute('data-line-id');
-                    if (id) ids.push(id);
-                });
+                const ids = collectVisibleLineIds();
                 if (ids.length === 0) {
                     alert('Nema vidljivih pozicija za preuzimanje.');
                     return;
@@ -6713,6 +6731,27 @@ document.addEventListener('click', function (e) {
                 obradaForm.submit();
             });
         }
+
+        const exportBidForm = document.getElementById('oc-export-bid-prices-form');
+        const exportBidIdInput = document.getElementById('oc-export-bid-id');
+        const exportBidLineHost = document.getElementById('oc-export-bid-line-ids');
+        document.querySelectorAll('.js-oc-export-bid-prices').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (!exportBidForm || !exportBidIdInput || !exportBidLineHost) return;
+                const bidId = btn.getAttribute('data-bid-id');
+                if (!bidId) return;
+                exportBidIdInput.value = bidId;
+                exportBidLineHost.innerHTML = '';
+                collectVisibleLineIds().forEach((id) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'line_ids[]';
+                    input.value = id;
+                    exportBidLineHost.appendChild(input);
+                });
+                exportBidForm.submit();
+            });
+        });
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const urlTpl = gridRootBoot.getAttribute('data-select-url')
