@@ -1237,6 +1237,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.grid-image');
     Route::post('/poredjenje-ponuda/{comparison}/prikaz', [\App\Http\Controllers\OfferComparisonController::class, 'saveViewPrefs'])
         ->name('offer-comparison.view-prefs');
+    Route::get('/poredjenje-ponuda/{comparison}/dostupni-dokumenti-liste', [\App\Http\Controllers\OfferComparisonController::class, 'availableListaDocsJson'])
+        ->name('offer-comparison.available-lista-docs');
     Route::post('/poredjenje-ponuda/{comparison}/dodaj-ponudu', [\App\Http\Controllers\OfferComparisonController::class, 'addBidsFromLista'])
         ->name('offer-comparison.add-bids');
     Route::post('/poredjenje-ponuda/{comparison}/bids/{bid}/komentar', [\App\Http\Controllers\OfferComparisonController::class, 'updateBidComment'])

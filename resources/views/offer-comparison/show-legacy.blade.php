@@ -160,6 +160,8 @@
     #oc-tender-docs-toggle:not(.collapsed) .bi,
     #oc-bid-docs-toggle:not(.collapsed) .bi,
     #oc-add-bid-toggle:not(.collapsed) .bi { transform: rotate(180deg); }
+    .js-oc-refresh-lista-docs .bi.oc-spin { animation: oc-spin .7s linear infinite; }
+    @keyframes oc-spin { to { transform: rotate(360deg); } }
     .oc-cell-changed { background: #ffe0b2; }
     .oc-cell-missing { background: #ffcdd2; }
     .oc-cell-added { background: #bbdefb; }
@@ -1418,19 +1420,24 @@
             @endif
         </div>
         @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-            <div class="card mb-3">
-                <div class="card-header py-2 small fw-semibold">
+            <div class="card mb-3" id="oc-add-bid-card"
+                 data-available-docs-url="{{ route('offer-comparison.available-lista-docs', $comparison) }}"
+                 data-add-bids-url="{{ route('offer-comparison.add-bids', $comparison) }}">
+                <div class="card-header py-2 small fw-semibold d-flex flex-wrap align-items-center justify-content-between gap-2">
                     <button type="button" class="btn btn-link btn-sm text-dark text-decoration-none fw-semibold p-0 collapsed" id="oc-add-bid-toggle" data-bs-toggle="collapse" data-bs-target="#oc-add-bid-panel" aria-expanded="false" aria-controls="oc-add-bid-panel">
                         Dodaj ponudu u ovu obradu
                         <i class="bi bi-chevron-down"></i>
                     </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-oc-refresh-lista-docs" title="Ponovo učitaj dokumente sa liste upita">
+                        <i class="bi bi-arrow-clockwise"></i> Osveži
+                    </button>
                 </div>
                 <div class="collapse" id="oc-add-bid-panel">
-                <div class="card-body py-2">
+                <div class="card-body py-2" id="oc-add-bid-body">
                     @if(($availableListaDocs ?? collect())->isEmpty())
-                        <p class="small text-muted mb-0">Nema novih dokumenata sa liste upita za ovaj tender.</p>
+                        <p class="small text-muted mb-0 js-oc-add-bid-empty">Nema novih dokumenata sa liste upita za ovaj tender.</p>
                     @else
-                        <form method="POST" action="{{ route('offer-comparison.add-bids', $comparison) }}">
+                        <form method="POST" action="{{ route('offer-comparison.add-bids', $comparison) }}" class="js-oc-add-bid-form">
                             @csrf
                             <label class="form-label small mb-1" for="oc-add-docs">Dokumenti sa liste upita</label>
                             <select id="oc-add-docs" name="selected_dokument_ids[]" class="form-select form-select-sm mb-2" multiple size="6">
@@ -6752,6 +6759,89 @@ document.addEventListener('click', function (e) {
                 exportBidForm.submit();
             });
         });
+
+        (function bootRefreshListaDocs() {
+            const card = document.getElementById('oc-add-bid-card');
+            const body = document.getElementById('oc-add-bid-body');
+            const btn = card && card.querySelector('.js-oc-refresh-lista-docs');
+            if (!card || !body || !btn) return;
+            const url = card.getAttribute('data-available-docs-url') || '';
+            const addUrl = card.getAttribute('data-add-bids-url') || '';
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            function renderDocs(docs) {
+                if (!Array.isArray(docs) || docs.length === 0) {
+                    body.innerHTML = '<p class="small text-muted mb-0 js-oc-add-bid-empty">Nema novih dokumenata sa liste upita za ovaj tender.</p>';
+                    return;
+                }
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = addUrl;
+                form.className = 'js-oc-add-bid-form';
+                const token = document.createElement('input');
+                token.type = 'hidden';
+                token.name = '_token';
+                token.value = csrfToken;
+                form.appendChild(token);
+                const label = document.createElement('label');
+                label.className = 'form-label small mb-1';
+                label.setAttribute('for', 'oc-add-docs');
+                label.textContent = 'Dokumenti sa liste upita';
+                form.appendChild(label);
+                const select = document.createElement('select');
+                select.id = 'oc-add-docs';
+                select.name = 'selected_dokument_ids[]';
+                select.className = 'form-select form-select-sm mb-2';
+                select.multiple = true;
+                select.size = 6;
+                docs.forEach(function (doc) {
+                    const opt = document.createElement('option');
+                    opt.value = String(doc.dokument_id || '');
+                    opt.textContent = doc.option_label || doc.file_name || ('dokument-' + doc.dokument_id);
+                    select.appendChild(opt);
+                });
+                form.appendChild(select);
+                const submit = document.createElement('button');
+                submit.type = 'submit';
+                submit.className = 'btn btn-sm btn-dark';
+                submit.textContent = 'Dodaj u obradu';
+                form.appendChild(submit);
+                const hint = document.createElement('span');
+                hint.className = 'small text-muted ms-2';
+                hint.textContent = 'Izabrane cene ostaju. Drži Ctrl za više dokumenata.';
+                form.appendChild(hint);
+                body.replaceChildren(form);
+            }
+
+            btn.addEventListener('click', function () {
+                if (!url) return;
+                const panel = document.getElementById('oc-add-bid-panel');
+                if (panel && !panel.classList.contains('show') && window.bootstrap?.Collapse) {
+                    window.bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
+                }
+                btn.disabled = true;
+                const icon = btn.querySelector('.bi');
+                if (icon) icon.classList.add('oc-spin');
+                fetch(url, {
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                })
+                    .then(function (res) {
+                        if (!res.ok) throw new Error('Osvežavanje nije uspelo.');
+                        return res.json();
+                    })
+                    .then(function (data) {
+                        renderDocs(data.docs || []);
+                    })
+                    .catch(function (err) {
+                        alert(err.message || 'Osvežavanje nije uspelo.');
+                    })
+                    .finally(function () {
+                        btn.disabled = false;
+                        if (icon) icon.classList.remove('oc-spin');
+                    });
+            });
+        })();
 
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const urlTpl = gridRootBoot.getAttribute('data-select-url')

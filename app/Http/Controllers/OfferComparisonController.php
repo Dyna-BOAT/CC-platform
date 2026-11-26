@@ -1543,8 +1543,10 @@ class OfferComparisonController extends Controller
         // Partners are only needed in the manual-bid modal — load empty here; JS fills on open.
         $partners = collect();
         $fillStats = $fillStatsEarly ?? $this->fillStats($comparison);
-        // Sidebar extras are not needed to paint the grid — skip on open.
-        $availableListaDocs = collect();
+        // Dokumenti sa liste upita koji još nisu u ovoj obradi (npr. tek okačen Excel).
+        $availableListaDocs = ($canEditObrada && ! $izlaznaLocked)
+            ? $this->listaDocsNotYetInComparison($comparison)
+            : collect();
         $aiDocComments = [
             'analiza_id' => null,
             'status' => 'missing',
@@ -1909,6 +1911,25 @@ class OfferComparisonController extends Controller
         return response()->json(['success' => true]);
     }
 
+    /**
+     * AJAX: dokumenti sa liste upita koji još nisu u ovoj obradi.
+     */
+    public function availableListaDocsJson(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $comparison->loadMissing('bids');
+        $docs = $this->listaDocsNotYetInComparison($comparison);
+
+        return response()->json([
+            'docs' => $docs->values()->all(),
+            'count' => $docs->count(),
+            'add_url' => route('offer-comparison.add-bids', $comparison),
+        ]);
+    }
+
     public function addBidsFromLista(Request $request, OfferComparison $comparison, OfferComparisonRunner $runner)
     {
         $this->ensureTables();
@@ -1924,12 +1945,6 @@ class OfferComparisonController extends Controller
             ->pluck('drive_file_id')
             ->map(fn ($id) => trim((string) $id))
             ->filter()
-            ->flip()
-            ->all();
-        $existingLista = $comparison->bids()
-            ->whereNotNull('lista_ponuda_id')
-            ->pluck('lista_ponuda_id')
-            ->map(fn ($id) => (int) $id)
             ->flip()
             ->all();
 
@@ -1955,10 +1970,8 @@ class OfferComparisonController extends Controller
             }
             $fid = trim((string) ($doc->google_file_id ?: $doc->path ?: ''));
             $lista = $doc->ponuda;
+            // Isti Drive fajl ne ulazi dvaput; novi dokument na istoj stavci liste sme.
             if ($fid === '' || isset($existingFids[$fid])) {
-                continue;
-            }
-            if ($lista && isset($existingLista[(int) $lista->id])) {
                 continue;
             }
             $partnerName = $lista?->poslovniPartner?->naziv
@@ -1976,11 +1989,8 @@ class OfferComparisonController extends Controller
                 'sort_order' => $maxOrder,
             ]);
             $existingFids[$fid] = true;
-            if ($lista) {
-                $existingLista[(int) $lista->id] = true;
-            }
             $created++;
-            $addedLabels[] = $partnerName;
+            $addedLabels[] = $partnerName.($doc->filename ? ' · '.$doc->filename : '');
         }
 
         if ($created === 0) {
@@ -9706,18 +9716,12 @@ class OfferComparisonController extends Controller
             ->filter()
             ->flip()
             ->all();
-        $usedLista = $comparison->bids
-            ->pluck('lista_ponuda_id')
-            ->filter()
-            ->map(fn ($id) => (int) $id)
-            ->flip()
-            ->all();
 
-        return $docs->reject(function ($d) use ($usedDrive, $usedLista) {
+        // Samo po Drive fajlu — novi dokument na istoj stavci liste upita i dalje ulazi u izbor.
+        return $docs->reject(function ($d) use ($usedDrive) {
             $fid = trim((string) ($d['drive_file_id'] ?? ''));
-            $lid = (int) ($d['lista_ponuda_id'] ?? 0);
 
-            return ($fid !== '' && isset($usedDrive[$fid])) || ($lid > 0 && isset($usedLista[$lid]));
+            return $fid !== '' && isset($usedDrive[$fid]);
         })->values();
     }
 
