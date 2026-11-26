@@ -512,15 +512,42 @@
                                                          data-oc-groups='@json($groupChartRows)'>
                                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                                             <div class="small text-muted mb-0">
-                                                                Chart sabira iste nazive grupa radova (preko sheetova) — nulta cena i sa FI.
+                                                                Sabira grupe radova i kad su ćirilica/latinica ili sličan naziv (tipfeler).
+                                                                Klik na traku → lista naziva u zbiru; možeš ih skidati jedan po jedan.
                                                             </div>
                                                             <div class="btn-group btn-group-sm" role="group" aria-label="Prikaz charta">
-                                                                <button type="button" class="btn btn-outline-secondary active js-oc-fi-chart-mode" data-mode="merged">Isti nazivi</button>
+                                                                <button type="button" class="btn btn-outline-secondary active js-oc-fi-chart-mode" data-mode="merged">Slični nazivi</button>
                                                                 <button type="button" class="btn btn-outline-secondary js-oc-fi-chart-mode" data-mode="by-sheet">Po sheetu</button>
                                                             </div>
                                                         </div>
                                                         <div style="position:relative;height:min(22rem, 55vh);">
                                                             <canvas id="oc-list-fi-chart-{{ $c->id }}" aria-label="Uporedna rekapitulacija grupa radova"></canvas>
+                                                        </div>
+                                                        <div class="js-oc-fi-chart-detail border rounded mt-2 p-2 d-none" style="background:#f8f9fa;">
+                                                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                                                                <div>
+                                                                    <div class="small fw-semibold js-oc-fi-chart-detail-title">Grupa</div>
+                                                                    <div class="small text-muted js-oc-fi-chart-detail-sum"></div>
+                                                                </div>
+                                                                <div class="d-flex flex-wrap gap-1">
+                                                                    <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-restore">Vrati sve u zbir</button>
+                                                                    <button type="button" class="btn btn-outline-dark btn-sm js-oc-fi-chart-detail-close">Zatvori</button>
+                                                                </div>
+                                                            </div>
+                                                            <div class="table-responsive">
+                                                                <table class="table table-sm table-bordered mb-0 bg-white">
+                                                                    <thead class="table-light">
+                                                                        <tr>
+                                                                            <th>Naziv u zbiru</th>
+                                                                            <th>Sheet</th>
+                                                                            <th class="text-end">Nulta cena</th>
+                                                                            <th class="text-end">Sa FI</th>
+                                                                            <th class="text-end"></th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody class="js-oc-fi-chart-detail-body"></tbody>
+                                                                </table>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 @endif
@@ -636,49 +663,133 @@
         document.head.appendChild(s);
     }
 
-    function normGroupName(label) {
-        return String(label || '')
-            .replace(/\u00a0/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .toLowerCase();
-    }
+    const CYR_TO_LAT = {
+        'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'ђ': 'dj', 'е': 'e', 'ж': 'z', 'з': 'z',
+        'и': 'i', 'ј': 'j', 'к': 'k', 'л': 'l', 'љ': 'lj', 'м': 'm', 'н': 'n', 'њ': 'nj', 'о': 'o',
+        'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'ћ': 'c', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'c',
+        'ч': 'c', 'џ': 'dz', 'ш': 's',
+        'А': 'a', 'Б': 'b', 'В': 'v', 'Г': 'g', 'Д': 'd', 'Ђ': 'dj', 'Е': 'e', 'Ж': 'z', 'З': 'z',
+        'И': 'i', 'Ј': 'j', 'К': 'k', 'Л': 'l', 'Љ': 'lj', 'М': 'm', 'Н': 'n', 'Њ': 'nj', 'О': 'o',
+        'П': 'p', 'Р': 'r', 'С': 's', 'Т': 't', 'Ћ': 'c', 'У': 'u', 'Ф': 'f', 'Х': 'h', 'Ц': 'c',
+        'Ч': 'c', 'Џ': 'dz', 'Ш': 's'
+    };
 
     function fmtMoney(n) {
         return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
     }
 
-    function buildSeries(rows, mode) {
-        const map = new Map();
-        rows.forEach(function (row) {
+    function foldLabel(label) {
+        let s = String(label || '').replace(/\u00a0/g, ' ');
+        let out = '';
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            out += Object.prototype.hasOwnProperty.call(CYR_TO_LAT, ch) ? CYR_TO_LAT[ch] : ch;
+        }
+        out = out.toLowerCase();
+        out = out
+            .replace(/đ/g, 'dj').replace(/dž/g, 'dz').replace(/lj/g, 'lj').replace(/nj/g, 'nj')
+            .replace(/[čć]/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z');
+        try {
+            out = out.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        } catch (e) { /* ignore */ }
+        out = out.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+        return out;
+    }
+
+    function levenshtein(a, b) {
+        const m = a.length;
+        const n = b.length;
+        if (m === 0) return n;
+        if (n === 0) return m;
+        const prev = new Array(n + 1);
+        const cur = new Array(n + 1);
+        for (let j = 0; j <= n; j++) prev[j] = j;
+        for (let i = 1; i <= m; i++) {
+            cur[0] = i;
+            for (let j = 1; j <= n; j++) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+            }
+            for (let j = 0; j <= n; j++) prev[j] = cur[j];
+        }
+        return prev[n];
+    }
+
+    function similarity(a, b) {
+        if (a === b) return 1;
+        if (!a || !b) return 0;
+        if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) {
+            const shorter = Math.min(a.length, b.length);
+            const longer = Math.max(a.length, b.length);
+            return shorter / longer;
+        }
+        const dist = levenshtein(a, b);
+        const longer = Math.max(a.length, b.length);
+        return longer === 0 ? 1 : 1 - (dist / longer);
+    }
+
+    function labelsMatch(a, b) {
+        const fa = foldLabel(a);
+        const fb = foldLabel(b);
+        if (fa === '' || fb === '') return false;
+        if (fa === fb) return true;
+        const sim = similarity(fa, fb);
+        const maxLen = Math.max(fa.length, fb.length);
+        // Kraći nazivi: strožije; duži: dozvoli tipfeler (~1–2 znaka).
+        if (maxLen <= 5) return sim >= 0.9;
+        if (maxLen <= 12) return sim >= 0.82;
+        return sim >= 0.78;
+    }
+
+    function buildClusters(rows, mode, excluded) {
+        const active = rows.filter(function (row) {
+            return !excluded.has(String(row.id));
+        });
+        const clusters = [];
+        active.forEach(function (row) {
             const label = String(row.label || 'Grupa').trim() || 'Grupa';
             const sheet = String(row.sheet || '').trim();
-            const key = mode === 'by-sheet'
-                ? (sheet + ' · ' + label)
-                : normGroupName(label);
-            const display = mode === 'by-sheet'
-                ? (sheet !== '' ? (sheet + ' · ' + label) : label)
-                : label;
-            let hit = map.get(key);
-            if (!hit) {
-                hit = { label: display, base: 0, fi: 0 };
-                map.set(key, hit);
+            if (mode === 'by-sheet') {
+                clusters.push({
+                    key: sheet + ' · ' + label,
+                    label: sheet !== '' ? (sheet + ' · ' + label) : label,
+                    members: [row],
+                    base: Number(row.base) || 0,
+                    fi: Number(row.fi) || 0
+                });
+                return;
             }
-            hit.base += Number(row.base) || 0;
-            hit.fi += Number(row.fi) || 0;
+            let found = null;
+            for (let i = 0; i < clusters.length; i++) {
+                if (labelsMatch(clusters[i].label, label)) {
+                    found = clusters[i];
+                    break;
+                }
+            }
+            if (!found) {
+                found = { key: foldLabel(label) || label, label: label, members: [], base: 0, fi: 0 };
+                clusters.push(found);
+            }
+            found.members.push(row);
+            found.base += Number(row.base) || 0;
+            found.fi += Number(row.fi) || 0;
+            // Prefer latin display if cluster started on cyrillic of same fold.
+            if (/[а-яђјљњћџ]/i.test(found.label) && ! /[а-яђјљњћџ]/i.test(label)) {
+                found.label = label;
+            }
         });
-        const items = Array.from(map.values()).sort(function (a, b) {
+        clusters.sort(function (a, b) {
             return (b.fi || b.base) - (a.fi || a.base);
         });
-        return {
-            labels: items.map(function (i) { return i.label; }),
-            base: items.map(function (i) { return Math.round(i.base * 100) / 100; }),
-            fi: items.map(function (i) { return Math.round(i.fi * 100) / 100; })
-        };
+        return clusters;
     }
 
     function bootChart(root) {
         const canvas = root.querySelector('canvas');
+        const detail = root.querySelector('.js-oc-fi-chart-detail');
+        const detailTitle = root.querySelector('.js-oc-fi-chart-detail-title');
+        const detailSum = root.querySelector('.js-oc-fi-chart-detail-sum');
+        const detailBody = root.querySelector('.js-oc-fi-chart-detail-body');
         if (!canvas || typeof Chart === 'undefined') return;
         let rows = [];
         try {
@@ -687,12 +798,88 @@
             rows = [];
         }
         if (!Array.isArray(rows) || rows.length === 0) return;
+        rows = rows.map(function (row, index) {
+            return {
+                id: String(index),
+                sheet: String(row.sheet || ''),
+                label: String(row.label || 'Grupa'),
+                base: Number(row.base) || 0,
+                fi: Number(row.fi) || 0
+            };
+        });
 
         let chart = null;
         let mode = 'merged';
+        const excluded = new Set();
+        let clusters = [];
+        let openKey = '';
+
+        function hideDetail() {
+            openKey = '';
+            if (detail) detail.classList.add('d-none');
+        }
+
+        function showDetail(cluster) {
+            if (!detail || !detailBody || !cluster) return;
+            openKey = cluster.key;
+            detail.classList.remove('d-none');
+            if (detailTitle) {
+                detailTitle.textContent = cluster.label + ' · ' + cluster.members.length + ' naziv'
+                    + (cluster.members.length === 1 ? '' : 'a');
+            }
+            if (detailSum) {
+                detailSum.textContent = 'Zbir: nulta ' + fmtMoney(cluster.base) + ' · sa FI ' + fmtMoney(cluster.fi);
+            }
+            detailBody.replaceChildren();
+            cluster.members
+                .slice()
+                .sort(function (a, b) {
+                    return String(a.label).localeCompare(String(b.label), 'sr');
+                })
+                .forEach(function (member) {
+                    const tr = document.createElement('tr');
+                    const tdLabel = document.createElement('td');
+                    tdLabel.textContent = member.label;
+                    const tdSheet = document.createElement('td');
+                    tdSheet.className = 'small text-muted';
+                    tdSheet.textContent = member.sheet || '—';
+                    const tdBase = document.createElement('td');
+                    tdBase.className = 'text-end text-nowrap';
+                    tdBase.textContent = fmtMoney(member.base);
+                    const tdFi = document.createElement('td');
+                    tdFi.className = 'text-end text-nowrap';
+                    tdFi.textContent = fmtMoney(member.fi);
+                    const tdAct = document.createElement('td');
+                    tdAct.className = 'text-end';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-outline-danger btn-sm';
+                    btn.textContent = 'Ukloni';
+                    btn.title = 'Ukloni ovaj naziv iz zbira';
+                    btn.addEventListener('click', function () {
+                        excluded.add(String(member.id));
+                        draw();
+                    });
+                    tdAct.appendChild(btn);
+                    tr.appendChild(tdLabel);
+                    tr.appendChild(tdSheet);
+                    tr.appendChild(tdBase);
+                    tr.appendChild(tdFi);
+                    tr.appendChild(tdAct);
+                    detailBody.appendChild(tr);
+                });
+        }
 
         function draw() {
-            const series = buildSeries(rows, mode);
+            clusters = buildClusters(rows, mode, excluded);
+            const series = {
+                labels: clusters.map(function (c) {
+                    const n = c.members.length;
+                    return n > 1 ? (c.label + ' (' + n + ')') : c.label;
+                }),
+                base: clusters.map(function (c) { return Math.round(c.base * 100) / 100; }),
+                fi: clusters.map(function (c) { return Math.round(c.fi * 100) / 100; })
+            };
             const cfg = {
                 type: 'bar',
                 data: {
@@ -716,6 +903,12 @@
                     indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
+                    onClick: function (evt, elements) {
+                        if (!elements || !elements.length) return;
+                        const idx = elements[0].index;
+                        if (idx == null || !clusters[idx]) return;
+                        showDetail(clusters[idx]);
+                    },
                     scales: {
                         x: {
                             ticks: {
@@ -733,6 +926,21 @@
                         legend: { position: 'bottom' },
                         tooltip: {
                             callbacks: {
+                                afterBody: function (items) {
+                                    if (!items || !items.length) return [];
+                                    const idx = items[0].dataIndex;
+                                    const cluster = clusters[idx];
+                                    if (!cluster) return [];
+                                    const lines = ['Nazivi u zbiru:'];
+                                    cluster.members.slice(0, 8).forEach(function (m) {
+                                        lines.push('• ' + m.label + (m.sheet ? ' (' + m.sheet + ')' : ''));
+                                    });
+                                    if (cluster.members.length > 8) {
+                                        lines.push('… +' + (cluster.members.length - 8) + ' još');
+                                    }
+                                    lines.push('Klikni traku za listu i uklanjanje.');
+                                    return lines;
+                                },
                                 label: function (ctx) {
                                     return (ctx.dataset.label || '') + ': ' + fmtMoney(ctx.parsed.x);
                                 }
@@ -743,10 +951,16 @@
             };
             if (chart) {
                 chart.data = cfg.data;
+                chart.options = cfg.options;
                 chart.update();
-                return;
+            } else {
+                chart = new Chart(canvas, cfg);
             }
-            chart = new Chart(canvas, cfg);
+            if (openKey) {
+                const still = clusters.find(function (c) { return c.key === openKey; });
+                if (still) showDetail(still);
+                else hideDetail();
+            }
         }
 
         root.querySelectorAll('.js-oc-fi-chart-mode').forEach(function (btn) {
@@ -754,9 +968,19 @@
                 root.querySelectorAll('.js-oc-fi-chart-mode').forEach(function (b) { b.classList.remove('active'); });
                 btn.classList.add('active');
                 mode = btn.getAttribute('data-mode') || 'merged';
+                hideDetail();
                 draw();
             });
         });
+        const restoreBtn = root.querySelector('.js-oc-fi-chart-restore');
+        if (restoreBtn) {
+            restoreBtn.addEventListener('click', function () {
+                excluded.clear();
+                draw();
+            });
+        }
+        const closeBtn = root.querySelector('.js-oc-fi-chart-detail-close');
+        if (closeBtn) closeBtn.addEventListener('click', hideDetail);
 
         draw();
     }
