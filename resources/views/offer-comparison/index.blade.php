@@ -505,48 +505,76 @@
                                                 }
                                             @endphp
                                             @if($groupSheets !== [])
-                                                <div class="small fw-semibold text-secondary mt-3 mb-1">Međuzbirovi i podgrupe ispod predmera</div>
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-1">
+                                                    <div class="small fw-semibold text-secondary mb-0">Međuzbirovi i podgrupe ispod predmera</div>
+                                                    @if($groupChartRows !== [])
+                                                        <button type="button"
+                                                                class="btn btn-outline-primary btn-sm"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#oc-fi-chart-modal-{{ $c->id }}">
+                                                            <i class="bi bi-bar-chart-fill"></i> Chart grupa radova
+                                                        </button>
+                                                    @endif
+                                                </div>
                                                 @if($groupChartRows !== [])
-                                                    <div class="oc-list-fi-chart border rounded bg-white p-2 mb-2"
-                                                         data-oc-group-chart="{{ $c->id }}"
-                                                         data-oc-groups='@json($groupChartRows)'>
-                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                                            <div class="small text-muted mb-0">
-                                                                Sabira grupe radova i kad su ćirilica/latinica ili sličan naziv (tipfeler).
-                                                                Klik na traku → lista naziva u zbiru; možeš ih skidati jedan po jedan.
-                                                            </div>
-                                                            <div class="btn-group btn-group-sm" role="group" aria-label="Prikaz charta">
-                                                                <button type="button" class="btn btn-outline-secondary active js-oc-fi-chart-mode" data-mode="merged">Slični nazivi</button>
-                                                                <button type="button" class="btn btn-outline-secondary js-oc-fi-chart-mode" data-mode="by-sheet">Po sheetu</button>
-                                                            </div>
-                                                        </div>
-                                                        <div style="position:relative;height:min(22rem, 55vh);">
-                                                            <canvas id="oc-list-fi-chart-{{ $c->id }}" aria-label="Uporedna rekapitulacija grupa radova"></canvas>
-                                                        </div>
-                                                        <div class="js-oc-fi-chart-detail border rounded mt-2 p-2 d-none" style="background:#f8f9fa;">
-                                                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
-                                                                <div>
-                                                                    <div class="small fw-semibold js-oc-fi-chart-detail-title">Grupa</div>
-                                                                    <div class="small text-muted js-oc-fi-chart-detail-sum"></div>
+                                                    <div class="modal fade" id="oc-fi-chart-modal-{{ $c->id }}" tabindex="-1"
+                                                         aria-labelledby="oc-fi-chart-modal-label-{{ $c->id }}" aria-hidden="true">
+                                                        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                                                            <div class="modal-content">
+                                                                <div class="modal-header py-2">
+                                                                    <h5 class="modal-title fs-6" id="oc-fi-chart-modal-label-{{ $c->id }}">
+                                                                        Chart — uporedna rekapitulacija grupa
+                                                                    </h5>
+                                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                                                 </div>
-                                                                <div class="d-flex flex-wrap gap-1">
-                                                                    <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-restore">Vrati sve u zbir</button>
-                                                                    <button type="button" class="btn btn-outline-dark btn-sm js-oc-fi-chart-detail-close">Zatvori</button>
+                                                                <div class="modal-body">
+                                                                    <div class="oc-list-fi-chart"
+                                                                         data-oc-group-chart="{{ $c->id }}"
+                                                                         data-oc-groups='@json($groupChartRows)'>
+                                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                                                            <div class="small text-muted mb-0" style="max-width:36rem;">
+                                                                                Sabira ćirilicu/latinicu i slične nazive. Klik na traku → lista, ukloni ili prebaci.
+                                                                            </div>
+                                                                            <div class="btn-group" role="group" aria-label="Prikaz charta">
+                                                                                <button type="button" class="btn btn-outline-secondary btn-sm active js-oc-fi-chart-mode" data-mode="merged">
+                                                                                    Slični nazivi
+                                                                                </button>
+                                                                                <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-mode" data-mode="by-sheet">
+                                                                                    Po sheetu
+                                                                                </button>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div style="position:relative;height:min(28rem, 60vh);">
+                                                                            <canvas id="oc-list-fi-chart-{{ $c->id }}" aria-label="Uporedna rekapitulacija grupa radova"></canvas>
+                                                                        </div>
+                                                                        <div class="js-oc-fi-chart-detail border rounded mt-3 p-2 d-none" style="background:#f8f9fa;">
+                                                                            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                                                                                <div>
+                                                                                    <div class="small fw-semibold js-oc-fi-chart-detail-title">Grupa</div>
+                                                                                    <div class="small text-muted js-oc-fi-chart-detail-sum"></div>
+                                                                                </div>
+                                                                                <div class="d-flex flex-wrap gap-1">
+                                                                                    <button type="button" class="btn btn-outline-secondary btn-sm js-oc-fi-chart-restore">Vrati sve u zbir</button>
+                                                                                    <button type="button" class="btn btn-outline-dark btn-sm js-oc-fi-chart-detail-close">Zatvori listu</button>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="table-responsive">
+                                                                                <table class="table table-sm table-bordered mb-0 bg-white">
+                                                                                    <thead class="table-light">
+                                                                                        <tr>
+                                                                                            <th>Naziv u zbiru</th>
+                                                                                            <th>Sheet</th>
+                                                                                            <th class="text-end">Nulta cena</th>
+                                                                                            <th class="text-end">Sa FI</th>
+                                                                                            <th class="text-end text-nowrap" style="min-width:10rem;"></th>
+                                                                                        </tr>
+                                                                                    </thead>
+                                                                                    <tbody class="js-oc-fi-chart-detail-body"></tbody>
+                                                                                </table>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
                                                                 </div>
-                                                            </div>
-                                                            <div class="table-responsive">
-                                                                <table class="table table-sm table-bordered mb-0 bg-white">
-                                                                    <thead class="table-light">
-                                                                        <tr>
-                                                                            <th>Naziv u zbiru</th>
-                                                                            <th>Sheet</th>
-                                                                            <th class="text-end">Nulta cena</th>
-                                                                            <th class="text-end">Sa FI</th>
-                                                                            <th class="text-end text-nowrap" style="min-width:10rem;"></th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody class="js-oc-fi-chart-detail-body"></tbody>
-                                                                </table>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1260,7 +1288,21 @@
         const closeBtn = root.querySelector('.js-oc-fi-chart-detail-close');
         if (closeBtn) closeBtn.addEventListener('click', hideDetail);
 
-        draw();
+        function refreshChart() {
+            draw();
+            if (chart) {
+                try { chart.resize(); } catch (e) { /* ignore */ }
+            }
+        }
+
+        const modalEl = root.closest('.modal');
+        if (modalEl) {
+            modalEl.addEventListener('shown.bs.modal', refreshChart);
+            // Ne crtaj dok je modal sakriven — canvas nema dimenzije.
+            if (modalEl.classList.contains('show')) refreshChart();
+        } else {
+            refreshChart();
+        }
     }
 
     function bootAll() {
