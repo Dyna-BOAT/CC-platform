@@ -1108,7 +1108,7 @@ async function toggleBidSheetReady(item, sheet) {
 
 function applyBidSheets() {
     if (!canEdit.value || bidSheetsSaving.value) return;
-    if (!window.confirm('Primeniti izabrane sheetove ponuda i uparivanje sa predmerom? Poređenje se računa ponovo i izbor cena se resetuje.')) {
+    if (!window.confirm('Primeniti izabrane sheetove ponuda i uparivanje sa predmerom? Poređenje se računa ponovo, a postojeći izbori cena se zadržavaju kada pozicija ostane u analizi.')) {
         return;
     }
     bidSheetsSaving.value = true;
@@ -1118,7 +1118,12 @@ function applyBidSheets() {
         bid_sheet_pair: {},
     };
     bidSheetsDraft.value.forEach((item) => {
-        payload.bid_sheets[item.bid_id] = item.sheets.filter((s) => s.enabled).map((s) => s.name);
+        // Upareni sheet je po definiciji deo analize. Time sprečavamo da
+        // korisnik izabere predmer u dropdown-u, ali nenamerno ostavi ponudu
+        // isključenu pa rerun upiše prazne vrednosti za taj sheet.
+        payload.bid_sheets[item.bid_id] = item.sheets
+            .filter((s) => s.enabled || String(s.paired_predmer || '').trim() !== '')
+            .map((s) => s.name);
         payload.bid_sheet_pair[item.bid_id] = item.sheets.map((s) => ({
             sheet: s.name,
             predmer: s.paired_predmer || '',

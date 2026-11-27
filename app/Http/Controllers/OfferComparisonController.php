@@ -6272,9 +6272,29 @@ class OfferComparisonController extends Controller
             }
             $rawSheets = $data['bid_sheets'][(string) $bidId] ?? $data['bid_sheets'][$bidId] ?? [];
             $selected = $this->normalizeSheetList(is_array($rawSheets) ? $rawSheets : []) ?? [];
+            // Uparivanje predstavlja eksplicitnu nameru da sheet učestvuje u
+            // analizi. Ako stariji/alternativni klijent pošalje samo pair,
+            // automatski ga uključujemo pre normalizacije parova.
+            $rawPairs = $pairsIn[(string) $bidId] ?? $pairsIn[$bidId] ?? [];
+            if (is_array($rawPairs)) {
+                $pairedSheets = [];
+                foreach ($rawPairs as $pair) {
+                    if (! is_array($pair)) {
+                        continue;
+                    }
+                    $pairSheet = trim((string) ($pair['sheet'] ?? ''));
+                    $pairPredmer = trim((string) ($pair['predmer'] ?? ''));
+                    if ($pairSheet === '' || $pairPredmer === ''
+                        || mb_strlen($pairSheet) > 191 || mb_strlen($pairPredmer) > 191) {
+                        continue;
+                    }
+                    $pairedSheets[] = $pairSheet;
+                }
+                $selected = $this->normalizeSheetList(array_merge($selected, $pairedSheets)) ?? [];
+            }
             $bidMeta = is_array($bid->meta) ? $bid->meta : [];
             $bidMeta['sheet_pairs'] = $this->normalizeBidSheetPairs(
-                $pairsIn[(string) $bidId] ?? $pairsIn[$bidId] ?? [],
+                $rawPairs,
                 $selected
             );
             $bid->update([
