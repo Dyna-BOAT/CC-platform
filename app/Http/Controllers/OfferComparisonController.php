@@ -1285,6 +1285,13 @@ class OfferComparisonController extends Controller
             $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
             // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
             app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison, allowHeavy: false);
+            // Vrati pozicije u obradu: JM+količina iz Excel ćelija → line (pečat / ručna / Excel ponuda).
+            if (($pick['sheets'] ?? []) !== []) {
+                $this->backfillObradaPositionsFromGrid(
+                    $comparison,
+                    $this->linesQueryForPick($comparison, $pick)->orderBy('sort_order')->orderBy('id')->get()
+                );
+            }
         }
 
         $with = [
@@ -4185,8 +4192,94 @@ class OfferComparisonController extends Controller
         if ($fromGrid !== null) {
             return $fromGrid;
         }
+        $guessed = $this->guessQtyFromGridRow($comparison, $line);
+        if ($guessed !== null) {
+            return $guessed;
+        }
 
         return null;
+    }
+
+    /**
+     * Tihi backfill: Excel ćelije već imaju JM+količinu, a line.jm / predmer_kolicina su null
+     * → isObradaPosition false → pečat/ručna/Excel ponuda ih „ne vide”. Popuni DB iz grida.
+     *
+     * @param  \Illuminate\Support\Collection<int, OfferComparisonLine>|iterable<int, OfferComparisonLine>  $lines
+     */
+    private function backfillObradaPositionsFromGrid(OfferComparison $comparison, iterable $lines): int
+    {
+        $updated = 0;
+        foreach ($lines as $line) {
+            if (! $line instanceof OfferComparisonLine) {
+                continue;
+            }
+            if (! $line->in_predmer || $line->isObradaPosition()) {
+                continue;
+            }
+            if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
+                continue;
+            }
+            $opis = trim((string) ($line->opis ?? ''));
+            if (preg_match('/obra[cč]un/ui', $opis) === 1) {
+                continue;
+            }
+            if (preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1
+                || preg_match('/\b(rekapitulacija|suma\s+pozic)/ui', $opis) === 1) {
+                continue;
+            }
+
+            $jm = $this->resolveObradaJm($comparison, $line);
+            $qty = $this->predmerQuantity($comparison, $line);
+            if (($jm === null || $jm === '') || $qty === null) {
+                $obracun = $this->adjacentObracunLine($comparison, $line);
+                if ($obracun) {
+                    if ($jm === null || $jm === '') {
+                        $jm = $this->resolveObradaJm($comparison, $obracun);
+                    }
+                    if ($qty === null) {
+                        $qty = $this->predmerQuantity($comparison, $obracun);
+                    }
+                }
+            }
+            if ($jm === null || $jm === '' || $qty === null) {
+                continue;
+            }
+
+            $cena = ($line->predmer_cena !== null && $line->predmer_cena !== '')
+                ? (float) $line->predmer_cena
+                : null;
+            $ukupno = ($cena !== null) ? round($qty * $cena, 4) : $line->predmer_ukupno;
+            $line->update([
+                'jm' => mb_substr($jm, 0, 64),
+                'predmer_kolicina' => $qty,
+                'predmer_ukupno' => $ukupno,
+            ]);
+            $updated++;
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Naslov grupe / red „ukupno” — bez JM+količine u gridu, ili opis jasno kaže ukupno.
+     */
+    private function lineLooksLikeNaslovOrUkupno(OfferComparison $comparison, OfferComparisonLine $line): bool
+    {
+        $opis = trim((string) ($line->opis ?? ''));
+        if ($opis !== '' && preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1) {
+            return true;
+        }
+        if ($opis !== '' && preg_match('/\b(rekapitulacija|suma\s+pozic)/ui', $opis) === 1) {
+            return true;
+        }
+        $jm = $this->resolveObradaJm($comparison, $line);
+        $qty = $this->predmerQuantity($comparison, $line);
+        if (($jm === null || $jm === '') && $qty === null) {
+            // Samo opis/naslov — nema šta uključiti.
+            return trim((string) ($line->sifra ?? '')) === '';
+        }
+
+        return false;
     }
 
     /**
@@ -4249,7 +4342,7 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * JM za uključivanje u obradu: napomena → line.jm → Excel ćelija JM kolone.
+     * JM za uključivanje u obradu: napomena → line.jm → Excel JM kolona → heuristika ćelija.
      */
     private function resolveObradaJm(OfferComparison $comparison, OfferComparisonLine $line): ?string
     {
@@ -4273,13 +4366,124 @@ class OfferComparisonController extends Controller
             return mb_substr($stored, 0, 64);
         }
         $fromGrid = $this->gridTextAt($comparison, $line, $jmIndex);
-        if ($fromGrid !== null && $fromGrid !== ''
-            && ! preg_match('/^(jm|j\.?\s*m\.?|jedinica\s*mere)$/ui', $fromGrid)
-            && LocalizedNumber::parse($fromGrid) === null) {
-            return mb_substr($fromGrid, 0, 64);
+        if ($this->isUsableJmText($fromGrid)) {
+            return mb_substr((string) $fromGrid, 0, 64);
+        }
+        foreach ($this->headerIndexesForKind($comparison, $line, 'jm') as $idx) {
+            $text = $this->gridTextAt($comparison, $line, $idx);
+            if ($this->isUsableJmText($text)) {
+                return mb_substr((string) $text, 0, 64);
+            }
+        }
+        $guessed = $this->guessJmFromGridRow($comparison, $line);
+        if ($guessed !== null) {
+            return $guessed;
         }
 
         return null;
+    }
+
+    private function isUsableJmText(?string $text): bool
+    {
+        $text = trim((string) $text);
+        if ($text === '' || preg_match('/^(jm|j\.?\s*m\.?|jedinica\s*mere)$/ui', $text) === 1) {
+            return false;
+        }
+
+        return LocalizedNumber::parse($text) === null;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function headerIndexesForKind(OfferComparison $comparison, OfferComparisonLine $line, string $kind): array
+    {
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $hits = [];
+        foreach ($headers as $index => $header) {
+            $headerKind = \App\Support\PredmerHeaderColumns::kind(
+                \App\Support\PredmerHeaderColumns::scalarLabel($header)
+            );
+            if ($headerKind === $kind) {
+                $hits[] = (int) $index;
+            }
+        }
+
+        return $hits;
+    }
+
+    private function guessJmFromGridRow(OfferComparison $comparison, OfferComparisonLine $line): ?string
+    {
+        $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
+        if (! is_array($cells)) {
+            return null;
+        }
+        $unitRe = '/^(kom|kom\.|m|m2|m²|m3|m³|kg|t|l|h|čas|sat|paušal|pausch|%|kompl\.?|m\s*2|m\s*3)$/ui';
+        foreach (array_values($cells) as $raw) {
+            $text = $this->gridCellScalarText($raw);
+            if ($text !== null && preg_match($unitRe, $text) === 1) {
+                return mb_substr($text, 0, 64);
+            }
+        }
+
+        return null;
+    }
+
+    private function guessQtyFromGridRow(OfferComparison $comparison, OfferComparisonLine $line): ?float
+    {
+        foreach ($this->headerIndexesForKind($comparison, $line, 'kolicina') as $idx) {
+            $fromCol = $this->saneQuantity($this->gridNumberAt($comparison, $line, $idx));
+            if ($fromCol !== null) {
+                return $fromCol;
+            }
+        }
+        $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
+        if (! is_array($cells)) {
+            return null;
+        }
+        $jmIndexes = array_flip($this->headerIndexesForKind($comparison, $line, 'jm'));
+        $skipKinds = ['cena', 'cena_rad', 'cena_materijal', 'ukupno', 'opis', 'sifra'];
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        foreach (array_values($cells) as $index => $raw) {
+            if (isset($jmIndexes[$index])) {
+                continue;
+            }
+            if (isset($headers[$index])) {
+                $kind = \App\Support\PredmerHeaderColumns::kind(
+                    \App\Support\PredmerHeaderColumns::scalarLabel($headers[$index])
+                );
+                if (in_array($kind, $skipKinds, true)) {
+                    continue;
+                }
+            }
+            $n = $this->saneQuantity($this->gridCellNumber($raw));
+            if ($n !== null) {
+                return $n;
+            }
+        }
+
+        return null;
+    }
+
+    private function gridCellScalarText(mixed $raw): ?string
+    {
+        if (is_array($raw)) {
+            $parts = [];
+            array_walk_recursive($raw, function ($item) use (&$parts) {
+                if (is_string($item) || is_numeric($item)) {
+                    $text = trim((string) $item);
+                    if ($text !== '') {
+                        $parts[] = $text;
+                    }
+                }
+            });
+            $raw = trim(implode(' ', $parts));
+        }
+        $text = trim(is_scalar($raw) ? (string) $raw : '');
+
+        return $text !== '' ? $text : null;
     }
 
     private function gridTextAt(OfferComparison $comparison, OfferComparisonLine $line, ?int $index): ?string
@@ -6279,7 +6483,6 @@ class OfferComparisonController extends Controller
         $this->assertLineBelongs($comparison, $line);
         $this->abortUnlessCanEditObrada($comparison);
         abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
-        abort_unless($line->in_predmer, 422, 'Samo red iz predmera može ući u obradu.');
 
         if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
             return response()->json([
@@ -6294,14 +6497,130 @@ class OfferComparisonController extends Controller
         $data = $request->validate([
             'source_line_id' => 'nullable|integer|min:1',
         ]);
-        $sourceLineId = isset($data['source_line_id']) ? (int) $data['source_line_id'] : 0;
+        $result = $this->includeLineInObradaCore(
+            $comparison,
+            $line,
+            isset($data['source_line_id']) ? (int) $data['source_line_id'] : 0
+        );
+        if (! ($result['ok'] ?? false)) {
+            return response()->json(['message' => (string) ($result['message'] ?? 'Uključivanje nije uspelo.')], 422);
+        }
+
+        $this->markListFiChanged($comparison);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Sve neprepoznate pozicije na sheetu (JM+količina iz Excel grida → line).
+     */
+    public function includeAllInObrada(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_if($comparison->izlaznaPublished(), 403, 'Objavljena izlazna ponuda se ne menja.');
+
+        $data = $request->validate([
+            'source_file' => 'nullable|string|max:255',
+            'source_sheet' => 'nullable|string|max:255',
+        ]);
+        $file = trim((string) ($data['source_file'] ?? ''));
+        $sheet = trim((string) ($data['source_sheet'] ?? ''));
+        if ($file !== '' || $sheet !== '') {
+            if ($comparison->sheetExcludedFromObrada($file !== '' ? $file : null, $sheet !== '' ? $sheet : null)) {
+                return response()->json([
+                    'message' => 'Sheet je van obrade. Prvo promeni oznaku sheeta.',
+                ], 422);
+            }
+        }
+
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($comparison);
+        $comparison->refresh();
+
+        $query = OfferComparisonLine::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->where('in_predmer', true)
+            ->orderBy('sort_order');
+        if ($file !== '') {
+            $query->where('source_file', $file);
+        }
+        if ($sheet !== '') {
+            $query->where('source_sheet', $sheet);
+        }
+
+        $included = [];
+        $skipped = [];
+        $failed = [];
+        foreach ($query->get() as $line) {
+            if ($line->isObradaPosition()) {
+                continue;
+            }
+            if ($this->lineLooksLikeNaslovOrUkupno($comparison, $line)) {
+                $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'naslov_ili_ukupno'];
+                continue;
+            }
+            if (preg_match('/obra[cč]un/ui', trim((string) ($line->opis ?? ''))) === 1) {
+                $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'obracun_red'];
+                continue;
+            }
+            $result = $this->includeLineInObradaCore($comparison, $line, 0);
+            if ($result['ok'] ?? false) {
+                $included[] = [
+                    'line_id' => (int) ($result['line_id'] ?? $line->id),
+                    'jm' => $result['jm'] ?? null,
+                    'kolicina' => $result['kolicina'] ?? null,
+                ];
+            } else {
+                $failed[] = [
+                    'line_id' => (int) $line->id,
+                    'message' => (string) ($result['message'] ?? 'nije uključeno'),
+                ];
+            }
+        }
+
+        if ($included !== []) {
+            $this->markListFiChanged($comparison);
+            $this->logPrep($comparison, 'ukljuci_sve_u_obradu', $sheet !== '' ? $sheet : $file, [
+                'included' => (string) count($included),
+                'failed' => (string) count($failed),
+                'skipped' => (string) count($skipped),
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'included' => $included,
+            'skipped' => $skipped,
+            'failed' => $failed,
+            'message' => count($included) > 0
+                ? ('Uključeno '.count($included).' pozicija'.(count($failed) > 0 ? ', nije '.count($failed) : '').'.')
+                : (count($failed) > 0
+                    ? 'Nijedna pozicija nije uključena — proveri JM/količinu u gridu.'
+                    : 'Nema neprepoznatih pozicija za uključivanje.'),
+        ]);
+    }
+
+    /**
+     * @return array{ok: bool, message?: string, line_id?: int, obracun_line_id?: ?int, jm?: string, kolicina?: ?float, nije_pozicija?: bool}
+     */
+    private function includeLineInObradaCore(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        int $sourceLineId = 0
+    ): array {
+        if (! $line->in_predmer) {
+            return ['ok' => false, 'message' => 'Samo red iz predmera može ući u obradu.'];
+        }
+        if ($this->lineLooksLikeNaslovOrUkupno($comparison, $line) && $sourceLineId <= 0
+            && preg_match('/obra[cč]un/ui', trim((string) ($line->opis ?? ''))) !== 1) {
+            return ['ok' => false, 'message' => 'Naslov / ukupno red se ne uključuje u obradu.'];
+        }
 
         $target = $line;
         $obracunSource = null;
         $lineOpis = trim((string) ($line->opis ?? ''));
         $looksLikeObracun = preg_match('/obra[cč]un/ui', $lineOpis) === 1;
 
-        // Klik sa reda „Obračun…” (ili source_line_id) → JM/količina idu na poziciju (target = {line} iz URL-a).
         if ($sourceLineId > 0 && $sourceLineId !== (int) $line->id) {
             $src = OfferComparisonLine::query()
                 ->where('offer_comparison_id', $comparison->id)
@@ -6318,28 +6637,32 @@ class OfferComparisonController extends Controller
             }
         }
 
-        // Tipičan predmer: JM+količina sa „Obračun…” reda imaju prednost nad praznim poljima opisa.
-        $obracun = $obracunSource ?: $this->adjacentObracunLine($comparison, $target);
-        if ($obracun) {
-            $obracunSource = $obracun;
+        // Prvo isti red (šifra+JM+kol), pa tek „Obračun…” ispod.
+        $jm = $this->resolveObradaJm($comparison, $target);
+        $qty = $this->predmerQuantity($comparison, $target);
+        if (($jm === null || $jm === '') || $qty === null) {
+            $obracun = $obracunSource ?: $this->adjacentObracunLine($comparison, $target);
+            if ($obracun) {
+                $obracunSource = $obracun;
+                if ($jm === null || $jm === '') {
+                    $jm = $this->resolveObradaJm($comparison, $obracun);
+                }
+                if ($qty === null) {
+                    $qty = $this->predmerQuantity($comparison, $obracun);
+                }
+            }
         }
-        $jm = $obracun ? $this->resolveObradaJm($comparison, $obracun) : null;
-        $qty = $obracun ? $this->predmerQuantity($comparison, $obracun) : null;
         if ($jm === null || $jm === '') {
-            $jm = $this->resolveObradaJm($comparison, $target);
-        }
-        if ($qty === null) {
-            $qty = $this->predmerQuantity($comparison, $target);
-        }
-        if ($jm === null || $jm === '') {
-            return response()->json([
+            return [
+                'ok' => false,
                 'message' => 'Nema jedinice mere u gridu (ni na redu Obračun ispod). Unesi JM olovkom, pa ponovo uključi u obradu.',
-            ], 422);
+            ];
         }
         if ($qty === null) {
-            return response()->json([
+            return [
+                'ok' => false,
                 'message' => 'Nema količine u gridu (ni na redu Obračun ispod). Unesi količinu olovkom, pa ponovo uključi u obradu.',
-            ], 422);
+            ];
         }
 
         $cena = ($target->predmer_cena !== null && $target->predmer_cena !== '')
@@ -6352,7 +6675,6 @@ class OfferComparisonController extends Controller
             'predmer_ukupno' => $ukupno,
         ]);
         $target->refresh();
-        // Obračun red više nije zasebna pozicija — JM/kol ostaju samo na opisu iznad.
         if ($obracunSource && (int) $obracunSource->id !== (int) $target->id) {
             $obracunSource->update([
                 'jm' => null,
@@ -6360,14 +6682,13 @@ class OfferComparisonController extends Controller
                 'predmer_ukupno' => null,
             ]);
         }
-        $this->markListFiChanged($comparison);
         $this->logPrep($comparison, 'ukljuci_u_obradu', trim((string) ($target->sifra ?: $target->opis ?: ('#'.$target->id))), [
             'jm' => (string) $target->jm,
             'kolicina' => (string) $target->predmer_kolicina,
             'from_obracun_line_id' => $obracunSource ? (int) $obracunSource->id : null,
         ]);
 
-        return response()->json([
+        return [
             'ok' => true,
             'line_id' => (int) $target->id,
             'obracun_line_id' => $obracunSource ? (int) $obracunSource->id : null,
@@ -6377,7 +6698,7 @@ class OfferComparisonController extends Controller
                 : null,
             'nije_pozicija' => ! $target->isObradaPosition(),
             'message' => 'Pozicija je uključena u obradu.',
-        ]);
+        ];
     }
 
     public function selectLine(

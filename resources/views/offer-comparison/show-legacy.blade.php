@@ -119,13 +119,16 @@
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: 0.2rem;
-        margin: 0.25rem 0 0.4rem;
-        padding: 0.35rem 0.45rem;
-        border: 1px dashed #b45309;
+        gap: 0.25rem;
+        margin: 0.15rem 0 0.35rem;
+        padding: 0.4rem 0.5rem;
+        border: 2px solid #b45309;
         border-radius: 4px;
-        background: #fffbeb;
-        max-width: 16rem;
+        background: #fef3c7;
+        max-width: 14rem;
+        position: relative;
+        z-index: 5;
+        box-shadow: 0 1px 0 rgba(180, 83, 9, 0.25);
     }
     .oc-nije-pozicija-hint {
         display: block;
@@ -138,15 +141,16 @@
         align-items: center;
         gap: 0.25rem;
         margin: 0.1rem 0 0;
-        padding: 0.2rem 0.55rem;
+        padding: 0.35rem 0.7rem;
         border: 1px solid #13243a;
         border-radius: 4px;
         background: #13243a;
         color: #ffd400;
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         font-weight: 700;
         line-height: 1.2;
         cursor: pointer;
+        white-space: nowrap;
     }
     .oc-include-obrada:hover,
     .oc-include-obrada:focus {
@@ -156,6 +160,20 @@
     .oc-include-obrada:disabled {
         opacity: 0.6;
         cursor: wait;
+    }
+    /* Excel row_height inače seče dugme — neka red/ ćelije rastu. */
+    #oc-cmp-scroll tr.js-cmp-row.oc-needs-include {
+        height: auto !important;
+    }
+    #oc-cmp-scroll tr.js-cmp-row.oc-needs-include > td {
+        overflow: visible !important;
+        vertical-align: top;
+        background-image: linear-gradient(90deg, #fef3c7 0, #fef3c7 4px, transparent 4px);
+    }
+    #oc-include-all-obrada {
+        font-weight: 700;
+        border: 2px solid #92400e;
+        box-shadow: 0 0 0 2px #fde68a;
     }
     .oc-bid-info {
         display: inline-flex;
@@ -2397,6 +2415,14 @@
                     <option value="">Nema sheetova</option>
                 @endforelse
             </select>
+            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                <button type="button"
+                        class="btn btn-sm btn-warning"
+                        id="oc-include-all-obrada"
+                        title="Za trenutni sheet: prepiši JM i količinu iz Excela u obradu za sve neprepoznate pozicije">
+                    Uključi sve neprepoznate
+                </button>
+            @endif
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all" data-cmp-label="Sve">Sve ({{ (int) ($gridRowsTotal ?? $counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b" data-cmp-label="Nove" title="Stavke iz ponude koje nisu uparene sa predmerom">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a" data-cmp-label="Samo u predmeru" title="Stavke predmera koje nema u ponudi">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
@@ -2437,6 +2463,7 @@
             <div class="table-responsive border rounded" id="oc-cmp-scroll"
                  data-select-url="{{ $selectUrlTpl }}"
                  data-include-obrada-url="{{ $includeObradaUrlTpl }}"
+                 data-include-all-obrada-url="{{ route('offer-comparison.lines.include-all', $comparison) }}"
                  data-formula-url="{{ route('offer-comparison.formulas.refresh', $comparison) }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
                  data-cell-type-url="{{ route('offer-comparison.cell-type', $comparison) }}"
@@ -9162,6 +9189,95 @@ document.addEventListener('click', function (e) {
                     btn.disabled = false;
                 });
         });
+
+        const includeAllBtn = document.getElementById('oc-include-all-obrada');
+        const includeAllUrl = gridRoot.getAttribute('data-include-all-obrada-url') || '';
+        if (includeAllBtn && includeAllUrl) {
+            includeAllBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const block = document.querySelector('.js-oc-sheet-block:not(.oc-sheet-hidden)')
+                    || document.querySelector('.js-oc-sheet-block');
+                let sourceFile = block ? (block.getAttribute('data-file') || '') : '';
+                let sourceSheet = block ? (block.getAttribute('data-sheet') || '') : '';
+                if (!sourceSheet) {
+                    const sampleTr = gridRoot.querySelector('tr.js-cmp-row[data-in-predmer="1"]');
+                    if (sampleTr) {
+                        sourceFile = sampleTr.getAttribute('data-predmer-file') || sourceFile;
+                        sourceSheet = sampleTr.getAttribute('data-source-sheet') || sourceSheet;
+                    }
+                }
+                const file = (sourceFile && sourceFile !== '__other__') ? sourceFile : '';
+                if (!window.confirm('Uključiti sve neprepoznate pozicije sa JM/količinom iz Excela na ovom sheetu?')) {
+                    return;
+                }
+                includeAllBtn.disabled = true;
+                fetch(includeAllUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        source_file: file || null,
+                        source_sheet: sourceSheet || null
+                    })
+                })
+                    .then(function (res) {
+                        return res.json().then(function (data) {
+                            return { ok: res.ok, data: data || {} };
+                        }).catch(function () {
+                            return { ok: res.ok, data: {} };
+                        });
+                    })
+                    .then(function (result) {
+                        if (!result.ok) {
+                            throw new Error((result.data && result.data.message) || 'Uključivanje nije uspelo.');
+                        }
+                        const list = Array.isArray(result.data.included) ? result.data.included : [];
+                        list.forEach(function (item) {
+                            if (!item || !item.line_id) return;
+                            const row = gridRoot.querySelector('tr.js-cmp-row[data-line-id="' + String(item.line_id) + '"]');
+                            if (!row) return;
+                            if (typeof window.ocClearNijePozicijaUi === 'function') {
+                                window.ocClearNijePozicijaUi(row);
+                            } else {
+                                row.setAttribute('data-nije-pozicija', '0');
+                                row.querySelectorAll('.oc-include-obrada-wrap, .js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
+                                    el.remove();
+                                });
+                            }
+                            if (item.jm) {
+                                row.querySelectorAll('[data-oc-predmer-kind="jm"]').forEach(function (el) {
+                                    el.textContent = String(item.jm);
+                                });
+                            }
+                            if (item.kolicina != null && item.kolicina !== '') {
+                                const qtyN = Number(item.kolicina);
+                                const qtyText = Number.isFinite(qtyN)
+                                    ? qtyN.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                    : String(item.kolicina);
+                                row.setAttribute('data-oc-kolicina', String(item.kolicina));
+                                row.querySelectorAll('[data-oc-predmer-kind="kolicina"]').forEach(function (el) {
+                                    el.textContent = qtyText;
+                                });
+                            }
+                        });
+                        if (typeof window.ocFlashAutosave === 'function') {
+                            window.ocFlashAutosave(result.data.message || 'Pozicije uključene');
+                        } else {
+                            window.alert(result.data.message || 'Gotovo.');
+                        }
+                    })
+                    .catch(function (err) {
+                        window.alert(err.message || 'Uključivanje nije uspelo.');
+                    })
+                    .finally(function () {
+                        includeAllBtn.disabled = false;
+                    });
+            });
+        }
     })();
 
     const focusBtn = document.getElementById('oc-focus-manual-line');

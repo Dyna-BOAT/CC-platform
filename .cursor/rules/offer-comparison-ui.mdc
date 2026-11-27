@@ -53,9 +53,10 @@ FI % na labeli trake / tooltip / detail; ako grupa ima više FI — ispisati sve
 ## Grid / pozicije
 
 1. **Pozicija za obradu** = `predmer_kolicina` nije null/'' **i** `trim(jm) !== ''` (`OfferComparisonLine::isObradaPosition`). Opis **nije** uslov.
-2. Excel prikaz JM/količine u ćelijama **≠** obrada: klasifikacija ide po DB poljima. `data-nije-pozicija` / `data-van-obrade` na redu.
+2. Excel prikaz JM/količine u ćelijama **≠** obrada dok se ne upiše u DB — pri učitavanju grida **backfill** iz `excel_grid_rows` (isti red / Obračun ispod) da pečat, ručna i Excel ponuda opet vide pozicije. `data-nije-pozicija` / `data-van-obrade` na redu.
 3. Sheet `van_obrade` (opis/legenda/prilog/rekapitulacija) isključuje sve redove tog sheeta iz pečata/pick-a.
 4. Pečat, ručna JC, stamp selekcija **skipuju** `nije_pozicija` i `van_obrade`.
-5. Akcija **Uključi u obradu** na redu sa `nije_pozicija`: prepisuje JM + količinu iz grida/napomena u `line`, skida `data-nije-pozicija` odmah (bez čekanja full reload).
-6. Posle olovke na JM/količini: kad oba polja postoje, JS skida `data-nije-pozicija` live.
-7. Ne lomiti pečat FI / Obradi formule zbog ove akcije.
+5. Akcija **Uključi u obradu** na redu sa `nije_pozicija`: prepisuje JM + količinu iz grida/napomena u `line` (prvo isti red, pa „Obračun…” ispod), skida `data-nije-pozicija` odmah.
+6. **Uključi sve neprepoznate** na sheetu: isti resolve za sve `in_predmer` bez JM+količine; skip naslov/ukupno/Obračun redove.
+7. Posle olovke na JM/količini: kad oba polja postoje, JS skida `data-nije-pozicija` live.
+8. Ne lomiti pečat FI / Obradi formule zbog ove akcije.

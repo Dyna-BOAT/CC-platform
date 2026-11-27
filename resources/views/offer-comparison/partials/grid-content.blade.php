@@ -1287,12 +1287,66 @@
                                     $predmerFiBadgeHtml = '<span class="'.$fiClass.'"'.$fiClick.' title="'.e($fiTitle).'">FI '.e((string) $fiBadgeLabel).'%</span>';
                                 }
                             }
+                            $rowOpisPlain = trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? $row['opis'] ?? ''))) ?? '');
+                            if ($rowOpisPlain === '' && is_array($row['grid_cells'] ?? null)) {
+                                foreach ($row['grid_cells'] as $gcProbe) {
+                                    $gcText = trim(preg_replace('/\s+/u', ' ', is_scalar($gcProbe) ? (string) $gcProbe : '') ?? '');
+                                    if ($gcText !== '' && preg_match('/obra[cč]un/ui', $gcText) === 1) {
+                                        $rowOpisPlain = $gcText;
+                                        break;
+                                    }
+                                }
+                            }
+                            $isObracunRow = preg_match('/obra[cč]un/ui', $rowOpisPlain) === 1;
+                            $prevIsNijePozicija = is_array($prevPredmerRowForInclude)
+                                && ! empty($prevPredmerRowForInclude['nije_pozicija'])
+                                && empty($prevPredmerRowForInclude['van_obrade'])
+                                && ! empty($prevPredmerRowForInclude['in_predmer']);
+                            $prevCanTakeJm = is_array($prevPredmerRowForInclude)
+                                && empty($prevPredmerRowForInclude['van_obrade'])
+                                && ! empty($prevPredmerRowForInclude['in_predmer']);
+                            // 1) Red bez sačuvanog JM/kol. 2) Red „Obračun…” ispod pozicije (tu su JM/količina u Excelu).
+                            $showIncludeObrada = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false) && empty($row['van_obrade']) && ! empty($row['in_predmer']) && (
+                                ! empty($row['nije_pozicija'])
+                                || ($isObracunRow && ($prevIsNijePozicija || $prevCanTakeJm))
+                            );
+                            $includeTargetLineId = ($isObracunRow && $prevCanTakeJm)
+                                ? (int) ($prevPredmerRowForInclude['line_id'] ?? $lineId)
+                                : $lineId;
+                            $includeObradaLabel = ($isObracunRow && $prevCanTakeJm)
+                                ? 'Uključi poziciju iznad'
+                                : 'Uključi u obradu';
+                            // Uvek levo (pin šifra/redni ili kolona 0) — inače dugme u Opisu nestane u uskoj Excel visini reda.
+                            $includeObradaAt = null;
+                            if ($showIncludeObrada && $useExcelGrid) {
+                                foreach ($excelHeaders as $incIdx => $incLabel) {
+                                    $incPin = $pinIndexes[(int) $incIdx] ?? null;
+                                    if ($incPin === 'sifra' || $incPin === 'redni') {
+                                        $includeObradaAt = (int) $incIdx;
+                                        break;
+                                    }
+                                }
+                                if ($includeObradaAt === null) {
+                                    foreach ($excelHeaders as $incIdx => $incLabel) {
+                                        $incKind = \App\Support\PredmerHeaderColumns::kind(
+                                            \App\Support\PredmerHeaderColumns::scalarLabel($incLabel)
+                                        );
+                                        if ($incKind === 'sifra' || $incKind === 'redni_broj') {
+                                            $includeObradaAt = (int) $incIdx;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if ($includeObradaAt === null) {
+                                    $includeObradaAt = 0;
+                                }
+                            }
                         @endphp
-                        <tr class="js-cmp-row {{ $hasAnySelection ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }}"
+                        <tr class="js-cmp-row {{ $hasAnySelection ? 'oc-row-selected-price' : '' }} {{ $faliPokrice ? 'oc-fali-materijal' : '' }} {{ $naknadniRadovi ? 'oc-naknadni-row' : '' }} {{ $showIncludeObrada ? 'oc-needs-include' : '' }}"
                             data-oc-sifra="{{ trim((string) (($row['sifra'] ?? '') !== '' && ($row['sifra'] ?? null) !== null ? $row['sifra'] : ($row['redni_broj'] ?? ''))) }}"
                             data-oc-opis="{{ \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? '')))), 140) }}"
                             data-oc-kolicina="{{ $formulaQty !== null ? $formulaQty : '' }}"
-                            @if(! empty($row['row_height_px'])) style="height: {{ (int) $row['row_height_px'] }}px;" @endif
+                            @if(! empty($row['row_height_px'])) style="{{ $showIncludeObrada ? 'min-height' : 'height' }}: {{ max((int) $row['row_height_px'], $showIncludeObrada ? 72 : 0) }}px;" @endif
                             data-cmp-kinds="{{ implode(' ', array_merge($row['filters'] ?? [$kind], $faliPokrice ? ['fali_materijal'] : [], $naknadniRadovi ? ['naknadni'] : [])) }}"
                             data-line-id="{{ $lineId }}"
                             data-predmer-file="{{ $sourceFile !== '' ? $sourceFile : '__other__' }}"
@@ -1308,65 +1362,6 @@
                             data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
                             data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
                             data-in-predmer="{{ ! empty($row['in_predmer']) ? '1' : '0' }}"
-                            @php
-                                $rowOpisPlain = trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($row['opis_html'] ?? $row['opis'] ?? ''))) ?? '');
-                                if ($rowOpisPlain === '' && is_array($row['grid_cells'] ?? null)) {
-                                    foreach ($row['grid_cells'] as $gcProbe) {
-                                        $gcText = trim(preg_replace('/\s+/u', ' ', is_scalar($gcProbe) ? (string) $gcProbe : '') ?? '');
-                                        if ($gcText !== '' && preg_match('/obra[cč]un/ui', $gcText) === 1) {
-                                            $rowOpisPlain = $gcText;
-                                            break;
-                                        }
-                                    }
-                                }
-                                $isObracunRow = preg_match('/obra[cč]un/ui', $rowOpisPlain) === 1;
-                                $prevIsNijePozicija = is_array($prevPredmerRowForInclude)
-                                    && ! empty($prevPredmerRowForInclude['nije_pozicija'])
-                                    && empty($prevPredmerRowForInclude['van_obrade'])
-                                    && ! empty($prevPredmerRowForInclude['in_predmer']);
-                                $prevCanTakeJm = is_array($prevPredmerRowForInclude)
-                                    && empty($prevPredmerRowForInclude['van_obrade'])
-                                    && ! empty($prevPredmerRowForInclude['in_predmer']);
-                                // 1) Red bez sačuvanog JM/kol. 2) Red „Obračun…” ispod pozicije (tu su JM/količina u Excelu).
-                                $showIncludeObrada = ($canEditObrada ?? false) && ! ($izlaznaLocked ?? false) && empty($row['van_obrade']) && ! empty($row['in_predmer']) && (
-                                    ! empty($row['nije_pozicija'])
-                                    || ($isObracunRow && ($prevIsNijePozicija || $prevCanTakeJm))
-                                );
-                                $includeTargetLineId = ($isObracunRow && $prevCanTakeJm)
-                                    ? (int) ($prevPredmerRowForInclude['line_id'] ?? $lineId)
-                                    : $lineId;
-                                $includeObradaLabel = ($isObracunRow && $prevCanTakeJm)
-                                    ? 'Uključi poziciju iznad'
-                                    : 'Uključi u obradu';
-                                $includeObradaAt = null;
-                                if ($showIncludeObrada && $useExcelGrid) {
-                                    foreach ($excelHeaders as $incIdx => $incLabel) {
-                                        $incKind = \App\Support\PredmerHeaderColumns::kind(
-                                            \App\Support\PredmerHeaderColumns::scalarLabel($incLabel)
-                                        );
-                                        $incPin = $pinIndexes[(int) $incIdx] ?? null;
-                                        if ($incKind === 'opis' || $incPin === 'opis') {
-                                            $includeObradaAt = (int) $incIdx;
-                                            break;
-                                        }
-                                    }
-                                    if ($includeObradaAt === null) {
-                                        foreach ($excelHeaders as $incIdx => $incLabel) {
-                                            $incKind = \App\Support\PredmerHeaderColumns::kind(
-                                                \App\Support\PredmerHeaderColumns::scalarLabel($incLabel)
-                                            );
-                                            $incPin = $pinIndexes[(int) $incIdx] ?? null;
-                                            if ($incKind === 'sifra' || $incPin === 'sifra') {
-                                                $includeObradaAt = (int) $incIdx;
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    if ($includeObradaAt === null) {
-                                        $includeObradaAt = 0;
-                                    }
-                                }
-                            @endphp
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
@@ -1721,16 +1716,13 @@
                                         @if($showIncludeObrada && $includeObradaAt !== null && (int) $cellIndex === (int) $includeObradaAt)
                                             <div class="oc-include-obrada-wrap">
                                                 <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
-                                                <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">
-                                                    {{ $isObracunRow && $prevCanTakeJm
-                                                        ? 'JM/količina su ovde — klik uključuje poziciju (opis/šifra) iznad'
-                                                        : 'JM/količina nisu sačuvani na poziciji (često su na redu „Obračun po…” ispod)' }}
-                                                </span>
                                                 <button type="button"
                                                         class="oc-include-obrada js-oc-include-obrada"
                                                         data-line-id="{{ $includeTargetLineId }}"
                                                         data-source-line-id="{{ $lineId }}"
-                                                        title="{{ $includeObradaLabel }}">
+                                                        title="{{ $isObracunRow && $prevCanTakeJm
+                                                            ? 'JM/količina su na ovom redu — uključuje poziciju iznad'
+                                                            : 'Upiši JM i količinu iz Excela u obradu' }}">
                                                     {{ $includeObradaLabel }}
                                                 </button>
                                             </div>
@@ -1799,16 +1791,13 @@
                                 @if($showIncludeObrada)
                                     <div class="oc-include-obrada-wrap">
                                         <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
-                                        <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">
-                                            {{ $isObracunRow && $prevCanTakeJm
-                                                ? 'JM/količina su ovde — klik uključuje poziciju (opis/šifra) iznad'
-                                                : 'JM/količina nisu sačuvani na poziciji (često su na redu „Obračun po…” ispod)' }}
-                                        </span>
                                         <button type="button"
                                                 class="oc-include-obrada js-oc-include-obrada"
                                                 data-line-id="{{ $includeTargetLineId }}"
                                                 data-source-line-id="{{ $lineId }}"
-                                                title="{{ $includeObradaLabel }}">
+                                                title="{{ $isObracunRow && $prevCanTakeJm
+                                                    ? 'JM/količina su na ovom redu — uključuje poziciju iznad'
+                                                    : 'Upiši JM i količinu iz Excela u obradu' }}">
                                             {{ $includeObradaLabel }}
                                         </button>
                                     </div>
