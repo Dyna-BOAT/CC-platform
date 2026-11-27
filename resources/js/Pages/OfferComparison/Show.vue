@@ -111,6 +111,12 @@ const noteError = ref('');
 const noteText = ref('');
 const noteTarget = ref(null); // { row, bid }
 
+const fiModal = ref(false);
+const fiSaving = ref(false);
+const fiError = ref('');
+const fiTarget = ref(null);
+const fiForm = reactive({ margin_percent: '', unit_amount: '' });
+
 const digitronOpen = ref(false);
 const digitronExpr = ref('');
 const digitronFresh = ref(false);
@@ -822,6 +828,67 @@ function displayGridCell(row, header) {
     return row.grid_cells?.[header.index] ?? '';
 }
 
+function hasSelectedPrice(row) {
+    return !!(row?.selected_bid_id || row?.selected_rad_bid_id || row?.selected_materijal_bid_id);
+}
+
+function openPredmerFi(row) {
+    if (!canEdit.value || !hasSelectedPrice(row) || !props.urls.predmer_fi_tpl) return;
+    const selectedIds = [row.selected_bid_id, row.selected_rad_bid_id, row.selected_materijal_bid_id]
+        .filter((id) => id !== null && id !== undefined && id !== '');
+    const selectedCell = selectedIds.length === 1
+        ? (row.bids?.[String(selectedIds[0])] || row.bids?.[selectedIds[0]] || {})
+        : {};
+    fiTarget.value = row;
+    fiForm.margin_percent = row.fi_percent !== null && row.fi_percent !== undefined
+        ? String(row.fi_percent)
+        : (props.margin?.percent ?? '');
+    fiForm.unit_amount = selectedCell.cena !== null && selectedCell.cena !== undefined && selectedCell.cena !== ''
+        ? String(selectedCell.cena)
+        : '';
+    fiError.value = '';
+    fiModal.value = true;
+}
+
+async function savePredmerFi() {
+    const row = fiTarget.value;
+    if (!row || fiSaving.value) return;
+    const margin = parseAmount(fiForm.margin_percent);
+    if (margin === null) {
+        fiError.value = 'Unesi FI procenat.';
+        return;
+    }
+    const unit = fiForm.unit_amount === '' ? null : parseAmount(fiForm.unit_amount);
+    if (fiForm.unit_amount !== '' && unit === null) {
+        fiError.value = 'Osnovna jedinična cena nije ispravna.';
+        return;
+    }
+    fiSaving.value = true;
+    fiError.value = '';
+    try {
+        const url = props.urls.predmer_fi_tpl.replace('__LINE__', String(row.line_id));
+        const { data } = await axios.post(url, {
+            margin_percent: margin,
+            unit_amount: unit,
+        }, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() },
+        });
+        if (data?.composed) applyPredmerPrices(row.line_id, data.composed);
+        const idx = rows.value.findIndex((r) => String(r.line_id) === String(row.line_id));
+        if (idx >= 0) {
+            const next = { ...rows.value[idx], fi_percent: data.margin_percent ?? margin };
+            rows.value.splice(idx, 1, next);
+        }
+        fiModal.value = false;
+        showFlash('FI i jedinična cena su sačuvani');
+        if (data?.formula_pending || data?.composed) await refreshFormulas({ force: true });
+    } catch (err) {
+        fiError.value = err?.response?.data?.message || 'FI nije sačuvan.';
+    } finally {
+        fiSaving.value = false;
+    }
+}
+
 function formatPredmerAmount(n) {
     if (n === null || n === undefined || n === '') return null;
     const num = Number(n);
@@ -1208,6 +1275,7 @@ function onKeydown(e) {
     if (e.key === 'Escape') {
         if (digitronOpen.value) { digitronOpen.value = false; return; }
         if (noteModal.value) { noteModal.value = false; return; }
+        if (fiModal.value) { fiModal.value = false; return; }
         if (stampMode.value) endStampMode();
         if (copyMode.value) { copyMode.value = false; clearCopy(); }
     }
@@ -1699,7 +1767,16 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
               :style="(stampMode && isUnitPriceHeader(h)) || (copyMode && isUnitPriceHeader(h)) ? 'cursor: cell;' : undefined"
             >
               <span v-if="h.field === 'opis'" v-html="row.opis_html || displayGridCell(row, h)"></span>
-              <template v-else>{{ displayGridCell(row, h) }}</template>
+              <template v-else>
+                {{ displayGridCell(row, h) }}
+                <button
+                  v-if="h.kind === 'cena' && row.fi_percent !== null && row.fi_percent !== undefined && hasSelectedPrice(row) && row.predmer_cena !== null"
+                  type="button"
+                  class="badge rounded-pill text-bg-secondary border-0 ms-1"
+                  title="Otvori FI i korekciju jedinične cene"
+                  @click.stop="openPredmerFi(row)"
+                >FI {{ fmt(row.fi_percent) }}%</button>
+              </template>
             </td>
             <template v-if="permissions.show_position_tracking">
               <template v-for="bid in visibleBids" :key="row.line_id + '-b-' + bid.id">
@@ -1775,6 +1852,29 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
       · Izabrano {{ selected_value?.total != null ? fmt(selected_value.total) : '—' }}
       · Kolone jedinične cene iz postavke: selekcija → pečat ili kopiranje
       · Pečat: ikona pored naziva ponude, zatim selektuj ćelije
+    </div>
+  </div>
+
+  <div v-if="fiModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,.45);">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">FI — jedinična cena predmera</h5>
+          <button type="button" class="btn-close" @click="fiModal = false"></button>
+        </div>
+        <div class="modal-body">
+          <div class="small text-muted mb-3">{{ fiTarget?.sifra || fiTarget?.redni_broj || 'Pozicija' }} · {{ fiTarget?.opis || '—' }}</div>
+          <label class="form-label small mb-1">Osnovna jedinična cena</label>
+          <input v-model="fiForm.unit_amount" type="number" step="any" min="0" class="form-control mb-2" placeholder="Automatski iz izabrane cene">
+          <label class="form-label small mb-1">FI %</label>
+          <input v-model="fiForm.margin_percent" type="number" step="any" class="form-control">
+          <div v-if="fiError" class="alert alert-danger py-2 small mt-2 mb-0">{{ fiError }}</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" :disabled="fiSaving" @click="fiModal = false">Otkaži</button>
+          <button type="button" class="btn btn-primary" :disabled="fiSaving" @click="savePredmerFi">{{ fiSaving ? 'Čuvam…' : 'Sačuvaj' }}</button>
+        </div>
+      </div>
     </div>
   </div>
 

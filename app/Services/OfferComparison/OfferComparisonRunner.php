@@ -671,53 +671,16 @@ class OfferComparisonRunner
     }
 
     /**
-     * Upari stavku ponude sa predmerom: prvo isti Excel red u uparenom sheetu,
-     * zatim šifra/redni broj, pa opis kao rezervni kriterijum.
+     * Upari stavku ponude sa predmerom: prvo sličan opis (≥90%), pa šifra ili redni broj.
      *
      * @param  array{match_key: string, sifra: ?string, redni_broj: ?string, opis: ?string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka?: ?string}  $item
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<string, true>  $usedKeys
      * @param  array<string, string>  $aliases  šifra/rb/opis → ključ predmer linije
      * @param  array<string, list<string>>  $opisIndex  normalizovan opis → ključevi predmer linija
-     * @param  array<string, string>  $rowIndex  source_file + sheet + row → ključ predmer linije
      */
-    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = [], array $aliases = [], array $opisIndex = [], array $rowIndex = [], string $rowIndexPrefix = ''): string
+    private function resolveItemMatchKey(array $item, array $linesByKey, array $usedKeys = [], array $aliases = [], array $opisIndex = []): string
     {
-        $rowNumber = (int) ($item['row_number'] ?? 0);
-        if ($rowNumber > 0 && $rowIndexPrefix !== '') {
-            $rowKey = $rowIndex[$rowIndexPrefix."\0".$rowNumber] ?? null;
-            if (is_string($rowKey) && $rowKey !== '' && isset($linesByKey[$rowKey]) && ! isset($usedKeys[$rowKey])) {
-                return $rowKey;
-            }
-        }
-
-        // Šifra/redni broj su stabilniji identifikatori od opisa. Ako prvo
-        // uparimo po opisu, ponovljeni ili vrlo slični opisi mogu pomeriti
-        // cenu u pogrešan red, a stvarni red ostaje sa statusom "nema".
-        $identifierCandidates = array_filter([
-            PredmerPositionKey::sifraKey($item['sifra'] ?? null),
-            PredmerPositionKey::rbKey($item['redni_broj'] ?? null),
-            PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
-                ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
-                : null,
-            PredmerPositionKey::sifraKey($item['redni_broj'] ?? null),
-            PredmerPositionKey::rbKey($item['sifra'] ?? null),
-        ], fn ($k) => is_string($k) && $k !== '');
-        foreach ($identifierCandidates as $candidate) {
-            $primary = null;
-            if (isset($linesByKey[$candidate]) && $linesByKey[$candidate]->in_predmer && ! isset($usedKeys[$candidate])) {
-                $primary = $candidate;
-            } elseif (isset($aliases[$candidate])) {
-                $mapped = $aliases[$candidate];
-                if (isset($linesByKey[$mapped]) && ! isset($usedKeys[$mapped])) {
-                    $primary = $mapped;
-                }
-            }
-            if ($primary !== null) {
-                return $primary;
-            }
-        }
-
         $normalizedOpis = PredmerPositionKey::normalizeOpis($item['opis'] ?? null);
         if ($normalizedOpis !== null && isset($opisIndex[$normalizedOpis])) {
             foreach ($opisIndex[$normalizedOpis] as $lineKey) {
@@ -761,6 +724,13 @@ class OfferComparisonRunner
         $candidates = array_filter([
             PredmerPositionKey::opisKey($item['opis'] ?? null),
             $item['match_key'] ?? null,
+            PredmerPositionKey::sifraKey($item['sifra'] ?? null),
+            PredmerPositionKey::rbKey($item['redni_broj'] ?? null),
+            PredmerSifra::isHierarchical($item['redni_broj'] ?? null)
+                ? PredmerPositionKey::sifraKey($item['redni_broj'] ?? null)
+                : null,
+            PredmerPositionKey::sifraKey($item['redni_broj'] ?? null),
+            PredmerPositionKey::rbKey($item['sifra'] ?? null),
         ], fn ($k) => is_string($k) && $k !== '');
         foreach ($candidates as $candidate) {
             $primary = null;
@@ -1206,17 +1176,6 @@ class OfferComparisonRunner
 
             $predmerAliases = $this->predmerKeyAliases($linesByKey);
             $predmerOpisIndex = $this->predmerOpisIndex($linesByKey);
-            $predmerRowIndex = [];
-            foreach ($predmerItems as $predmerItem) {
-                $predmerKey = (string) ($predmerItem['match_key'] ?? '');
-                $predmerFile = trim((string) ($predmerItem['source_file'] ?? ''));
-                $predmerSheet = trim((string) ($predmerItem['source_sheet'] ?? ''));
-                $predmerRow = (int) ($predmerItem['row_number'] ?? 0);
-                if ($predmerKey === '' || $predmerSheet === '' || $predmerRow <= 0) {
-                    continue;
-                }
-                $predmerRowIndex[$predmerFile."\0".$predmerSheet."\0".$predmerRow] = $predmerKey;
-            }
             $pairedScope = [];
             $valueRows = [];
             $valueSeen = [];
@@ -1285,20 +1244,7 @@ class OfferComparisonRunner
                         $matchAliases = $pairedScope[$pairLabel]['aliases'];
                         $matchOpis = $pairedScope[$pairLabel]['opis'];
                     }
-                    $rowIndexPrefix = '';
-                    if ($pairLabel !== '' && isset($predmerSheetTargets[$pairLabel])) {
-                        $target = $predmerSheetTargets[$pairLabel];
-                        $rowIndexPrefix = trim((string) ($target['file'] ?? ''))."\0".trim((string) ($target['sheet'] ?? ''));
-                    }
-                    $key = $this->resolveItemMatchKey(
-                        $item,
-                        $matchLines,
-                        $usedKeys,
-                        $matchAliases,
-                        $matchOpis,
-                        $predmerRowIndex,
-                        $rowIndexPrefix
-                    );
+                    $key = $this->resolveItemMatchKey($item, $matchLines, $usedKeys, $matchAliases, $matchOpis);
                     $usedKeys[$key] = true;
 
                     if (! isset($linesByKey[$key])) {
