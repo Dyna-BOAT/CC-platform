@@ -12,6 +12,7 @@
     $fmtPrice = fn ($n) => \App\Support\OfferPriceFormat::format($n, $priceFormat);
     $composed = $composed ?? ['total' => 0, 'selected_count' => 0, 'line_count' => count($rows), 'included_count' => 0];
     $selectUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/izbor');
+    $includeObradaUrlTpl = url('/poredjenje-ponuda/'.$comparison->id.'/linija/__LINE__/ukljuci-u-obradu');
     $tipOptions = $tipOptions ?? \App\Models\ListaPonuda::tipAngazovanjaOptions();
     $partners = $partners ?? collect();
     $predmerLines = $predmerLines ?? $comparison->lines->where('in_predmer', true)->values();
@@ -113,6 +114,37 @@
     .oc-insert-below:focus {
         background: #ffd400;
         color: #13243a;
+    }
+    .oc-nije-pozicija-hint {
+        display: block;
+        margin: 0.15rem 0 0.25rem;
+        font-size: 0.72rem;
+        line-height: 1.25;
+        color: #6c757d;
+    }
+    .oc-include-obrada {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        margin: 0.15rem 0 0.35rem;
+        padding: 0.15rem 0.45rem;
+        border: 1px solid #13243a;
+        border-radius: 4px;
+        background: #fff;
+        color: #13243a;
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.2;
+        cursor: pointer;
+    }
+    .oc-include-obrada:hover,
+    .oc-include-obrada:focus {
+        background: #13243a;
+        color: #ffd400;
+    }
+    .oc-include-obrada:disabled {
+        opacity: 0.6;
+        cursor: wait;
     }
     .oc-bid-info {
         display: inline-flex;
@@ -464,9 +496,11 @@
     #oc-cmp-scroll.oc-copy-mode td { cursor: cell; }
     #oc-cmp-scroll.oc-copy-mode .oc-cell-tools,
     #oc-cmp-scroll.oc-copy-mode .js-oc-insert-after,
+    #oc-cmp-scroll.oc-copy-mode .js-oc-include-obrada,
     #oc-cmp-scroll.oc-copy-mode .js-oc-copy-col,
     #oc-cmp-scroll.oc-stamp-mode .oc-cell-tools,
     #oc-cmp-scroll.oc-stamp-mode .js-oc-insert-after,
+    #oc-cmp-scroll.oc-stamp-mode .js-oc-include-obrada,
     #oc-cmp-scroll.oc-stamp-mode .js-oc-copy-col,
     #oc-cmp-scroll.oc-stamp-mode .js-oc-cell-note:not(.js-oc-izmena-pick),
     #oc-cmp-scroll.oc-stamp-mode .oc-bid-type-badge,
@@ -2391,6 +2425,7 @@
             </button>
             <div class="table-responsive border rounded" id="oc-cmp-scroll"
                  data-select-url="{{ $selectUrlTpl }}"
+                 data-include-obrada-url="{{ $includeObradaUrlTpl }}"
                  data-formula-url="{{ route('offer-comparison.formulas.refresh', $comparison) }}"
                  data-cell-note-url="{{ route('offer-comparison.cell-note', $comparison) }}"
                  data-cell-type-url="{{ route('offer-comparison.cell-type', $comparison) }}"
@@ -4890,6 +4925,24 @@ document.addEventListener('click', function (e) {
         }
     }
 
+    function clearNijePozicijaUi(tr) {
+        if (!tr) return;
+        tr.setAttribute('data-nije-pozicija', '0');
+        tr.querySelectorAll('.js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
+            el.remove();
+        });
+    }
+    window.ocClearNijePozicijaUi = clearNijePozicijaUi;
+
+    function syncNijePozicijaFromData(tr, data) {
+        if (!tr || !data || !Object.prototype.hasOwnProperty.call(data, 'nije_pozicija')) return;
+        if (data.nije_pozicija) {
+            tr.setAttribute('data-nije-pozicija', '1');
+            return;
+        }
+        clearNijePozicijaUi(tr);
+    }
+
     function applySavedCellNote(host, data) {
         let note = host.querySelector('.js-oc-cell-note');
         const editor = host.querySelector('.js-oc-cell-editor');
@@ -4900,6 +4953,10 @@ document.addEventListener('click', function (e) {
             note.innerHTML = '<span class="js-oc-cell-note-text"></span>';
             if (editor && editor.parentNode) editor.parentNode.insertBefore(note, editor);
             else host.appendChild(note);
+        }
+        if (data && (data.jm_qty_role === 'jm' || data.jm_qty_role === 'kolicina' || data.predmer_qty_updated
+            || Object.prototype.hasOwnProperty.call(data, 'nije_pozicija'))) {
+            syncNijePozicijaFromData(host.closest('tr'), data);
         }
         const savedRaw = String((data && data.text) || '').trim();
         const toolsKey = host.querySelector('.js-oc-cell-tools');
@@ -8385,7 +8442,7 @@ document.addEventListener('click', function (e) {
 
         gridRoot.addEventListener('dblclick', function (e) {
             if (gridRoot.classList.contains('oc-stamp-mode')) return;
-            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .js-oc-fi-edit, .js-oc-fi-combo, .js-oc-cell-fi-edit, .js-oc-bid-type-badge, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
+            if (e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-include-obrada, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .js-oc-fi-edit, .js-oc-fi-combo, .js-oc-cell-fi-edit, .js-oc-bid-type-badge, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
             const typing = e.target.closest('.js-oc-cell-input');
             if (typing) {
                 e.preventDefault();
@@ -9002,6 +9059,86 @@ document.addEventListener('click', function (e) {
             openManualLineModal(btn.getAttribute('data-line-id') || '', btn);
         });
     });
+
+    (function bindIncludeObrada() {
+        const gridRoot = document.getElementById('oc-cmp-scroll');
+        if (!gridRoot) return;
+        const includeTpl = gridRoot.getAttribute('data-include-obrada-url') || '';
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        gridRoot.addEventListener('click', function (e) {
+            const btn = e.target.closest('.js-oc-include-obrada');
+            if (!btn || !gridRoot.contains(btn)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const tr = btn.closest('tr.js-cmp-row');
+            const lineId = btn.getAttribute('data-line-id') || (tr ? tr.getAttribute('data-line-id') : '');
+            if (!lineId || !includeTpl) {
+                window.alert('Akcija nije dostupna. Osveži stranicu.');
+                return;
+            }
+            if (tr && tr.getAttribute('data-van-obrade') === '1') {
+                window.alert('Sheet je van obrade. Prvo promeni oznaku sheeta.');
+                return;
+            }
+            const url = includeTpl.replace('__LINE__', encodeURIComponent(lineId));
+            btn.disabled = true;
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: '{}'
+            })
+                .then(function (res) {
+                    return res.json().then(function (data) {
+                        return { ok: res.ok, status: res.status, data: data || {} };
+                    }).catch(function () {
+                        return { ok: res.ok, status: res.status, data: {} };
+                    });
+                })
+                .then(function (result) {
+                    if (!result.ok) {
+                        throw new Error((result.data && result.data.message) || 'Uključivanje nije uspelo.');
+                    }
+                    if (tr) {
+                        if (typeof window.ocClearNijePozicijaUi === 'function') {
+                            window.ocClearNijePozicijaUi(tr);
+                        } else {
+                            tr.setAttribute('data-nije-pozicija', '0');
+                            tr.querySelectorAll('.js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
+                                el.remove();
+                            });
+                        }
+                        if (result.data.jm) {
+                            tr.querySelectorAll('[data-oc-predmer-kind="jm"]').forEach(function (el) {
+                                el.textContent = String(result.data.jm);
+                            });
+                        }
+                        if (result.data.kolicina != null && result.data.kolicina !== '') {
+                            const qtyN = Number(result.data.kolicina);
+                            const qtyText = Number.isFinite(qtyN)
+                                ? qtyN.toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                : String(result.data.kolicina);
+                            tr.setAttribute('data-oc-kolicina', String(result.data.kolicina));
+                            tr.querySelectorAll('[data-oc-predmer-kind="kolicina"]').forEach(function (el) {
+                                el.textContent = qtyText;
+                            });
+                        }
+                    }
+                    if (typeof window.ocFlashAutosave === 'function') {
+                        window.ocFlashAutosave(result.data.message || 'Red je u obradi');
+                    }
+                })
+                .catch(function (err) {
+                    window.alert(err.message || 'Uključivanje nije uspelo.');
+                    btn.disabled = false;
+                });
+        });
+    })();
+
     const focusBtn = document.getElementById('oc-focus-manual-line');
     if (focusBtn) {
         focusBtn.addEventListener('click', function (e) {

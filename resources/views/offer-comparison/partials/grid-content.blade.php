@@ -1653,6 +1653,18 @@
                                             @if($naknadniRadovi)
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
+                                            @if(! empty($row['nije_pozicija']) && empty($row['van_obrade']) && ! empty($row['in_predmer']))
+                                                <span class="badge text-bg-secondary js-oc-nije-pozicija-badge">Nije u obradi</span>
+                                                <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">Nema sačuvan JM/količinu</span>
+                                                @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+                                                    <button type="button"
+                                                            class="oc-include-obrada js-oc-include-obrada"
+                                                            data-line-id="{{ $lineId }}"
+                                                            title="Prepiši JM i količinu iz grida u obradu">
+                                                        Uključi u obradu
+                                                    </button>
+                                                @endif
+                                            @endif
                                             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                                 <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
@@ -1717,6 +1729,18 @@
                                 </div>
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
+                                @endif
+                                @if(! empty($row['nije_pozicija']) && empty($row['van_obrade']) && ! empty($row['in_predmer']))
+                                    <span class="badge text-bg-secondary js-oc-nije-pozicija-badge">Nije u obradi</span>
+                                    <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">Nema sačuvan JM/količinu</span>
+                                    @if($canWriteCell)
+                                        <button type="button"
+                                                class="oc-include-obrada js-oc-include-obrada"
+                                                data-line-id="{{ $lineId }}"
+                                                title="Prepiši JM i količinu iz grida u obradu">
+                                            Uključi u obradu
+                                        </button>
+                                    @endif
                                 @endif
                                 @if($canWriteCell)
                                     <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>

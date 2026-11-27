@@ -49,3 +49,13 @@ FI % na labeli trake / tooltip / detail; ako grupa ima više FI — ispisati sve
 2. ZIP = stilizovani Excel predmer + opciono `dokumentacija/` (Drive download).
 3. `stripNullaRecap` samo na **privremenoj** Excel kopiji u ZIP-u — nikad ne menja sačuvanu analizu.
 4. **Obradi formule / Učitaj rekapitulaciju** UI tok se ne menja zbog ZIP/liste.
+
+## Grid / pozicije
+
+1. **Pozicija za obradu** = `predmer_kolicina` nije null/'' **i** `trim(jm) !== ''` (`OfferComparisonLine::isObradaPosition`). Opis **nije** uslov.
+2. Excel prikaz JM/količine u ćelijama **≠** obrada: klasifikacija ide po DB poljima. `data-nije-pozicija` / `data-van-obrade` na redu.
+3. Sheet `van_obrade` (opis/legenda/prilog/rekapitulacija) isključuje sve redove tog sheeta iz pečata/pick-a.
+4. Pečat, ručna JC, stamp selekcija **skipuju** `nije_pozicija` i `van_obrade`.
+5. Akcija **Uključi u obradu** na redu sa `nije_pozicija`: prepisuje JM + količinu iz grida/napomena u `line`, skida `data-nije-pozicija` odmah (bez čekanja full reload).
+6. Posle olovke na JM/količini: kad oba polja postoje, JS skida `data-nije-pozicija` live.
+7. Ne lomiti pečat FI / Obradi formule zbog ove akcije.

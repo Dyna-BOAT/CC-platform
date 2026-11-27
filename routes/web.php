@@ -1265,6 +1265,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.izlazna-draft.comment');
     Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/izbor', [\App\Http\Controllers\OfferComparisonController::class, 'selectLine'])
         ->name('offer-comparison.lines.select');
+    Route::post('/poredjenje-ponuda/{comparison}/linija/{line}/ukljuci-u-obradu', [\App\Http\Controllers\OfferComparisonController::class, 'includeInObrada'])
+        ->name('offer-comparison.lines.include');
     Route::post('/poredjenje-ponuda/{comparison}/formule', [\App\Http\Controllers\OfferComparisonController::class, 'refreshFormulas'])
         ->name('offer-comparison.formulas.refresh');
     Route::post('/poredjenje-ponuda/{comparison}/rekapitulacija/obracun', [\App\Http\Controllers\OfferComparisonController::class, 'calculateListFiRecap'])
