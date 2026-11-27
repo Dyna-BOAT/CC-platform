@@ -1286,7 +1286,8 @@ class OfferComparisonController extends Controller
             // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
             app(OfferComparisonRunner::class)->refreshSharedFormulas($comparison, allowHeavy: false);
             // Vrati pozicije u obradu: JM+količina iz Excel ćelija → line (pečat / ručna / Excel ponuda).
-            if (($pick['sheets'] ?? []) !== []) {
+            // Samo na prvom chunk-u sheeta — ne na svakom scroll append-u (inače zakuca velike sheetove).
+            if (($pick['sheets'] ?? []) !== [] && ! $request->boolean('rows_append')) {
                 $this->backfillObradaPositionsFromGrid(
                     $comparison,
                     $this->linesQueryForPick($comparison, $pick)->orderBy('sort_order')->orderBy('id')->get()
@@ -1439,12 +1440,16 @@ class OfferComparisonController extends Controller
             $selectedValueEarly = $gridFragment ? null : $this->selectedValueBreakdown($selectedComposed, $comparison);
 
             // Visible page for Diff / Blade.
-            // Excel-copy: HTML se seče u Blade-u po offsetu; linije moraju biti cele za sheet
-            // da offer/pečat/JM mapiranje po excel_row ne pukne posle prvih 50.
+            // Excel-copy: HTML page po Excel indeksu; linije po excel_row tog page-a (ne isti offset na sort_order).
             $pageLines = $pick['sheets'] === []
                 ? collect()
                 : ($excelRowsTotal > 0
-                    ? $this->linesForPick($comparison, $pick, 0, null)
+                    ? $this->linesForExcelCopyPage(
+                        $comparison,
+                        $pick,
+                        $gridRowsOffset,
+                        $gridRowsLimit > 0 ? $gridRowsLimit : null
+                    )
                     : $this->linesForPick(
                         $comparison,
                         $pick,
@@ -9294,6 +9299,98 @@ class OfferComparisonController extends Controller
         }
 
         return $query->get();
+    }
+
+    /**
+     * Linije za Excel-copy page: po excel_row brojevima vidljivog chunk-a (ne po sort_order offsetu).
+     * Padding ±2 da „Obračun” red pored pozicije ostane u mapi.
+     *
+     * @param  array{sheets: list<array{file: string, sheet: string, rows?: int}>, bid_ids?: list<int>}  $pick
+     * @return \Illuminate\Support\Collection<int, OfferComparisonLine>
+     */
+    private function linesForExcelCopyPage(
+        OfferComparison $comparison,
+        array $pick,
+        int $offset = 0,
+        ?int $limit = null
+    ) {
+        if ($limit === null || $limit <= 0) {
+            return $this->linesForPick($comparison, $pick, 0, null);
+        }
+
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $grids = is_array($meta['excel_sheet_grids'] ?? null) ? $meta['excel_sheet_grids'] : [];
+        $gridRows = is_array($meta['excel_grid_rows'] ?? null) ? $meta['excel_grid_rows'] : [];
+
+        $excelRowNums = [];
+        $matchKeys = [];
+        foreach ($pick['sheets'] ?? [] as $sheet) {
+            $file = trim((string) ($sheet['file'] ?? ''));
+            $name = trim((string) ($sheet['sheet'] ?? ''));
+            $found = ExcelSheetCopy::find($grids, $file, $name);
+            if (! is_array($found) || ! is_array($found['rows'] ?? null)) {
+                continue;
+            }
+            $slice = array_slice(array_values($found['rows']), max(0, $offset), $limit);
+            foreach ($slice as $copyRow) {
+                $rowNo = (int) ($copyRow['excel_row'] ?? 0);
+                if ($rowNo <= 0) {
+                    continue;
+                }
+                for ($delta = -2; $delta <= 2; $delta++) {
+                    $padded = $rowNo + $delta;
+                    if ($padded <= 0) {
+                        continue;
+                    }
+                    $excelRowNums[$padded] = true;
+                    $matchKeys['xl:'.md5($file.'|'.$name.'|'.$padded)] = true;
+                }
+            }
+        }
+
+        foreach ($gridRows as $mk => $grow) {
+            if (! is_array($grow)) {
+                continue;
+            }
+            $rowNo = (int) ($grow['row'] ?? 0);
+            if ($rowNo > 0 && isset($excelRowNums[$rowNo])) {
+                $matchKeys[(string) $mk] = true;
+            }
+        }
+
+        if ($matchKeys === []) {
+            return $this->linesForPick($comparison, $pick, $offset, $limit);
+        }
+
+        $keys = array_keys($matchKeys);
+        $lines = $this->linesQueryForPick($comparison, $pick)
+            ->whereIn('match_key', $keys)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->with('values')
+            ->get();
+
+        $manual = $this->linesQueryForPick($comparison, $pick)
+            ->where('match_key', 'like', 'manual:%')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->with('values')
+            ->get()
+            ->filter(function (OfferComparisonLine $line) use ($excelRowNums, $gridRows) {
+                $grow = $gridRows[(string) $line->match_key] ?? null;
+                $rowNo = is_array($grow) ? (int) ($grow['row'] ?? 0) : 0;
+
+                return $rowNo > 0 && isset($excelRowNums[$rowNo]);
+            });
+
+        return $lines
+            ->concat($manual)
+            ->unique('id')
+            ->sortBy([
+                ['sort_order', 'asc'],
+                ['id', 'asc'],
+            ])
+            ->values();
     }
 
     /**
