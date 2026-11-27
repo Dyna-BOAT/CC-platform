@@ -4959,8 +4959,8 @@ document.addEventListener('click', function (e) {
             syncNijePozicijaFromData(host.closest('tr'), data);
         }
         const savedRaw = String((data && data.text) || '').trim();
-        const toolsKey = host.querySelector('.js-oc-cell-tools');
-        const hostCellKey = toolsKey ? (toolsKey.getAttribute('data-cell-key') || '') : '';
+        const hostTools = host.querySelector('.js-oc-cell-tools');
+        const hostCellKey = hostTools ? (hostTools.getAttribute('data-cell-key') || '') : '';
         const hostIsOfferJc = /^b:\d+:jc(?:_rad|_mat)?$/.test(hostCellKey);
         // FI display_text ide na predmer; na ponudi ostaje sirov unos.
         const displayOverride = (!hostIsOfferJc && data && data.display_text != null && String(data.display_text).trim() !== '')
