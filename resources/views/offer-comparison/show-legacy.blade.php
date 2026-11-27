@@ -2415,14 +2415,14 @@
                     <option value="">Nema sheetova</option>
                 @endforelse
             </select>
-            @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
+            <!-- @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                 <button type="button"
                         class="btn btn-sm btn-warning"
                         id="oc-include-all-obrada"
                         title="Za trenutni sheet: prepiši JM i količinu iz Excela u obradu za sve neprepoznate pozicije">
                     Uključi sve neprepoznate
                 </button>
-            @endif
+            @endif -->
             <button type="button" class="btn btn-sm btn-dark" data-cmp-filter="all" data-cmp-label="Sve">Sve ({{ (int) ($gridRowsTotal ?? $counts['total'] ?? count($rows)) }})</button>
             <button type="button" class="btn btn-sm btn-outline-success" data-cmp-filter="unique_b" data-cmp-label="Nove" title="Stavke iz ponude koje nisu uparene sa predmerom">Nove ({{ (int) ($counts['unique_b'] ?? 0) }})</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmp-filter="unique_a" data-cmp-label="Samo u predmeru" title="Stavke predmera koje nema u ponudi">Samo u predmeru ({{ (int) ($counts['unique_a'] ?? 0) }})</button>
