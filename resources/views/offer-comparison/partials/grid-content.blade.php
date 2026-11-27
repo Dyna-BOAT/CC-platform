@@ -1306,6 +1306,41 @@
                             data-van-obrade="{{ ! empty($row['van_obrade']) ? '1' : '0' }}"
                             data-nije-pozicija="{{ ! empty($row['nije_pozicija']) ? '1' : '0' }}"
                             data-in-predmer="{{ ! empty($row['in_predmer']) ? '1' : '0' }}"
+                            @php
+                                $showIncludeObrada = ! empty($row['nije_pozicija'])
+                                    && empty($row['van_obrade'])
+                                    && ! empty($row['in_predmer'])
+                                    && ($canEditObrada ?? false)
+                                    && ! ($izlaznaLocked ?? false);
+                                $includeObradaAt = null;
+                                if ($showIncludeObrada && $useExcelGrid) {
+                                    foreach ($excelHeaders as $incIdx => $incLabel) {
+                                        $incKind = \App\Support\PredmerHeaderColumns::kind(
+                                            \App\Support\PredmerHeaderColumns::scalarLabel($incLabel)
+                                        );
+                                        $incPin = $pinIndexes[(int) $incIdx] ?? null;
+                                        if ($incKind === 'sifra' || $incPin === 'sifra') {
+                                            $includeObradaAt = (int) $incIdx;
+                                            break;
+                                        }
+                                    }
+                                    if ($includeObradaAt === null) {
+                                        foreach ($excelHeaders as $incIdx => $incLabel) {
+                                            $incKind = \App\Support\PredmerHeaderColumns::kind(
+                                                \App\Support\PredmerHeaderColumns::scalarLabel($incLabel)
+                                            );
+                                            $incPin = $pinIndexes[(int) $incIdx] ?? null;
+                                            if ($incKind === 'opis' || $incPin === 'opis') {
+                                                $includeObradaAt = (int) $incIdx;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    if ($includeObradaAt === null) {
+                                        $includeObradaAt = 0;
+                                    }
+                                }
+                            @endphp
                             data-izmena-puna="{{ (int) ($izmenaPicks['puna'] ?? 0) ?: '' }}"
                             data-izmena-rad="{{ (int) ($izmenaPicks['rad'] ?? 0) ?: '' }}"
                             data-izmena-materijal="{{ (int) ($izmenaPicks['materijal'] ?? 0) ?: '' }}"
@@ -1653,21 +1688,21 @@
                                             @if($naknadniRadovi)
                                                 <div class="mb-1"><span class="badge text-bg-dark">Naknadna pozicija</span></div>
                                             @endif
-                                            @if(! empty($row['nije_pozicija']) && empty($row['van_obrade']) && ! empty($row['in_predmer']))
-                                                <span class="badge text-bg-secondary js-oc-nije-pozicija-badge">Nije u obradi</span>
-                                                <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">Nema sačuvan JM/količinu</span>
-                                                @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
-                                                    <button type="button"
-                                                            class="oc-include-obrada js-oc-include-obrada"
-                                                            data-line-id="{{ $lineId }}"
-                                                            title="Prepiši JM i količinu iz grida u obradu">
-                                                        Uključi u obradu
-                                                    </button>
-                                                @endif
-                                            @endif
                                             @if(($canEditObrada ?? false) && ! ($izlaznaLocked ?? false))
                                                 <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
+                                        @endif
+                                        @if($showIncludeObrada && $includeObradaAt !== null && (int) $cellIndex === (int) $includeObradaAt)
+                                            <div class="oc-include-obrada-wrap">
+                                                <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
+                                                <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">JM/količina nisu sačuvani na poziciji (često su na redu „Obračun po…” ispod)</span>
+                                                <button type="button"
+                                                        class="oc-include-obrada js-oc-include-obrada"
+                                                        data-line-id="{{ $lineId }}"
+                                                        title="Prepiši JM i količinu iz ovog ili sledećeg (Obračun) reda u obradu">
+                                                    Uključi u obradu
+                                                </button>
+                                            </div>
                                         @endif
                                         @if($isSifraCell)
                                             <span class="js-oc-cell-value fw-semibold"
@@ -1730,17 +1765,17 @@
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
                                 @endif
-                                @if(! empty($row['nije_pozicija']) && empty($row['van_obrade']) && ! empty($row['in_predmer']))
-                                    <span class="badge text-bg-secondary js-oc-nije-pozicija-badge">Nije u obradi</span>
-                                    <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">Nema sačuvan JM/količinu</span>
-                                    @if($canWriteCell)
+                                @if(! empty($row['nije_pozicija']) && empty($row['van_obrade']) && ! empty($row['in_predmer']) && $canWriteCell)
+                                    <div class="oc-include-obrada-wrap">
+                                        <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
+                                        <span class="oc-nije-pozicija-hint js-oc-nije-pozicija-hint">JM/količina nisu sačuvani na poziciji (često su na redu „Obračun po…” ispod)</span>
                                         <button type="button"
                                                 class="oc-include-obrada js-oc-include-obrada"
                                                 data-line-id="{{ $lineId }}"
-                                                title="Prepiši JM i količinu iz grida u obradu">
+                                                title="Prepiši JM i količinu iz ovog ili sledećeg (Obračun) reda u obradu">
                                             Uključi u obradu
                                         </button>
-                                    @endif
+                                    </div>
                                 @endif
                                 @if($canWriteCell)
                                     <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>

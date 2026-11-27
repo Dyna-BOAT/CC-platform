@@ -4190,6 +4190,36 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * Sledeći red „Obračun po…” (JM/količina odvojeni od opisa pozicije).
+     */
+    private function adjacentObracunLine(OfferComparison $comparison, OfferComparisonLine $line): ?OfferComparisonLine
+    {
+        $query = OfferComparisonLine::query()
+            ->where('offer_comparison_id', $comparison->id)
+            ->where('in_predmer', true)
+            ->where('sort_order', '>', (int) $line->sort_order)
+            ->orderBy('sort_order')
+            ->limit(2);
+        if (trim((string) ($line->source_sheet ?? '')) !== '') {
+            $query->where('source_sheet', $line->source_sheet);
+        }
+        if (trim((string) ($line->source_file ?? '')) !== '') {
+            $query->where('source_file', $line->source_file);
+        }
+        foreach ($query->get() as $candidate) {
+            $opis = trim((string) ($candidate->opis ?? ''));
+            if (preg_match('/^obra[cč]un\b/ui', $opis) === 1) {
+                return $candidate;
+            }
+
+            // Prvi sledeći red nije obračun — ne uzimaj JM sa druge pozicije.
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
      * JM za uključivanje u obradu: napomena → line.jm → Excel ćelija JM kolone.
      */
     private function resolveObradaJm(OfferComparison $comparison, OfferComparisonLine $line): ?string
@@ -6234,14 +6264,26 @@ class OfferComparisonController extends Controller
 
         $jm = $this->resolveObradaJm($comparison, $line);
         $qty = $this->predmerQuantity($comparison, $line);
+        // Tipičan predmer: opis/šifra na jednom redu, JM+količina na sledećem „Obračun po…”.
+        if (($jm === null || $jm === '') || $qty === null) {
+            $obracun = $this->adjacentObracunLine($comparison, $line);
+            if ($obracun) {
+                if ($jm === null || $jm === '') {
+                    $jm = $this->resolveObradaJm($comparison, $obracun);
+                }
+                if ($qty === null) {
+                    $qty = $this->predmerQuantity($comparison, $obracun);
+                }
+            }
+        }
         if ($jm === null || $jm === '') {
             return response()->json([
-                'message' => 'Nema jedinice mere u gridu. Unesi JM olovkom, pa ponovo uključi u obradu.',
+                'message' => 'Nema jedinice mere u gridu (ni na redu Obračun ispod). Unesi JM olovkom, pa ponovo uključi u obradu.',
             ], 422);
         }
         if ($qty === null) {
             return response()->json([
-                'message' => 'Nema količine u gridu. Unesi količinu olovkom, pa ponovo uključi u obradu.',
+                'message' => 'Nema količine u gridu (ni na redu Obračun ispod). Unesi količinu olovkom, pa ponovo uključi u obradu.',
             ], 422);
         }
 

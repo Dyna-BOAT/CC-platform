@@ -115,32 +115,43 @@
         background: #ffd400;
         color: #13243a;
     }
+    .oc-include-obrada-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+        margin: 0.25rem 0 0.4rem;
+        padding: 0.35rem 0.45rem;
+        border: 1px dashed #b45309;
+        border-radius: 4px;
+        background: #fffbeb;
+        max-width: 16rem;
+    }
     .oc-nije-pozicija-hint {
         display: block;
-        margin: 0.15rem 0 0.25rem;
         font-size: 0.72rem;
         line-height: 1.25;
-        color: #6c757d;
+        color: #92400e;
     }
     .oc-include-obrada {
         display: inline-flex;
         align-items: center;
         gap: 0.25rem;
-        margin: 0.15rem 0 0.35rem;
-        padding: 0.15rem 0.45rem;
+        margin: 0.1rem 0 0;
+        padding: 0.2rem 0.55rem;
         border: 1px solid #13243a;
         border-radius: 4px;
-        background: #fff;
-        color: #13243a;
-        font-size: 0.72rem;
-        font-weight: 600;
+        background: #13243a;
+        color: #ffd400;
+        font-size: 0.75rem;
+        font-weight: 700;
         line-height: 1.2;
         cursor: pointer;
     }
     .oc-include-obrada:hover,
     .oc-include-obrada:focus {
-        background: #13243a;
-        color: #ffd400;
+        background: #ffd400;
+        color: #13243a;
     }
     .oc-include-obrada:disabled {
         opacity: 0.6;
@@ -4928,7 +4939,7 @@ document.addEventListener('click', function (e) {
     function clearNijePozicijaUi(tr) {
         if (!tr) return;
         tr.setAttribute('data-nije-pozicija', '0');
-        tr.querySelectorAll('.js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
+        tr.querySelectorAll('.oc-include-obrada-wrap, .js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
             el.remove();
         });
     }
@@ -9108,7 +9119,7 @@ document.addEventListener('click', function (e) {
                             window.ocClearNijePozicijaUi(tr);
                         } else {
                             tr.setAttribute('data-nije-pozicija', '0');
-                            tr.querySelectorAll('.js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
+                            tr.querySelectorAll('.oc-include-obrada-wrap, .js-oc-nije-pozicija-badge, .js-oc-nije-pozicija-hint, .js-oc-include-obrada').forEach(function (el) {
                                 el.remove();
                             });
                         }
