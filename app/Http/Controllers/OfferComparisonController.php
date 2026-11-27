@@ -2315,17 +2315,45 @@ class OfferComparisonController extends Controller
                 report($e);
             }
         }
+        $isOfferJcKey = (bool) preg_match('/^b:\d+:jc(?:_rad|_mat)?$/', $cellKey);
         try {
             $forcePredmerSync = in_array((string) ($hintRole ?? ''), ['cena', 'cena_rad', 'cena_materijal'], true)
                 || in_array($requestedKind, ['cena', 'cena_rad', 'cena_materijal'], true);
-            $predmer = $this->syncPredmerUnitPrice(
-                $comparison,
-                $line,
-                $cellKey,
-                $text,
-                $forcePredmerSync,
-                is_string($hintRole) ? $hintRole : null
-            );
+            // FI nikad ne ide u napomenu/izmenu ćelije ponude. Ako je izmena na ponudi,
+            // predmer se ažurira preko predmer cell key-a (p:cena / g:N).
+            if ($isOfferJcKey) {
+                $predmer = [];
+                $offerBidIdForPredmer = 0;
+                if (preg_match('/^b:(\d+):jc/', $cellKey, $offerJcMatch)) {
+                    $offerBidIdForPredmer = (int) $offerJcMatch[1];
+                }
+                $shouldPushPredmer = $forcePredmerSync
+                    || ($rucna !== [] && $offerBidIdForPredmer > 0
+                        && $this->selectedSlotForBid($line, $offerBidIdForPredmer, $comparison) !== null);
+                if ($shouldPushPredmer && $text !== '') {
+                    $predmerKey = $this->predmerUnitNoteCellKey($comparison, $line)
+                        ?? 'p:cena';
+                    $predmer = $this->syncPredmerUnitPrice(
+                        $comparison,
+                        $line,
+                        $predmerKey,
+                        $text,
+                        true,
+                        is_string($hintRole) && in_array($hintRole, ['cena', 'cena_rad', 'cena_materijal'], true)
+                            ? $hintRole
+                            : 'cena'
+                    );
+                }
+            } else {
+                $predmer = $this->syncPredmerUnitPrice(
+                    $comparison,
+                    $line,
+                    $cellKey,
+                    $text,
+                    $forcePredmerSync,
+                    is_string($hintRole) ? $hintRole : null
+                );
+            }
         } catch (\Throwable $e) {
             report($e);
             $predmer = [];
@@ -2577,6 +2605,39 @@ class OfferComparisonController extends Controller
         if ($isSplitJcNote) {
             $keepOriginal = false;
             if ($pricedNote && is_string($predmer['display_text'] ?? null) && $predmer['display_text'] !== '') {
+                $fiNoteKey = $isOfferJcKey
+                    ? ($this->predmerUnitNoteCellKey($comparison, $line) ?? $cellKey)
+                    : $cellKey;
+                // FI izmena samo na predmer ćeliji — ne na JC ponude.
+                if (! $isOfferJcKey || $fiNoteKey !== $cellKey) {
+                    $this->writeCellNoteDisplay(
+                        $comparison,
+                        $matchKey,
+                        $fiNoteKey,
+                        (string) $predmer['display_text'],
+                        (string) ($predmer['fi_label'] ?? '')
+                    );
+                }
+                if (is_array($saved) && ! $isOfferJcKey) {
+                    $saved['text'] = (string) $predmer['display_text'];
+                }
+            }
+        } elseif ($pricedNote) {
+            if ($isOfferJcKey) {
+                // Ponuda ostaje sirova; FI ide u napomenu predmera.
+                $keepOriginal = false;
+                $fiNoteKey = $this->predmerUnitNoteCellKey($comparison, $line);
+                if ($fiNoteKey) {
+                    $this->writeCellNoteDisplay(
+                        $comparison,
+                        $matchKey,
+                        $fiNoteKey,
+                        (string) $predmer['display_text'],
+                        (string) ($predmer['fi_label'] ?? '')
+                    );
+                }
+            } else {
+                $keepOriginal = true;
                 $this->writeCellNoteDisplay(
                     $comparison,
                     $matchKey,
@@ -2587,18 +2648,6 @@ class OfferComparisonController extends Controller
                 if (is_array($saved)) {
                     $saved['text'] = (string) $predmer['display_text'];
                 }
-            }
-        } elseif ($pricedNote) {
-            $keepOriginal = true;
-            $this->writeCellNoteDisplay(
-                $comparison,
-                $matchKey,
-                $cellKey,
-                (string) $predmer['display_text'],
-                (string) ($predmer['fi_label'] ?? '')
-            );
-            if (is_array($saved)) {
-                $saved['text'] = (string) $predmer['display_text'];
             }
         }
 
@@ -3964,6 +4013,19 @@ class OfferComparisonController extends Controller
         $payload['grid_rows'] = $rows;
         $blob->payload = $payload;
         $blob->save();
+    }
+
+    /**
+     * Cell key napomene na jediničnoj predmera (za FI izmenu — nikad b:N:jc).
+     */
+    private function predmerUnitNoteCellKey(OfferComparison $comparison, OfferComparisonLine $line): ?string
+    {
+        $index = $this->predmerColumnIndex($comparison, $line, 'cena');
+        if ($index !== null) {
+            return 'g:'.$index;
+        }
+
+        return 'p:cena';
     }
 
     /**

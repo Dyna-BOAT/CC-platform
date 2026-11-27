@@ -3250,7 +3250,12 @@
 
     function cellAmount(td) {
         if (!td) return null;
-        // Izmena ima prednost (i za Excel ponude, ne samo ručne) — pečat modal inače uzima stari original.
+        // Pečat uzima sirovu JC ponude (pick/unit). FI izmena pripada predmeru — ne čitati je kao bazu.
+        const value = td.querySelector('.js-oc-unit-amount, .js-oc-pick-value, .js-oc-bid-grid-value');
+        if (value) {
+            const fromValue = parseAmount(value.getAttribute('data-oc-original') || value.textContent || '');
+            if (fromValue !== null) return fromValue;
+        }
         const notePick = td.querySelector('.js-oc-izmena-pick');
         if (notePick && !notePick.classList.contains('d-none')) {
             const noteText = notePick.querySelector('.js-oc-cell-note-text') || notePick;
@@ -3262,8 +3267,8 @@
             const fromAny = parseAmount(noteAny.textContent);
             if (fromAny !== null) return fromAny;
         }
-        const value = td.querySelector('.js-oc-unit-amount, .js-oc-pick-value, .js-oc-cell-value, .js-oc-bid-grid-value');
-        return parseAmount(value ? value.textContent : '');
+        const fallback = td.querySelector('.js-oc-cell-value');
+        return parseAmount(fallback ? fallback.textContent : '');
     }
 
     function rowIsOnScreen(tr) {
@@ -4897,9 +4902,13 @@ document.addEventListener('click', function (e) {
             else host.appendChild(note);
         }
         const savedRaw = String((data && data.text) || '').trim();
-        const displayOverride = (data && data.display_text != null && String(data.display_text).trim() !== '')
+        const toolsKey = host.querySelector('.js-oc-cell-tools');
+        const hostCellKey = toolsKey ? (toolsKey.getAttribute('data-cell-key') || '') : '';
+        const hostIsOfferJc = /^b:\d+:jc(?:_rad|_mat)?$/.test(hostCellKey);
+        // FI display_text ide na predmer; na ponudi ostaje sirov unos.
+        const displayOverride = (!hostIsOfferJc && data && data.display_text != null && String(data.display_text).trim() !== '')
             ? String(data.display_text).trim()
-            : ((data && data.predmer_part_cena != null && data.predmer_part_cena !== '')
+            : ((!hostIsOfferJc && data && data.predmer_part_cena != null && data.predmer_part_cena !== '')
                 ? fmtPrice(data.predmer_part_cena)
                 : '');
         const saved = displayOverride !== '' ? displayOverride : savedRaw;
@@ -4909,7 +4918,7 @@ document.addEventListener('click', function (e) {
                 || host.getAttribute('data-oc-jc-role')
                 || String((data && data.predmer_role) || '');
         })();
-        const keepOriginal = !!(data && data.keep_original);
+        const keepOriginal = !!(data && data.keep_original) && !hostIsOfferJc;
         paintCellNoteText(note, savedRaw !== '' ? savedRaw : saved, keepOriginal);
         if (!keepOriginal && !note.querySelector('.js-oc-cell-note-text')) {
             note.textContent = savedRaw !== '' ? savedRaw : saved;
@@ -5189,7 +5198,15 @@ document.addEventListener('click', function (e) {
                 const sumCombined = !!data.predmer_sum_combined;
                 const jc = data.predmer_cena;
                 const jcText = (jc === null || jc === undefined || jc === '') ? '—' : fmtPrice(jc);
-                const ownCena = host.querySelector('[data-oc-predmer-kind="cena"], [data-oc-jc-role]');
+                // Ako je sačuvana JC ponude, FI/izmena ide u ćeliju predmera — ne u host ponude.
+                const offerTools = host.querySelector('.js-oc-cell-tools');
+                const savedOfferJc = offerTools && /^b:\d+:jc(?:_rad|_mat)?$/.test(offerTools.getAttribute('data-cell-key') || '');
+                const predmerHost = savedOfferJc
+                    ? (tr.querySelector('td [data-oc-predmer-kind="cena"], td [data-oc-jc-role="cena"]') || null)
+                    : null;
+                const paintHost = (predmerHost && predmerHost.closest('td')) ? predmerHost.closest('td') : host;
+                const ownCena = paintHost.querySelector('[data-oc-predmer-kind="cena"], [data-oc-jc-role="cena"], [data-oc-jc-role]')
+                    || (predmerHost || null);
                 // Rad/materijal: primarni broj u ćeliji (bez precrtavanja / dual layout).
                 if (isSplitJc) {
                     const part = data.predmer_part_cena;
@@ -5202,7 +5219,7 @@ document.addEventListener('click', function (e) {
                         const cellTdSplit = ownCena.closest('td');
                         if (cellTdSplit) cellTdSplit.classList.remove('oc-cell-has-izmena');
                     }
-                    const noteHide = host.querySelector('.js-oc-cell-note');
+                    const noteHide = paintHost.querySelector('.js-oc-cell-note');
                     if (noteHide) noteHide.classList.add('d-none');
                     if (sumCombined) {
                         const combinedEl = tr.querySelector('[data-oc-jc-role="cena"]');
@@ -5210,9 +5227,35 @@ document.addEventListener('click', function (e) {
                             combinedEl.textContent = jcText;
                         }
                     }
-                } else if (ownCena) {
-                    ownCena.textContent = jcText;
-                    ownCena.setAttribute('data-oc-original', jcText);
+                } else if (ownCena && !savedOfferJc) {
+                    // Na predmeru: original ostaje, FI je izmena ispod (keep_original).
+                    const orig = ownCena.getAttribute('data-oc-original') || ownCena.textContent || '';
+                    if (orig && !ownCena.getAttribute('data-oc-original')) {
+                        ownCena.setAttribute('data-oc-original', orig);
+                    }
+                } else if (ownCena && savedOfferJc) {
+                    // Upis sa FI u predmer ćeliju; ponuda ostaje netaknuta.
+                    const prevOrig = ownCena.getAttribute('data-oc-original') || ownCena.textContent || '';
+                    if (prevOrig && !ownCena.getAttribute('data-oc-original')) {
+                        ownCena.setAttribute('data-oc-original', prevOrig);
+                    }
+                    ownCena.textContent = prevOrig || ownCena.textContent;
+                    const predmerTd = ownCena.closest('td');
+                    if (predmerTd && jcText !== '—') {
+                        predmerTd.classList.add('oc-cell-has-izmena');
+                        let pNote = predmerTd.querySelector('.js-oc-cell-note');
+                        if (!pNote) {
+                            pNote = document.createElement('div');
+                            pNote.className = 'js-oc-cell-note oc-cell-note oc-cell-izmena-value';
+                            pNote.innerHTML = '<span class="oc-cell-izmena-label">Izmena</span> <span class="js-oc-cell-note-text"></span>';
+                            predmerTd.appendChild(pNote);
+                        }
+                        pNote.classList.remove('d-none');
+                        pNote.classList.add('oc-cell-izmena-value');
+                        const pText = pNote.querySelector('.js-oc-cell-note-text');
+                        if (pText) pText.textContent = jcText;
+                        else pNote.appendChild(document.createTextNode(jcText));
+                    }
                 }
                 const unitNow = (!isSplitJc || sumCombined) && jc !== null && jc !== undefined && jc !== ''
                     ? Number(jc)
@@ -5247,14 +5290,16 @@ document.addEventListener('click', function (e) {
                         const tep = gridEl.getAttribute('data-margin-percent');
                         directN = tep === null || tep === '' ? NaN : Number(tep);
                     }
-                    const noteBox = host.querySelector('.js-oc-cell-note');
-                    if (noteBox) {
+                    const noteBox = paintHost.querySelector('.js-oc-cell-note');
+                    if (noteBox && !savedOfferJc) {
                         noteBox.classList.remove('d-none');
                         noteBox.classList.add('oc-cell-izmena-value');
                     }
                     const noteVisible = noteBox && !noteBox.classList.contains('d-none');
                     const noteTextEl = noteVisible ? noteBox.querySelector('.js-oc-cell-note-text') : null;
-                    const fiAnchor = noteTextEl || (noteVisible ? noteBox : ownCena);
+                    const fiAnchor = savedOfferJc
+                        ? (paintHost.querySelector('.js-oc-cell-note-text') || ownCena)
+                        : (noteTextEl || (noteVisible ? noteBox : ownCena));
                     const fiLabel = data.fi_label ? String(data.fi_label) : '';
                     const badgeText = fiLabel === 'nije unesen'
                         ? 'nije unesen'

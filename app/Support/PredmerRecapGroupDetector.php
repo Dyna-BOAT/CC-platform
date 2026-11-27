@@ -136,8 +136,8 @@ class PredmerRecapGroupDetector
     }
 
     /**
-     * Svaka grupa čiji opseg pokriva red, ne samo najuža.
-     * Parent ukupno time dobija iznos svojih podgrupa.
+     * Najuža grupa za red + širi parent „ukupno” opsezi.
+     * Sestriške podgrupe ne dele istu poziciju — zbir badge-ova lista = broj pozicija na sheetu.
      *
      * @param  list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>  $groups
      * @return list<string>
@@ -147,20 +147,62 @@ class PredmerRecapGroupDetector
         if ($excelRow < 1 || $groups === []) {
             return [];
         }
-        $ids = [];
+
+        /** @var array<string, array{span: int, label: string}> $hits */
+        $hits = [];
         foreach ($groups as $group) {
+            $id = (string) ($group['id'] ?? '');
+            if ($id === '' || $id === '_other') {
+                continue;
+            }
             foreach ($group['ranges'] as $range) {
                 $start = (int) ($range[0] ?? 0);
                 $end = (int) ($range[1] ?? 0);
                 if ($excelRow < $start || $excelRow > $end) {
                     continue;
                 }
-                $ids[] = (string) $group['id'];
-                break;
+                $span = max(0, $end - $start);
+                if (! isset($hits[$id]) || $span < $hits[$id]['span']) {
+                    $hits[$id] = [
+                        'span' => $span,
+                        'label' => (string) ($group['label'] ?? ''),
+                    ];
+                }
+            }
+        }
+        if ($hits === []) {
+            return [];
+        }
+
+        $leafId = $this->groupIdForRow($groups, $excelRow);
+        $minSpan = min(array_column($hits, 'span'));
+        $ids = [];
+        if ($leafId !== null && $leafId !== '') {
+            $ids[] = $leafId;
+        }
+        foreach ($hits as $id => $hit) {
+            if ($id === $leafId || $hit['span'] <= $minSpan) {
+                continue;
+            }
+            // Širi opseg ulazi samo ako je zbirni parent (ukupno), ne sestriška podgrupa sa preklapanjem.
+            if ($this->isParentUkupnoLabel($hit['label'])) {
+                $ids[] = $id;
             }
         }
 
-        return $ids;
+        return array_values(array_unique($ids));
+    }
+
+    private function isParentUkupnoLabel(string $label): bool
+    {
+        $n = mb_strtolower(trim($label));
+        if ($n === '') {
+            return false;
+        }
+
+        return str_contains($n, 'ukupno')
+            || str_contains($n, 'укупно')
+            || (bool) preg_match('/\btotal(i|no)?\b/u', $n);
     }
 
     /**
