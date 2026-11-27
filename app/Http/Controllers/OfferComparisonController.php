@@ -4219,10 +4219,10 @@ class OfferComparisonController extends Controller
             if ($comparison->sheetExcludedFromObrada($line->source_file, $line->source_sheet)) {
                 continue;
             }
-            $opis = trim((string) ($line->opis ?? ''));
-            if (preg_match('/obra[cč]un/ui', $opis) === 1) {
+            if ($this->lineLooksLikeObracun($comparison, $line)) {
                 continue;
             }
+            $opis = trim((string) ($line->opis ?? ''));
             if (preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1
                 || preg_match('/\b(rekapitulacija|suma\s+pozic)/ui', $opis) === 1) {
                 continue;
@@ -4283,6 +4283,29 @@ class OfferComparisonController extends Controller
     }
 
     /**
+     * „Obračun po…” — u opisu ili u Excel ćelijama (često JM/količina samo tu).
+     */
+    private function lineLooksLikeObracun(OfferComparison $comparison, OfferComparisonLine $line): bool
+    {
+        $opis = trim((string) ($line->opis ?? ''));
+        if ($opis !== '' && preg_match('/obra[cč]un/ui', $opis) === 1) {
+            return true;
+        }
+        $cells = $comparison->meta['excel_grid_rows'][(string) $line->match_key]['cells'] ?? null;
+        if (! is_array($cells)) {
+            return false;
+        }
+        foreach ($cells as $raw) {
+            $text = $this->gridCellScalarText($raw);
+            if ($text !== null && preg_match('/obra[cč]un/ui', $text) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Prethodni red pozicije (opis/šifra) iznad reda „Obračun po…”.
      */
     private function previousPositionLine(OfferComparison $comparison, OfferComparisonLine $line): ?OfferComparisonLine
@@ -4292,7 +4315,7 @@ class OfferComparisonController extends Controller
             ->where('in_predmer', true)
             ->where('sort_order', '<', (int) $line->sort_order)
             ->orderByDesc('sort_order')
-            ->limit(2);
+            ->limit(3);
         if (trim((string) ($line->source_sheet ?? '')) !== '') {
             $query->where('source_sheet', $line->source_sheet);
         }
@@ -4300,8 +4323,7 @@ class OfferComparisonController extends Controller
             $query->where('source_file', $line->source_file);
         }
         foreach ($query->get() as $candidate) {
-            $opis = trim((string) ($candidate->opis ?? ''));
-            if (preg_match('/^obra[cč]un\b/ui', $opis) === 1) {
+            if ($this->lineLooksLikeObracun($comparison, $candidate)) {
                 continue;
             }
 
@@ -4313,6 +4335,7 @@ class OfferComparisonController extends Controller
 
     /**
      * Sledeći red „Obračun po…” (JM/količina odvojeni od opisa pozicije).
+     * Gleda i grid tekst — opis u DB često ostane prazan.
      */
     private function adjacentObracunLine(OfferComparison $comparison, OfferComparisonLine $line): ?OfferComparisonLine
     {
@@ -4321,7 +4344,7 @@ class OfferComparisonController extends Controller
             ->where('in_predmer', true)
             ->where('sort_order', '>', (int) $line->sort_order)
             ->orderBy('sort_order')
-            ->limit(2);
+            ->limit(3);
         if (trim((string) ($line->source_sheet ?? '')) !== '') {
             $query->where('source_sheet', $line->source_sheet);
         }
@@ -4329,12 +4352,23 @@ class OfferComparisonController extends Controller
             $query->where('source_file', $line->source_file);
         }
         foreach ($query->get() as $candidate) {
-            $opis = trim((string) ($candidate->opis ?? ''));
-            if (preg_match('/^obra[cč]un\b/ui', $opis) === 1) {
+            if ($this->lineLooksLikeObracun($comparison, $candidate)) {
                 return $candidate;
             }
 
-            // Prvi sledeći red nije obračun — ne uzimaj JM sa druge pozicije.
+            // Sledeći red je „nosač” JM/količine bez šifre (isti obrazac kao Obračun).
+            $candSifra = trim((string) ($candidate->sifra ?? ''));
+            $candJm = $this->resolveObradaJm($comparison, $candidate);
+            $candQty = $this->predmerQuantity($comparison, $candidate);
+            if ($candSifra === '' && $this->isUsableJmText($candJm) && $candQty !== null) {
+                $lineJm = $this->resolveObradaJm($comparison, $line);
+                $lineQty = $this->predmerQuantity($comparison, $line);
+                if (($lineJm === null || $lineJm === '') || $lineQty === null) {
+                    return $candidate;
+                }
+            }
+
+            // Prvi sledeći red je druga pozicija — ne uzimaj JM odatle.
             return null;
         }
 
@@ -6559,7 +6593,7 @@ class OfferComparisonController extends Controller
                 $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'naslov_ili_ukupno'];
                 continue;
             }
-            if (preg_match('/obra[cč]un/ui', trim((string) ($line->opis ?? ''))) === 1) {
+            if ($this->lineLooksLikeObracun($comparison, $line)) {
                 $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'obracun_red'];
                 continue;
             }
@@ -6611,15 +6645,14 @@ class OfferComparisonController extends Controller
         if (! $line->in_predmer) {
             return ['ok' => false, 'message' => 'Samo red iz predmera može ući u obradu.'];
         }
+        $looksLikeObracun = $this->lineLooksLikeObracun($comparison, $line);
         if ($this->lineLooksLikeNaslovOrUkupno($comparison, $line) && $sourceLineId <= 0
-            && preg_match('/obra[cč]un/ui', trim((string) ($line->opis ?? ''))) !== 1) {
+            && ! $looksLikeObracun) {
             return ['ok' => false, 'message' => 'Naslov / ukupno red se ne uključuje u obradu.'];
         }
 
         $target = $line;
         $obracunSource = null;
-        $lineOpis = trim((string) ($line->opis ?? ''));
-        $looksLikeObracun = preg_match('/obra[cč]un/ui', $lineOpis) === 1;
 
         if ($sourceLineId > 0 && $sourceLineId !== (int) $line->id) {
             $src = OfferComparisonLine::query()
