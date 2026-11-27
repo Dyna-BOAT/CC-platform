@@ -455,7 +455,8 @@
                         is_array($diff['formula_sheet_values'] ?? null) ? $diff['formula_sheet_values'] : []
                     );
                 }
-                // Page Excel-copy rows the same way as comparison lines (first N, then scroll).
+                // Page only Excel-copy HTML (heavy). Comparison lines stay full-sheet in controller
+                // so excel_row ↔ offer/JM mapping stays correct past the first scroll chunk.
                 $pageLimit = (int) ($gridRowsLimit ?? 0);
                 $pageOffset = max(0, (int) ($gridRowsOffset ?? 0));
                 if ($pageLimit > 0 && is_array($excelCopy) && is_array($excelCopy['rows'] ?? null)) {

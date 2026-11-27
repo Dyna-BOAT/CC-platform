@@ -1320,7 +1320,9 @@ class OfferComparisonController extends Controller
 
         $linesTotal = $pick['sheets'] === [] ? 0 : $this->countLinesForPick($comparison, $pick);
         $excelRowsTotal = $deferGrid ? 0 : $this->excelCopyRowCountForPick($comparison, $pick);
-        $gridRowsTotal = max($linesTotal, $excelRowsTotal);
+        // Excel-copy HTML page ide po Excel redovima; linije nisu 1:1 sa tim indeksom.
+        // Ranije max(lines, excel) + isti offset na oba → posle ~50 redova pogrešan excel_row ↔ pozicija.
+        $gridRowsTotal = $excelRowsTotal > 0 ? $excelRowsTotal : $linesTotal;
         // Excel visual copy: page much earlier — full HTML for ~800 styled rows freezes the browser.
         $fullLoadMax = $excelRowsTotal > 0
             ? self::GRID_FULL_LOAD_MAX_EXCEL_COPY
@@ -1437,9 +1439,18 @@ class OfferComparisonController extends Controller
             $selectedValueEarly = $gridFragment ? null : $this->selectedValueBreakdown($selectedComposed, $comparison);
 
             // Visible page for Diff / Blade.
+            // Excel-copy: HTML se seče u Blade-u po offsetu; linije moraju biti cele za sheet
+            // da offer/pečat/JM mapiranje po excel_row ne pukne posle prvih 50.
             $pageLines = $pick['sheets'] === []
                 ? collect()
-                : $this->linesForPick($comparison, $pick, $gridRowsOffset, $gridRowsLimit > 0 ? $gridRowsLimit : null);
+                : ($excelRowsTotal > 0
+                    ? $this->linesForPick($comparison, $pick, 0, null)
+                    : $this->linesForPick(
+                        $comparison,
+                        $pick,
+                        $gridRowsOffset,
+                        $gridRowsLimit > 0 ? $gridRowsLimit : null
+                    ));
             $comparison->setRelation('lines', $pageLines);
 
             // Drop other files' Excel blobs from in-memory meta before Diff/Blade work.
