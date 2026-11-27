@@ -4225,10 +4225,14 @@ class OfferComparisonController extends Controller
     private function backfillObradaPositionsFromGrid(OfferComparison $comparison, iterable $lines): int
     {
         $updated = 0;
+        $lineList = [];
         foreach ($lines as $line) {
-            if (! $line instanceof OfferComparisonLine) {
-                continue;
+            if ($line instanceof OfferComparisonLine) {
+                $lineList[] = $line;
             }
+        }
+
+        foreach ($lineList as $line) {
             if (! $line->in_predmer || $line->isObradaPosition()) {
                 continue;
             }
@@ -4236,6 +4240,9 @@ class OfferComparisonController extends Controller
                 continue;
             }
             if ($this->lineLooksLikeObracun($comparison, $line)) {
+                continue;
+            }
+            if (! $this->lineHasObradaOpis($line)) {
                 continue;
             }
             $opis = trim((string) ($line->opis ?? ''));
@@ -4246,6 +4253,7 @@ class OfferComparisonController extends Controller
 
             $jm = $this->resolveObradaJm($comparison, $line);
             $qty = $this->predmerQuantity($comparison, $line);
+            $obracun = null;
             if (($jm === null || $jm === '') || $qty === null) {
                 $obracun = $this->adjacentObracunLine($comparison, $line);
                 if ($obracun) {
@@ -4270,10 +4278,75 @@ class OfferComparisonController extends Controller
                 'predmer_kolicina' => $qty,
                 'predmer_ukupno' => $ukupno,
             ]);
+            // Obračun nosač ne sme ostati kao druga „pozicija” u ponudi/ručnoj.
+            if ($obracun && (int) $obracun->id !== (int) $line->id) {
+                $this->clearObracunCarrierFields($obracun);
+            }
             $updated++;
         }
 
+        // Već backfill-ovane pozicije: skini JM sa susednog Obračun reda (stari duplikati).
+        $this->clearObracunCarriersForLines($comparison, $lineList);
+
         return $updated;
+    }
+
+    /**
+     * Prava pozicija ima šifru ili opis (ne prazan nosač).
+     */
+    private function lineHasObradaOpis(OfferComparisonLine $line): bool
+    {
+        if (trim((string) ($line->sifra ?? '')) !== '') {
+            return true;
+        }
+        $opis = trim((string) ($line->opis ?? ''));
+
+        return $opis !== ''
+            && preg_match('/obra[cč]un/ui', $opis) !== 1
+            && preg_match('/\bukupno\s*:?\s*$/ui', $opis) !== 1;
+    }
+
+    private function clearObracunCarrierFields(OfferComparisonLine $obracun): void
+    {
+        if ($obracun->jm === null && ($obracun->predmer_kolicina === null || $obracun->predmer_kolicina === '')) {
+            return;
+        }
+        $obracun->update([
+            'jm' => null,
+            'predmer_kolicina' => null,
+            'predmer_ukupno' => null,
+        ]);
+    }
+
+    /**
+     * Za pozicije koje već imaju JM/kol: očisti susedni Obračun nosač da ne duplira obradu.
+     *
+     * @param  list<OfferComparisonLine>  $lines
+     */
+    private function clearObracunCarriersForLines(OfferComparison $comparison, array $lines): int
+    {
+        $cleared = 0;
+        foreach ($lines as $line) {
+            if (! $line->in_predmer || ! $line->isObradaPosition()) {
+                continue;
+            }
+            if ($this->lineLooksLikeObracun($comparison, $line)) {
+                $this->clearObracunCarrierFields($line);
+                $cleared++;
+                continue;
+            }
+            $obracun = $this->adjacentObracunLine($comparison, $line);
+            if ($obracun && (int) $obracun->id !== (int) $line->id) {
+                $beforeJm = trim((string) ($obracun->jm ?? ''));
+                $beforeQty = $obracun->predmer_kolicina;
+                $this->clearObracunCarrierFields($obracun);
+                if ($beforeJm !== '' || ($beforeQty !== null && $beforeQty !== '')) {
+                    $cleared++;
+                }
+            }
+        }
+
+        return $cleared;
     }
 
     /**
@@ -4368,23 +4441,11 @@ class OfferComparisonController extends Controller
             $query->where('source_file', $line->source_file);
         }
         foreach ($query->get() as $candidate) {
+            // Samo eksplicitni „Obračun…” — inače se podpozicije (npr. Temelji samci) pogrešno obrišu.
             if ($this->lineLooksLikeObracun($comparison, $candidate)) {
                 return $candidate;
             }
 
-            // Sledeći red je „nosač” JM/količine bez šifre (isti obrazac kao Obračun).
-            $candSifra = trim((string) ($candidate->sifra ?? ''));
-            $candJm = $this->resolveObradaJm($comparison, $candidate);
-            $candQty = $this->predmerQuantity($comparison, $candidate);
-            if ($candSifra === '' && $this->isUsableJmText($candJm) && $candQty !== null) {
-                $lineJm = $this->resolveObradaJm($comparison, $line);
-                $lineQty = $this->predmerQuantity($comparison, $line);
-                if (($lineJm === null || $lineJm === '') || $lineQty === null) {
-                    return $candidate;
-                }
-            }
-
-            // Prvi sledeći red je druga pozicija — ne uzimaj JM odatle.
             return null;
         }
 
@@ -6598,10 +6659,15 @@ class OfferComparisonController extends Controller
             $query->where('source_sheet', $sheet);
         }
 
+        $lines = $query->get();
         $included = [];
         $skipped = [];
         $failed = [];
-        foreach ($query->get() as $line) {
+        foreach ($lines as $line) {
+            if ($this->lineLooksLikeObracun($comparison, $line)) {
+                $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'obracun_red'];
+                continue;
+            }
             if ($line->isObradaPosition()) {
                 continue;
             }
@@ -6609,8 +6675,8 @@ class OfferComparisonController extends Controller
                 $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'naslov_ili_ukupno'];
                 continue;
             }
-            if ($this->lineLooksLikeObracun($comparison, $line)) {
-                $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'obracun_red'];
+            if (! $this->lineHasObradaOpis($line)) {
+                $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'bez_opisa'];
                 continue;
             }
             $result = $this->includeLineInObradaCore($comparison, $line, 0);
@@ -6628,13 +6694,26 @@ class OfferComparisonController extends Controller
             }
         }
 
-        if ($included !== []) {
+        // Ukloni JM sa Obračun nosača (i starih duplikata posle prethodnog backfill-a).
+        $clearedCarriers = $this->clearObracunCarriersForLines($comparison, $lines->all());
+
+        if ($included !== [] || $clearedCarriers > 0) {
             $this->markListFiChanged($comparison);
             $this->logPrep($comparison, 'ukljuci_sve_u_obradu', $sheet !== '' ? $sheet : $file, [
                 'included' => (string) count($included),
                 'failed' => (string) count($failed),
                 'skipped' => (string) count($skipped),
+                'cleared_obracun' => (string) $clearedCarriers,
             ]);
+        }
+
+        $message = count($included) > 0
+            ? ('Uključeno '.count($included).' pozicija'.(count($failed) > 0 ? ', nije '.count($failed) : '').'.')
+            : (count($failed) > 0
+                ? 'Nijedna pozicija nije uključena — proveri JM/količinu u gridu.'
+                : 'Nema neprepoznatih pozicija za uključivanje.');
+        if ($clearedCarriers > 0) {
+            $message .= ' Uklonjeno '.$clearedCarriers.' duplikata sa Obračun redova.';
         }
 
         return response()->json([
@@ -6642,11 +6721,8 @@ class OfferComparisonController extends Controller
             'included' => $included,
             'skipped' => $skipped,
             'failed' => $failed,
-            'message' => count($included) > 0
-                ? ('Uključeno '.count($included).' pozicija'.(count($failed) > 0 ? ', nije '.count($failed) : '').'.')
-                : (count($failed) > 0
-                    ? 'Nijedna pozicija nije uključena — proveri JM/količinu u gridu.'
-                    : 'Nema neprepoznatih pozicija za uključivanje.'),
+            'cleared_obracun' => $clearedCarriers,
+            'message' => $message,
         ]);
     }
 
@@ -6684,6 +6760,10 @@ class OfferComparisonController extends Controller
                 $target = $prev;
                 $obracunSource = $line;
             }
+        }
+
+        if (! $this->lineHasObradaOpis($target)) {
+            return ['ok' => false, 'message' => 'Pozicija mora imati opis ili šifru (Obračun red nije pozicija).'];
         }
 
         // Prvo isti red (šifra+JM+kol), pa tek „Obračun…” ispod.
