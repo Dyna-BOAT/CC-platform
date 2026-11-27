@@ -37,6 +37,22 @@ class OfferComparisonIzlaznaDraftService
         $lineCount = $comparison->lines->count();
         $filledCount = $comparison->lines->filter(fn ($l) => $comparison->lineIsFullyCovered($l))->count();
 
+        $metaNow = is_array($comparison->meta) ? $comparison->meta : [];
+        $snapshotMetaKeys = [
+            'pecat_linije',
+            'nulta_fi',
+            'price_slot_picks',
+            'jc_izmena_pick',
+            'jc_izmena_amount',
+            'predmer_jc_izmena',
+        ];
+        $snapshotMeta = [];
+        foreach ($snapshotMetaKeys as $key) {
+            if (array_key_exists($key, $metaNow)) {
+                $snapshotMeta[$key] = $metaNow[$key];
+            }
+        }
+
         $snapshot = [
             'lines' => $comparison->lines->map(fn ($line) => [
                 'line_id' => (int) $line->id,
@@ -57,6 +73,7 @@ class OfferComparisonIzlaznaDraftService
             'bid_sheets' => $comparison->bids->mapWithKeys(
                 fn ($b) => [(string) $b->id => $b->selected_sheets]
             )->all(),
+            'meta' => $snapshotMeta,
         ];
 
         $meta = $comparison->meta ?? [];
@@ -151,12 +168,7 @@ class OfferComparisonIzlaznaDraftService
             return $id > 0 && $bidIds->has($id) ? $id : null;
         };
 
-        $comparison->lines()->update([
-            'selected_bid_id' => null,
-            'selected_rad_bid_id' => null,
-            'selected_materijal_bid_id' => null,
-        ]);
-
+        // Ne briši ništa iz analize — samo prepiši izbore za linije iz snapshota.
         foreach ($snapshot['lines'] ?? [] as $row) {
             if (! is_array($row)) {
                 continue;
@@ -181,6 +193,19 @@ class OfferComparisonIzlaznaDraftService
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
         $meta['margin_percent'] = round((float) ($snapshot['margin_percent'] ?? ($meta['margin_percent'] ?? 0)), 4);
         $meta['opened_draft_id'] = (int) $source->id;
+        $snapshotMeta = is_array($snapshot['meta'] ?? null) ? $snapshot['meta'] : [];
+        foreach ([
+            'pecat_linije',
+            'nulta_fi',
+            'price_slot_picks',
+            'jc_izmena_pick',
+            'jc_izmena_amount',
+            'predmer_jc_izmena',
+        ] as $key) {
+            if (array_key_exists($key, $snapshotMeta)) {
+                $meta[$key] = $snapshotMeta[$key];
+            }
+        }
         $comparison->update(['meta' => $meta]);
     }
 

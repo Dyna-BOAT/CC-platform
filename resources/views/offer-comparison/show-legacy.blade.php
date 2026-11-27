@@ -819,35 +819,186 @@
     @if(session('popup_error'))
         <script>alert(@json(session('popup_error')));</script>
     @endif
+    <div class="modal fade" id="oc-pack-modal" tabindex="-1" aria-labelledby="oc-pack-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="oc-pack-modal-label">Paket za investitora</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2">Excel izlazna ulazi uvek. Označite dokumente iz tenderske dokumentacije. Analiza / Obradi formule se ne menjaju.</p>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Dodatne pozicije</label>
+                            <select id="oc-pack-dodatne" class="form-select form-select-sm">
+                                <option value="0">Bez dodatnih</option>
+                                <option value="1">Sa dodatnim</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="oc-pack-nulla" checked>
+                                <label class="form-check-label small" for="oc-pack-nulla">Nulta rekapitulacija u Excel kopiji (ZIP)</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small fw-semibold mb-1">Tenderska dokumentacija</div>
+                    <div id="oc-pack-docs-status" class="small text-muted mb-2">Učitavanje…</div>
+                    <div id="oc-pack-docs-list" class="border rounded p-2" style="max-height:18rem;overflow:auto;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="button" class="btn btn-success" id="oc-pack-continue">Nastavi</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <script>
-    function objaviVarijantu(form) {
-        var version = form.getAttribute('data-version') || '';
-        if (!confirm('Objaviti varijantu v' + version + '? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.')) {
-            return false;
+    (function () {
+        var pending = null;
+        var modalEl = document.getElementById('oc-pack-modal');
+        var docsList = document.getElementById('oc-pack-docs-list');
+        var docsStatus = document.getElementById('oc-pack-docs-status');
+        var bsModal = null;
+        var docsUrl = @json($comparison->tender_id ? route('offer-comparison.tender-pack-docs', $comparison) : '');
+
+        function getModal() {
+            if (!bsModal && modalEl && typeof bootstrap !== 'undefined') {
+                bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            }
+            return bsModal;
         }
-        fetch(form.action, {
-            method: 'POST',
-            body: new FormData(form),
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        }).then(function (response) {
-            if (response.status === 422) {
-                return response.json().then(function (data) {
-                    alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
-                });
-            }
-            if (response.redirected && response.url) {
-                window.location = response.url;
+
+        function loadDocs() {
+            docsList.innerHTML = '';
+            if (!docsUrl) {
+                docsStatus.textContent = 'Nema tendera — samo Excel.';
                 return;
             }
-            window.location.reload();
-        }).catch(function () {
-            HTMLFormElement.prototype.submit.call(form);
+            docsStatus.textContent = 'Učitavanje…';
+            fetch(docsUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var files = (data && data.files) || [];
+                    var selected = {};
+                    ((data && data.selected) || []).forEach(function (id) { selected[String(id)] = true; });
+                    if (!files.length) {
+                        docsStatus.textContent = 'Nema fajlova u tenderskoj dokumentaciji.';
+                        return;
+                    }
+                    docsStatus.textContent = files.length + ' fajl(ova).';
+                    files.forEach(function (f) {
+                        var id = String(f.file_id || '');
+                        var wrap = document.createElement('div');
+                        wrap.className = 'form-check';
+                        var input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.className = 'form-check-input js-oc-pack-doc';
+                        input.value = id;
+                        input.id = 'oc-show-pack-doc-' + id;
+                        if (selected[id]) input.checked = true;
+                        var label = document.createElement('label');
+                        label.className = 'form-check-label small';
+                        label.setAttribute('for', input.id);
+                        label.textContent = (f.name || id) + (f.path ? ' — ' + f.path : '');
+                        wrap.appendChild(input);
+                        wrap.appendChild(label);
+                        docsList.appendChild(wrap);
+                    });
+                })
+                .catch(function () {
+                    docsStatus.textContent = 'Lista dokumenata nije učitana.';
+                });
+        }
+
+        function openPack(opts) {
+            pending = opts || {};
+            document.getElementById('oc-pack-modal-label').textContent = pending.title || 'Paket za investitora';
+            document.getElementById('oc-pack-dodatne').value = String(pending.dodatne || '0');
+            var nullaBox = document.getElementById('oc-izlazna-nulla');
+            document.getElementById('oc-pack-nulla').checked = nullaBox ? !!nullaBox.checked : true;
+            loadDocs();
+            getModal() && getModal().show();
+        }
+
+        window.objaviVarijantu = function (form) {
+            openPack({
+                mode: 'publish',
+                form: form,
+                title: 'Paket za investitora — Objavi v' + (form.getAttribute('data-version') || ''),
+                dodatne: (form.querySelector('[name="dodatne"]') || {}).value || '0'
+            });
+            return false;
+        };
+
+        window.ocOpenIzlaznaZipPack = function (dodatne) {
+            openPack({
+                mode: 'download',
+                title: 'Paket za investitora — Preuzmi ZIP',
+                dodatne: String(dodatne || '0')
+            });
+            return false;
+        };
+
+        document.getElementById('oc-pack-continue').addEventListener('click', function () {
+            if (!pending) return;
+            var dodatne = document.getElementById('oc-pack-dodatne').value;
+            var nulla = document.getElementById('oc-pack-nulla').checked ? '1' : '0';
+            var ids = [];
+            docsList.querySelectorAll('.js-oc-pack-doc:checked').forEach(function (cb) {
+                ids.push(cb.value);
+            });
+            getModal() && getModal().hide();
+            if (pending.mode === 'publish' && pending.form) {
+                if (!confirm('Objaviti ovu varijantu? ZIP ide na Upload ponude; poslata je tek posle čuvanja ponude.')) {
+                    pending = null;
+                    return;
+                }
+                var form = pending.form;
+                var sel = form.querySelector('[name="dodatne"]');
+                if (sel) sel.value = dodatne;
+                var nul = form.querySelector('input[name="nulla"][type="hidden"]');
+                if (nul) nul.value = nulla;
+                var check = form.querySelector('#oc-publish-nulla');
+                if (check) check.checked = nulla === '1';
+                form.querySelectorAll('input[name="pack_file_ids[]"]').forEach(function (el) { el.remove(); });
+                ids.forEach(function (id) {
+                    var input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'pack_file_ids[]';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+                pending = null;
+                fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                }).then(function (response) {
+                    if (response.status === 422) {
+                        return response.json().then(function (data) {
+                            alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+                        });
+                    }
+                    if (response.redirected && response.url) {
+                        window.location = response.url;
+                        return;
+                    }
+                    window.location.reload();
+                }).catch(function () {
+                    HTMLFormElement.prototype.submit.call(form);
+                });
+                return;
+            }
+            var url = new URL(@json(route('offer-comparison.izlazna-zip', $comparison)), window.location.origin);
+            url.searchParams.set('dodatne', dodatne);
+            url.searchParams.set('nulla', nulla);
+            ids.forEach(function (id) { url.searchParams.append('pack_file_ids[]', id); });
+            pending = null;
+            window.location.href = url.toString();
         });
-        return false;
-    }
+    })();
     </script>
     @if($comparison->error_message)
         <div class="alert alert-danger">{{ $comparison->error_message }}</div>
@@ -912,45 +1063,14 @@
                         <input class="form-check-input" type="checkbox" id="oc-izlazna-nulla" checked>
                         <label class="form-check-label small" for="oc-izlazna-nulla">Nulta rekapitulacija na sheetovima</label>
                     </div>
-                    <div class="btn-group">
-                        <button type="button" id="oc-izlazna-zip" class="btn btn-success dropdown-toggle {{ $zipReadyNow ? '' : 'disabled' }}"
-                                data-bs-toggle="dropdown"
-                                data-zip-always="{{ $zipAnytime ? '1' : '0' }}"
-                                data-href-bez="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 0]) }}"
-                                data-href-sa="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 1]) }}"
-                                aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
-                                @if(! $zipReadyNow) disabled @endif
-                                title="{{ $zipAnytime ? 'Član tima preuzima ZIP u svakom trenutku, i dok nisu izabrane sve pozicije.' : ($zipReadyNow ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.') }}">
-                            Preuzmi izlaznu (ZIP)
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li>
-                                <a class="dropdown-item js-oc-izlazna-zip" data-dodatne="0"
-                                   @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 0]) }}" @endif>
-                                    Bez dodatnih pozicija
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item js-oc-izlazna-zip" data-dodatne="1"
-                                   @if($zipReadyNow) href="{{ route('offer-comparison.izlazna-zip', ['comparison' => $comparison, 'dodatne' => 1]) }}" @endif>
-                                    Sa dodatnim pozicijama
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-                    <script>
-                        document.querySelectorAll('.js-oc-izlazna-zip').forEach(function (link) {
-                            link.addEventListener('click', function (event) {
-                                const href = link.getAttribute('href');
-                                if (!href) return;
-                                event.preventDefault();
-                                const box = document.getElementById('oc-izlazna-nulla');
-                                const url = new URL(href, window.location.origin);
-                                url.searchParams.set('nulla', box && box.checked ? '1' : '0');
-                                window.location.href = url.toString();
-                            });
-                        });
-                    </script>
+                    <button type="button" id="oc-izlazna-zip" class="btn btn-success {{ $zipReadyNow ? '' : 'disabled' }}"
+                            data-zip-always="{{ $zipAnytime ? '1' : '0' }}"
+                            aria-disabled="{{ $zipReadyNow ? 'false' : 'true' }}"
+                            @if(! $zipReadyNow) disabled @endif
+                            onclick="return window.ocOpenIzlaznaZipPack && ocOpenIzlaznaZipPack(0);"
+                            title="{{ $zipAnytime ? 'Član tima preuzima ZIP u svakom trenutku, i dok nisu izabrane sve pozicije.' : ($zipReadyNow ? 'ZIP: Excel + izabrana tenderska dokumentacija.' : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.') }}">
+                        Preuzmi izlaznu (ZIP)
+                    </button>
                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.save', $comparison) }}" id="oc-save-obrada-form">
                         @csrf
                         <button type="submit" class="btn btn-outline-success" title="Pravi snimak verzije obrade. Izbori cena i izmene ćelija se već čuvaju odmah; FI dolazi iz TEP 0.">
@@ -972,12 +1092,8 @@
                                 <option value="0">Bez dodatnih pozicija</option>
                                 <option value="1">Sa dodatnim pozicijama</option>
                             </select>
-                            <input type="hidden" name="nulla" value="0">
-                            <div class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" name="nulla" value="1" id="oc-publish-nulla" checked>
-                                <label class="form-check-label small" for="oc-publish-nulla">Nulta rekapitulacija</label>
-                            </div>
-                            <button type="submit" class="btn btn-success" title="Objavi znači potvrdu verzije.">Objavi v{{ $openDraft->version_no }}</button>
+                            <input type="hidden" name="nulla" value="1">
+                            <button type="submit" class="btn btn-success" title="Objavi: dijalog paketa → ZIP + Upload ponude.">Objavi v{{ $openDraft->version_no }}</button>
                         </form>
                     @endif
                     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -8435,17 +8551,8 @@ document.addEventListener('click', function (e) {
                         zipBtn.toggleAttribute('disabled', !zipReady);
                         zipBtn.setAttribute('aria-disabled', zipReady ? 'false' : 'true');
                         zipBtn.setAttribute('title', zipReady
-                            ? 'ZIP sa Excel fajlovima predmera. Izaberite da li ulaze dodatne pozicije.'
+                            ? 'ZIP: Excel + izabrana tenderska dokumentacija.'
                             : 'Dostupno kada je za svaku poziciju izabrana ponuda za rad i za materijal, ili jedna ponuda za rad i materijal.');
-                        document.querySelectorAll('.js-oc-izlazna-zip').forEach((link) => {
-                            const withExtra = link.getAttribute('data-dodatne') === '1';
-                            const href = withExtra ? zipBtn.getAttribute('data-href-sa') : zipBtn.getAttribute('data-href-bez');
-                            if (zipReady && href) {
-                                link.setAttribute('href', href);
-                            } else {
-                                link.removeAttribute('href');
-                            }
-                        });
                     }
                     if (data.selected_total !== undefined && !(gridRootBoot && gridRootBoot.getAttribute('data-hide-predmer-prices') === '1')) {
                         const byFile = data.selected_by_file || {};

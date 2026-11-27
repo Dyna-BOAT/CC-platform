@@ -5810,13 +5810,15 @@ class OfferComparisonController extends Controller
 
         try {
             $drafts->openDraft($comparison, $draft);
+            $this->markListFiChanged($comparison);
+            $this->storeListFiRecap($comparison->fresh(['bids', 'lines.values', 'tender', 'sheetStatuses']) ?? $comparison);
             $this->logPrep($comparison, 'varijanta_otvorena', 'v'.$draft->version_no, [
                 'verzija' => (string) $draft->version_no,
             ]);
 
             return redirect()
                 ->route('offer-comparison.show', $comparison)
-                ->with('success', 'Otvorena je varijanta v'.$draft->version_no.'.');
+                ->with('success', 'Otvorena je varijanta v'.$draft->version_no.'. Uporedna rekapitulacija je usklađena.');
         } catch (\Throwable $e) {
             return back()->with('error', 'Varijanta nije otvorena: '.$e->getMessage());
         }
@@ -6025,12 +6027,14 @@ class OfferComparisonController extends Controller
             $drafts->openDraft($comparison, $draft);
             $user = Auth::user();
             $allowIncomplete = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'superadmin']);
+            $packIds = $this->normalizePackFileIds($request->input('pack_file_ids', []));
             $temp = $exporter->buildZip(
                 $comparison->fresh(['bids', 'lines.values', 'tender']),
                 $allowIncomplete,
                 $request->boolean('dodatne'),
                 $request->has('nulla') ? $request->boolean('nulla') : true
             );
+            $this->appendSelectedPackDocs($exporter, $temp, $comparison, $packIds);
             $includeExtra = $request->boolean('dodatne');
             $name = preg_replace('/\.xlsx$/i', '.zip', $this->exportFilename($comparison, 'izlazna-v'.$draft->version_no.($includeExtra ? '-sa-dodatnim' : '')))
                 ?: ('izlazna-v'.$draft->version_no.'.zip');
@@ -6055,7 +6059,11 @@ class OfferComparisonController extends Controller
             $snapshot['izlazna_zip_files'] = $exporter->entryNames(
                 \Illuminate\Support\Facades\Storage::disk('local')->path($relative)
             );
+            $snapshot['pack_file_ids'] = $packIds;
             $draft->update(['snapshot_json' => $snapshot]);
+            $meta = is_array($comparison->meta) ? $comparison->meta : [];
+            $meta['izlazna_pack_file_ids'] = $packIds;
+            $comparison->update(['meta' => $meta]);
             $this->logPrep($comparison, 'objava', 'v'.$draft->version_no.' čeka izlaznu ponudu', [
                 'verzija' => (string) $draft->version_no,
             ]);
@@ -6377,6 +6385,25 @@ class OfferComparisonController extends Controller
         $this->abortUnlessCanEditObrada($comparison);
         abort_unless(! $comparison->izlaznaPublished(), 403);
 
+        $this->storeListFiRecap($comparison);
+
+        if ($request->boolean('return_list')) {
+            return redirect()
+                ->route('offer-comparison.index', array_filter([
+                    'tender_id' => $comparison->tender_id,
+                    'project_id' => $request->integer('project_id') ?: null,
+                ]))
+                ->with('success', 'Uporedna rekapitulacija je osvežena.');
+        }
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'Rekapitulacija je obračunata i sačuvana.');
+    }
+
+    private function storeListFiRecap(OfferComparison $comparison): void
+    {
+        $comparison->loadMissing(['bids', 'lines.values', 'tender', 'sheetStatuses']);
         $recap = $this->listFiRecapsForComparisons(collect([$comparison]))[(int) $comparison->id]
             ?? ['sheets' => []];
         $comparison->refresh();
@@ -6392,19 +6419,6 @@ class OfferComparisonController extends Controller
         $meta['list_fi_recap_calculated_at'] = $calculatedAt;
         $comparison->meta = $meta;
         $comparison->save();
-
-        if ($request->boolean('return_list')) {
-            return redirect()
-                ->route('offer-comparison.index', array_filter([
-                    'tender_id' => $comparison->tender_id,
-                    'project_id' => $request->integer('project_id') ?: null,
-                ]))
-                ->with('success', 'Uporedna rekapitulacija je osvežena.');
-        }
-
-        return redirect()
-            ->route('offer-comparison.show', $comparison)
-            ->with('success', 'Rekapitulacija je obračunata i sačuvana.');
     }
 
     private function comparisonHasFormulaGrids(OfferComparison $comparison): bool
@@ -6655,6 +6669,7 @@ class OfferComparisonController extends Controller
             $includeExtra = $request->boolean('dodatne');
             $includeNulla = $request->has('nulla') ? $request->boolean('nulla') : true;
             $path = $exporter->buildZip($comparison->fresh(['bids', 'lines.values', 'tender']), $allowIncomplete, $includeExtra, $includeNulla);
+            $this->appendSelectedPackDocs($exporter, $path, $comparison, $request->input('pack_file_ids', []));
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -6664,6 +6679,24 @@ class OfferComparisonController extends Controller
             ?: 'izlazna-ponuda.zip';
 
         return $this->downloadMaskedIfNeeded($comparison, $path, $name);
+    }
+
+    public function tenderPackDocsJson(OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $comparison->loadMissing('tender');
+        if (! $comparison->tender) {
+            return response()->json(['files' => [], 'message' => 'Analiza nije vezana za tender.']);
+        }
+
+        $selected = is_array($comparison->meta['izlazna_pack_file_ids'] ?? null)
+            ? array_values(array_filter(array_map('strval', $comparison->meta['izlazna_pack_file_ids'])))
+            : [];
+
+        return response()->json([
+            'files' => $this->tenderPackDocuments($comparison->tender),
+            'selected' => $selected,
+        ]);
     }
 
     public function formIzlazna(
@@ -7136,6 +7169,164 @@ class OfferComparisonController extends Controller
         usort($files, static fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
 
         return array_slice($files, 0, 20);
+    }
+
+    /**
+     * Svi fajlovi iz tenderske dokumentacije za paket investitoru (ne samo Excel).
+     *
+     * @return list<array{file_id: string, name: string, path: string}>
+     */
+    private function tenderPackDocuments(Tender $tender): array
+    {
+        $storage = new TenderStorage;
+        $files = [];
+        $this->walkTenderPackFiles(
+            $storage,
+            'Tenderi/'.$tender->name,
+            [
+                'tenderske ponude',
+                'tenderskeponude',
+                'zapisnicisastanaka',
+                'analiza ponuda',
+                'ulazne ponude',
+            ],
+            $files
+        );
+        usort($files, static fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+
+        return array_slice($files, 0, 80);
+    }
+
+    /**
+     * @param  list<string>  $excludeDirs
+     * @param  list<array{file_id: string, name: string, path: string}>  $files
+     */
+    private function walkTenderPackFiles(TenderStorage $storage, string $folder, array $excludeDirs, array &$files): void
+    {
+        if (count($files) >= 80) {
+            return;
+        }
+
+        try {
+            $items = $storage->listContentsReliable($folder, false);
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            if (! is_object($item) || ! method_exists($item, 'type') || ! method_exists($item, 'path')) {
+                continue;
+            }
+            if ($item->type() === 'dir') {
+                $dirName = mb_strtolower(basename((string) $item->path()));
+                if (in_array($dirName, $excludeDirs, true)) {
+                    continue;
+                }
+                $this->walkTenderPackFiles($storage, (string) $item->path(), $excludeDirs, $files);
+                continue;
+            }
+            if ($item->type() !== 'file') {
+                continue;
+            }
+
+            $path = (string) $item->path();
+            $name = basename($path);
+            if ($name === '' || str_starts_with($name, '~$')) {
+                continue;
+            }
+            $fileId = $this->driveItemFileId($item);
+            if ($fileId === null) {
+                continue;
+            }
+            $files[] = [
+                'file_id' => $fileId,
+                'name' => $name,
+                'path' => $path,
+            ];
+            if (count($files) >= 80) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * @param  mixed  $raw
+     * @return list<string>
+     */
+    private function normalizePackFileIds($raw): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($raw as $id) {
+            $id = trim((string) $id);
+            if ($id === '' || isset($ids[$id])) {
+                continue;
+            }
+            $ids[$id] = $id;
+            if (count($ids) >= 30) {
+                break;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
+     * @param  list<string>|mixed  $rawIds
+     */
+    private function appendSelectedPackDocs(
+        OfferComparisonStyledIzlaznaExporter $exporter,
+        string $zipPath,
+        OfferComparison $comparison,
+        $rawIds
+    ): void {
+        $ids = $this->normalizePackFileIds($rawIds);
+        if ($ids === []) {
+            return;
+        }
+        $comparison->loadMissing('tender');
+        $tender = $comparison->tender;
+        if (! $tender) {
+            return;
+        }
+
+        $allowed = [];
+        foreach ($this->tenderPackDocuments($tender) as $file) {
+            $allowed[(string) $file['file_id']] = $file;
+        }
+
+        $storage = new TenderStorage;
+        $temps = [];
+        $toAdd = [];
+        try {
+            foreach ($ids as $id) {
+                if (! isset($allowed[$id])) {
+                    continue;
+                }
+                $meta = $allowed[$id];
+                try {
+                    $downloaded = $storage->downloadGoogleFileIdToTemp($id);
+                } catch (\Throwable $e) {
+                    throw new \RuntimeException(
+                        'Dokument iz tenderske dokumentacije nije preuzet ('.$meta['name'].'): '.$e->getMessage()
+                    );
+                }
+                $temps[] = $downloaded['path'];
+                $toAdd[] = [
+                    'path' => $downloaded['path'],
+                    'name' => $meta['name'] !== '' ? $meta['name'] : (string) ($downloaded['name'] ?? 'dokument'),
+                ];
+            }
+            $exporter->appendDokumentacija($zipPath, $toAdd);
+        } finally {
+            foreach ($temps as $temp) {
+                if (is_string($temp) && is_file($temp)) {
+                    @unlink($temp);
+                }
+            }
+        }
     }
 
     /**

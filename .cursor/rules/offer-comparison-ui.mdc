@@ -30,3 +30,22 @@ Pri `OfferComparisonLineValue::insert` svi redovi u chunk-u moraju imati **isti 
 ## Chart (lista analiza)
 
 Ćirilica/latinica + tipfeleri + rubni brojevi `01`≡`1`; tokeni tipa spoljašnje≠unutrašnje; naslov grupe u latinici; Ukloni / Prebaci; modal fullscreen.
+FI % na labeli trake / tooltip / detail; ako grupa ima više FI — ispisati sve (npr. `5% / 10%`).
+
+## Lista / varijante / objava / rekap
+
+| Akcija | Ponašanje |
+|--------|-----------|
+| **Kopiraj** | Nova draft stavka; **ne dira** živi grid |
+| **Otvori** | Samo **prepis** `selected_*` + pečat/FI meta iz snapshota; **ne briše** linije, sheetove, Excel, rekap sheet, pečat van snapshota. Posle Otvorí: `storeListFiRecap` |
+| **Objavi** | Dijalog paketa → openDraft → ZIP → Upload ponude; **poslata** tek posle čuvanja tender ponude |
+
+- Uporedna rekapitulacija na listi **uvek** vidljiva (prazno stanje + Osveži); published = read-only prikaz.
+- Snapshot drafta uključuje pečat/FI meta (`pecat_linije`, `nulta_fi`, `price_slot_picks`, `jc_izmena_*`, `predmer_jc_izmena`).
+
+## ZIP paket za investitora
+
+1. Dijalog pre Objavi / Preuzmi ZIP: Excel opcije + checklist fajlova iz tenderske dokumentacije.
+2. ZIP = stilizovani Excel predmer + opciono `dokumentacija/` (Drive download).
+3. `stripNullaRecap` samo na **privremenoj** Excel kopiji u ZIP-u — nikad ne menja sačuvanu analizu.
+4. **Obradi formule / Učitaj rekapitulaciju** UI tok se ne menja zbog ZIP/liste.

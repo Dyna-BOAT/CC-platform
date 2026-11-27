@@ -1275,6 +1275,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.export-bid-prices');
     Route::get('/poredjenje-ponuda/{comparison}/izlazna-zip', [\App\Http\Controllers\OfferComparisonController::class, 'downloadStyledIzlazna'])
         ->name('offer-comparison.izlazna-zip');
+    Route::get('/poredjenje-ponuda/{comparison}/tender-pack-docs', [\App\Http\Controllers\OfferComparisonController::class, 'tenderPackDocsJson'])
+        ->name('offer-comparison.tender-pack-docs');
     Route::post('/poredjenje-ponuda/{comparison}/izlazna-ponuda', [\App\Http\Controllers\OfferComparisonController::class, 'formIzlazna'])
         ->name('offer-comparison.form-izlazna');
     Route::post('/poredjenje-ponuda/{comparison}/osnovni-predmer', [\App\Http\Controllers\OfferComparisonController::class, 'formOsnovniPredmer'])

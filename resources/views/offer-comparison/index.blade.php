@@ -37,35 +37,151 @@
     @if(session('popup_error'))
         <script>alert(@json(session('popup_error')));</script>
     @endif
+    <div class="modal fade" id="oc-pack-modal" tabindex="-1" aria-labelledby="oc-pack-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="oc-pack-modal-label">Paket za investitora</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Excel izlazna ulazi uvek. Označite dokumente iz tenderske dokumentacije koji idu u isti ZIP. Analiza se ne menja.</p>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">Dodatne pozicije</label>
+                            <select id="oc-pack-dodatne" class="form-select form-select-sm">
+                                <option value="0">Bez dodatnih</option>
+                                <option value="1">Sa dodatnim</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="checkbox" id="oc-pack-nulla" checked>
+                                <label class="form-check-label small" for="oc-pack-nulla">Nulta rekapitulacija u Excel kopiji (ZIP)</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small fw-semibold mb-1">Tenderska dokumentacija</div>
+                    <div id="oc-pack-docs-status" class="small text-muted mb-2">Učitavanje…</div>
+                    <div id="oc-pack-docs-list" class="border rounded p-2" style="max-height:18rem;overflow:auto;"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="button" class="btn btn-success" id="oc-pack-continue">Nastavi (ZIP)</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <script>
-    function objaviVarijantu(form) {
-        var version = form.getAttribute('data-version') || '';
-        if (!confirm('Objaviti varijantu v' + version + '? Otvoriće se forma izlazne ponude, a ZIP će biti priložen na Upload ponude.')) {
-            return false;
+    (function () {
+        var pendingForm = null;
+        var modalEl = document.getElementById('oc-pack-modal');
+        var docsList = document.getElementById('oc-pack-docs-list');
+        var docsStatus = document.getElementById('oc-pack-docs-status');
+        var bsModal = null;
+
+        function getModal() {
+            if (!bsModal && modalEl && typeof bootstrap !== 'undefined') {
+                bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            }
+            return bsModal;
         }
-        fetch(form.action, {
-            method: 'POST',
-            body: new FormData(form),
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
+
+        window.ocOpenPackDialog = function (form) {
+            pendingForm = form;
+            var version = form.getAttribute('data-version') || '';
+            var docsUrl = form.getAttribute('data-docs-url') || '';
+            document.getElementById('oc-pack-modal-label').textContent = 'Paket za investitora — v' + version;
+            docsList.innerHTML = '';
+            docsStatus.textContent = 'Učitavanje…';
+            document.getElementById('oc-pack-dodatne').value = '0';
+            document.getElementById('oc-pack-nulla').checked = true;
+            getModal() && getModal().show();
+            if (!docsUrl) {
+                docsStatus.textContent = 'Nema liste dokumenata (analiza bez tendera). Možete nastaviti samo sa Excelom.';
+                return false;
             }
-        }).then(function (response) {
-            if (response.status === 422) {
-                return response.json().then(function (data) {
-                    alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+            fetch(docsUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var files = (data && data.files) || [];
+                    var selected = {};
+                    ((data && data.selected) || []).forEach(function (id) { selected[String(id)] = true; });
+                    if (!files.length) {
+                        docsStatus.textContent = 'Nema fajlova u tenderskoj dokumentaciji. Nastavite samo sa Excelom.';
+                        return;
+                    }
+                    docsStatus.textContent = files.length + ' fajl(ova). Podrazumevano ništa nije označeno (osim poslednjeg izbora).';
+                    files.forEach(function (f) {
+                        var id = String(f.file_id || '');
+                        var wrap = document.createElement('div');
+                        wrap.className = 'form-check';
+                        var input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.className = 'form-check-input js-oc-pack-doc';
+                        input.value = id;
+                        input.id = 'oc-pack-doc-' + id;
+                        if (selected[id]) input.checked = true;
+                        var label = document.createElement('label');
+                        label.className = 'form-check-label small';
+                        label.setAttribute('for', input.id);
+                        label.textContent = (f.name || id) + (f.path ? ' — ' + f.path : '');
+                        wrap.appendChild(input);
+                        wrap.appendChild(label);
+                        docsList.appendChild(wrap);
+                    });
+                })
+                .catch(function () {
+                    docsStatus.textContent = 'Lista dokumenata nije učitana. Možete nastaviti samo sa Excelom.';
                 });
-            }
-            if (response.redirected && response.url) {
-                window.location = response.url;
+            return false;
+        };
+
+        document.getElementById('oc-pack-continue').addEventListener('click', function () {
+            if (!pendingForm) return;
+            if (!confirm('Objaviti ovu varijantu? ZIP ide na Upload ponude; poslata je tek posle čuvanja ponude.')) {
                 return;
             }
-            window.location.reload();
-        }).catch(function () {
-            HTMLFormElement.prototype.submit.call(form);
+            var dodatne = document.getElementById('oc-pack-dodatne').value;
+            var nulla = document.getElementById('oc-pack-nulla').checked ? '1' : '0';
+            var hidDod = pendingForm.querySelector('.js-oc-pack-dodatne');
+            var hidNul = pendingForm.querySelector('.js-oc-pack-nulla');
+            if (hidDod) hidDod.value = dodatne;
+            if (hidNul) hidNul.value = nulla;
+            pendingForm.querySelectorAll('input[name="pack_file_ids[]"]').forEach(function (el) { el.remove(); });
+            docsList.querySelectorAll('.js-oc-pack-doc:checked').forEach(function (cb) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'pack_file_ids[]';
+                input.value = cb.value;
+                pendingForm.appendChild(input);
+            });
+            getModal() && getModal().hide();
+            var form = pendingForm;
+            pendingForm = null;
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(function (response) {
+                if (response.status === 422) {
+                    return response.json().then(function (data) {
+                        alert(data.message || 'Ova varijanta je već sačuvana kao izlazna ponuda.');
+                    });
+                }
+                if (response.redirected && response.url) {
+                    window.location = response.url;
+                    return;
+                }
+                window.location.reload();
+            }).catch(function () {
+                HTMLFormElement.prototype.submit.call(form);
+            });
         });
-        return false;
-    }
+    })();
     </script>
 
     {{-- Privremeno sakriveno: lokalni izvor predmera (Samo sa računara) usporava obradu.
@@ -273,17 +389,20 @@
                                         @endif
                                         <button type="submit" class="btn btn-outline-primary btn-sm">Osveži</button>
                                     </form>
+                                @elseif($c->izlaznaPublished() && is_array($fiRecap))
+                                    <div class="small text-muted mt-1">Objavljeno — rekapitulacija samo za prikaz.</div>
                                 @endif
-                                @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
-                                    <button type="button"
-                                            class="btn btn-link btn-sm p-0 mt-1 oc-list-fi-toggle"
-                                            data-bs-toggle="collapse"
-                                            data-bs-target="#oc-list-fi-{{ $c->id }}"
-                                            aria-expanded="true"
-                                            aria-controls="oc-list-fi-{{ $c->id }}">
-                                        <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
-                                    </button>
-                                @endif
+                                <button type="button"
+                                        class="btn btn-link btn-sm p-0 mt-1 oc-list-fi-toggle"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#oc-list-fi-{{ $c->id }}"
+                                        aria-expanded="true"
+                                        aria-controls="oc-list-fi-{{ $c->id }}">
+                                    <i class="bi bi-chevron-down"></i> Uporedna rekapitulacija
+                                    @if($listNeedsRefresh)
+                                        <span class="badge text-bg-warning text-dark ms-1">Potreban refresh</span>
+                                    @endif
+                                </button>
                             </td>
                             <td class="small">
                                 @if($c->tender) Tender: {{ $c->tender->name }}<br>@endif
@@ -334,24 +453,27 @@
                                             <span class="badge text-bg-warning text-dark"><i class="bi bi-file-earmark me-1"></i>Radno v{{ $draft->version_no }}</span>
                                         @endif
                                         @if(($canCopyComparison[$c->id] ?? false) || ($canDeleteVariant ?? false))
-                                            <div class="d-flex flex-wrap gap-1">
+                                            <div class="d-flex flex-column gap-1 align-items-end">
+                                            <div class="d-flex flex-wrap gap-1 justify-content-end">
                                                 @if($canCopyComparison[$c->id] ?? false)
                                                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.open', [$c, $draft]) }}" class="mb-0">
                                                         @csrf
-                                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"
+                                                                title="Učitava varijantu u grid + osvežava rekap. Ne briše sheetove ni pečat van snapshota.">
                                                             <i class="bi bi-box-arrow-up-right"></i> Otvori
                                                         </button>
                                                     </form>
                                                     @if($c->tender_id && ! $draft->isPublished())
-                                                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}" class="mb-0 d-flex flex-wrap gap-1"
+                                                        <form method="POST" action="{{ route('offer-comparison.izlazna-draft.publish', [$c, $draft]) }}"
+                                                              class="mb-0 d-flex flex-wrap gap-1 js-oc-publish-form"
                                                               data-version="{{ $draft->version_no }}"
-                                                              onsubmit="return objaviVarijantu(this);">
+                                                              data-comparison="{{ $c->id }}"
+                                                              data-docs-url="{{ route('offer-comparison.tender-pack-docs', $c) }}"
+                                                              onsubmit="return ocOpenPackDialog(this);">
                                                             @csrf
-                                                            <select name="dodatne" class="form-select form-select-sm" style="width:auto;">
-                                                                <option value="0">Bez dodatnih</option>
-                                                                <option value="1">Sa dodatnim</option>
-                                                            </select>
-                                                            <button type="submit" class="btn btn-sm btn-success text-nowrap" title="Objavi znači potvrdu verzije.">
+                                                            <input type="hidden" name="dodatne" value="0" class="js-oc-pack-dodatne">
+                                                            <input type="hidden" name="nulla" value="1" class="js-oc-pack-nulla">
+                                                            <button type="submit" class="btn btn-sm btn-success text-nowrap" title="ZIP + forma Upload ponude. Poslata tek posle čuvanja ponude.">
                                                                 <i class="bi bi-send"></i> Objavi
                                                             </button>
                                                         </form>
@@ -359,7 +481,8 @@
                                                     <form method="POST" action="{{ route('offer-comparison.izlazna-draft.copy', [$c, $draft]) }}" class="mb-0"
                                                           onsubmit="return confirm('Napraviti novu varijantu kao kopiju v{{ $draft->version_no }}?');">
                                                         @csrf
-                                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap"
+                                                                title="Nova stavka, ne menja grid.">
                                                             <i class="bi bi-copy"></i> Kopiraj
                                                         </button>
                                                     </form>
@@ -373,6 +496,10 @@
                                                         </button>
                                                     </form>
                                                 @endif
+                                            </div>
+                                            <div class="small text-muted text-end" style="max-width:16rem;line-height:1.25;">
+                                                Kopiraj = nova stavka · Otvori = grid + rekap · Objavi = ZIP + Upload
+                                            </div>
                                             </div>
                                         @endif
                                     </div>
@@ -429,11 +556,20 @@
                                 </div>
                             </td>
                         </tr>
-                        @if(is_array($fiRecap) && ($fiRecap['sheets'] ?? []) !== [])
-                            <tr class="oc-list-fi-row">
+                        <tr class="oc-list-fi-row">
                                 <td colspan="9" class="p-0 border-0">
                                     <div id="oc-list-fi-{{ $c->id }}" class="collapse show">
                                         <div class="px-3 py-2 bg-light border-bottom">
+                                            @if(! is_array($fiRecap) || ($fiRecap['sheets'] ?? []) === [])
+                                                <div class="small text-muted mb-0">
+                                                    Još nema obračuna uporedne rekapitulacije.
+                                                    @if($canRefreshList)
+                                                        Pritisni <strong>Osveži</strong>.
+                                                    @elseif($c->izlaznaPublished())
+                                                        Objavljena obrada — prikaz bez izmene.
+                                                    @endif
+                                                </div>
+                                            @else
                                             <div class="small fw-semibold text-secondary mb-1">Uporedna rekapitulacija po sheetu</div>
                                             <div class="table-responsive">
                                                 <table class="table table-sm table-bordered mb-0 bg-white oc-list-fi-table">
@@ -500,6 +636,9 @@
                                                             'label' => (string) ($groupRecap['label'] ?? 'Grupa'),
                                                             'base' => (float) ($groupRecap['base'] ?? 0),
                                                             'fi' => (float) ($groupRecap['fi'] ?? 0),
+                                                            'margins' => array_values($groupRecap['margins'] ?? []),
+                                                            'margin_label' => (string) ($groupRecap['margin_label'] ?? ''),
+                                                            'margin_tip' => (string) ($groupRecap['margin_tip'] ?? ''),
                                                         ];
                                                     }
                                                 }
@@ -565,6 +704,7 @@
                                                                                             <th>Naziv u zbiru</th>
                                                                                             <th>Sheet</th>
                                                                                             <th class="text-end">Nulta cena</th>
+                                                                                            <th class="text-center text-nowrap">FI %</th>
                                                                                             <th class="text-end">Sa FI</th>
                                                                                             <th class="text-end text-nowrap" style="min-width:11rem;"></th>
                                                                                         </tr>
@@ -632,11 +772,11 @@
                                                     </table>
                                                 </div>
                                             @endif
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
                             </tr>
-                        @endif
                     @empty
                         <tr>
                             <td colspan="9" class="text-muted">{{ empty($scopedList) ? 'Analiza i obrada ponuda otvara se sa kartice tendera.' : 'Nema poređenja za ovaj tender.' }}</td>
@@ -911,6 +1051,57 @@
         return sim >= 0.78;
     }
 
+    function formatFiMargins(members) {
+        const unique = [];
+        const seen = {};
+        let hasNone = false;
+        (members || []).forEach(function (m) {
+            const margins = Array.isArray(m.margins) ? m.margins : [];
+            const label = String(m.margin_label || '').trim();
+            if (margins.length === 0 && (label === '' || label === '—' || label === 'nije unesen')) {
+                hasNone = true;
+                return;
+            }
+            if (margins.length === 0 && label !== '') {
+                label.split(/\s*\/\s*/).forEach(function (part) {
+                    const p = String(part || '').trim();
+                    if (p === '' || p === '—') return;
+                    if (p === 'nije unesen') {
+                        hasNone = true;
+                        return;
+                    }
+                    if (!seen[p]) {
+                        seen[p] = true;
+                        unique.push(p);
+                    }
+                });
+                return;
+            }
+            margins.forEach(function (pct) {
+                if (pct === null || pct === undefined || pct === '') {
+                    hasNone = true;
+                    return;
+                }
+                const n = Number(pct);
+                if (!isFinite(n)) return;
+                const text = (Math.round(n * 100) / 100).toLocaleString('sr-RS', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 2
+                }) + '%';
+                if (!seen[text]) {
+                    seen[text] = true;
+                    unique.push(text);
+                }
+            });
+        });
+        unique.sort(function (a, b) {
+            return parseFloat(String(a).replace(',', '.')) - parseFloat(String(b).replace(',', '.'));
+        });
+        const parts = unique.slice();
+        if (hasNone) parts.push('nije unesen');
+        return parts.length ? parts.join(' / ') : '—';
+    }
+
     function buildClusters(rows, mode, excluded, assignments) {
         const active = rows.filter(function (row) {
             return !excluded.has(String(row.id));
@@ -934,7 +1125,8 @@
                     label: rawLabel,
                     members: [],
                     base: 0,
-                    fi: 0
+                    fi: 0,
+                    margin_label: '—'
                 };
                 clusters.push(found);
             }
@@ -951,7 +1143,8 @@
                     label: sheet !== '' ? (sheet + ' · ' + latin) : latin,
                     members: [row],
                     base: Number(row.base) || 0,
-                    fi: Number(row.fi) || 0
+                    fi: Number(row.fi) || 0,
+                    margin_label: formatFiMargins([row])
                 });
                 return;
             }
@@ -976,6 +1169,7 @@
             found.fi += Number(row.fi) || 0;
         });
         clusters.forEach(function (c) {
+            c.margin_label = formatFiMargins(c.members);
             if (mode === 'by-sheet') return;
             // Ručno dodeljena grupa: zadrži zadati latinični naziv ako nema boljeg člana.
             const forcedLabel = (assignMap.size && c.members.some(function (m) {
@@ -1017,7 +1211,10 @@
                 sheet: String(row.sheet || ''),
                 label: String(row.label || 'Grupa'),
                 base: Number(row.base) || 0,
-                fi: Number(row.fi) || 0
+                fi: Number(row.fi) || 0,
+                margins: Array.isArray(row.margins) ? row.margins : [],
+                margin_label: String(row.margin_label || ''),
+                margin_tip: String(row.margin_tip || '')
             };
         });
 
@@ -1156,7 +1353,9 @@
                     + (cluster.members.length === 1 ? '' : 'a');
             }
             if (detailSum) {
-                detailSum.textContent = 'Zbir: nulta ' + fmtMoney(cluster.base) + ' · sa FI ' + fmtMoney(cluster.fi);
+                detailSum.textContent = 'Zbir: nulta ' + fmtMoney(cluster.base)
+                    + ' · FI ' + (cluster.margin_label || '—')
+                    + ' · sa FI ' + fmtMoney(cluster.fi);
             }
             detailBody.replaceChildren();
             cluster.members
@@ -1174,6 +1373,10 @@
                     const tdBase = document.createElement('td');
                     tdBase.className = 'text-end text-nowrap';
                     tdBase.textContent = fmtMoney(member.base);
+                    const tdPct = document.createElement('td');
+                    tdPct.className = 'text-center text-nowrap';
+                    tdPct.textContent = formatFiMargins([member]);
+                    if (member.margin_tip) tdPct.title = member.margin_tip;
                     const tdFi = document.createElement('td');
                     tdFi.className = 'text-end text-nowrap';
                     tdFi.textContent = fmtMoney(member.fi);
@@ -1182,6 +1385,7 @@
                     tr.appendChild(tdLabel);
                     tr.appendChild(tdSheet);
                     tr.appendChild(tdBase);
+                    tr.appendChild(tdPct);
                     tr.appendChild(tdFi);
                     tr.appendChild(tdAct);
                     detailBody.appendChild(tr);
@@ -1193,7 +1397,9 @@
             const series = {
                 labels: clusters.map(function (c) {
                     const n = c.members.length;
-                    return n > 1 ? (c.label + ' (' + n + ')') : c.label;
+                    const name = n > 1 ? (c.label + ' (' + n + ')') : c.label;
+                    const fiLabel = c.margin_label && c.margin_label !== '—' ? (' · ' + c.margin_label) : '';
+                    return name + fiLabel;
                 }),
                 base: clusters.map(function (c) { return Math.round(c.base * 100) / 100; }),
                 fi: clusters.map(function (c) { return Math.round(c.fi * 100) / 100; })
@@ -1270,9 +1476,10 @@
                                     const idx = items[0].dataIndex;
                                     const cluster = clusters[idx];
                                     if (!cluster) return [];
-                                    const lines = ['Nazivi u zbiru:'];
+                                    const lines = ['FI: ' + (cluster.margin_label || '—'), 'Nazivi u zbiru:'];
                                     cluster.members.slice(0, 8).forEach(function (m) {
-                                        lines.push('• ' + m.label + (m.sheet ? ' (' + m.sheet + ')' : ''));
+                                        lines.push('• ' + m.label + (m.sheet ? ' (' + m.sheet + ')' : '')
+                                            + ' · FI ' + formatFiMargins([m]));
                                     });
                                     if (cluster.members.length > 8) {
                                         lines.push('… +' + (cluster.members.length - 8) + ' još');

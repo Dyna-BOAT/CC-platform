@@ -156,6 +156,62 @@ class OfferComparisonStyledIzlaznaExporter
     }
 
     /**
+     * Dodaj lokalne fajlove u postojeći ZIP (folder dokumentacija/), bez diranja Excel predmera.
+     *
+     * @param  list<array{path: string, name: string}>  $files
+     */
+    public function appendDokumentacija(string $zipPath, array $files): void
+    {
+        if ($files === [] || ! class_exists(ZipArchive::class) || ! is_file($zipPath)) {
+            return;
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath) !== true) {
+            throw new \RuntimeException('ZIP nije otvoren za dodavanje dokumentacije.');
+        }
+
+        $used = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $existing = $zip->getNameIndex($i);
+            if (is_string($existing) && $existing !== '') {
+                $used[$existing] = true;
+            }
+        }
+
+        foreach ($files as $file) {
+            $path = (string) ($file['path'] ?? '');
+            $name = trim((string) ($file['name'] ?? ''));
+            if ($path === '' || ! is_file($path)) {
+                continue;
+            }
+            if ($name === '') {
+                $name = basename($path);
+            }
+            $name = str_replace(['\\', '/'], '-', $name);
+            $entry = 'dokumentacija/'.$name;
+            $candidate = $entry;
+            $n = 2;
+            while (isset($used[$candidate])) {
+                $dot = strrpos($name, '.');
+                if ($dot !== false) {
+                    $candidate = 'dokumentacija/'.substr($name, 0, $dot).'-'.$n.substr($name, $dot);
+                } else {
+                    $candidate = 'dokumentacija/'.$name.'-'.$n;
+                }
+                $n++;
+            }
+            $used[$candidate] = true;
+            if (! $zip->addFile($path, $candidate)) {
+                $zip->close();
+                throw new \RuntimeException('Fajl nije dodat u ZIP: '.$name);
+            }
+        }
+
+        $zip->close();
+    }
+
+    /**
      * @param  array<string, OfferComparisonLine>  $linesByKey
      * @param  array<int, array<string, mixed>>  $priceByLine
      * @param  array<string, array<string, mixed>>  $columnChoices
