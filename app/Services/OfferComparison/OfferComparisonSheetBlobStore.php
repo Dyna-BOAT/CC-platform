@@ -85,7 +85,11 @@ class OfferComparisonSheetBlobStore
                 )] = $blob;
             });
 
-        $inserts = [];
+        // The database columns are limited to 191 characters. Two different
+        // source names can therefore become the same storage key after
+        // truncation. Keep pending rows keyed by the normalized DB key so one
+        // batch can never contain duplicate unique-key values.
+        $pending = [];
         foreach ($byKey as $key => $payload) {
             [$file, $sheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
             $file = mb_substr($file, 0, 191);
@@ -94,20 +98,10 @@ class OfferComparisonSheetBlobStore
             $existing = $existingByKey[$packKey] ?? $existingByKey[(string) $key] ?? null;
 
             if ($existing instanceof OfferComparisonSheetBlob) {
-                $old = is_array($existing->payload) ? $existing->payload : [];
-                $merged = array_replace($old, $payload);
-                if (is_array($old['grid_rows'] ?? null) || is_array($payload['grid_rows'] ?? null)) {
-                    $merged['grid_rows'] = array_replace(
-                        is_array($old['grid_rows'] ?? null) ? $old['grid_rows'] : [],
-                        is_array($payload['grid_rows'] ?? null) ? $payload['grid_rows'] : []
-                    );
-                }
-                if (is_array($old['formula_cache_rows'] ?? null) || is_array($payload['formula_cache_rows'] ?? null)) {
-                    $merged['formula_cache_rows'] = array_replace(
-                        is_array($old['formula_cache_rows'] ?? null) ? $old['formula_cache_rows'] : [],
-                        is_array($payload['formula_cache_rows'] ?? null) ? $payload['formula_cache_rows'] : []
-                    );
-                }
+                $merged = $this->mergeSheetPayload(
+                    is_array($existing->payload) ? $existing->payload : [],
+                    $payload
+                );
                 OfferComparisonSheetBlob::query()->whereKey($existing->id)->update([
                     'payload' => json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
                     'updated_at' => $now,
@@ -116,7 +110,7 @@ class OfferComparisonSheetBlobStore
                 continue;
             }
 
-            $inserts[] = [
+            $row = [
                 'offer_comparison_id' => $comparison->id,
                 'source_file' => $file,
                 'source_sheet' => $sheet,
@@ -124,11 +118,68 @@ class OfferComparisonSheetBlobStore
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+
+            if (isset($pending[$packKey])) {
+                $row['payload'] = json_encode(
+                    $this->mergeSheetPayload(
+                        json_decode((string) $pending[$packKey]['payload'], true) ?: [],
+                        $payload
+                    ),
+                    JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+            }
+            $pending[$packKey] = $row;
         }
 
-        foreach (array_chunk($inserts, 50) as $chunk) {
-            OfferComparisonSheetBlob::query()->insert($chunk);
+        foreach (array_chunk(array_values($pending), 50) as $chunk) {
+            // A retry or two workers can reach this point at the same time.
+            // Do not fail the whole analysis because the other worker inserted
+            // the same sheet between the read and this insert.
+            OfferComparisonSheetBlob::query()->insertOrIgnore($chunk);
         }
+
+        // If another worker won the insert race, merge this worker's payload
+        // into the row that now exists instead of silently dropping it.
+        foreach ($pending as $packKey => $row) {
+            $blob = OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->where('source_file', $row['source_file'])
+                ->where('source_sheet', $row['source_sheet'])
+                ->first(['id', 'payload']);
+            if (! $blob) {
+                continue;
+            }
+            $merged = $this->mergeSheetPayload(
+                is_array($blob->payload) ? $blob->payload : [],
+                json_decode((string) $row['payload'], true) ?: []
+            );
+            $blob->update([
+                'payload' => json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+                'updated_at' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * Merge sheet payloads without losing row-level or formula-cache data.
+     *
+     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>  $new
+     * @return array<string, mixed>
+     */
+    private function mergeSheetPayload(array $old, array $new): array
+    {
+        $merged = array_replace($old, $new);
+        foreach (['grid_rows', 'formula_cache_rows'] as $key) {
+            if (is_array($old[$key] ?? null) || is_array($new[$key] ?? null)) {
+                $merged[$key] = array_replace(
+                    is_array($old[$key] ?? null) ? $old[$key] : [],
+                    is_array($new[$key] ?? null) ? $new[$key] : []
+                );
+            }
+        }
+
+        return $merged;
     }
 
     /**
