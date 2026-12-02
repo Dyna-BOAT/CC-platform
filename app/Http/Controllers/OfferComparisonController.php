@@ -8599,8 +8599,8 @@ class OfferComparisonController extends Controller
         }
         $sheets = [];
         foreach ((array) $request->input('sheets', []) as $key) {
-            $key = (string) $key;
-            if (isset($allowed[$key])) {
+            $key = $this->canonicalSheetKey((string) $key);
+            if ($key !== null && isset($allowed[$key])) {
                 $sheets[] = $allowed[$key];
             }
         }
@@ -8622,8 +8622,8 @@ class OfferComparisonController extends Controller
     {
         $sheets = [];
         foreach ((array) $request->input('sheets', []) as $key) {
-            $key = (string) $key;
-            $unpacked = $this->unpackSheet($key);
+            $key = $this->canonicalSheetKey((string) $key);
+            $unpacked = $key !== null ? $this->unpackSheet($key) : null;
             if ($unpacked === null) {
                 continue;
             }
@@ -8643,6 +8643,21 @@ class OfferComparisonController extends Controller
         ));
 
         return ['sheets' => $sheets, 'bid_ids' => $bidIds];
+    }
+
+    /**
+     * Sheet key iz selecta može do servera stići jednom ili dvaput URL-kodiran.
+     * U oba slučaja vrati isti kanonski ključ koji koristi sheetCatalog().
+     */
+    private function canonicalSheetKey(string $key): ?string
+    {
+        $decoded = rawurldecode($key);
+        $unpacked = $this->unpackSheet($decoded);
+        if ($unpacked === null) {
+            return null;
+        }
+
+        return $this->packSheet($unpacked['file'], $unpacked['sheet']);
     }
 
     /**
