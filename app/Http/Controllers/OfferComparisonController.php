@@ -1241,13 +1241,8 @@ class OfferComparisonController extends Controller
         }
 
         $gridFragment = $request->boolean('grid_fragment');
-        // Prvi ulaz sa eksplicitnim prikazom već dolazi sa izabranim sheetom
-        // (link iz liste analiza). Učitaj ga u istom requestu da tabela ne zavisi
-        // od dodatnog AJAX poziva koji može da ostane bez rezultata pri prvom ulazu.
-        // Shell ostaje za običan ulaz bez prikaza, a promene sheeta i dalje idu kroz fragment.
-        $deferGrid = ! $gridFragment
-            && ! $request->boolean('embed_grid')
-            && $request->input('prikaz') !== '1';
+        // Prvi ulaz: brzi shell (bez Excel hydrate / grid HTML). Tabela se dopuni AJAX-om.
+        $deferGrid = ! $gridFragment && ! $request->boolean('embed_grid');
 
         // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
         if ($gridFragment && $request->input('prikaz') === '1') {
