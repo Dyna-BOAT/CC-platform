@@ -48,6 +48,46 @@ class OfferComparisonGridFragmentTest extends TestCase
             ->assertSee('BLOB ONLY GRID ROW');
     }
 
+    public function test_initial_show_renders_selected_recap_from_its_sheet_blob(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'REKAPITULACIJA';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => [
+                'sheet_blobs' => 1,
+                'sheet_roles' => [$file.'||'.$sheet => 'rekapitulacija'],
+            ],
+        ]);
+        OfferComparisonSheetBlob::query()->create([
+            'offer_comparison_id' => $comparison->id,
+            'source_file' => $file,
+            'source_sheet' => $sheet,
+            'payload' => [
+                'sheet_grid' => [
+                    'cols' => [['letter' => 'A', 'w' => 120]],
+                    'rows' => [[
+                        'excel_row' => 1,
+                        'cells' => [['i' => 0, 't' => 'ORIGINAL RECAP GRID ROW']],
+                    ]],
+                ],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+            'sheets' => [rawurlencode($file)."\t".rawurlencode($sheet)],
+            'include_recap' => '1',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('ORIGINAL RECAP GRID ROW')
+            ->assertDontSee('Excel kopija nije sačuvana');
+    }
+
     public function test_initial_show_keeps_comparison_rows_when_sheet_has_no_excel_grid_metadata(): void
     {
         $user = User::factory()->create();

@@ -1244,6 +1244,9 @@ class OfferComparisonController extends Controller
         // Render the initial sheet in the server response; a deferred shell can leave the grid blank.
         $deferGrid = false;
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+        if (! $gridFragment) {
+            $blobStore->hydrateAll($comparison);
+        }
 
         // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
         if ($gridFragment && $request->input('prikaz') === '1') {
@@ -1279,7 +1282,9 @@ class OfferComparisonController extends Controller
 
         $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
         $includeRecapSheets = $pickIsRecap || $request->boolean('include_recap');
-        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
+        if ($gridFragment) {
+            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
+        }
 
         if (! $deferGrid) {
             // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
