@@ -8719,6 +8719,45 @@ class OfferComparisonController extends Controller
                 ];
             }
         }
+        if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+            $blobs = \App\Models\OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->orderBy('id')
+                ->get(['source_file', 'source_sheet']);
+            foreach ($blobs as $blob) {
+                $file = trim((string) $blob->source_file);
+                $sheet = trim((string) $blob->source_sheet);
+                if ($file === '' && $sheet === '') {
+                    continue;
+                }
+                $lookup = $file.'||'.$sheet;
+                $order[$lookup] ??= $index++;
+                if (isset($known[$lookup])) {
+                    continue;
+                }
+                $sameSheetAlreadyListed = false;
+                foreach ($rows as $row) {
+                    if (ExcelSheetCopy::sameSheet(
+                        (string) $row['file'],
+                        (string) $row['sheet'],
+                        $file,
+                        $sheet
+                    )) {
+                        $sameSheetAlreadyListed = true;
+                        break;
+                    }
+                }
+                if (! $sameSheetAlreadyListed) {
+                    $rows[] = [
+                        'file' => $file,
+                        'sheet' => $sheet,
+                        'rows' => 0,
+                        'key' => $this->packSheet($file, $sheet),
+                    ];
+                }
+                $known[$lookup] = true;
+            }
+        }
         foreach (ExcelSheetCopy::listedSheets($comparison) as $extra) {
             $file = $extra['file'];
             $sheet = $extra['sheet'];

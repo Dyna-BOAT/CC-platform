@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\OfferComparison;
+use App\Models\OfferComparisonSheetBlob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -10,6 +11,46 @@ use Tests\TestCase;
 class OfferComparisonGridFragmentTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_initial_show_renders_grid_from_sheet_blob_without_comparison_lines(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'Sheet1';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => ['sheet_blobs' => 1],
+        ]);
+        OfferComparisonSheetBlob::query()->create([
+            'offer_comparison_id' => $comparison->id,
+            'source_file' => $file,
+            'source_sheet' => $sheet,
+            'payload' => [
+                'excel_grid' => [
+                    'file' => $file,
+                    'sheet' => $sheet,
+                    'headers' => ['Opis'],
+                ],
+                'sheet_grid' => [
+                    'cols' => [['letter' => 'A', 'w' => 120]],
+                    'rows' => [[
+                        'excel_row' => 1,
+                        'cells' => [['i' => 0, 't' => 'BLOB ONLY GRID ROW']],
+                    ]],
+                ],
+            ],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('data-sheet="Sheet1"', false)
+            ->assertSee('BLOB ONLY GRID ROW');
+    }
 
     public function test_sheet_fragment_returns_only_grid_data_as_json(): void
     {
