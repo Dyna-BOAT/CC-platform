@@ -3649,9 +3649,8 @@
         const selector = (onlyMarked ? 'td.oc-stamp-sel' : 'td') + '[data-bid-kind="cena"][data-bid-col="' + id + '"]';
         const byLine = new Map();
         grid.querySelectorAll(selector).forEach(function (td) {
+            if (!isStampTarget(td)) return;
             const tr = td.closest('tr.js-cmp-row');
-            if (!tr || !rowIsOnScreen(tr)) return;
-            if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return;
             const lineId = tr.getAttribute('data-line-id') || '';
             if (lineId === '') return;
             const cena = cellAmount(td);
@@ -3764,18 +3763,18 @@
     function isStampTarget(td) {
         if (!td || td.getAttribute('data-bid-col') !== stampBidId) return false;
         const tr = td.closest('tr.js-cmp-row');
-        // Allow re-selecting already stamped unit prices to re-apply FI %.
-        return rowIsOnScreen(tr) && tr.getAttribute('data-in-predmer') !== '0';
+        if (!rowIsOnScreen(tr) || tr.getAttribute('data-in-predmer') === '0') return false;
+        if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return false;
+        return true;
     }
 
     function markStampTargets() {
         if (!stampBidId) return;
         paintStampedOfferCells();
         grid.querySelectorAll('td[data-bid-kind="cena"][data-bid-col="' + stampBidId + '"]').forEach(function (td) {
-            const tr = td.closest('tr.js-cmp-row');
-            if (!tr || !rowIsOnScreen(tr)) return;
-            if (tr.getAttribute('data-in-predmer') === '0') return;
-            td.classList.add('oc-stamp-target');
+            const isTarget = isStampTarget(td);
+            td.classList.toggle('oc-stamp-target', isTarget);
+            if (!isTarget) td.classList.remove('oc-stamp-sel');
         });
     }
 
