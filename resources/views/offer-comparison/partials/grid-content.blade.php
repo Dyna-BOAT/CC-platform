@@ -1715,6 +1715,7 @@
                                                 <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                             @endif
                                         @endif
+                                        {{--
                                         @if($showIncludeObrada && $includeObradaAt !== null && (int) $cellIndex === (int) $includeObradaAt)
                                             <div class="oc-include-obrada-wrap">
                                                 <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
@@ -1729,6 +1730,7 @@
                                                 </button>
                                             </div>
                                         @endif
+                                        --}}
                                         @if($isSifraCell)
                                             <span class="js-oc-cell-value fw-semibold"
                                                   data-oc-original="{{ $gridCell }}"
@@ -1790,6 +1792,7 @@
                                 @if($naknadniRadovi)
                                     <div><span class="badge text-bg-dark" title="Ručno dodata pozicija">Naknadna pozicija</span></div>
                                 @endif
+                                {{--
                                 @if($showIncludeObrada)
                                     <div class="oc-include-obrada-wrap">
                                         <span class="badge text-bg-warning js-oc-nije-pozicija-badge">Nije u obradi</span>
@@ -1804,6 +1807,7 @@
                                         </button>
                                     </div>
                                 @endif
+                                --}}
                                 @if($canWriteCell)
                                     <button type="button" class="oc-insert-below js-oc-insert-after" data-line-id="{{ $lineId }}" title="Ubaci naknadnu poziciju odmah ispod ovog reda" aria-label="Ubaci naknadnu poziciju ispod">+</button>
                                 @endif
