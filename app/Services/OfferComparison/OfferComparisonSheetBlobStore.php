@@ -575,16 +575,18 @@ class OfferComparisonSheetBlobStore
                 if (! is_array($grid) || isset($out[(string) $key])) {
                     continue;
                 }
+                [$keyFile, $keySheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
+                $file = trim((string) ($grid['file'] ?? ''));
+                $sheet = trim((string) ($grid['sheet'] ?? ''));
+                $file = $file !== '' ? $file : $keyFile;
+                $sheet = $sheet !== '' ? $sheet : $keySheet;
                 $headers = $this->columnHeadersFromGrid($grid);
                 if ($headers === []) {
                     continue;
                 }
-                [$keyFile, $keySheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
-                $file = trim((string) ($grid['file'] ?? ''));
-                $sheet = trim((string) ($grid['sheet'] ?? ''));
                 $out[(string) $key] = [
-                    'file' => $file !== '' ? $file : $keyFile,
-                    'sheet' => $sheet !== '' ? $sheet : $keySheet,
+                    'file' => $file,
+                    'sheet' => $sheet,
                     'headers' => $headers,
                 ];
             }

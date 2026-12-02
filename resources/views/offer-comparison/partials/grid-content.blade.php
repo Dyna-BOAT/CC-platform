@@ -771,7 +771,7 @@
             @endif
             @if($sheetIsRecap && ! $showExcelCopy)
                 <div class="alert alert-light border m-2 mb-0">
-                    Sheet <strong>{{ $block['sheet'] }}</strong> je označen kao rekapitulacija. Kopija iz Excela nije sačuvana u ovom poređenju, zato se tabela ovde ne vidi. Primeni sheetove da se učita kakav jeste. Izbor cena se tada resetuje.
+                    Sheet <strong>{{ $block['sheet'] }}</strong> je označen kao rekapitulacija, ali njegova Excel kopija nije sačuvana. Otvorite Tendersku dokumentaciju i kliknite „Primeni sheet-ove i ponovo uporedi“ da se originalni grid učita. Postojeći izbori cena se čuvaju za pozicije koje ostanu uparene.
                 </div>
             @endif
             @if($showTrackingTable)

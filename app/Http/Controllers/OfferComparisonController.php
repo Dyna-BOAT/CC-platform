@@ -1698,6 +1698,7 @@ class OfferComparisonController extends Controller
         $opisBefore = $this->scalarHeaderLabel((string) (($comparison->meta['price_formula']['opis'] ?? '') ?: ''));
 
         $grids = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->excelGridsOnly($comparison);
+        $savedValueColumns = is_array($comparison->meta['value_columns'] ?? null) ? $comparison->meta['value_columns'] : [];
         $selectedNorms = [];
         foreach ($data['price_headers'] ?? [] as $label) {
             $norm = $this->normalizeHeaderLabel($this->scalarHeaderLabel($label));
@@ -1717,7 +1718,6 @@ class OfferComparisonController extends Controller
             }
             $recapPicks[$key] = array_values(array_unique($indexes));
         }
-
         $sheetExplicit = [];
         foreach ($data['sheet_cols'] ?? [] as $row) {
             if (! is_array($row)) {
@@ -1736,6 +1736,20 @@ class OfferComparisonController extends Controller
         }
 
         $stored = [];
+        foreach ($savedValueColumns as $savedKey => $savedColumns) {
+            if (! is_array($savedColumns)) {
+                continue;
+            }
+            [$savedFile, $savedSheet] = \App\Models\OfferComparisonSheetBlob::unpackKey((string) $savedKey);
+            if ($savedSheet === '' && str_contains((string) $savedKey, "\t")) {
+                [$savedFile, $savedSheet] = array_pad(explode("\t", (string) $savedKey, 2), 2, '');
+                $savedFile = rawurldecode($savedFile);
+                $savedSheet = rawurldecode($savedSheet);
+            }
+            if ($this->isRecapColumnSheet($comparison, $savedFile, $savedSheet)) {
+                $stored[(string) $savedKey] = $savedColumns;
+            }
+        }
         $labels = [];
         foreach ($grids as $key => $grid) {
             if (! is_array($grid)) {
@@ -1748,20 +1762,29 @@ class OfferComparisonController extends Controller
             $sheetName = (string) ($grid['sheet'] ?? '');
             $fileName = (string) ($grid['file'] ?? '');
             $isRecap = $this->isRecapColumnSheet($comparison, $fileName, $sheetName);
-            $cenaIndexes = [];
             if ($isRecap) {
-                foreach ($recapPicks[(string) $key] ?? [] as $index) {
-                    if ($index >= 0 && $index < count($headers)) {
-                        $cenaIndexes[] = $index;
-                    }
+                if (array_key_exists((string) $key, $recapPicks)) {
+                    $cenaIndexes = array_values(array_filter(
+                        $recapPicks[(string) $key],
+                        static fn (int $index): bool => $index >= 0 && $index < count($headers)
+                    ));
+                    $savedChoice = is_array($savedValueColumns[(string) $key] ?? null)
+                        ? $savedValueColumns[(string) $key]
+                        : [];
+                    $stored[(string) $key] = array_replace($savedChoice, [
+                        'cena' => $cenaIndexes[0] ?? null,
+                        'cena_indexes' => $cenaIndexes,
+                    ]);
                 }
-            } else {
-                foreach ($headers as $index => $headerLabel) {
-                    $headerText = $this->scalarHeaderLabel($headerLabel);
-                    $norm = $this->normalizeHeaderLabel($headerText);
-                    if ($norm !== '' && isset($selectedNorms[$norm])) {
-                        $cenaIndexes[] = (int) $index;
-                    }
+
+                continue;
+            }
+            $cenaIndexes = [];
+            foreach ($headers as $index => $headerLabel) {
+                $headerText = $this->scalarHeaderLabel($headerLabel);
+                $norm = $this->normalizeHeaderLabel($headerText);
+                if ($norm !== '' && isset($selectedNorms[$norm])) {
+                    $cenaIndexes[] = (int) $index;
                 }
             }
             $cenaIndexes = array_values(array_unique($cenaIndexes));
@@ -10513,20 +10536,17 @@ class OfferComparisonController extends Controller
             $sheetName = (string) ($grid['sheet'] ?? '');
             $fileName = (string) ($grid['file'] ?? '');
             $isRecap = $this->isRecapColumnSheet($comparison, $fileName, $sheetName);
-            $choice = is_array($saved[(string) $key] ?? null) ? $saved[(string) $key] : [];
-            $selectedIndexes = [];
-            if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
-                $selectedIndexes = array_map('intval', $choice['cena_indexes']);
-            } elseif (array_key_exists('cena', $choice) && $choice['cena'] !== null && $choice['cena'] !== '') {
-                $selectedIndexes = [(int) $choice['cena']];
-            }
-
             if ($isRecap) {
                 $recapHeaders = [];
+                $choice = is_array($saved[(string) $key] ?? null) ? $saved[(string) $key] : [];
+                $hasSavedRecapChoice = array_key_exists('cena_indexes', $choice) || array_key_exists('cena', $choice);
+                $selectedIndexes = isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])
+                    ? array_map('intval', $choice['cena_indexes'])
+                    : (isset($choice['cena']) && $choice['cena'] !== '' ? [(int) $choice['cena']] : []);
                 foreach ($headers as $index => $headerLabel) {
                     $label = $this->scalarHeaderLabel($headerLabel);
                     $display = $label !== '' ? $label : 'Kolona '.((int) $index + 1);
-                    $checked = $selectedIndexes !== []
+                    $checked = $hasSavedRecapChoice
                         ? in_array((int) $index, $selectedIndexes, true)
                         : $this->headerLooksLikePrice($display);
                     $recapHeaders[] = [
@@ -10541,6 +10561,7 @@ class OfferComparisonController extends Controller
                     'sheet' => $sheetName,
                     'headers' => $recapHeaders,
                 ];
+
                 continue;
             }
 

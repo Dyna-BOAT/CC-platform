@@ -95,6 +95,9 @@ class OfferComparisonGridFragmentTest extends TestCase
             'meta' => [
                 'sheet_blobs' => 1,
                 'sheet_roles' => [$file.'||'.$recapSheet => 'rekapitulacija'],
+                'value_columns' => [
+                    $file.'||'.$recapSheet => ['cena_indexes' => [1]],
+                ],
             ],
         ]);
         foreach ([$sheet, $recapSheet] as $sourceSheet) {
@@ -105,10 +108,19 @@ class OfferComparisonGridFragmentTest extends TestCase
                 'payload' => [
                     'sheet_grid' => [
                         'cols' => [
-                            ['letter' => 'A', 'w' => 120],
-                            ['letter' => 'B', 'w' => 120],
+                            ['letter' => $sourceSheet === $recapSheet ? 'C' : 'A', 'w' => 120],
+                            ['letter' => $sourceSheet === $recapSheet ? 'D' : 'B', 'w' => 120],
                         ],
-                        'rows' => [],
+                        'rows' => $sourceSheet === $recapSheet
+                            ? [[
+                                'excel_row' => 1,
+                                'h' => 20,
+                                'cells' => [
+                                    ['a' => 'C1', 'i' => 0, 't' => 'Original recap cell', 'formula' => '', 'style' => []],
+                                    ['a' => 'D1', 'i' => 1, 't' => '=SUM(D2:D5)', 'formula' => '=SUM(D2:D5)', 'style' => []],
+                                ],
+                            ]]
+                            : [],
                     ],
                 ],
             ]);
@@ -131,8 +143,11 @@ class OfferComparisonGridFragmentTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Kolone za sheet u obradi')
-            ->assertSee('Sheetovi rekapitulacije')
             ->assertSee('Kolona A')
+            ->assertSee('Kolona C')
+            ->assertSee('Sheetovi rekapitulacije')
+            ->assertSee('name="recap[0][indexes][]" value="1" checked', false)
+            ->assertSee('Original recap cell')
             ->assertDontSee('Postavke kolona trenutno nemaju zaglavlja sheeta.');
     }
 

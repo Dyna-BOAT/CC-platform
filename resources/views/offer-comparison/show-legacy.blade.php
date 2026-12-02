@@ -1796,7 +1796,7 @@
                 @endforeach
 
                 <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark"
-                        onclick="return confirm('Primeniti izabrane sheetove ponuda i uparivanje sa predmerom? Poređenje se računa ponovo i izbor cena se resetuje.');">
+                        onclick="return confirm('Primeniti izabrane sheetove ponuda i uparivanje sa predmerom? Poređenje se računa ponovo; postojeći izbori cena se čuvaju za pozicije koje ostanu uparene.');">
                     Primeni sheet-ove i upari
                 </button>
             </div>
@@ -2389,7 +2389,7 @@
                         </div>
                         @if(!empty($predmerAvail))
                             <button form="oc-sheet-filter-form" type="submit" class="btn btn-sm btn-outline-dark mt-2"
-                                    onclick="return confirm('Ponovo obračunati poređenje za izabrane sheetove? Fajlovi će se ponovo obraditi, a izbor cena se resetuje.');">
+                                    onclick="return confirm('Ponovo obračunati poređenje za izabrane sheetove? Fajlovi će se ponovo obraditi; postojeći izbori cena se čuvaju za pozicije koje ostanu uparene.');">
                                 Primeni sheet-ove i ponovo uporedi
                             </button>
                         @endif
