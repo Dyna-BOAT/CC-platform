@@ -83,6 +83,38 @@ class OfferComparisonGridFragmentTest extends TestCase
             ->assertSee('LEGACY COMPARISON ROW');
     }
 
+    public function test_recap_selection_hides_unassigned_legacy_comparison_rows(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'REKAPITULACIJA';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => [
+                'sheet_blobs' => 1,
+                'sheet_roles' => [$file.'||'.$sheet => 'rekapitulacija'],
+            ],
+        ]);
+        OfferComparisonLine::query()->create([
+            'offer_comparison_id' => $comparison->id,
+            'match_key' => 'legacy-row-1',
+            'opis' => 'UNASSIGNED LEGACY ROW',
+            'in_predmer' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+            'sheets' => [rawurlencode($file)."\t".rawurlencode($sheet)],
+            'include_recap' => '1',
+        ]));
+
+        $response->assertOk()
+            ->assertDontSee('data-oc-sheet-key="__legacy__"', false)
+            ->assertDontSee('UNASSIGNED LEGACY ROW');
+    }
+
     public function test_column_settings_use_visual_grid_columns_and_respect_recap_sheet_role(): void
     {
         $user = User::factory()->create();

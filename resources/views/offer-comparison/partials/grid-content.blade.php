@@ -324,6 +324,9 @@
                             'rows' => $legacyRows,
                         ];
                     }
+                    if (\App\Support\ExcelSheetCopy::isRecapSheet($comparison, $selectedFile, $selectedSheetName)) {
+                        unset($sheetBlocks['__legacy__']);
+                    }
                 }
                 $composedByLine = collect($composed['lines'] ?? [])->keyBy(fn ($line) => (int) ($line['line_id'] ?? 0));
                 $ocSheetTabItems = [];
