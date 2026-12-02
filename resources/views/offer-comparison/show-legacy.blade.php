@@ -300,10 +300,14 @@
     td:focus-within .js-oc-cell-fi-edit,
     td:focus-within .js-oc-cell-eye { opacity: 1; color: #212529; }
     /* Iste ikonice bez okvira, gornji desni ugao ćelije. */
+    #oc-cmp-scroll td:has(> .oc-cell-tools):not(.oc-pin),
+    .oc-recap td:has(> .oc-cell-tools):not(.oc-pin),
+    .js-cmp-table td:has(> .oc-cell-tools):not(.oc-pin) {
+        position: relative;
+    }
     #oc-cmp-scroll td:has(> .oc-cell-tools),
     .oc-recap td:has(> .oc-cell-tools),
     .js-cmp-table td:has(> .oc-cell-tools) {
-        position: relative;
         overflow: visible;
         padding-top: 1.1rem;
     }
@@ -4704,6 +4708,7 @@ document.addEventListener('click', function (e) {
         const n = Number(t);
         return Number.isFinite(n) ? n : NaN;
     }
+    window.ocParseAmountText = parseAmountText;
 
     function amountAfterEquals(text) {
         const raw = String(text || '').trim();
@@ -6417,6 +6422,7 @@ document.addEventListener('click', function (e) {
     const viewPrefsUrl = @json(route('offer-comparison.view-prefs', $comparison));
     const openManualBidId = @json(session('open_manual_bid_id'));
     const manualLinesUrlTpl = @json(url('/poredjenje-ponuda/'.$comparison->id.'/bids/__BID__/manual-lines'));
+    const parseAmountText = window.ocParseAmountText;
 
     if (gridRootBoot && filters) {
         let activeKindFilter = 'all';
