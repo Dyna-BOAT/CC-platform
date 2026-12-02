@@ -1746,7 +1746,8 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $sheetName = (string) ($grid['sheet'] ?? '');
-            $isRecap = \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName);
+            $fileName = (string) ($grid['file'] ?? '');
+            $isRecap = $this->isRecapColumnSheet($comparison, $fileName, $sheetName);
             $cenaIndexes = [];
             if ($isRecap) {
                 foreach ($recapPicks[(string) $key] ?? [] as $index) {
@@ -10431,7 +10432,7 @@ class OfferComparisonController extends Controller
                 'sheet' => $sheet,
                 'headers' => $flatHeaders,
                 'explicit' => $explicit,
-                'is_recap' => \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet),
+                'is_recap' => $this->isRecapColumnSheet($comparison, $file, $sheet),
             ];
             foreach (['opis', 'jm', 'kolicina', 'cena', 'cena_rad', 'cena_materijal', 'ukupno'] as $role) {
                 $sheetRow[$role.'_guess'] = $this->guessHeaderIndex($flatHeaders, $role);
@@ -10474,7 +10475,8 @@ class OfferComparisonController extends Controller
                     continue;
                 }
                 $sheetName = (string) ($grid['sheet'] ?? '');
-                if (\App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName)) {
+                $fileName = (string) ($grid['file'] ?? '');
+                if ($this->isRecapColumnSheet($comparison, $fileName, $sheetName)) {
                     continue;
                 }
                 $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
@@ -10509,7 +10511,8 @@ class OfferComparisonController extends Controller
                 continue;
             }
             $sheetName = (string) ($grid['sheet'] ?? '');
-            $isRecap = \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheetName);
+            $fileName = (string) ($grid['file'] ?? '');
+            $isRecap = $this->isRecapColumnSheet($comparison, $fileName, $sheetName);
             $choice = is_array($saved[(string) $key] ?? null) ? $saved[(string) $key] : [];
             $selectedIndexes = [];
             if (isset($choice['cena_indexes']) && is_array($choice['cena_indexes'])) {
@@ -10572,6 +10575,12 @@ class OfferComparisonController extends Controller
             'unique_headers' => $uniqueHeaders,
             'recap_sheets' => $recapSheets,
         ];
+    }
+
+    private function isRecapColumnSheet(OfferComparison $comparison, string $file, string $sheet): bool
+    {
+        return \App\Support\PredmerSheetClassifier::isRecapOrNonPositionSheet($sheet)
+            || ExcelSheetCopy::isRecapSheet($comparison, $file, $sheet);
     }
 
     private function headerSlug(mixed $value): string

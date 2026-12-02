@@ -83,6 +83,59 @@ class OfferComparisonGridFragmentTest extends TestCase
             ->assertSee('LEGACY COMPARISON ROW');
     }
 
+    public function test_column_settings_use_visual_grid_columns_and_respect_recap_sheet_role(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'LIMARSKI';
+        $recapSheet = 'TROSKOVNIK';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => [
+                'sheet_blobs' => 1,
+                'sheet_roles' => [$file.'||'.$recapSheet => 'rekapitulacija'],
+            ],
+        ]);
+        foreach ([$sheet, $recapSheet] as $sourceSheet) {
+            OfferComparisonSheetBlob::query()->create([
+                'offer_comparison_id' => $comparison->id,
+                'source_file' => $file,
+                'source_sheet' => $sourceSheet,
+                'payload' => [
+                    'sheet_grid' => [
+                        'cols' => [
+                            ['letter' => 'A', 'w' => 120],
+                            ['letter' => 'B', 'w' => 120],
+                        ],
+                        'rows' => [],
+                    ],
+                ],
+            ]);
+            OfferComparisonLine::query()->create([
+                'offer_comparison_id' => $comparison->id,
+                'match_key' => 'sheet-'.$sourceSheet,
+                'source_file' => $file,
+                'source_sheet' => $sourceSheet,
+                'opis' => $sourceSheet,
+                'in_predmer' => true,
+            ]);
+        }
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+            'sheets' => [rawurlencode($file)."\t".rawurlencode($sheet)],
+            'include_recap' => '1',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('Kolone za sheet u obradi')
+            ->assertSee('Sheetovi rekapitulacije')
+            ->assertSee('Kolona A')
+            ->assertDontSee('Postavke kolona trenutno nemaju zaglavlja sheeta.');
+    }
+
     public function test_sheet_fragment_returns_only_grid_data_as_json(): void
     {
         $user = User::factory()->create();

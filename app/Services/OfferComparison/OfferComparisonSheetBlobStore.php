@@ -544,13 +544,7 @@ class OfferComparisonSheetBlobStore
                 continue;
             }
             $payload = is_array($blob->payload) ? $blob->payload : [];
-            $headers = [];
-            if (isset($payload['excel_grid']) && is_array($payload['excel_grid'])) {
-                $headers = array_values($payload['excel_grid']['headers'] ?? []);
-            }
-            if ($headers === [] && isset($payload['sheet_grid']) && is_array($payload['sheet_grid'])) {
-                $headers = array_values($payload['sheet_grid']['headers'] ?? []);
-            }
+            $headers = $this->columnHeadersFromPayload($payload);
             // Free payload ASAP — blobs can be multi‑MB with Excel copy rows.
             unset($payload, $blob->payload);
             if ($headers === []) {
@@ -575,28 +569,72 @@ class OfferComparisonSheetBlobStore
     private function headerMapsFromMeta(OfferComparison $comparison): array
     {
         $out = [];
-        foreach (['excel_grids', 'excel_sheet_grids'] as $metaKey) {
+        foreach (['excel_grids', 'excel_sheet_grids', 'excel_recap_tables'] as $metaKey) {
             $grids = is_array($comparison->meta[$metaKey] ?? null) ? $comparison->meta[$metaKey] : [];
             foreach ($grids as $key => $grid) {
-                if (! is_array($grid)) {
+                if (! is_array($grid) || isset($out[(string) $key])) {
                     continue;
                 }
-                $headers = array_values($grid['headers'] ?? []);
+                $headers = $this->columnHeadersFromGrid($grid);
                 if ($headers === []) {
                     continue;
                 }
+                [$keyFile, $keySheet] = OfferComparisonSheetBlob::unpackKey((string) $key);
+                $file = trim((string) ($grid['file'] ?? ''));
+                $sheet = trim((string) ($grid['sheet'] ?? ''));
                 $out[(string) $key] = [
-                    'file' => (string) ($grid['file'] ?? ''),
-                    'sheet' => (string) ($grid['sheet'] ?? ''),
+                    'file' => $file !== '' ? $file : $keyFile,
+                    'sheet' => $sheet !== '' ? $sheet : $keySheet,
                     'headers' => $headers,
                 ];
             }
-            if ($out !== []) {
-                return $out;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<mixed>
+     */
+    private function columnHeadersFromPayload(array $payload): array
+    {
+        foreach (['excel_grid', 'sheet_grid', 'recap_table'] as $key) {
+            $grid = is_array($payload[$key] ?? null) ? $payload[$key] : [];
+            $headers = $this->columnHeadersFromGrid($grid);
+            if ($headers !== []) {
+                return $headers;
             }
         }
 
         return [];
+    }
+
+    /**
+     * Visual sheet grids store column letters and widths instead of header labels.
+     *
+     * @param  array<string, mixed>  $grid
+     * @return list<mixed>
+     */
+    private function columnHeadersFromGrid(array $grid): array
+    {
+        $headers = array_values(is_array($grid['headers'] ?? null) ? $grid['headers'] : []);
+        if ($headers !== []) {
+            return $headers;
+        }
+
+        $columns = array_values(is_array($grid['cols'] ?? null) ? $grid['cols'] : []);
+        if ($columns === []) {
+            return [];
+        }
+
+        $labels = [];
+        foreach ($columns as $index => $column) {
+            $letter = is_array($column) ? trim((string) ($column['letter'] ?? '')) : '';
+            $labels[] = $letter !== '' ? 'Kolona '.$letter : 'Kolona '.($index + 1);
+        }
+
+        return $labels;
     }
 
     /**
