@@ -3764,7 +3764,7 @@
         if (!td || td.getAttribute('data-bid-col') !== stampBidId) return false;
         const tr = td.closest('tr.js-cmp-row');
         if (!rowIsOnScreen(tr) || tr.getAttribute('data-in-predmer') === '0') return false;
-        if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return false;
+        if (tr.getAttribute('data-van-obrade') === '1') return false;
         return true;
     }
 
