@@ -1244,10 +1244,6 @@ class OfferComparisonController extends Controller
         // Render the initial sheet in the server response; a deferred shell can leave the grid blank.
         $deferGrid = false;
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
-        if (! $gridFragment) {
-            // The initial sheet catalog must see blob-backed grids before selecting a sheet.
-            $blobStore->hydrateAll($comparison);
-        }
 
         // Sheet switch AJAX: trust sheets[] from the URL — skip GROUP BY catalog.
         if ($gridFragment && $request->input('prikaz') === '1') {
@@ -1283,9 +1279,7 @@ class OfferComparisonController extends Controller
 
         $pickIsRecap = $this->pickIncludesRecapSheet($comparison, $pick);
         $includeRecapSheets = $pickIsRecap || $request->boolean('include_recap');
-        if ($gridFragment) {
-            $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
-        }
+        $blobStore->hydrateForPick($comparison, $pick, keepSiblingSheets: $includeRecapSheets);
 
         if (! $deferGrid) {
             // Nikad ne re-parsira Excel u HTTP requestu — teški posao ide u pozadinskoj obradi.
@@ -8681,24 +8675,27 @@ class OfferComparisonController extends Controller
      */
     private function sheetCatalog(OfferComparison $comparison): array
     {
-        if (! Schema::hasColumn('offer_comparison_lines', 'source_file') || ! Schema::hasColumn('offer_comparison_lines', 'source_sheet')) {
+        $hasSourceColumns = Schema::hasColumn('offer_comparison_lines', 'source_file')
+            && Schema::hasColumn('offer_comparison_lines', 'source_sheet');
+        if ($hasSourceColumns) {
+            $rows = $comparison->lines()
+                ->reorder()
+                ->selectRaw('source_file, source_sheet, COUNT(*) as row_count')
+                ->groupBy('source_file', 'source_sheet')
+                ->get()
+                ->map(fn ($row) => [
+                    'file' => $file = trim((string) ($row->source_file ?? '')),
+                    'sheet' => $sheet = trim((string) ($row->source_sheet ?? '')),
+                    'rows' => (int) $row->row_count,
+                    'key' => $this->packSheet($file, $sheet),
+                ])
+                ->all();
+        } else {
             $count = (int) $comparison->lines()->count();
-
-            return $count > 0 ? [['file' => '', 'sheet' => '', 'rows' => $count, 'key' => $this->packSheet('', '')]] : [];
+            $rows = $count > 0
+                ? [['file' => '', 'sheet' => '', 'rows' => $count, 'key' => $this->packSheet('', '')]]
+                : [];
         }
-
-        $rows = $comparison->lines()
-            ->reorder()
-            ->selectRaw('source_file, source_sheet, COUNT(*) as row_count')
-            ->groupBy('source_file', 'source_sheet')
-            ->get()
-            ->map(fn ($row) => [
-                'file' => $file = trim((string) ($row->source_file ?? '')),
-                'sheet' => $sheet = trim((string) ($row->source_sheet ?? '')),
-                'rows' => (int) $row->row_count,
-                'key' => $this->packSheet($file, $sheet),
-            ])
-            ->all();
 
         $known = [];
         foreach ($rows as $row) {
@@ -8722,6 +8719,45 @@ class OfferComparisonController extends Controller
                     'rows' => 0,
                     'key' => $this->packSheet($file, $sheet),
                 ];
+            }
+        }
+        if (Schema::hasTable('offer_comparison_sheet_blobs')) {
+            $blobs = \App\Models\OfferComparisonSheetBlob::query()
+                ->where('offer_comparison_id', $comparison->id)
+                ->orderBy('id')
+                ->get(['source_file', 'source_sheet']);
+            foreach ($blobs as $blob) {
+                $file = trim((string) $blob->source_file);
+                $sheet = trim((string) $blob->source_sheet);
+                if ($file === '' && $sheet === '') {
+                    continue;
+                }
+                $lookup = $file.'||'.$sheet;
+                $order[$lookup] ??= $index++;
+                if (isset($known[$lookup])) {
+                    continue;
+                }
+                $sameSheetAlreadyListed = false;
+                foreach ($rows as $row) {
+                    if (ExcelSheetCopy::sameSheet(
+                        (string) $row['file'],
+                        (string) $row['sheet'],
+                        $file,
+                        $sheet
+                    )) {
+                        $sameSheetAlreadyListed = true;
+                        break;
+                    }
+                }
+                if (! $sameSheetAlreadyListed) {
+                    $rows[] = [
+                        'file' => $file,
+                        'sheet' => $sheet,
+                        'rows' => 0,
+                        'key' => $this->packSheet($file, $sheet),
+                    ];
+                }
+                $known[$lookup] = true;
             }
         }
         foreach (ExcelSheetCopy::listedSheets($comparison) as $extra) {

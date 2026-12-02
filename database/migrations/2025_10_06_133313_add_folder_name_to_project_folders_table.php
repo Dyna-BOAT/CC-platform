@@ -11,9 +11,11 @@ return new class extends Migration
      */
 public function up()
 {
-    Schema::table('project_folders', function (Blueprint $table) {
-        $table->string('folder_name')->nullable();
-    });
+    if (! Schema::hasColumn('project_folders', 'folder_name')) {
+        Schema::table('project_folders', function (Blueprint $table) {
+            $table->string('folder_name')->nullable();
+        });
+    }
 }
 
     /**

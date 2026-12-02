@@ -27,11 +27,6 @@ class OfferComparisonGridFragmentTest extends TestCase
             'source_file' => $file,
             'source_sheet' => $sheet,
             'payload' => [
-                'excel_grid' => [
-                    'file' => $file,
-                    'sheet' => $sheet,
-                    'headers' => ['Opis'],
-                ],
                 'sheet_grid' => [
                     'cols' => [['letter' => 'A', 'w' => 120]],
                     'rows' => [[

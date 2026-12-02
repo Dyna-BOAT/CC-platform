@@ -18,10 +18,8 @@ return new class extends Migration
             $table->string('google_folder_file_id');
             $table->string('mime_type');  
             $table->string('project_fodler_id');
-            // $table->unsignedBigInteger('structure_folder_id');
+            $table->foreignId('structure_folder_id')->constrained('structure_folders')->cascadeOnDelete();
             $table->timestamps();
-
-            $table->foreign('structure_folder_id')->references('id')->on('structure_folders')->onDelete('cascade');
         });
     }
 
@@ -30,6 +28,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('file');
+        Schema::dropIfExists('files');
     }
 };
