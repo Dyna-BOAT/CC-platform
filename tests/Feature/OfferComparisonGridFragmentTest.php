@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\OfferComparison;
+use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonSheetBlob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,6 +46,41 @@ class OfferComparisonGridFragmentTest extends TestCase
         $response->assertOk()
             ->assertSee('data-sheet="Sheet1"', false)
             ->assertSee('BLOB ONLY GRID ROW');
+    }
+
+    public function test_initial_show_keeps_comparison_rows_when_sheet_has_no_excel_grid_metadata(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'Sheet1';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => ['sheet_blobs' => 1],
+        ]);
+        OfferComparisonSheetBlob::query()->create([
+            'offer_comparison_id' => $comparison->id,
+            'source_file' => $file,
+            'source_sheet' => $sheet,
+            'payload' => ['sheet_grid' => ['cols' => [], 'rows' => []]],
+        ]);
+        $line = OfferComparisonLine::query()->create([
+            'offer_comparison_id' => $comparison->id,
+            'match_key' => 'sheet-row-1',
+            'source_file' => $file,
+            'source_sheet' => $sheet,
+            'opis' => 'LEGACY COMPARISON ROW',
+            'in_predmer' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('data-line-id="'.$line->id.'"', false)
+            ->assertSee('LEGACY COMPARISON ROW');
     }
 
     public function test_sheet_fragment_returns_only_grid_data_as_json(): void

@@ -309,6 +309,7 @@
                         }
                     }
                     if (! $selectedBlockExists && ($selectedFile !== '' || $selectedSheetName !== '')) {
+                        $legacyRows = $sheetBlocks['__legacy__']['rows'] ?? [];
                         unset($sheetBlocks['__legacy__']);
                         $sheetBlocks[$selectedFile.'||'.$selectedSheetName] = [
                             'file' => $selectedFile,
@@ -320,7 +321,7 @@
                             'ukupno_index' => null,
                             'cena_indexes' => [],
                             'header_height_px' => null,
-                            'rows' => [],
+                            'rows' => $legacyRows,
                         ];
                     }
                 }
