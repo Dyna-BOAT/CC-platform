@@ -7,6 +7,7 @@ use App\Models\OfferComparisonLine;
 use App\Models\OfferComparisonSheetBlob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class OfferComparisonGridFragmentTest extends TestCase
@@ -46,6 +47,49 @@ class OfferComparisonGridFragmentTest extends TestCase
         $response->assertOk()
             ->assertSee('data-sheet="Sheet1"', false)
             ->assertSee('BLOB ONLY GRID ROW');
+    }
+
+    public function test_initial_show_reads_double_encoded_blob_payload_for_column_settings(): void
+    {
+        $user = User::factory()->create();
+        $file = 'predmer.xlsx';
+        $sheet = 'BETONSKI';
+        $comparison = OfferComparison::query()->create([
+            'user_id' => $user->id,
+            'status' => 'ready',
+            'meta' => ['sheet_blobs' => 1],
+        ]);
+        $payload = [
+            'excel_grid' => [
+                'headers' => ['Oznaka', 'Opis', 'JM', 'Količina', 'Jedinična cena'],
+            ],
+            'sheet_grid' => [
+                'cols' => [['letter' => 'A', 'w' => 120]],
+                'rows' => [[
+                    'excel_row' => 1,
+                    'cells' => [['i' => 0, 't' => 'BLOB ONLY GRID ROW']],
+                ]],
+            ],
+        ];
+        DB::table('offer_comparison_sheet_blobs')->insert([
+            'offer_comparison_id' => $comparison->id,
+            'source_file' => $file,
+            'source_sheet' => $sheet,
+            'payload' => json_encode(json_encode($payload, JSON_UNESCAPED_UNICODE), JSON_UNESCAPED_UNICODE),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('offer-comparison.show', [
+            'comparison' => $comparison,
+            'prikaz' => '1',
+            'sheets' => [rawurlencode($file)."\t".rawurlencode($sheet)],
+        ]));
+
+        $response->assertOk()
+            ->assertSee('js-oc-value-columns', false)
+            ->assertSee('Kolone za sheet u obradi')
+            ->assertSee('Jedinična cena');
     }
 
     public function test_initial_show_renders_selected_recap_from_its_sheet_blob(): void

@@ -99,7 +99,7 @@ class OfferComparisonSheetBlobStore
 
             if ($existing instanceof OfferComparisonSheetBlob) {
                 $merged = $this->mergeSheetPayload(
-                    is_array($existing->payload) ? $existing->payload : [],
+                    $this->payloadArray($existing->payload, (int) $existing->getKey(), (int) $comparison->id),
                     $payload
                 );
                 OfferComparisonSheetBlob::query()->whereKey($existing->id)->update([
@@ -150,7 +150,7 @@ class OfferComparisonSheetBlobStore
                 continue;
             }
             $merged = $this->mergeSheetPayload(
-                is_array($blob->payload) ? $blob->payload : [],
+                $this->payloadArray($blob->payload, (int) $blob->getKey(), (int) $comparison->id),
                 json_decode((string) $row['payload'], true) ?: []
             );
             $blob->update([
@@ -522,7 +522,7 @@ class OfferComparisonSheetBlobStore
         $out = [];
         $query = OfferComparisonSheetBlob::query()
             ->where('offer_comparison_id', $comparison->id)
-            ->select(['source_file', 'source_sheet', 'payload']);
+            ->select(['id', 'source_file', 'source_sheet', 'payload']);
         if ($wanted !== null) {
             $files = [];
             foreach ($onlySheets ?? [] as $row) {
@@ -543,7 +543,7 @@ class OfferComparisonSheetBlobStore
             if ($wanted !== null && ! isset($wanted[$key]) && ! isset($wanted['file:'.$file])) {
                 continue;
             }
-            $payload = is_array($blob->payload) ? $blob->payload : [];
+            $payload = $this->payloadArray($blob->payload, (int) $blob->getKey(), (int) $comparison->id);
             $headers = $this->columnHeadersFromPayload($payload);
             // Free payload ASAP — blobs can be multi‑MB with Excel copy rows.
             unset($payload, $blob->payload);
@@ -593,6 +593,36 @@ class OfferComparisonSheetBlobStore
         }
 
         return $out;
+    }
+
+    /**
+     * The payload column is legacy longText, so some rows may be JSON-encoded
+     * twice and arrive from the array cast as a JSON string.
+     *
+     * @return array<string, mixed>
+     */
+    private function payloadArray(mixed $payload, int $blobId, int $comparisonId): array
+    {
+        if (is_array($payload)) {
+            return $payload;
+        }
+
+        if (is_string($payload) && trim($payload) !== '') {
+            $decoded = json_decode($payload, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        if ($payload !== null && $payload !== '') {
+            logger()->warning('Offer comparison sheet blob payload is not a JSON object.', [
+                'offer_comparison_id' => $comparisonId,
+                'sheet_blob_id' => $blobId,
+                'payload_type' => get_debug_type($payload),
+            ]);
+        }
+
+        return [];
     }
 
     /**
@@ -660,7 +690,7 @@ class OfferComparisonSheetBlobStore
                 (string) $blob->source_file,
                 (string) $blob->source_sheet
             );
-            $payload = is_array($blob->payload) ? $blob->payload : [];
+            $payload = $this->payloadArray($blob->payload, (int) $blob->getKey(), (int) $comparison->id);
             if (isset($payload['excel_grid'])) {
                 $meta['excel_grids'][$key] = $payload['excel_grid'];
             }
@@ -793,7 +823,7 @@ class OfferComparisonSheetBlobStore
                 (string) $blob->source_file,
                 (string) $blob->source_sheet
             );
-            $out[$key] = is_array($blob->payload) ? $blob->payload : [];
+            $out[$key] = $this->payloadArray($blob->payload, (int) $blob->getKey(), $comparisonId);
         }
 
         return $out;
