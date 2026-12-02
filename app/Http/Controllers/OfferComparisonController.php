@@ -5040,7 +5040,8 @@ class OfferComparisonController extends Controller
             if (trim((string) ($grid['file'] ?? '')) !== $file) {
                 continue;
             }
-            if (trim((string) ($grid['sheet'] ?? '')) !== $sheet) {
+            if (trim((string) ($grid['sheet'] ?? '')) !== $sheet
+                && ExcelSheetCopy::shortSheet((string) ($grid['sheet'] ?? '')) !== ExcelSheetCopy::shortSheet($sheet)) {
                 continue;
             }
 
@@ -9377,7 +9378,14 @@ class OfferComparisonController extends Controller
                             [$name, $short],
                             static fn (string $value) => $value !== ''
                         )));
-                        $q->whereIn('source_sheet', $names);
+                        $q->where(function ($w) use ($names, $short) {
+                            $w->whereIn('source_sheet', $names);
+                            // Excel parseri ponekad sačuvaju prefiks reda, npr.
+                            // „F12: ARMIRAČKI”, dok linija ostane na kratkom nazivu.
+                            if ($short !== '') {
+                                $w->orWhere('source_sheet', 'like', 'F%: '.$short);
+                            }
+                        });
                     }
                 });
             }
