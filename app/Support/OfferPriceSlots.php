@@ -92,6 +92,26 @@ final class OfferPriceSlots
     }
 
     /**
+     * Remove one bid from its current slot without changing other selections.
+     *
+     * @return array{puna: list<int>, rad: list<int>, materijal: list<int>}
+     */
+    public static function remove(array $slots, string $slot, int $bidId): array
+    {
+        $slots = self::clean($slots);
+        if (! in_array($slot, [self::SLOT_PUNA, self::SLOT_RAD, self::SLOT_MATERIJAL], true)) {
+            return $slots;
+        }
+
+        $slots[$slot] = array_values(array_filter(
+            $slots[$slot],
+            static fn (int $id) => $id !== $bidId
+        ));
+
+        return $slots;
+    }
+
+    /**
      * @return array{puna: list<int>, rad: list<int>, materijal: list<int>}
      */
     private static function apply(

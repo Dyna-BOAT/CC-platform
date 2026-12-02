@@ -207,6 +207,21 @@
                                                 <span class="js-oc-unit-amount {{ $canPick ? 'js-oc-pick-value' : '' }} {{ ! empty($v['cena_diff']) && $kind === 'cena' ? 'text-danger fw-semibold' : '' }}">
                                                     {{ $jcShow }}
                                                 </span>
+                                                @if($canWriteCell && $jcPickable)
+                                                    @php
+                                                        $removeSelectedJc = match ($jcColumnType) {
+                                                            'rad' => $pickedRad,
+                                                            'materijal' => $pickedMat,
+                                                            default => $pickedCombined,
+                                                        };
+                                                    @endphp
+                                                    <button type="button"
+                                                            class="btn btn-link btn-sm p-0 text-danger align-baseline ms-1 js-oc-remove-selected-price {{ $removeSelectedJc ? '' : 'd-none' }}"
+                                                            title="Ukloni ovu JC iz predmera i vezu sa ponudom"
+                                                            aria-label="Ukloni izabranu jediničnu cenu">
+                                                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                                                    </button>
+                                                @endif
                                                 @if($picked && ! empty($fiBadgeLabel) && empty($hidePredmerPrices))
                                                     @php
                                                         $offerFiLabel = $fiBadgeLabel;

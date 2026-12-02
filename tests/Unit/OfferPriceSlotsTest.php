@@ -82,4 +82,19 @@ class OfferPriceSlotsTest extends TestCase
         $this->assertSame([], $next['rad']);
         $this->assertSame([10], $next['materijal']);
     }
+
+    public function test_remove_deletes_only_the_matching_bid_from_its_slot(): void
+    {
+        $slots = [
+            'puna' => [],
+            'rad' => [10, 20],
+            'materijal' => [30],
+        ];
+
+        $next = OfferPriceSlots::remove($slots, 'rad', 10);
+
+        $this->assertSame([], $next['puna']);
+        $this->assertSame([20], $next['rad']);
+        $this->assertSame([30], $next['materijal']);
+    }
 }

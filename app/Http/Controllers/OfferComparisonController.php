@@ -5063,7 +5063,8 @@ class OfferComparisonController extends Controller
      *     ukupno?: ?float,
      *     cena_rad?: ?float,
      *     cena_materijal?: ?float,
-     *     write_roles?: list<string>
+     *     write_roles?: list<string>,
+     *     clear_roles?: list<string>
      * }
      */
     private function gridPriceWriteForSelectedLine(
@@ -5265,11 +5266,20 @@ class OfferComparisonController extends Controller
                 && ($radIndex !== null || $matIndex !== null)
                 && ($dualMode === 'split' || $sheetSplit || $explicitPartWrite || $explicitKeyedPart);
             if ($canSplitWrite) {
-                if ($allowRole('cena_rad') && $radIndex !== null && array_key_exists($radIndex, $cells) && ($parts['cena_rad'] ?? null) !== null) {
-                    $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
+                $clearRoles = is_array($price['clear_roles'] ?? null) ? $price['clear_roles'] : [];
+                if ($allowRole('cena_rad') && $radIndex !== null && array_key_exists($radIndex, $cells)) {
+                    if (($parts['cena_rad'] ?? null) !== null) {
+                        $cells[$radIndex] = OfferPriceFormat::format((float) $parts['cena_rad'], $format);
+                    } elseif (in_array('cena_rad', $clearRoles, true)) {
+                        $cells[$radIndex] = '';
+                    }
                 }
-                if ($allowRole('cena_materijal') && $matIndex !== null && array_key_exists($matIndex, $cells) && ($parts['cena_materijal'] ?? null) !== null) {
-                    $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
+                if ($allowRole('cena_materijal') && $matIndex !== null && array_key_exists($matIndex, $cells)) {
+                    if (($parts['cena_materijal'] ?? null) !== null) {
+                        $cells[$matIndex] = OfferPriceFormat::format((float) $parts['cena_materijal'], $format);
+                    } elseif (in_array('cena_materijal', $clearRoles, true)) {
+                        $cells[$matIndex] = '';
+                    }
                 }
                 // Glavna JC kolona (ako nije ista kao rad/mat) dobija zbir — osim eksplicitnog upisa samo rad/mat.
                 if ($allowRole('cena')
@@ -5277,9 +5287,12 @@ class OfferComparisonController extends Controller
                     && $cenaIndex !== null
                     && array_key_exists($cenaIndex, $cells)
                     && $cenaIndex !== $radIndex
-                    && $cenaIndex !== $matIndex
-                    && $writeCombined !== null) {
-                    $cells[$cenaIndex] = OfferPriceFormat::format((float) $writeCombined, $format);
+                    && $cenaIndex !== $matIndex) {
+                    if ($writeCombined !== null) {
+                        $cells[$cenaIndex] = OfferPriceFormat::format((float) $writeCombined, $format);
+                    } elseif (! empty($price['clear_cena'])) {
+                        $cells[$cenaIndex] = '';
+                    }
                 }
             } elseif ($touchCena) {
                 // Merge ili nema podeljenih kolona: rad+materijal idu u jednu JC.
@@ -6905,10 +6918,23 @@ class OfferComparisonController extends Controller
             'slot' => 'nullable|in:rad,materijal,puna,all',
             'use_izmena' => 'nullable|boolean',
             'izmena_text' => 'nullable|string|max:2000',
+            'remove_selected_price' => 'nullable|boolean',
         ]);
 
         $bidId = isset($data['bid_id']) && (int) $data['bid_id'] > 0 ? (int) $data['bid_id'] : null;
         $slot = $data['slot'] ?? 'all';
+        $removeSelectedPrice = (bool) ($data['remove_selected_price'] ?? false);
+        $removeSlot = null;
+        if ($removeSelectedPrice) {
+            if ($bidId === null) {
+                return response()->json(['message' => 'Nije izabrana cena za uklanjanje.'], 422);
+            }
+            $removeSlot = $this->selectedSlotForBid($line, $bidId, $comparison);
+            if ($removeSlot === null) {
+                return response()->json(['message' => 'Ova cena više nije izabrana za poziciju. Osveži stranicu.'], 409);
+            }
+            $slot = $removeSlot;
+        }
         $bid = null;
         $parsedIzmena = null;
 
@@ -6933,10 +6959,10 @@ class OfferComparisonController extends Controller
             if ($request->boolean('use_izmena') && $parsedIzmena === null) {
                 return response()->json(['message' => 'Izmena jedinične cene nije broj. Upiši cenu u izmenu te kolone.'], 422);
             }
-            if ($bid->isRucnaKalkulacija() && $parsedIzmena === null && ($value === null || $value->cena === null)) {
+            if (! $removeSelectedPrice && $bid->isRucnaKalkulacija() && $parsedIzmena === null && ($value === null || $value->cena === null)) {
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
-            if ((! $value || $value->status === 'missing') && $parsedIzmena === null) {
+            if (! $removeSelectedPrice && (! $value || $value->status === 'missing') && $parsedIzmena === null) {
                 return response()->json(['message' => 'Izabrana ponuda nema cenu za ovu poziciju.'], 422);
             }
             if ($slot === 'all' || $slot === null) {
@@ -6946,7 +6972,11 @@ class OfferComparisonController extends Controller
             }
         }
 
-        $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
+        if ($removeSelectedPrice && $bidId !== null) {
+            $this->removeSelectedPriceSlot($comparison, $line, $bidId, (string) $slot);
+        } else {
+            $this->applyPriceSlot($comparison, $line, $bidId, (string) $slot);
+        }
         $izmenaPick = $this->storeJcIzmenaPick(
             $comparison,
             $line,
@@ -7062,8 +7092,54 @@ class OfferComparisonController extends Controller
             $fiSplit = null;
         }
 
+        $removedPredmer = null;
+        if ($removeSelectedPrice && $bidId !== null && $removeSlot !== null) {
+            $comparison->refresh();
+            $line->refresh();
+            $slotsAfterRemoval = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+            if (($slotsAfterRemoval[$removeSlot] ?? []) === []) {
+                $removedPredmer = $this->clearPredmerPriceAfterSelectionRemoval(
+                    $comparison,
+                    $line,
+                    $removeSlot
+                );
+            }
+        }
+        if ($removeSelectedPrice) {
+            $comparison->refresh()->load(['bids.partner:id,naziv', 'lines.values', 'tender']);
+            $composed = $composer->compose($comparison);
+            $composedLine = collect($composed['lines'])->firstWhere('line_id', (int) $line->id);
+            $selectedNow = $this->selectedValueBreakdown($composed, $comparison);
+            $margin = $this->appliedMarginPercent($comparison, $line);
+            if (is_array($composedLine)) {
+                $fallbackBid = (int) ($coverage['combined'] ?? $coverage['rad'] ?? $coverage['materijal'] ?? 0);
+                if (empty($composedLine['source_bid_id']) && $fallbackBid > 0) {
+                    $composedLine['source_bid_id'] = $fallbackBid;
+                }
+                if (empty($composedLine['source_bid_ids']) && $fallbackBid > 0) {
+                    $composedLine['source_bid_ids'] = array_values(array_filter(array_unique(array_merge(
+                        is_array($coverage['combined_ids'] ?? null) ? $coverage['combined_ids'] : [],
+                        is_array($coverage['rad_ids'] ?? null) ? $coverage['rad_ids'] : [],
+                        is_array($coverage['materijal_ids'] ?? null) ? $coverage['materijal_ids'] : [],
+                        [$fallbackBid]
+                    ))));
+                }
+                $rawUnit = is_numeric($composedLine['cena'] ?? null) ? (float) $composedLine['cena'] : null;
+                $qtyNow = $this->quantityForTotal($comparison, $line, $composedLine);
+                $composedLine['nulta_cena'] = $rawUnit;
+                $composedLine['nulta_ukupno'] = ($rawUnit !== null && $qtyNow !== null)
+                    ? round($rawUnit * $qtyNow, 4)
+                    : null;
+                $composedLine['nulta_sa_fi'] = \App\Support\NultaKalkulacija::withFi($rawUnit, $margin);
+                $composedLine['nulta_fi'] = $margin;
+                $composedLine['margin_percent'] = $margin;
+            }
+        }
+
         return response()->json([
             'success' => true,
+            'removed_selected_price' => $removeSelectedPrice,
+            'predmer_after_removal' => $removedPredmer,
             'line_id' => (int) $line->id,
             'selected_bid_id' => $coverage['combined'],
             'selected_rad_bid_id' => $coverage['rad'],
@@ -8390,6 +8466,135 @@ class OfferComparisonController extends Controller
         \App\Support\OfferPriceSlots::persist($comparison, $line, $next);
         $comparison->refresh();
         $line->refresh();
+    }
+
+    private function removeSelectedPriceSlot(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        int $bidId,
+        string $slot
+    ): void {
+        $hasSplit = Schema::hasColumn('offer_comparison_lines', 'selected_rad_bid_id')
+            && Schema::hasColumn('offer_comparison_lines', 'selected_materijal_bid_id');
+
+        if (! $hasSplit) {
+            if ((int) ($line->selected_bid_id ?? 0) === $bidId) {
+                $line->update(['selected_bid_id' => null]);
+            }
+
+            return;
+        }
+
+        $slots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        $next = \App\Support\OfferPriceSlots::remove($slots, $slot, $bidId);
+        \App\Support\OfferPriceSlots::persist($comparison, $line, $next);
+        $comparison->refresh();
+        $line->refresh();
+    }
+
+    /**
+     * Clear the JC represented by a removed offer relation while preserving other selected roles.
+     *
+     * @return array{role: string, cena: ?float, ukupno: ?float, part_cena: null}
+     */
+    private function clearPredmerPriceAfterSelectionRemoval(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $slot
+    ): array {
+        $role = match ($slot) {
+            'rad' => 'cena_rad',
+            'materijal' => 'cena_materijal',
+            default => 'cena',
+        };
+        $index = $role === 'cena'
+            ? $this->predmerColumnIndex($comparison, $line, 'cena')
+            : $this->predmerColumnIndex($comparison, $line, $role);
+
+        if ($role === 'cena' || $index === null) {
+            $remainingIds = \App\Support\OfferPriceSlots::allBidIds(
+                \App\Support\OfferPriceSlots::forLine($comparison, $line)
+            );
+            if ($role === 'cena' || $remainingIds === []) {
+                $cellKey = $this->predmerUnitNoteCellKey($comparison, $line) ?? 'p:cena';
+                $this->clearPredmerCellNote($comparison, $line, $cellKey);
+                $this->syncPredmerUnitPrice($comparison, $line, $cellKey, '', true, 'cena');
+                $role = 'cena';
+            }
+
+            $line->refresh();
+
+            return [
+                'role' => $role,
+                'cena' => is_numeric($line->predmer_cena) ? (float) $line->predmer_cena : null,
+                'ukupno' => is_numeric($line->predmer_ukupno) ? (float) $line->predmer_ukupno : null,
+                'part_cena' => null,
+            ];
+        }
+
+        $cellKey = 'g:'.$index;
+        $this->clearPredmerCellNote($comparison, $line, $cellKey);
+        $this->persistPredmerPartIzmena($comparison, $line, $role, null, '');
+
+        $otherRole = $role === 'cena_rad' ? 'cena_materijal' : 'cena_rad';
+        $otherIndex = $this->predmerColumnIndex($comparison, $line, $otherRole);
+        $remainingSlots = \App\Support\OfferPriceSlots::forLine($comparison, $line);
+        $otherSlot = $role === 'cena_rad' ? 'materijal' : 'rad';
+        $line->refresh();
+        $combined = $otherIndex !== null
+            ? $this->predmerPartUnitFromGridOrNote($comparison, $line, $otherRole)
+            : (! empty($remainingSlots[$otherSlot]) && is_numeric($line->predmer_cena)
+                ? (float) $line->predmer_cena
+                : null);
+        $quantity = $this->predmerQuantity($comparison, $line);
+        $total = $combined !== null && $quantity !== null
+            ? round($combined * $quantity, 4)
+            : null;
+
+        $line->update([
+            'predmer_cena' => $combined,
+            'predmer_ukupno' => $total,
+        ]);
+        $priceWrite = [
+            'line' => $line,
+            'cena' => $combined,
+            'ukupno' => $total,
+            'write_roles' => ['cena', $role],
+            'clear_roles' => [$role],
+            'clear_cena' => $combined === null,
+            $role => null,
+        ];
+        $this->writePredmerGridPrices($comparison, [$priceWrite]);
+        $this->persistPartPriceInSheetBlob($comparison, $line, $index, '', null);
+        $this->storePredmerColumnEdit($comparison, $line, $combined, $total);
+        $line->refresh();
+
+        return [
+            'role' => $role,
+            'cena' => is_numeric($line->predmer_cena) ? (float) $line->predmer_cena : null,
+            'ukupno' => is_numeric($line->predmer_ukupno) ? (float) $line->predmer_ukupno : null,
+            'part_cena' => null,
+        ];
+    }
+
+    private function clearPredmerCellNote(
+        OfferComparison $comparison,
+        OfferComparisonLine $line,
+        string $cellKey
+    ): void {
+        $note = $comparison->meta['cell_notes'][(string) $line->match_key][$cellKey] ?? null;
+        if (! is_array($note)) {
+            return;
+        }
+
+        $savedNote = CellNoteHistory::apply(
+            $note,
+            '',
+            (int) Auth::id(),
+            (string) (Auth::user()?->name ?: 'Korisnik'),
+            now()->format('d.m.Y H:i')
+        );
+        $this->persistLightCellNote($comparison, (string) $line->match_key, $cellKey, $savedNote);
     }
 
     private function assignPriceSlot(OfferComparison $comparison, OfferComparisonLine $line, int $bidId, string $slot): void
