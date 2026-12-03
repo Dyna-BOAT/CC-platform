@@ -3326,6 +3326,14 @@
         return Number.isFinite(n) ? n : null;
     }
 
+    function amountAfterEquals(text) {
+        const raw = String(text || '').trim();
+        if (raw === '') return NaN;
+        const equalsAt = raw.lastIndexOf('=');
+        const amount = parseAmount(equalsAt >= 0 ? raw.slice(equalsAt + 1) : raw);
+        return amount === null ? NaN : amount;
+    }
+
     function cellAmount(td) {
         if (!td) return null;
         const notePick = td.querySelector('.js-oc-izmena-pick');
