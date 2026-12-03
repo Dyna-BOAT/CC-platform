@@ -3694,6 +3694,7 @@
     const stampBar = document.getElementById('oc-stamp-bar');
     const stampBarLabel = document.getElementById('oc-stamp-bar-label');
     const stampCancelBtn = document.getElementById('oc-stamp-cancel');
+    const stampReviewBtn = document.getElementById('oc-stamp-review');
     const stampAllBox = document.getElementById('oc-stamp-all');
     const stampAllBtn = document.getElementById('oc-stamp-all-btn');
     const copyBtn = document.getElementById('oc-copy-cells');
@@ -4027,13 +4028,16 @@
         const pickedRows = useAll ? unitCells(stampBidId, false, true) : unitCells(stampBidId, true, false);
         const restampedCount = pickedRows.filter(function (row) { return lineStampedForBid(row.lineId, stampBidId); }).length;
         stampRows = pickedRows;
-        if (stampAllBox) stampAllBox.classList.toggle('d-none', useAll || stampMarkCount() > 0);
+        const markedCount = stampMarkCount();
+        if (stampAllBox) stampAllBox.classList.toggle('d-none', useAll || pickedRows.length > 0);
         if (!useAll) {
             const defined = grid.getAttribute('data-margin-defined') === '1';
             const earlierMargin = lastMarginForBid(stampBidId);
             marginInput.value = earlierMargin !== '' ? earlierMargin : (defined ? (grid.getAttribute('data-margin-percent') || '') : '');
         }
-        showNote(errorEl, '');
+        showNote(errorEl, pickedRows.length === 0 && (markedCount > 0 || useAll)
+            ? 'Označene jedinične cene nisu pronađene za ovu ponudu.'
+            : '');
         showNote(okEl, '');
         showNote(restoredEl, '');
         paintRows();
@@ -4043,6 +4047,13 @@
         paintHistory(stampBidId);
     }
 
+    function refreshStampReview(useAll) {
+        openStampReview(useAll).catch(function (error) {
+            console.error('Pregled pečata nije učitan.', error);
+            showNote(errorEl, 'Vrednosti za potvrdu pečata nisu učitane.');
+        });
+    }
+
     grid.addEventListener('click', function (e) {
         const btn = e.target.closest('.js-oc-stamp');
         if (!btn || !grid.contains(btn)) return;
@@ -4050,6 +4061,13 @@
         e.stopPropagation();
         startStampMode(btn);
     }, true);
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-oc-stamp');
+        if (!btn || grid.contains(btn)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        startStampMode(btn);
+    });
 
     // Capture kao „Selektuj ćelije”: na mousedown označi JC; blokiraj pick/dblclick.
     // Ne stavljati document capture stopPropagation — gasi event pre ovog handlera.
@@ -4069,16 +4087,14 @@
 
     if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
     if (modalEl) {
-        modalEl.addEventListener('show.bs.modal', function () {
-            openStampReview(false);
-        });
         modalEl.addEventListener('hidden.bs.modal', function () {
             if (!stampConfirmed) return;
             stampConfirmed = false;
             endStampMode();
         });
     }
-    if (stampAllBtn) stampAllBtn.addEventListener('click', function () { openStampReview(true); });
+    if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { refreshStampReview(false); });
+    if (stampAllBtn) stampAllBtn.addEventListener('click', function () { refreshStampReview(true); });
     document.addEventListener('keydown', function (e) {
         if (!grid.classList.contains('oc-stamp-mode')) return;
         if (e.key !== 'Escape') return;
