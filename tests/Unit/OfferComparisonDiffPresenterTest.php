@@ -126,4 +126,15 @@ class OfferComparisonDiffPresenterTest extends TestCase
         $this->assertTrue(PredmerHeaderColumns::cellValuesDiffer('m2', 'm3'));
         $this->assertNull(PredmerHeaderColumns::matchingHeaderIndex(['Količina'], 'Jedinica mere'));
     }
+
+    public function test_cena_per_jm_header_is_a_price_column_not_a_unit_column(): void
+    {
+        $columns = PredmerHeaderColumns::fromOpis(['Opis', 'J.m.', 'Količina', 'Cena/j.m.']);
+
+        $this->assertSame(
+            ['opis', 'jm', 'kolicina', 'cena'],
+            array_column($columns, 'kind')
+        );
+        $this->assertSame('cena', PredmerHeaderColumns::field('Cena/j.m.'));
+    }
 }

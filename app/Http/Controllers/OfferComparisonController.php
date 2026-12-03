@@ -10664,6 +10664,15 @@ class OfferComparisonController extends Controller
         if ($this->headerLooksLikeQuantity($label)) {
             return false;
         }
+        $looksLikePrice = str_contains($slug, 'cena')
+            || str_contains($slug, 'price')
+            || str_contains($slug, 'jc')
+            || str_contains($name, 'jediničn')
+            || str_contains($name, 'jedinicn')
+            || str_contains($slug, 'jedinicn');
+        if ($looksLikePrice) {
+            return true;
+        }
         // Jedinica mere nije cena („jedinica” sadrži „jedinic”).
         if (
             $slug === 'jm'
@@ -10674,12 +10683,7 @@ class OfferComparisonController extends Controller
             return false;
         }
 
-        return str_contains($slug, 'cena')
-            || str_contains($slug, 'price')
-            || str_contains($slug, 'jc')
-            || str_contains($name, 'jediničn')
-            || str_contains($name, 'jedinicn')
-            || str_contains($slug, 'jedinicn');
+        return false;
     }
 
     private function headerLooksLikeQuantity(string $label): bool
