@@ -6968,7 +6968,7 @@ class OfferComparisonController extends Controller
         $parsedIzmena = null;
 
         if ($bidId !== null) {
-            if (! $line->in_predmer) {
+            if (! $line->in_predmer && ! $removeSelectedPrice) {
                 return response()->json(['message' => 'Cena se ne može dodati jer pozicija nije uparena sa predmerom.'], 422);
             }
             $bid = $comparison->bids()->whereKey($bidId)->first();

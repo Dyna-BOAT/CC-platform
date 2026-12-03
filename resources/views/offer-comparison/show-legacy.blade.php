@@ -8726,7 +8726,7 @@ document.addEventListener('click', function (e) {
             }
 
             // Offer pick only on positions matched to predmer; clearing selection always allowed.
-            if (bidId !== null && tr.getAttribute('data-in-predmer') === '0') {
+            if (bidId !== null && tr.getAttribute('data-in-predmer') === '0' && !removeSelectedPriceButton) {
                 return;
             }
             const url = urlTpl.replace('__LINE__', lineId);

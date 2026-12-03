@@ -25,9 +25,9 @@
                                         $qtyShortBidIds = is_array($row['qty_short_bid_ids'] ?? null)
                                             ? array_map('intval', $row['qty_short_bid_ids'])
                                             : [];
-                                        $pickedCombined = $canPick && in_array((int) $bid->id, $selectedBidIds, true);
-                                        $pickedRad = $canPick && in_array((int) $bid->id, $selectedRadIds, true);
-                                        $pickedMat = $canPick && in_array((int) $bid->id, $selectedMatIds, true);
+                                        $pickedCombined = in_array((int) $bid->id, $selectedBidIds, true);
+                                        $pickedRad = in_array((int) $bid->id, $selectedRadIds, true);
+                                        $pickedMat = in_array((int) $bid->id, $selectedMatIds, true);
                                         $picked = $pickedCombined || $pickedRad || $pickedMat;
                                         $pickedClass = $pickedCombined ? 'oc-picked' : ($pickedRad ? 'oc-picked-rad' : ($pickedMat ? 'oc-picked-mat' : ''));
                                         $qtyShort = in_array((int) $bid->id, $qtyShortBidIds, true);
@@ -178,7 +178,7 @@
                                                 if ($jcNotePrice === null) {
                                                     $jcNotePrice = \App\Support\LocalizedNumber::parse($jcNoteRaw);
                                                 }
-                                                $jcPickable = $inPredmer && ($canPick || $jcNotePrice !== null);
+                                                $jcPickable = $canPick || $jcNotePrice !== null || $picked;
                                                 // Slot po kolonama: JC mat → materijal, JC rad → rad, „rada i materijala“ → tip ponude.
                                                 $jcColumnType = $kind === 'cena_rad'
                                                     ? 'rad'

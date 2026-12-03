@@ -54,30 +54,11 @@ class OfferComparisonDiffPresenter
         }
 
         usort($rows, function ($x, $y) {
-            $rx = $x['excel_row'] ?? null;
-            $ry = $y['excel_row'] ?? null;
-            if ($rx !== null && $ry !== null) {
-                $file = strcmp((string) ($x['source_file'] ?? ''), (string) ($y['source_file'] ?? ''));
-                if ($file !== 0) {
-                    return $file;
-                }
-                $sheet = strcmp((string) ($x['source_sheet'] ?? ''), (string) ($y['source_sheet'] ?? ''));
-                if ($sheet !== 0) {
-                    return $sheet;
-                }
+            $sortCmp = ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
 
-                $rowCmp = ((int) $rx) <=> ((int) $ry);
-                if ($rowCmp !== 0) {
-                    return $rowCmp;
-                }
-                $sortCmp = ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
-                if ($sortCmp !== 0) {
-                    return $sortCmp;
-                }
-
-                return ((int) ($x['line_id'] ?? 0)) <=> ((int) ($y['line_id'] ?? 0));
-            }
-            return ((int) ($x['sort_order'] ?? 0)) <=> ((int) ($y['sort_order'] ?? 0));
+            return $sortCmp !== 0
+                ? $sortCmp
+                : ((int) ($x['line_id'] ?? 0)) <=> ((int) ($y['line_id'] ?? 0));
         });
 
         // Na otvaranju/osvežavanju: samo keš sa poslednjeg refreshFormulas (izbor/pečat).

@@ -1145,21 +1145,42 @@ class OfferComparisonRunner
                 $linesByKey[$key] = $this->lineStubFromAttributes($attrs);
             }
 
+            $manualParentByKey = [];
+            foreach ($manualLineSnapshots as $snap) {
+                $key = (string) ($snap['match_key'] ?? '');
+                if ($key !== '') {
+                    $manualParentByKey[$key] = (string) ($snap['after_match_key'] ?? '');
+                }
+            }
+            $manualTailByAnchor = [];
             foreach ($manualLineSnapshots as $snap) {
                 $key = (string) ($snap['match_key'] ?? '');
                 if ($key === '' || isset($linesByKey[$key])) {
                     continue;
                 }
                 $afterKey = (string) ($snap['after_match_key'] ?? '');
-                $anchor = $afterKey !== '' ? ($linesByKey[$afterKey] ?? null) : null;
+                $tailKey = $manualTailByAnchor[$afterKey] ?? $afterKey;
+                $anchor = $tailKey !== '' ? ($linesByKey[$tailKey] ?? null) : null;
                 if ($anchor instanceof OfferComparisonLine) {
                     $sortOrder = $this->bumpSortAfterInMemory((int) $anchor->sort_order, $pendingLineRows, $linesByKey);
                 } else {
-                    $sortOrder = $sort++;
+                    $maxSortOrder = -1;
+                    foreach ($linesByKey as $knownLine) {
+                        $maxSortOrder = max($maxSortOrder, (int) $knownLine->sort_order);
+                    }
+                    $sortOrder = max($sort, $maxSortOrder + 1);
                 }
                 $attrs = $this->lineAttributes($comparisonId, $snap, true, $sortOrder, $key);
                 $pendingLineRows[$key] = $attrs;
                 $linesByKey[$key] = $this->lineStubFromAttributes($attrs);
+
+                $ancestorKey = $afterKey;
+                $seenAncestors = [];
+                while ($ancestorKey !== '' && ! isset($seenAncestors[$ancestorKey])) {
+                    $manualTailByAnchor[$ancestorKey] = $key;
+                    $seenAncestors[$ancestorKey] = true;
+                    $ancestorKey = $manualParentByKey[$ancestorKey] ?? '';
+                }
             }
 
             $this->insertLineRows(array_values($pendingLineRows), $now);
