@@ -171,6 +171,51 @@ class ExcelRecapFormulaLinkerGridTest extends TestCase
         $this->assertSame(10.0, $unit);
     }
 
+    public function test_direct_predmer_unit_edit_enters_formula_without_selected_offer(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $overlay = $this->call($linker, 'priceOverlay', [
+            null,
+            null,
+            ['cena' => 250.0, 'ukupno' => 500.0],
+            null,
+        ]);
+        $this->assertSame(['cena' => 250.0, 'ukupno' => 500.0], $overlay);
+        $chosenOverlay = $this->call($linker, 'priceOverlay', [
+            null,
+            null,
+            ['cena' => 250.0, 'ukupno' => 500.0],
+            ['cena' => 300.0, 'ukupno' => 600.0],
+        ]);
+        $this->assertSame(['cena' => 300.0, 'ukupno' => 600.0], $chosenOverlay);
+
+        $calculated = $this->call($linker, 'calculateFromGrids', [
+            $this->comparisonWithStaleGrid(),
+            [$this->positionRow('pos-1', 2, 2.0, $overlay['cena'], 500.0)],
+        ]);
+
+        $this->assertEqualsWithDelta(500.0, (float) $calculated['pos-1'][2], 0.001);
+    }
+
+    public function test_selected_offer_is_kept_when_composer_omits_source_bid_id(): void
+    {
+        $linker = new ExcelRecapFormulaLinker;
+        $comparison = new OfferComparison;
+        $comparison->meta = [];
+        $line = new OfferComparisonLine([
+            'selected_bid_id' => 17,
+        ]);
+        $line->id = 4;
+
+        $bidId = $this->call($linker, 'selectedBidIdForComposedLine', [
+            ['source_bid_id' => null],
+            $line,
+            $comparison,
+        ]);
+
+        $this->assertSame(17, $bidId);
+    }
+
     public function test_unit_price_column_is_not_the_total_column(): void
     {
         $linker = new ExcelRecapFormulaLinker;
