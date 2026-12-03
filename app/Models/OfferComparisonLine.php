@@ -59,15 +59,13 @@ class OfferComparisonLine extends Model
     }
 
     /**
-     * Pozicija u obradi: opis (ili šifra) + JM + količina.
-     * Redovi „Obračun po…” / „ukupno” nisu pozicije iako imaju JM/količinu.
+     * Pozicija u obradi ima vrednost u JM ili količini (ili u obe kolone).
      */
     public function isObradaPosition(): bool
     {
-        if ($this->predmer_kolicina === null || $this->predmer_kolicina === '') {
-            return false;
-        }
-        if (trim((string) ($this->jm ?? '')) === '') {
+        $hasQuantity = $this->predmer_kolicina !== null && $this->predmer_kolicina !== '';
+        $hasUnit = trim((string) ($this->jm ?? '')) !== '';
+        if (! $hasQuantity && ! $hasUnit) {
             return false;
         }
         $opis = trim((string) ($this->opis ?? ''));
@@ -77,9 +75,7 @@ class OfferComparisonLine extends Model
         if ($opis !== '' && preg_match('/\bukupno\s*:?\s*$/ui', $opis) === 1) {
             return false;
         }
-        $sifra = trim((string) ($this->sifra ?? ''));
-
-        return $sifra !== '' || $opis !== '';
+        return true;
     }
 
     /**

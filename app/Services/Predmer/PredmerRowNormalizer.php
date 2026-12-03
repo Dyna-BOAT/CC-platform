@@ -38,21 +38,38 @@ class PredmerRowNormalizer
             return null;
         }
 
-        if ($redniBrojPozicije === null && $sifra === null && $pozicijaPredmera === null && $opis === '') {
-            return null;
-        }
-
         $kolicina = $this->num($this->cellFuzzy($raw, ['kolicina', 'kolicina_materijala', 'kol', 'kolicina_radova'], ['kolicina', 'kol']));
         $jm = trim((string) ($this->cellFuzzy($raw, ['jedinica_mere', 'jm', 'j_m', 'jed_mere', 'jedinica', 'mere'], ['jm', 'j_m', 'jed', 'mere']) ?? ''));
         if (preg_match('/^(jm|j\.?\s*m\.?|jedinica\s*mere|jed\.?\s*mere|mere)$/ui', $jm)) {
             $jm = '';
         }
 
-        $pozLabel = $pozicijaPredmera ?? $redniBrojPozicije ?? $sifra;
-        if ($pozLabel !== null && preg_match('/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/u', trim((string) $pozLabel))) {
+        if (
+            $redniBrojPozicije === null
+            && $sifra === null
+            && $pozicijaPredmera === null
+            && $opis === ''
+            && $kolicina === null
+            && $jm === ''
+        ) {
             return null;
         }
-        if ($pozLabel !== null && preg_match('/^\d{2}-\d{2}$/u', trim((string) $pozLabel)) && $kolicina === null) {
+
+        $pozLabel = $pozicijaPredmera ?? $redniBrojPozicije ?? $sifra;
+        if (
+            $pozLabel !== null
+            && preg_match('/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/u', trim((string) $pozLabel))
+            && $kolicina === null
+            && $jm === ''
+        ) {
+            return null;
+        }
+        if (
+            $pozLabel !== null
+            && preg_match('/^\d{2}-\d{2}$/u', trim((string) $pozLabel))
+            && $kolicina === null
+            && $jm === ''
+        ) {
             return null;
         }
         if (preg_match('/\b(REKAPITULACIJA|NAPOMENA)\b/ui', $opis) && $kolicina === null && $jm === '') {

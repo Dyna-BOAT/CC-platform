@@ -82,6 +82,7 @@
                                     <p>Iznad tabele, blok <strong>Kolone predmera</strong> (opis, cena, formula).</p>
                                     <ul class="mb-0">
                                         <li><strong>Opis pozicije</strong> — kolona po kojoj se <em>uparuju</em> predmer i ponuda (zatim šifra / redni broj). Prvo su kolone koje liče na opis / naziv, ispod ostale (npr. „Tekst radova“). Ako Excel nema standardan naziv, ovde izaberite pravu kolonu. Izmena ponovo uparuje stavke i čuva već izabrane cene.</li>
+                                        <li>Red u predmer sheet-u prepoznaje se kao pozicija ako ima vrednost u označenoj koloni za <strong>JM ili količinu</strong> (ili u obe); opis i šifra nisu dodatni uslov. Zbirni redovi i sheetovi rekapitulacije ostaju izuzeci.</li>
                                         <li><strong>Jedinična cena</strong> — kolona predmera na koju se dodaje FI. Prvo su kolone koje liče na cenu, ispod su sve ostale.</li>
                                         <li><strong>Formula obračuna</strong> — tri kolone predmera tendera u gridu:
                                             jedinična (npr. PRICE / CENA), količina (npr. QUANTITY / KOLIČINA) i cena ukupno.
