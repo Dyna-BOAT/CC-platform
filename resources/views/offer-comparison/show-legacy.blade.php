@@ -4050,7 +4050,10 @@
     function refreshStampReview(useAll) {
         openStampReview(useAll).catch(function (error) {
             console.error('Pregled pečata nije učitan.', error);
-            showNote(errorEl, 'Vrednosti za potvrdu pečata nisu učitane.');
+            const detail = error instanceof Error ? error.message : String(error || '');
+            showNote(errorEl, detail !== ''
+                ? 'Vrednosti za potvrdu pečata nisu učitane: ' + detail
+                : 'Vrednosti za potvrdu pečata nisu učitane.');
         });
     }
 
