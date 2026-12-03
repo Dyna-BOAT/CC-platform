@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\OfferComparisonLine;
 use App\Services\Finance\OdobrenaPonudaKolicinaExtractor;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
@@ -111,5 +112,43 @@ class PredmerPozSifraSplitTest extends TestCase
         $this->assertSame(1, $map['poz']);
         $this->assertSame(2, $map['opis']);
         $this->assertNull($map['sifra']);
+    }
+
+    public function test_excel_reader_keeps_cena_per_jm_as_price_and_recognizes_positions(): void
+    {
+        $reader = new PredmerExcelReader;
+        $build = new ReflectionMethod($reader, 'buildColumnMap');
+        $build->setAccessible(true);
+        $headersMethod = new ReflectionMethod($reader, 'headers');
+        $headersMethod->setAccessible(true);
+        $assocMethod = new ReflectionMethod($reader, 'assoc');
+        $assocMethod->setAccessible(true);
+        $apply = new ReflectionMethod($reader, 'applyColumnMap');
+        $apply->setAccessible(true);
+        $score = new ReflectionMethod($reader, 'scoreHeaderRow');
+        $score->setAccessible(true);
+
+        $headers = ['Opis', 'J.m.', 'Količina', 'Cena/j.m.'];
+        $map = $build->invoke($reader, $headers);
+        $this->assertSame(1, $map['jm']);
+        $this->assertSame(2, $map['kolicina']);
+        $this->assertSame(3, $map['cena']);
+
+        $values = ['Keramičke pločice', 'm2', 12, 1500];
+        $assoc = $assocMethod->invoke($reader, $headersMethod->invoke($reader, $headers), $headers, $values);
+        $mapped = $apply->invoke($reader, $assoc, $values, $map);
+        $normalized = (new PredmerRowNormalizer)->normalize($mapped);
+
+        $this->assertSame('m2', $normalized['jedinica_mere']);
+        $this->assertSame(12.0, $normalized['kolicina']);
+        $this->assertSame(1500.0, $normalized['cena']);
+        $this->assertSame(4, $score->invoke($reader, ['Opis', 'Količina', 'Cena/j.m.']));
+
+        $line = new OfferComparisonLine([
+            'opis' => $normalized['opis_aktivnosti'],
+            'jm' => $normalized['jedinica_mere'],
+            'predmer_kolicina' => $normalized['kolicina'],
+        ]);
+        $this->assertTrue($line->isObradaPosition());
     }
 }

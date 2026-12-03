@@ -2448,7 +2448,8 @@
         <div id="oc-stamp-bar" class="alert alert-dark py-2 d-none d-flex flex-wrap align-items-center gap-2 mb-3">
             <span id="oc-stamp-bar-label" class="me-auto"></span>
             <button type="button" class="btn btn-sm btn-outline-light" id="oc-stamp-cancel">Otkaži</button>
-            <button type="button" class="btn btn-sm btn-light" id="oc-stamp-review">Potvrdi pečat</button>
+            <button type="button" class="btn btn-sm btn-light" id="oc-stamp-review"
+                    data-bs-toggle="modal" data-bs-target="#ocStampModal">Potvrdi pečat</button>
         </div>
         <div class="oc-table-scroll-wrap">
             <div id="oc-grid-loading" class="oc-grid-loading" role="status" aria-live="polite" @if(empty($deferGrid)) hidden @endif>
@@ -4041,7 +4042,6 @@
             showNote(restoredEl, 'Uključeno ' + restampedCount + ' već pečatiranih — novi FI % će ih prepisati.');
         }
         paintHistory(stampBidId);
-        if (window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
     document.addEventListener('click', function (e) {

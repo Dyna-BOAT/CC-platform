@@ -499,7 +499,7 @@ class PredmerExcelReader
             if (str_contains($slug, 'kolicina') || str_contains($lower, 'količina') || $slug === 'kol' || str_contains($lower, 'količ')) {
                 $hasKolicina = true;
             }
-            if (preg_match('/^(jed|jm|j_m)/u', $slug) || preg_match('/j\.?\s*m\.?/u', $lower) || (str_contains($lower, 'jed') && str_contains($lower, 'mere'))) {
+            if (\App\Support\PredmerHeaderColumns::kind($raw) === 'jm') {
                 $hasJm = true;
             }
         }
@@ -549,7 +549,7 @@ class PredmerExcelReader
                 $map['poz'] ??= (int) $i;
             } elseif (str_contains($slug, 'opis') || $slug === 'naziv' || str_contains($lower, 'opis radova')) {
                 $map['opis'] = (int) $i;
-            } elseif (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/u', $slug) || str_contains($lower, 'jedinica') || $lower === 'mere') {
+            } elseif (\App\Support\PredmerHeaderColumns::kind($raw) === 'jm') {
                 $map['jm'] = (int) $i;
             } elseif (str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($lower, 'količ')) {
                 $map['kolicina'] = (int) $i;
@@ -710,7 +710,7 @@ class PredmerExcelReader
         if (str_contains($slug, 'opis') || $slug === 'naziv') {
             return 'opis';
         }
-        if (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/', $slug) || str_contains($lower, 'jedinica')) {
+        if (\App\Support\PredmerHeaderColumns::kind($rawHeader) === 'jm') {
             return 'jedinica_mere';
         }
         if (str_contains($slug, 'kolicina') || $slug === 'kol') {
