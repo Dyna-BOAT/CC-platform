@@ -3327,22 +3327,22 @@
 
     function cellAmount(td) {
         if (!td) return null;
+        const notePick = td.querySelector('.js-oc-izmena-pick');
+        if (notePick && !notePick.classList.contains('d-none')) {
+            const noteText = notePick.querySelector('.js-oc-cell-note-text') || notePick;
+            const fromNote = amountAfterEquals(noteText.textContent);
+            if (Number.isFinite(fromNote)) return fromNote;
+        }
         // Pečat uzima sirovu JC ponude (pick/unit). FI izmena pripada predmeru — ne čitati je kao bazu.
         const value = td.querySelector('.js-oc-unit-amount, .js-oc-pick-value, .js-oc-bid-grid-value');
         if (value) {
             const fromValue = parseAmount(value.getAttribute('data-oc-original') || value.textContent || '');
             if (fromValue !== null) return fromValue;
         }
-        const notePick = td.querySelector('.js-oc-izmena-pick');
-        if (notePick && !notePick.classList.contains('d-none')) {
-            const noteText = notePick.querySelector('.js-oc-cell-note-text') || notePick;
-            const fromNote = parseAmount(noteText.textContent);
-            if (fromNote !== null) return fromNote;
-        }
         const noteAny = td.querySelector('.js-oc-cell-note:not(.d-none) .js-oc-cell-note-text');
         if (noteAny) {
-            const fromAny = parseAmount(noteAny.textContent);
-            if (fromAny !== null) return fromAny;
+            const fromAny = amountAfterEquals(noteAny.textContent);
+            if (Number.isFinite(fromAny)) return fromAny;
         }
         const fallback = td.querySelector('.js-oc-cell-value');
         return parseAmount(fallback ? fallback.textContent : '');
@@ -5058,7 +5058,7 @@ document.addEventListener('click', function (e) {
             if (tr) tr.setAttribute('data-oc-sifra', saved);
         }
         const savedInput = host.querySelector('.js-oc-cell-input');
-        if (savedInput) savedInput.value = saved;
+        if (savedInput && document.activeElement !== savedInput) savedInput.value = saved;
         if (data && Array.isArray(data.mirrored_notes)) {
             const tr = host.closest('tr');
             data.mirrored_notes.forEach(function (item) {
@@ -5500,6 +5500,8 @@ document.addEventListener('click', function (e) {
 
     window.ocRecalcRowUkupnoFromQty = recalcRowUkupnoFromQty;
 
+    const pendingCellNoteSaves = new WeakMap();
+
     function saveCellNote(host, opts) {
         const options = opts || {};
         const tools = host.querySelector('.js-oc-cell-tools');
@@ -5542,6 +5544,22 @@ document.addEventListener('click', function (e) {
         const openedWith = input ? String(input.getAttribute('data-oc-original') || '').trim() : '';
         // Prvi Enter na originalu bez izmene note-a: ne šalji isti broj kao „izmenu”.
         // Prava izmena: text !== previous (ili text !== ono što je bilo u editoru na open).
+        if (host.getAttribute('data-oc-note-saving') === '1') {
+            return new Promise(function (resolve) {
+                const pending = pendingCellNoteSaves.get(host);
+                if (pending) {
+                    pending.text = text;
+                    pending.options = { close: !!options.close, force: !!options.force };
+                    pending.resolvers.push(resolve);
+                } else {
+                    pendingCellNoteSaves.set(host, {
+                        text: text,
+                        options: { close: !!options.close, force: !!options.force },
+                        resolvers: [resolve]
+                    });
+                }
+            });
+        }
         const unchanged = text === previous || (previous === '' && openedWith !== '' && text === openedWith);
         if (!options.force && unchanged) {
             if (options.close) editor.classList.add('d-none');
@@ -5552,10 +5570,6 @@ document.addEventListener('click', function (e) {
                 hintSkip.classList.add('text-muted');
                 setTimeout(function () { hintSkip.textContent = prevSkip || 'Čuva se odmah'; }, 1600);
             }
-            return Promise.resolve(true);
-        }
-        if (host.getAttribute('data-oc-note-saving') === '1' && !options.force) {
-            // Already saving from Enter/blur — keep editor closed.
             return Promise.resolve(true);
         }
         host.setAttribute('data-oc-note-saving', '1');
@@ -5724,6 +5738,13 @@ document.addEventListener('click', function (e) {
             return false;
         }).finally(function () {
             host.removeAttribute('data-oc-note-saving');
+            const pending = pendingCellNoteSaves.get(host);
+            if (!pending) return;
+            pendingCellNoteSaves.delete(host);
+            return saveCellNote(host, { ...pending.options, text: pending.text }).then(function (ok) {
+                pending.resolvers.forEach(function (resolve) { resolve(ok); });
+                return ok;
+            });
         });
     }
 
@@ -6931,7 +6952,7 @@ document.addEventListener('click', function (e) {
                     });
             }
             window.addEventListener('beforeunload', function (e) {
-                if (valueColSaving || valueColDirty) {
+                if (valueColSaving || valueColDirty || document.querySelector('[data-oc-note-saving="1"]')) {
                     e.preventDefault();
                     e.returnValue = '';
                 }
