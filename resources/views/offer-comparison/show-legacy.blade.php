@@ -3694,7 +3694,6 @@
     const stampBar = document.getElementById('oc-stamp-bar');
     const stampBarLabel = document.getElementById('oc-stamp-bar-label');
     const stampCancelBtn = document.getElementById('oc-stamp-cancel');
-    const stampReviewBtn = document.getElementById('oc-stamp-review');
     const stampAllBox = document.getElementById('oc-stamp-all');
     const stampAllBtn = document.getElementById('oc-stamp-all-btn');
     const copyBtn = document.getElementById('oc-copy-cells');
@@ -4070,13 +4069,15 @@
 
     if (stampCancelBtn) stampCancelBtn.addEventListener('click', endStampMode);
     if (modalEl) {
+        modalEl.addEventListener('show.bs.modal', function () {
+            openStampReview(false);
+        });
         modalEl.addEventListener('hidden.bs.modal', function () {
             if (!stampConfirmed) return;
             stampConfirmed = false;
             endStampMode();
         });
     }
-    if (stampReviewBtn) stampReviewBtn.addEventListener('click', function () { openStampReview(false); });
     if (stampAllBtn) stampAllBtn.addEventListener('click', function () { openStampReview(true); });
     document.addEventListener('keydown', function (e) {
         if (!grid.classList.contains('oc-stamp-mode')) return;
