@@ -8649,6 +8649,10 @@ document.addEventListener('click', function (e) {
             // Izbor ponude samo na jediničnoj ceni (ili izmeni JC); predmer cena/ukupno i dalje za deselekciju.
             const cell = e.target.closest('.js-oc-pick') || (izmenaEl && izmenaEl.closest('td'));
             if (!cell || !gridRoot.contains(cell)) return;
+            if (!izmenaEl) {
+                const cellIzmena = cell.querySelector('.js-oc-izmena-pick:not(.d-none)');
+                if (cellIzmena) izmenaEl = cellIzmena;
+            }
             const cellKind = cell.getAttribute('data-bid-kind') || '';
             const isPredmerPick = cell.classList.contains('oc-pick-predmer');
             if (!izmenaEl && !isPredmerPick && cellKind !== 'cena') return;
@@ -8713,7 +8717,9 @@ document.addEventListener('click', function (e) {
                     slot: slot,
                     jc_role: jcRole || null,
                     use_izmena: useIzmena && bidId !== null,
-                    izmena_text: (useIzmena && izmenaEl) ? (izmenaEl.textContent || '').trim() : null,
+                    izmena_text: (useIzmena && izmenaEl)
+                        ? ((izmenaEl.querySelector('.js-oc-cell-note-text') || izmenaEl).textContent || '').trim()
+                        : null,
                     remove_selected_price: !!removeSelectedPriceButton
                 })
             }).then((res) => res.json().then((data) => ({ ok: res.ok, data })))
