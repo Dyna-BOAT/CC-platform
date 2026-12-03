@@ -6884,6 +6884,7 @@ document.addEventListener('click', function (e) {
         if (valueColumnsForm && !valueColumnsForm.querySelector('input[type="checkbox"][disabled]')) {
             let valueColTimer = null;
             let valueColSaving = false;
+            let valueColDirty = false;
             const valueColHint = valueColumnsForm.querySelector('.js-oc-value-columns-hint');
             function flashValueColHint(text, ok) {
                 if (!valueColHint) return;
@@ -6893,8 +6894,12 @@ document.addEventListener('click', function (e) {
                 valueColHint.classList.toggle('text-muted', ok !== true && ok !== false);
             }
             function saveValueColumnsNow() {
-                if (valueColSaving) return;
+                if (valueColSaving) {
+                    valueColDirty = true;
+                    return;
+                }
                 valueColSaving = true;
+                valueColDirty = false;
                 flashValueColHint('Čuvam…', null);
                 const fd = new FormData(valueColumnsForm);
                 fetch(valueColumnsForm.getAttribute('action'), {
@@ -6918,8 +6923,20 @@ document.addEventListener('click', function (e) {
                         // Bez reload-a: izmene su u pozadini; grid se vidi posle ručnog refresh-a.
                     })
                     .catch(() => flashValueColHint('Nije sačuvano', false))
-                    .finally(() => { valueColSaving = false; });
+                    .finally(() => {
+                        valueColSaving = false;
+                        if (valueColDirty) {
+                            valueColDirty = false;
+                            saveValueColumnsNow();
+                        }
+                    });
             }
+            window.addEventListener('beforeunload', function (e) {
+                if (valueColTimer !== null || valueColSaving || valueColDirty) {
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            });
             function paintPriceFormula() {
                 const opis = valueColumnsForm.querySelector('[name="formula_opis"]');
                 const jc = valueColumnsForm.querySelector('[name="formula_jedinicna"]');
@@ -6978,11 +6995,15 @@ document.addEventListener('click', function (e) {
                 }
                 if (e.target.type !== 'checkbox' && e.target.type !== 'radio' && e.target.tagName !== 'SELECT') return;
                 clearTimeout(valueColTimer);
-                valueColTimer = setTimeout(saveValueColumnsNow, 250);
+                valueColTimer = setTimeout(function () {
+                    valueColTimer = null;
+                    saveValueColumnsNow();
+                }, 250);
             });
             valueColumnsForm.addEventListener('submit', function (e) {
                 e.preventDefault();
                 clearTimeout(valueColTimer);
+                valueColTimer = null;
                 saveValueColumnsNow();
             });
         }
@@ -8563,6 +8584,13 @@ document.addEventListener('click', function (e) {
         })();
 
         gridRoot.addEventListener('click', function (e) {
+            if (e.detail !== 1) return;
+            const cell = e.target.closest('td.js-oc-pick[data-bid-manual-calculation="1"]');
+            if (!cell || e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-cell-input, .js-oc-remove-selected-price, .js-oc-stamp, .js-oc-fi-edit, .js-oc-fi-combo, .js-oc-cell-fi-edit, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
+            e.target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        });
+
+        gridRoot.addEventListener('click', function (e) {
             const button = e.target.closest('.js-oc-remove-selected-price');
             if (!button) return;
             e.preventDefault();
@@ -8579,6 +8607,7 @@ document.addEventListener('click', function (e) {
 
         gridRoot.addEventListener('dblclick', function (e) {
             if (gridRoot.classList.contains('oc-stamp-mode')) return;
+            if (e.detail > 0 && e.target.closest('td[data-bid-manual-calculation="1"]')) return;
             const removeSelectedPriceButton = e.target.closest('.js-oc-remove-selected-price');
             if (!removeSelectedPriceButton && e.target.closest('.js-oc-cell-pencil, .js-oc-digitron, .js-oc-cell-eye, .js-oc-cell-cancel, .js-oc-insert-after, .js-oc-include-obrada, .js-oc-grid-image, .js-oc-copy-col, .js-oc-stamp, .js-oc-fi-edit, .js-oc-fi-combo, .js-oc-cell-fi-edit, .js-oc-bid-type-badge, .js-oc-cell-type, .js-oc-cell-type-picker, .oc-bid-info')) return;
             const typing = e.target.closest('.js-oc-cell-input');

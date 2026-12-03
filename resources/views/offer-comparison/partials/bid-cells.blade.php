@@ -201,6 +201,7 @@
                                             @endphp
                                             <td class="{{ $v['css'] }} {{ $jcPickable ? 'js-oc-pick' : '' }} {{ $jcPickedClass }} {{ $unmatchedClass }} {{ $gridCellClass }}"
                                                 @if($jcPickable) data-bid-id="{{ $bid->id }}" @endif
+                                                @if($bid->isRucnaKalkulacija()) data-bid-manual-calculation="1" @endif
                                                 data-bid-col="{{ $bid->id }}" data-bid-kind="cena" data-bid-type="{{ $jcColumnType }}"
                                                 data-oc-jc-role="{{ $kind }}" data-oc-predmer-col="{{ $predmerGridIndex }}"
                                                 @if($gridCellTitle !== '') title="{{ $gridCellTitle }}" @endif>
