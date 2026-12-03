@@ -6,6 +6,8 @@
     $recapLines = is_array($recapLines ?? null) ? $recapLines : [];
     $offerCols = ! empty($offerCols);
     $offerByExcel = is_array($offerByExcel ?? null) ? $offerByExcel : [];
+    $nultaColumns = is_array($nultaColumns ?? null) ? array_values($nultaColumns) : [];
+    $showNulta = ! empty($showNulta) && $nultaColumns !== [];
     $offerCenaIndex = isset($offerCenaIndex) && $offerCenaIndex !== '' && $offerCenaIndex !== null ? (int) $offerCenaIndex : null;
     $offerUkupnoIndex = isset($offerUkupnoIndex) && $offerUkupnoIndex !== '' && $offerUkupnoIndex !== null ? (int) $offerUkupnoIndex : null;
     $offerKolIndex = isset($offerKolIndex) && $offerKolIndex !== '' && $offerKolIndex !== null ? (int) $offerKolIndex : null;
@@ -70,6 +72,9 @@
         if ($recapCols !== []) {
             $recapWidth += 44;
         }
+        if ($showNulta) {
+            $recapWidth += 72 + count($nultaColumns) * 120;
+        }
         $recapWidth += $offerColCount * 120;
     @endphp
     <div class="mt-3">
@@ -85,6 +90,12 @@
                             @php $colWidth = is_array($colMeta) ? (int) ($colMeta['w'] ?? 72) : (int) $colMeta; @endphp
                             <col style="width: {{ $colWidth }}px">
                         @endforeach
+                        @if($showNulta)
+                            <col style="width: 72px">
+                            @foreach($nultaColumns as $nultaCol)
+                                <col style="width: 120px">
+                            @endforeach
+                        @endif
                         @if($offerHead)
                             @foreach($offerBids as $offerBid)
                                 @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($offerBidColumns, $offerBid->isRucnaKalkulacija()) as $offerBidCol)
@@ -95,10 +106,14 @@
                     </colgroup>
                     <thead>
                         <tr>
-                            <th class="oc-xl-rowhead" @if($offerHead) rowspan="2" @endif></th>
+                            <th class="oc-xl-rowhead" @if($offerHead || $showNulta) rowspan="2" @endif></th>
                             @foreach($recapCols as $colMeta)
-                                <th @if($offerHead) rowspan="2" @endif>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
+                                <th @if($offerHead || $showNulta) rowspan="2" @endif>{{ is_array($colMeta) ? ($colMeta['letter'] ?? '') : '' }}</th>
                             @endforeach
+                            @if($showNulta)
+                                <th rowspan="2" class="text-center" data-oc-nulta-col="fi">FI</th>
+                                <th colspan="{{ count($nultaColumns) }}" class="text-center">Nulta kalkulacija</th>
+                            @endif
                             @if($offerHead)
                                 @foreach($offerBids as $offerBid)
                                     @php
@@ -129,13 +144,20 @@
                                 @endforeach
                             @endif
                         </tr>
-                        @if($offerHead)
+                        @if($offerHead || $showNulta)
                             <tr>
+                                @if($showNulta)
+                                    @foreach($nultaColumns as $nultaCol)
+                                        <th data-oc-nulta-col="{{ $nultaCol['kind'] ?? 'other' }}">{{ $nultaCol['label'] ?? '' }}</th>
+                                    @endforeach
+                                @endif
+                                @if($offerHead)
                                 @foreach($offerBids as $offerBid)
                                     @foreach(\App\Support\PredmerHeaderColumns::forBidDisplay($offerBidColumns, $offerBid->isRucnaKalkulacija()) as $offerBidCol)
                                         <th data-bid-col="{{ $offerBid->id }}">{{ $offerBidCol['label'] }}</th>
                                     @endforeach
                                 @endforeach
+                                @endif
                             </tr>
                         @endif
                     </thead>
@@ -160,6 +182,9 @@
                                 data-izmena-puna="{{ (int) ($offer['izmena']['puna'] ?? 0) ?: '' }}"
                                 data-izmena-rad="{{ (int) ($offer['izmena']['rad'] ?? 0) ?: '' }}"
                                 data-izmena-materijal="{{ (int) ($offer['izmena']['materijal'] ?? 0) ?: '' }}"
+                                data-applied-fi="{{ $offer['nulta']['fi_percent'] ?? '' }}"
+                                data-nulta-cena="{{ $offer['nulta']['cena'] ?? '' }}"
+                                data-oc-kolicina="{{ $offer['nulta']['kolicina'] ?? '' }}"
                                 data-predmer-file="{{ ($offer['file'] ?? '') !== '' ? $offer['file'] : '__other__' }}"
                                 data-source-sheet="{{ $offer['sheet'] ?? '' }}"
                             @endif>
@@ -308,6 +333,14 @@
                                     @endif
                                 </td>
                             @endforeach
+                            @if($showNulta)
+                                @include('offer-comparison.partials.nulta-cells', [
+                                    'nulta' => is_array($offer['nulta'] ?? null) ? $offer['nulta'] : [],
+                                    'nultaColumns' => $nultaColumns,
+                                    'lineId' => $lineId,
+                                    'canAdjustSelectedFi' => $canAdjustSelectedFi,
+                                ])
+                            @endif
                             @if($offerHead)
                                 @if(is_array($offer))
                                     @include('offer-comparison.partials.bid-cells', [
@@ -343,6 +376,9 @@
                                     data-izmena-puna="{{ (int) ($insertOffer['izmena']['puna'] ?? 0) ?: '' }}"
                                     data-izmena-rad="{{ (int) ($insertOffer['izmena']['rad'] ?? 0) ?: '' }}"
                                     data-izmena-materijal="{{ (int) ($insertOffer['izmena']['materijal'] ?? 0) ?: '' }}"
+                                    data-applied-fi="{{ $insertOffer['nulta']['fi_percent'] ?? '' }}"
+                                    data-nulta-cena="{{ $insertOffer['nulta']['cena'] ?? '' }}"
+                                    data-oc-kolicina="{{ $insertOffer['nulta']['kolicina'] ?? '' }}"
                                     data-predmer-file="{{ ($insertOffer['file'] ?? '') !== '' ? $insertOffer['file'] : '__other__' }}"
                                     data-source-sheet="{{ $insertOffer['sheet'] ?? '' }}"
                                 @endif>
@@ -405,6 +441,14 @@
                                               @if($insertKind) data-oc-predmer-kind="{{ $insertKind }}" @endif>{{ $insertText }}</span>
                                     </td>
                                 @endforeach
+                                @if($showNulta)
+                                    @include('offer-comparison.partials.nulta-cells', [
+                                              'nulta' => is_array($insertOffer['nulta'] ?? null) ? $insertOffer['nulta'] : [],
+                                              'nultaColumns' => $nultaColumns,
+                                              'lineId' => $insertLineId,
+                                              'canAdjustSelectedFi' => $canAdjustSelectedFi,
+                                    ])
+                                @endif
                                 @if($offerHead)
                                     @if(is_array($insertOffer))
                                         @php

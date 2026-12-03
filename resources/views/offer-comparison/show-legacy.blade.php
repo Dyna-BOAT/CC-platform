@@ -8054,20 +8054,45 @@ document.addEventListener('click', function (e) {
             }
         };
         function activeFormulaSheet() {
+            const blocks = Array.from(document.querySelectorAll('.js-oc-sheet-block'));
+            const tabs = document.getElementById('oc-sheet-tabs');
+            const activeTab = tabs ? (tabs.getAttribute('data-active') || '__all__') : '__all__';
+            if (activeTab !== '__all__') {
+                const tabBlock = blocks.find(function (block) {
+                    return (block.getAttribute('data-oc-sheet-key') || '') === activeTab;
+                });
+                if (tabBlock) return tabBlock.getAttribute('data-sheet') || '';
+            }
+
             const view = document.getElementById('oc-sheet-view');
             const key = view ? String(view.value || '') : '';
-            if (key && window.CSS && CSS.escape) {
-                const match = document.querySelector('.js-oc-sheet-block[data-oc-sheet-key="' + CSS.escape(key) + '"]');
-                if (match) return match.getAttribute('data-sheet') || '';
+            const separator = key.indexOf('\t');
+            if (separator >= 0) {
+                const decodePart = function (value) {
+                    try {
+                        return decodeURIComponent(value);
+                    } catch (error) {
+                        return value;
+                    }
+                };
+                const wantedFile = decodePart(key.slice(0, separator)).trim().toLocaleLowerCase();
+                const wantedSheet = decodePart(key.slice(separator + 1)).trim().toLocaleLowerCase();
+                const selectedBlock = blocks.find(function (block) {
+                    return (block.getAttribute('data-file') || '').trim().toLocaleLowerCase() === wantedFile
+                        && (block.getAttribute('data-sheet') || '').trim().toLocaleLowerCase() === wantedSheet;
+                });
+                if (selectedBlock) return selectedBlock.getAttribute('data-sheet') || '';
             }
-            const blocks = document.querySelectorAll('.js-oc-sheet-block');
-            for (let i = 0; i < blocks.length; i++) {
-                if (blocks[i].classList.contains('oc-sheet-hidden')) continue;
-                if (blocks[i].getAttribute('data-oc-keep-sheet') === '1' && blocks.length > 1) continue;
-                const name = blocks[i].getAttribute('data-sheet') || '';
-                if (name) return name;
-            }
-            return '';
+
+            const visibleBlocks = blocks.filter(function (block) {
+                return !block.classList.contains('oc-sheet-hidden') && block.style.display !== 'none';
+            });
+            const positionBlocks = visibleBlocks.filter(function (block) {
+                return block.getAttribute('data-oc-keep-sheet') !== '1';
+            });
+            const activeBlocks = positionBlocks.length > 0 ? positionBlocks : visibleBlocks;
+
+            return activeBlocks.length === 1 ? (activeBlocks[0].getAttribute('data-sheet') || '') : '';
         }
         const runFormulasBtn = document.getElementById('oc-run-formulas');
         const formulaRunLine = document.getElementById('oc-formula-run');
@@ -8096,6 +8121,11 @@ document.addEventListener('click', function (e) {
         if (runFormulasBtn) {
             runFormulasBtn.addEventListener('click', function () {
                 if (runFormulasBtn.getAttribute('data-oc-busy') === '1') return;
+                const sheet = activeFormulaSheet();
+                if (!sheet) {
+                    setFormulaStatus('Greška: izaberi otvoreni sheet pre obrade formula.', false);
+                    return;
+                }
                 runFormulasBtn.setAttribute('data-oc-busy', '1');
                 runFormulasBtn.disabled = true;
                 runFormulasBtn.classList.add('is-busy');
@@ -8103,7 +8133,7 @@ document.addEventListener('click', function (e) {
                 if (formulaRunTimer) clearInterval(formulaRunTimer);
                 paintFormulaRun('busy');
                 formulaRunTimer = setInterval(function () { paintFormulaRun('busy'); }, 1000);
-                scheduleFormulaRefresh({ label: 'Formule…', full: true, sheet: activeFormulaSheet() }).then(function (ok) {
+                scheduleFormulaRefresh({ label: 'Formule…', full: true, sheet: sheet }).then(function (ok) {
                     if (ok) {
                         formulaEditPending = 0;
                         paintFormulaButton('Formule ovog sheeta su gotove. Drugi sheet otvori i klikni ponovo.');

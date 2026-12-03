@@ -607,6 +607,13 @@
                         if ($offerQty === null && $recapRow['predmer_kolicina'] !== null && $recapRow['predmer_kolicina'] !== '') {
                             $offerQty = (float) $recapRow['predmer_kolicina'];
                         }
+                        $offerNultaFi = \App\Support\NultaKalkulacija::percent($comparison, $offerLineId);
+                        $offerNultaCena = ($offerHasSelection && $offerCenaRaw !== null && empty($hidePredmerPrices))
+                            ? $offerCenaRaw
+                            : null;
+                        $offerNultaUkupno = ($offerNultaCena !== null && $offerQty !== null)
+                            ? round($offerNultaCena * $offerQty, 4)
+                            : null;
                         $offerRowView = $recapRow;
                         if ($offerQty !== null) {
                             $offerRowView['formula_kolicina'] = $offerQty;
@@ -624,6 +631,14 @@
                             'sheet' => trim((string) ($recapRow['source_sheet'] ?? '')),
                             'cena_fill' => ($offerUnit !== null && empty($hidePredmerPrices)) ? $fmtPrice($offerUnit) : null,
                             'applied_fi' => $offerMargin,
+                            'nulta' => [
+                                'fi_percent' => $offerNultaFi,
+                                'jm' => $recapRow['jm'] ?? null,
+                                'kolicina' => $offerQty,
+                                'cena' => $offerNultaCena,
+                                'ukupno' => $offerNultaUkupno,
+                                'isporuka' => $recapRow['predmer_isporuka'] ?? null,
+                            ],
                             'cmp_kinds' => implode(' ', array_values(array_unique(array_filter(array_merge(
                                 is_array($recapRow['filters'] ?? null) ? $recapRow['filters'] : [trim((string) ($recapRow['kind'] ?? 'ok'))],
                                 (! empty($recapRow['fali_materijal']) || ! empty($recapRow['fali_izvodjenje'])) ? ['fali_materijal'] : [],
@@ -757,6 +772,8 @@
                     'recapHeading' => '',
                     'offerCols' => ! empty($showPositionTracking) && ! $sheetIsRecap,
                     'offerByExcel' => $offerByExcel,
+                    'showNulta' => ! empty($showPositionTracking) && ! $sheetIsRecap,
+                    'nultaColumns' => $nultaColumns,
                     'offerCenaIndex' => $sheetIsRecap ? null : $blockFormulaCena,
                     'offerUkupnoIndex' => $sheetIsRecap ? null : $blockFormulaUk,
                     'offerKolIndex' => $sheetIsRecap ? null : $blockFormulaKol,
