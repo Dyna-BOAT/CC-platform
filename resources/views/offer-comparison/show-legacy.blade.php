@@ -4043,13 +4043,13 @@
         paintHistory(stampBidId);
     }
 
-    document.addEventListener('click', function (e) {
+    grid.addEventListener('click', function (e) {
         const btn = e.target.closest('.js-oc-stamp');
         if (!btn || !grid.contains(btn)) return;
         e.preventDefault();
         e.stopPropagation();
         startStampMode(btn);
-    });
+    }, true);
 
     // Capture kao „Selektuj ćelije”: na mousedown označi JC; blokiraj pick/dblclick.
     // Ne stavljati document capture stopPropagation — gasi event pre ovog handlera.
