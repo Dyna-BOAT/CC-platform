@@ -6882,7 +6882,6 @@ document.addEventListener('click', function (e) {
         // Kolone predmera (checkbox) — čuva se odmah, bez dugmeta Sačuvaj.
         const valueColumnsForm = document.querySelector('form.js-oc-value-columns');
         if (valueColumnsForm && !valueColumnsForm.querySelector('input[type="checkbox"][disabled]')) {
-            let valueColTimer = null;
             let valueColSaving = false;
             let valueColDirty = false;
             const valueColHint = valueColumnsForm.querySelector('.js-oc-value-columns-hint');
@@ -6932,7 +6931,7 @@ document.addEventListener('click', function (e) {
                     });
             }
             window.addEventListener('beforeunload', function (e) {
-                if (valueColTimer !== null || valueColSaving || valueColDirty) {
+                if (valueColSaving || valueColDirty) {
                     e.preventDefault();
                     e.returnValue = '';
                 }
@@ -6994,16 +6993,10 @@ document.addEventListener('click', function (e) {
                     paintPriceFormula();
                 }
                 if (e.target.type !== 'checkbox' && e.target.type !== 'radio' && e.target.tagName !== 'SELECT') return;
-                clearTimeout(valueColTimer);
-                valueColTimer = setTimeout(function () {
-                    valueColTimer = null;
-                    saveValueColumnsNow();
-                }, 250);
+                saveValueColumnsNow();
             });
             valueColumnsForm.addEventListener('submit', function (e) {
                 e.preventDefault();
-                clearTimeout(valueColTimer);
-                valueColTimer = null;
                 saveValueColumnsNow();
             });
         }
