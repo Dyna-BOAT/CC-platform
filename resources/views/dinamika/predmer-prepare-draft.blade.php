@@ -394,31 +394,51 @@
                                     @endforeach
                                 </select>
                             @endif
-                            <div class="border rounded p-1 mt-1 bg-warning bg-opacity-10 js-kat-new {{ $katAction === 'link' ? 'd-none' : '' }}"
-                                 style="min-width:220px;">
-                                <div class="small fw-semibold mb-1">Nova kategorija</div>
-                                <div class="d-flex gap-1 mb-1">
-                                    <select class="form-select form-select-sm js-kat-nivo" style="max-width:42%;">
-                                        <option value="vrsta" @selected($katPredlogNivo === 'vrsta' || $katPredlogNivo === '')>Vrsta</option>
-                                        <option value="pozicija" @selected($katPredlogNivo === 'pozicija')>Pozicija</option>
-                                        <option value="podpozicija" @selected($katPredlogNivo === 'podpozicija')>Podpozicija</option>
-                                        <option value="grupa" @selected($katPredlogNivo === 'grupa')>Grupa</option>
-                                    </select>
-                                    <input type="text"
-                                           class="form-control form-control-sm js-kat-sifra"
-                                           value="{{ $katPredlogSifra }}"
-                                           maxlength="10"
-                                           placeholder="Šifra"
-                                           title="Šifra u šifarniku">
+                            <button type="button"
+                                    class="btn btn-link btn-sm px-0 mt-1 js-kat-new-toggle"
+                                    title="Kreiraj novu kategoriju u šifarniku">
+                                + Nova kategorija
+                            </button>
+                            <div class="border rounded p-2 mt-1 bg-light js-kat-new d-none"
+                                 style="min-width:270px;">
+                                <div class="small fw-semibold mb-2">Kreiranje kategorije</div>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label small mb-1">Nivo</label>
+                                        <select class="form-select form-select-sm js-kat-nivo">
+                                            <option value="grupa" @selected($katPredlogNivo === 'grupa')>Grupa</option>
+                                            <option value="vrsta" @selected($katPredlogNivo === 'vrsta' || $katPredlogNivo === '')>Vrsta</option>
+                                            <option value="pozicija" @selected($katPredlogNivo === 'pozicija')>Pozicija</option>
+                                            <option value="podpozicija" @selected($katPredlogNivo === 'podpozicija')>Podpozicija</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-3">
+                                        <label class="form-label small mb-1">Šifra</label>
+                                        <input type="text"
+                                               class="form-control form-control-sm js-kat-sifra"
+                                               value="{{ $katPredlogSifra }}"
+                                               maxlength="64"
+                                               placeholder="Prva slobodna šifra">
+                                    </div>
+                                    <div class="col-12 col-md-5">
+                                        <label class="form-label small mb-1">Naziv</label>
+                                        <input type="text"
+                                               class="form-control form-control-sm js-kat-naziv"
+                                               value="{{ $katPredlogNaziv }}"
+                                               maxlength="255"
+                                               placeholder="Naziv kategorije">
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="button" class="btn btn-sm btn-outline-primary w-100 js-kat-add">
+                                            Kreiraj kategoriju
+                                        </button>
+                                    </div>
                                 </div>
-                                <textarea class="form-control form-control-sm js-kat-naziv"
-                                          rows="2"
-                                          maxlength="255"
-                                          placeholder="Naziv nove kategorije"
-                                          style="font-size:11px;">{{ $katPredlogNaziv }}</textarea>
-                                <button type="button" class="btn btn-sm btn-warning py-0 px-2 mt-1 js-kat-add">
-                                    Dodaj u šifarnik
-                                </button>
+                                <div class="small text-muted mt-2 js-kat-hint">
+                                    Roditelj se uzima iz trenutno izabranih lista (grupa → vrsta → pozicija).
+                                    Šifra se predlaže kao prva slobodna na tom nivou.
+                                </div>
+                                <div class="small text-danger mt-1 d-none js-kat-error"></div>
                             </div>
                             @if($katAction === 'link' && !empty($row['kat_label']))
                                 <div class="small text-success mt-1 js-kat-linked-label">{{ \Illuminate\Support\Str::limit($row['kat_label'], 70) }}</div>
@@ -875,6 +895,18 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    document.querySelectorAll('.js-kat-new-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tr = btn.closest('tr');
+            const box = tr?.querySelector('.js-kat-new');
+            if (!box) return;
+            box.classList.toggle('d-none');
+            if (!box.classList.contains('d-none')) {
+                box.querySelector('.js-kat-naziv')?.focus();
+            }
+        });
+    });
+
     document.querySelectorAll('.js-kat-add').forEach(btn => {
         btn.addEventListener('click', () => {
             const tr = btn.closest('tr');
@@ -887,20 +919,31 @@ document.addEventListener('DOMContentLoaded', function () {
             const nivo = box?.querySelector('.js-kat-nivo')?.value || 'vrsta';
             const naziv = (box?.querySelector('.js-kat-naziv')?.value || '').trim();
             const sifra = (box?.querySelector('.js-kat-sifra')?.value || '').trim();
+            const errorEl = box?.querySelector('.js-kat-error');
+            const showError = function (message) {
+                if (errorEl) {
+                    errorEl.textContent = message;
+                    errorEl.classList.remove('d-none');
+                }
+            };
+            if (errorEl) {
+                errorEl.textContent = '';
+                errorEl.classList.add('d-none');
+            }
             if (!naziv) {
-                alert('Unesi naziv nove kategorije.');
+                showError('Unesite naziv kategorije.');
                 return;
             }
             if (nivo === 'grupa' && !sifra) {
-                alert('Za novu grupu unesi šifru.');
+                showError('Za novu grupu unesite šifru.');
                 return;
             }
             if (nivo !== 'grupa' && !grupa) {
-                alert('Prvo izaberi grupu radova, pa dodaj kategoriju u šifarnik.');
+                showError('Prvo izaberite grupu radova.');
                 return;
             }
             if (nivo === 'podpozicija' && !poz) {
-                alert('Za podpoziciju prvo izaberi (ili dodaj) poziciju.');
+                showError('Za podpoziciju prvo izaberite poziciju.');
                 return;
             }
             btn.disabled = true;
@@ -929,15 +972,19 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                     return applyKategorijaToRow(tr, data.item).then(() => {
                         if (box) {
-                            box.classList.remove('bg-warning');
                             box.classList.add('border-success');
                             const title = box.querySelector('.fw-semibold');
-                            if (title) title.textContent = 'Dodato u šifarnik';
+                            if (title) title.textContent = 'Kategorija je kreirana';
+                            if (errorEl) {
+                                errorEl.textContent = 'Kategorija je dodata u šifarnik i primenjena na ovu stavku.';
+                                errorEl.classList.remove('d-none', 'text-danger');
+                                errorEl.classList.add('text-success');
+                            }
                         }
                         btn.remove();
                     });
                 })
-                .catch(err => alert(err.message || String(err)))
+                .catch(err => showError(err.message || String(err)))
                 .finally(() => { btn.disabled = false; });
         });
     });
