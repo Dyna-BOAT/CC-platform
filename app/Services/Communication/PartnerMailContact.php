@@ -108,8 +108,7 @@ class PartnerMailContact
             ->whereNull('user_id')
             ->where(function ($query) {
                 $query->whereNull('project_id')
-                    ->orWhere('project_id', '')
-                    ->orWhere('project_id', '0');
+                    ->orWhere('project_id', 0);
             })
             ->update(['project_id' => $project->id]);
 
