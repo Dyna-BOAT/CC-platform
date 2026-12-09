@@ -20,6 +20,7 @@ class PredmerPrepareForAiService
         private readonly PredmerExcelReader $excelReader,
         private readonly PredmerZipExtractor $zipExtractor,
         private readonly PredmerRowNormalizer $normalizer,
+        private readonly PredmerRowMerger $rowMerger,
         private readonly PredmerRowSorter $sorter,
         private readonly PredmerQuantityResolver $quantityResolver,
         private readonly PredmerAiEnrichmentAgent $aiAgent,
@@ -226,7 +227,11 @@ class PredmerPrepareForAiService
             throw new \RuntimeException('Nijedan red predmera nije prepoznat za izabrane grupe (sheet-ove).');
         }
 
-        $rows = $this->quantityResolver->resolve($this->sorter->sort($normalized));
+        // Jedna Excel pozicija često zauzima više fizičkih redova: nastavak opisa,
+        // dimenzija/podpozicija, JM i količina. Prvo ih spojimo, pa tek onda
+        // sortiramo i rešavamo konačnu količinu.
+        $merged = $this->rowMerger->merge($normalized);
+        $rows = $this->quantityResolver->resolve($this->sorter->sort($merged));
         usort($rows, function (array $a, array $b): int {
             $file = strcmp((string) ($a['source_file'] ?? ''), (string) ($b['source_file'] ?? ''));
             if ($file !== 0) {
