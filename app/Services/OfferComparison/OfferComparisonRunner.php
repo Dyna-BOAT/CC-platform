@@ -1772,7 +1772,14 @@ class OfferComparisonRunner
                 if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
                     continue;
                 }
-                $name = substr(sha1($bytes), 0, 16).'.jpg';
+                $mime = strtolower(trim((string) ($image['mime'] ?? 'image/jpeg')));
+                $extension = match ($mime) {
+                    'image/png' => 'png',
+                    'image/gif' => 'gif',
+                    'image/webp' => 'webp',
+                    default => 'jpg',
+                };
+                $name = substr(sha1($bytes), 0, 16).'.'.$extension;
                 if (! is_file($dir.'/'.$name)) {
                     file_put_contents($dir.'/'.$name, $bytes);
                 }

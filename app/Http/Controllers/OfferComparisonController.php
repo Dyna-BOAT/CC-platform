@@ -1239,7 +1239,7 @@ class OfferComparisonController extends Controller
     public function gridImage(OfferComparison $comparison, string $file)
     {
         $file = basename($file);
-        if (! preg_match('/^[a-f0-9]{16}\.jpg$/', $file)) {
+        if (! preg_match('/^[a-f0-9]{16}\.(?:jpg|jpeg|png|gif|webp)$/i', $file)) {
             abort(404);
         }
         $path = storage_path('app/offer-comparisons/'.$comparison->id.'/grid/'.$file);
@@ -1247,7 +1247,7 @@ class OfferComparisonController extends Controller
             abort(404);
         }
 
-        return response()->file($path, ['Content-Type' => 'image/jpeg']);
+        return response()->file($path, ['Content-Type' => mime_content_type($path) ?: 'application/octet-stream']);
     }
 
     public function activities(OfferComparison $comparison, OfferComparisonActivityLogger $logger)
@@ -4293,6 +4293,7 @@ class OfferComparisonController extends Controller
         }
 
         foreach ($lineList as $line) {
+            $line->setRelation('comparison', $comparison);
             if (! $line->in_predmer) {
                 continue;
             }
@@ -4302,7 +4303,7 @@ class OfferComparisonController extends Controller
             if ($this->lineLooksLikeObracun($comparison, $line)) {
                 continue;
             }
-            if (! $this->lineHasObradaOpis($line)) {
+            if (! $this->lineHasObradaOpis($line, $comparison)) {
                 continue;
             }
             $opis = trim((string) ($line->opis ?? ''));
@@ -4389,16 +4390,41 @@ class OfferComparisonController extends Controller
     /**
      * Prava pozicija ima šifru ili opis (ne prazan nosač).
      */
-    private function lineHasObradaOpis(OfferComparisonLine $line): bool
+    private function lineHasObradaOpis(OfferComparisonLine $line, ?OfferComparison $comparison = null): bool
     {
         if (trim((string) ($line->sifra ?? '')) !== '') {
             return true;
         }
-        $opis = trim((string) ($line->opis ?? ''));
+        $opis = $this->resolveObradaOpis($line);
 
         return $opis !== ''
             && preg_match('/obra[cč]un/ui', $opis) !== 1
             && preg_match('/\bukupno\s*:?\s*$/ui', $opis) !== 1;
+    }
+
+    /**
+     * Opis je obično već u liniji, ali kod ručnih kalkulacija može ostati samo
+     * u Excel grid ćeliji dok se pozicija ne osveži iz grida.
+     */
+    private function resolveObradaOpis(OfferComparisonLine $line): string
+    {
+        $opis = trim((string) ($line->opis ?? ''));
+        if ($opis !== '') {
+            return $opis;
+        }
+
+        $comparison = $comparison ?: ($line->relationLoaded('comparison') ? $line->comparison : null);
+        if (! $comparison) {
+            return '';
+        }
+        foreach ($this->headerIndexesForKind($comparison, $line, 'opis') as $index) {
+            $fromGrid = trim((string) ($this->gridTextAt($comparison, $line, $index) ?? ''));
+            if ($fromGrid !== '') {
+                return $fromGrid;
+            }
+        }
+
+        return '';
     }
 
     private function clearObracunCarrierFields(OfferComparisonLine $obracun): void
@@ -5779,6 +5805,16 @@ class OfferComparisonController extends Controller
                     ->with('error', 'Ručna kalkulacija sa oznakom „'.$label.'” već postoji.');
             }
 
+            // JM/količina često postoje u Excel ćelijama, ali još nisu upisani
+            // u offer_comparison_lines. Dopuni ih pre nego što ručna kalkulacija
+            // napravi svoje vrednosti, da stavke sa opisom + JM + količinom ne
+            // ostanu označene kao „nije pozicija“.
+            $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+            $blobStore->hydrateAll($comparison);
+            $comparison->refresh();
+            $gridLines = $comparison->lines()->where('in_predmer', true)->get();
+            $this->backfillObradaPositionsFromGrid($comparison, $gridLines);
+
             $maxOrder = (int) $comparison->bids()->max('sort_order');
             $bid = OfferComparisonBid::create([
                 'offer_comparison_id' => $comparison->id,
@@ -6891,7 +6927,7 @@ class OfferComparisonController extends Controller
             }
         }
 
-        if (! $this->lineHasObradaOpis($target)) {
+        if (! $this->lineHasObradaOpis($target, $comparison)) {
             return ['ok' => false, 'message' => 'Pozicija mora imati opis ili šifru (Obračun red nije pozicija).'];
         }
 

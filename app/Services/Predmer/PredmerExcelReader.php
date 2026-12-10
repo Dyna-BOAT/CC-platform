@@ -1054,14 +1054,21 @@ class PredmerExcelReader
      */
     private function shrinkImage(string $bytes): ?array
     {
-        if (! function_exists('imagecreatefromstring')) {
-            $info = @getimagesizefromstring($bytes);
+        $info = @getimagesizefromstring($bytes);
+        $mime = is_array($info) ? strtolower((string) ($info['mime'] ?? '')) : '';
 
-            return is_array($info) ? ['bytes' => $bytes, 'mime' => (string) ($info['mime'] ?? 'image/png')] : null;
+        if (! function_exists('imagecreatefromstring')) {
+            return is_array($info) ? ['bytes' => $bytes, 'mime' => $mime !== '' ? $mime : 'image/png'] : null;
+        }
+
+        // imagecreatefromstring() može postojati i bez JPEG codec-a u GD-u.
+        // U tom slučaju ne pokušavaj dekodiranje — sačuvaj originalni binar.
+        if ($mime === 'image/jpeg' && ! $this->gdSupportsJpeg()) {
+            return ['bytes' => $bytes, 'mime' => $mime];
         }
         $src = @imagecreatefromstring($bytes);
         if ($src === false) {
-            return null;
+            return is_array($info) ? ['bytes' => $bytes, 'mime' => $mime !== '' ? $mime : 'image/png'] : null;
         }
         $width = imagesx($src);
         $height = imagesy($src);
@@ -1077,6 +1084,16 @@ class PredmerExcelReader
         imagedestroy($src);
 
         return $encoded;
+    }
+
+    private function gdSupportsJpeg(): bool
+    {
+        if (function_exists('imagecreatefromjpeg')) {
+            return true;
+        }
+
+        return defined('IMG_JPG') && function_exists('imagetypes')
+            && (imagetypes() & IMG_JPG) === IMG_JPG;
     }
 
     /**
