@@ -23,13 +23,9 @@
         @endif
     </div>
 
-    @if(!empty($fromProjectPredmer) && $project)
+    @if(!empty($fromProjectPredmer) && $project && empty($projectAnalysisMissingSource))
         <div class="alert alert-light border small mb-3">
-            Ovde birate dokumente finalne verzije i ponude za uparivanje.
-            Dodavanje kategorija (nova grupa radova, šifra i naziv) i veza stavki sa dinamikom izvođenja su na
-            <a href="{{ route('dinamika.predmer-prepare', $project) }}">pripremi predmera</a>
-            i na
-            <a href="{{ route('dinamika.manage', $project) }}">dinamici izvođenja</a>.
+            Kolone ulaznog predmera i nulta kalkulacija preuzimaju se iz objavljene, odobrene izlazne ponude.
         </div>
     @endif
 
@@ -42,6 +38,12 @@
         </div>
     @endif
 
+    @if(!empty($projectAnalysisMissingSource))
+        <div class="alert alert-warning">
+            Nema objavljenog grida označenog kao odobrena izlazna ponuda.
+            Projektna analiza ne traži Excel fajlove: kolone ulaznog predmera i nulta kalkulacija dolaze iz tog grida.
+        </div>
+    @else
     <form method="POST" action="{{ route('offer-comparison.store') }}" enctype="multipart/form-data" id="oc-form">
         @csrf
         <input type="hidden" name="tender_id" value="{{ $tenderId }}">
@@ -237,6 +239,7 @@
             <button type="submit" class="btn btn-primary" id="oc-submit-btn">{{ (($tender ?? null) && count($preselectedDokumentIds ?? []) === 0) ? 'Otvori predmer' : 'Uporedi sada' }}</button>
         </div>
     </form>
+    @endif
 </div>
 
 {{-- Dijalog: nema predmera (samo bez tendera može nastaviti bez) --}}

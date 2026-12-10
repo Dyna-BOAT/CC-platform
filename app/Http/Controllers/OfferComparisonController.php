@@ -36,6 +36,7 @@ use App\Support\CellNoteHistory;
 use App\Support\ExcelSheetCopy;
 use App\Support\LocalizedNumber;
 use App\Support\ManualCalcPrice;
+use App\Support\NultaKalkulacija;
 use App\Support\OfferComparisonSource;
 use App\Support\OfferPriceFormat;
 use App\Support\PredmerFiSplit;
@@ -197,7 +198,8 @@ class OfferComparisonController extends Controller
             'canDeleteTenderComparisons',
             'canManagePredmerSource',
             'predmerSource',
-            'scopedList'
+            'scopedList',
+            'projectAnalysisOnly'
         ));
     }
 
@@ -338,16 +340,37 @@ class OfferComparisonController extends Controller
             $projectId = $project->id;
         }
 
-        // Aktivni projekat ima jednu jedinu projektnu analizu. Tenderski grid
-        // i dalje može imati više poređenja.
+        // Projektna analiza ne bira fajlove. Kolone ulaznog predmera i nulta
+        // kalkulacija dolaze iz objavljenog grida odobrene izlazne ponude.
         if ($request->boolean('predmer_projekat') && $projectId) {
-            $existingProjectAnalysis = $this->projectAnalysis((int) $projectId);
-            if ($existingProjectAnalysis) {
-                return redirect()
-                    ->route('offer-comparison.show', $existingProjectAnalysis)
-                    ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
+            $opened = $this->openOrCreateProjectAnalysis(
+                $request,
+                (int) $projectId,
+                $tenderId ? (int) $tenderId : null
+            );
+            if ($opened) {
+                return $opened;
             }
 
+            return view('offer-comparison.create', [
+                'tender' => $tender,
+                'project' => $project,
+                'tenderId' => $tenderId,
+                'projectId' => $projectId,
+                'partners' => collect(),
+                'grupeRadova' => collect(),
+                'grupeZaFilter' => collect(),
+                'grupaId' => $grupaId,
+                'listaDocs' => collect(),
+                'hasContext' => true,
+                'preselectedDokumentIds' => [],
+                'tenderPredmerFiles' => [],
+                'tenderPredmerError' => null,
+                'fromProjectPredmer' => true,
+                'finalVersion' => null,
+                'dobijenNotice' => null,
+                'projectAnalysisMissingSource' => true,
+            ]);
         }
 
         $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv', 'pib']);
@@ -483,6 +506,29 @@ class OfferComparisonController extends Controller
     public function store(Request $request, OfferComparisonRunner $runner)
     {
         $this->ensureTables();
+
+        if ($request->boolean('predmer_projekat')) {
+            $projectId = (int) ($request->input('project_id') ?: 0);
+            $tenderId = (int) ($request->input('tender_id') ?: 0);
+            if ($projectId <= 0 && $tenderId > 0) {
+                $projectId = (int) (Project::query()->where('tender_id', $tenderId)->value('id') ?: 0);
+            }
+            if ($projectId > 0) {
+                $opened = $this->openOrCreateProjectAnalysis(
+                    $request,
+                    $projectId,
+                    $tenderId > 0 ? $tenderId : null
+                );
+                if ($opened) {
+                    return $opened;
+                }
+
+                return back()->withInput()->with(
+                    'error',
+                    'Nema objavljenog grida označenog kao odobrena izlazna ponuda iz kog može da se otvori projektna analiza.'
+                );
+            }
+        }
 
         $data = $request->validate([
             'title' => 'nullable|string|max:255',
@@ -661,44 +707,8 @@ class OfferComparisonController extends Controller
             $data['predmer_file_ids'] ?? []
         ))));
 
-        if (! $predmerFileId && ! $hasPredmerUpload) {
-            // Faza 2: prefer uvezeni projektni BOQ (iz izlazne) nad Drive finalnom verzijom
-            if ($request->boolean('predmer_projekat') && ! empty($data['project_id'])) {
-                $projectForBoq = Project::query()->find($data['project_id']);
-                if ($projectForBoq) {
-                    $localBoqFiles = app(\App\Services\Predmer\PredmerLocalUploadService::class)
-                        ->listFiles($projectForBoq);
-                    $excelBoq = collect($localBoqFiles)->first(
-                        static fn (array $f) => in_array($f['extension'] ?? '', ['xlsx', 'xls', 'xlsm', 'csv'], true)
-                            && is_file($f['local_path'] ?? '')
-                    );
-                    if (is_array($excelBoq)) {
-                        $projectLocalPredmerPath = $excelBoq['local_path'];
-                        $predmerNameFromOffer = $excelBoq['name'] ?? 'Predmer projekta';
-                    }
-                }
-            }
-
-            if (! $projectLocalPredmerPath && $hasTender && $request->boolean('predmer_projekat')) {
-                $tenderForPredmer = Tender::find($data['tender_id']);
-                $pack = $tenderForPredmer ? $this->finalVersionDocuments($tenderForPredmer) : ['files' => []];
-                $wanted = array_flip($selectedFinalIds);
-                $tenderPredmerDocs = array_values(array_filter(
-                    $pack['files'],
-                    static fn (array $doc) => isset($wanted[(string) ($doc['file_id'] ?? '')])
-                ));
-                if ($tenderPredmerDocs === []) {
-                    return back()->withInput()->with(
-                        'error',
-                        'Izaberi bar jedan dokument iz finalne verzije tendera (ili uvezi predmer u projekat).'
-                    );
-                }
-                $fromTenderDocs = true;
-                $predmerFileId = $tenderPredmerDocs[0]['file_id'];
-                $predmerUrlFromOffer = $tenderPredmerDocs[0]['url'];
-                $predmerNameFromOffer = $tenderPredmerDocs[0]['name']
-                    .(count($tenderPredmerDocs) > 1 ? ' (+'.(count($tenderPredmerDocs) - 1).')' : '');
-            } elseif (! $projectLocalPredmerPath && $hasTender) {
+        if (! $request->boolean('predmer_projekat') && ! $predmerFileId && ! $hasPredmerUpload) {
+            if ($hasTender) {
                 $tenderForPredmer = Tender::find($data['tender_id']);
                 $availableTenderPredmerDocs = $tenderForPredmer
                     ? $this->predmerFilesFromTenderDokumentacija($tenderForPredmer)
@@ -756,28 +766,18 @@ class OfferComparisonController extends Controller
         }
 
         if ($request->boolean('predmer_projekat') && $projectId) {
-            $existingProjectAnalysis = $this->projectAnalysis((int) $projectId);
-            if ($existingProjectAnalysis) {
-                return redirect()
-                    ->route('offer-comparison.show', $existingProjectAnalysis)
-                    ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
-            }
-
-            // Projektna analiza se ne pravi ponovnim čitanjem fajlova. Njena
-            // osnova je već objavljen i odobren grid izlazne ponude.
-            $approvedGrid = $this->approvedOutgoingGridSource((int) ($tenderId ?: 0), (int) $projectId);
-            if (! $approvedGrid) {
-                return back()->withInput()->with(
-                    'error',
-                    'Nema objavljenog grida označenog kao odobrena izlazna ponuda iz kog može da se otvori projektna analiza.'
-                );
-            }
-
-            return $this->createProjectAnalysisFromApprovedGrid(
+            $opened = $this->openOrCreateProjectAnalysis(
                 $request,
-                $approvedGrid,
                 (int) $projectId,
                 $tenderId ? (int) $tenderId : null
+            );
+            if ($opened) {
+                return $opened;
+            }
+
+            return back()->withInput()->with(
+                'error',
+                'Nema objavljenog grida označenog kao odobrena izlazna ponuda iz kog može da se otvori projektna analiza.'
             );
         }
 
@@ -7793,8 +7793,30 @@ class OfferComparisonController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     * @return \Illuminate\Http\RedirectResponse|null
      */
+    private function openOrCreateProjectAnalysis(Request $request, int $projectId, ?int $tenderId)
+    {
+        $existingProjectAnalysis = $this->projectAnalysis($projectId);
+        if ($existingProjectAnalysis) {
+            return redirect()
+                ->route('offer-comparison.show', $existingProjectAnalysis)
+                ->with('success', 'Otvorena je postojeća projektna analiza.');
+        }
+
+        $approvedGrid = $this->approvedOutgoingGridSource($tenderId, $projectId);
+        if (! $approvedGrid) {
+            return null;
+        }
+
+        return $this->createProjectAnalysisFromApprovedGrid(
+            $request,
+            $approvedGrid,
+            $projectId,
+            $tenderId
+        );
+    }
+
     private function projectAnalysis(int $projectId): ?OfferComparison
     {
         return OfferComparison::query()
@@ -7855,18 +7877,28 @@ class OfferComparisonController extends Controller
         int $projectId,
         ?int $tenderId
     ) {
-        $source->load(['lines']);
+        $source->load(['lines.values', 'bids']);
         app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($source);
 
         $sourceMeta = is_array($source->meta) ? $source->meta : [];
         $sourcePonudaId = (int) data_get($sourceMeta, 'izlazna_ponuda_id', 0);
         $meta = $sourceMeta;
-        unset($meta['izlazna_ponuda_id'], $meta['izlazna_ponuda_file_id'], $meta['izlazna_draft_id']);
+        unset(
+            $meta['izlazna_ponuda_id'],
+            $meta['izlazna_ponuda_file_id'],
+            $meta['izlazna_draft_id'],
+            $meta['pecat_linije'],
+            $meta['izbor_fi'],
+            $meta['jc_izmena_pick'],
+            $meta['jc_izmena_amount'],
+            $meta['price_slot_picks']
+        );
         $meta['realization_analysis'] = true;
         $meta['predmer_source'] = 'approved_outgoing_grid';
         $meta['project_analysis_source_comparison_id'] = (int) $source->id;
         $meta['project_analysis_source_ponuda_id'] = $sourcePonudaId ?: null;
         $meta['project_analysis_zero_columns'] = true;
+        $meta['project_analysis_nulta'] = $this->snapshotApprovedNulta($source);
 
         try {
             $comparison = DB::transaction(function () use ($request, $source, $projectId, $tenderId, $meta) {
@@ -7911,6 +7943,20 @@ class OfferComparisonController extends Controller
                     $comparison->meta['nulta_fi'] = $remapped;
                 }
 
+                $nultaSnapshot = is_array($comparison->meta['project_analysis_nulta'] ?? null)
+                    ? $comparison->meta['project_analysis_nulta']
+                    : [];
+                if ($nultaSnapshot !== []) {
+                    $remappedNulta = [];
+                    foreach ($nultaSnapshot as $oldLineId => $value) {
+                        $newLineId = $lineIdMap[(string) $oldLineId] ?? null;
+                        if ($newLineId && is_array($value)) {
+                            $remappedNulta[(string) $newLineId] = $value;
+                        }
+                    }
+                    $comparison->meta['project_analysis_nulta'] = $remappedNulta;
+                }
+
                 $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
                 $comparison->meta = $blobStore->replaceAllAndStripMeta($comparison, $comparison->meta);
                 $comparison->update([
@@ -7930,6 +7976,52 @@ class OfferComparisonController extends Controller
         return redirect()
             ->route('offer-comparison.show', $comparison)
             ->with('success', 'Projektna analiza je otvorena iz odobrenog izlaznog grida, sa predmerom i nultim kolonama.');
+    }
+
+    /**
+     * Nulta jedinična iz odobrenog grida, pre kopiranja (ključevi su stari ID-jevi linija).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function snapshotApprovedNulta(OfferComparison $source): array
+    {
+        $composed = app(OfferComparisonComposer::class)->compose($source);
+        $byId = [];
+        foreach ($composed['lines'] as $row) {
+            $byId[(int) ($row['line_id'] ?? 0)] = $row;
+        }
+
+        $out = [];
+        foreach ($source->lines as $line) {
+            $row = $byId[(int) $line->id] ?? null;
+            if (! is_array($row)) {
+                continue;
+            }
+            $bidIds = is_array($row['source_bid_ids'] ?? null) ? $row['source_bid_ids'] : [];
+            if ($bidIds === [] && empty($row['source_bid_id'])) {
+                continue;
+            }
+            if (! isset($row['cena']) || ! is_numeric($row['cena'])) {
+                continue;
+            }
+            $cena = round((float) $row['cena'], 4);
+            $qty = $line->predmer_kolicina !== null ? (float) $line->predmer_kolicina : null;
+            $fi = NultaKalkulacija::percent($source, (int) $line->id);
+            $payload = [
+                'cena' => $cena,
+                'ukupno' => $qty !== null ? round($cena * $qty, 4) : null,
+                'fi_percent' => $fi,
+                'jm' => $line->jm,
+                'kolicina' => $qty,
+                'isporuka' => $line->predmer_isporuka,
+            ];
+            $out[(string) $line->id] = array_filter(
+                $payload,
+                static fn ($value) => $value !== null && $value !== ''
+            );
+        }
+
+        return $out;
     }
 
     private function collectListaDocuments(?int $tenderId, ?int $projectId, ?int $grupaId = null, bool $excelOnly = false)

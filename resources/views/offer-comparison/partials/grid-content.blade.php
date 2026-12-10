@@ -614,6 +614,19 @@
                         $offerNultaUkupno = ($offerNultaCena !== null && $offerQty !== null)
                             ? round($offerNultaCena * $offerQty, 4)
                             : null;
+                        if (empty($hidePredmerPrices)) {
+                            $frozenNulta = \App\Support\NultaKalkulacija::overlay(
+                                $comparison,
+                                $offerLineId,
+                                $offerNultaCena,
+                                $offerNultaUkupno,
+                                $offerNultaFi,
+                                $offerQty
+                            );
+                            $offerNultaCena = $frozenNulta['cena'];
+                            $offerNultaUkupno = $frozenNulta['ukupno'];
+                            $offerNultaFi = $frozenNulta['fi_percent'];
+                        }
                         $offerRowView = $recapRow;
                         if ($offerQty !== null) {
                             $offerRowView['formula_kolicina'] = $offerQty;
@@ -1974,6 +1987,19 @@
                                     $nultaPercent = \App\Support\NultaKalkulacija::percent($comparison, (int) $lineId);
                                     $nultaRaw = ($hasOfferSelection && $composedCenaRaw !== null && empty($hidePredmerPrices)) ? $composedCenaRaw : null;
                                     $nultaUkupno = ($nultaRaw !== null && $formulaQty !== null) ? round($nultaRaw * $formulaQty, 4) : null;
+                                    if (empty($hidePredmerPrices)) {
+                                        $frozenNultaRow = \App\Support\NultaKalkulacija::overlay(
+                                            $comparison,
+                                            (int) $lineId,
+                                            $nultaRaw,
+                                            $nultaUkupno,
+                                            $nultaPercent,
+                                            $formulaQty
+                                        );
+                                        $nultaRaw = $frozenNultaRow['cena'];
+                                        $nultaUkupno = $frozenNultaRow['ukupno'];
+                                        $nultaPercent = $frozenNultaRow['fi_percent'];
+                                    }
                                     $nultaFiText = $nultaPercent === null
                                         ? 'nije unesen'
                                         : ('FI '.(abs($nultaPercent - round($nultaPercent)) < 0.0001

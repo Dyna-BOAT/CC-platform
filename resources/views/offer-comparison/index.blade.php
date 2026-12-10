@@ -17,6 +17,8 @@
             <p class="text-muted mb-0 small">
                 @if(($predmerSource ?? 'drive') === 'local')
                     Nova analiza prima samo fajlove otpremljene sa računara.
+                @elseif(!empty($projectAnalysisOnly))
+                    Projektna analiza ne bira fajlove. Kolone ulaznog predmera i nulta kalkulacija dolaze iz objavljenog grida odobrene izlazne ponude.
                 @elseif($tender)
                     Poređenja ovog tendera. Predmer se uzima iz tenderske dokumentacije, ponude sa liste upita.
                 @elseif($project)
@@ -216,6 +218,21 @@
     @endphp
     <div class="card mb-4">
         <div class="card-body">
+            @if(!empty($projectAnalysisOnly))
+                <h5 class="fw-semibold mb-2">Projektna analiza</h5>
+                <p class="small text-muted mb-3">
+                    Ne biraju se Excel fajlovi ni ponude sa liste upita.
+                    Otvaraju se kolone ulaznog predmera i nulta kalkulacija iz grida koji je objavljen i označen kao odobrena izlazna ponuda.
+                </p>
+                <a href="{{ route('offer-comparison.create', array_filter([
+                        'tender_id' => $tenderId,
+                        'project_id' => $projectId,
+                        'predmer_projekat' => 1,
+                    ])) }}"
+                   class="btn btn-primary">
+                    Otvori projektnu analizu
+                </a>
+            @else
             <h5 class="fw-semibold mb-3">Novo poređenje</h5>
             <form method="GET" action="{{ route('offer-comparison.create') }}" class="row g-3 align-items-end" id="oc-hub-form">
                 <div class="{{ $ocOnTender ? 'col-md-10' : 'col-md-5' }}">
@@ -296,12 +313,15 @@
                 </div>
                 @endif
             @endif
+            @endif
         </div>
     </div>
 
     <div class="d-flex justify-content-between align-items-center mb-2">
         <h5 class="mb-0">
-            @if($tender)
+            @if(!empty($projectAnalysisOnly))
+                Projektna analiza{{ $project ? ' — '.$project->name : '' }}
+            @elseif($tender)
                 Poređenja tendera {{ $tender->name }}
             @elseif($project)
                 Poređenja projekta {{ $project->name }}

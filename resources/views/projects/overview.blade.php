@@ -409,7 +409,7 @@
                     <p class="card-text text-muted small flex-grow-1">
                         {{ $analizaDocsOnly
                             ? 'Evidencija postojanja ponuda i saglasnosti, bez pristupa dokumentima i cenama'
-                            : 'Nova uporedna analiza (grid) — predmer i Excel ponude po grupama radova, kao na tenderu za izlaznu ponudu' }}
+                            : 'Projektna analiza preuzima kolone ulaznog predmera i nultu kalkulaciju iz objavljene, odobrene izlazne ponude. Fajlovi se ne biraju.' }}
                     </p>
                     <div class="d-grid gap-2">
                         @if($analizaDocsOnly)

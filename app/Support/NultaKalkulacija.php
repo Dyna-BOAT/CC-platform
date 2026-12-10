@@ -9,6 +9,50 @@ use App\Models\Tender;
 /** Jedan FI po stavci, na nultu jediničnu. Nije na ponudi. */
 final class NultaKalkulacija
 {
+    /**
+     * Nulta jedinična sačuvana pri otvaranju projektne analize, bez ponuda.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function frozen(OfferComparison $comparison, int $lineId): ?array
+    {
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $saved = is_array($meta['project_analysis_nulta'] ?? null) ? $meta['project_analysis_nulta'] : [];
+        $row = $saved[(string) $lineId] ?? null;
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Ako postoji snimak nulte kalkulacije, on zamenjuje cenu iz ponuda.
+     *
+     * @return array{cena: ?float, ukupno: ?float, fi_percent: ?float}
+     */
+    public static function overlay(
+        OfferComparison $comparison,
+        int $lineId,
+        ?float $cena,
+        ?float $ukupno,
+        ?float $fi,
+        ?float $qty
+    ): array {
+        $frozen = self::frozen($comparison, $lineId);
+        if ($frozen === null) {
+            return ['cena' => $cena, 'ukupno' => $ukupno, 'fi_percent' => $fi];
+        }
+        if (isset($frozen['cena']) && is_numeric($frozen['cena'])) {
+            $cena = (float) $frozen['cena'];
+            $ukupno = $qty !== null
+                ? round($cena * $qty, 4)
+                : (isset($frozen['ukupno']) && is_numeric($frozen['ukupno']) ? (float) $frozen['ukupno'] : null);
+        }
+        if (isset($frozen['fi_percent']) && is_numeric($frozen['fi_percent'])) {
+            $fi = (float) $frozen['fi_percent'];
+        }
+
+        return ['cena' => $cena, 'ukupno' => $ukupno, 'fi_percent' => $fi];
+    }
+
     public static function percent(OfferComparison $comparison, int $lineId): ?float
     {
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
