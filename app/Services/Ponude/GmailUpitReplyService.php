@@ -28,11 +28,21 @@ class GmailUpitReplyService
     public function replies(User $user, ListaPonuda $upit, bool $includeSent = false): array
     {
         $sentAt = $upit->email_sent_at ?? $upit->created_at ?? now();
+        $senderEmails = $this->senderEmailsForUpit($upit);
 
-        return $this->messagesForSubject($user, (string) $upit->email_subject, $sentAt, $includeSent);
+        return $this->messagesForSubject($user, (string) $upit->email_subject, $sentAt, $includeSent, $senderEmails);
     }
 
-    public function messagesForSubject(User $user, string $subject, \DateTimeInterface $sentAt, bool $includeSent = false): array
+    /**
+     * @param  list<string>|null  $senderEmails  Ako je prosleđeno, zadržavaju se samo poruke tih pošiljalaca.
+     */
+    public function messagesForSubject(
+        User $user,
+        string $subject,
+        \DateTimeInterface $sentAt,
+        bool $includeSent = false,
+        ?array $senderEmails = null
+    ): array
     {
         if (! filled($user->google_refresh_token)) {
             throw new \RuntimeException('Gmail nalog nije povezan.');
@@ -85,6 +95,9 @@ class GmailUpitReplyService
             if (AppSentMailCatalog::normalize($subject) !== AppSentMailCatalog::normalize((string) ($headers['subject'] ?? ''))) {
                 continue;
             }
+            if ($senderEmails !== null && $senderEmails !== [] && ! $this->headerContainsSender($headers['from'] ?? '', $senderEmails)) {
+                continue;
+            }
             $body = $this->plainBody($payload);
             if ($body === '') {
                 $body = trim((string) $message->getSnippet());
@@ -125,6 +138,54 @@ class GmailUpitReplyService
         }
 
         return $this->organizeConversations($replies);
+    }
+
+    /**
+     * Uz novi upit snapshot sadrži samo primaoce jedne firme. Kod starog
+     * zbirnog zapisa filtriramo samo ako možemo pouzdano da nađemo red tog
+     * partnera; u suprotnom ostavljamo staro ponašanje po predmetu.
+     *
+     * @return list<string>|null
+     */
+    private function senderEmailsForUpit(ListaPonuda $upit): ?array
+    {
+        $rows = is_array($upit->email_recipients) ? $upit->email_recipients : [];
+        if ($rows === []) {
+            return null;
+        }
+
+        $partnerId = (int) ($upit->poslovni_partner_id ?? 0);
+        $matchingRows = array_values(array_filter(
+            $rows,
+            fn ($row) => is_array($row) && $partnerId > 0 && (int) ($row['id'] ?? 0) === $partnerId
+        ));
+        if (count($matchingRows) !== 1) {
+            if (count($rows) !== 1 || ! is_array($rows[0])) {
+                return null;
+            }
+            $matchingRows = [$rows[0]];
+        }
+
+        $emails = (array) ($matchingRows[0]['selected_emails'] ?? $matchingRows[0]['emails'] ?? []);
+        $emails = array_values(array_unique(array_filter(array_map(
+            static fn ($email) => mb_strtolower(trim((string) $email)),
+            $emails
+        ), static fn (string $email) => filter_var($email, FILTER_VALIDATE_EMAIL) !== false)));
+
+        return $emails !== [] ? $emails : null;
+    }
+
+    /**
+     * Gmail From zaglavlje može biti samo email ili „Naziv <email>“.
+     *
+     * @param  list<string>  $senderEmails
+     */
+    private function headerContainsSender(string $from, array $senderEmails): bool
+    {
+        preg_match('/<([^>]+)>/', $from, $match);
+        $email = mb_strtolower(trim((string) ($match[1] ?? $from)));
+
+        return in_array($email, $senderEmails, true);
     }
 
     /**

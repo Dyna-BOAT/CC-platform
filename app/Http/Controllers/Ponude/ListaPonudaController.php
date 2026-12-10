@@ -2024,7 +2024,10 @@ class ListaPonudaController extends Controller
         }
 
         // Get selected partners and categories
-        $partnerIds = (array) $request->input('poslovni_partneri_id', []);
+        $partnerIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) $request->input('poslovni_partneri_id', [])),
+            fn (int $partnerId) => $partnerId > 0
+        )));
         $grupaId = $request->input('grupa_radova_id'); // Single value, not array
         $vrstaIds = (array) $request->input('vrste_radova_id', []);
         $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
@@ -2157,17 +2160,49 @@ class ListaPonudaController extends Controller
             }
         }
 
-        $this->syncListaMaterijali($lista, $request);
+        // Jedan email ka više firmi mora da bude predstavljen kao više upita
+        // na listi. Prvi zapis je već kreiran iznad; za ostale firme napravimo
+        // zasebne redove sa istim podacima tendera/projekta.
+        $listasByPartner = [];
+        $uniquePartnerIds = array_values(array_unique(array_map('intval', $partnerIds)));
+        if ($uniquePartnerIds === []) {
+            $listasByPartner['none'] = $lista;
+        } else {
+            foreach ($uniquePartnerIds as $index => $partnerId) {
+                if ($index === 0) {
+                    $partnerLista = $lista;
+                } else {
+                    $partnerRecord = PoslovniPartner::find($partnerId);
+                    $partnerLista = $lista->replicate();
+                    $partnerLista->forceFill([
+                        'poslovni_partner_id' => $partnerRecord?->id,
+                        'naziv_ponudjaca' => $partnerRecord?->naziv,
+                        'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                        'email_error' => null,
+                        'emails_sent_count' => 0,
+                        'email_sent_at' => null,
+                        'email_recipients' => null,
+                    ]);
+                    $partnerLista->save();
+                }
 
-        // Sinhronizacija relacija u ListaPonuda
-        if (!empty($vrstaIds)) {
-            $lista->vrstaRadova()->sync($vrstaIds);
+                $listasByPartner[(string) $partnerId] = $partnerLista;
+            }
         }
-        if (!empty($pozicijaIds)) {
-            $lista->pozicijaRadova()->sync($pozicijaIds);
-        }
-        if (!empty($grupaIds)) {
-            $lista->grupeRadova()->sync($grupaIds);
+
+        foreach ($listasByPartner as $partnerLista) {
+            $this->syncListaMaterijali($partnerLista, $request);
+
+            // Sinhronizacija relacija u ListaPonuda
+            if (!empty($vrstaIds)) {
+                $partnerLista->vrstaRadova()->sync($vrstaIds);
+            }
+            if (!empty($pozicijaIds)) {
+                $partnerLista->pozicijaRadova()->sync($pozicijaIds);
+            }
+            if (!empty($grupaIds)) {
+                $partnerLista->grupeRadova()->sync($grupaIds);
+            }
         }
 
         // Čuvanje lokalnih priloga u tender Drive folderu (Tenderi/{naziv tendera}/…)
@@ -2240,11 +2275,20 @@ class ListaPonudaController extends Controller
         // Sačuvaj predmet, tekst i primaoce (za ponovno slanje ako mail nije uspeo)
         $emailRecipientsSnapshot = $this->buildEmailRecipientsSnapshot($partnerIds, $partnerEmailsData, $primaryEmailsData);
 
-        $lista->forceFill([
-            'email_subject' => $emailSubject !== '' ? $emailSubject : null,
-            'email_body' => $emailBodyOriginal !== '' ? $emailBodyOriginal : null,
-            'email_recipients' => $emailRecipientsSnapshot ?: null,
-        ])->save();
+        foreach ($listasByPartner as $partnerKey => $partnerLista) {
+            $partnerSnapshot = $partnerKey === 'none'
+                ? $emailRecipientsSnapshot
+                : array_values(array_filter(
+                    $emailRecipientsSnapshot,
+                    fn (array $row) => (int) ($row['id'] ?? 0) === (int) $partnerKey
+                ));
+
+            $partnerLista->forceFill([
+                'email_subject' => $emailSubject !== '' ? $emailSubject : null,
+                'email_body' => $emailBodyOriginal !== '' ? $emailBodyOriginal : null,
+                'email_recipients' => $partnerSnapshot ?: null,
+            ])->save();
+        }
 
         if ($docs->isNotEmpty()) {
             $emailBody .= "<br><strong>Tenderska dokumentacija:</strong><br>";
@@ -2306,11 +2350,13 @@ class ListaPonudaController extends Controller
                 'user_id' => $currentUser?->id,
                 'user_email' => $currentUser?->email,
             ]);
-            $lista->update([
-                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
-                'email_error' => 'Korisnik nema povezan Gmail nalog.',
-                'emails_sent_count' => 0,
-            ]);
+            foreach ($listasByPartner as $partnerLista) {
+                $partnerLista->update([
+                    'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                    'email_error' => 'Korisnik nema povezan Gmail nalog.',
+                    'emails_sent_count' => 0,
+                ]);
+            }
 
             return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu. Upit je sačuvan na listi sa statusom „Email nije poslat”.');
         }
@@ -2327,11 +2373,13 @@ class ListaPonudaController extends Controller
                 'user_id' => $currentUser->id,
                 'error' => $e->getMessage(),
             ]);
-            $lista->update([
-                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
-                'email_error' => $e->getMessage(),
-                'emails_sent_count' => 0,
-            ]);
+            foreach ($listasByPartner as $partnerLista) {
+                $partnerLista->update([
+                    'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                    'email_error' => $e->getMessage(),
+                    'emails_sent_count' => 0,
+                ]);
+            }
 
             return back()->withInput()->with('error', $e->getMessage() . ' Upit je sačuvan na listi sa statusom „Email nije poslat”.');
         }
@@ -2339,14 +2387,19 @@ class ListaPonudaController extends Controller
         $sentCount = 0; // broj partnera kojima je uspešno poslat email
         $errors = [];
         $skippedPartners = []; // partneri preskočeni jer nemaju nijedan email
+        $partnerErrors = [];
+        $partnerSent = [];
 
         foreach ($partnerIds as $partnerId) {
+            $partnerId = (int) $partnerId;
+            $partnerLista = $listasByPartner[(string) $partnerId] ?? $lista;
             $emails = (array)($partnerEmailsData[$partnerId] ?? []);
             $emails = array_values(array_unique(array_filter($emails)));
             if (empty($emails)) {
                 $skippedPartners[] = $partnerId;
+                $partnerErrors[$partnerId] = 'Partner nema označenu email adresu.';
                 \Log::warning('Upit: partner preskočen — nema nijednu email adresu', [
-                    'lista_ponuda_id' => $lista->id,
+                    'lista_ponuda_id' => $partnerLista->id,
                     'tender_id' => $tenderId,
                     'partner_id' => $partnerId,
                     'partner_naziv' => PoslovniPartner::find($partnerId)?->naziv,
@@ -2372,6 +2425,7 @@ class ListaPonudaController extends Controller
                     true // body je HTML iz CKEditora
                 );
                 $sentCount++;
+                $partnerSent[$partnerId] = true;
                 $emailRecipientsSnapshot = $this->updateEmailRecipientSnapshot($emailRecipientsSnapshot, (int) $partnerId, [
                     'actual_to' => $primary,
                     'actual_cc' => $cc,
@@ -2379,10 +2433,24 @@ class ListaPonudaController extends Controller
                     'send_error' => null,
                     'sent_at' => $sentAt,
                 ]);
+                $partnerLista->forceFill([
+                    'email_recipients' => $this->updateEmailRecipientSnapshot(
+                        is_array($partnerLista->email_recipients) ? $partnerLista->email_recipients : [],
+                        $partnerId,
+                        [
+                            'actual_to' => $primary,
+                            'actual_cc' => $cc,
+                            'send_status' => 'sent',
+                            'send_error' => null,
+                            'sent_at' => $sentAt,
+                        ]
+                    ),
+                ])->save();
                 $emailUpitStats->recordSuccessfulSend((int) $partnerId, $primary, $cc, $sentAt);
             } catch (\Throwable $e) {
                 $msg = MailService::friendlySendError($e);
                 $errors[] = "Email ka {$primary}: " . $msg;
+                $partnerErrors[$partnerId] = $msg;
                 $emailRecipientsSnapshot = $this->updateEmailRecipientSnapshot($emailRecipientsSnapshot, (int) $partnerId, [
                     'actual_to' => $primary,
                     'actual_cc' => $cc,
@@ -2390,6 +2458,22 @@ class ListaPonudaController extends Controller
                     'send_error' => $msg,
                     'sent_at' => null,
                 ]);
+                $partnerLista->forceFill([
+                    'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                    'email_error' => $msg,
+                    'email_recipients' => $this->updateEmailRecipientSnapshot(
+                        is_array($partnerLista->email_recipients) ? $partnerLista->email_recipients : [],
+                        $partnerId,
+                        [
+                            'actual_to' => $primary,
+                            'actual_cc' => $cc,
+                            'send_status' => 'failed',
+                            'send_error' => $msg,
+                            'sent_at' => null,
+                        ]
+                    ),
+                    'emails_sent_count' => 0,
+                ])->save();
                 \Log::error('Upit: slanje emaila nije uspelo', [
                     'lista_ponuda_id' => $lista->id,
                     'tender_id' => $tenderId,
@@ -2403,20 +2487,36 @@ class ListaPonudaController extends Controller
             }
         }
 
-        if ($sentCount > 0 && count($errors) === 0) {
-            $lista->update([
-                'email_status' => ListaPonuda::EMAIL_STATUS_POSLATO,
-                'email_error' => null,
-                'email_recipients' => $emailRecipientsSnapshot ?: null,
-                'emails_sent_count' => $sentCount,
-                'email_sent_at' => now(),
-            ]);
+        // Svaki red na listi dobija status samo za svog partnera.
+        foreach ($listasByPartner as $partnerKey => $partnerLista) {
+            if ($partnerKey === 'none') {
+                continue;
+            }
+            $partnerId = (int) $partnerKey;
+            if (! isset($partnerSent[$partnerId])) {
+                $partnerLista->forceFill([
+                    'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                    'email_error' => $partnerErrors[$partnerId] ?? 'Email nije poslat.',
+                    'emails_sent_count' => 0,
+                    'email_sent_at' => null,
+                ])->save();
+            } else {
+                $partnerLista->forceFill([
+                    'email_status' => ListaPonuda::EMAIL_STATUS_POSLATO,
+                    'email_error' => null,
+                    'emails_sent_count' => 1,
+                    'email_sent_at' => now(),
+                ])->save();
+            }
+        }
 
-            $listaFresh = $lista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
-            app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
-                ->markInquirySent($listaFresh);
-
-            app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, $sentCount);
+        if ($sentCount > 0 && count($errors) === 0 && $skippedPartners === []) {
+            foreach ($listasByPartner as $partnerLista) {
+                $listaFresh = $partnerLista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
+                app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
+                    ->markInquirySent($listaFresh);
+                app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, 1);
+            }
 
             $msg = $isResend
                 ? "Ponovno slanje uspešno: {$sentCount} email(ova)."
@@ -2433,19 +2533,15 @@ class ListaPonudaController extends Controller
                 'errors' => $errors,
                 'skipped_partners_bez_emaila' => $skippedPartners,
             ]);
-            $lista->update([
-                'email_status' => ListaPonuda::EMAIL_STATUS_DELIMICNO,
-                'email_error' => implode(' | ', $errors),
-                'email_recipients' => $emailRecipientsSnapshot ?: null,
-                'emails_sent_count' => $sentCount,
-                'email_sent_at' => now(),
-            ]);
-
-            $listaFresh = $lista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
-            app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonuda::class)
-                ->markInquirySent($listaFresh);
-
-            app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, $sentCount);
+            foreach ($listasByPartner as $partnerKey => $partnerLista) {
+                if ($partnerKey === 'none' || ! isset($partnerSent[(int) $partnerKey])) {
+                    continue;
+                }
+                $listaFresh = $partnerLista->fresh(['materijali', 'project', 'tender.project', 'poslovniPartner']);
+                app(\App\Services\PlanNabavka\SyncPlanNabavkaFromListaPonude::class)
+                    ->markInquirySent($listaFresh);
+                app(ListaUpitStakeholderNotifier::class)->notifyUpitiPoslati($listaFresh, 1);
+            }
 
             return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(' | ', $errors));
         } else {
@@ -2468,14 +2564,6 @@ class ListaPonudaController extends Controller
                 'errors' => $errors,
                 'razlog' => $detail,
             ]);
-            $lista->update([
-                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
-                'email_error' => $detail,
-                'email_recipients' => $emailRecipientsSnapshot ?: null,
-                'emails_sent_count' => 0,
-                'email_sent_at' => null,
-            ]);
-
             return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
         }
     }
