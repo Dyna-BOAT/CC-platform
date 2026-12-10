@@ -270,25 +270,13 @@
         </div>
         @endif
 
-        {{-- Ulazni / Izlazni računi — sakriveno sa kartica
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
+        {{-- Ulazni računi ostaju sakriveni sa kartica projekta. --}}
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">📄 Ulazni Računi</h5>
-                    <p class="card-text text-muted">Pregled ulaznih računa</p>
-                    <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h5 class="card-title">📤 Izlazni Računi</h5>
-                    <p class="card-text text-muted">Pregled izlaznih računa</p>
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">Računi</h5>
+                    <p class="card-text text-muted small flex-grow-1">Izlazni računi: pregled, unos situacije, obračun, PSIT i Excel.</p>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
@@ -296,7 +284,6 @@
             </div>
         </div>
         @endif
-        --}}
 
         <!-- Plan nabavke -->
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
