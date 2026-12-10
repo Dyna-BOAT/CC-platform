@@ -42,7 +42,7 @@ class PredmerExcelReader
         if (method_exists($reader, 'setReadEmptyCells')) {
             $reader->setReadEmptyCells(false);
         }
-        $ss = $reader->load($path);
+        $ss = $this->loadSpreadsheet($path, $reader);
         unset($reader);
         try {
         $definedNames = $this->definedNames($path, $ss);
@@ -275,7 +275,7 @@ class PredmerExcelReader
             return [];
         }
 
-        $ss = IOFactory::load($path);
+        $ss = $this->loadSpreadsheet($path);
         $out = [];
         $formulaPack = ExcelSheetFormulaMap::read($path);
         $formulaMaps = $formulaPack['formulas'];
@@ -318,7 +318,7 @@ class PredmerExcelReader
         }
 
         try {
-            $ss = IOFactory::load($path);
+            $ss = $this->loadSpreadsheet($path);
 
             return array_map(fn ($sheet) => (string) $sheet->getTitle(), $ss->getAllSheets());
         } catch (\Throwable) {
@@ -1103,6 +1103,31 @@ class PredmerExcelReader
 
         return defined('IMG_JPG') && function_exists('imagetypes')
             && (imagetypes() & IMG_JPG) === IMG_JPG;
+    }
+
+    /**
+     * PhpSpreadsheet Xls reader direktno poziva imagecreatefromstring() za
+     * ugrađene slike. Na PHP buildovima bez JPEG codec-a taj poziv emituje
+     * warning pre nego što naš parser stigne do slike. Warning je bezbedno
+     * ignorisati: Xls reader tada preskoči samo sliku, a ćelije ostaju čitljive.
+     */
+    private function loadSpreadsheet(string $path, ?object $reader = null): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $reader ??= IOFactory::createReaderForFile($path);
+        $previous = set_error_handler(static function (int $severity, string $message): bool {
+            if (stripos($message, 'No JPEG support in this PHP build') !== false) {
+                return true;
+            }
+
+            return false;
+        });
+
+        try {
+            return $reader->load($path);
+        } finally {
+            restore_error_handler();
+            unset($previous);
+        }
     }
 
     /**
