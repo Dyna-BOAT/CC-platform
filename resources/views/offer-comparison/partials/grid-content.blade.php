@@ -56,6 +56,7 @@
             @php
                 $excelGrids = is_array($comparison->meta['excel_grids'] ?? null) ? $comparison->meta['excel_grids'] : [];
                 $formulaForGrid = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+                $formulaOpisLabel = trim((string) ($formulaForGrid['opis'] ?? ''));
                 $formulaJcLabel = trim((string) ($formulaJedinicna ?? ($formulaForGrid['jedinicna'] ?? '')));
                 $formulaKolLabel = trim((string) ($formulaKolicina ?? ($formulaForGrid['kolicina'] ?? '')));
                 $formulaUkLabel = trim((string) ($formulaUkupno ?? ($formulaForGrid['ukupno'] ?? '')));
@@ -182,6 +183,15 @@
                             if ($ukupnoIndex === null || $ukupnoIndex === '') {
                                 $ukupnoIndex = $ocKindIndex($flatHeaders, 'ukupno');
                             }
+                            $opisIndex = is_array($savedCols) && ($savedCols['opis'] ?? null) !== null && ($savedCols['opis'] ?? '') !== ''
+                                ? (int) $savedCols['opis']
+                                : null;
+                            if ($opisIndex === null && $formulaOpisLabel !== '') {
+                                $opisIndex = $ocIndexByLabel($flatHeaders, $formulaOpisLabel);
+                            }
+                            if ($opisIndex === null) {
+                                $opisIndex = $ocKindIndex($flatHeaders, 'opis');
+                            }
                             // Ako picker još nije sačuvan i meta nema cena_index — auto-detektuj
                             // kolone cena/ukupno iz headera (isti kriterijum kao checkbox UI).
                             if ($cenaIndexes === [] && ! is_array($savedCols)) {
@@ -208,6 +218,7 @@
                                 'kolicina_index' => $kolicinaIndex,
                                 'ukupno_index' => $ukupnoIndex,
                                 'jm_index' => $jmIndex,
+                                'opis_index' => $opisIndex,
                                 'cena_rad_index' => $cenaRadIndex,
                                 'cena_mat_index' => $cenaMatIndex,
                                 'cena_indexes' => $cenaIndexes,
@@ -492,12 +503,26 @@
                  @if($sheetIsRecap) data-oc-keep-sheet="1" @endif>
             @php
                 $manualHeaderJson = [];
+                $manualRoleByIndex = [];
+                foreach ([
+                    'opis' => $block['opis_index'] ?? null,
+                    'jm' => $block['jm_index'] ?? null,
+                    'kolicina' => $block['kolicina_index'] ?? null,
+                    'cena' => $block['cena_index'] ?? null,
+                    'ukupno' => $block['ukupno_index'] ?? null,
+                ] as $manualRole => $manualRoleIndex) {
+                    if ($manualRoleIndex === null || $manualRoleIndex === '') {
+                        continue;
+                    }
+                    $manualRoleByIndex[(int) $manualRoleIndex] = $manualRole;
+                }
                 foreach ($excelHeaders as $manualHeaderIndex => $manualHeaderLabel) {
                     $manualHeaderText = \App\Support\PredmerHeaderColumns::scalarLabel($manualHeaderLabel);
                     $manualHeaderJson[] = [
                         'index' => (int) $manualHeaderIndex,
                         'label' => $manualHeaderText !== '' ? $manualHeaderText : ('Kolona '.((int) $manualHeaderIndex + 1)),
-                        'field' => \App\Support\PredmerHeaderColumns::field($manualHeaderText),
+                        'field' => $manualRoleByIndex[(int) $manualHeaderIndex]
+                            ?? \App\Support\PredmerHeaderColumns::field($manualHeaderText),
                     ];
                 }
             @endphp

@@ -13,7 +13,7 @@
             <li><strong>Pozdrav</strong> — vi birate na svom nalogu (npr. <em>S poštovanjem,</em> ili <em>Srdačan pozdrav,</em>)</li>
             <li>Logo firme (iz aktivnog šablona)</li>
             <li><strong>Vaš red:</strong> ime i prezime · titula · email <span class="text-muted">(telefon ispod, ako je unet)</span></li>
-            <li><strong>Firma (uvek isti format):</strong> STRUCTURA CONCEPT doo · adresa · sajt</li>
+            <li><strong>Firma:</strong> naziv · vaša adresa (država kancelarije) · sajt</li>
             <li>Mesečni naslov, tekst i donja slika (iz aktivnog šablona — menja Dizajner / admin)</li>
         </ol>
     </div>
@@ -51,6 +51,12 @@
                 <input type="text" id="signature_phone" name="signature_phone" class="form-control"
                     placeholder="npr. +(381) 63 644 810"
                     value="{{ old('signature_phone', $user->signature_phone) }}">
+            </div>
+            <div class="col-12">
+                <label for="signature_address" class="form-label">Adresa</label>
+                <textarea id="signature_address" name="signature_address" class="form-control" rows="2" maxlength="500"
+                    placeholder="npr. Ilica 1, 10000 Zagreb, Hrvatska">{{ old('signature_address', $user->signature_address) }}</textarea>
+                <div class="form-text">Adresa kancelarije u državi iz koje šaljete mejl. Ako ostane prazna, u potpisu ide adresa iz šablona.</div>
             </div>
         </div>
 

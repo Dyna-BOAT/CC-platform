@@ -97,8 +97,8 @@ class EmailSignatureRenderer
             }
         }
 
-        // 3. Podaci o firmi (jedan red) — uvek isti format iz šablona / podrazumevanih vrednosti
-        $companyBlock = $this->renderCompanyLineHtml($template, $accent);
+        // 3. Firma: naziv i sajt iz šablona, adresa sa naloga (država) ili iz šablona
+        $companyBlock = $this->renderCompanyLineHtml($template, $accent, $user);
         $html .= $companyBlock;
 
         // 4. HR pre mesečnog sadržaja
@@ -157,7 +157,7 @@ class EmailSignatureRenderer
             }
         }
 
-        $companyPlain = $this->renderCompanyLinePlain($template);
+        $companyPlain = $this->renderCompanyLinePlain($template, $user);
         if ($companyPlain !== '') {
             $sections[] = $companyPlain;
         }
@@ -217,10 +217,10 @@ class EmailSignatureRenderer
         return $greeting !== '' ? $greeting . "\n" : '';
     }
 
-    private function renderCompanyLineHtml(?EmailSignatureTemplate $template, string $accent): string
+    private function renderCompanyLineHtml(?EmailSignatureTemplate $template, string $accent, ?User $user = null): string
     {
         $name = trim((string) ($template?->company_name ?? '')) ?: self::DEFAULT_COMPANY_NAME;
-        $address = trim((string) ($template?->company_address ?? '')) ?: self::DEFAULT_COMPANY_ADDRESS;
+        $address = $this->resolveCompanyAddress($template, $user);
         $website = trim((string) ($template?->company_website ?? '')) ?: self::DEFAULT_COMPANY_WEBSITE;
         $websiteUrl = $this->normalizeWebsiteUrl($website);
 
@@ -228,7 +228,7 @@ class EmailSignatureRenderer
             . 'style="margin:0 0 12px 0;border-collapse:collapse;table-layout:fixed;' . $this->blockStyle() . '">'
             . '<tr>'
             . '<td style="width:33%;padding:0 8px 0 0;vertical-align:top;font-weight:600;">' . e($name) . '</td>'
-            . '<td style="width:34%;padding:0 8px;vertical-align:top;text-align:center;">' . e($address) . '</td>'
+            . '<td style="width:34%;padding:0 8px;vertical-align:top;text-align:center;">' . nl2br(e($address), false) . '</td>'
             . '<td style="width:33%;padding:0 0 0 8px;vertical-align:top;text-align:right;">'
             . '<a href="' . e($websiteUrl) . '" target="_blank" rel="noopener noreferrer" '
             . 'style="color:' . e($accent) . ';text-decoration:underline;">' . e($website) . '</a>'
@@ -237,13 +237,23 @@ class EmailSignatureRenderer
             . '</table>';
     }
 
-    private function renderCompanyLinePlain(?EmailSignatureTemplate $template): string
+    private function renderCompanyLinePlain(?EmailSignatureTemplate $template, ?User $user = null): string
     {
         $name = trim((string) ($template?->company_name ?? '')) ?: self::DEFAULT_COMPANY_NAME;
-        $address = trim((string) ($template?->company_address ?? '')) ?: self::DEFAULT_COMPANY_ADDRESS;
+        $address = $this->resolveCompanyAddress($template, $user);
         $website = trim((string) ($template?->company_website ?? '')) ?: self::DEFAULT_COMPANY_WEBSITE;
 
         return $name . "\t" . $address . "\t" . $website;
+    }
+
+    private function resolveCompanyAddress(?EmailSignatureTemplate $template, ?User $user): string
+    {
+        $personal = trim((string) ($user?->signature_address ?? ''));
+        if ($personal !== '') {
+            return $personal;
+        }
+
+        return trim((string) ($template?->company_address ?? '')) ?: self::DEFAULT_COMPANY_ADDRESS;
     }
 
     private function renderLearnMoreHtml(string $linkText, string $linkUrl, string $accent): string

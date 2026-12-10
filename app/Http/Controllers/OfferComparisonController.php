@@ -6001,7 +6001,9 @@ class OfferComparisonController extends Controller
                 $data['cells'],
                 $this->predmerColumnIndex($comparison, $probe, 'kolicina'),
                 $this->predmerColumnIndex($comparison, $probe, 'cena'),
-                $this->predmerColumnIndex($comparison, $probe, 'ukupno')
+                $this->predmerColumnIndex($comparison, $probe, 'ukupno'),
+                $this->manualOpisIndex($comparison, $probe),
+                $this->predmerColumnIndex($comparison, $probe, 'jm')
             );
             $opis = $mapped['fields']['opis'];
             $sifra = $mapped['fields']['sifra'];
@@ -6133,6 +6135,8 @@ class OfferComparisonController extends Controller
     {
         $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
         $blobStore->hydrateAll($comparison);
+        // Nova linija je već u bazi. Stari učitani skup linija ne sme da izbaci njen grid red.
+        $comparison->unsetRelation('lines');
         $meta = $comparison->meta ?? [];
         $places = is_array($meta['manual_insert_after'] ?? null) ? $meta['manual_insert_after'] : [];
         $places[(string) $line->match_key] = $after ? (string) $after->match_key : null;
@@ -6170,7 +6174,7 @@ class OfferComparisonController extends Controller
      * @param  array<int|string, mixed>  $rawCells
      * @return array{fields: array{sifra: ?string, redni_broj: ?string, opis: string, jm: ?string, kolicina: ?float, cena: ?float, ukupno: ?float, isporuka: ?string}, cells: list<string>}
      */
-    private function predmerCellsForManualLine(array $headers, array $rawCells, ?int $kolicinaIndex, ?int $cenaIndex, ?int $ukupnoIndex): array
+    private function predmerCellsForManualLine(array $headers, array $rawCells, ?int $kolicinaIndex, ?int $cenaIndex, ?int $ukupnoIndex, ?int $opisIndex = null, ?int $jmIndex = null): array
     {
         $cells = [];
         $fields = [
@@ -6186,6 +6190,12 @@ class OfferComparisonController extends Controller
         foreach (array_values($headers) as $index => $label) {
             $text = trim((string) ($rawCells[$index] ?? $rawCells[(string) $index] ?? ''));
             $role = \App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($label));
+            if ($opisIndex !== null && (int) $index === (int) $opisIndex) {
+                $role = 'opis';
+            }
+            if ($jmIndex !== null && (int) $index === (int) $jmIndex) {
+                $role = 'jm';
+            }
             if ($kolicinaIndex !== null && (int) $index === (int) $kolicinaIndex) {
                 $role = 'kolicina';
             }
@@ -6222,6 +6232,19 @@ class OfferComparisonController extends Controller
                 $cells[] = $text;
             }
         }
+        if ($fields['opis'] === '') {
+            $best = '';
+            foreach ($cells as $text) {
+                $text = trim((string) $text);
+                if ($text === '' || \App\Support\LocalizedNumber::parse($text) !== null) {
+                    continue;
+                }
+                if (mb_strlen($text) > mb_strlen($best)) {
+                    $best = $text;
+                }
+            }
+            $fields['opis'] = $best;
+        }
         if ($fields['kolicina'] !== null && $fields['cena'] !== null) {
             $fields['ukupno'] = round($fields['kolicina'] * $fields['cena'], 4);
             if ($ukupnoIndex !== null && array_key_exists((int) $ukupnoIndex, $cells)) {
@@ -6230,6 +6253,40 @@ class OfferComparisonController extends Controller
         }
 
         return ['fields' => $fields, 'cells' => $cells];
+    }
+
+    /**
+     * Kolona opisa za ručni red: sačuvani indeks, pa formula, pa reč „opis” u zaglavlju.
+     * Ne koristi predmerColumnIndex — taj za nepoznatu ulogu traži kolonu jedinične cene.
+     */
+    private function manualOpisIndex(OfferComparison $comparison, OfferComparisonLine $line): ?int
+    {
+        $grid = $this->excelGridForLine($comparison, $line);
+        $headers = is_array($grid) && is_array($grid['headers'] ?? null) ? array_values($grid['headers']) : [];
+        $choice = $this->valueColumnChoice($comparison, $line);
+        if (is_array($choice) && isset($choice['opis']) && $choice['opis'] !== '' && $choice['opis'] !== null) {
+            $index = (int) $choice['opis'];
+            if ($index >= 0 && $index < count($headers)) {
+                return $index;
+            }
+        }
+        $formula = is_array($comparison->meta['price_formula'] ?? null) ? $comparison->meta['price_formula'] : [];
+        $label = trim((string) ($formula['opis'] ?? ''));
+        if ($label !== '') {
+            $wanted = $this->headerSlug($label);
+            foreach ($headers as $index => $header) {
+                if ($wanted !== '' && $this->headerSlug($header) === $wanted) {
+                    return (int) $index;
+                }
+            }
+        }
+        foreach ($headers as $index => $header) {
+            if (\App\Support\PredmerHeaderColumns::field(\App\Support\PredmerHeaderColumns::scalarLabel($header)) === 'opis') {
+                return (int) $index;
+            }
+        }
+
+        return null;
     }
 
     private function plainAmount(float $number): string

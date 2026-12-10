@@ -60,3 +60,4 @@ FI % na labeli trake / tooltip / detail; ako grupa ima više FI — ispisati sve
 6. **Uključi sve neprepoznate** na sheetu: isti resolve za sve `in_predmer` bez JM+količine; skip naslov/ukupno/Obračun redove.
 7. Posle olovke na JM/količini: kad oba polja postoje, JS skida `data-nije-pozicija` live.
 8. Ne lomiti pečat FI / Obradi formule zbog ove akcije.
+9. Plus (naknadna pozicija): klik je delegiran na `#oc-cmp-scroll`, da radi i posle AJAX zamene grida i skrola. Opis, JM i količina novog reda idu iz sačuvanih indeksa kolona, ne samo iz reči u zaglavlju. Ako opis kolona nije prepoznata, uzima se najduži uneti tekst.

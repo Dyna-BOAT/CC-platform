@@ -28,6 +28,7 @@ class User extends Authenticatable
         'email_greeting',
         'signature_phone',
         'signature_titula',
+        'signature_address',
         'faksimil_path',
         'pecat_path',
         'signature_width',

@@ -886,6 +886,13 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            @foreach($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
     @if(session('popup_error'))
         <script>alert(@json(session('popup_error')));</script>
     @endif
@@ -9279,13 +9286,16 @@ document.addEventListener('click', function (e) {
             if (opis) opis.focus();
         }, 200);
     }
-    document.querySelectorAll('.js-oc-insert-after').forEach((btn) => {
-        btn.addEventListener('click', function (e) {
+    const insertRoot = document.getElementById('oc-cmp-scroll');
+    if (insertRoot) {
+        insertRoot.addEventListener('click', function (e) {
+            const btn = e.target.closest('.js-oc-insert-after');
+            if (!btn || !insertRoot.contains(btn)) return;
             e.preventDefault();
             e.stopPropagation();
             openManualLineModal(btn.getAttribute('data-line-id') || '', btn);
         });
-    });
+    }
 
     (function bindIncludeObrada() {
         const gridRoot = document.getElementById('oc-cmp-scroll');
