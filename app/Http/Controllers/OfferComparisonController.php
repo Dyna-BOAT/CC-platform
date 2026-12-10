@@ -4395,7 +4395,7 @@ class OfferComparisonController extends Controller
         if (trim((string) ($line->sifra ?? '')) !== '') {
             return true;
         }
-        $opis = $this->resolveObradaOpis($line);
+        $opis = $this->resolveObradaOpis($line, $comparison);
 
         return $opis !== ''
             && preg_match('/obra[cč]un/ui', $opis) !== 1
@@ -4406,14 +4406,16 @@ class OfferComparisonController extends Controller
      * Opis je obično već u liniji, ali kod ručnih kalkulacija može ostati samo
      * u Excel grid ćeliji dok se pozicija ne osveži iz grida.
      */
-    private function resolveObradaOpis(OfferComparisonLine $line): string
+    private function resolveObradaOpis(OfferComparisonLine $line, ?OfferComparison $comparison = null): string
     {
         $opis = trim((string) ($line->opis ?? ''));
         if ($opis !== '') {
             return $opis;
         }
 
-        $comparison = $comparison ?: ($line->relationLoaded('comparison') ? $line->comparison : null);
+        if (! $comparison && $line->relationLoaded('comparison')) {
+            $comparison = $line->comparison;
+        }
         if (! $comparison) {
             return '';
         }
@@ -6844,7 +6846,7 @@ class OfferComparisonController extends Controller
                 $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'naslov_ili_ukupno'];
                 continue;
             }
-            if (! $this->lineHasObradaOpis($line)) {
+            if (! $this->lineHasObradaOpis($line, $comparison)) {
                 $skipped[] = ['line_id' => (int) $line->id, 'reason' => 'bez_opisa'];
                 continue;
             }
@@ -7929,9 +7931,9 @@ class OfferComparisonController extends Controller
 
                 // Nulta kalkulacija je sačuvana po ID-u linije; pri kopiranju
                 // grida ID-jevi linija se menjaju, zato ih preslikaj na novi grid.
-                $nultaFi = is_array($comparison->meta['nulta_fi'] ?? null)
-                    ? $comparison->meta['nulta_fi']
-                    : [];
+                // meta je cast niz — ne sme se menjati preko $comparison->meta['kljuc'].
+                $savedMeta = is_array($comparison->meta) ? $comparison->meta : [];
+                $nultaFi = is_array($savedMeta['nulta_fi'] ?? null) ? $savedMeta['nulta_fi'] : [];
                 if ($nultaFi !== []) {
                     $remapped = [];
                     foreach ($nultaFi as $oldLineId => $value) {
@@ -7940,11 +7942,11 @@ class OfferComparisonController extends Controller
                             $remapped[(string) $newLineId] = $value;
                         }
                     }
-                    $comparison->meta['nulta_fi'] = $remapped;
+                    $savedMeta['nulta_fi'] = $remapped;
                 }
 
-                $nultaSnapshot = is_array($comparison->meta['project_analysis_nulta'] ?? null)
-                    ? $comparison->meta['project_analysis_nulta']
+                $nultaSnapshot = is_array($savedMeta['project_analysis_nulta'] ?? null)
+                    ? $savedMeta['project_analysis_nulta']
                     : [];
                 if ($nultaSnapshot !== []) {
                     $remappedNulta = [];
@@ -7954,11 +7956,11 @@ class OfferComparisonController extends Controller
                             $remappedNulta[(string) $newLineId] = $value;
                         }
                     }
-                    $comparison->meta['project_analysis_nulta'] = $remappedNulta;
+                    $savedMeta['project_analysis_nulta'] = $remappedNulta;
                 }
 
                 $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
-                $comparison->meta = $blobStore->replaceAllAndStripMeta($comparison, $comparison->meta);
+                $comparison->meta = $blobStore->replaceAllAndStripMeta($comparison, $savedMeta);
                 $comparison->update([
                     'status' => 'ready',
                     'meta' => $comparison->meta,
