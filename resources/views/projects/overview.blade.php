@@ -270,16 +270,20 @@
         </div>
         @endif
 
-        {{-- Ulazni računi ostaju sakriveni sa kartica projekta. --}}
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">Računi</h5>
-                    <p class="card-text text-muted small flex-grow-1">Izlazni računi: pregled, unos situacije, obračun, PSIT i Excel.</p>
-                    <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark btn-sm w-100">
-                        Otvori
-                    </a>
+                    <p class="card-text text-muted small flex-grow-1">Ulazni i izlazni računi projekta.</p>
+                    <div class="d-grid gap-2">
+                        <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark btn-sm">
+                            Izlazni računi
+                        </a>
+                        <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark btn-sm">
+                            Ulazni računi
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
