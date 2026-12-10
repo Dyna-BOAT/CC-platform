@@ -347,6 +347,7 @@ class OfferComparisonController extends Controller
                     ->route('offer-comparison.show', $existingProjectAnalysis)
                     ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
             }
+
         }
 
         $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv', 'pib']);
@@ -379,24 +380,15 @@ class OfferComparisonController extends Controller
             ? 'Lokalni test režim je uključen. Otpremite dokumente sa računara.'
             : null;
         if ($tender && $fromProjectPredmer) {
-            try {
-                $finalVersion = $this->finalVersionDocuments($tender);
-                $tenderPredmerFiles = $finalVersion['files'];
-            } catch (\Throwable $e) {
-                $tenderPredmerError = 'Finalna verzija dokumenata tendera trenutno nije dostupna.';
-                \Log::warning('Finalna verzija tendera nije učitana', [
-                    'tender_id' => $tender->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            // Projektna analiza ne pretražuje finalne fajlove. Grid se preuzima
+            // iz postojeće objavljene i odobrene izlazne ponude tek pri slanju.
+            $dobijenNotice = 'Grid ulaznog predmera i nulte kolone preuzimaju se iz objavljene i odobrene izlazne ponude.';
             if (mb_strtolower(trim((string) $tender->status)) !== 'dobijen') {
                 $listaDocs = collect();
-                $dobijenNotice = 'Projektna analiza se otvara samo sa predmerom; ponude iz tenderske analize se ne preuzimaju automatski.';
             } else {
                 // Projektna analiza počinje samo od predmera sa nultim
                 // kolonama. Ponude iz tenderskog grida ne ulaze automatski.
                 $listaDocs = collect();
-                $dobijenNotice = 'Projektna analiza se otvara samo sa predmerom. Ponude iz tenderske analize se ne preuzimaju automatski.';
             }
             $kategorijeSaDokumentima = $listaDocs
                 ->flatMap(fn ($d) => $d['grupa_ids'] ?? [])
@@ -770,6 +762,23 @@ class OfferComparisonController extends Controller
                     ->route('offer-comparison.show', $existingProjectAnalysis)
                     ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
             }
+
+            // Projektna analiza se ne pravi ponovnim čitanjem fajlova. Njena
+            // osnova je već objavljen i odobren grid izlazne ponude.
+            $approvedGrid = $this->approvedOutgoingGridSource((int) ($tenderId ?: 0), (int) $projectId);
+            if (! $approvedGrid) {
+                return back()->withInput()->with(
+                    'error',
+                    'Nema objavljenog grida označenog kao odobrena izlazna ponuda iz kog može da se otvori projektna analiza.'
+                );
+            }
+
+            return $this->createProjectAnalysisFromApprovedGrid(
+                $request,
+                $approvedGrid,
+                (int) $projectId,
+                $tenderId ? (int) $tenderId : null
+            );
         }
 
         $grupaId = $data['grupa_radova_id'] ?? null;
@@ -7763,6 +7772,130 @@ class OfferComparisonController extends Controller
             ));
     }
 
+    private function approvedOutgoingGridSource(?int $tenderId, int $projectId): ?OfferComparison
+    {
+        $query = OfferComparison::query()
+            ->where('status', 'ready')
+            ->where(function ($q) use ($tenderId, $projectId) {
+                $q->where('project_id', $projectId);
+                if ($tenderId) {
+                    $q->orWhere('tender_id', $tenderId);
+                }
+            })
+            ->where(function ($q) {
+                $q->whereNull('meta->realization_analysis')
+                    ->orWhere('meta->realization_analysis', false);
+            })
+            ->latest('id');
+
+        foreach ($query->get() as $comparison) {
+            $ponudaId = (int) data_get($comparison->meta, 'izlazna_ponuda_id', 0);
+            if ($ponudaId > 0 && TenderPonuda::query()
+                ->whereKey($ponudaId)
+                ->where('prihvacena', 'da')
+                ->exists()) {
+                return $comparison;
+            }
+
+            if (! Schema::hasTable('offer_comparison_izlazna_drafts')) {
+                continue;
+            }
+            $publishedApproved = $comparison->izlaznaDrafts()
+                ->where('status', 'published')
+                ->whereNotNull('tender_ponuda_id')
+                ->whereHas('tenderPonuda', fn ($q) => $q->where('prihvacena', 'da'))
+                ->exists();
+            if ($publishedApproved) {
+                return $comparison;
+            }
+        }
+
+        return null;
+    }
+
+    private function createProjectAnalysisFromApprovedGrid(
+        Request $request,
+        OfferComparison $source,
+        int $projectId,
+        ?int $tenderId
+    ) {
+        $source->load(['lines']);
+        app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class)->hydrateAll($source);
+
+        $sourceMeta = is_array($source->meta) ? $source->meta : [];
+        $sourcePonudaId = (int) data_get($sourceMeta, 'izlazna_ponuda_id', 0);
+        $meta = $sourceMeta;
+        unset($meta['izlazna_ponuda_id'], $meta['izlazna_ponuda_file_id'], $meta['izlazna_draft_id']);
+        $meta['realization_analysis'] = true;
+        $meta['predmer_source'] = 'approved_outgoing_grid';
+        $meta['project_analysis_source_comparison_id'] = (int) $source->id;
+        $meta['project_analysis_source_ponuda_id'] = $sourcePonudaId ?: null;
+        $meta['project_analysis_zero_columns'] = true;
+
+        try {
+            $comparison = DB::transaction(function () use ($request, $source, $projectId, $tenderId, $meta) {
+                $comparison = OfferComparison::create([
+                    'project_id' => $projectId,
+                    'tender_id' => $tenderId,
+                    'user_id' => Auth::id(),
+                    'title' => $request->input('title') ?: 'Projektna analiza · '.now()->format('d.m.Y H:i'),
+                    'predmer_name' => $source->predmer_name ?: 'Predmer iz odobrene izlazne ponude',
+                    'status' => 'ready',
+                    'meta' => $meta,
+                ]);
+
+                $lineIdMap = [];
+                foreach ($source->lines as $line) {
+                    $copy = $line->only([
+                        'match_key', 'sifra', 'redni_broj', 'opis', 'jm', 'source_sheet', 'source_file',
+                        'predmer_kolicina', 'predmer_cena', 'predmer_ukupno', 'predmer_isporuka',
+                        'in_predmer', 'sort_order',
+                    ]);
+                    $copy['offer_comparison_id'] = $comparison->id;
+                    $copy['selected_bid_id'] = null;
+                    $copy['selected_rad_bid_id'] = null;
+                    $copy['selected_materijal_bid_id'] = null;
+                    $newLine = OfferComparisonLine::create($copy);
+                    $lineIdMap[(string) $line->id] = (int) $newLine->id;
+                }
+
+                // Nulta kalkulacija je sačuvana po ID-u linije; pri kopiranju
+                // grida ID-jevi linija se menjaju, zato ih preslikaj na novi grid.
+                $nultaFi = is_array($comparison->meta['nulta_fi'] ?? null)
+                    ? $comparison->meta['nulta_fi']
+                    : [];
+                if ($nultaFi !== []) {
+                    $remapped = [];
+                    foreach ($nultaFi as $oldLineId => $value) {
+                        $newLineId = $lineIdMap[(string) $oldLineId] ?? null;
+                        if ($newLineId) {
+                            $remapped[(string) $newLineId] = $value;
+                        }
+                    }
+                    $comparison->meta['nulta_fi'] = $remapped;
+                }
+
+                $blobStore = app(\App\Services\OfferComparison\OfferComparisonSheetBlobStore::class);
+                $comparison->meta = $blobStore->replaceAllAndStripMeta($comparison, $comparison->meta);
+                $comparison->update([
+                    'status' => 'ready',
+                    'meta' => $comparison->meta,
+                    'error_message' => null,
+                ]);
+
+                return $comparison;
+            });
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()->with('error', 'Projektna analiza nije kreirana: '.$e->getMessage());
+        }
+
+        return redirect()
+            ->route('offer-comparison.show', $comparison)
+            ->with('success', 'Projektna analiza je otvorena iz odobrenog izlaznog grida, sa predmerom i nultim kolonama.');
+    }
+
     private function collectListaDocuments(?int $tenderId, ?int $projectId, ?int $grupaId = null, bool $excelOnly = false)
     {
         if (! Schema::hasTable('lista_ponudas') || ! Schema::hasTable('ponuda_dokuments')) {
@@ -8040,7 +8173,17 @@ class OfferComparisonController extends Controller
             $path = (string) $item->path();
             $name = basename($path);
             $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            if ($name === '' || str_starts_with($name, '~$') || ! in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true)) {
+            $mimeType = $this->driveItemMimeType($item);
+            $supportedByName = in_array($ext, ['xlsx', 'xls', 'xlsm', 'csv', 'pdf'], true);
+            $supportedByMime = in_array($mimeType, [
+                'application/pdf',
+                'text/csv',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/vnd.google-apps.spreadsheet',
+                'application/vnd.google-apps.document',
+            ], true);
+            if ($name === '' || str_starts_with($name, '~$') || (! $supportedByName && ! $supportedByMime)) {
                 continue;
             }
             $fileId = $this->driveItemFileId($item);
@@ -8344,6 +8487,25 @@ class OfferComparisonController extends Controller
             if (is_string($id) && $id !== '') {
                 return $id;
             }
+        }
+
+        return null;
+    }
+
+    private function driveItemMimeType(object $item): ?string
+    {
+        if ($item instanceof \App\Support\DriveListItem) {
+            return $item->mimeType ? strtolower($item->mimeType) : null;
+        }
+        if (method_exists($item, 'mimeType')) {
+            $mimeType = $item->mimeType();
+
+            return is_string($mimeType) && $mimeType !== '' ? strtolower($mimeType) : null;
+        }
+        if (method_exists($item, 'extraMetadata')) {
+            $mimeType = $item->extraMetadata()['mimeType'] ?? $item->extraMetadata()['mime_type'] ?? null;
+
+            return is_string($mimeType) && $mimeType !== '' ? strtolower($mimeType) : null;
         }
 
         return null;

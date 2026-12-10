@@ -61,47 +61,12 @@
                            placeholder="npr. Zemljani radovi — 3 ponude">
                 </div>
 
-                <h6 class="fw-semibold">{{ !empty($fromProjectPredmer) ? 'Finalna verzija dokumenata tendera' : 'Predmer investitora' }} @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
+                <h6 class="fw-semibold">{{ !empty($fromProjectPredmer) ? 'Izvor projektne analize' : 'Predmer investitora' }} @if($tender ?? null)<span class="text-danger">*</span>@else<span class="text-muted fw-normal small">— opciono</span>@endif</h6>
                 @if(!empty($fromProjectPredmer))
-                    @if($tenderPredmerError)
-                        <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
-                    @elseif(($tenderPredmerFiles ?? []) === [])
-                        <div class="alert alert-warning py-2 small mb-0">
-                            U finalnoj verziji tendera nema Excel ili PDF dokumenata.
-                            @if(!empty($finalVersion['folder']))
-                                Folder: <code>{{ $finalVersion['folder'] }}</code>
-                            @endif
-                        </div>
-                    @else
-                        <p class="small text-muted mb-2">
-                            @if(!empty($finalVersion['prihvacena']))
-                                Prihvaćena ponuda
-                            @else
-                                Poslednja verzija ponude
-                            @endif
-                            @if(!empty($finalVersion['verzija_br']))
-                                (Ponuda_{{ $finalVersion['verzija_br'] }})
-                            @endif
-                            · {{ $finalVersion['folder'] ?? '' }}
-                        </p>
-                        @php
-                            $oldPredmerIds = array_map('strval', (array) old('predmer_file_ids', []));
-                            $predmerSelectionSubmitted = old('predmer_file_selection') === '1';
-                        @endphp
-                        <div class="border rounded p-2 mb-2" style="max-height: 280px; overflow: auto;">
-                            @foreach($tenderPredmerFiles as $doc)
-                                <div class="form-check">
-                                    <input class="form-check-input js-final-doc" type="checkbox" name="predmer_file_ids[]"
-                                           value="{{ $doc['file_id'] }}" id="final-doc-{{ $loop->index }}"
-                                           @checked(!$predmerSelectionSubmitted || in_array((string) $doc['file_id'], $oldPredmerIds, true))>
-                                    <label class="form-check-label" for="final-doc-{{ $loop->index }}">
-                                        <a href="{{ $doc['url'] }}" target="_blank" rel="noopener">{{ $doc['name'] }}</a>
-                                    </label>
-                                </div>
-                            @endforeach
-                        </div>
-                        <div class="small text-muted">Označite dokumente koji ulaze u poređenje. Excel i PDF iz ove verzije.</div>
-                    @endif
+                    <div class="alert alert-info py-2 small mb-0">
+                        Predmer se preuzima direktno iz grida objavljene i odobrene izlazne ponude.
+                        Ne biraš fajlove i ne preuzimaju se ponude — otvaraju se samo ulazni predmer i nulte kolone.
+                    </div>
                 @elseif($tender ?? null)
                     @if($tenderPredmerError)
                         <div class="alert alert-warning py-2 small mb-2">{{ $tenderPredmerError }}</div>
@@ -180,7 +145,7 @@
             </div>
         </div>
 
-        @if($hasContext ?? false)
+        @if(($hasContext ?? false) && empty($fromProjectPredmer))
         <div class="card mb-3">
             <div class="card-body">
                 <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">{{ !empty($fromProjectPredmer) ? '(projektna analiza — nema automatskog preuzimanja)' : '(pristigle ponude)' }}</span></h6>
@@ -240,6 +205,8 @@
                 </div>
             </div>
         </div>
+        @elseif(!empty($fromProjectPredmer))
+            <input type="hidden" id="oc-ponude" value="">
         @else
             <input type="hidden" id="oc-ponude" value="">
             <div class="alert alert-info small">
@@ -247,6 +214,7 @@
             </div>
         @endif
 
+        @unless(!empty($fromProjectPredmer))
         <div class="card mb-3 border-primary">
             <div class="card-header d-flex justify-content-between align-items-center bg-primary-subtle">
                 <strong>Ponude — ručno dodavanje @if(!($hasContext ?? false))<span class="text-danger">*</span>@endif</strong>
@@ -263,6 +231,7 @@
                 @endif
             </div>
         </div>
+        @endunless
 
         <div class="d-flex gap-2 justify-content-end">
             <button type="submit" class="btn btn-primary" id="oc-submit-btn">{{ (($tender ?? null) && count($preselectedDokumentIds ?? []) === 0) ? 'Otvori predmer' : 'Uporedi sada' }}</button>
@@ -519,14 +488,14 @@
                 allowSubmit = false;
                 return;
             }
-            if (!hasAnyOffers() && !(hasTender && tenderPredmerCount > 0)) {
+            if (!fromProjectPredmer && !hasAnyOffers() && !(hasTender && tenderPredmerCount > 0)) {
                 e.preventDefault();
                 alert('Dodaj bar jedan dokument ponude (upload ili Drive link)' + (hasContext ? ', ili izaberi sa liste.' : '.'));
                 const bidsCard = wrap && wrap.closest('.card');
                 if (bidsCard) bidsCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
-            if (hasPredmer() || (!hasTender && continueInput && continueInput.value === '1')) {
+            if (fromProjectPredmer || hasPredmer() || (!hasTender && continueInput && continueInput.value === '1')) {
                 return;
             }
             e.preventDefault();

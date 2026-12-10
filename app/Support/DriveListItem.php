@@ -12,6 +12,7 @@ class DriveListItem
         public readonly string $path,
         public readonly ?string $id = null,
         public readonly ?int $lastModified = null,
+        public readonly ?string $mimeType = null,
     ) {}
 
     public function type(): string
@@ -28,6 +29,7 @@ class DriveListItem
     {
         return [
             'id' => $this->id,
+            'mimeType' => $this->mimeType,
         ];
     }
 }

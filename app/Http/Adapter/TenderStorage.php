@@ -520,7 +520,7 @@ class TenderStorage
     }
 
     /**
-     * @return list<array{type:string,name:string,path:string,id:?string,last_modified:?int}>
+     * @return list<array{type:string,name:string,path:string,id:?string,last_modified:?int,mime_type:?string}>
      */
     private function listChildrenViaApi($service, ?string $parentId, bool $foldersOnly = false): array
     {
@@ -553,6 +553,7 @@ class TenderStorage
                     'name' => (string) $f->name,
                     'id' => (string) $f->id,
                     'last_modified' => $f->modifiedTime ? strtotime($f->modifiedTime) : null,
+                    'mime_type' => (string) ($f->mimeType ?? ''),
                 ];
             }
             $pageToken = $response->nextPageToken;
@@ -636,6 +637,7 @@ class TenderStorage
                 path: $childPath,
                 id: $child['id'] ?? null,
                 lastModified: $child['last_modified'] ?? null,
+                mimeType: $child['mime_type'] ?? null,
             );
         }
 
