@@ -1057,6 +1057,12 @@ class PredmerExcelReader
         $info = @getimagesizefromstring($bytes);
         $mime = is_array($info) ? strtolower((string) ($info['mime'] ?? '')) : '';
 
+        // JPEG se može prikazati bez ponovnog dekodiranja. To je važno na
+        // workerima gde GD postoji, ali je napravljen bez JPEG codec-a.
+        if ($mime === 'image/jpeg') {
+            return ['bytes' => $bytes, 'mime' => $mime];
+        }
+
         if (! function_exists('imagecreatefromstring')) {
             return is_array($info) ? ['bytes' => $bytes, 'mime' => $mime !== '' ? $mime : 'image/png'] : null;
         }
@@ -1088,8 +1094,11 @@ class PredmerExcelReader
 
     private function gdSupportsJpeg(): bool
     {
-        if (function_exists('imagecreatefromjpeg')) {
-            return true;
+        if (function_exists('gd_info')) {
+            $info = gd_info();
+            if (array_key_exists('JPEG Support', $info)) {
+                return (bool) $info['JPEG Support'];
+            }
         }
 
         return defined('IMG_JPG') && function_exists('imagetypes')

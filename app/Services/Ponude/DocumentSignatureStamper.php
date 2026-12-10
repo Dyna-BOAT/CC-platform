@@ -30,6 +30,9 @@ class DocumentSignatureStamper
      */
     public function stampRasterContents(string $binary, User $user, string $action, ?string $comment = null, string $which = 'end'): string
     {
+        if (! $this->canDecodeRaster($binary) || ! function_exists('imagejpeg')) {
+            return $binary;
+        }
         $im = @imagecreatefromstring($binary);
         if ($im === false) {
             return $binary;
@@ -58,6 +61,10 @@ class DocumentSignatureStamper
                 $which = $i === 0 ? 'start' : ($i === $count - 1 ? 'end' : 'skip');
             }
             if ($which === 'skip') {
+                if (! $this->canDecodeRaster((string) $bin) || ! function_exists('imagejpeg')) {
+                    $jpegs[] = (string) $bin;
+                    continue;
+                }
                 $page = @imagecreatefromstring((string) $bin);
                 if ($page === false) {
                     continue;
@@ -224,7 +231,32 @@ class DocumentSignatureStamper
             return false;
         }
 
+        if (! $this->canDecodeRaster($data)) {
+            return false;
+        }
+
         return @imagecreatefromstring($data);
+    }
+
+    private function canDecodeRaster(string $data): bool
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            return false;
+        }
+        $info = @getimagesizefromstring($data);
+        $mime = is_array($info) ? strtolower((string) ($info['mime'] ?? '')) : '';
+        if ($mime !== 'image/jpeg') {
+            return true;
+        }
+        if (function_exists('gd_info')) {
+            $gd = gd_info();
+            if (array_key_exists('JPEG Support', $gd)) {
+                return (bool) $gd['JPEG Support'];
+            }
+        }
+
+        return defined('IMG_JPG') && function_exists('imagetypes')
+            && (imagetypes() & IMG_JPG) === IMG_JPG;
     }
 
     /**
