@@ -74,6 +74,7 @@ class OfferComparisonController extends Controller
 
         $tenderId = $request->integer('tender_id') ?: null;
         $projectId = $request->integer('project_id') ?: null;
+        $projectAnalysisOnly = $request->boolean('project_analysis') && (bool) $projectId;
         $scopedList = (bool) ($tenderId || $projectId);
         if (TenderTeamAccess::isDocumentationRestrictedUser($request->user())) {
             abort_unless($tenderId, 403, 'Tehnička analiza je dostupna samo sa kartice tendera.');
@@ -122,6 +123,9 @@ class OfferComparisonController extends Controller
             }
             if ($projectId) {
                 $query->where('project_id', $projectId);
+            }
+            if ($projectAnalysisOnly) {
+                $query->where('meta->realization_analysis', true);
             }
 
             $comparisons = $query->paginate(20)->withQueryString();
@@ -334,6 +338,17 @@ class OfferComparisonController extends Controller
             $projectId = $project->id;
         }
 
+        // Aktivni projekat ima jednu jedinu projektnu analizu. Tenderski grid
+        // i dalje može imati više poređenja.
+        if ($request->boolean('predmer_projekat') && $projectId) {
+            $existingProjectAnalysis = $this->projectAnalysis((int) $projectId);
+            if ($existingProjectAnalysis) {
+                return redirect()
+                    ->route('offer-comparison.show', $existingProjectAnalysis)
+                    ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
+            }
+        }
+
         $partners = PoslovniPartner::query()->visibleInLists()->orderBy('naziv')->limit(500)->get(['id', 'naziv', 'pib']);
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
@@ -376,13 +391,12 @@ class OfferComparisonController extends Controller
             }
             if (mb_strtolower(trim((string) $tender->status)) !== 'dobijen') {
                 $listaDocs = collect();
-                $dobijenNotice = 'Tender nije u statusu Dobijen, pa nema ponuda za uparivanje.';
+                $dobijenNotice = 'Projektna analiza se otvara samo sa predmerom; ponude iz tenderske analize se ne preuzimaju automatski.';
             } else {
-                $listaDocs = $this->collectDobijenTenderOffers($tender, $projectId ? (int) $projectId : null);
-                $tenderDate = $tender->rok_za_predaju ?? $tender->created_at;
-                $dobijenNotice = 'Ponude za uparivanje su sa datuma tendera'
-                    .($tenderDate ? ' ('.$tenderDate->format('d.m.Y').')' : '')
-                    .', status Dobijen.';
+                // Projektna analiza počinje samo od predmera sa nultim
+                // kolonama. Ponude iz tenderskog grida ne ulaze automatski.
+                $listaDocs = collect();
+                $dobijenNotice = 'Projektna analiza se otvara samo sa predmerom. Ponude iz tenderske analize se ne preuzimaju automatski.';
             }
             $kategorijeSaDokumentima = $listaDocs
                 ->flatMap(fn ($d) => $d['grupa_ids'] ?? [])
@@ -747,6 +761,15 @@ class OfferComparisonController extends Controller
         $projectId = $data['project_id'] ?? null;
         if (! $projectId && $tenderId) {
             $projectId = Project::where('tender_id', $tenderId)->value('id');
+        }
+
+        if ($request->boolean('predmer_projekat') && $projectId) {
+            $existingProjectAnalysis = $this->projectAnalysis((int) $projectId);
+            if ($existingProjectAnalysis) {
+                return redirect()
+                    ->route('offer-comparison.show', $existingProjectAnalysis)
+                    ->with('info', 'Otvorena je postojeća analiza ovog projekta.');
+            }
         }
 
         $grupaId = $data['grupa_radova_id'] ?? null;
@@ -7727,6 +7750,19 @@ class OfferComparisonController extends Controller
     /**
      * @return \Illuminate\Support\Collection<int, array<string, mixed>>
      */
+    private function projectAnalysis(int $projectId): ?OfferComparison
+    {
+        return OfferComparison::query()
+            ->where('project_id', $projectId)
+            ->latest('id')
+            ->get()
+            ->first(static fn (OfferComparison $comparison): bool => (bool) data_get(
+                $comparison->meta,
+                'realization_analysis',
+                false
+            ));
+    }
+
     private function collectListaDocuments(?int $tenderId, ?int $projectId, ?int $grupaId = null, bool $excelOnly = false)
     {
         if (! Schema::hasTable('lista_ponudas') || ! Schema::hasTable('ponuda_dokuments')) {

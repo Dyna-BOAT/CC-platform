@@ -183,7 +183,7 @@
         @if($hasContext ?? false)
         <div class="card mb-3">
             <div class="card-body">
-                <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">{{ !empty($fromProjectPredmer) ? '(sa datuma tendera, status Dobijen)' : '(pristigle ponude)' }}</span></h6>
+                <h6 class="fw-semibold mb-3">Okačene ponude sa liste upita <span class="text-muted fw-normal small">{{ !empty($fromProjectPredmer) ? '(projektna analiza — nema automatskog preuzimanja)' : '(pristigle ponude)' }}</span></h6>
                 @if(!empty($dobijenNotice))
                     <div class="alert alert-light border py-2 small">{{ $dobijenNotice }}</div>
                 @endif

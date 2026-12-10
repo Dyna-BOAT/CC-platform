@@ -423,12 +423,12 @@
                                     'predmer_projekat' => 1,
                                 ]) }}"
                                class="btn btn-primary btn-sm"
-                               title="Uporedi Excel predmer sa pristiglim Excel ponudama">
-                                Nova uporedna analiza
+                               title="Otvori jedinstvenu analizu aktivnog projekta">
+                                Otvori analizu projekta
                             </a>
-                            <a href="{{ route('offer-comparison.index', ['tender_id' => $project->tender_id, 'project_id' => $project->id]) }}"
+                            <a href="{{ route('offer-comparison.index', ['tender_id' => $project->tender_id, 'project_id' => $project->id, 'project_analysis' => 1]) }}"
                                class="btn btn-outline-dark btn-sm">
-                                Lista analiza
+                                Projektna analiza
                             </a>
                             <a href="{{ route('analiza.ponuda', ['tender' => $project->tender_id]) }}"
                                class="btn btn-outline-secondary btn-sm">
