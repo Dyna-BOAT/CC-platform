@@ -648,6 +648,10 @@
                                                     $fiRecap['sheets'],
                                                     fn ($sheetRecap) => ($sheetRecap['groups'] ?? []) !== []
                                                 ));
+                                                $unnamedGroupSheets = array_values(array_filter(
+                                                    $fiRecap['sheets'],
+                                                    fn ($sheetRecap) => ($sheetRecap['groups'] ?? []) === []
+                                                ));
                                                 $groupChartRows = [];
                                                 foreach ($groupSheets as $sheetRecap) {
                                                     foreach (($sheetRecap['groups'] ?? []) as $groupRecap) {
@@ -663,7 +667,7 @@
                                                     }
                                                 }
                                             @endphp
-                                            @if($groupSheets !== [])
+                                            @if($groupSheets !== [] || $unnamedGroupSheets !== [])
                                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-1">
                                                     <div class="small fw-semibold text-secondary mb-0">Međuzbirovi i podgrupe ispod predmera</div>
                                                     @if($groupChartRows !== [])
@@ -765,9 +769,18 @@
                                                                     @endphp
                                                                     <tr class="small" @if($groupTip !== '') title="{{ $groupTip }}" @endif>
                                                                         <td class="ps-3">
-                                                                            {{ $groupRecap['label'] ?? 'Grupa' }}
-                                                                            @if($groupCount > 1)
-                                                                                <span class="badge text-bg-light border ms-1">{{ $groupCount }}</span>
+                                                                            @if($canRefreshList && trim((string) ($groupRecap['label'] ?? '')) === 'Van grupa')
+                                                                                <form method="POST" action="{{ route('offer-comparison.recap.opis', $c) }}" class="d-flex flex-wrap gap-1 align-items-center mb-0">
+                                                                                    @csrf
+                                                                                    <input type="hidden" name="sheet" value="{{ $sheetRecap['label'] }}">
+                                                                                    <input type="text" name="opis" class="form-control form-control-sm" maxlength="200" required placeholder="Upiši opis grupe" style="max-width:16rem;">
+                                                                                    <button type="submit" class="btn btn-outline-dark btn-sm">Upiši</button>
+                                                                                </form>
+                                                                            @else
+                                                                                {{ $groupRecap['label'] ?? 'Grupa' }}
+                                                                                @if($groupCount > 1)
+                                                                                    <span class="badge text-bg-light border ms-1">{{ $groupCount }}</span>
+                                                                                @endif
                                                                             @endif
                                                                         </td>
                                                                         <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['base'] ?? 0) }}</td>
@@ -777,6 +790,38 @@
                                                                         <td class="text-end text-nowrap">{{ $fmtMoney($groupRecap['fi'] ?? 0) }}</td>
                                                                     </tr>
                                                                 @endforeach
+                                                                @if(is_array($sheetRecap['nulla'] ?? null))
+                                                                    <tr class="small fw-semibold">
+                                                                        <td class="ps-3">{{ $sheetRecap['nulla']['label'] ?? 'NULLA' }}</td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['base'] ?? 0) }}</td>
+                                                                        <td class="text-center text-nowrap" @if(($sheetRecap['nulla']['margin_tip'] ?? '') !== '') title="{{ $sheetRecap['nulla']['margin_tip'] }}" @endif>
+                                                                            {{ $sheetRecap['nulla']['margin_label'] ?? '—' }}
+                                                                        </td>
+                                                                        <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['nulla']['fi'] ?? 0) }}</td>
+                                                                    </tr>
+                                                                @endif
+                                                            @endforeach
+                                                            @foreach($unnamedGroupSheets as $sheetRecap)
+                                                                <tr class="table-light">
+                                                                    <td colspan="4" class="fw-semibold">{{ $sheetRecap['label'] }}</td>
+                                                                </tr>
+                                                                <tr class="small">
+                                                                    <td class="ps-3">
+                                                                        @if($canRefreshList)
+                                                                            <form method="POST" action="{{ route('offer-comparison.recap.opis', $c) }}" class="d-flex flex-wrap gap-1 align-items-center mb-0">
+                                                                                @csrf
+                                                                                <input type="hidden" name="sheet" value="{{ $sheetRecap['label'] }}">
+                                                                                <input type="text" name="opis" class="form-control form-control-sm" maxlength="200" required placeholder="Opis nije prepoznat — upiši" style="max-width:16rem;">
+                                                                                <button type="submit" class="btn btn-outline-dark btn-sm">Upiši</button>
+                                                                            </form>
+                                                                        @else
+                                                                            Opis nije prepoznat
+                                                                        @endif
+                                                                    </td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['base'] ?? 0) }}</td>
+                                                                    <td class="text-center text-nowrap">{{ $sheetRecap['margin_label'] ?? '—' }}</td>
+                                                                    <td class="text-end text-nowrap">{{ $fmtMoney($sheetRecap['fi'] ?? 0) }}</td>
+                                                                </tr>
                                                                 @if(is_array($sheetRecap['nulla'] ?? null))
                                                                     <tr class="small fw-semibold">
                                                                         <td class="ps-3">{{ $sheetRecap['nulla']['label'] ?? 'NULLA' }}</td>

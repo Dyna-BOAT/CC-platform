@@ -240,7 +240,7 @@ class PredmerRecapGroupDetector
             return $empty;
         }
 
-        $floor = $this->recapFloor($byRow, $maxPredmer, $ukupnoIndex);
+        $floor = $this->recapFloor($byRow, $maxPredmer, $ukupnoIndex, $book, $sheetTitle);
         $candidates = [];
         foreach ($byRow as $row => $rowCells) {
             if ($floor > 0 && (int) $row <= $floor) {
@@ -304,11 +304,12 @@ class PredmerRecapGroupDetector
 
     /**
      * Poslednja pozicija predmera. Ukupno nalepjeno odmah ispod nje još je predmer.
-     * Rekapitulacija, zajedno sa podgrupama, počinje posle praznine.
+     * Imenovana podgrupa (npr. „O1 Deo B _šipovi”) ostaje međuzbir, i kad nema naslova „rekapitulacija”.
      *
      * @param  array<int, list<array<string, mixed>>>  $byRow
+     * @param  array<string, array<string, array<string, mixed>>>  $book
      */
-    private function recapFloor(array $byRow, int $maxPredmer, int $ukupnoIndex): int
+    private function recapFloor(array $byRow, int $maxPredmer, int $ukupnoIndex, array $book = [], string $sheetTitle = ''): int
     {
         $floor = $maxPredmer;
         if ($floor < 1) {
@@ -329,6 +330,7 @@ class PredmerRecapGroupDetector
             }
         }
         sort($contentRows);
+        $absorbed = 0;
         $changed = true;
         while ($changed) {
             $changed = false;
@@ -339,13 +341,31 @@ class PredmerRecapGroupDetector
                 if ($contentRow > $floor + 3) {
                     break;
                 }
+                $label = $this->descriptionOnRow($byRow[$contentRow] ?? [], $book, $sheetTitle);
+                if ($label !== '' && ! $this->isRecapTotalLabel($label)) {
+                    break 2;
+                }
+                if ($label === '' && $absorbed >= 1) {
+                    break 2;
+                }
                 $floor = (int) $contentRow;
+                $absorbed++;
                 $changed = true;
                 break;
             }
         }
 
         return $floor;
+    }
+
+    private function isRecapTotalLabel(string $label): bool
+    {
+        if ($this->isParentUkupnoLabel($label)) {
+            return true;
+        }
+        $n = mb_strtolower(trim($label));
+
+        return $n !== '' && preg_match('/rekapitulac|\b(suma|zbir|svega)\b/u', $n) === 1;
     }
 
     /**

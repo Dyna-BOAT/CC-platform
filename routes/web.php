@@ -1273,6 +1273,8 @@ Route::middleware(['auth', \App\Http\Middleware\BlockTenderCommercialAccess::cla
         ->name('offer-comparison.formulas.refresh');
     Route::post('/poredjenje-ponuda/{comparison}/rekapitulacija/obracun', [\App\Http\Controllers\OfferComparisonController::class, 'calculateListFiRecap'])
         ->name('offer-comparison.recap.calculate');
+    Route::post('/poredjenje-ponuda/{comparison}/rekapitulacija/opis', [\App\Http\Controllers\OfferComparisonController::class, 'saveRecapGroupOpis'])
+        ->name('offer-comparison.recap.opis');
     Route::post('/poredjenje-ponuda/{comparison}/dokument-obrade', [\App\Http\Controllers\OfferComparisonController::class, 'downloadObradaDokument'])
         ->name('offer-comparison.obrada-dokument');
     Route::post('/poredjenje-ponuda/{comparison}/export-bid-prices', [\App\Http\Controllers\OfferComparisonController::class, 'exportBidPrices'])

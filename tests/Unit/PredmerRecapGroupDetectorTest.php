@@ -1,0 +1,51 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Support\PredmerRecapGroupDetector;
+use ReflectionMethod;
+use Tests\TestCase;
+
+class PredmerRecapGroupDetectorTest extends TestCase
+{
+    public function test_imednovana_podgrupa_ispod_ukupno_ostaje_medjuzbir(): void
+    {
+        $sheet = 'ViK';
+        $cells = [
+            'A12' => ['r' => 12, 't' => 'UKUPNO'],
+            'G12' => ['r' => 12, 'f' => '=SUM(G10:G11)'],
+            'A13' => ['r' => 13, 't' => 'O1 Deo B _šipovi'],
+            'G13' => ['r' => 13, 'f' => '=SUM(G10:G10)'],
+            'A14' => ['r' => 14, 't' => 'O2 Cevi'],
+            'G14' => ['r' => 14, 'f' => '=SUM(G11:G11)'],
+        ];
+
+        $detected = $this->detect($cells, $sheet, [10 => true, 11 => true], 11, 6);
+        $labels = array_map(fn (array $group) => $group['label'], $detected['groups']);
+
+        $this->assertContains('O1 Deo B _šipovi', $labels);
+        $this->assertContains('O2 Cevi', $labels);
+        $this->assertNotContains('UKUPNO', $labels);
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $cells
+     * @param  array<int, true>  $predmerRows
+     * @return array{groups: list<array{id: string, label: string, ranges: list<array{0: int, 1: int}>}>, nulla_label: string}
+     */
+    private function detect(array $cells, string $sheet, array $predmerRows, int $maxPredmer, int $ukupnoIndex): array
+    {
+        $method = new ReflectionMethod(PredmerRecapGroupDetector::class, 'detectSheet');
+        $method->setAccessible(true);
+
+        return $method->invoke(
+            new PredmerRecapGroupDetector,
+            $cells,
+            [],
+            $sheet,
+            $ukupnoIndex,
+            $predmerRows,
+            $maxPredmer
+        );
+    }
+}

@@ -7444,6 +7444,80 @@ class OfferComparisonController extends Controller
             ->with('success', 'Rekapitulacija je obračunata i sačuvana.');
     }
 
+    public function saveRecapGroupOpis(Request $request, OfferComparison $comparison)
+    {
+        $this->ensureTables();
+        $this->abortUnlessCanEditObrada($comparison);
+        abort_unless(! $comparison->izlaznaPublished(), 403);
+
+        $data = $request->validate([
+            'sheet' => 'required|string|max:255',
+            'opis' => 'required|string|max:200',
+        ]);
+
+        $comparison->refresh();
+        $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $manual = is_array($meta['recap_manual_opis'] ?? null) ? $meta['recap_manual_opis'] : [];
+        $manual[trim($data['sheet'])] = trim($data['opis']);
+        $meta['recap_manual_opis'] = $manual;
+        $recap = is_array($meta['list_fi_recap'] ?? null) ? $meta['list_fi_recap'] : ['sheets' => []];
+        $meta['list_fi_recap'] = $this->applyManualRecapOpis($recap, $manual);
+        $comparison->meta = $meta;
+        $comparison->save();
+
+        return back()->with('success', 'Opis grupe je upisan.');
+    }
+
+    /**
+     * Ručno upisan opis zamenjuje „Van grupa”, ili pravi grupu kad sheet nema nijednu.
+     *
+     * @param  array<string, mixed>  $recap
+     * @param  array<string, string>  $manual
+     * @return array<string, mixed>
+     */
+    private function applyManualRecapOpis(array $recap, array $manual): array
+    {
+        $sheets = is_array($recap['sheets'] ?? null) ? $recap['sheets'] : [];
+        foreach ($sheets as $index => $sheet) {
+            if (! is_array($sheet)) {
+                continue;
+            }
+            $sheetLabel = trim((string) ($sheet['label'] ?? ''));
+            $opis = trim((string) ($manual[$sheetLabel] ?? ''));
+            if ($opis === '') {
+                continue;
+            }
+            $groups = is_array($sheet['groups'] ?? null) ? $sheet['groups'] : [];
+            $renamed = false;
+            foreach ($groups as $groupIndex => $group) {
+                if (! is_array($group)) {
+                    continue;
+                }
+                if (trim((string) ($group['label'] ?? '')) !== 'Van grupa') {
+                    continue;
+                }
+                $groups[$groupIndex]['label'] = $opis;
+                $renamed = true;
+            }
+            if (! $renamed && $groups === []) {
+                $groups[] = [
+                    'label' => $opis,
+                    'base' => (float) ($sheet['base'] ?? 0),
+                    'fi' => (float) ($sheet['fi'] ?? 0),
+                    'margins' => is_array($sheet['margins'] ?? null) ? $sheet['margins'] : [],
+                    'margin_label' => (string) ($sheet['margin_label'] ?? '—'),
+                    'margin_tip' => (string) ($sheet['margin_tip'] ?? ''),
+                    'positions' => is_array($sheet['positions'] ?? null) ? $sheet['positions'] : [],
+                    'positions_tip' => (string) ($sheet['positions_tip'] ?? ''),
+                ];
+            }
+            $sheets[$index]['groups'] = array_values($groups);
+        }
+        $recap['sheets'] = $sheets;
+
+        return $recap;
+    }
+
     private function storeListFiRecap(OfferComparison $comparison): void
     {
         $comparison->loadMissing(['bids', 'lines.values', 'tender', 'sheetStatuses']);
@@ -7457,6 +7531,8 @@ class OfferComparisonController extends Controller
         );
         $calculatedAt = now()->toIso8601String();
         $meta = is_array($comparison->meta) ? $comparison->meta : [];
+        $manual = is_array($meta['recap_manual_opis'] ?? null) ? $meta['recap_manual_opis'] : [];
+        $recap = $this->applyManualRecapOpis($recap, $manual);
         $meta['list_fi_recap'] = $recap;
         $meta['ready_sheet_recap'] = $readySheetRecap;
         $meta['list_fi_recap_calculated_at'] = $calculatedAt;
