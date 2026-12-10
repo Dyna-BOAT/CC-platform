@@ -541,7 +541,9 @@
                         if (($recapRow['grid_section'] ?? '') === 'recap' || ($recapRow['grid_layout'] ?? '') === 'exception') {
                             continue;
                         }
-                        if (! empty($recapRow['nije_pozicija']) || ! empty($recapRow['van_obrade'])) {
+                        // Neprepoznata pozicija i dalje dobija nultu kalkulaciju i kolone ponuđača,
+                        // da se cena može evidentirati. Sheet van obrade ostaje bez izbora.
+                        if (! empty($recapRow['van_obrade'])) {
                             continue;
                         }
                         $offerLineId = (int) ($recapRow['line_id'] ?? 0);

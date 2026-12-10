@@ -176,6 +176,8 @@
                             @if(is_array($offer))
                                 data-cmp-kinds="{{ $offer['cmp_kinds'] ?? '' }}"
                                 data-in-predmer="{{ ! empty($offer['row']['in_predmer']) ? '1' : '0' }}"
+                                data-nije-pozicija="{{ ! empty($offer['row']['nije_pozicija']) ? '1' : '0' }}"
+                                data-van-obrade="{{ ! empty($offer['row']['van_obrade']) ? '1' : '0' }}"
                                 data-selected-bid="{{ $offer['selected_bid'] ?? '' }}"
                                 data-selected-rad="{{ $offer['selected_rad'] ?? '' }}"
                                 data-selected-mat="{{ $offer['selected_mat'] ?? '' }}"

@@ -3624,7 +3624,7 @@
     function rowFromUnitCell(td, allowEmpty) {
         const tr = td.closest('tr.js-cmp-row');
         if (!tr || !rowIsOnScreen(tr)) return null;
-        if (tr.getAttribute('data-nije-pozicija') === '1' || tr.getAttribute('data-van-obrade') === '1') return null;
+        if (tr.getAttribute('data-van-obrade') === '1') return null;
         const lineId = tr.getAttribute('data-line-id') || '';
         if (lineId === '') return null;
         const cena = cellAmount(td);
